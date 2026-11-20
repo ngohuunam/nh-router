@@ -4,68 +4,76 @@ Bảng thông số chuẩn cho mọi màn hình (Dashboard, Routing Studio, Prov
 Giá trị trích từ các mockup đã duyệt trong `docs/design/mockups/` (bản current). Khi code, dùng
 file `tokens.css` đi kèm — không hard-code màu/size rải rác trong component.
 
-## 1. Font & cỡ chữ
+## 1. Font, cỡ chữ & mở rộng chữ hệ điều hành
 
-- Font chính: **Inter**, fallback `system-ui, sans-serif`. Số liệu dùng cùng font, không font mono
-  (trừ log/code thì dùng monospace của hệ thống).
-- Thang cỡ chữ (px):
+- Hỗ trợ phóng chữ cấp hệ điều hành (Dynamic Type / OS Text Scale): đặt `<meta name="text-scale" content="scale">` trong `<head>` và **KHÔNG đặt `font-size` cố định trên `:root` hoặc `html`** để `1rem` luôn theo cỡ chữ gốc của trình duyệt/OS.
+- Font chính: **Inter**, fallback `system-ui, sans-serif` (biến `--font` trong `tokens.css`). Số liệu dùng cùng font, không font mono (trừ log/code/mã kỹ thuật dùng `--font-mono`). `line-height` dùng số không đơn vị (`1.5` cho nội dung chính, `1.25` cho tiêu đề/ô số liệu).
+- Mọi phần tử chứa chữ (nút, badge, tab, thẻ, hàng bảng) dùng `min-block-size` thay vì `height` cố định để không tràn/cắt chữ khi người dùng phóng to chữ 200% hoặc bật text spacing theo WCAG 1.4.12.
+- Thang cỡ chữ (`rem` chuẩn, ghi kèm quy đổi `px` ở mặc định 16px):
   | Vai trò | Size | Weight |
   |---|---|---|
-  | Tiêu đề trang | 20 | 700 |
-  | Tiêu đề ô (tile) | 13–14 | 700 |
-  | Số KPI lớn | 24 | 700 |
-  | Nội dung chính | 12–13 | 400/600 |
-  | Nhãn KPI (viết hoa) | 11 | 400 |
-  | Chú thích / meta | 11 | 400 |
-  | Chú giải biểu đồ, header bảng | 10 | 400 |
+  | Tiêu đề trang (`h1`) | `1.25rem` (20px) | 700 |
+  | Tiêu đề ô (`h2` / tile) | `0.8125–0.875rem` (13–14px) | 700 |
+  | Số KPI lớn | `1.5rem` (24px) | 700 |
+  | Nội dung chính | `0.75–0.8125rem` (12–13px) | 400/600 |
+  | Nhãn KPI (viết hoa) | `0.6875rem` (11px) | 400 |
+  | Chú thích / meta | `0.6875rem` (11px) | 400 |
+  | Chú giải biểu đồ, header bảng | `0.625–0.6875rem` (10–11px) | 400 |
 - Số tiền/token: phân cách hàng nghìn bằng dấu chấm (12.483 · 412.600đ · 5,4M).
 
-## 2. Màu — Light theme
+## 2. Màu — Light theme (WCAG AA đã kiểm chứng)
 
 | Token | Giá trị | Dùng cho |
 |---|---|---|
 | `--bg` | `#eef2f7` | nền trang |
 | `--surface` | `#ffffff` | mặt thẻ/ô |
+| `--surface-topbar` | `#ffffff` | nền topbar |
 | `--surface-muted` | `#f1f5f9` | nền phụ, tab chưa chọn, thanh điều khiển |
-| `--border` | `#e2e8f0` | viền thẻ, đường kẻ bảng |
+| `--border` | `#e2e8f0` | viền thẻ, đường kẻ bảng trang trí |
+| `--border-strong` | `#64748b` | viền form control, nút Secondary, ranh giới UI (≥ 3:1) |
 | `--text` | `#0f172a` | chữ chính |
-| `--muted` | `#64748b` | chữ phụ |
-| `--faint` | `#94a3b8` | chú thích mờ |
-| `--accent` | `#2563eb` | màu chính, link, đường biểu đồ chính |
-| `--accent-strong` | `#1d4ed8` | chữ trên nền accent nhạt |
+| `--text-secondary` | `#334155` | chữ mô tả phụ trợ cấp 2 |
+| `--muted` | `#475569` | chữ phụ (6,92:1 trên `--surface-muted`, 7,58:1 trên `--surface`) |
+| `--faint` | `#526077` | chú thích mờ, header bảng, `"— chưa nối"` (6,37:1 trên `--surface`) |
+| `--accent` / `--accent-fill` | `#2563eb` / `#2563eb` | màu chính, link, nền nút Primary & chip chọn (5,17:1) |
+| `--accent-strong` / `--accent-text` | `#1d4ed8` / `#1d4ed8` | chữ trên nền accent nhạt, hover |
 | `--accent-soft` | `#eff6ff` | nền mục đang chọn |
-| `--success` | `#059669` | thành công, trạng thái active |
-| `--error` | `#dc2626` | lỗi (chữ đậm `#b91c1c`) |
+| `--success` / `--success-fill` | `#047857` / `#047857` | thành công, trạng thái active, nền nút Allow (5,48:1) |
+| `--error` / `--error-fill` | `#dc2626` / `#dc2626` | lỗi, nền nút Danger & Block (4,83:1); chữ đậm trên error-bg dùng `--error-strong` (`#b91c1c`, 5,91:1) |
 | `--error-bg` / `--error-border` | `#fef2f2` / `#fecaca` | nền ô lỗi |
 | `--warning` | `#b45309` (tiêu đề `#92400e`) | cảnh báo |
 | `--warning-bg` / `--warning-border` | `#fffbeb` / `#fde68a` | nền ô cảnh báo |
 | `--cache` | `#0f766e` (đường biểu đồ `#0d9488`) | mọi thứ liên quan cache |
 | `--cache-bg` / `--cache-border` | `#f0fdfa` / `#99f6e4` | nền ô cache |
 | `--info-bg` / `--info-border` / `--info-text` | `#eff6ff` / `#bfdbfe` / `#1e40af` | ô thông tin (agent commit…) |
+| `--scrollbar-thumb` / `-hover` | `#64748b` / `#475569` | con trượt thanh cuộn trên rãnh `transparent` (≥ 4,34:1) |
 
-## 3. Màu — Dark theme
+## 3. Màu — Dark theme (WCAG AA đã kiểm chứng)
 
-| Token | Giá trị |
-|---|---|
-| `--bg` | `#0b1120` |
-| `--surface` (topbar) | `#0f172a` |
-| `--surface` (thẻ) | `#111c33` |
-| `--surface-muted` | `#1e293b` |
-| `--border` | `#1e293b` (đường lưới biểu đồ `#16233c`) |
-| `--text` | `#f1f5f9` |
-| `--text-secondary` | `#cbd5e1` |
-| `--muted` | `#94a3b8` |
-| `--faint` | `#64748b` |
-| `--accent` | `#3b82f6` (đường nét `#60a5fa`) |
-| `--accent-soft` / `--accent-text` | `#172554` / `#93c5fd` |
-| `--success` | `#34d399` |
-| `--error` | `#f87171` (chữ phụ `#fca5a5`) |
-| `--error-bg` / `--error-border` | `#2a1215` / `#7f1d1d` |
-| `--warning` | `#fcd34d` |
-| `--warning-bg` / `--warning-border` | `#2a1f08` / `#713f12` |
-| `--cache` | `#2dd4bf` (chữ phụ `#5eead4`) |
-| `--cache-bg` / `--cache-border` | `#0b2422` / `#134e4a` |
-| `--info-bg` / `--info-border` / `--info-text` | `#0b1e3a` / `#1e3a8a` / `#93c5fd` |
+| Token | Giá trị | Dùng cho / Ghi chú |
+|---|---|---|
+| `--bg` | `#0b1120` | nền trang |
+| `--surface-topbar` | `#0f172a` | nền topbar |
+| `--surface` | `#111c33` | mặt thẻ/ô |
+| `--surface-muted` | `#1e293b` | nền phụ, tab chưa chọn, hover bảng |
+| `--border` | `#1e293b` | viền thẻ/bảng trang trí (đường lưới biểu đồ `#16233c`) |
+| `--border-strong` | `#64748b` | viền form control, nút Secondary (3,57:1 trên `--surface`) |
+| `--text` | `#f1f5f9` | chữ chính |
+| `--text-secondary` | `#cbd5e1` | chữ mô tả phụ trợ cấp 2 |
+| `--muted` | `#94a3b8` | chữ phụ |
+| `--faint` | `#8496ae` | chú thích mờ (5,62:1 trên `--surface`, 4,84:1 trên `--surface-muted`) |
+| `--accent` / `--accent-fill` | `#60a5fa` / `#2563eb` | chữ/link/đường nét (`#60a5fa`, 6,67:1) tách khỏi nền nút Primary/chip chữ trắng (`#2563eb`, 5,17:1) |
+| `--accent-strong` / `--accent-text` | `#93c5fd` / `#93c5fd` | chữ trên `--accent-soft` (`#172554`, 8,15:1) |
+| `--accent-soft` | `#172554` | nền mục đang chọn |
+| `--success` / `--success-fill` | `#34d399` / `#047857` | chữ/chấm active (`#34d399`, 8,83:1) · nền nút Allow đặc chữ trắng (`#047857`, 5,48:1) |
+| `--error` / `--error-fill` | `#f87171` / `#dc2626` | chữ/icon lỗi (`#f87171`, 6,13:1; chữ phụ `#fca5a5`) · nền nút Danger/Block chữ trắng (`#dc2626`, 4,83:1) |
+| `--error-bg` / `--error-border` | `#2a1215` / `#7f1d1d` | nền ô lỗi |
+| `--warning` | `#fcd34d` | cảnh báo |
+| `--warning-bg` / `--warning-border` | `#2a1f08` / `#713f12` | nền ô cảnh báo |
+| `--cache` | `#2dd4bf` (chữ phụ `#5eead4`) | mọi thứ liên quan cache |
+| `--cache-bg` / `--cache-border` | `#0b2422` / `#134e4a` | nền ô cache |
+| `--info-bg` / `--info-border` / `--info-text` | `#0b1e3a` / `#1e3a8a` / `#93c5fd` | ô thông tin |
+| `--scrollbar-thumb` / `-hover` | `#64748b` / `#94a3b8` | con trượt thanh cuộn trên rãnh `transparent` (3,57:1 trên `--surface`, 3,96:1 trên `--bg`) |
 
 Nguyên tắc: phân lớp bằng **độ sáng + viền**, không đổ bóng nặng. Màu ngữ nghĩa giữ nguyên "họ"
 ở cả hai theme, chỉ tăng sáng ở dark. Trạng thái không bao giờ chỉ bằng màu — luôn kèm icon/chữ
@@ -96,24 +104,24 @@ Thanh bar Theo client: `#2563eb` · `#38bdf8` · `#a78bfa` · `#cbd5e1` (dark: m
 
 ## 6. Kích thước & khoảng cách
 
-- Thanh top: cao **52px**. Nội dung: padding trang **24px**, khổ tối đa theo lưới 1200px của mockup.
+- Thanh top: `min-block-size: var(--topbar-h)` (**52px**). Nội dung: padding trang **24px**, khổ tối đa theo lưới 1200px của mockup.
 - Bo góc: thẻ lớn **14px** · ô con/cảnh báo **10px** · nút & ô nhập **8px** · pill/tab bo tròn **12px** (pill loại dây 11px).
-- Ô KPI: cao **96px**. Khoảng cách giữa các ô: **12px** trong hàng, **14–16px** giữa các hàng.
-- Nút chuyển khoảng thời gian / tab: cao 22–30px.
-- Công tắc Sáng/Tối/Auto: cao 28px, bo 14px, mục đang chọn là ô con nền surface + viền.
+- Ô KPI: `min-block-size: 6rem` (**96px**). Khoảng cách giữa các ô: **12px** trong hàng, **14–16px** giữa các hàng.
+- Nút chuyển khoảng thời gian / tab: `min-block-size: 1.5–1.875rem` (24–30px trên desktop; `2.75rem`/44px trên touch).
+- Công tắc Sáng/Tối/Auto: `min-block-size: 1.75rem` (28px), bo 14px, mục đang chọn là ô con nền `--surface` + viền `--border-strong`.
 - Thanh cuộn: mảnh 10px, token màu riêng (`--scrollbar-thumb`) — chi tiết ở `COMPONENTS.md` mục M.
 
 ## 7. Chuyển động & quy tắc kèm theo
 
 - Chuyển động 150–250ms, tôn trọng `prefers-reduced-motion`.
-- `color-scheme: light dark`; chế độ Auto theo hệ điều hành, Sáng/Tối là ghi đè thủ công.
-- Tương phản: chữ ≥ 4.5:1, thành phần UI ≥ 3:1 (cả hai theme); hỗ trợ Forced Colors Mode.
+- **Theme Sáng/Tối/Auto chống FOUC**: đặt `<meta name="color-scheme" content="light dark">` trong `<head>` kèm inline script (không `type=module`, không `defer`) đọc `localStorage.getItem("color-scheme") ?? "light dark"` ngay dưới thẻ meta và đồng bộ qua sự kiện `storage` trên `window`. `:root` giữ mặc định `color-scheme: light dark` và ánh xạ override bằng `:root:has(> head > meta[name="color-scheme"][content="..."])` cùng `[data-theme]`; màu dùng `light-dark()` kèm fallback `@media (prefers-color-scheme: dark)`.
+- Tương phản: chữ ≥ 4.5:1, thành phần UI ≥ 3:1 (cả hai theme), kèm `@media (prefers-contrast: more)` và `@media (forced-colors: active)`.
 - Cập nhật trực tiếp bằng SSE (nhãn LIVE + chấm xanh); số RPM/TPM là số "bây giờ", tách khỏi tổng 24H.
-
-- View Transitions: chuyển trang và thay đổi lớn trên canvas dùng View Transitions API; tắt khi `prefers-reduced-motion`.
-- Dialog/Popover mở bằng `@starting-style` để có animation vào/ra mượt, không tự chế keyframe rời.
-- Ô nhập cho phép tự giãn (ô tìm kiếm ⌘K, ô ghi chú) dùng `field-sizing: content`; tiêu đề trang/ô dùng `text-wrap: balance`.
-- Chỉ dùng tính năng thuộc Baseline Widely Available; tính năng mới hơn phải có fallback.
+- View Transitions: chuyển trang và thay đổi lớn trên canvas dùng `document.startViewTransition()` (fallback cập nhật DOM thẳng khi chưa hỗ trợ); **bắt buộc điều hướng focus về tiêu đề trang đích** (`tabindex="-1"`, `.focus()`) sau khi `transition.finished` và tắt animation của `::view-transition-*` khi `prefers-reduced-motion: reduce`.
+- Dialog/Popover mở bằng `@starting-style`: phải transition cả `display` và `overlay`, đặt **`transition-behavior: allow-discrete;` tách riêng sau `transition`** (không gộp vào shorthand).
+- Ô nhập tự giãn (ô tìm kiếm ⌘K, ô ghi chú) dùng `field-sizing: content` **bắt buộc kèm `min-inline-size` (vd `15ch`) và `max-inline-size` (vd `50ch`)** (hoặc `width: 100%` + `min-block-size`/`max-block-size` cho `<textarea>` để tránh co về `0px` hoặc tràn khung).
+- `text-wrap: balance` chỉ áp trên chính thẻ tiêu đề (`h1, h2, h3, th`) — không đặt trên `*` hoặc thẻ container có nền/viền; văn bản dài dùng `text-wrap: pretty`.
+- Chỉ dùng tính năng thuộc Baseline Widely Available; tính năng mới hơn (Popover API, Anchor Positioning, `moveBefore`, `interestfor`, `focusgroup`, `field-sizing`) phải tuân thủ chiến lược fallback trong `COMPONENTS.md`.
 
 ## 8. Component dùng chung
 
@@ -131,14 +139,14 @@ Thiết kế gốc là desktop; xuống các cỡ nhỏ hơn thì **xếp lại 
 | <640px (mobile) | 1 cột; KPI 4 thẻ xếp lưới 2×2; bảng → thẻ; điều hướng dưới đáy |
 
 ### Mobile (<640px)
-- **Bottom nav** cao 60px, 4 mục (Dashboard · Studio · Providers · Logs): icon Lucide 20px + nhãn 10px, mục đang chọn màu accent. Topbar rút gọn còn: logo, LIVE, nút tìm kiếm (⌘K thành icon).
+- **Bottom nav** cao 60px (dùng `min-block-size: 60px`), 4 mục (Dashboard · Studio · Providers · Logs): icon Lucide 20px + nhãn `0.625rem` (10px), mục đang chọn màu `--accent` + gạch/chỉ dấu hình khối (không chỉ màu). Bù tai thỏ/thanh hệ thống với `padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px))` (và `safe-area-inset-left/right` khi `viewport-fit=cover`), đồng thời đặt `scroll-padding-bottom` trên `html` ít nhất bằng chiều cao bottom nav + safe-area inset để phần tử đang focus bàn phím không bị thanh đáy che mất (WCAG 2.4.11). Topbar rút gọn còn: logo, LIVE, nút tìm kiếm (⌘K thành icon có `aria-label`).
 - Biểu đồ: 2 panel **chồng dọc** (không cạnh nhau), tab cuộn ngang được, mỗi panel cao tối thiểu 110px, chú giải rút gọn nhưng không bỏ họ chỉ tiêu nào.
-- Bảng dữ liệu → **thẻ từng hàng** (nhãn: giá trị). Ngoại lệ: bảng Logs giữ dạng bảng cuộn ngang (có scrollbar theo mục M) vì log cần so cột.
-- Dialog form mở **toàn màn hình**. Ô nhập trên mobile: cao 44px, chữ **16px** (tránh trình duyệt tự zoom khi focus).
+- Bảng dữ liệu → **thẻ từng hàng** (nhãn: giá trị). Ngoại lệ: bảng Logs giữ dạng bảng cuộn ngang (có scrollbar theo mục M), **bọc trong `<div tabindex="0" role="region" aria-labelledby="...">`**, kèm `position: sticky` cho header (`thead`) và cột định danh đầu để người dùng bàn phím cuộn và đọc được cột.
+- Dialog form mở **toàn màn hình**. Ô nhập trên mobile: `min-block-size: 2.75rem` (44px), `font-size: max(1rem, 1em)` (**16px** — tránh trình duyệt tự zoom khi focus).
 
 ### Lớp touch — `@media (pointer: coarse)`
-- Nút ≥ **40px**, hàng danh sách/bảng ≥ **48px**, mục menu popover ≥ 40px, segmented ≥ 36px; hai mục bấm kề nhau cách ≥ 8px.
-- Thiết bị `pointer: fine` (chuột/trackpad) giữ nguyên số đo desktop trong COMPONENTS.md. Badge/chip chỉ để ĐỌC thì giữ nguyên kích thước; chip bấm được phải theo cỡ touch.
+- Mọi vùng bấm tương tác (nút, mục menu popover, segmented, tab, ô select) đạt tối thiểu **44×44 CSS px** (`min-block-size: 2.75rem; min-inline-size: 2.75rem` = `--target-size` theo WCAG 2.5.5); hàng danh sách/bảng ≥ **48px** (`3rem`); hai mục bấm kề nhau cách ≥ 8px (hoặc mở rộng hit-area không chồng lấn).
+- Thiết bị `pointer: fine` (chuột/trackpad) giữ nguyên số đo desktop trong COMPONENTS.md (tối thiểu 24×24 CSS px theo WCAG 2.5.8). Badge/chip chỉ để ĐỌC thì giữ nguyên kích thước; chip bấm được phải theo cỡ touch (`--target-size`).
 
 ### Routing Studio trên mobile = chế độ xem
 - Xem các dây dạng danh sách lane thu gọn (collapsible, mục K — đúng bố cục §10); thao tác cho phép: tạm dừng/kích hoạt leg, di chuyển leg bằng nút ↑ ↓, duyệt hoặc từ chối commit của agent, mở form sửa (dialog toàn màn hình).
@@ -151,10 +159,10 @@ Thiết kế gốc là desktop; xuống các cỡ nhỏ hơn thì **xếp lại 
 - Bố cục desktop: **cột chồng lane** (trái, co giãn) + **inspector cố định 312px** (phải, sửa leg — giữ nguyên như đã duyệt). Thanh **bản nháp** cao 46px nền `--info-bg` viền `--info-border` ngay dưới tiêu đề trang, luôn hiện khi có nháp: số thay đổi + tóm tắt thay đổi + Hủy nháp / Xem diff / Mô phỏng / Commit (Primary, ghi rõ "Commit → v<n+1>").
 - **Lane (dây)**: mỗi lane là một collapsible (mục K). **Đầu lane** cao 40px: tay kéo ⋮⋮ + tên template + số leg + badge tóm tắt (tỉ lệ lỗi · cache) + dòng nhỏ "Đang gán cho: …" (chỉ-đọc) + ⋮ + chevron mở/đóng; lane đóng vẫn lộ các tóm tắt này.
 - **Lọc nhanh Studio** (thanh lọc nhanh, COMPONENTS §AE — chỉ lọc cách hiển thị, không thuộc bản nháp): ô tìm kiếm khớp **tên template · tên leg · provider** + chip **Tất cả · Có lỗi 24h · Chưa gán ô nào**. Lane không khớp thì ẩn; lane khớp nhờ một leg bên trong thì **tự mở** và thẻ leg đó được **khoanh sáng**; có nút ✕ xóa lọc và dòng "Đang hiện n/m dây" khi đang lọc.
-- **Thứ tự lane**: lane mới tạo luôn nằm **trên cùng** chồng. Người dùng **kéo thả đầu lane** (tay kéo ⋮⋮, kéo dọc trong chồng) để sắp xếp lại thứ tự các dây; thay thế cho bàn phím/cảm ứng là hai mục "Đưa lên" / "Đưa xuống" trong menu ⋮ của lane. Thứ tự lane đi qua **bản nháp** như mọi thay đổi Studio khác: kéo xong chỉ ghi vào nháp, Commit mới hiệu lực, Hủy nháp trả thứ tự cũ. Thứ tự DOM của các lane = thứ tự hiển thị này (agent đọc/ghi cùng một thứ tự). **Thân lane** nền `#f8fafc` (dark: một nấc trên nền thẻ) chứa đúng một dây NGANG: khối đầu → các thẻ leg → khối kết thúc; dây dài hơn bề ngang thân thì **cuộn ngang trong thân lane** (không tràn trang). Mặc định mở lane đầu tiên; mở/đóng từng lane độc lập.
-- **Khối đầu dây**: nền `--text` chữ trắng, 104×64, ghi "REQUEST VÀO" + loại request mẫu đang mô phỏng (badge). **Khối kết thúc**: 58×64 ghi "200 / hết dây: 5xx".
-- **Thẻ leg**: 158×64, bo 10, viền `--border`; đang chọn = viền accent 2px; **leg mới trong nháp = viền accent nét đứt + nhãn "+ MỚI (nháp)"**; leg dùng chung nhiều dây có nhãn "dùng chung". Hàng 1: chấm trạng thái + tên 12/700 + "Prov X · n keys". Hàng 2: chip năng lực 34×16 chữ 9/600 — năng lực bị cổng chặn hiện chip đỏ "✕ TOOL". Hàng 3: số liệu 24h (req · lỗi · cache) chữ 10. Cuối dây, trước khối kết thúc, có thẻ đứt nét "+ Thêm leg" mở bộ chọn leg từ catalog.
-- Thứ tự DOM của thẻ leg trong một lane = thứ tự duyệt dây của template đó (agent đọc qua accessibility tree); các lane theo thứ tự template; dây nối/mũi tên chỉ là trang trí `aria-hidden`. Kéo thả đổi thứ tự leg = kéo NGANG trong lane của nó (vẫn `moveBefore`, vẫn có ↑ ↓/← → thay thế).
+- **Thứ tự lane**: lane mới tạo luôn nằm **trên cùng** chồng. Người dùng **kéo thả đầu lane** (tay kéo ⋮⋮, kéo dọc trong chồng) để sắp xếp lại thứ tự các dây; thay thế cho bàn phím/cảm ứng là hai mục "Đưa lên" / "Đưa xuống" trong menu ⋮ của lane. Thứ tự lane đi qua **bản nháp** như mọi thay đổi Studio khác: kéo xong chỉ ghi vào nháp, Commit mới hiệu lực, Hủy nháp trả thứ tự cũ. Thứ tự DOM của các lane = thứ tự hiển thị này (agent đọc/ghi cùng một thứ tự). **Thân lane** nền `--surface-muted` chứa đúng một dây NGANG (bọc vùng cuộn ngang với `tabindex="0" role="region" aria-label="..."`): khối đầu → các thẻ leg → khối kết thúc; dây dài hơn bề ngang thân thì **cuộn ngang trong thân lane** (không tràn trang). Mặc định mở lane đầu tiên; mở/đóng từng lane độc lập.
+- **Khối đầu dây**: nền `--text` chữ `--surface`, 104×64, ghi "REQUEST VÀO" + loại request mẫu đang mô phỏng (badge). **Khối kết thúc**: 58×64 ghi "200 / hết dây: 5xx".
+- **Thẻ leg**: min-width 158px, `min-block-size: 64px`, bo 10, viền `--border`; đang chọn = viền accent 2px; **leg mới trong nháp = viền accent nét đứt + nhãn "+ MỚI (nháp)"**; leg dùng chung nhiều dây có nhãn "dùng chung". Hàng 1: chấm trạng thái + tên `0.75rem/700` + "Prov X · n keys" `0.625rem` `--faint`. Hàng 2: chip năng lực 34×16 chữ 9/600 — năng lực bị cổng chặn hiện chip đỏ "✕ TOOL". Hàng 3: số liệu 24h (req · lỗi · cache) `0.625rem`. Cuối dây, trước khối kết thúc, có thẻ đứt nét "+ Thêm leg" mở bộ chọn leg từ catalog.
+- Thứ tự DOM của thẻ leg trong một lane = thứ tự duyệt dây của template đó (agent đọc qua accessibility tree); các lane theo thứ tự template; dây nối/mũi tên chỉ là trang trí `aria-hidden`. Kéo thả đổi thứ tự leg = kéo NGANG trong lane của nó (và đổi thứ tự lane = kéo DỌC): trong lúc kéo giữ node gốc trong slot, dịch chuyển bằng `translate` và vẽ drop marker bằng `::before`/`::after`; **chỉ gọi `moveBefore()` đúng một lần khi `pointerup`** (fallback `insertBefore()` + khôi phục `setPointerCapture` và `.focus()` khi chưa hỗ trợ `moveBefore`). Chỉ đặt `touch-action: none` và `-webkit-user-select: none; user-select: none` lên tay kéo `⋮⋮` (không khóa cuộn trên cả thẻ/lane), kèm nút ↑ ↓/← → thay thế và thông báo vị trí mới qua live region `polite`.
 - **Inspector**: tab pill (Thuộc tính / Kịch bản lỗi / Thống kê). Mục Thuộc tính liệt kê cổng dạng hàng chữ + badge Allow/Block; max context có thanh tỉ lệ (ngưỡng cho phép / tối đa vật lý); khung giờ giá ghi rõ cửa sổ + Allow/Block. Mục Kịch bản lỗi ghi preset + từng dòng "lớp lỗi → hành động". Cuối panel: thống kê 24h của leg + nút Sửa leg (Primary) / Tạm dừng (Secondary).
 - **Thanh mô phỏng** dưới chồng lane, cao 46px nền `--cache-bg`: kết quả simulate gần nhất cho template của lane đang sửa (lane đang mở / có leg đang chọn) với một loại request mẫu (chọn loại để xem đường đi hiệu dụng sau cổng) + số cảnh báo; chỉ khi mô phỏng sạch mới bật nút Commit.
 - Dưới cùng: dòng lịch sử phiên bản (v43 · ai commit · tóm tắt · Hoàn tác).
@@ -203,13 +211,13 @@ Hai form là `<dialog>` (mục H): provider 560px, leg **720px (bản rộng)**.
 
 ## 14. Trang Logs
 
-- **Bộ lọc đầy đủ** (áp đồng nhất cho cả 2 chế độ xem và cho file xuất): ô tìm (mã request / session / turn / prompt / route_reason) · **khoảng ngày Từ–Đến** + preset 1H/24H/7/30/60 ngày · Client · Provider · Leg · Model · **Key** (chọn theo leg, hiện dạng che/vân tay — khớp `key_fingerprint` của repo) · Loại request · Kết quả (status) · **Lớp lỗi** (5xx/429/4xx/timeout/stream/chỉ cổng chặn) · **Đối soát** (đã khớp/lệch/chưa đối soát) · Cache (hit/miss). Bộ lọc ít dùng nằm sau nút "+ Bộ lọc khác" để thanh lọc không phình. Trạng thái LIVE (Đang chảy / Dừng đóng băng) nằm cùng thanh lọc. Cuối thanh lọc luôn có nút **"Đặt lại bộ lọc"**: một bấm đưa mọi thứ về mặc định (xóa ô tìm, mọi select về "Tất cả", khoảng ngày về 60 ngày, bỏ chọn tag) — không cần xác nhận, áp ngay cho cả hai chế độ xem.
+- **Bộ lọc đầy đủ** (bọc trong `<search>`, áp đồng nhất cho cả 2 chế độ xem và cho file xuất): ô tìm (mã request / session / turn / prompt / route_reason; tắt `autocorrect`/`autocapitalize`/`spellcheck`) · **khoảng ngày Từ–Đến** + preset 1H/24H/7/30/60 ngày · Client · Provider · Leg · Model · **Key** (chọn theo leg, hiện dạng che/vân tay — khớp `key_fingerprint` của repo) · Loại request · Kết quả (status) · **Lớp lỗi** (5xx/429/4xx/timeout/stream/chỉ cổng chặn) · **Đối soát** (đã khớp/lệch/chưa đối soát) · Cache (hit/miss). Bộ lọc ít dùng nằm sau nút "+ Bộ lọc khác" để thanh lọc không phình. Trạng thái LIVE (Đang chảy / Dừng đóng băng) nằm cùng thanh lọc. Cuối thanh lọc luôn có nút **"Đặt lại bộ lọc"**: một bấm đưa mọi thứ về mặc định (xóa ô tìm, mọi select về "Tất cả", khoảng ngày về 60 ngày, bỏ chọn tag) — không cần xác nhận, áp ngay cho cả hai chế độ xem.
 - Dòng tóm tắt trên bảng: số request trong tầm nhìn · tỉ lệ lỗi · độ trễ p95 · chi phí · cache hit — tính theo đúng bộ lọc đang áp.
 - **Ô Thời gian luôn hiện đủ ngày + giờ** (yêu cầu của người dùng): hai dòng trong một ô — dòng chính giờ **HH:MM:SS**, dòng phụ ngày **DD/MM/YYYY** chữ nhỏ màu muted; áp dụng ở cả hai chế độ xem (hàng lượt dùng thời điểm bắt đầu lượt, đủ cả giây). Log giữ 60 ngày nên chỉ giờ phút giây là không xác định được thời điểm. Hàng Logs vì vậy cao 48px. Xuất dữ liệu luôn ghi timestamp đầy đủ.
 - Bảng (mục E): Thời gian · Client · Loại · **Đường đi** · Kết quả (badge) · **Vào · Cache · Ra · Cache %** · Chi phí · Độ trễ. Cột **Loại hiện dạng badge** (mục B) theo đúng bảng màu loại ở §4 — TEXT+TOOL xanh dương, VISION tím, SINH ẢNH hồng, SINH VIDEO vàng — luôn có chữ loại kèm màu (không chỉ màu), để quét nhanh request thuộc loại nào. Bốn cột token là **cột riêng** (không gộp một ô): số rút gọn dạng 48,2k ở bảng, số đầy đủ trong chi tiết mở rộng; **Cache % = cache ÷ (vào + cache)**, làm tròn số nguyên, hiện "—" khi mẫu số bằng 0, và tô **teal (họ màu cache)** khi ≥50% để quét nhanh. Cột Đường đi là trung tâm của trang: dạng chữ nén "A-1 ✕ 5xx → B-1", "A-2 ⛔ cổng: TEXT Block → B-1" — đọc một dòng biết ngay request chạy thế nào; cổng chặn hiện trong đường đi nhưng **không tính là lỗi**.
 - Hàng mở rộng (collapsible, mục K): chi tiết request — mã request, phiên bản cấu hình lúc chạy, endpoint; **từng lần thử** đánh số (leg · key dạng che · kết quả/thời gian · hành động mà kịch bản lỗi của leg đã thực hiện); ghi chú quyết định cổng liên quan; hành động: Sao chép JSON · Mở leg trong Studio · Lọc theo request này.
 - Nguyên tắc dữ liệu: chỉ lưu **siêu dữ liệu** (router chỉ route và ghi log, không quản context) — nội dung prompt/response không lưu mặc định; key luôn dạng che (mục R). Log giữ **60 ngày** (yêu cầu của nh-router để phục vụ đánh giá hiệu quả — repo cũ mặc định 14 ngày, cần đặt lại cấu hình dọn dẹp), xuất được **JSONL (mặc định — tối ưu cho agent) / CSV / JSON** theo đúng bộ lọc đang áp.
-- Bộ lọc "Kết quả" có lựa chọn riêng **"Chỉ cổng chặn"** để kiểm tra cổng chặn đúng ý đồ mà không lẫn lỗi thật. Trên mobile bảng giữ dạng bảng cuộn ngang (ngoại lệ ở mục 9).
+- Bộ lọc "Kết quả" có lựa chọn riêng **"Chỉ cổng chặn"** để kiểm tra cổng chặn đúng ý đồ mà không lẫn lỗi thật. Trên mobile bảng giữ dạng bảng cuộn ngang (ngoại lệ ở mục 9), bọc trong `<div tabindex="0" role="region" aria-labelledby="...">` có sticky `thead` và cột Thời gian/Client.
 - **Phân trang lazy (bắt buộc — chỉ đạo 2026-11-19)**: log giữ 60 ngày nên **tuyệt đối không tải hết một lần** (trang sẽ đơ vài giây). Bảng luôn phân trang phía server theo đúng API sẵn có (50/trang, tối đa 200): **chỉ trang hiện tại được tải và dựng DOM** (tối đa bằng kích thước trang), chi tiết mở rộng (danh sách lần thử) cũng chỉ tải khi bấm mở dòng đó. Thanh phân trang dưới bảng: chọn kích thước trang **25 / 50 / 100** (mặc định 50) · "Tổng n dòng" · nút ‹ › và số trang rút gọn có dấu … · nhảy tới trang. Đổi bộ lọc/kích thước trang = về trang 1. Chế độ Theo lượt phân trang theo lượt, cùng thanh điều khiển. Khi LIVE đang chảy: ở trang 1 thì dòng mới vào đầu như §14 đã tả; đang ở trang khác thì **không tự xô trang** — hiện pill "Có n dòng mới — về trang 1" để người dùng tự quyết. Xuất file vẫn xuất toàn bộ theo bộ lọc (server xuất, không qua DOM).
 
 - **Hiển thị request lỗi trong Logs** (áp cho cả 2 chế độ xem): chỉ request **thất bại cuối cùng** (hết dây/timeout/stream đứt không cứu được) mới nhuộm nền đỏ nhạt + badge error + ô đường đi họ error + một dòng trích lỗi cuối của upstream ngay dưới đường đi. Request **lỗi nhưng được failover cứu** → hàng trắng bình thường, badge 200, dấu ✕ chỉ nằm ở ô đường đi. **4xx do client** → badge xám trung tính, không nhuộm, không tính vào tỉ lệ lỗi của router. Chi tiết hàng lỗi mở rộng: danh sách lần thử (mục X) kèm thông báo lỗi upstream từng lần + hành động "Sao chép lỗi đầy đủ / Lọc các request lỗi giống vậy / Mở leg trong Studio". Ở cấp lượt: lượt lỗi khi mọi request đều lỗi (nhuộm như trên); lượt xong nhưng có request lỗi bên trong → hàng trắng + ghi chú warning "n/m request lỗi, đã failover cứu".
@@ -227,7 +235,7 @@ Hai form là `<dialog>` (mục H): provider 560px, leg **720px (bản rộng)**.
 - **Đầu trang**: dải 3 ô thống kê nhỏ: client đang bật (n/m) · request 24h qua mọi client · client thiếu dây bắt buộc (0; ô chuyển warning khi > 0). Nút "+ Thêm client" (Primary, duy nhất ở trang).
 - **Lọc nhanh Clients** (thanh lọc nhanh, COMPONENTS §AE — chỉ lọc cách hiển thị): ô tìm kiếm theo **tên client** + chip **Tất cả · Đang bật · Đã tắt · Thiếu dây bắt buộc**; lọc áp dụng ngay khi gõ/bấm (không nút Áp dụng), kèm dòng "Đang hiện n/m client" khi đang lọc và trạng thái rỗng (mục G) khi không client nào khớp. Dải thống kê ở đầu trang luôn tính trên TOÀN BỘ client, không theo bộ lọc.
 - **Thân — bảng client** (mục E): cột **Client** (tên + token che kiểu mục R `sk-client-••••9f3a` + badge trạng thái Đang bật / Đã tắt) · **TEXT_TOOL (bắt buộc)** · **VISION** · **IMAGE** · **VIDEO** — bốn cột slot, mỗi ô là select chọn template hoặc "— chưa nối" · **Req 24h** · **Chi phí 24h** · ⋮.
-- **Luật gán**: mỗi client tối đa 4 dây (4 ô), tối thiểu phải có TEXT_TOOL — chọn "— chưa nối" ở cột TEXT_TOOL bị chặn tại chỗ (select quay về giá trị cũ) + lỗi validate hiện ngay dưới bảng và chặn Commit ở thanh nháp; ba cột còn lại để trống tự do. Ghi chú cố định dưới bảng: "Request thuộc loại chưa nối trả lỗi ngay vì không có dây để chạy."
+- **Luật gán**: mỗi client tối đa 4 dây (4 ô), tối thiểu phải có TEXT_TOOL — `<select>` ở cột TEXT_TOOL chỉ liệt kê các template hiện có (**không** render option `"— chưa nối"`), nhất quán với dialog Thêm client; ba cột còn lại có `"— chưa nối"` để trống tự do. Ghi chú cố định dưới bảng: "Request thuộc loại chưa nối trả lỗi ngay vì không có dây để chạy."
 - **Trạng thái client**: switch Bật/Tắt ở menu ⋮ hoặc ngay cột Client. Client đã tắt: hàng mờ 75%, mọi request của client đó bị từ chối ngay ở đầu vào (không tính vào lỗi router, vẫn ghi log với kết quả riêng). **Khi client đã tắt, toàn bộ ô gán template và các nút token trong hàng của nó bị khóa (disabled, không bấm/sửa được)** — chỉ nút Bật còn hoạt động; muốn đổi gán hay thao tác token phải bật client trước.
 - **Token client KHÔNG phải bí mật** — nó chỉ để xác thực client nào đang gọi tới, như một định danh. Vì vậy: hiển thị trong bảng ở dạng rút gọn cho gọn, nhưng "Hiện token" mở xem đầy đủ ngay, không cần xác nhận, không tự che, không ghi lịch sử xem; nút Sao chép luôn sẵn. "Đổi token" (rotate) ở menu ⋮ chỉ là cấp lại định danh: token cũ mất hiệu lực ngay, token mới hiện ngay trong hàng. Phân biệt rõ với **API key của provider (mục R)** — đó mới là bí mật thật, giữ nguyên chế độ che/xác nhận/ghi log.
 - **Thêm client**: dialog (mục H, 560px; bản vẽ `09-clients/client-add-dialog-current.svg`): phụ đề "Client là ứng dụng gọi router bằng token riêng." · **Tên client \*** (hint: "Tên hiển thị trong Dashboard, Logs và ma trận gán."; gửi trống → lỗi inline đỏ "Chưa nhập tên client" ngay dưới ô, dialog không đóng) · **Template cho TEXT_TOOL \*** — cạnh nhãn có pill đỏ "bắt buộc" (mục B), select chỉ gồm các template (mặc định "Chuẩn", KHÔNG có lựa chọn để trống), hint "Mỗi client phải có ít nhất dây TEXT_TOOL — không để trống được." · khối **"Dây tùy chọn"**: ba select VISION / IMAGE / VIDEO xếp dọc, mặc định "— chưa nối" · hộp ghi chú info (component AA) về token tự sinh · chân: Hủy bỏ / Thêm client. Token tự sinh khi lưu và hiện ngay trong hàng client mới — xem/sao chép lại tự do bất cứ lúc nào, không có hộp "hiện một lần".
@@ -239,7 +247,7 @@ Hai form là `<dialog>` (mục H): provider 560px, leg **720px (bản rộng)**.
 ## 16. Hộp lệnh ngôn ngữ tự nhiên (⌘K mở rộng)
 
 - **Điểm vào**: palette ⌘K dùng chung một ô nhập. Gõ tên trang/lệnh nhanh → kết quả điều hướng như cũ; gõ thành câu (hoặc không có kết quả khớp) → xuất hiện dòng "Xử lý lệnh bằng AI: '<câu đã gõ>' ⏎" ở cuối danh sách. Cũng mở được bằng nút "⌘K Lệnh" trên topbar.
-- **Luồng xử lý**: gửi câu lệnh → trạng thái "Đang phân tích lệnh…" (skeleton, mục L) → model phân tích thành danh sách hành động trên đúng bề mặt tool của agent (DESIGN §4) → tạo **bản nháp** + validate + simulate tự động → hiện **thẻ xác nhận lệnh** (component AB): danh sách hành động đánh số viết bằng câu chữ đầy đủ ("Thêm leg B-1 vào template 'Chuẩn', sau A-2"), dòng kết quả mô phỏng, nút **Commit** / Xem diff / Hủy. Chưa bấm Commit thì không có gì thay đổi; Hủy = bỏ bản nháp.
+- **Luồng xử lý**: gửi câu lệnh (**chỉ xử lý `Enter` khi `!event.isComposing`** để không gửi nhầm khi người dùng đang gõ dấu tiếng Việt qua IME) → trạng thái "Đang phân tích lệnh…" (skeleton, mục L) → model phân tích thành danh sách hành động trên đúng bề mặt tool của agent (DESIGN §4) → tạo **bản nháp** + validate + simulate tự động → hiện **thẻ xác nhận lệnh** (component AB): danh sách hành động đánh số viết bằng câu chữ đầy đủ ("Thêm leg B-1 vào template 'Chuẩn', sau A-2"), dòng kết quả mô phỏng, nút **Commit** / Xem diff / Hủy. Chưa bấm Commit thì không có gì thay đổi; Hủy = bỏ bản nháp.
 - **Hỏi lại khi thiếu thông tin**: lệnh mơ hồ ("gắn dây cho Cline") → thẻ chuyển thành câu hỏi + chip chọn (TEXT_TOOL / VISION / IMAGE / VIDEO…); chọn xong mới phân tích tiếp. Không tự đoán những chỗ ảnh hưởng định tuyến.
 - **Câu hỏi tra cứu**: lệnh dạng câu hỏi ("hôm nay leg nào lỗi nhiều nhất?", "tháng này tốn bao nhiêu tiền 1 lượt prompt?") → trả lời ngay trong thẻ bằng số liệu thật + nút mở trang liên quan (Logs/Dashboard). Không tạo bản nháp.
 - **Hành động nguy hiểm** (xóa template, tắt client, gỡ leg khỏi mọi dây): thẻ xác nhận ghi rõ hậu quả bằng chữ (như mục S) và nút Commit đổi thành nút nguy hiểm — vẫn một lần bấm của người dùng, không thêm hộp xác nhận lồng nhau.

@@ -1,6 +1,6 @@
 # nh-router
 
-![Tests](https://img.shields.io/badge/Tests-4%2F4%20Passing-047857)
+![Tests](https://img.shields.io/badge/Tests-11%2F11%20Passing-047857)
 
 Router proxy thế hệ mới cho coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Hermes...),
 thay thế `smart-ai-router`. Nguyên tắc lõi giữ nguyên: **router chỉ route và log,
@@ -22,10 +22,11 @@ không quản lý hay cắt xén context**.
 
 ## Cấu trúc dự án & Tài liệu
 
-- [SPEC.md](SPEC.md) — đặc tả kiến trúc tổng thể (v0.1.0) và Audit & Bug Fix Matrix.
+- [SPEC.md](SPEC.md) — đặc tả kiến trúc tổng thể (v0.1.1) và Audit & Bug Fix Matrix.
 - [CHANGELOG.md](CHANGELOG.md) — nhật ký thay đổi dự án.
 - [docs/DESIGN.md](docs/DESIGN.md) — tài liệu thiết kế đã chốt (mô hình định tuyến, cổng, kịch bản lỗi, bề mặt tool cho agent, quy tắc UI & stack kỹ thuật).
 - [docs/BACKEND-AUDIT-2026-11-20.md](docs/BACKEND-AUDIT-2026-11-20.md) — báo cáo audit backend `smart-ai-router` v2.7.77.
+- [docs/BACKEND-PLAN.md](docs/BACKEND-PLAN.md) — kế hoạch & đặc tả kỹ thuật chi tiết phát triển Backend (dành cho agent triển khai & review tìm bug).
 - [docs/UI-AUDIT-2026-11-20.md](docs/UI-AUDIT-2026-11-20.md) — báo cáo audit bộ UI theo `modern-web-guidance` (kèm số đo WCAG 2.1 và kế hoạch vá `C1`–`C4`, `M1`–`M6`).
 - [docs/design/UI-SPEC.md](docs/design/UI-SPEC.md) — thông số giao diện chuẩn cho mọi màn hình.
 - [docs/design/COMPONENTS.md](docs/design/COMPONENTS.md) — đặc tả 31 nhóm component dùng chung (`A`–`AE`).

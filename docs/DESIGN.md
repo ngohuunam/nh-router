@@ -67,18 +67,17 @@
 
 ## 5. Quy tắc UI (xây mới 100%, theo modern-web-guidance)
 
-- Bỏ toàn bộ UI + theme cũ của smart-ai-router. Một bộ **design tokens**,
-  `color-scheme: light dark` + toggle Sáng/Tối/Auto ghi đè theo người dùng.
-- Component gốc thay hàng thủ công: `<dialog>` cho inspector/form, **Popover API** cho menu/tooltip,
-  form dùng `accent-color` + `:user-invalid`.
+- Bỏ toàn bộ UI + theme cũ của smart-ai-router. Một bộ **design tokens** (`tokens.css`),
+  `<meta name="color-scheme" content="light dark">` + `color-scheme: light dark` + `light-dark()` + toggle Sáng/Tối/Auto chống FOUC, hỗ trợ `<meta name="text-scale" content="scale">` và đơn vị `rem` + `min-block-size`.
+- Component gốc thay hàng thủ công: `<dialog>` (`showModal()`, khóa cuộn nền qua `overscroll-behavior: contain`, cấm `body { overflow: hidden }`), **Popover API** tách 3 chế độ (`auto` + `commandfor`/`focusgroup` cho menu, `hint` + `interestfor` cho tooltip, `manual` + `ariaNotify()` cho toast; bọc Anchor Positioning trong `@supports`), `<progress>` cho quota/tiến trình/spinner, `<input type="checkbox" switch>`, form dùng `accent-color` + `:user-invalid` đồng bộ với `aria-invalid`.
 - **Canvas bằng phần tử DOM** (không vẽ vào `<canvas>`): mỗi leg là một element có
   vai trò/tên/trạng thái bằng chữ; mỗi dây là danh sách có thứ tự — DOM order = thứ tự chạy;
   dây nối SVG chỉ trang trí, ẩn khỏi accessibility tree. Mục tiêu: agent đọc hiểu và
   thao tác được giao diện (Machine Experience), đồng thời đạt WCAG.
-- Kéo sắp xếp lại bằng `moveBefore()` + thao tác phím thay thế; animation tôn trọng
-  `prefers-reduced-motion`; panel co giãn bằng container queries.
-- Trạng thái không bao giờ chỉ bằng màu: luôn kèm ký hiệu + chữ; tương phản chữ ≥ 4,5:1, UI ≥ 3:1;
-  hỗ trợ Forced Colors Mode.
+- Kéo sắp xếp lại gọi `moveBefore()` một lần khi `pointerup` (kèm fallback `insertBefore()` + thao tác phím thay thế); animation tôn trọng
+  `prefers-reduced-motion`; panel co giãn bằng container queries; bảng/lane cuộn ngang bọc `tabindex="0" role="region"`.
+- Trạng thái không bao giờ chỉ bằng màu: luôn kèm ký hiệu + chữ; tương phản chữ ≥ 4,5:1, UI/scrollbar ≥ 3:1 (đã kiểm chứng bằng test tự động trên `tokens.css`);
+  hỗ trợ `@media (prefers-contrast: more)` và Forced Colors Mode.
 - Hướng thẩm mỹ tham chiếu trend 2026 cho dev tools: barely-there/calm (Linear, Raycast),
   dark-first bằng tokens, bento cho trang tổng quan, command palette, progressive disclosure.
 
@@ -107,5 +106,9 @@
 ## 8. Stack kỹ thuật (ĐÃ CHỐT 2026-11-19)
 
 - **Frontend: TypeScript + Lit (Web Components) + Vite.** Lý do: thiết kế là DOM thật có thứ tự (DOM order = thứ tự chạy dây, mỗi leg là element có tên + trạng thái chữ cho agent đọc) — Lit render DOM thật, giữ được `moveBefore()` và tính agent-readable; `<dialog>`/Popover/container queries/View Transitions dùng native, không framework nào cản. `tokens.css` là hệ styling duy nhất — không Tailwind/framework CSS. Kiểm thử: Vitest + Playwright.
+  - **Quy tắc Lit / Web Components bắt buộc** (theo `modern-web-guidance`):
+    1. **Không để ID cắt ngang Shadow DOM**: `aria-labelledby`, `aria-describedby`, `commandfor`, `popovertarget`, `interestfor` chỉ tìm ID trong cùng một cây DOM/Shadow Root — các component bố cục/danh sách/form của Lit ưu tiên render Light DOM (`createRenderRoot() { return this; }`) để giữ DOM phẳng cho agent và liên kết ID liền mạch, hoặc giữ trọn trigger + target trong cùng một Shadow Root (`attachShadow({ mode: 'open' })`, cấm `mode: 'closed'`).
+    2. **`connectedMoveCallback()` cho `moveBefore()`**: khi di chuyển phần tử Lit bằng `moveBefore()`, trình duyệt không gọi `connectedCallback`/`disconnectedCallback` mà gọi `connectedMoveCallback()`; các component kéo thả phải cài đặt hook này nếu có state phụ thuộc vị trí DOM.
+    3. **Styling xuyên biên Shadow DOM**: form control (`<button>`, `<input>`, `<select>`) trong Shadow DOM phải khai báo `font: inherit` (và `color: inherit` khi cần); **cấm dùng `:host-context()`** (chỉ có trên Chromium), thay bằng inherited CSS custom properties từ `tokens.css`.
 - **Backend: Python + FastAPI + SQLite** — kế thừa smart-ai-router (adapter provider, failover, ghi log, tính tiền bê sang). API cho UI và bề mặt tool cho agent dùng chung một lớp service (đọc state / draft / validate / simulate / commit, khóa version lạc quan); live update bằng SSE. Một tiến trình phục vụ cả proxy lẫn file tĩnh UI.
 - **Đã loại**: React/Vue (virtual DOM ngược triết lý DOM-cho-agent, phá moveBefore và thứ tự DOM); bê nguyên UI cũ của smart-ai-router; framework CSS đè lên hệ token.
