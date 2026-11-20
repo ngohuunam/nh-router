@@ -1,0 +1,61 @@
+# AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
+
+> **Nạp tự động cho mọi AI Coding Agent** (Claude Code, Cursor, Cline, Codex, Antigravity, Hermes...).  
+> **Triết lý lõi:** Router chỉ route và ghi log siêu dữ liệu (không cắt xén context). **CLI `nhctl` là bề mặt chính cho Agent; Web UI & REST API là bề mặt phụ.**
+
+---
+
+## 1. Tài liệu nguồn sự thật (đọc trước khi viết/sửa code)
+
+| Tài liệu | Vai trò | Đường dẫn tuyệt đối |
+|---|---|---|
+| Bộ quy chuẩn Micro-Atom & CLI | Luật kiến trúc `A1`–`A8`, cây thư mục, chuẩn `nhctl --json`, bảng cắt nhỏ atom | `d:\Code\nh-router\docs\ATOMIC-ARCHITECTURE-RULES.md` |
+| Kế hoạch Backend (`0.2.0-plan-rev2`) | DDL 13+3 bảng SQLite, phân quyền 4 Principal, SSRF/AEAD, engine định tuyến, APIs | `d:\Code\nh-router\docs\BACKEND-PLAN.md` |
+| Đặc tả tổng thể & Bug Fix Matrix | Tổng quan hệ thống & ma trận lỗi đã kiểm chứng | `d:\Code\nh-router\SPEC.md` |
+| Skill thao tác Routing Studio | Quy trình 9 bước + 18+ atomic tools cho agent | `d:\Code\nh-router\skills\routing-studio-agent\SKILL.md` |
+| Đặc tả UI & Components | Thông số 5 màn hình, hộp lệnh ⌘K, 31 components (`A`–`AE`) | `d:\Code\nh-router\docs\design\UI-SPEC.md` |
+
+---
+
+## 2. Tám Quy Tắc Cứng (Rules `A1`–`A8` — Tóm tắt bắt buộc)
+
+1. **`A1` — Trần Micro-Atom `≤ 250 dòng`** (mục tiêu `50–180 dòng`). Mỗi file trong `*_atoms/` chỉ làm **1 việc nguyên tử**. Chạm `> 250 dòng` phải tách đôi ngay.
+2. **`A2` — Facade `≤ 100 dòng`**, `normalizer.py ≤ 70 dòng`, HTTP API Adapter (`app/api/*.py`) **`≤ 120 dòng`** (chỉ map HTTP ↔ Core/DB, không chứa SQL hay logic nghiệp vụ).
+3. **`A3` — Typed Pure Functions & Explicit Transaction:** Không tạo God-Class monkeypatching (`cls.m = atom.m`). Mọi `repo_*` nhận `conn` (`Tx: participant`) và **CẤM tự gọi `conn.commit()`/`rollback()`** — transaction bọc ở atom `Tx: owner` (`with storage.transaction() as conn:`).
+4. **`A4` — Đặt tên `1-Hop Glob`:** Cấm tuyệt đối `utils.py`, `helpers.py`, `common.py`, `misc.py`, `base.py`, `service.py`, `manager.py`, `handlers.py`, `models.py`, `schemas.py`, `tools.py`, `core.py`.
+5. **`A5` — Cây phẳng 2 cấp dưới `app/` & DAG một chiều:** `app/<layer>/<domain_atoms>/<atom_file>.py`. Không lồng sâu hơn, không import ngược tầng (`db_atoms` không import `core`/`api`/`cli`).
+6. **`A6` — Header `[ATOM]` 3 dòng đầu file:** Mọi file trong `*_atoms/` mở đầu bằng `"""[ATOM] ...` / `CLI: ... | Tool: ... | Spec: ...` / `Tx: owner|participant|none | Inputs: ... -> Outputs: ...` để Agent grep 1 lần thấy toàn bản đồ.
+7. **`A7` — CLI Agent-First (`nhctl`):** 100% tính năng cấu hình/tra cứu (kể cả 22 tools trong `SKILL.md`) phải gọi được qua `nhctl ... --json` với Semantic Exit Codes (`0`, `2`, `3`, `4`, `5`, `6`, `7`), `next_suggested_commands`, và cơ chế `Dual-Mode` (CLI ghi thẳng SQLite rồi gửi tín hiệu read-only `reload-snapshot` tới Daemon để cập nhật RAM + bắn SSE).
+8. **`A8` — Guard tự động bằng `pytest`:** Luôn chạy `python -m pytest -v` trước khi báo xong hoặc commit.
+
+---
+
+## 3. Lệnh Tìm Kiếm 1 Bước & Định Tuyến Nhanh Cho Agent
+
+### Lệnh copy-paste tìm toàn bộ bản đồ Micro-Atom trong < 0.5s (khi `app/` tồn tại)
+```powershell
+Get-ChildItem app -Recurse -Filter *.py | Select-String -Pattern '^"""\[ATOM\]|CLI:|Tool:|Tx:'
+```
+*(Hoặc chạy thẳng `nhctl map --json`.)*
+
+### Bảng định tuyến nhanh (`Muốn làm gì → CLI nhctl → Thư mục Micro-Atom`)
+
+| Nhiệm vụ | Lệnh CLI `nhctl` (khi runtime sẵn sàng) | Thư mục Micro-Atom đích |
+|---|---|---|
+| Xem state, catalog, JSON schema, atom map | `nhctl state show --json`, `nhctl catalog list --json`, `nhctl schema --json`, `nhctl map --json` | `app/core/draft_atoms/`, `app/cli/cli_atoms/` |
+| Tạo/sửa template, gán ô, sửa leg/gate/script trên nháp | `nhctl draft ... --json` hoặc `nhctl draft apply -f plan.json --json` | `app/core/draft_atoms/` |
+| Validate, simulate, diff, commit, undo | `nhctl draft validate\|simulate\|diff\|commit`, `nhctl version undo` | `app/core/draft_atoms/` |
+| Quản trị Provider, Leg, API Key/OAuth, Probe ví | `nhctl provider ... --json`, `nhctl leg ...`, `nhctl key ...` | `app/core/catalog_atoms/` |
+| Quản trị Client & Rotate Token | `nhctl client list\|add\|toggle\|rotate-token\|delete --json` | `app/core/catalog_atoms/` |
+| Xem Logs Request / Lượt prompt, Tag, Export | `nhctl logs requests\|turns\|show\|tag\|export --json` | `app/db/db_atoms/repo_logs_*` |
+| Phân loại request, Cổng AND, Kịch bản lỗi 6 lớp | `nhctl draft simulate ... --json` | `app/core/classify_atoms/`, `gate_atoms/`, `error_atoms/` |
+| Giao thức OpenAI/Anthropic/Responses & Streaming B94/B95 | `nhctl serve` | `app/adapters/norm_atoms/`, `upstream_atoms/` |
+| Hộp lệnh tiếng Việt (`⌘K` / Terminal) | `nhctl ask "<câu tiếng Việt>" --json` | `app/core/assistant_atoms/` |
+
+---
+
+## 4. Kiểm thử dự án
+```powershell
+python -m pytest -v
+```
+*(Hiện tại tính tới `2026-11-20`: đang ở giai đoạn đặc tả `0.1.1` / `0.2.0-plan-rev2`, chưa tạo thư mục `app/`.)*

@@ -45,7 +45,9 @@ def test_core_docs_exist_and_non_empty() -> None:
         ROOT / "README.md",
         ROOT / "SPEC.md",
         ROOT / "CHANGELOG.md",
+        ROOT / "AGENTS.md",
         DESIGN_MD,
+        ROOT / "docs" / "ATOMIC-ARCHITECTURE-RULES.md",
         ROOT / "docs" / "BACKEND-AUDIT-2026-11-20.md",
         ROOT / "docs" / "BACKEND-PLAN.md",
         ROOT / "docs" / "UI-AUDIT-2026-11-20.md",
@@ -359,3 +361,87 @@ def test_backend_plan_addresses_all_br_and_bi_audit_items() -> None:
         "snapshot_publish_lock",
     ):
         assert required_snippet in plan, f"Thiếu đặc tả `{required_snippet}` trong docs/BACKEND-PLAN.md"
+
+
+def test_atomic_architecture_rules_and_cli_agent_first_spec() -> None:
+    """Bộ quy chuẩn Micro-Atom (A1-A8) và CLI Agent-First nhctl đầy đủ để agent khác review."""
+    rules = (ROOT / "docs" / "ATOMIC-ARCHITECTURE-RULES.md").read_text(encoding="utf-8")
+    agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+
+    # 8 quy tắc A1..A8 & các trần kích thước
+    for code in ("A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8"):
+        assert code in rules, f"Thiếu quy tắc `{code}` trong docs/ATOMIC-ARCHITECTURE-RULES.md"
+        assert code in agents, f"Thiếu quy tắc `{code}` trong AGENTS.md"
+
+    assert "250" in rules and "100" in rules and "120" in rules
+    assert "250" in agents and "100" in agents
+
+    # Danh sách tên file bị cấm (Rule A4)
+    for forbidden in ("utils.py", "helpers.py", "common.py", "service.py", "manager.py"):
+        assert forbidden in rules, f"Thiếu tên file bị cấm `{forbidden}` trong Rules"
+
+    # Khuôn header [ATOM] 3 dòng & lệnh 1-hop grep đã kiểm chứng trên PS 5.1 (AB-01)
+    for marker in ('"""[ATOM]', "CLI:", "Tool:", "Tx:", "Get-ChildItem app -Recurse"):
+        assert marker in rules and marker in agents, f"Thiếu chuẩn header/grep `{marker}`"
+
+    # Đặc tả CLI nhctl Agent-First, JSON, Exit codes, Dual-Mode & Decomposition Map
+    for cli_marker in (
+        "nhctl",
+        "--json",
+        "next_suggested_commands",
+        "Dual-Mode",
+        "nhctl draft apply",
+        "nhctl schema",
+        "nhctl map --json",
+        "stream_executor.py",
+        "wallet_probe.py",
+        "Checklist & Điểm Nóng Cho AI Agent Reviewer",
+        "Chưa làm / Chưa verify",
+    ):
+        assert cli_marker in rules, f"Thiếu đặc tả `{cli_marker}` trong docs/ATOMIC-ARCHITECTURE-RULES.md"
+
+    # Semantic exit codes 0, 2, 3, 4, 5, 6, 7
+    for code_num in ("`0`", "`2`", "`3`", "`4`", "`5`", "`6`", "`7`"):
+        assert code_num in rules, f"Thiếu semantic exit code {code_num} trong Rules"
+
+
+def test_atomic_rules_address_all_ab_and_ai_audit_items() -> None:
+    """docs/ATOMIC-ARCHITECTURE-RULES.md (0.1.1-rules) đóng đủ AB-01..10 & AI-01..10."""
+    rules = (ROOT / "docs" / "ATOMIC-ARCHITECTURE-RULES.md").read_text(encoding="utf-8")
+    skill = (ROOT / "skills" / "routing-studio-agent" / "SKILL.md").read_text(encoding="utf-8")
+
+    for idx in range(1, 11):
+        ab = f"AB-{idx:02d}"
+        ai = f"AI-{idx:02d}"
+        assert ab in rules, f"Thiếu mã audit `{ab}` trong docs/ATOMIC-ARCHITECTURE-RULES.md"
+        assert ai in rules, f"Thiếu mã cải tiến `{ai}` trong docs/ATOMIC-ARCHITECTURE-RULES.md"
+
+    # AB-02: Số đếm chuẩn 76 Micro-Atoms / 9 Thin Facades
+    assert "76 Micro-Atoms" in rules and "9 Thin Facades" in rules
+
+    # AB-03: Đủ 4 file legacy bổ sung trong Decomposition Map
+    for legacy_file in (
+        "schema_migration.py",
+        "failover_policy.py",
+        "provider_admin_endpoints.py",
+        "main.py",
+    ):
+        assert legacy_file in rules, f"Thiếu phân rã `{legacy_file}` trong Decomposition Map"
+
+    # AB-04: Parity 2 chiều với SKILL.md §2
+    for added_tool in ("rename_template", "reorder_templates", "stage_client_changes", "undo_version"):
+        assert f"`{added_tool}`" in skill, f"Thiếu tool `{added_tool}` trong SKILL.md"
+        assert added_tool in rules, f"Thiếu tool `{added_tool}` trong ATOMIC-ARCHITECTURE-RULES.md"
+
+    # AB-05, AB-06, AB-08, AB-09, AB-10
+    for snippet in (
+        "--expected-revision",
+        "pytest.skip(",
+        "FORBIDDEN_IMPORTS",
+        "process_start_time",
+        "Single Writer Path",
+        "Ma Trận Hướng Dịch Giao Thức Một Chiều",
+        '"schema_version": "1.0"',
+        "INTERNAL_ERROR",
+    ):
+        assert snippet in rules, f"Thiếu bản vá `{snippet}` trong ATOMIC-ARCHITECTURE-RULES.md"

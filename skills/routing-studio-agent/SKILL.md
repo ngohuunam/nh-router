@@ -35,7 +35,9 @@
 - **Bất biến**: thứ tự trong dây = thứ tự duyệt; hết dây (hoặc kịch bản lỗi ra lệnh `stop`)
   → trả lỗi về client; chi phí KHÔNG tham gia sắp xếp thứ tự dây.
 
-## 2. Danh sách tool (API trên backend router)
+## 2. Danh sách tool (CLI `nhctl` & API trên backend router)
+
+> **Ưu tiên Agent-First (`docs/ATOMIC-ARCHITECTURE-RULES.md`):** Khi chạy trên máy chủ có shell, Agent ưu tiên gọi trực tiếp qua **CLI `nhctl ... --json`** (bề mặt chính, ví dụ `nhctl state show --json`, `nhctl draft apply -f plan.json --json`) với cùng bộ tên tool & tham số dưới đây, hoặc gọi qua HTTP `/api/agent/tool` nếu chạy từ xa.
 
 ### 2.1 Đọc trạng thái
 | Tool | Tham số chính | Trả về |
@@ -50,13 +52,16 @@
 | `create_draft` | `base_version` | Mở draft từ một version cụ thể |
 | `create_template` | `draft_id`, `name` | Template mới với dây rỗng |
 | `clone_template` | `draft_id`, `from_template`, `name` | Nhân bản dây của template gốc |
+| `rename_template` | `draft_id`, `template_id`, `name` | Đổi tên template trong nháp |
+| `reorder_templates` | `draft_id`, `template_ids[]` | Đổi thứ tự dọc các lane template trên Studio |
 | `delete_template` | `draft_id`, `template_id` | PHÁ HỦY — xem hàng rào §5; bị chặn khi còn ô nào gán template này |
 | `assign_template` | `draft_id`, `client`, `type`, `template_id` | Gán template cho ô (client, loại request); `template_id=null` = ngắt nối ô — chỉ VISION/IMAGE/VIDEO, TEXT_TOOL không được ngắt |
+| `stage_client_changes` | `draft_id`, `client_id`, `name?`, `delete?` | Stage đổi tên hoặc xóa client đã tắt trong bản nháp (chỉ hiệu lực sau Commit) |
 | `add_leg` | `draft_id`, `template_id`, `leg_id`, `position?` | Leg phải có trong catalog; mặc định thêm cuối dây |
 | `remove_leg` | `draft_id`, `template_id`, `leg_id` | Chỉ gỡ khỏi dây của template đó, không xóa leg |
 | `move_leg` | `draft_id`, `template_id`, `leg_id`, `to_index` | Đổi thứ tự duyệt |
-| `set_attribute` | `draft_id`, `leg_id`, `attribute`, `mode` | mode cho capability: `allow`/`block`; cho context: `allow_up_to` (số); cho khung giờ: `{window, modifier, mode}` |
-| `set_error_script` | `draft_id`, `leg_id`, `rules[]` | rules: `{on, action, times?}` — ghi đè toàn bộ kịch bản của leg |
+| `set_attribute` | `draft_id`, `leg_id`, `attribute`, `mode`, `expected_revision?` | mode cho capability: `allow`/`block`; cho context: `allow_up_to` (số); cho khung giờ: `{window, modifier, mode}`; `expected_revision` chống ghi đè |
+| `set_error_script` | `draft_id`, `leg_id`, `rules[]`, `expected_revision?` | rules: `{on, action, times?}` — ghi đè toàn bộ kịch bản của leg |
 | `discard_draft` | `draft_id` | Hủy draft |
 
 ### 2.3 Kiểm chứng & chốt
@@ -65,7 +70,8 @@
 | `validate` | `draft_id` | Lỗi (client thiếu dây TEXT_TOOL bắt buộc, dây rỗng, leg không vào được dây vì thiếu capability, thuộc tính Block mâu thuẫn khai báo gốc...) + cảnh báo |
 | `simulate` | `draft_id`, `request_profile` | Đường đi từng bước: vào leg nào, bị cổng chặn ở đâu, RESP nào. profile: `{type, has_tool, context_tokens...}` |
 | `diff` | `draft_id` | Diff đọc được bằng chữ, để báo người dùng |
-| `commit` | `draft_id`, `base_version` | Version mới; nếu version đã bị người khác đổi → trả `conflict`, KHÔNG ghi đè |
+| `commit` | `draft_id`, `base_version`, `draft_revision?` | Version mới; nếu version hoặc revision đã bị đổi → trả `conflict`, KHÔNG ghi đè |
+| `undo_version` | `target_version?` | Hoàn tác về phiên bản trước bằng cách tạo commit version mới (chỉ `ui_admin`, không khôi phục secret/token cũ) |
 
 ## 3. Quy trình bắt buộc (không nhảy bước)
 

@@ -2,6 +2,34 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.3] - 2026-11-20
+
+### Added
+- **`docs/ATOMIC-RULES-AUDIT-2026-11-20.md`**: audit độc lập bộ quy chuẩn `docs/ATOMIC-ARCHITECTURE-RULES.md` (`0.1.0-rules`, 484 dòng) theo đề nghị §5 của chính tài liệu — ghi nhận **10 bug** (`AB-01`..`AB-10`) và **10 cải tiến** (`AI-01`..`AI-10`), kèm attribution agent và đối chiếu chéo 6 tài liệu nguồn sự thật:
+  - `AB-01` (P1, kiểm chứng thực nghiệm ngày `2026-11-20`): lệnh `Select-String -Path "app\**\*.py"` trong `ATOMIC-ARCHITECTURE-RULES.md:130-133`/`:473-476` và `AGENTS.md` §3 trả về **0 file** trên Windows PowerShell 5.1 — thay bằng `Get-ChildItem app -Recurse -Filter *.py | Select-String -Pattern ...`.
+  - `AB-02` (P1): số đếm "56 Micro-Atoms + 8 Facades" tại `:152`/`:401` sai so với chính cây §3.1 (thực tế **76 atoms / 9 facades**).
+  - `AB-03` (P1): Decomposition Map §3.2 thiếu 4/15 file legacy (`schema_migration.py` 620d, `provider_admin_endpoints.py` 537d, `failover_policy.py` 434d, `main.py` 410d).
+  - `AB-04`/`AB-05` (P1): parity lệch `SKILL.md §2` (tool ma `rename_template`/`reorder_templates`/`stage_client_changes`); hợp đồng `set-attribute` lệch 3 nơi và thiếu cờ `base_entity_revision` nên exit code 5 không thể đạt chủ động từ CLI.
+  - `AB-06`/`AB-07` (P1): mã guard mẫu Mục 6 không phủ A5/A7 như tuyên bố A8; A3 kẹt transaction với `maintenance_retention_60d.py` (guard chỉ cấm `.commit()` cho tiền tố `repo_*`).
+  - `AB-08`..`AB-10` (P2): lỗ hổng `daemon_control_token`/forward mutation qua loopback trong Dual-Mode; 2 file `norm_*_resp` cùng ghi hướng `<->` trùng scope; exit code `2` chồng lấn `4` + thiếu mã lỗi hệ thống.
+
+## [0.1.2] - 2026-11-20
+
+### Added
+- **`docs/ATOMIC-ARCHITECTURE-RULES.md`** (`0.1.1-rules`) và **`AGENTS.md`**: xây dựng và hoàn thiện bộ quy chuẩn cấu trúc Micro-Atom & CLI Agent-First cho `nh-router` (đã vá toàn bộ `AB-01`..`AB-10` & `AI-01`..`AI-10` từ `docs/ATOMIC-RULES-AUDIT-2026-11-20.md`):
+  - 8 quy tắc cứng (`A1`–`A8`): trần **Micro-Atom ≤ 250 dòng** (`50–180` dòng mục tiêu), **Facade ≤ 100 dòng**, **HTTP API Adapter ≤ 120 dòng**, Typed Pure Functions + Unit-of-Work (`Tx: owner | participant | none` trong header `[ATOM]`), cấm tên file chung chung (`utils.py`, `helpers.py`, `common.py`, `service.py`, `manager.py`...), cây thư mục phẳng 2 cấp + DAG một chiều, lệnh grep đã kiểm chứng PS 5.1 (`Get-ChildItem app -Recurse -Filter *.py | Select-String ...` + `nhctl map --json`), và mẫu test guard AST `tests/test_atomic_architecture.py` (phủ A1–A7, `pytest.skip` rõ lý do).
+  - Số đo thật ngày `2026-11-20` tại `D:\Code\smart-ai-router\app\` (`stream_executor.py` 629d, `wallet_probe.py` 625d, `schema_migration.py` 620d, `openai_responses.py` 617d...) kèm **Decomposition Map** đầy đủ (76 Micro-Atoms + 9 Thin Facades + 6 HTTP API Adapters) và **Ma trận hướng dịch 1 chiều** cho `norm_atoms`.
+  - Đặc tả **CLI Agent-First (`nhctl` / `python -m app.cli`)** là bề mặt điều khiển số 1: `--json` envelope (`schema_version: "1.0"`, `next_suggested_commands`), một nguồn schema `tool_schema_and_aliases.py` (`--mode`, `--expected-revision`), Semantic Exit Codes (`0/2/3/4/5/6/7`), Dual-Mode **Single Writer Path (SQLite)** + tín hiệu read-only `reload-snapshot` (`process_start_time`, `db_path_realpath`), 1-shot batch `nhctl draft apply`, và `nhctl schema --json`.
+  - Bổ sung 6 điểm nóng cho AI Agent Reviewer và bảng đối chiếu đóng `AB-01..10`, `AI-01..10`.
+
+### Changed
+- **`docs/BACKEND-PLAN.md`** (`0.2.0-plan-rev3`): đồng bộ lộ trình 4 pha và tham chiếu đầu tài liệu theo kiến trúc Micro-Atom ≤ 250 dòng & CLI `nhctl`.
+- **`skills/routing-studio-agent/SKILL.md`**: bổ sung hướng dẫn ưu tiên gọi trực tiếp qua CLI `nhctl ... --json` tại §2, đồng bộ 22 tools (`rename_template`, `reorder_templates`, `stage_client_changes`, `undo_version`) và `expected_revision?`.
+- **`docs/ATOMIC-RULES-AUDIT-2026-11-20.md`**, **`SPEC.md`** (bump `0.1.2`, thêm `BA-03`), **`README.md`**: cập nhật trạng thái đã vá `AB-01..10`/`AI-01..10`, danh mục tài liệu (`AGENTS.md`, `docs/ATOMIC-ARCHITECTURE-RULES.md`) và nâng badge lên `13/13 Passing`.
+
+### Tests
+- Mở rộng `tests/test_design_spec.py` từ 11 lên **13 test** (bổ sung `test_atomic_architecture_rules_and_cli_agent_first_spec` và `test_atomic_rules_address_all_ab_and_ai_audit_items` kiểm chứng đầy đủ `A1`–`A8`, `AB-01..10`, `AI-01..10` và parity `SKILL.md`) — **13/13 PASS**.
+
 ## [0.1.1] - 2026-11-20
 
 ### Added

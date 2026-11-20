@@ -1,8 +1,8 @@
-# BACKEND-PLAN.md — Kế Hoạch & Đặc Tả Kỹ Thuật Backend NH Router (`0.2.0-plan-rev2`)
+# BACKEND-PLAN.md — Kế Hoạch & Đặc Tả Kỹ Thuật Backend NH Router (`0.2.0-plan-rev3`)
 
-**Phiên bản kế hoạch:** `0.2.0-plan-rev2`  
-**Ngày lập:** `2026-11-20` (cập nhật vá toàn bộ `BR-01`..`BR-10` & `BI-01`..`BI-10` từ review của Agent Z)  
-**Trạng thái:** Bản thiết kế hoàn chỉnh đã đóng các lỗ hổng bảo mật/đồng bộ/hợp đồng thiết kế, sẵn sàng cho bước review cuối và triển khai mã nguồn `app/`.  
+**Phiên bản kế hoạch:** `0.2.0-plan-rev3`  
+**Ngày lập:** `2026-11-20` (vá `BR-01..10`, `BI-01..10`, đồng bộ kiến trúc Micro-Atom ≤ 250 dòng & CLI Agent-First `nhctl`)  
+**Trạng thái:** Bản thiết kế hoàn chỉnh đã đóng các lỗ hổng bảo mật/đồng bộ/hợp đồng thiết kế, đồng bộ với `docs/ATOMIC-ARCHITECTURE-RULES.md`, sẵn sàng cho bước review cuối và triển khai mã nguồn `app/`.  
 **Repo mục tiêu:** `d:\Code\nh-router`  
 **Repo kế thừa (nguồn các module `GIỮ`):** `D:\Code\smart-ai-router` (phiên bản `2.7.77`, đã audit ở `d:\Code\nh-router\docs\BACKEND-AUDIT-2026-11-20.md`)
 
@@ -10,12 +10,14 @@
 
 ## Mục đích tài liệu (dành cho AI Agent Review & Triển khai)
 
-Tài liệu này là **hợp đồng thiết kế duy nhất** của Backend `nh-router` (Python + FastAPI + SQLite). Một AI Agent chưa biết ngữ cảnh phiên trước có thể đọc trọn file này để:
+Tài liệu này là **hợp đồng thiết kế nghiệp vụ & dữ liệu** của Backend `nh-router` (Python + FastAPI + SQLite + CLI `nhctl`), đi cặp với `d:\Code\nh-router\docs\ATOMIC-ARCHITECTURE-RULES.md` (quy chuẩn cắt Micro-Atom ≤ 250 dòng & CLI Agent-First). Một AI Agent chưa biết ngữ cảnh phiên trước có thể đọc trọn file này để:
 1. Hiểu rõ kiến trúc Data Plane + Control Plane, mô hình phân quyền, bảo mật và đồng bộ dữ liệu.
 2. Đối chiếu mọi yêu cầu từ bộ UI đã duyệt (`UI-SPEC.md`, `COMPONENTS.md`) và Agent Skill (`skills/routing-studio-agent/SKILL.md`).
 3. Kiểm chứng rằng toàn bộ 10 lỗi/rủi ro thiết kế (`BR-01`..`BR-10`) và 10 cải tiến (`BI-01`..`BI-10`) từ `docs/BACKEND-AUDIT-2026-11-20.md §5` đã được xử lý triệt để trước khi viết code vào `d:\Code\nh-router\app\`.
 
 ### Tài liệu nguồn sự thật liên quan (đường dẫn tuyệt đối)
+- Quy chuẩn kiến trúc Micro-Atom & CLI Agent-First (`nhctl`): `d:\Code\nh-router\docs\ATOMIC-ARCHITECTURE-RULES.md`
+- Quy tắc nạp tự động cho Agent ở gốc repo: `d:\Code\nh-router\AGENTS.md`
 - Đặc tả tổng thể: `d:\Code\nh-router\SPEC.md`
 - Quyết định kiến trúc đã chốt: `d:\Code\nh-router\docs\DESIGN.md`
 - Audit backend cũ & Phụ lục review Agent Z: `d:\Code\nh-router\docs\BACKEND-AUDIT-2026-11-20.md`
@@ -773,20 +775,20 @@ Service layer chuẩn hóa một Pydantic schema nguồn cho cả UI, `/api/agen
 
 ## 8. Lộ Trình Triển Khai & Kiểm Chứng
 
-### 8.1. Lộ trình 4 pha (sau khi review xong bản `0.2.0-plan-rev2`)
-- **Pha 1 — Nền tảng DB, Security & Snapshot (`app/config.py`, `app/security.py`, `app/db/`)**: Cài đặt AEAD encryption (`NH_ROUTER_SECRET_KEY`), `validate_outbound_url` (SSRF guard), DDL 13+3 bảng, WAL/RLock, Transaction-to-Snapshot protocol, seed client nội bộ `"Assistant"` & template mặc định, retention 60 ngày theo lô.
-- **Pha 2 — Engine Định tuyến & Control Plane (`app/core/`)**: `classifier.py` (kèm `max_output_tokens`), `gate_evaluator.py` (kèm qua nửa đêm), `error_script_runner.py` (scope key vs quota + con trỏ `retry/next_key` + sanitize error), `control_plane.py` (`InvocationContext` permission matrix, field-level delta, strict commit check, undo), `command_assistant.py` (dispatch nội bộ `⌘K`).
-- **Pha 3 — Kế thừa Data Plane (`app/adapters/`, `app/core/cost_and_wallet.py`, `session_tracker.py`)**: Chuyển `norm_atoms`, `stream_capacity`, `stream_graceful_close`, `http_and_headers`, `cost_calculator` (cấp attempt), `wallet_probe` từ `D:\Code\smart-ai-router` sang kiến trúc sạch không rác.
-- **Pha 4 — REST API, SSE, Docs & Full Tests (`app/api/`, `app/main.py`, `tests/`)**: Đấu nối 5 màn hình + proxy `/v1/*` + Same-Origin/CSRF guard + SSE heartbeat 10s + viết `docs/BACKEND-SPEC.md` + bộ acceptance test cho toàn bộ `BR-01`..`BR-10`, `BI-01`..`BI-10` và benchmark 300.000 dòng.
+### 8.1. Lộ trình 4 pha (tuân thủ Micro-Atom ≤ 250 dòng & CLI `nhctl` Agent-First trong `docs/ATOMIC-ARCHITECTURE-RULES.md`)
+- **Pha 1 — Nền tảng DB, Security & Snapshot (`app/config.py`, `app/db/storage.py`, `app/db/db_atoms/` — 13 Micro-Atoms ≤ 250 dòng):** Cài đặt AEAD encryption (`crypto_aead.py`), `validate_outbound_url` (`ssrf_outbound_guard.py`), DDL 13+3 bảng (`schema_ddl.py`), WAL/RLock & Transaction UoW (`storage.py`), `Transaction-to-Snapshot` (`snapshot_store.py`), 8 repo không tự `commit()`, seed client nội bộ `"Assistant"` & template mặc định, retention 60 ngày theo lô (`maintenance_retention_60d.py`).
+- **Pha 2 — Engine Định tuyến, Control Plane & CLI Chính (`app/core/`, `app/cli/` — mỗi Micro-Atom ≤ 250 dòng):** Cài đặt `auth_atoms/`, `classify_atoms/` (kèm `max_output_tokens`), `gate_atoms/` (kèm qua nửa đêm), `error_atoms/` (scope key vs quota + con trỏ `retry/next_key` + sanitize error), `draft_atoms/` (`InvocationContext` permission matrix, field-level delta, strict commit check, undo), `catalog_atoms/`, `assistant_atoms/` (`⌘K` & `nhctl ask`), và **bề mặt chính CLI `nhctl`** (`app/cli/main.py` + 9 `cli_atoms/`, `--json`, Semantic Exit Codes, Dual-Mode reload Snapshot).
+- **Pha 3 — Kế thừa & Phân rã Data Plane (`app/adapters/norm_atoms/`, `upstream_atoms/`, `billing_atoms/` — cắt mọi file > 250 dòng theo Decomposition Map):** Chuyển và tách `norm_atoms` (8 micro-atoms), `upstream_atoms` (10 micro-atoms bảo toàn B94/B95 `release_attempt()` ở `up_stream_runner.py` & `up_stream_graceful_close.py` B73), `billing_atoms` (4 micro-atoms: tính tiền cấp attempt, session/turn tracker) và `probe_*` từ `D:\Code\smart-ai-router` sang kiến trúc sạch.
+- **Pha 4 — Thin REST API Phụ, SSE, Docs & Full Tests (`app/api/`, `app/main.py`, `tests/` — mỗi API Adapter ≤ 120 dòng):** Đấu nối 5 màn hình + proxy `/v1/*` + Same-Origin/CSRF guard + SSE heartbeat 10s + viết `docs/BACKEND-SPEC.md` + kích hoạt `tests/test_atomic_architecture.py` (Rules `A1`–`A8`) cùng bộ acceptance test cho `BR-01..10`, `BI-01..10`, CLI `nhctl` và benchmark 300.000 dòng.
 
 ### 8.2. Lệnh kiểm thử copy-paste được
 Kiểm thử đặc tả hiện tại (chạy tại `d:\Code\nh-router`):
 ```powershell
 python -m pytest -v
 ```
-Kiểm thử bộ Backend sau khi triển khai Pha 1–4:
+Kiểm thử bộ Backend & Guard kiến trúc Micro-Atom sau khi triển khai Pha 1–4:
 ```powershell
-python -m pytest tests/test_design_spec.py tests/test_backend_routing_engine.py tests/test_backend_control_plane.py tests/test_backend_api_and_logs.py -v
+python -m pytest tests/test_design_spec.py tests/test_atomic_architecture.py tests/test_backend_routing_engine.py tests/test_backend_control_plane.py tests/test_backend_cli_nhctl.py tests/test_backend_api_and_logs.py -v
 ```
 
 ### 8.3. Chưa làm / Chưa verify (tính tới `2026-11-20`)
