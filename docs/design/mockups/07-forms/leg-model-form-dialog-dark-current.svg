@@ -1,0 +1,88 @@
+<!-- NH Router | Dialog Thêm / Sửa model (leg) | status: current -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1016" style="width:100%;height:auto;display:block;border-radius:12px" font-family="Inter,system-ui,sans-serif">
+  <rect x="0" y="0" width="1200" height="1016" rx="12" fill="#0b1120"/>
+  <rect x="0" y="0" width="1200" height="1016" rx="12" fill="#f1f5f9" opacity="0.45"/>
+  <rect x="240" y="30" width="720" height="956" rx="14" fill="#111c33"/>
+  <text x="272" y="68" font-size="17" font-weight="700" fill="#f1f5f9">Thêm model (leg) — Provider B</text>
+  <text x="928" y="68" font-size="16" fill="#94a3b8" text-anchor="end">✕</text>
+  <text x="272" y="90" font-size="12" fill="#94a3b8">Khai báo một cặp Provider + Model = một leg. Bản sửa leg dùng cùng mẫu này</text>
+  <line x1="272" y1="104" x2="928" y2="104" stroke="#1e293b"/>
+
+  <text x="272" y="134" font-size="12" font-weight="600" fill="#f1f5f9">Tên leg</text>
+  <rect x="272" y="142" width="200" height="34" rx="8" fill="#111c33" stroke="#475569"/>
+  <text x="284" y="164" font-size="13" font-weight="600" fill="#f1f5f9">B-3</text>
+  <text x="484" y="164" font-size="11" fill="#64748b">tự sinh theo provider, sửa được</text>
+  <text x="600" y="134" font-size="12" font-weight="600" fill="#f1f5f9">Model ID *</text>
+  <rect x="600" y="142" width="220" height="34" rx="8" fill="#111c33" stroke="#475569"/>
+  <text x="612" y="164" font-size="13" fill="#f1f5f9">model-b-3</text>
+  <rect x="828" y="142" width="100" height="34" rx="8" fill="#111c33" stroke="#475569"/>
+  <text x="878" y="163" font-size="12" font-weight="600" fill="#f1f5f9" text-anchor="middle">Lấy từ API ▾</text>
+
+  <text x="272" y="206" font-size="12" font-weight="600" fill="#f1f5f9">Keys &amp; tài khoản của leg</text>
+  <rect x="272" y="214" width="480" height="34" rx="8" fill="#111c33" stroke="#475569"/>
+  <text x="284" y="236" font-size="13" fill="#94a3b8">sk-•••••••••••••••• (đã nhập 1 key — luôn che)</text>
+  <rect x="764" y="214" width="164" height="34" rx="8" fill="#111c33" stroke="#64748b" stroke-dasharray="4 3"/>
+  <text x="846" y="236" font-size="12" fill="#94a3b8" text-anchor="middle">+ Thêm key</text>
+
+  <rect x="272" y="256" width="480" height="34" rx="8" fill="#111c33" stroke="#475569"/><text x="284" y="278" font-size="13" fill="#cbd5e1">OAuth · tài khoản: nam@… ✓ đã kết nối</text><rect x="764" y="256" width="164" height="34" rx="8" fill="#111c33" stroke="#64748b" stroke-dasharray="4 3"/><text x="846" y="278" font-size="12" fill="#94a3b8" text-anchor="middle">+ Tài khoản OAuth</text><text x="272" y="314" font-size="12" font-weight="700" fill="#f1f5f9">Thuộc tính &amp; cổng (mặc định lấy từ catalog)</text>
+  <text x="272" y="342" font-size="12" fill="#cbd5e1">TEXT</text>
+  <rect x="420" y="324" width="150" height="26" rx="7" fill="#111c33" stroke="#1e293b"/>
+  <rect x="423" y="327" width="72" height="20" rx="5" fill="#34d399"/><text x="459" y="341" font-size="11" font-weight="600" fill="#111c33" text-anchor="middle">✓ Allow</text>
+  <text x="532" y="341" font-size="11" fill="#94a3b8" text-anchor="middle">Block</text>
+  <text x="586" y="342" font-size="11" fill="#64748b">mặc định từ catalog</text>
+  <text x="272" y="374" font-size="12" fill="#cbd5e1">TOOL</text>
+  <rect x="420" y="356" width="150" height="26" rx="7" fill="#111c33" stroke="#1e293b"/>
+  <rect x="423" y="359" width="72" height="20" rx="5" fill="#34d399"/><text x="459" y="373" font-size="11" font-weight="600" fill="#111c33" text-anchor="middle">✓ Allow</text>
+  <text x="532" y="373" font-size="11" fill="#94a3b8" text-anchor="middle">Block</text>
+  <text x="586" y="374" font-size="11" fill="#64748b">mặc định từ catalog</text>
+  <text x="272" y="406" font-size="12" fill="#cbd5e1">VISION</text>
+  <rect x="420" y="388" width="150" height="26" rx="7" fill="#111c33" stroke="#1e293b"/>
+  <text x="459" y="405" font-size="11" fill="#94a3b8" text-anchor="middle">Allow</text>
+  <rect x="495" y="391" width="72" height="20" rx="5" fill="#f87171"/><text x="531" y="405" font-size="11" font-weight="600" fill="#111c33" text-anchor="middle">✕ Block</text>
+  <text x="586" y="406" font-size="11" font-weight="600" fill="#fcd34d">khác mặc định — model không có vision</text>
+  <text x="272" y="438" font-size="12" fill="#cbd5e1">Context tối đa</text>
+  <rect x="420" y="420" width="110" height="26" rx="7" fill="#111c33" stroke="#475569"/>
+  <text x="432" y="437" font-size="12" fill="#f1f5f9">1.000.000</text>
+  <text x="542" y="438" font-size="12" fill="#cbd5e1">cho phép tới</text>
+  <rect x="640" y="420" width="110" height="26" rx="7" fill="#111c33" stroke="#475569"/>
+  <text x="652" y="437" font-size="12" fill="#f1f5f9">200.000</text>
+  <text x="762" y="438" font-size="11" fill="#64748b">tránh bậc giá context dài</text>
+  <text x="272" y="470" font-size="12" fill="#cbd5e1">Output tối đa</text>
+  <rect x="420" y="452" width="110" height="26" rx="7" fill="#111c33" stroke="#475569"/>
+  <text x="432" y="469" font-size="12" fill="#f1f5f9">32.000</text>
+  <text x="542" y="470" font-size="12" fill="#cbd5e1">tokens</text>
+
+  <rect x="272" y="492" width="656" height="86" rx="10" fill="#111c33" stroke="#1e293b"/>
+  <text x="288" y="516" font-size="12" font-weight="700" fill="#f1f5f9">⌄ Cửa sổ giá theo giờ (1)</text>
+  <text x="288" y="542" font-size="12" fill="#cbd5e1">18:00 – 22:00 · giờ cao điểm ×2</text>
+  <rect x="560" y="524" width="150" height="26" rx="7" fill="#111c33" stroke="#1e293b"/>
+  <text x="597" y="541" font-size="11" fill="#94a3b8" text-anchor="middle">Allow</text>
+  <rect x="635" y="527" width="72" height="20" rx="5" fill="#f87171"/><text x="671" y="541" font-size="11" font-weight="600" fill="#111c33" text-anchor="middle">✕ Block</text>
+  <text x="726" y="542" font-size="12" fill="#3b82f6">Sửa</text>
+  <text x="288" y="566" font-size="12" fill="#3b82f6">+ Thêm cửa sổ giá</text>
+
+  <text x="272" y="608" font-size="12" font-weight="700" fill="#f1f5f9">Kịch bản xử lý lỗi</text>
+  <rect x="420" y="590" width="264" height="28" rx="8" fill="#111c33" stroke="#1e293b"/>
+  <rect x="424" y="594" width="84" height="20" rx="5" fill="#3b82f6"/><text x="466" y="608" font-size="11" font-weight="600" fill="#111c33" text-anchor="middle">Chuẩn</text>
+  <text x="554" y="608" font-size="11" fill="#94a3b8" text-anchor="middle">Kiên trì</text>
+  <text x="638" y="608" font-size="11" fill="#94a3b8" text-anchor="middle">Dừng ngay</text>
+  <text x="700" y="608" font-size="12" fill="#3b82f6">Mở trình sửa chi tiết →</text>
+  <text x="272" y="636" font-size="11" fill="#64748b">Trình sửa chi tiết là dialog kịch bản lỗi riêng của leg (đã thiết kế) — mở chồng lên dialog này</text>
+
+  <line x1="272" y1="658" x2="928" y2="658" stroke="#1e293b"/>
+  <rect x="618" y="674" width="130" height="32" rx="8" fill="#111c33" stroke="#475569"/>
+  <text x="683" y="695" font-size="13" font-weight="600" fill="#f1f5f9" text-anchor="middle">Hủy bỏ</text>
+  <rect x="760" y="674" width="168" height="32" rx="8" fill="#3b82f6"/>
+  <text x="844" y="695" font-size="13" font-weight="600" fill="#111c33" text-anchor="middle">Lưu leg</text>
+  <text x="272" y="695" font-size="11" fill="#64748b">Lưu xong leg vào catalog — chưa thuộc dây nào, vào Studio để xếp dây</text>
+  <text x="272" y="736" font-size="11" fill="#64748b">Dialog rộng 720px (mục H). "Lấy từ API ▾" mở danh sách model thật của provider để chọn, khỏi gõ sai Model ID.</text>
+  <text x="272" y="760" font-size="11" fill="#64748b">Mỗi thuộc tính có ghi chú "mặc định từ catalog" hay "khác mặc định" — khai báo leg mới gần như không tốn công.</text>
+  <rect x="272" y="780" width="656" height="56" rx="10" fill="#2a1215"/>
+  <text x="288" y="804" font-size="12" fill="#fca5a5">Vùng nguy hiểm (chỉ khi sửa): Xóa leg — phải gỡ leg khỏi mọi dây trước; nút bị khóa và ghi rõ leg đang ở dây nào.</text>
+  <text x="288" y="826" font-size="12" fill="#fca5a5">Xóa là thao tác phá hủy: mở dialog xác nhận ghi rõ hậu quả (mục A/H).</text>
+  <rect x="272" y="852" width="656" height="56" rx="10" fill="#172554"/>
+  <text x="288" y="876" font-size="12" fill="#93c5fd">Agent thêm/sửa leg qua cùng bề mặt dữ liệu (add_leg / set_attribute / set_error_script) — form này và agent không bao giờ lệch nhau.</text>
+  <text x="288" y="898" font-size="12" fill="#93c5fd">Khai báo ở đây là lưu trực tiếp vào catalog, không qua bản nháp của Studio (nháp chỉ dành cho việc xếp dây).</text>
+  <text x="272" y="938" font-size="11" fill="#64748b">Trên mobile: dialog thành toàn màn hình (mục 9), các khối Thuộc tính / Cửa sổ giá thu gọn dạng collapsible.</text>
+  <text x="272" y="962" font-size="11" fill="#64748b">Trạng thái tạm dừng của leg đặt ở trang Providers &amp; Keys (menu ⋮ của leg) và trong inspector Studio.</text>
+</svg>

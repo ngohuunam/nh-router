@@ -1,0 +1,192 @@
+<!-- NH Router design mockup | Canvas cây điều kiện — ĐÃ LOẠI | status: rejected | keywords: canvas condition tree n8n rejected -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" style="width:100%;height:auto;display:block;border-radius:12px" font-family="Inter,system-ui,sans-serif">
+  <defs>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#1c2942"/></pattern>
+    <marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+    <marker id="arwG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#34d399"/></marker>
+    <marker id="arwR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f87171"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="675" rx="12" fill="#080c14"/>
+  <!-- TOP BAR -->
+  <rect x="0" y="0" width="1200" height="48" fill="#0b1120"/>
+  <line x1="0" y1="48" x2="1200" y2="48" stroke="#1e293b"/>
+  <circle cx="26" cy="24" r="8" fill="#38bdf8"/>
+  <text x="44" y="29" font-size="15" font-weight="700" fill="#e2e8f0">Smart AI Router</text>
+  <text x="186" y="29" font-size="13" fill="#94a3b8">/ Routing Studio</text>
+  <rect x="330" y="12" width="196" height="24" rx="12" fill="#111a2a" stroke="#334155"/>
+  <text x="344" y="28" font-size="12" fill="#e2e8f0">Client: Claude Code ▾</text>
+  <rect x="540" y="12" width="70" height="24" rx="12" fill="#0e7490"/>
+  <text x="554" y="28" font-size="12" fill="#fff">Tất cả</text>
+  <rect x="618" y="12" width="66" height="24" rx="12" fill="#111a2a" stroke="#334155"/>
+  <text x="632" y="28" font-size="12" fill="#94a3b8">Vision</text>
+  <rect x="692" y="12" width="56" height="24" rx="12" fill="#111a2a" stroke="#334155"/>
+  <text x="706" y="28" font-size="12" fill="#94a3b8">Tool</text>
+  <rect x="762" y="12" width="62" height="24" rx="12" fill="#111a2a" stroke="#334155"/>
+  <text x="776" y="28" font-size="12" fill="#94a3b8">Ảnh</text>
+  <circle cx="1078" cy="24" r="5" fill="#34d399"/>
+  <text x="1090" y="28" font-size="12" fill="#34d399">LIVE</text>
+  <rect x="1130" y="12" width="58" height="24" rx="6" fill="#111a2a" stroke="#334155"/>
+  <text x="1140" y="28" font-size="11" fill="#94a3b8">UI 2.7.0</text>
+  <!-- PALETTE -->
+  <rect x="0" y="48" width="56" height="627" fill="#0b1120"/>
+  <line x1="56" y1="48" x2="56" y2="675" stroke="#1e293b"/>
+  <rect x="10" y="66" width="36" height="36" rx="8" fill="#111a2a" stroke="#38bdf8"/>
+  <text x="28" y="89" font-size="15" fill="#38bdf8" text-anchor="middle" font-weight="700">L</text>
+  <text x="28" y="118" font-size="8" fill="#94a3b8" text-anchor="middle">LEG</text>
+  <rect x="10" y="132" width="36" height="36" rx="8" fill="#111a2a" stroke="#fbbf24"/>
+  <text x="28" y="155" font-size="14" fill="#fbbf24" text-anchor="middle">◇</text>
+  <text x="28" y="184" font-size="8" fill="#94a3b8" text-anchor="middle">RẼ</text>
+  <rect x="10" y="198" width="36" height="36" rx="8" fill="#111a2a" stroke="#34d399"/>
+  <text x="28" y="221" font-size="13" fill="#34d399" text-anchor="middle" font-weight="700">R</text>
+  <text x="28" y="250" font-size="8" fill="#94a3b8" text-anchor="middle">RESP</text>
+  <rect x="8" y="586" width="40" height="30" rx="4" fill="#0e1420" stroke="#1e293b"/>
+  <path d="M12,606 L22,596 L32,602 L44,594" stroke="#38bdf8" fill="none" stroke-width="1.5"/>
+  <!-- CANVAS -->
+  <rect x="56" y="48" width="864" height="578" fill="url(#dots)"/>
+  <!-- wires switch->branches -->
+  <path d="M292,300 C 330,300 330,128 356,128" stroke="#38bdf8" stroke-width="2" fill="none" marker-end="url(#arw)"/>
+  <path d="M292,318 L356,318" stroke="#38bdf8" stroke-width="2" fill="none" marker-end="url(#arw)"/>
+  <path d="M292,336 C 330,336 330,478 356,478" stroke="#38bdf8" stroke-width="2" fill="none" marker-end="url(#arw)"/>
+  <rect x="296" y="196" width="74" height="18" rx="9" fill="#0e7490"/>
+  <text x="333" y="209" font-size="10" fill="#fff" text-anchor="middle">① có vision</text>
+  <rect x="296" y="352" width="66" height="18" rx="9" fill="#0e7490"/>
+  <text x="329" y="365" font-size="10" fill="#fff" text-anchor="middle">② có tool</text>
+  <rect x="296" y="420" width="62" height="18" rx="9" fill="#334155"/>
+  <text x="327" y="433" font-size="10" fill="#e2e8f0" text-anchor="middle">③ còn lại</text>
+  <!-- vision branch wires -->
+  <path d="M486,128 L512,128" stroke="#f87171" stroke-width="2" fill="none" marker-end="url(#arwR)"/>
+  <path d="M642,128 L668,128" stroke="#f87171" stroke-width="2" fill="none" marker-end="url(#arwR)"/>
+  <path d="M798,128 C 830,128 838,150 856,168" stroke="#34d399" stroke-width="2" fill="none" marker-end="url(#arwG)"/>
+  <rect x="490" y="106" width="34" height="15" rx="7" fill="#7f1d1d"/><text x="507" y="117" font-size="9" fill="#fecaca" text-anchor="middle">5xx</text>
+  <rect x="646" y="106" width="34" height="15" rx="7" fill="#7f1d1d"/><text x="663" y="117" font-size="9" fill="#fecaca" text-anchor="middle">fail</text>
+  <!-- tool branch wires -->
+  <path d="M486,318 L512,318" stroke="#f87171" stroke-width="2" fill="none" marker-end="url(#arwR)"/>
+  <path d="M642,318 C 700,318 800,240 856,196" stroke="#34d399" stroke-width="2" fill="none" marker-end="url(#arwG)"/>
+  <rect x="490" y="296" width="34" height="15" rx="7" fill="#7f1d1d"/><text x="507" y="307" font-size="9" fill="#fecaca" text-anchor="middle">fail</text>
+  <!-- else branch wires -->
+  <path d="M486,478 L512,478" stroke="#f87171" stroke-width="2" fill="none" marker-end="url(#arwR)"/>
+  <path d="M642,478 L668,478" stroke="#f87171" stroke-width="2" fill="none" marker-end="url(#arwR)"/>
+  <path d="M798,478 C 836,478 842,300 856,224" stroke="#34d399" stroke-width="2" fill="none" marker-end="url(#arwG)"/>
+  <rect x="490" y="456" width="34" height="15" rx="7" fill="#7f1d1d"/><text x="507" y="467" font-size="9" fill="#fecaca" text-anchor="middle">fail</text>
+  <rect x="646" y="456" width="34" height="15" rx="7" fill="#7f1d1d"/><text x="663" y="467" font-size="9" fill="#fecaca" text-anchor="middle">429</text>
+  <!-- CLIENT node -->
+  <g>
+    <rect x="72" y="272" width="112" height="76" rx="10" fill="#111a2a" stroke="#38bdf8" stroke-width="2"/>
+    <text x="84" y="292" font-size="9" fill="#7dd3fc" letter-spacing="1">CLIENT</text>
+    <text x="84" y="312" font-size="13" font-weight="700" fill="#e2e8f0">Claude Code</text>
+    <text x="84" y="330" font-size="10" fill="#94a3b8">điểm phát request</text>
+    <circle cx="184" cy="310" r="5" fill="#38bdf8"/>
+  </g>
+  <path d="M184,310 L196,310" stroke="#38bdf8" stroke-width="2"/>
+  <!-- SWITCH node -->
+  <g>
+    <rect x="198" y="272" width="94" height="76" rx="10" fill="#1a1407" stroke="#fbbf24" stroke-width="2"/>
+    <text x="245" y="300" font-size="16" fill="#fbbf24" text-anchor="middle">◇ RẼ</text>
+    <text x="245" y="320" font-size="10" fill="#fde68a" text-anchor="middle">theo request</text>
+    <text x="245" y="336" font-size="9" fill="#94a3b8" text-anchor="middle">khớp đầu tiên thì đi</text>
+  </g>
+  <!-- LEG template positions: vision row y=96 h=64 -->
+  <g>
+    <rect x="358" y="96" width="128" height="64" rx="10" fill="#111a2a" stroke="#a78bfa" stroke-width="1.5"/>
+    <text x="368" y="114" font-size="12" font-weight="700" fill="#e2e8f0">A-1 · Prov A</text>
+    <rect x="368" y="122" width="38" height="13" rx="6" fill="#1e3a5f"/><text x="387" y="132" font-size="8" fill="#7dd3fc" text-anchor="middle">TEXT</text>
+    <rect x="410" y="122" width="44" height="13" rx="6" fill="#3b2f63"/><text x="432" y="132" font-size="8" fill="#c4b5fd" text-anchor="middle">VISION</text>
+    <text x="368" y="150" font-size="9" fill="#34d399">200: 98,1% · 210ms</text>
+  </g>
+  <g>
+    <rect x="514" y="96" width="128" height="64" rx="10" fill="#111a2a" stroke="#38bdf8" stroke-width="2.5"/>
+    <text x="524" y="114" font-size="12" font-weight="700" fill="#e2e8f0">A-2 · Prov A</text>
+    <rect x="524" y="122" width="38" height="13" rx="6" fill="#1e3a5f"/><text x="543" y="132" font-size="8" fill="#7dd3fc" text-anchor="middle">TEXT</text>
+    <rect x="566" y="122" width="44" height="13" rx="6" fill="#3b2f63"/><text x="588" y="132" font-size="8" fill="#c4b5fd" text-anchor="middle">VISION</text>
+    <text x="524" y="150" font-size="9" fill="#34d399">200: 97,4% · 180ms</text>
+    <rect x="600" y="86" width="52" height="15" rx="7" fill="#0e7490"/><text x="626" y="97" font-size="9" fill="#fff" text-anchor="middle">đang chọn</text>
+  </g>
+  <g>
+    <rect x="670" y="96" width="128" height="64" rx="10" fill="#111a2a" stroke="#a78bfa" stroke-width="1.5"/>
+    <text x="680" y="114" font-size="12" font-weight="700" fill="#e2e8f0">B-1 · Prov B</text>
+    <rect x="680" y="122" width="38" height="13" rx="6" fill="#1e3a5f"/><text x="699" y="132" font-size="8" fill="#7dd3fc" text-anchor="middle">TEXT</text>
+    <rect x="722" y="122" width="36" height="13" rx="6" fill="#14532d"/><text x="740" y="132" font-size="8" fill="#86efac" text-anchor="middle">TOOL</text>
+    <rect x="762" y="122" width="30" height="13" rx="6" fill="#3b2f63"/><text x="777" y="132" font-size="8" fill="#c4b5fd" text-anchor="middle">VIS</text>
+    <text x="680" y="150" font-size="9" fill="#34d399">200: 99,0% · 320ms</text>
+  </g>
+  <!-- tool row y=286 -->
+  <g>
+    <rect x="358" y="286" width="128" height="64" rx="10" fill="#111a2a" stroke="#a78bfa" stroke-width="1.5"/>
+    <text x="368" y="304" font-size="12" font-weight="700" fill="#e2e8f0">B-1 · Prov B</text>
+    <text x="368" y="322" font-size="9" fill="#94a3b8">node dùng chung ↑↓</text>
+    <text x="368" y="340" font-size="9" fill="#34d399">200: 99,0% · 320ms</text>
+  </g>
+  <g>
+    <rect x="514" y="286" width="128" height="64" rx="10" fill="#111a2a" stroke="#64748b" stroke-width="1.5"/>
+    <text x="524" y="304" font-size="12" font-weight="700" fill="#e2e8f0">C-1 · Prov C</text>
+    <rect x="524" y="312" width="38" height="13" rx="6" fill="#1e3a5f"/><text x="543" y="322" font-size="8" fill="#7dd3fc" text-anchor="middle">TEXT</text>
+    <rect x="566" y="312" width="36" height="13" rx="6" fill="#14532d"/><text x="584" y="322" font-size="8" fill="#86efac" text-anchor="middle">TOOL</text>
+    <rect x="606" y="312" width="30" height="13" rx="6" fill="#3b2f63"/><text x="621" y="322" font-size="8" fill="#c4b5fd" text-anchor="middle">VIS</text>
+    <text x="524" y="340" font-size="9" fill="#fbbf24">200: 99,6% · 540ms</text>
+  </g>
+  <!-- else row y=446 -->
+  <g>
+    <rect x="358" y="446" width="128" height="64" rx="10" fill="#111a2a" stroke="#a78bfa" stroke-width="1.5"/>
+    <text x="368" y="464" font-size="12" font-weight="700" fill="#e2e8f0">A-1 · Prov A</text>
+    <text x="368" y="482" font-size="9" fill="#94a3b8">node dùng chung ↑</text>
+    <text x="368" y="500" font-size="9" fill="#34d399">200: 98,1% · 210ms</text>
+  </g>
+  <g>
+    <rect x="514" y="446" width="128" height="64" rx="10" fill="#111a2a" stroke="#a78bfa" stroke-width="1.5"/>
+    <text x="524" y="464" font-size="12" font-weight="700" fill="#e2e8f0">B-1 · Prov B</text>
+    <text x="524" y="482" font-size="9" fill="#94a3b8">node dùng chung ↑</text>
+    <text x="524" y="500" font-size="9" fill="#34d399">200: 99,0% · 320ms</text>
+  </g>
+  <g>
+    <rect x="670" y="446" width="128" height="64" rx="10" fill="#111a2a" stroke="#64748b" stroke-width="1.5"/>
+    <text x="680" y="464" font-size="12" font-weight="700" fill="#e2e8f0">C-1 · Prov C</text>
+    <text x="680" y="482" font-size="9" fill="#94a3b8">key: 2 active · ví 1,2tr</text>
+    <text x="680" y="500" font-size="9" fill="#fbbf24">200: 99,6% · 540ms</text>
+  </g>
+  <!-- RESP box -->
+  <g>
+    <rect x="852" y="150" width="56" height="190" rx="10" fill="#0d1f16" stroke="#34d399" stroke-width="1.5"/>
+    <text x="880" y="176" font-size="11" font-weight="700" fill="#34d399" text-anchor="middle">RESP</text>
+    <text x="880" y="206" font-size="12" font-weight="700" fill="#34d399" text-anchor="middle">200</text>
+    <text x="880" y="222" font-size="9" fill="#86efac" text-anchor="middle">94,2%</text>
+    <text x="880" y="252" font-size="12" font-weight="700" fill="#fbbf24" text-anchor="middle">4xx</text>
+    <text x="880" y="268" font-size="9" fill="#fde68a" text-anchor="middle">3,1%</text>
+    <text x="880" y="298" font-size="12" font-weight="700" fill="#f87171" text-anchor="middle">5xx</text>
+    <text x="880" y="314" font-size="9" fill="#fecaca" text-anchor="middle">2,7%</text>
+  </g>
+  <!-- bottom status strip -->
+  <rect x="56" y="626" width="864" height="49" fill="#0b1120"/>
+  <line x1="56" y1="626" x2="920" y2="626" stroke="#1e293b"/>
+  <text x="76" y="656" font-size="12" fill="#34d399">✓ Cây hợp lệ: mọi điểm rẽ có dây “còn lại”, không vòng lặp, mọi đường đều kết thúc ở RESP</text>
+  <!-- INSPECTOR -->
+  <rect x="920" y="48" width="280" height="627" fill="#0b1120"/>
+  <line x1="920" y1="48" x2="920" y2="675" stroke="#1e293b"/>
+  <text x="940" y="76" font-size="10" letter-spacing="1" fill="#94a3b8">INSPECTOR — NODE ĐANG CHỌN</text>
+  <text x="940" y="104" font-size="17" font-weight="700" fill="#e2e8f0">A-2 · Provider A</text>
+  <text x="940" y="124" font-size="12" fill="#94a3b8">Model 2 — chặng (leg) dùng cho cành Vision</text>
+  <rect x="940" y="140" width="46" height="18" rx="9" fill="#1e3a5f"/><text x="963" y="153" font-size="10" fill="#7dd3fc" text-anchor="middle">TEXT</text>
+  <rect x="992" y="140" width="56" height="18" rx="9" fill="#3b2f63"/><text x="1020" y="153" font-size="10" fill="#c4b5fd" text-anchor="middle">VISION</text>
+  <line x1="940" y1="178" x2="1180" y2="178" stroke="#1e293b"/>
+  <text x="940" y="204" font-size="12" fill="#94a3b8">Key trong node</text>
+  <rect x="940" y="214" width="240" height="30" rx="8" fill="#111a2a" stroke="#1e293b"/>
+  <circle cx="956" cy="229" r="4" fill="#34d399"/><text x="968" y="233" font-size="12" fill="#e2e8f0">Key A2-1 · ví 812.400đ · active</text>
+  <rect x="940" y="250" width="240" height="30" rx="8" fill="#111a2a" stroke="#1e293b"/>
+  <circle cx="956" cy="265" r="4" fill="#fbbf24"/><text x="968" y="269" font-size="12" fill="#e2e8f0">Key A2-2 · cooldown 42s</text>
+  <line x1="940" y1="300" x2="1180" y2="300" stroke="#1e293b"/>
+  <text x="940" y="326" font-size="12" fill="#94a3b8">Dây ra của node</text>
+  <text x="940" y="352" font-size="12" fill="#e2e8f0">① 200 → RESP</text>
+  <text x="940" y="376" font-size="12" fill="#e2e8f0">② 5xx → B-1</text>
+  <text x="940" y="400" font-size="12" fill="#e2e8f0">③ 429 → B-1</text>
+  <text x="940" y="424" font-size="12" fill="#e2e8f0">④ còn lại → B-1</text>
+  <line x1="940" y1="444" x2="1180" y2="444" stroke="#1e293b"/>
+  <text x="940" y="470" font-size="12" fill="#94a3b8">Hiệu năng 24h</text>
+  <text x="940" y="496" font-size="12" fill="#e2e8f0">Tỉ lệ 200: 97,4% · Latency TB: 180ms</text>
+  <text x="940" y="520" font-size="12" fill="#e2e8f0">Request: 1.284 · Failover đã gánh: 63</text>
+  <rect x="940" y="548" width="112" height="32" rx="8" fill="#0e7490"/>
+  <text x="996" y="569" font-size="12" fill="#fff" text-anchor="middle">Test key</text>
+  <rect x="1064" y="548" width="116" height="32" rx="8" fill="#111a2a" stroke="#334155"/>
+  <text x="1122" y="569" font-size="12" fill="#e2e8f0" text-anchor="middle">Tắt node</text>
+  <rect x="940" y="600" width="240" height="52" rx="8" fill="#0d1f16" stroke="#14532d"/>
+  <text x="952" y="622" font-size="11" fill="#86efac">Mô phỏng: request vision mẫu</text>
+  <text x="952" y="640" font-size="11" fill="#86efac">sẽ đi A-1 → A-2 → RESP 200</text>
+</svg>

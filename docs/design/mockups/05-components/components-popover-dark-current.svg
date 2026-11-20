@@ -1,0 +1,56 @@
+<!-- NH Router | Popover — menu, tooltip, dropdown, bản DARK | status: current (dark theme) -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" style="width:100%;height:auto;display:block;border-radius:12px" font-family="Inter,system-ui,sans-serif">
+  <rect x="0" y="0" width="1200" height="470" rx="12" fill="#0b1120"/>
+  <text x="24" y="40" font-size="20" font-weight="700" fill="#f1f5f9">Popover — 3 loại dùng Popover API gốc</text>
+  <text x="24" y="60" font-size="12" fill="#94a3b8">Không tự chế div nổi · tự lật khi sát mép · Esc / bấm ra ngoài là đóng · chỉ 1 popover mở tại một thời điểm</text>
+
+  <!-- MENU -->
+  <rect x="24" y="76" width="368" height="370" rx="14" fill="#111c33" stroke="#263449"/>
+  <text x="42" y="104" font-size="13" font-weight="700" fill="#f1f5f9">1 · Menu hành động (rộng 220, mục cao 32)</text>
+  <rect x="42" y="118" width="130" height="32" rx="8" fill="#111c33" stroke="#334155"/>
+  <text x="60" y="139" font-size="13" font-weight="600" fill="#f1f5f9">Thao tác</text><text x="150" y="139" font-size="12" fill="#94a3b8">▾</text>
+  <rect x="42" y="158" width="220" height="196" rx="10" fill="#111c33" stroke="#263449" stroke-width="2"/>
+  <rect x="50" y="166" width="204" height="32" rx="6" fill="#1e293b"/>
+  <text x="62" y="187" font-size="13" fill="#f1f5f9">✎  Sửa thuộc tính &amp; cổng</text>
+  <text x="62" y="219" font-size="13" fill="#f1f5f9">⧉  Nhân bản leg</text>
+  <text x="62" y="251" font-size="13" fill="#f1f5f9">↗  Chuyển sang dây khác</text>
+  <line x1="54" y1="264" x2="250" y2="264" stroke="#1e293b"/>
+  <text x="62" y="291" font-size="13" fill="#f1f5f9">⏸  Tạm dừng leg</text>
+  <text x="62" y="323" font-size="13" fill="#fca5a5">🗑  Xóa khỏi bản nháp</text>
+  <text x="42" y="382" font-size="11" fill="#64748b">Mục đang trỏ có nền xám nhạt; mục nguy hiểm chữ đỏ, tách bằng đường kẻ.</text>
+  <text x="42" y="402" font-size="11" fill="#64748b">Bàn phím: ↑ ↓ di chuyển · Enter chọn · Esc đóng, focus trả về nút mở.</text>
+  <text x="42" y="422" font-size="11" fill="#64748b">Icon Lucide 16px trước chữ, cách 8px.</text>
+
+  <!-- TOOLTIP -->
+  <rect x="408" y="76" width="368" height="370" rx="14" fill="#111c33" stroke="#263449"/>
+  <text x="426" y="104" font-size="13" font-weight="700" fill="#f1f5f9">2 · Tooltip (tối đa rộng 240, chữ 11)</text>
+  <rect x="426" y="150" width="200" height="64" rx="10" fill="#111c33" stroke="#263449" stroke-width="2"/>
+  <circle cx="444" cy="168" r="4" fill="#34d399"/><text x="456" y="172" font-size="12" font-weight="600" fill="#f1f5f9">A-1 · Prov A</text>
+  <text x="444" y="196" font-size="11" fill="#94a3b8">💾 cache 48% · lỗi 2,4%</text>
+  <rect x="470" y="228" width="240" height="56" rx="8" fill="#1e293b"/>
+  <text x="482" y="250" font-size="11" fill="#e2e8f0">Cache hit = cache-read tokens ÷ tổng input</text>
+  <text x="482" y="268" font-size="11" fill="#e2e8f0">tokens của leg trong 24 giờ qua</text>
+  <path d="M560,228 L568,216 L576,228 Z" fill="#1e293b"/>
+  <text x="426" y="322" font-size="11" fill="#64748b">Hiện khi hover hoặc focus sau 300ms; ẩn ngay khi rời chuột.</text>
+  <text x="426" y="342" font-size="11" fill="#64748b">Chỉ chứa GIẢI THÍCH, không chứa nút bấm — cần bấm thì dùng menu.</text>
+  <text x="426" y="362" font-size="11" fill="#64748b">Nội dung tooltip cũng phải đọc được bằng trình đọc màn hình</text>
+  <text x="426" y="380" font-size="11" fill="#64748b">(gắn với phần tử qua aria-describedby).</text>
+
+  <!-- DROPDOWN -->
+  <rect x="792" y="76" width="384" height="370" rx="14" fill="#111c33" stroke="#263449"/>
+  <text x="810" y="104" font-size="13" font-weight="700" fill="#f1f5f9">3 · Dropdown chọn nhanh (có tìm khi &gt; 8 mục)</text>
+  <rect x="810" y="118" width="220" height="36" rx="8" fill="#111c33" stroke="#3b82f6" stroke-width="2"/>
+  <text x="822" y="141" font-size="13" fill="#f1f5f9">Thêm leg vào dây…</text><text x="1008" y="141" font-size="12" fill="#94a3b8">▾</text>
+  <rect x="810" y="162" width="300" height="196" rx="10" fill="#111c33" stroke="#263449" stroke-width="2"/>
+  <rect x="822" y="172" width="276" height="30" rx="6" fill="#16233c" stroke="#263449"/>
+  <text x="832" y="192" font-size="12" fill="#64748b">🔍 Tìm theo tên leg, provider, model…</text>
+  <rect x="818" y="210" width="284" height="34" rx="6" fill="#172554"/>
+  <text x="830" y="226" font-size="12" font-weight="600" fill="#f1f5f9">A-2 · Provider A</text>
+  <text x="830" y="240" font-size="10" fill="#94a3b8">text + vision · chưa có trong dây này</text>
+  <text x="830" y="266" font-size="12" font-weight="600" fill="#f1f5f9">C-1 · Provider C</text>
+  <text x="830" y="280" font-size="10" fill="#94a3b8">đủ năng lực · giá cao</text>
+  <text x="830" y="306" font-size="12" font-weight="600" fill="#64748b">B-2 · Provider B</text>
+  <text x="830" y="320" font-size="10" fill="#64748b">đã có trong dây — không chọn lại được</text>
+  <text x="810" y="382" font-size="11" fill="#64748b">Mỗi mục 2 dòng: tên + mô tả ngắn; mục không chọn được thì xám + ghi lý do.</text>
+  <text x="810" y="402" font-size="11" fill="#64748b">Gõ để lọc ngay; Enter chọn mục đang trỏ.</text>
+</svg>

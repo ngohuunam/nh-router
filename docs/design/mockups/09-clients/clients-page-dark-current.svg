@@ -1,0 +1,111 @@
+<!-- NH Router mockup | title: Clients — quản lý client + gán template theo ô client × loại (light) | status: current | keywords: clients, assignment matrix, token, mandatory text_tool -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="640" viewBox="0 0 1440 640" font-family="Inter, system-ui, sans-serif">
+<rect width="1440" height="640" fill="#0b1120"/>
+<!-- top bar -->
+<rect x="0" y="0" width="1440" height="52" fill="#111c33"/>
+<rect x="0" y="51" width="1440" height="1" fill="#1e293b"/>
+<circle cx="36" cy="26" r="9" fill="#3b82f6"/>
+<text x="52" y="31" font-size="15" font-weight="700" fill="#f1f5f9">NH Router</text>
+<text x="170" y="31" font-size="13" fill="#94a3b8">Dashboard</text>
+<text x="262" y="31" font-size="13" fill="#94a3b8">Routing Studio</text>
+<text x="386" y="31" font-size="13" font-weight="600" fill="#3b82f6">Clients</text>
+<text x="448" y="31" font-size="13" fill="#94a3b8">Providers &amp; Keys</text>
+<text x="574" y="31" font-size="13" fill="#94a3b8">Logs</text>
+<rect x="1060" y="12" width="220" height="28" rx="8" fill="#1e293b"/>
+<text x="1072" y="30" font-size="12" fill="#64748b">Tìm hoặc ra lệnh…  ⌘K</text>
+<rect x="1292" y="12" width="86" height="28" rx="8" fill="#1e293b"/>
+<text x="1304" y="30" font-size="11" fill="#f1f5f9">Sáng</text>
+<text x="1336" y="30" font-size="11" fill="#64748b">Tối · Auto</text>
+<circle cx="1408" cy="26" r="4" fill="#34d399"/>
+<!-- header -->
+<text x="24" y="88" font-size="20" font-weight="700" fill="#f1f5f9">Clients</text>
+<text x="24" y="108" font-size="12" fill="#94a3b8">Quản lý client gọi router và gán template cho từng loại request. Routing Studio chỉ quản lý dây.</text>
+<!-- stat strip -->
+<rect x="24" y="122" width="200" height="56" rx="10" fill="#111c33" stroke="#1e293b"/>
+<text x="40" y="146" font-size="11" fill="#94a3b8">Client đang bật</text>
+<text x="40" y="168" font-size="16" font-weight="700" fill="#f1f5f9">4 / 5</text>
+<rect x="236" y="122" width="200" height="56" rx="10" fill="#111c33" stroke="#1e293b"/>
+<text x="252" y="146" font-size="11" fill="#94a3b8">Request 24h</text>
+<text x="252" y="168" font-size="16" font-weight="700" fill="#f1f5f9">12.483</text>
+<rect x="448" y="122" width="220" height="56" rx="10" fill="#111c33" stroke="#1e293b"/>
+<text x="464" y="146" font-size="11" fill="#94a3b8">Thiếu dây bắt buộc (TEXT_TOOL)</text>
+<text x="464" y="168" font-size="16" font-weight="700" fill="#34d399">0 ✓</text>
+<rect x="1276" y="122" width="140" height="40" rx="8" fill="#3b82f6"/>
+<text x="1294" y="147" font-size="12" font-weight="600" fill="#111c33">+ Thêm client</text>
+<!-- table card -->
+<rect x="24" y="196" width="1392" height="368" rx="14" fill="#111c33" stroke="#1e293b"/>
+<text x="40" y="226" font-size="11" font-weight="600" fill="#64748b">CLIENT</text>
+<text x="352" y="226" font-size="11" font-weight="600" fill="#64748b">TEXT_TOOL (bắt buộc)</text>
+<text x="572" y="226" font-size="11" font-weight="600" fill="#64748b">VISION</text>
+<text x="792" y="226" font-size="11" font-weight="600" fill="#64748b">IMAGE</text>
+<text x="1012" y="226" font-size="11" font-weight="600" fill="#64748b">VIDEO</text>
+<text x="1300" y="226" font-size="11" font-weight="600" fill="#64748b" text-anchor="end">REQ 24H</text>
+<text x="1396" y="226" font-size="11" font-weight="600" fill="#64748b" text-anchor="end">CHI PHÍ</text>
+<rect x="24" y="236" width="1392" height="1" fill="#1e293b"/>
+<!-- row: Claude Code -->
+<text x="40" y="262" font-size="13" font-weight="700" fill="#f1f5f9">Claude Code</text>
+<rect x="1150" y="242" width="32" height="32" rx="8" fill="#111c33" stroke="#1e293b"/><text x="1161" y="263" font-size="15" font-weight="700" fill="#94a3b8">⋮</text>
+<rect x="140" y="248" width="72" height="18" rx="9" fill="#064e3b"/><text x="150" y="261" font-size="10" font-weight="600" fill="#34d399">Đang bật</text>
+<text x="40" y="282" font-size="10" fill="#64748b">sk-client-••••9f3a · Hiện token · Đổi token</text>
+<rect x="352" y="248" width="190" height="30" rx="8" fill="#111c33" stroke="#1e293b"/><text x="364" y="268" font-size="12" fill="#f1f5f9">Chuẩn</text><text x="518" y="268" font-size="11" fill="#64748b">▾</text>
+<rect x="572" y="248" width="190" height="30" rx="8" fill="#111c33" stroke="#1e293b"/><text x="584" y="268" font-size="12" fill="#f1f5f9">Vision mạnh</text><text x="738" y="268" font-size="11" fill="#64748b">▾</text>
+<rect x="792" y="248" width="190" height="30" rx="8" fill="#111c33" stroke="#1e293b"/><text x="804" y="268" font-size="12" fill="#f1f5f9">Vision mạnh</text><text x="958" y="268" font-size="11" fill="#64748b">▾</text>
+<rect x="1012" y="248" width="190" height="30" rx="8" fill="#111c33" stroke="#1e293b"/><text x="1024" y="268" font-size="12" fill="#64748b">— chưa nối</text><text x="1178" y="268" font-size="11" fill="#64748b">▾</text>
+<text x="1300" y="268" font-size="12" fill="#f1f5f9" text-anchor="end">5.214</text>
+<text x="1396" y="268" font-size="12" fill="#f1f5f9" text-anchor="end">168.200đ</text>
+<rect x="24" y="292" width="1392" height="1" fill="#1e293b"/>
+<!-- row: Cursor -->
+<text x="40" y="318" font-size="13" font-weight="700" fill="#f1f5f9">Cursor</text>
+<rect x="1150" y="298" width="32" height="32" rx="8" fill="#111c33" stroke="#1e293b"/><text x="1161" y="319" font-size="15" font-weight="700" fill="#94a3b8">⋮</text>
+<rect x="140" y="304" width="72" height="18" rx="9" fill="#064e3b"/><text x="150" y="317" font-size="10" font-weight="600" fill="#34d399">Đang bật</text>
+<text x="40" y="338" font-size="10" fill="#64748b">sk-client-••••41bc · Hiện token · Đổi token</text>
+<rect x="352" y="304" width="190" height="30" rx="8" fill="#111c33" stroke="#1e293b"/><text x="364" y="324" font-size="12" fill="#f1f5f9">Tiết kiệm</text><text x="518" y="324" font-size="11" fill="#64748b">▾</text>
+<rect x="572" y="304" width="190" height="30" rx="8" fill="#111c33" stroke="#1e293b"/><text x="584" y="324" font-size="12" fill="#f1f5f9">Tiết kiệm</text><text x="738" y="324" font-size="11" fill="#64748b">▾</text>
+<rect x="792" y="304" width="190" height="30" rx="8" fill="#111c33" stroke="#1e293b"/><text x="804" y="324" font-size="12" fill="#64748b">— chưa nối</text><text x="958" y="324" font-size="11" fill="#64748b">▾</text>
+<rect x="1012" y="304" width="190" height="30" rx="8" fill="#111c33" stroke="#1e293b"/><text x="1024" y="324" font-size="12" fill="#64748b">— chưa nối</text><text x="1178" y="324" font-size="11" fill="#64748b">▾</text>
+<text x="1300" y="324" font-size="12" fill="#f1f5f9" text-anchor="end">3.108</text>
+<text x="1396" y="324" font-size="12" fill="#f1f5f9" text-anchor="end">96.400đ</text>
+<rect x="24" y="348" width="1392" height="1" fill="#1e293b"/>
+<!-- row: Cline -->
+<text x="40" y="374" font-size="13" font-weight="700" fill="#f1f5f9">Cline</text>
+<rect x="1150" y="354" width="32" height="32" rx="8" fill="#111c33" stroke="#1e293b"/><text x="1161" y="375" font-size="15" font-weight="700" fill="#94a3b8">⋮</text>
+<rect x="140" y="360" width="72" height="18" rx="9" fill="#064e3b"/><text x="150" y="373" font-size="10" font-weight="600" fill="#34d399">Đang bật</text>
+<text x="40" y="394" font-size="10" fill="#64748b">sk-client-••••77d2 · Hiện token · Đổi token</text>
+<rect x="352" y="360" width="190" height="30" rx="8" fill="#111c33" stroke="#1e293b"/><text x="364" y="380" font-size="12" fill="#f1f5f9">Chuẩn</text><text x="518" y="380" font-size="11" fill="#64748b">▾</text>
+<rect x="572" y="360" width="190" height="30" rx="8" fill="#111c33" stroke="#1e293b"/><text x="584" y="380" font-size="12" fill="#f1f5f9">Chuẩn</text><text x="738" y="380" font-size="11" fill="#64748b">▾</text>
+<rect x="792" y="360" width="190" height="30" rx="8" fill="#111c33" stroke="#1e293b"/><text x="804" y="380" font-size="12" fill="#f1f5f9">Vision mạnh</text><text x="958" y="380" font-size="11" fill="#64748b">▾</text>
+<rect x="1012" y="360" width="190" height="30" rx="8" fill="#111c33" stroke="#1e293b"/><text x="1024" y="380" font-size="12" fill="#64748b">— chưa nối</text><text x="1178" y="380" font-size="11" fill="#64748b">▾</text>
+<text x="1300" y="380" font-size="12" fill="#f1f5f9" text-anchor="end">2.240</text>
+<text x="1396" y="380" font-size="12" fill="#f1f5f9" text-anchor="end">84.600đ</text>
+<rect x="24" y="404" width="1392" height="1" fill="#1e293b"/>
+<!-- row: Hermes -->
+<text x="40" y="430" font-size="13" font-weight="700" fill="#f1f5f9">Hermes</text>
+<rect x="1150" y="410" width="32" height="32" rx="8" fill="#111c33" stroke="#1e293b"/><text x="1161" y="431" font-size="15" font-weight="700" fill="#94a3b8">⋮</text>
+<rect x="140" y="416" width="72" height="18" rx="9" fill="#064e3b"/><text x="150" y="429" font-size="10" font-weight="600" fill="#34d399">Đang bật</text>
+<text x="40" y="450" font-size="10" fill="#64748b">sk-client-••••b8e0 · Hiện token · Đổi token</text>
+<rect x="352" y="416" width="190" height="30" rx="8" fill="#111c33" stroke="#1e293b"/><text x="364" y="436" font-size="12" fill="#f1f5f9">Chuẩn</text><text x="518" y="436" font-size="11" fill="#64748b">▾</text>
+<rect x="572" y="416" width="190" height="30" rx="8" fill="#111c33" stroke="#1e293b"/><text x="584" y="436" font-size="12" fill="#f1f5f9">Vision mạnh</text><text x="738" y="436" font-size="11" fill="#64748b">▾</text>
+<rect x="792" y="416" width="190" height="30" rx="8" fill="#111c33" stroke="#1e293b"/><text x="804" y="436" font-size="12" fill="#64748b">— chưa nối</text><text x="958" y="436" font-size="11" fill="#64748b">▾</text>
+<rect x="1012" y="416" width="190" height="30" rx="8" fill="#111c33" stroke="#1e293b"/><text x="1024" y="436" font-size="12" fill="#64748b">— chưa nối</text><text x="1178" y="436" font-size="11" fill="#64748b">▾</text>
+<text x="1300" y="436" font-size="12" fill="#f1f5f9" text-anchor="end">1.921</text>
+<text x="1396" y="436" font-size="12" fill="#f1f5f9" text-anchor="end">63.400đ</text>
+<rect x="24" y="460" width="1392" height="1" fill="#1e293b"/>
+<!-- row: Roo Code (off) -->
+<g opacity="0.55">
+<text x="40" y="486" font-size="13" font-weight="700" fill="#f1f5f9">Roo Code</text>
+<rect x="1150" y="466" width="32" height="32" rx="8" fill="#111c33" stroke="#1e293b"/><text x="1161" y="487" font-size="15" font-weight="700" fill="#94a3b8">⋮</text>
+<rect x="140" y="472" width="64" height="18" rx="9" fill="#1e293b"/><text x="150" y="485" font-size="10" font-weight="600" fill="#94a3b8">Đã tắt</text>
+<text x="40" y="506" font-size="10" fill="#64748b">sk-client-••••05fa · request của client này bị từ chối ở đầu vào</text>
+<rect x="352" y="472" width="190" height="30" rx="8" fill="#111c33" stroke="#1e293b"/><text x="364" y="492" font-size="12" fill="#f1f5f9">Chuẩn</text><text x="518" y="492" font-size="11" fill="#64748b">▾</text>
+<rect x="572" y="472" width="190" height="30" rx="8" fill="#111c33" stroke="#1e293b"/><text x="584" y="492" font-size="12" fill="#64748b">— chưa nối</text><text x="738" y="492" font-size="11" fill="#64748b">▾</text>
+<rect x="792" y="472" width="190" height="30" rx="8" fill="#111c33" stroke="#1e293b"/><text x="804" y="492" font-size="12" fill="#64748b">— chưa nối</text><text x="958" y="492" font-size="11" fill="#64748b">▾</text>
+<rect x="1012" y="472" width="190" height="30" rx="8" fill="#111c33" stroke="#1e293b"/><text x="1024" y="492" font-size="12" fill="#64748b">— chưa nối</text><text x="1178" y="492" font-size="11" fill="#64748b">▾</text>
+<text x="1300" y="492" font-size="12" fill="#f1f5f9" text-anchor="end">0</text>
+<text x="1396" y="492" font-size="12" fill="#f1f5f9" text-anchor="end">0đ</text>
+</g>
+<!-- note -->
+<text x="40" y="540" font-size="11" fill="#94a3b8">Mỗi client tối đa 4 dây · TEXT_TOOL bắt buộc (không để trống được) · request thuộc loại chưa nối trả lỗi ngay vì không có dây để chạy · đổi gán đi qua bản nháp và Commit như sửa dây.</text>
+<!-- footer -->
+<text x="24" y="596" font-size="12" fill="#94a3b8">Trang Clients: quản lý client + gán template · Routing Studio: chỉ quản lý template/dây.</text>
+<text x="24" y="618" font-size="12" fill="#64748b">NH Router — Clients (2026-11-19)</text>
+</svg>

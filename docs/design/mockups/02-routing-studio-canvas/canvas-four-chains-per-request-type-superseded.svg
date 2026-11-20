@@ -1,0 +1,157 @@
+<!-- NH Router design mockup | Canvas 4 dây theo loại request — BẢN CHUẨN HIỆN TẠI | status: superseded | keywords: canvas current four chains text tool vision image video entry classification -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" style="width:100%;height:auto;display:block;border-radius:12px" font-family="Inter,system-ui,sans-serif">
+  <defs>
+    <pattern id="dots3" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#1c2942"/></pattern>
+    <marker id="aB3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+    <marker id="aG3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#34d399"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="800" rx="12" fill="#080c14"/>
+  <rect x="0" y="0" width="1200" height="48" fill="#0b1120"/>
+  <line x1="0" y1="48" x2="1200" y2="48" stroke="#1e293b"/>
+  <circle cx="26" cy="24" r="8" fill="#38bdf8"/>
+  <text x="44" y="29" font-size="15" font-weight="700" fill="#e2e8f0">Smart AI Router</text>
+  <text x="186" y="29" font-size="13" fill="#94a3b8">/ Routing Studio — Dây theo loại request</text>
+  <rect x="560" y="12" width="196" height="24" rx="12" fill="#111a2a" stroke="#334155"/>
+  <text x="574" y="28" font-size="12" fill="#e2e8f0">Client: Claude Code ▾</text>
+  <circle cx="1078" cy="24" r="5" fill="#34d399"/>
+  <text x="1090" y="28" font-size="12" fill="#34d399">LIVE</text>
+  <rect x="56" y="48" width="1144" height="540" fill="url(#dots3)"/>
+  <!-- splitter wires -->
+  <path d="M238,330 C 262,330 262,128 282,128" stroke="#38bdf8" stroke-width="2" fill="none" marker-end="url(#aB3)"/>
+  <path d="M238,338 L282,338" stroke="#a78bfa" stroke-width="2" fill="none" marker-end="url(#aB3)"/>
+  <path d="M238,346 C 262,346 262,478 282,478" stroke="#f472b6" stroke-width="2" fill="none" marker-end="url(#aB3)"/>
+  <path d="M238,354 C 262,354 262,548 282,548" stroke="#fb923c" stroke-width="2" fill="none" marker-end="url(#aB3)"/>
+  <!-- CLIENT + SPLITTER -->
+  <g>
+    <rect x="16" y="296" width="104" height="84" rx="10" fill="#111a2a" stroke="#38bdf8" stroke-width="2"/>
+    <text x="28" y="318" font-size="9" fill="#7dd3fc" letter-spacing="1">CLIENT</text>
+    <text x="28" y="338" font-size="13" font-weight="700" fill="#e2e8f0">Claude Code</text>
+    <text x="28" y="356" font-size="10" fill="#94a3b8">request vào</text>
+  </g>
+  <path d="M120,338 L134,338" stroke="#64748b" stroke-width="2" marker-end="url(#aB3)"/>
+  <g>
+    <rect x="136" y="296" width="102" height="84" rx="10" fill="#131022" stroke="#a78bfa" stroke-width="2"/>
+    <text x="187" y="322" font-size="11" font-weight="700" fill="#c4b5fd" text-anchor="middle">⚡ PHÂN LOẠI</text>
+    <text x="187" y="340" font-size="10" fill="#e2e8f0" text-anchor="middle">ngay đầu vào</text>
+    <text x="187" y="356" font-size="9" fill="#94a3b8" text-anchor="middle">theo endpoint + payload</text>
+  </g>
+  <!-- LANE 1 TEXT+TOOL -->
+  <rect x="282" y="66" width="902" height="112" rx="12" fill="#0b1120" stroke="#1e3a5f"/>
+  <rect x="282" y="66" width="150" height="22" rx="11" fill="#1e3a5f"/>
+  <text x="357" y="81" font-size="11" font-weight="700" fill="#7dd3fc" text-anchor="middle">DÂY TEXT + TOOL</text>
+  <text x="1170" y="81" font-size="10" fill="#64748b" text-anchor="end">endpoint chat, không ảnh</text>
+  <!-- lane1 nodes -->
+  <g>
+    <rect x="300" y="96" width="200" height="70" rx="10" fill="#111a2a" stroke="#a78bfa" stroke-width="1.5"/>
+    <text x="312" y="116" font-size="12" font-weight="700" fill="#e2e8f0">A-1 · Provider A</text>
+    <text x="312" y="134" font-size="10" fill="#34d399">200: 98,1% · 210ms</text>
+    <text x="312" y="152" font-size="10" fill="#fdba74">⚠ Kịch bản lỗi: 5xx→kế · 429→key kế · 4xx→dừng</text>
+  </g>
+  <path d="M500,131 L518,131" stroke="#64748b" stroke-width="2" marker-end="url(#aB3)"/>
+  <g>
+    <rect x="520" y="96" width="200" height="70" rx="10" fill="#111a2a" stroke="#a78bfa" stroke-width="1.5"/>
+    <text x="532" y="116" font-size="12" font-weight="700" fill="#e2e8f0">B-1 · Provider B</text>
+    <text x="532" y="134" font-size="10" fill="#34d399">200: 99,0% · 320ms</text>
+    <text x="532" y="152" font-size="10" fill="#fdba74">⚠ Kịch bản lỗi: 5xx→kế · 429→key kế · 4xx→dừng</text>
+  </g>
+  <path d="M720,131 L738,131" stroke="#64748b" stroke-width="2" marker-end="url(#aB3)"/>
+  <g>
+    <rect x="740" y="96" width="200" height="70" rx="10" fill="#111a2a" stroke="#64748b" stroke-width="1.5"/>
+    <text x="752" y="116" font-size="12" font-weight="700" fill="#e2e8f0">C-1 · Provider C (đắt)</text>
+    <text x="752" y="134" font-size="10" fill="#fbbf24">200: 99,6% · 540ms</text>
+    <text x="752" y="152" font-size="10" fill="#fca5a5">⚠ Kịch bản lỗi RIÊNG: mọi lỗi → DỪNG</text>
+  </g>
+  <path d="M940,131 L1050,131" stroke="#34d399" stroke-width="2" marker-end="url(#aG3)"/>
+  <rect x="1052" y="106" width="118" height="50" rx="10" fill="#0d1f16" stroke="#34d399"/>
+  <text x="1111" y="127" font-size="11" font-weight="700" fill="#34d399" text-anchor="middle">RESP 200</text>
+  <text x="1111" y="145" font-size="9" fill="#86efac" text-anchor="middle">hết dây → 5xx</text>
+  <!-- LANE 2 VISION -->
+  <rect x="282" y="276" width="902" height="112" rx="12" fill="#0d0a1a" stroke="#3b2f63"/>
+  <rect x="282" y="276" width="120" height="22" rx="11" fill="#3b2f63"/>
+  <text x="342" y="291" font-size="11" font-weight="700" fill="#c4b5fd" text-anchor="middle">DÂY VISION</text>
+  <text x="1170" y="291" font-size="10" fill="#64748b" text-anchor="end">chat có ảnh đính kèm</text>
+  <g>
+    <rect x="300" y="306" width="200" height="70" rx="10" fill="#111a2a" stroke="#a78bfa" stroke-width="1.5"/>
+    <text x="312" y="326" font-size="12" font-weight="700" fill="#e2e8f0">A-1 · Provider A</text>
+    <text x="312" y="344" font-size="10" fill="#94a3b8">dùng chung với dây TEXT ↑</text>
+    <text x="312" y="362" font-size="10" fill="#fdba74">⚠ 5xx→kế · 429→key kế · 4xx→dừng</text>
+  </g>
+  <path d="M500,341 L518,341" stroke="#64748b" stroke-width="2" marker-end="url(#aB3)"/>
+  <g>
+    <rect x="520" y="306" width="200" height="70" rx="10" fill="#111a2a" stroke="#38bdf8" stroke-width="2.5"/>
+    <rect x="596" y="296" width="66" height="16" rx="8" fill="#0e7490"/><text x="629" y="307" font-size="9" fill="#fff" text-anchor="middle">đang chọn</text>
+    <text x="532" y="326" font-size="12" font-weight="700" fill="#e2e8f0">A-2 · Provider A</text>
+    <text x="532" y="344" font-size="10" fill="#34d399">200: 97,4% · 180ms · chuyên vision</text>
+    <text x="532" y="362" font-size="10" fill="#fdba74">⚠ RIÊNG: 5xx→thử lại ×1→kế · 429→kế</text>
+  </g>
+  <path d="M720,341 L738,341" stroke="#64748b" stroke-width="2" marker-end="url(#aB3)"/>
+  <g>
+    <rect x="740" y="306" width="200" height="70" rx="10" fill="#111a2a" stroke="#a78bfa" stroke-width="1.5"/>
+    <text x="752" y="326" font-size="12" font-weight="700" fill="#e2e8f0">B-1 · Provider B</text>
+    <text x="752" y="344" font-size="10" fill="#94a3b8">dùng chung với dây TEXT ↑</text>
+    <text x="752" y="362" font-size="10" fill="#fdba74">⚠ 5xx→kế · 429→key kế · 4xx→dừng</text>
+  </g>
+  <path d="M940,341 L1050,341" stroke="#34d399" stroke-width="2" marker-end="url(#aG3)"/>
+  <rect x="1052" y="316" width="118" height="50" rx="10" fill="#0d1f16" stroke="#34d399"/>
+  <text x="1111" y="337" font-size="11" font-weight="700" fill="#34d399" text-anchor="middle">RESP 200</text>
+  <text x="1111" y="355" font-size="9" fill="#86efac" text-anchor="middle">hết dây → 5xx</text>
+  <!-- LANE 3 IMAGE -->
+  <rect x="282" y="416" width="902" height="82" rx="12" fill="#170a12" stroke="#5b2144"/>
+  <rect x="282" y="416" width="140" height="22" rx="11" fill="#5b2144"/>
+  <text x="352" y="431" font-size="11" font-weight="700" fill="#f9a8d4" text-anchor="middle">DÂY SINH ẢNH</text>
+  <text x="1170" y="431" font-size="10" fill="#64748b" text-anchor="end">endpoint /images</text>
+  <g>
+    <rect x="300" y="444" width="200" height="44" rx="10" fill="#111a2a" stroke="#f472b6" stroke-width="1.5"/>
+    <text x="312" y="463" font-size="12" font-weight="700" fill="#e2e8f0">D-1 · Imagen</text>
+    <text x="312" y="480" font-size="10" fill="#fdba74">⚠ 5xx→kế · timeout→kế</text>
+  </g>
+  <path d="M500,466 L518,466" stroke="#64748b" stroke-width="2" marker-end="url(#aB3)"/>
+  <g>
+    <rect x="520" y="444" width="200" height="44" rx="10" fill="#111a2a" stroke="#64748b" stroke-width="1.5"/>
+    <text x="532" y="463" font-size="12" font-weight="700" fill="#e2e8f0">D-2 · Flux</text>
+    <text x="532" y="480" font-size="10" fill="#fdba74">⚠ mọi lỗi → DỪNG</text>
+  </g>
+  <path d="M720,466 L1050,466" stroke="#34d399" stroke-width="2" marker-end="url(#aG3)"/>
+  <rect x="1052" y="441" width="118" height="50" rx="10" fill="#0d1f16" stroke="#34d399"/>
+  <text x="1111" y="462" font-size="11" font-weight="700" fill="#34d399" text-anchor="middle">RESP 200</text>
+  <text x="1111" y="480" font-size="9" fill="#86efac" text-anchor="middle">hết dây → 5xx</text>
+  <!-- LANE 4 VIDEO -->
+  <rect x="282" y="516" width="902" height="82" rx="12" fill="#170e06" stroke="#5f3a17"/>
+  <rect x="282" y="516" width="146" height="22" rx="11" fill="#5f3a17"/>
+  <text x="355" y="531" font-size="11" font-weight="700" fill="#fdba74" text-anchor="middle">DÂY SINH VIDEO</text>
+  <text x="1170" y="531" font-size="10" fill="#64748b" text-anchor="end">endpoint /videos</text>
+  <g>
+    <rect x="300" y="544" width="200" height="44" rx="10" fill="#111a2a" stroke="#fb923c" stroke-width="1.5"/>
+    <text x="312" y="563" font-size="12" font-weight="700" fill="#e2e8f0">E-1 · Hailuo / H3</text>
+    <text x="312" y="580" font-size="10" fill="#fdba74">⚠ 5xx→kế · timeout 120s→kế</text>
+  </g>
+  <path d="M500,566 L518,566" stroke="#64748b" stroke-width="2" marker-end="url(#aB3)"/>
+  <g>
+    <rect x="520" y="544" width="200" height="44" rx="10" fill="#111a2a" stroke="#64748b" stroke-width="1.5"/>
+    <text x="532" y="563" font-size="12" font-weight="700" fill="#e2e8f0">E-2 · Runway</text>
+    <text x="532" y="580" font-size="10" fill="#fdba74">⚠ mọi lỗi → DỪNG</text>
+  </g>
+  <path d="M720,566 L1050,566" stroke="#34d399" stroke-width="2" marker-end="url(#aG3)"/>
+  <rect x="1052" y="541" width="118" height="50" rx="10" fill="#0d1f16" stroke="#34d399"/>
+  <text x="1111" y="562" font-size="11" font-weight="700" fill="#34d399" text-anchor="middle">RESP 200</text>
+  <text x="1111" y="580" font-size="9" fill="#86efac" text-anchor="middle">hết dây → 5xx</text>
+  <!-- combo note -->
+  <rect x="16" y="410" width="222" height="88" rx="10" fill="#0b1120" stroke="#1e293b"/>
+  <text x="28" y="434" font-size="11" font-weight="700" fill="#e2e8f0">Request kép thì sao?</text>
+  <text x="28" y="454" font-size="10" fill="#94a3b8">Ảnh + tool → vào DÂY VISION</text>
+  <text x="28" y="470" font-size="10" fill="#94a3b8">(loại hiếm thắng), trong dây</text>
+  <text x="28" y="486" font-size="10" fill="#94a3b8">vẫn xét cổng TOOL từng node</text>
+  <!-- BOTTOM: per-node error script editor -->
+  <rect x="16" y="604" width="1168" height="180" rx="12" fill="#0b1120" stroke="#1e293b"/>
+  <text x="36" y="632" font-size="13" font-weight="700" fill="#e2e8f0">Kịch bản xử lý lỗi của A-2 (đi theo node — nằm ở dây nào cũng dùng kịch bản này)</text>
+  <rect x="880" y="614" width="180" height="26" rx="8" fill="#111a2a" stroke="#334155"/>
+  <text x="970" y="631" font-size="11" fill="#e2e8f0" text-anchor="middle">Mẫu kịch bản: Tùy chỉnh ▾</text>
+  <rect x="1070" y="614" width="98" height="26" rx="8" fill="#111a2a" stroke="#334155"/>
+  <text x="1119" y="631" font-size="11" fill="#94a3b8" text-anchor="middle">Sao chép từ…</text>
+  <text x="36" y="660" font-size="11" fill="#94a3b8">Loại lỗi</text><text x="330" y="660" font-size="11" fill="#94a3b8">Hành động của A-2</text><text x="700" y="660" font-size="11" fill="#94a3b8">Ghi chú</text>
+  <line x1="36" y1="668" x2="1164" y2="668" stroke="#1e293b"/>
+  <text x="36" y="690" font-size="12" fill="#e2e8f0">5xx từ provider</text><text x="330" y="690" font-size="12" fill="#fdba74">Thử lại tại node ×1 → nhảy node kế</text><text x="700" y="690" font-size="12" fill="#64748b">A-2 hay chớp 5xx thoáng qua nên thử lại 1 lần</text>
+  <text x="36" y="714" font-size="12" fill="#e2e8f0">429 / hết quota</text><text x="330" y="714" font-size="12" fill="#fdba74">Nhảy node kế ngay</text><text x="700" y="714" font-size="12" fill="#64748b">Key của A-2 dùng chung ví, khỏi thử key kế</text>
+  <text x="36" y="738" font-size="12" fill="#e2e8f0">4xx (trừ 429)</text><text x="330" y="738" font-size="12" fill="#fca5a5">Dừng — trả lỗi cho client</text><text x="700" y="738" font-size="12" fill="#64748b">Lỗi do request, nhảy cũng vô ích</text>
+  <text x="36" y="762" font-size="12" fill="#e2e8f0">Timeout / stream đứt</text><text x="330" y="762" font-size="12" fill="#fdba74">Nhảy node kế</text><text x="700" y="762" font-size="12" fill="#64748b">—</text>
+</svg>

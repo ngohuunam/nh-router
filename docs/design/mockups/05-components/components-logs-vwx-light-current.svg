@@ -1,0 +1,41 @@
+<!-- NH Router | Component Logs V W X — đường đi, hàng tổng hợp, lần thử | status: current -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" style="width:100%;height:auto;display:block;border-radius:12px" font-family="Inter,system-ui,sans-serif">
+  <rect x="0" y="0" width="1200" height="720" rx="12" fill="#eef2f7"/>
+  <text x="24" y="40" font-size="20" font-weight="700" fill="#0f172a">Component mới từ trang Logs — V · W · X</text>
+  <text x="24" y="60" font-size="12" fill="#64748b">Bảng trực quan đi kèm COMPONENTS.md §V–X</text>
+
+  <rect x="24" y="76" width="1152" height="170" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="42" y="104" font-size="13" font-weight="700" fill="#0f172a">V · Ô đường đi (trong bảng Logs)</text>
+  <text x="42" y="132" font-size="13" fill="#334155">A-1</text>
+  <text x="200" y="132" font-size="12" fill="#64748b">đi thẳng, thành công ngay</text>
+  <text x="42" y="160" font-size="13" fill="#334155">A-1 <tspan fill="#b91c1c">✕ 5xx</tspan> → B-1</text>
+  <text x="200" y="160" font-size="12" fill="#64748b">failover sau lỗi — kèm lớp lỗi</text>
+  <text x="42" y="188" font-size="13" fill="#334155">A-2 <tspan fill="#64748b">⛔ cổng: TEXT Block</tspan> → B-1</text>
+  <text x="360" y="188" font-size="12" fill="#64748b">bị cổng chặn — chữ xám, ghi rõ thuộc tính nào chặn</text>
+  <text x="42" y="216" font-size="13" fill="#b91c1c">A-1 ✕ 5xx → B-1 ✕ 5xx → C-1 ✕ 5xx · hết dây</text>
+  <text x="480" y="216" font-size="12" fill="#64748b">toàn trình thất bại — cả ô chuyển họ error</text>
+  <text x="760" y="132" font-size="12" fill="#334155">Quy tắc: mỗi leg một đoạn · kết quả của leg nằm ngay sau tên leg</text>
+  <text x="760" y="158" font-size="12" fill="#334155">Dài quá 3 leg thì rút gọn "… (+2 leg)" — chi tiết đầy đủ ở hàng mở rộng</text>
+  <text x="760" y="184" font-size="12" fill="#334155">Là chữ thuần có cấu trúc — agent đọc được toàn bộ đường đi</text>
+
+  <rect x="24" y="262" width="1152" height="170" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="42" y="290" font-size="13" font-weight="700" fill="#0f172a">W · Hàng tổng hợp (lượt prompt / session)</text>
+  <rect x="42" y="304" width="700" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="54" y="331" font-size="12" fill="#334155">⌄ S-097 · lượt 3 · <tspan font-weight="700">9 req</tspan> · 402.150 vào · 💾 260.800 · 12.940 ra · <tspan font-weight="700" fill="#0f172a">2.318đ</tspan> · −79%</text>
+  <text x="42" y="372" font-size="12" fill="#334155">Hàng cha hiển thị TỔNG của các request con — số tiền/tokens là tổng thật, không phải số của 1 request</text>
+  <text x="42" y="398" font-size="12" fill="#334155">Kết quả của hàng cha suy từ con: lỗi chỉ khi MỌI request con đều lỗi · có failover thì ghi chú "(có failover)"</text>
+  <text x="770" y="331" font-size="12" fill="#334155">Mở rộng = danh sách request con (mục X)</text>
+  <text x="770" y="357" font-size="12" fill="#334155">Cùng một component cho lượt và session —</text>
+  <text x="770" y="383" font-size="12" fill="#334155">chỉ khác khóa gom (turn_id / session_id)</text>
+  <text x="42" y="424" font-size="11" fill="#94a3b8">Xuất CSV theo chế độ xem đang chọn: chế độ lượt thì 1 dòng = 1 hàng tổng hợp</text>
+
+  <rect x="24" y="448" width="1152" height="248" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="42" y="476" font-size="13" font-weight="700" fill="#0f172a">X · Danh sách lần thử (chi tiết 1 request)</text>
+  <text x="42" y="504" font-size="12" fill="#334155">① A-1 · key A1-2 (che) · ⏱ timeout sau 5,0s → kịch bản lỗi của A-1: Thử lại ×1</text>
+  <text x="42" y="532" font-size="12" fill="#334155">② A-1 · key A1-2 · ⏱ timeout lần 2 → kịch bản: chuyển Leg kế</text>
+  <text x="42" y="560" font-size="12" fill="#334155">③ A-2 · key A2-1 · ✓ 200 sau 1,8s · tokens 6.120/388 · cache 0% · 154đ</text>
+  <text x="42" y="596" font-size="12" fill="#334155">Mỗi lần thử một dòng đánh số ①②③: leg · key dạng che · kết quả + thời gian · <tspan font-weight="700">hành động kịch bản lỗi đã thực hiện</tspan></text>
+  <text x="42" y="622" font-size="12" fill="#334155">Dòng cuối luôn là kết quả chung của request · quyết định cổng liên quan ghi thành dòng riêng ngay dưới</text>
+  <text x="42" y="648" font-size="12" fill="#334155">Đây là nơi "kịch bản lỗi riêng từng leg" trở nên nhìn thấy được — đối chiếu được kịch bản đã khai và hành vi thật</text>
+  <text x="42" y="680" font-size="11" fill="#b45309">⚠ Phụ thuộc dữ liệu attempt-level — backend nh-router phải ghi từng lần thử (repo cũ chỉ ghi route cuối, xem UI-SPEC §14)</text>
+</svg>

@@ -1,0 +1,151 @@
+<!-- NH Router design mockup | Dashboard v2 — đưa cache thành chỉ tiêu cấp 1 | status: superseded | keywords: dashboard v2 cache hit cost savings -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 820" style="width:100%;height:auto;display:block;border-radius:12px" font-family="Inter,system-ui,sans-serif">
+  <rect x="0" y="0" width="1200" height="820" rx="12" fill="#eef2f7"/>
+  <rect x="0" y="0" width="1200" height="52" fill="#ffffff"/>
+  <line x1="0" y1="52" x2="1200" y2="52" stroke="#e2e8f0"/>
+  <circle cx="28" cy="26" r="9" fill="#2563eb"/>
+  <text x="46" y="31" font-size="15" font-weight="700" fill="#0f172a">NH Router</text>
+  <rect x="150" y="13" width="104" height="27" rx="8" fill="#eff6ff"/>
+  <text x="202" y="31" font-size="13" font-weight="600" fill="#1d4ed8" text-anchor="middle">Dashboard</text>
+  <text x="290" y="31" font-size="13" fill="#64748b">Routing Studio</text>
+  <text x="404" y="31" font-size="13" fill="#64748b">Providers &amp; Keys</text>
+  <text x="530" y="31" font-size="13" fill="#64748b">Logs</text>
+  <rect x="700" y="13" width="200" height="27" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="712" y="31" font-size="12" fill="#94a3b8">Tìm hoặc ra lệnh…  ⌘K</text>
+  <rect x="916" y="12" width="150" height="28" rx="14" fill="#f1f5f9" stroke="#e2e8f0"/>
+  <rect x="920" y="16" width="48" height="20" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="944" y="30" font-size="11" fill="#0f172a" text-anchor="middle">☀ Sáng</text>
+  <text x="992" y="30" font-size="11" fill="#64748b" text-anchor="middle">Tối</text>
+  <text x="1032" y="30" font-size="11" fill="#64748b" text-anchor="middle">Auto</text>
+  <circle cx="1096" cy="26" r="5" fill="#059669"/>
+  <text x="1106" y="30" font-size="12" fill="#059669">LIVE</text>
+  <text x="24" y="88" font-size="20" font-weight="700" fill="#0f172a">Tổng quan</text>
+  <text x="24" y="108" font-size="12" fill="#64748b">Cập nhật trực tiếp · Thứ Năm, 19/11/2026</text>
+  <rect x="946" y="66" width="230" height="30" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="968" y="86" font-size="12" fill="#64748b">1H</text>
+  <rect x="996" y="70" width="52" height="22" rx="6" fill="#2563eb"/>
+  <text x="1022" y="85" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">24H</text>
+  <text x="1070" y="86" font-size="12" fill="#64748b">7D</text>
+  <text x="1106" y="86" font-size="12" fill="#64748b">30D</text>
+  <!-- KPI ROW x5 -->
+  <g>
+    <rect x="24" y="122" width="220" height="96" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="40" y="148" font-size="11" fill="#64748b">REQUEST 24H</text>
+    <text x="40" y="182" font-size="24" font-weight="700" fill="#0f172a">12.483</text>
+    <text x="40" y="204" font-size="11" fill="#059669">▲ 8,2% so với hôm qua</text>
+  </g>
+  <g>
+    <rect x="256" y="122" width="220" height="96" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="272" y="148" font-size="11" fill="#64748b">TỈ LỆ THÀNH CÔNG</text>
+    <text x="272" y="182" font-size="24" font-weight="700" fill="#059669">96,8%</text>
+    <text x="272" y="204" font-size="11" fill="#94a3b8">failover cứu 412 request</text>
+  </g>
+  <g>
+    <rect x="488" y="122" width="220" height="96" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="504" y="148" font-size="11" fill="#64748b">CHI PHÍ HÔM NAY (THỰC TRẢ)</text>
+    <text x="504" y="182" font-size="24" font-weight="700" fill="#0f172a">412.600đ</text>
+    <text x="504" y="204" font-size="11" fill="#94a3b8">không cache sẽ là 541.500đ</text>
+  </g>
+  <g>
+    <rect x="720" y="122" width="220" height="96" rx="14" fill="#f0fdfa" stroke="#99f6e4"/>
+    <text x="736" y="148" font-size="11" fill="#0f766e">💾 CACHE HIT 24H</text>
+    <text x="736" y="182" font-size="24" font-weight="700" fill="#0f766e">43,6%</text>
+    <text x="736" y="204" font-size="11" fill="#0f766e">tiết kiệm 128.900đ nhờ cache</text>
+  </g>
+  <g>
+    <rect x="952" y="122" width="224" height="96" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="968" y="148" font-size="11" fill="#64748b">LATENCY P95 · KEY</text>
+    <text x="968" y="182" font-size="24" font-weight="700" fill="#0f172a">1,24s</text>
+    <text x="968" y="204" font-size="11" fill="#dc2626">⏳ 2 key cooldown · 1 sắp hết tiền</text>
+  </g>
+  <!-- CHART TILE: COST & CACHE -->
+  <g>
+    <rect x="24" y="232" width="700" height="240" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="42" y="246" width="150" height="24" rx="12" fill="#2563eb"/>
+    <text x="117" y="262" font-size="11" font-weight="600" fill="#ffffff" text-anchor="middle">Chi phí &amp; Cache</text>
+    <rect x="200" y="246" width="130" height="24" rx="12" fill="#f1f5f9"/>
+    <text x="265" y="262" font-size="11" fill="#64748b" text-anchor="middle">Lưu lượng &amp; lỗi</text>
+    <circle cx="420" cy="258" r="4" fill="#2563eb"/><text x="430" y="262" font-size="11" fill="#64748b">thực trả</text>
+    <line x1="492" y1="258" x2="508" y2="258" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 3"/><text x="514" y="262" font-size="11" fill="#64748b">không cache</text>
+    <circle cx="612" cy="258" r="4" fill="#0d9488"/><text x="622" y="262" font-size="11" fill="#64748b">cache hit %</text>
+    <line x1="42" y1="310" x2="690" y2="310" stroke="#f1f5f9"/>
+    <line x1="42" y1="360" x2="690" y2="360" stroke="#f1f5f9"/>
+    <line x1="42" y1="410" x2="690" y2="410" stroke="#f1f5f9"/>
+    <line x1="42" y1="440" x2="690" y2="440" stroke="#e2e8f0"/>
+    <!-- gross (no cache) dashed -->
+    <path d="M42,352 L110,344 L178,350 L246,318 L314,328 L382,292 L450,306 L518,272 L586,286 L654,262 L690,268" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6 4"/>
+    <!-- savings area between gross and net -->
+    <path d="M42,352 L110,344 L178,350 L246,318 L314,328 L382,292 L450,306 L518,272 L586,286 L654,262 L690,268 L690,330 L654,322 L586,344 L518,332 L450,362 L382,350 L314,382 L246,372 L178,398 L110,392 L42,402 Z" fill="#0d9488" opacity="0.13"/>
+    <!-- net solid -->
+    <path d="M42,402 L110,392 L178,398 L246,372 L314,382 L382,350 L450,362 L518,332 L586,344 L654,322 L690,330" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+    <!-- cache hit dotted -->
+    <path d="M42,388 L110,382 L178,386 L246,378 L314,384 L382,368 L450,376 L518,358 L586,366 L654,352 L690,358" fill="none" stroke="#0d9488" stroke-width="2" stroke-dasharray="2 3"/>
+    <rect x="452" y="238" width="216" height="0" fill="none"/>
+    <rect x="440" y="282" width="228" height="40" rx="8" fill="#0f172a"/>
+    <text x="452" y="297" font-size="10" fill="#cbd5e1">19:40 · thực trả 8.240đ/h · không cache 11.900đ/h</text>
+    <text x="452" y="312" font-size="10" fill="#5eead4">vùng xanh = tiền cache cứu · hit 47%</text>
+    <circle cx="518" cy="332" r="4" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+    <text x="42" y="460" font-size="10" fill="#94a3b8">00:00</text>
+    <text x="352" y="460" font-size="10" fill="#94a3b8">12:00</text>
+    <text x="656" y="460" font-size="10" fill="#94a3b8">24:00</text>
+    <text x="640" y="300" font-size="10" fill="#0d9488">hit % →</text>
+  </g>
+  <!-- ATTENTION -->
+  <g>
+    <rect x="740" y="232" width="436" height="240" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="758" y="260" font-size="14" font-weight="700" fill="#0f172a">Cần chú ý</text>
+    <rect x="758" y="274" width="400" height="56" rx="10" fill="#f0fdfa" stroke="#99f6e4"/>
+    <text x="772" y="296" font-size="12" font-weight="600" fill="#115e59">📉 Cache hit của B-1 tụt 62% → 31% trong 2 giờ</text>
+    <text x="772" y="316" font-size="11" fill="#78716c">Chi phí leg này tăng ~18.000đ · nghi client đổi system prompt</text>
+    <rect x="758" y="338" width="400" height="56" rx="10" fill="#fffbeb" stroke="#fde68a"/>
+    <text x="772" y="360" font-size="12" font-weight="600" fill="#92400e">⚠ Key B-2 sắp hết tiền</text>
+    <text x="772" y="380" font-size="11" fill="#78716c">Còn 38.200đ · tốc độ đốt hiện tại ~2 giờ nữa hết</text>
+    <rect x="758" y="402" width="400" height="56" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
+    <text x="772" y="424" font-size="12" font-weight="600" fill="#1e40af">🤖 Agent vừa commit cấu hình v43 — thêm dây VISION</text>
+    <text x="772" y="444" font-size="11" fill="#64748b">Xem diff · Hoàn tác nếu cần</text>
+  </g>
+  <!-- ROW 3 -->
+  <g>
+    <rect x="24" y="486" width="368" height="180" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="42" y="514" font-size="14" font-weight="700" fill="#0f172a">Theo client</text>
+    <text x="42" y="544" font-size="12" fill="#334155">Claude Code</text>
+    <rect x="140" y="534" width="180" height="10" rx="5" fill="#2563eb"/>
+    <text x="330" y="544" font-size="12" fill="#64748b">62%</text>
+    <text x="42" y="576" font-size="12" fill="#334155">Cline</text>
+    <rect x="140" y="566" width="62" height="10" rx="5" fill="#38bdf8"/>
+    <text x="330" y="576" font-size="12" fill="#64748b">21%</text>
+    <text x="42" y="608" font-size="12" fill="#334155">Hermes</text>
+    <rect x="140" y="598" width="27" height="10" rx="5" fill="#a78bfa"/>
+    <text x="330" y="608" font-size="12" fill="#64748b">9%</text>
+    <text x="42" y="640" font-size="12" fill="#334155">Khác</text>
+    <rect x="140" y="630" width="24" height="10" rx="5" fill="#cbd5e1"/>
+    <text x="330" y="640" font-size="12" fill="#64748b">8%</text>
+  </g>
+  <g>
+    <rect x="408" y="486" width="368" height="180" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="426" y="514" font-size="14" font-weight="700" fill="#0f172a">Theo dây</text>
+    <rect x="426" y="528" width="150" height="24" rx="12" fill="#dbeafe"/><text x="501" y="544" font-size="11" font-weight="600" fill="#1d4ed8" text-anchor="middle">TEXT + TOOL · 78%</text>
+    <text x="592" y="544" font-size="11" fill="#059669">✓ 97,1%</text><text x="668" y="544" font-size="11" fill="#0f766e">💾 45%</text>
+    <rect x="426" y="560" width="150" height="24" rx="12" fill="#ede9fe"/><text x="501" y="576" font-size="11" font-weight="600" fill="#6d28d9" text-anchor="middle">VISION · 15%</text>
+    <text x="592" y="576" font-size="11" fill="#059669">✓ 96,2%</text><text x="668" y="576" font-size="11" fill="#0f766e">💾 38%</text>
+    <rect x="426" y="592" width="150" height="24" rx="12" fill="#fce7f3"/><text x="501" y="608" font-size="11" font-weight="600" fill="#be185d" text-anchor="middle">SINH ẢNH · 5%</text>
+    <text x="592" y="608" font-size="11" fill="#059669">✓ 98,0%</text><text x="668" y="608" font-size="11" fill="#94a3b8">💾 —</text>
+    <rect x="426" y="624" width="150" height="24" rx="12" fill="#fef3c7"/><text x="501" y="640" font-size="11" font-weight="600" fill="#b45309" text-anchor="middle">SINH VIDEO · 2%</text>
+    <text x="592" y="640" font-size="11" fill="#059669">✓ 95,5%</text><text x="668" y="640" font-size="11" fill="#94a3b8">💾 —</text>
+  </g>
+  <g>
+    <rect x="792" y="486" width="384" height="180" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="810" y="514" font-size="14" font-weight="700" fill="#0f172a">Top leg theo request</text>
+    <text x="810" y="542" font-size="11" fill="#94a3b8">LEG</text><text x="918" y="542" font-size="11" fill="#94a3b8">REQ</text><text x="972" y="542" font-size="11" fill="#94a3b8">CACHE</text><text x="1032" y="542" font-size="11" fill="#94a3b8">CHI PHÍ</text><text x="1108" y="542" font-size="11" fill="#94a3b8">TT</text>
+    <line x1="810" y1="550" x2="1158" y2="550" stroke="#f1f5f9"/>
+    <text x="810" y="574" font-size="12" font-weight="600" fill="#0f172a">A-1 · Prov A</text><text x="918" y="574" font-size="12" fill="#334155">4.812</text><text x="972" y="574" font-size="12" fill="#0f766e">48%</text><text x="1032" y="574" font-size="12" fill="#334155">96.400đ</text><text x="1108" y="574" font-size="12" fill="#059669">●</text>
+    <text x="810" y="602" font-size="12" font-weight="600" fill="#0f172a">B-1 · Prov B</text><text x="918" y="602" font-size="12" fill="#334155">3.905</text><text x="972" y="602" font-size="12" fill="#dc2626">31% ↓</text><text x="1032" y="602" font-size="12" fill="#334155">141.200đ</text><text x="1108" y="602" font-size="12" fill="#059669">●</text>
+    <text x="810" y="630" font-size="12" font-weight="600" fill="#0f172a">A-2 · Prov A</text><text x="918" y="630" font-size="12" fill="#334155">1.284</text><text x="972" y="630" font-size="12" fill="#0f766e">52%</text><text x="1032" y="630" font-size="12" fill="#334155">41.750đ</text><text x="1108" y="630" font-size="12" fill="#b45309">●</text>
+    <text x="810" y="654" font-size="11" fill="#2563eb">Mở trong Routing Studio →</text>
+  </g>
+  <rect x="24" y="680" width="1152" height="118" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="42" y="708" font-size="14" font-weight="700" fill="#0f172a">Hoạt động gần đây</text>
+  <text x="42" y="736" font-size="12" fill="#334155">14:32 · Failover: A-1 lỗi 5xx → A-2 gánh 63 request vision, không mất request nào</text>
+  <text x="42" y="760" font-size="12" fill="#334155">14:05 · Key A2-2 vào cooldown 60s (429) — kịch bản của A-2 đã chuyển key kế</text>
+  <text x="42" y="784" font-size="12" fill="#334155">13:58 · Cấu hình v43 được commit bởi agent (thêm dây VISION cho Claude Code)</text>
+</svg>

@@ -1,0 +1,38 @@
+<!-- NH Router design mockup | Thuộc tính khung giờ giá (peak/sale) | status: current | keywords: leg attribute time window peak pricing sale allow block -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 400" style="width:100%;height:auto;display:block;border-radius:12px" font-family="Inter,system-ui,sans-serif">
+  <rect x="0" y="0" width="980" height="400" rx="12" fill="#080c14"/>
+  <text x="30" y="38" font-size="15" font-weight="700" fill="#1e293b">Thuộc tính: Khung giờ giá — khai trên leg A-2</text>
+  <text x="30" y="60" font-size="12" fill="#64748b">Mỗi khung giờ là một dòng thuộc tính: giờ + hệ số giá + Allow/Block như mọi thuộc tính khác</text>
+  <!-- header -->
+  <rect x="30" y="78" width="920" height="30" rx="8" fill="#0b1120"/>
+  <text x="46" y="98" font-size="11" fill="#94a3b8">KHUNG GIỜ (giờ VN)</text>
+  <text x="330" y="98" font-size="11" fill="#94a3b8">HỆ SỐ GIÁ</text>
+  <text x="520" y="98" font-size="11" fill="#94a3b8">ALLOW / BLOCK</text>
+  <text x="740" y="98" font-size="11" fill="#94a3b8">TÁC DỤNG</text>
+  <!-- peak row -->
+  <rect x="30" y="114" width="920" height="52" rx="8" fill="#111a2a" stroke="#fdba74"/>
+  <text x="46" y="146" font-size="13" font-weight="700" fill="#fb923c">🔺 PEAK · 19:00 – 23:00</text>
+  <text x="330" y="146" font-size="13" fill="#fb923c">× 2,0 giá gốc</text>
+  <rect x="520" y="128" width="90" height="24" rx="12" fill="#e2e8f0"/><text x="565" y="144" font-size="11" fill="#94a3b8" text-anchor="middle">Allow</text>
+  <rect x="618" y="128" width="90" height="24" rx="12" fill="#f87171"/><text x="663" y="144" font-size="11" fill="#7f1d1d" text-anchor="middle">Block ✔</text>
+  <text x="740" y="146" font-size="12" fill="#f87171">Giờ peak: node bị bỏ qua, dây nhảy node kế rẻ hơn</text>
+  <!-- sale row -->
+  <rect x="30" y="174" width="920" height="52" rx="8" fill="#111a2a" stroke="#86efac"/>
+  <text x="46" y="206" font-size="13" font-weight="700" fill="#34d399">🔻 SALE · 00:00 – 05:00</text>
+  <text x="330" y="206" font-size="13" fill="#34d399">− 10% giá gốc</text>
+  <rect x="520" y="188" width="90" height="24" rx="12" fill="#86efac"/><text x="565" y="204" font-size="11" fill="#34d399" text-anchor="middle">Allow ✔</text>
+  <rect x="618" y="188" width="90" height="24" rx="12" fill="#e2e8f0"/><text x="663" y="204" font-size="11" fill="#94a3b8" text-anchor="middle">Block</text>
+  <text x="740" y="206" font-size="12" fill="#34d399">Vẫn phục vụ; chi phí ghi log tính theo giá −10%</text>
+  <!-- base row -->
+  <rect x="30" y="234" width="920" height="52" rx="8" fill="#111a2a" stroke="#e2e8f0"/>
+  <text x="46" y="266" font-size="13" font-weight="700" fill="#1e293b">Giờ còn lại</text>
+  <text x="330" y="266" font-size="13" fill="#1e293b">× 1,0 (giá gốc)</text>
+  <rect x="520" y="248" width="90" height="24" rx="12" fill="#86efac"/><text x="565" y="264" font-size="11" fill="#34d399" text-anchor="middle">Allow ✔</text>
+  <rect x="618" y="248" width="90" height="24" rx="12" fill="#e2e8f0"/><text x="663" y="264" font-size="11" fill="#94a3b8" text-anchor="middle">Block</text>
+  <text x="740" y="266" font-size="12" fill="#64748b">Mặc định khi không rơi vào khung nào</text>
+  <!-- summary -->
+  <rect x="30" y="302" width="920" height="40" rx="10" fill="#0d1f16" stroke="#86efac"/>
+  <text x="46" y="327" font-size="12" fill="#34d399">Cổng của A-2 bổ sung: chặn 19:00–23:00 (peak ×2) · ngoài giờ đó mở · chi phí log luôn nhân hệ số của khung giờ tại thời điểm gọi</text>
+  <text x="30" y="368" font-size="11" fill="#94a3b8">Thứ tự trong dây KHÔNG tự đổi theo giờ — tránh peak bằng Block khung giờ là đủ; hệ số giá chỉ phục vụ tính chi phí thật và hiển thị.</text>
+  <text x="30" y="390" font-size="11" fill="#94a3b8">Hệ số khai tự do: ×2 · ×1,5 · −10% · −25%… tùy chính sách từng provider.</text>
+</svg>

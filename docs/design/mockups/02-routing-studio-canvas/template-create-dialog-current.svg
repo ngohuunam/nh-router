@@ -1,0 +1,56 @@
+<!-- NH Router mockup | title: Dialog + Template mới trong Routing Studio (light) | status: current | keywords: studio, template, create dialog, clone -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="700" viewBox="0 0 1440 700" font-family="Inter, system-ui, sans-serif">
+<rect width="1440" height="700" fill="#eef2f7"/>
+<rect x="0" y="0" width="1440" height="52" fill="#ffffff"/>
+<circle cx="36" cy="26" r="9" fill="#2563eb"/>
+<text x="52" y="31" font-size="15" font-weight="700" fill="#0f172a">NH Router</text>
+<text x="170" y="31" font-size="13" fill="#64748b">Dashboard</text>
+<text x="262" y="31" font-size="13" font-weight="600" fill="#2563eb">Routing Studio</text>
+<text x="386" y="31" font-size="13" fill="#64748b">Clients</text>
+<text x="448" y="31" font-size="13" fill="#64748b">Providers &amp; Keys</text>
+<text x="574" y="31" font-size="13" fill="#64748b">Logs</text>
+<text x="24" y="88" font-size="20" font-weight="700" fill="#0f172a">Routing Studio</text>
+<rect x="24" y="108" width="1392" height="240" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+<rect x="0" y="0" width="1440" height="700" fill="#0f172a" opacity="0.5"/>
+<!-- dialog -->
+<rect x="440" y="110" width="560" height="440" rx="14" fill="#ffffff"/>
+<text x="468" y="146" font-size="16" font-weight="700" fill="#0f172a">Template mới</text>
+<text x="468" y="166" font-size="12" fill="#64748b">Một template là đúng một dây — gán cho client ở trang Clients.</text>
+<text x="972" y="146" font-size="14" fill="#64748b">✕</text>
+<rect x="440" y="182" width="560" height="1" fill="#e2e8f0"/>
+<text x="468" y="210" font-size="12" font-weight="600" fill="#0f172a">Tên template *</text>
+<rect x="468" y="220" width="504" height="38" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+<text x="482" y="244" font-size="13" fill="#0f172a">Tiết kiệm v2</text>
+<text x="468" y="276" font-size="11" fill="#94a3b8">Tên trùng với template đang có sẽ báo lỗi, không cho lưu.</text>
+<text x="468" y="306" font-size="12" font-weight="600" fill="#0f172a">Bắt đầu từ</text>
+<rect x="468" y="318" width="504" height="44" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+<circle cx="490" cy="340" r="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+<text x="508" y="345" font-size="13" fill="#0f172a">Dây trống — thêm leg sau</text>
+<rect x="468" y="370" width="504" height="64" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+<circle cx="490" cy="392" r="8" fill="#2563eb"/>
+<circle cx="490" cy="392" r="3.5" fill="#ffffff"/>
+<text x="508" y="397" font-size="13" font-weight="600" fill="#0f172a">Sao chép dây của template khác</text>
+<rect x="508" y="406" width="300" height="24" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="518" y="422" font-size="12" fill="#0f172a">Tiết kiệm</text>
+<text x="784" y="422" font-size="11" fill="#94a3b8">▾</text>
+<rect x="468" y="448" width="504" height="30" rx="8" fill="#eff6ff" stroke="#bfdbfe"/>
+<text x="480" y="467" font-size="11" fill="#1e40af">Template tạo trong bản nháp — bấm Commit ở Studio mới có hiệu lực.</text>
+<rect x="440" y="490" width="560" height="1" fill="#e2e8f0"/>
+<rect x="724" y="502" width="100" height="36" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+<text x="754" y="525" font-size="13" fill="#0f172a">Hủy bỏ</text>
+<rect x="836" y="502" width="136" height="36" rx="8" fill="#2563eb"/>
+<text x="856" y="525" font-size="13" font-weight="600" fill="#ffffff">Tạo template</text>
+<!-- side notes -->
+<text x="1040" y="146" font-size="13" font-weight="700" fill="#ffffff">Các đường vào liên quan:</text>
+<rect x="1040" y="162" width="360" height="118" rx="12" fill="#ffffff"/>
+<text x="1062" y="190" font-size="12" font-weight="700" fill="#0f172a">Nút "Nhân bản" (cạnh dropdown template)</text>
+<text x="1062" y="212" font-size="12" fill="#64748b">Mở đúng dialog này ở chế độ sao chép:</text>
+<text x="1062" y="232" font-size="12" fill="#64748b">tên điền sẵn "Chuẩn (bản sao)", nguồn khóa</text>
+<text x="1062" y="252" font-size="12" fill="#64748b">ở template đang mở.</text>
+<rect x="1040" y="296" width="360" height="118" rx="12" fill="#ffffff"/>
+<text x="1062" y="324" font-size="12" font-weight="700" fill="#0f172a">Menu ⋮ của template</text>
+<text x="1062" y="346" font-size="12" fill="#64748b">Đổi tên (dialog nhỏ, qua bản nháp) ·</text>
+<text x="1062" y="366" font-size="12" fill="#64748b">Xóa template — khóa khi đang được gán:</text>
+<text x="1062" y="386" font-size="12" fill="#dc2626">"Đang gán cho 3 ô — gỡ gán trước".</text>
+<text x="24" y="672" font-size="12" fill="#64748b">NH Router — Dialog Template mới, UI-SPEC §10 (2026-11-19)</text>
+</svg>

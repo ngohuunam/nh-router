@@ -1,0 +1,47 @@
+<!-- NH Router design mockup | Giải phẫu thẻ node (leg) trên canvas | status: current | keywords: node leg card anatomy capability gate error script -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 470" style="width:100%;height:auto;display:block;border-radius:12px" font-family="Inter,system-ui,sans-serif">
+  <rect x="0" y="0" width="980" height="470" rx="12" fill="#080c14"/>
+  <text x="30" y="36" font-size="14" font-weight="700" fill="#1e293b">Giải phẫu một node — đủ 3 lớp</text>
+  <!-- NODE CARD -->
+  <g>
+    <rect x="30" y="56" width="540" height="330" rx="12" fill="#111a2a" stroke="#7dd3fc" stroke-width="2"/>
+    <!-- header -->
+    <text x="50" y="86" font-size="16" font-weight="700" fill="#1e293b">X-1 · Provider X — Model 1</text>
+    <rect x="50" y="98" width="46" height="17" rx="8" fill="#1e3a5f"/><text x="73" y="110" font-size="9" fill="#38bdf8" text-anchor="middle">TEXT</text>
+    <rect x="102" y="98" width="42" height="17" rx="8" fill="#86efac"/><text x="123" y="110" font-size="9" fill="#34d399" text-anchor="middle">TOOL</text>
+    <rect x="150" y="98" width="52" height="17" rx="8" fill="#3b2f63"/><text x="176" y="110" font-size="9" fill="#c4b5fd" text-anchor="middle">VISION</text>
+    <text x="216" y="110" font-size="11" fill="#34d399">200: 98,7% · 260ms · key: 2 · ví 3,4tr</text>
+    <line x1="50" y1="128" x2="550" y2="128" stroke="#e2e8f0"/>
+    <!-- gate -->
+    <text x="50" y="152" font-size="12" font-weight="700" fill="#38bdf8">🚪 CỔNG ĐIỀU KIỆN — luật vào node (mẫu có sẵn)</text>
+    <rect x="50" y="164" width="500" height="26" rx="8" fill="#0b1120" stroke="#86efac"/>
+    <text x="62" y="181" font-size="12" fill="#34d399">✔ ALLOW khi: Request có TOOL</text>
+    <rect x="50" y="196" width="500" height="26" rx="8" fill="#0b1120" stroke="#f87171"/>
+    <text x="62" y="213" font-size="12" fill="#7f1d1d">✖ BLOCK khi: Context &gt; 128k tokens</text>
+    <rect x="50" y="228" width="500" height="26" rx="8" fill="#0b1120" stroke="#f87171"/>
+    <text x="62" y="245" font-size="12" fill="#7f1d1d">✖ BLOCK khi: Khung giờ 0h–5h (bảo trì phía provider)</text>
+    <text x="50" y="272" font-size="11" fill="#94a3b8">Không qua cổng → nhảy node kế, không tính là lỗi, không chạy kịch bản lỗi</text>
+    <line x1="50" y1="286" x2="550" y2="286" stroke="#e2e8f0"/>
+    <!-- error script -->
+    <text x="50" y="310" font-size="12" font-weight="700" fill="#fb923c">⚠ KỊCH BẢN XỬ LÝ LỖI — riêng của node này</text>
+    <text x="50" y="334" font-size="12" fill="#1e293b">5xx → thử lại ×1 rồi nhảy kế · 429 → key kế, hết key thì nhảy kế</text>
+    <text x="50" y="356" font-size="12" fill="#1e293b">4xx → dừng trả lỗi · Timeout → nhảy kế</text>
+  </g>
+  <!-- annotations -->
+  <line x1="570" y1="104" x2="606" y2="104" stroke="#94a3b8"/>
+  <text x="612" y="100" font-size="12" font-weight="700" fill="#1e293b">① Chip khả năng gốc</text>
+  <text x="612" y="120" font-size="11" fill="#64748b">Model có gì thì có — cổng mặc định:</text>
+  <text x="612" y="136" font-size="11" fill="#64748b">thiếu chip là request loại đó tự bị chặn</text>
+  <line x1="570" y1="205" x2="606" y2="205" stroke="#94a3b8"/>
+  <text x="612" y="201" font-size="12" font-weight="700" fill="#1e293b">② Cổng do anh đặt</text>
+  <text x="612" y="221" font-size="11" fill="#64748b">Mẫu điều kiện: có/không tool · context</text>
+  <text x="612" y="237" font-size="11" fill="#64748b">≥ ≤ N tokens · có vision · model đích ·</text>
+  <text x="612" y="253" font-size="11" fill="#64748b">khung giờ — chọn mẫu, điền tham số</text>
+  <line x1="570" y1="330" x2="606" y2="330" stroke="#94a3b8"/>
+  <text x="612" y="326" font-size="12" font-weight="700" fill="#1e293b">③ Kịch bản lỗi riêng</text>
+  <text x="612" y="346" font-size="11" fill="#64748b">Chỉ chạy khi đã vào node và gọi fail.</text>
+  <text x="612" y="362" font-size="11" fill="#64748b">Mỗi node một kịch bản, có mẫu sẵn.</text>
+  <!-- bottom flow -->
+  <rect x="30" y="402" width="920" height="48" rx="10" fill="#0b1120" stroke="#e2e8f0"/>
+  <text x="490" y="431" font-size="12" fill="#1e293b" text-anchor="middle">Luồng qua node: tới nơi → xét CỔNG (chặn là nhảy, êm, không tính lỗi) → qua cổng thì GỌI THỬ → fail thì chạy KỊCH BẢN LỖI của chính node đó</text>
+</svg>

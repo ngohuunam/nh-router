@@ -1,0 +1,127 @@
+<!-- NH Router mockup | title: Routing Studio trên mobile — chế độ xem (UI-SPEC §9) (light) | status: current | keywords: routing studio, mobile, responsive, lanes, bottom nav, touch -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="920" viewBox="0 0 1240 920" font-family="Inter, system-ui, sans-serif">
+<rect width="1240" height="920" fill="#ffffff"/>
+<text x="32" y="44" font-size="18" font-weight="700" fill="#0f172a">Routing Studio — Mobile (&lt;640px) = chế độ xem</text>
+<text x="32" y="66" font-size="12" fill="#64748b">UI-SPEC §9 + §10 · không kéo thả canvas trên cảm ứng · lane thu gọn dạng danh sách · thao tác cho phép: tạm dừng leg, ↑ ↓ xếp lại, duyệt commit của agent, mở form sửa toàn màn hình · 2026-11-20</text>
+
+<!-- ===== Phone 1: lane list ===== -->
+<rect x="32" y="92" width="390" height="796" rx="28" fill="#eef2f7" stroke="#cbd5e1" stroke-width="2"/>
+<!-- topbar -->
+<rect x="32" y="92" width="390" height="48" rx="24" fill="#ffffff"/>
+<rect x="32" y="116" width="390" height="24" fill="#ffffff"/>
+<circle cx="62" cy="116" r="9" fill="#2563eb"/>
+<text x="78" y="121" font-size="14" font-weight="700" fill="#0f172a">NH Router</text>
+<circle cx="316" cy="116" r="4" fill="#059669"/>
+<text x="326" y="120" font-size="11" font-weight="700" fill="#059669">LIVE</text>
+<text x="386" y="122" font-size="16" fill="#334155">⌕</text>
+<!-- agent commit approval -->
+<rect x="48" y="152" width="358" height="86" rx="12" fill="#eff6ff" stroke="#bfdbfe"/>
+<text x="64" y="176" font-size="12" font-weight="700" fill="#1e40af">Agent đề xuất commit bản nháp #12</text>
+<text x="64" y="194" font-size="11" fill="#334155">3 thay đổi: thêm A-2 · gán Cline·IMAGE · cổng TEXT A-2 → Block</text>
+<rect x="64" y="204" width="120" height="40" rx="8" fill="#2563eb"/>
+<text x="94" y="229" font-size="13" font-weight="700" fill="#ffffff">Duyệt</text>
+<rect x="196" y="204" width="120" height="40" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="226" y="229" font-size="13" fill="#334155">Từ chối</text>
+<!-- quick filter -->
+<rect x="48" y="250" width="230" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="62" y="273" font-size="12" fill="#94a3b8">⌕ Tìm template, leg…</text>
+<rect x="286" y="254" width="70" height="28" rx="14" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="300" y="272" font-size="11" fill="#334155">Có lỗi</text>
+<!-- lane Chuan expanded -->
+<rect x="48" y="298" width="358" height="252" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+<text x="64" y="324" font-size="13" font-weight="700" fill="#0f172a">▾ Chuẩn</text>
+<text x="130" y="324" font-size="11" fill="#64748b">4 leg</text>
+<rect x="316" y="308" width="74" height="20" rx="10" fill="#f0fdfa"/>
+<text x="328" y="322" font-size="10" fill="#0f766e">cache 38%</text>
+<!-- leg rows 48px -->
+<rect x="64" y="338" width="326" height="48" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+<text x="76" y="367" font-size="12" font-weight="700" fill="#0f172a">A-1</text>
+<text x="112" y="367" font-size="11" fill="#64748b">Provider A · 3 keys</text>
+<text x="300" y="367" font-size="13" fill="#64748b">↑</text>
+<text x="330" y="367" font-size="13" fill="#64748b">↓</text>
+<rect x="356" y="352" width="26" height="20" rx="10" fill="#059669"/>
+<circle cx="372" cy="362" r="7" fill="#ffffff"/>
+<rect x="64" y="394" width="326" height="48" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+<text x="76" y="423" font-size="12" font-weight="700" fill="#0f172a">A-2</text>
+<text x="112" y="423" font-size="11" fill="#64748b">Provider A · 2 keys</text>
+<text x="300" y="423" font-size="13" fill="#64748b">↑</text>
+<text x="330" y="423" font-size="13" fill="#64748b">↓</text>
+<rect x="356" y="408" width="26" height="20" rx="10" fill="#059669"/>
+<circle cx="372" cy="418" r="7" fill="#ffffff"/>
+<rect x="64" y="450" width="326" height="48" rx="8" fill="#eff6ff" stroke="#2563eb"/>
+<text x="76" y="479" font-size="12" font-weight="700" fill="#0f172a">B-1</text>
+<text x="112" y="479" font-size="11" fill="#64748b">Provider B · 4 keys · đang chọn</text>
+<text x="300" y="479" font-size="13" fill="#64748b">↑</text>
+<text x="330" y="479" font-size="13" fill="#64748b">↓</text>
+<rect x="356" y="464" width="26" height="20" rx="10" fill="#cbd5e1"/>
+<circle cx="366" cy="474" r="7" fill="#ffffff"/>
+<rect x="64" y="506" width="326" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-dasharray="4 3"/>
+<text x="76" y="529" font-size="12" fill="#64748b">+ Thêm leg vào dây</text>
+<!-- collapsed lanes -->
+<rect x="48" y="562" width="358" height="48" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+<text x="64" y="591" font-size="13" font-weight="700" fill="#0f172a">▸ Tiết kiệm</text>
+<text x="150" y="591" font-size="11" fill="#64748b">2 leg</text>
+<rect x="48" y="618" width="358" height="48" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+<text x="64" y="647" font-size="13" font-weight="700" fill="#0f172a">▸ Vision mạnh</text>
+<text x="168" y="647" font-size="11" fill="#64748b">3 leg</text>
+<!-- bottom nav -->
+<rect x="32" y="828" width="390" height="60" rx="24" fill="#ffffff"/>
+<rect x="32" y="828" width="390" height="24" fill="#ffffff"/>
+<text x="66" y="856" font-size="16" fill="#64748b">▦</text>
+<text x="52" y="876" font-size="10" fill="#64748b">Dashboard</text>
+<text x="160" y="856" font-size="16" fill="#2563eb">⛓</text>
+<text x="152" y="876" font-size="10" font-weight="700" fill="#2563eb">Studio</text>
+<text x="252" y="856" font-size="16" fill="#64748b">⚿</text>
+<text x="238" y="876" font-size="10" fill="#64748b">Providers</text>
+<text x="344" y="856" font-size="16" fill="#64748b">☰</text>
+<text x="338" y="876" font-size="10" fill="#64748b">Logs</text>
+<text x="32" y="912" font-size="11" fill="#64748b">Màn 1 — danh sách lane thu gọn + thẻ duyệt commit của agent</text>
+
+<!-- ===== Phone 2: leg full-screen dialog ===== -->
+<rect x="466" y="92" width="390" height="796" rx="28" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+<text x="490" y="128" font-size="16" font-weight="700" fill="#0f172a">Leg B-1</text>
+<text x="836" y="130" font-size="16" fill="#64748b">✕</text>
+<text x="490" y="150" font-size="12" fill="#64748b">Provider B · 4 keys · đang chọn trong dây 'Chuẩn'</text>
+<rect x="490" y="166" width="342" height="44" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+<text x="504" y="193" font-size="13" fill="#0f172a">TEXT</text>
+<rect x="742" y="176" width="76" height="24" rx="12" fill="#ecfdf5"/>
+<text x="758" y="192" font-size="11" font-weight="700" fill="#047857">✓ Allow</text>
+<rect x="490" y="218" width="342" height="44" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+<text x="504" y="245" font-size="13" fill="#0f172a">TOOL</text>
+<rect x="742" y="228" width="76" height="24" rx="12" fill="#ecfdf5"/>
+<text x="758" y="244" font-size="11" font-weight="700" fill="#047857">✓ Allow</text>
+<rect x="490" y="270" width="342" height="44" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+<text x="504" y="297" font-size="13" fill="#0f172a">IMAGE</text>
+<rect x="742" y="280" width="76" height="24" rx="12" fill="#fef2f2"/>
+<text x="758" y="296" font-size="11" font-weight="700" fill="#b91c1c">✕ Block</text>
+<text x="490" y="344" font-size="12" fill="#64748b">Context cho phép tới</text>
+<text x="770" y="344" font-size="13" font-weight="700" fill="#0f172a">200k / 1M</text>
+<rect x="490" y="356" width="342" height="8" rx="4" fill="#e2e8f0"/>
+<rect x="490" y="356" width="68" height="8" rx="4" fill="#2563eb"/>
+<text x="490" y="392" font-size="12" fill="#64748b">24h: 3.930 req · lỗi 0,8% · cache 41% · p95 1,8s</text>
+<rect x="490" y="420" width="342" height="48" rx="8" fill="#2563eb"/>
+<text x="616" y="449" font-size="14" font-weight="700" fill="#ffffff">Sửa leg</text>
+<rect x="490" y="480" width="342" height="48" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="606" y="509" font-size="14" fill="#334155">Tạm dừng leg</text>
+<text x="490" y="556" font-size="11" fill="#64748b">"Sửa leg" mở form dạng dialog TOÀN MÀN HÌNH — ô nhập</text>
+<text x="490" y="574" font-size="11" fill="#64748b">cao 44px, chữ 16px chống zoom khi focus. Inspector:</text>
+<text x="490" y="592" font-size="11" fill="#64748b">desktop = panel phải · tablet = dialog trượt từ phải ·</text>
+<text x="490" y="610" font-size="11" fill="#64748b">mobile = toàn màn hình như màn này.</text>
+<text x="466" y="912" font-size="11" fill="#64748b">Màn 2 — inspector leg dạng dialog toàn màn hình</text>
+
+<!-- annotations -->
+<text x="900" y="128" font-size="14" font-weight="700" fill="#0f172a">Quy tắc §9 thể hiện trong hình</text>
+<text x="900" y="158" font-size="12" fill="#334155">• Bottom nav 60px, 4 mục, mục chọn màu accent;</text>
+<text x="900" y="180" font-size="12" fill="#334155">  topbar rút gọn: logo · LIVE · tìm kiếm.</text>
+<text x="900" y="208" font-size="12" fill="#334155">• Hàng leg ≥48px, nút bấm ≥40px (lớp touch</text>
+<text x="900" y="230" font-size="12" fill="#334155">  pointer: coarse); xếp lại bằng ↑ ↓, KHÔNG</text>
+<text x="900" y="252" font-size="12" fill="#334155">  kéo thả — kéo thả chỉ ở ≥1024px + chuột.</text>
+<text x="900" y="280" font-size="12" fill="#334155">• Lane = collapsible (mục K), đúng bố cục §10</text>
+<text x="900" y="302" font-size="12" fill="#334155">  thu nhỏ thành danh sách, không thu nhỏ</text>
+<text x="900" y="324" font-size="12" fill="#334155">  nguyên xi canvas desktop.</text>
+<text x="900" y="352" font-size="12" fill="#334155">• Thanh lọc nhanh (mục AE) phía trên chồng</text>
+<text x="900" y="374" font-size="12" fill="#334155">  lane; thẻ duyệt commit của agent (mục AB)</text>
+<text x="900" y="396" font-size="12" fill="#334155">  hiện ngay đầu trang để duyệt/từ chối.</text>
+<text x="900" y="424" font-size="12" fill="#334155">• Trạng thái leg không chỉ bằng màu: công tắc</text>
+<text x="900" y="446" font-size="12" fill="#334155">  kèm vị trí/trạng thái chữ trong form sửa.</text>
+</svg>

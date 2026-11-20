@@ -1,0 +1,170 @@
+<!-- NH Router design mockup | Theme hiện đại sạch sáng/tối — mẫu token | status: current | keywords: theme modern clean light dark design tokens decided -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" style="width:100%;height:auto;display:block;border-radius:12px" font-family="Inter,system-ui,sans-serif">
+  <defs>
+    <marker id="nA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker>
+    <marker id="nG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#059669"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="800" rx="12" fill="#eef2f7"/>
+  <!-- TOP BAR -->
+  <rect x="0" y="0" width="1200" height="52" fill="#ffffff"/>
+  <line x1="0" y1="52" x2="1200" y2="52" stroke="#e2e8f0"/>
+  <circle cx="28" cy="26" r="9" fill="#2563eb"/>
+  <text x="46" y="31" font-size="15" font-weight="700" fill="#0f172a">Smart AI Router</text>
+  <text x="188" y="31" font-size="13" fill="#64748b">/ Routing Studio</text>
+  <rect x="330" y="14" width="190" height="26" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="342" y="31" font-size="12" fill="#0f172a">Client: Claude Code ▾</text>
+  <!-- theme segmented control -->
+  <rect x="880" y="13" width="196" height="28" rx="14" fill="#f1f5f9" stroke="#e2e8f0"/>
+  <rect x="884" y="17" width="60" height="20" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="914" y="31" font-size="11" fill="#0f172a" text-anchor="middle">☀ Sáng</text>
+  <text x="978" y="31" font-size="11" fill="#64748b" text-anchor="middle">🌙 Tối</text>
+  <text x="1038" y="31" font-size="11" fill="#64748b" text-anchor="middle">Auto</text>
+  <circle cx="1104" cy="27" r="5" fill="#059669"/>
+  <text x="1114" y="31" font-size="12" fill="#059669">LIVE</text>
+  <!-- splitter wires -->
+  <path d="M238,332 C 262,332 262,130 282,130" stroke="#2563eb" stroke-width="2" fill="none" marker-end="url(#nA)"/>
+  <path d="M238,340 L282,340" stroke="#7c3aed" stroke-width="2" fill="none" marker-end="url(#nA)"/>
+  <path d="M238,348 C 262,348 262,480 282,480" stroke="#db2777" stroke-width="2" fill="none" marker-end="url(#nA)"/>
+  <path d="M238,356 C 262,356 262,550 282,550" stroke="#d97706" stroke-width="2" fill="none" marker-end="url(#nA)"/>
+  <!-- CLIENT + SPLITTER -->
+  <g>
+    <rect x="16" y="298" width="104" height="86" rx="12" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+    <text x="28" y="320" font-size="9" fill="#2563eb" letter-spacing="1">CLIENT</text>
+    <text x="28" y="340" font-size="13" font-weight="700" fill="#0f172a">Claude Code</text>
+    <text x="28" y="358" font-size="10" fill="#64748b">request vào</text>
+  </g>
+  <path d="M120,341 L134,341" stroke="#94a3b8" stroke-width="2" marker-end="url(#nA)"/>
+  <g>
+    <rect x="136" y="298" width="102" height="86" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2"/>
+    <text x="187" y="324" font-size="11" font-weight="700" fill="#6d28d9" text-anchor="middle">⚡ PHÂN LOẠI</text>
+    <text x="187" y="342" font-size="10" fill="#0f172a" text-anchor="middle">ngay đầu vào</text>
+    <text x="187" y="358" font-size="9" fill="#64748b" text-anchor="middle">endpoint + payload</text>
+  </g>
+  <!-- LANE 1 -->
+  <rect x="282" y="66" width="902" height="114" rx="14" fill="#ffffff" stroke="#dbe4f0"/>
+  <rect x="282" y="66" width="150" height="22" rx="11" fill="#dbeafe"/>
+  <text x="357" y="81" font-size="11" font-weight="700" fill="#1d4ed8" text-anchor="middle">DÂY TEXT + TOOL</text>
+  <text x="1170" y="81" font-size="10" fill="#94a3b8" text-anchor="end">endpoint chat, không ảnh</text>
+  <g>
+    <rect x="300" y="97" width="200" height="71" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="312" y="117" font-size="12" font-weight="700" fill="#0f172a">A-1 · Provider A</text>
+    <text x="312" y="135" font-size="10" fill="#059669">✓ 200: 98,1% · 210ms</text>
+    <text x="312" y="153" font-size="10" fill="#b45309">⚠ Lỗi: 5xx→kế · 429→key kế · 4xx→dừng</text>
+  </g>
+  <path d="M500,132 L518,132" stroke="#94a3b8" stroke-width="2" marker-end="url(#nA)"/>
+  <g>
+    <rect x="520" y="97" width="200" height="71" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="532" y="117" font-size="12" font-weight="700" fill="#0f172a">B-1 · Provider B</text>
+    <text x="532" y="135" font-size="10" fill="#059669">✓ 200: 99,0% · 320ms</text>
+    <text x="532" y="153" font-size="10" fill="#b45309">⚠ Lỗi: 5xx→kế · 429→key kế · 4xx→dừng</text>
+  </g>
+  <path d="M720,132 L738,132" stroke="#94a3b8" stroke-width="2" marker-end="url(#nA)"/>
+  <g>
+    <rect x="740" y="97" width="200" height="71" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="752" y="117" font-size="12" font-weight="700" fill="#0f172a">C-1 · Provider C (đắt)</text>
+    <text x="752" y="135" font-size="10" fill="#059669">✓ 200: 99,6% · 540ms</text>
+    <text x="752" y="153" font-size="10" fill="#dc2626">⛔ Lỗi riêng: mọi lỗi → DỪNG</text>
+  </g>
+  <path d="M940,132 L1050,132" stroke="#059669" stroke-width="2" marker-end="url(#nG)"/>
+  <rect x="1052" y="107" width="118" height="50" rx="10" fill="#ecfdf5" stroke="#10b981"/>
+  <text x="1111" y="128" font-size="11" font-weight="700" fill="#047857" text-anchor="middle">RESP 200</text>
+  <text x="1111" y="146" font-size="9" fill="#059669" text-anchor="middle">hết dây → 5xx</text>
+  <!-- LANE 2 -->
+  <rect x="282" y="278" width="902" height="114" rx="14" fill="#ffffff" stroke="#e4defc"/>
+  <rect x="282" y="278" width="120" height="22" rx="11" fill="#ede9fe"/>
+  <text x="342" y="293" font-size="11" font-weight="700" fill="#6d28d9" text-anchor="middle">DÂY VISION</text>
+  <text x="1170" y="293" font-size="10" fill="#94a3b8" text-anchor="end">chat có ảnh đính kèm</text>
+  <g>
+    <rect x="300" y="309" width="200" height="71" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="312" y="329" font-size="12" font-weight="700" fill="#0f172a">A-1 · Provider A</text>
+    <text x="312" y="347" font-size="10" fill="#64748b">dùng chung với dây TEXT ↑</text>
+    <text x="312" y="365" font-size="10" fill="#b45309">⚠ 5xx→kế · 429→key kế · 4xx→dừng</text>
+  </g>
+  <path d="M500,344 L518,344" stroke="#94a3b8" stroke-width="2" marker-end="url(#nA)"/>
+  <g>
+    <rect x="520" y="309" width="200" height="71" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2.5"/>
+    <rect x="592" y="299" width="70" height="16" rx="8" fill="#2563eb"/><text x="627" y="310" font-size="9" fill="#ffffff" text-anchor="middle">đang chọn</text>
+    <text x="532" y="329" font-size="12" font-weight="700" fill="#0f172a">A-2 · Provider A</text>
+    <text x="532" y="347" font-size="10" fill="#059669">✓ 200: 97,4% · 180ms · chuyên vision</text>
+    <text x="532" y="365" font-size="10" fill="#b45309">⚠ Riêng: 5xx→thử lại ×1→kế · 429→kế</text>
+  </g>
+  <path d="M720,344 L738,344" stroke="#94a3b8" stroke-width="2" marker-end="url(#nA)"/>
+  <g>
+    <rect x="740" y="309" width="200" height="71" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="752" y="329" font-size="12" font-weight="700" fill="#0f172a">B-1 · Provider B</text>
+    <text x="752" y="347" font-size="10" fill="#64748b">dùng chung với dây TEXT ↑</text>
+    <text x="752" y="365" font-size="10" fill="#b45309">⚠ 5xx→kế · 429→key kế · 4xx→dừng</text>
+  </g>
+  <path d="M940,344 L1050,344" stroke="#059669" stroke-width="2" marker-end="url(#nG)"/>
+  <rect x="1052" y="319" width="118" height="50" rx="10" fill="#ecfdf5" stroke="#10b981"/>
+  <text x="1111" y="340" font-size="11" font-weight="700" fill="#047857" text-anchor="middle">RESP 200</text>
+  <text x="1111" y="358" font-size="9" fill="#059669" text-anchor="middle">hết dây → 5xx</text>
+  <!-- LANE 3 -->
+  <rect x="282" y="420" width="902" height="84" rx="14" fill="#ffffff" stroke="#f6d9e8"/>
+  <rect x="282" y="420" width="140" height="22" rx="11" fill="#fce7f3"/>
+  <text x="352" y="435" font-size="11" font-weight="700" fill="#be185d" text-anchor="middle">DÂY SINH ẢNH</text>
+  <text x="1170" y="435" font-size="10" fill="#94a3b8" text-anchor="end">endpoint /images</text>
+  <g>
+    <rect x="300" y="448" width="200" height="44" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="312" y="467" font-size="12" font-weight="700" fill="#0f172a">D-1 · Imagen</text>
+    <text x="312" y="484" font-size="10" fill="#b45309">⚠ 5xx→kế · timeout→kế</text>
+  </g>
+  <path d="M500,470 L518,470" stroke="#94a3b8" stroke-width="2" marker-end="url(#nA)"/>
+  <g>
+    <rect x="520" y="448" width="200" height="44" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="532" y="467" font-size="12" font-weight="700" fill="#0f172a">D-2 · Flux</text>
+    <text x="532" y="484" font-size="10" fill="#dc2626">⛔ mọi lỗi → DỪNG</text>
+  </g>
+  <path d="M720,470 L1050,470" stroke="#059669" stroke-width="2" marker-end="url(#nG)"/>
+  <rect x="1052" y="445" width="118" height="50" rx="10" fill="#ecfdf5" stroke="#10b981"/>
+  <text x="1111" y="466" font-size="11" font-weight="700" fill="#047857" text-anchor="middle">RESP 200</text>
+  <text x="1111" y="484" font-size="9" fill="#059669" text-anchor="middle">hết dây → 5xx</text>
+  <!-- LANE 4 -->
+  <rect x="282" y="520" width="902" height="84" rx="14" fill="#ffffff" stroke="#f3e3cb"/>
+  <rect x="282" y="520" width="146" height="22" rx="11" fill="#fef3c7"/>
+  <text x="355" y="535" font-size="11" font-weight="700" fill="#b45309" text-anchor="middle">DÂY SINH VIDEO</text>
+  <text x="1170" y="535" font-size="10" fill="#94a3b8" text-anchor="end">endpoint /videos</text>
+  <g>
+    <rect x="300" y="548" width="200" height="44" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="312" y="567" font-size="12" font-weight="700" fill="#0f172a">E-1 · Hailuo / H3</text>
+    <text x="312" y="584" font-size="10" fill="#b45309">⚠ 5xx→kế · timeout 120s→kế</text>
+  </g>
+  <path d="M500,570 L518,570" stroke="#94a3b8" stroke-width="2" marker-end="url(#nA)"/>
+  <g>
+    <rect x="520" y="548" width="200" height="44" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="532" y="567" font-size="12" font-weight="700" fill="#0f172a">E-2 · Runway</text>
+    <text x="532" y="584" font-size="10" fill="#dc2626">⛔ mọi lỗi → DỪNG</text>
+  </g>
+  <path d="M720,570 L1050,570" stroke="#059669" stroke-width="2" marker-end="url(#nG)"/>
+  <rect x="1052" y="545" width="118" height="50" rx="10" fill="#ecfdf5" stroke="#10b981"/>
+  <text x="1111" y="566" font-size="11" font-weight="700" fill="#047857" text-anchor="middle">RESP 200</text>
+  <text x="1111" y="584" font-size="9" fill="#059669" text-anchor="middle">hết dây → 5xx</text>
+  <!-- combo note -->
+  <rect x="16" y="420" width="222" height="84" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="28" y="444" font-size="11" font-weight="700" fill="#0f172a">Request kép thì sao?</text>
+  <text x="28" y="464" font-size="10" fill="#64748b">Ảnh + tool → vào DÂY VISION</text>
+  <text x="28" y="480" font-size="10" fill="#64748b">(loại hiếm thắng), trong dây vẫn</text>
+  <text x="28" y="496" font-size="10" fill="#64748b">xét cổng theo thuộc tính từng node</text>
+  <!-- BOTTOM: tokens + dark preview -->
+  <rect x="16" y="620" width="700" height="164" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="36" y="648" font-size="13" font-weight="700" fill="#0f172a">Design tokens — 1 bộ token, 2 scheme (theo modern-web-guidance)</text>
+  <circle cx="46" cy="672" r="7" fill="#ffffff" stroke="#cbd5e1"/><text x="60" y="676" font-size="11" fill="#334155">--surface #fff / #0f172a</text>
+  <circle cx="46" cy="696" r="7" fill="#2563eb"/><text x="60" y="700" font-size="11" fill="#334155">--accent #2563eb / #60a5fa</text>
+  <circle cx="46" cy="720" r="7" fill="#059669"/><text x="60" y="724" font-size="11" fill="#334155">--ok #059669 — luôn kèm ✓ + chữ, không dùng màu đơn độc</text>
+  <circle cx="46" cy="744" r="7" fill="#dc2626"/><text x="60" y="748" font-size="11" fill="#334155">--err #dc2626 — kèm ⛔/⚠; tương phản chữ ≥ 4,5:1, viền UI ≥ 3:1</text>
+  <text x="380" y="676" font-size="11" fill="#475569">color-scheme: light dark + toggle Sáng/Tối/Auto</text>
+  <text x="380" y="700" font-size="11" fill="#475569">Inspector = &lt;dialog&gt; gốc · menu = Popover API</text>
+  <text x="380" y="724" font-size="11" fill="#475569">Kéo sắp xếp lại dây: moveBefore() + phím ↑↓, tôn trọng</text>
+  <text x="380" y="748" font-size="11" fill="#475569">prefers-reduced-motion · panel co giãn bằng container queries</text>
+  <!-- dark preview -->
+  <rect x="732" y="620" width="452" height="164" rx="14" fill="#0f172a"/>
+  <text x="752" y="648" font-size="12" font-weight="700" fill="#e2e8f0">Scheme tối — tự suy từ cùng token</text>
+  <rect x="752" y="662" width="250" height="71" rx="10" fill="#1e293b" stroke="#475569"/>
+  <text x="764" y="682" font-size="12" font-weight="700" fill="#f1f5f9">A-2 · Provider A</text>
+  <text x="764" y="700" font-size="10" fill="#34d399">✓ 200: 97,4% · 180ms · chuyên vision</text>
+  <text x="764" y="718" font-size="10" fill="#fbbf24">⚠ Riêng: 5xx→thử lại ×1→kế · 429→kế</text>
+  <text x="1022" y="690" font-size="11" fill="#94a3b8">Không fork CSS riêng</text>
+  <text x="1022" y="710" font-size="11" fill="#94a3b8">cho bản tối — đổi token</text>
+  <text x="1022" y="730" font-size="11" fill="#94a3b8">là toàn UI đổi theo</text>
+  <text x="752" y="762" font-size="11" fill="#64748b">Hỗ trợ cả Forced Colors Mode (Windows High Contrast) theo guide “color”</text>
+</svg>

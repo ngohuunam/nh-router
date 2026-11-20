@@ -1,0 +1,54 @@
+<!-- NH Router design mockup | Form khai báo leg — thuộc tính kèm Allow/Block | status: current | keywords: leg form attribute allow block declare catalog -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 560" style="width:100%;height:auto;display:block;border-radius:12px" font-family="Inter,system-ui,sans-serif">
+  <rect x="0" y="0" width="980" height="560" rx="12" fill="#080c14"/>
+  <text x="30" y="38" font-size="15" font-weight="700" fill="#1e293b">Khai báo leg A-2 · Provider A — Model 2</text>
+  <text x="30" y="60" font-size="12" fill="#64748b">Mỗi thuộc tính khai kèm điều kiện Allow / Block của chính nó — cổng của node là phép AND của mọi dòng</text>
+  <!-- table header -->
+  <rect x="30" y="78" width="920" height="30" rx="8" fill="#0b1120"/>
+  <text x="46" y="98" font-size="11" fill="#94a3b8">THUỘC TÍNH</text>
+  <text x="300" y="98" font-size="11" fill="#94a3b8">KHAI BÁO</text>
+  <text x="520" y="98" font-size="11" fill="#94a3b8">ALLOW KHI</text>
+  <text x="740" y="98" font-size="11" fill="#94a3b8">BLOCK KHI</text>
+  <!-- row TEXT -->
+  <rect x="30" y="114" width="920" height="46" rx="8" fill="#111a2a" stroke="#e2e8f0"/>
+  <text x="46" y="142" font-size="13" font-weight="700" fill="#1e293b">Capability TEXT</text>
+  <text x="300" y="142" font-size="13" fill="#1e293b">Có</text>
+  <rect x="520" y="126" width="90" height="22" rx="11" fill="#e2e8f0"/><text x="565" y="141" font-size="11" fill="#94a3b8" text-anchor="middle">Allow</text>
+  <rect x="740" y="126" width="150" height="22" rx="11" fill="#f87171"/><text x="815" y="141" font-size="11" fill="#7f1d1d" text-anchor="middle">Block — đã chặn ✖</text>
+  <text x="46" y="176" font-size="10" fill="#94a3b8">Model có text nhưng chủ chặn: request text thuần không vào node này</text>
+  <!-- row TOOL -->
+  <rect x="30" y="186" width="920" height="46" rx="8" fill="#111a2a" stroke="#e2e8f0"/>
+  <text x="46" y="214" font-size="13" font-weight="700" fill="#1e293b">Capability TOOL</text>
+  <text x="300" y="214" font-size="13" fill="#64748b">Không có</text>
+  <text x="520" y="214" font-size="12" fill="#94a3b8">—</text>
+  <text x="740" y="214" font-size="12" fill="#f87171">Tự Block khi request có tool</text>
+  <!-- row VISION -->
+  <rect x="30" y="238" width="920" height="46" rx="8" fill="#111a2a" stroke="#e2e8f0"/>
+  <text x="46" y="266" font-size="13" font-weight="700" fill="#1e293b">Capability VISION</text>
+  <text x="300" y="266" font-size="13" fill="#1e293b">Có</text>
+  <rect x="520" y="250" width="150" height="22" rx="11" fill="#86efac"/><text x="595" y="265" font-size="11" fill="#34d399" text-anchor="middle">Allow — đang mở ✔</text>
+  <rect x="740" y="250" width="90" height="22" rx="11" fill="#e2e8f0"/><text x="785" y="265" font-size="11" fill="#94a3b8" text-anchor="middle">Block</text>
+  <!-- row CONTEXT -->
+  <rect x="30" y="290" width="920" height="46" rx="8" fill="#111a2a" stroke="#e2e8f0"/>
+  <text x="46" y="318" font-size="13" font-weight="700" fill="#1e293b">Max context</text>
+  <text x="300" y="318" font-size="13" fill="#1e293b">1.000.000 tokens</text>
+  <text x="520" y="318" font-size="12" fill="#34d399">Allow khi context ≤ 200.000</text>
+  <text x="740" y="318" font-size="12" fill="#f87171">Block khi context &gt; 200.000</text>
+  <text x="46" y="352" font-size="10" fill="#94a3b8">Trần allow đặt thấp hơn max vật lý để tránh bậc giá context dài đắt — sửa con số này là xong</text>
+  <!-- row OUTPUT -->
+  <rect x="30" y="362" width="920" height="46" rx="8" fill="#111a2a" stroke="#e2e8f0"/>
+  <text x="46" y="390" font-size="13" font-weight="700" fill="#1e293b">Max output</text>
+  <text x="300" y="390" font-size="13" fill="#1e293b">8.192 tokens</text>
+  <text x="520" y="390" font-size="12" fill="#34d399">Allow khi output yêu cầu ≤ 8.192</text>
+  <text x="740" y="390" font-size="12" fill="#f87171">Block khi vượt</text>
+  <!-- rows IMAGE/VIDEO -->
+  <rect x="30" y="414" width="920" height="46" rx="8" fill="#111a2a" stroke="#e2e8f0"/>
+  <text x="46" y="442" font-size="13" font-weight="700" fill="#1e293b">Sinh ảnh / Sinh video</text>
+  <text x="300" y="442" font-size="13" fill="#64748b">Không có</text>
+  <text x="520" y="442" font-size="12" fill="#94a3b8">—</text>
+  <text x="740" y="442" font-size="12" fill="#f87171">Tự Block (và vốn đã tách dây riêng ở đầu vào)</text>
+  <!-- summary -->
+  <rect x="30" y="476" width="920" height="40" rx="10" fill="#0d1f16" stroke="#86efac"/>
+  <text x="46" y="501" font-size="12" fill="#34d399">Cổng tự suy của A-2: nhận VISION với context ≤ 200k · chặn text thuần · chặn tool · chặn context &gt; 200k</text>
+  <text x="30" y="540" font-size="11" fill="#94a3b8">Mặc định từ catalog khi khai leg mới: Có → Allow · Không có → tự Block · Context → Allow tới max. Chỉ sửa dòng nào muốn lệch mặc định.</text>
+</svg>

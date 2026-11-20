@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<!-- NH Router design mockup | Routing Studio — mẫu kéo thả đầu tiên (bản interactive HTML) | status: superseded | keywords: canvas drag drop sample early -->
+<html lang="vi"><head><meta charset="utf-8"><title>Routing Studio — mẫu kéo thả đầu tiên (superseded)</title>
+<style>:root{--hatch-widget-border:#e2e8f0;--hatch-widget-surface:#ffffff;--hatch-widget-surface-muted:#f1f5f9;--hatch-widget-text:#0f172a;--hatch-widget-muted:#64748b;--hatch-widget-accent:#2563eb;--hatch-widget-on-accent:#ffffff}body{font-family:Inter,system-ui,sans-serif;background:#eef2f7;margin:16px}</style>
+</head><body>
+<div id="cv" style="position:relative;width:100%;height:340px;overflow:hidden;border:1px solid var(--hatch-widget-border);border-radius:12px;background:var(--hatch-widget-surface-muted);box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none">
+  <svg id="edges" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></svg>
+  <div style="position:absolute;top:8px;left:10px;font-size:11px;color:var(--hatch-widget-muted)">Kéo thả các khối để sắp xếp — dây nối đi theo. Đây là mô hình: Client → Key → Provider → Model</div>
+</div>
+<script>
+(function(){
+  var defaults = { nodes: [
+    {id:'c1', x:16,  y:56,  t:'CLIENT',  name:'Claude Code', sub:'harness', c:'#38bdf8'},
+    {id:'k1', x:196, y:40,  t:'KEY',     name:'FAN Key 1',   sub:'ví 812.400đ', c:'#34d399'},
+    {id:'k2', x:196, y:170, t:'KEY',     name:'STALI Key 1', sub:'gói phẳng 450đ/req', c:'#fbbf24'},
+    {id:'p1', x:386, y:40,  t:'PROVIDER',name:'APIKEY.FAN',  sub:'tuyến token/cache', c:'#a78bfa'},
+    {id:'p2', x:386, y:170, t:'PROVIDER',name:'STALI',       sub:'tuyến phẳng', c:'#f472b6'},
+    {id:'m1', x:566, y:100, t:'MODEL',   name:'DeepSeek V4', sub:'cache read $0,001/1M', c:'#f87171'}
+  ]};
+  var links = [['c1','k1'],['c1','k2'],['k1','p1'],['k2','p2'],['p1','m1'],['p2','m1']];
+  var state = window.hatchWidget.getState(defaults);
+  if(!state.nodes) state = defaults;
+  var cv = document.getElementById('cv'), svg = document.getElementById('edges');
+  var els = {};
+  function nodeEl(n){
+    var d = document.createElement('div');
+    d.style.cssText = 'position:absolute;width:150px;border:1px solid var(--hatch-widget-border);border-left:4px solid '+n.c+';border-radius:10px;background:var(--hatch-widget-surface);color:var(--hatch-widget-text);padding:8px 10px;box-sizing:border-box;cursor:grab;box-shadow:var(--hatch-widget-shadow)';
+    d.innerHTML = '<div style="font-size:9px;letter-spacing:.08em;color:var(--hatch-widget-muted)">'+n.t+'</div>'+
+      '<div style="font-size:13px;font-weight:600;margin:2px 0">'+n.name+'</div>'+
+      '<div style="font-size:11px;color:var(--hatch-widget-muted)">'+n.sub+'</div>'+
+      '<div style="position:absolute;right:-6px;top:50%;width:11px;height:11px;margin-top:-6px;border-radius:50%;background:'+n.c+';border:2px solid var(--hatch-widget-surface)"></div>'+
+      '<div style="position:absolute;left:-6px;top:50%;width:11px;height:11px;margin-top:-6px;border-radius:50%;background:var(--hatch-widget-muted);border:2px solid var(--hatch-widget-surface)"></div>';
+    d.addEventListener('pointerdown', function(e){
+      var sx=e.clientX, sy=e.clientY, ox=n.x, oy=n.y;
+      d.setPointerCapture(e.pointerId); d.style.cursor='grabbing';
+      function mv(ev){ n.x=Math.max(0,Math.min(cv.clientWidth-150, ox+ev.clientX-sx)); n.y=Math.max(24,Math.min(cv.clientHeight-70, oy+ev.clientY-sy)); place(); }
+      function up(){ d.removeEventListener('pointermove',mv); d.removeEventListener('pointerup',up); d.style.cursor='grab'; window.hatchWidget.setState(state); }
+      d.addEventListener('pointermove',mv); d.addEventListener('pointerup',up);
+    });
+    cv.appendChild(d); els[n.id]=d;
+  }
+  function place(){
+    state.nodes.forEach(function(n){ var d=els[n.id]; d.style.left=n.x+'px'; d.style.top=n.y+'px'; });
+    var h='';
+    links.forEach(function(l){
+      var a=state.nodes.find(function(n){return n.id===l[0]}), b=state.nodes.find(function(n){return n.id===l[1]});
+      var x1=a.x+150, y1=a.y+34, x2=b.x, y2=b.y+34, mx=(x1+x2)/2;
+      h += '<path d="M'+x1+' '+y1+' C '+mx+' '+y1+', '+mx+' '+y2+', '+x2+' '+y2+'" fill="none" stroke="var(--hatch-widget-accent)" stroke-width="2" opacity="0.75"/>';
+    });
+    svg.innerHTML = h;
+  }
+  state.nodes.forEach(nodeEl); place();
+  window.addEventListener('hatch-widget-state', function(e){ if(e.detail && e.detail.state){ state = e.detail.state; place(); }});
+})();
+</script>
+</body></html>

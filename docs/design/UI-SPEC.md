@@ -1,0 +1,257 @@
+# UI SPEC — Thông số giao diện NH Router
+
+Bảng thông số chuẩn cho mọi màn hình (Dashboard, Routing Studio, Providers & Keys, Logs).
+Giá trị trích từ các mockup đã duyệt trong `docs/design/mockups/` (bản current). Khi code, dùng
+file `tokens.css` đi kèm — không hard-code màu/size rải rác trong component.
+
+## 1. Font & cỡ chữ
+
+- Font chính: **Inter**, fallback `system-ui, sans-serif`. Số liệu dùng cùng font, không font mono
+  (trừ log/code thì dùng monospace của hệ thống).
+- Thang cỡ chữ (px):
+  | Vai trò | Size | Weight |
+  |---|---|---|
+  | Tiêu đề trang | 20 | 700 |
+  | Tiêu đề ô (tile) | 13–14 | 700 |
+  | Số KPI lớn | 24 | 700 |
+  | Nội dung chính | 12–13 | 400/600 |
+  | Nhãn KPI (viết hoa) | 11 | 400 |
+  | Chú thích / meta | 11 | 400 |
+  | Chú giải biểu đồ, header bảng | 10 | 400 |
+- Số tiền/token: phân cách hàng nghìn bằng dấu chấm (12.483 · 412.600đ · 5,4M).
+
+## 2. Màu — Light theme
+
+| Token | Giá trị | Dùng cho |
+|---|---|---|
+| `--bg` | `#eef2f7` | nền trang |
+| `--surface` | `#ffffff` | mặt thẻ/ô |
+| `--surface-muted` | `#f1f5f9` | nền phụ, tab chưa chọn, thanh điều khiển |
+| `--border` | `#e2e8f0` | viền thẻ, đường kẻ bảng |
+| `--text` | `#0f172a` | chữ chính |
+| `--muted` | `#64748b` | chữ phụ |
+| `--faint` | `#94a3b8` | chú thích mờ |
+| `--accent` | `#2563eb` | màu chính, link, đường biểu đồ chính |
+| `--accent-strong` | `#1d4ed8` | chữ trên nền accent nhạt |
+| `--accent-soft` | `#eff6ff` | nền mục đang chọn |
+| `--success` | `#059669` | thành công, trạng thái active |
+| `--error` | `#dc2626` | lỗi (chữ đậm `#b91c1c`) |
+| `--error-bg` / `--error-border` | `#fef2f2` / `#fecaca` | nền ô lỗi |
+| `--warning` | `#b45309` (tiêu đề `#92400e`) | cảnh báo |
+| `--warning-bg` / `--warning-border` | `#fffbeb` / `#fde68a` | nền ô cảnh báo |
+| `--cache` | `#0f766e` (đường biểu đồ `#0d9488`) | mọi thứ liên quan cache |
+| `--cache-bg` / `--cache-border` | `#f0fdfa` / `#99f6e4` | nền ô cache |
+| `--info-bg` / `--info-border` / `--info-text` | `#eff6ff` / `#bfdbfe` / `#1e40af` | ô thông tin (agent commit…) |
+
+## 3. Màu — Dark theme
+
+| Token | Giá trị |
+|---|---|
+| `--bg` | `#0b1120` |
+| `--surface` (topbar) | `#0f172a` |
+| `--surface` (thẻ) | `#111c33` |
+| `--surface-muted` | `#1e293b` |
+| `--border` | `#1e293b` (đường lưới biểu đồ `#16233c`) |
+| `--text` | `#f1f5f9` |
+| `--text-secondary` | `#cbd5e1` |
+| `--muted` | `#94a3b8` |
+| `--faint` | `#64748b` |
+| `--accent` | `#3b82f6` (đường nét `#60a5fa`) |
+| `--accent-soft` / `--accent-text` | `#172554` / `#93c5fd` |
+| `--success` | `#34d399` |
+| `--error` | `#f87171` (chữ phụ `#fca5a5`) |
+| `--error-bg` / `--error-border` | `#2a1215` / `#7f1d1d` |
+| `--warning` | `#fcd34d` |
+| `--warning-bg` / `--warning-border` | `#2a1f08` / `#713f12` |
+| `--cache` | `#2dd4bf` (chữ phụ `#5eead4`) |
+| `--cache-bg` / `--cache-border` | `#0b2422` / `#134e4a` |
+| `--info-bg` / `--info-border` / `--info-text` | `#0b1e3a` / `#1e3a8a` / `#93c5fd` |
+
+Nguyên tắc: phân lớp bằng **độ sáng + viền**, không đổ bóng nặng. Màu ngữ nghĩa giữ nguyên "họ"
+ở cả hai theme, chỉ tăng sáng ở dark. Trạng thái không bao giờ chỉ bằng màu — luôn kèm icon/chữ
+(✓ ❌ ⚠ 💾 ●).
+
+## 4. Màu theo loại dây (chain) & client
+
+| Loại | Light: nền / chữ | Dark: nền / chữ |
+|---|---|---|
+| TEXT + TOOL | `#dbeafe` / `#1d4ed8` | `#172554` / `#93c5fd` |
+| VISION | `#ede9fe` / `#6d28d9` | `#2e1065` / `#c4b5fd` |
+| SINH ẢNH | `#fce7f3` / `#be185d` | `#500724` / `#f9a8d4` |
+| SINH VIDEO | `#fef3c7` / `#b45309` | `#451a03` / `#fcd34d` |
+
+Thanh bar Theo client: `#2563eb` · `#38bdf8` · `#a78bfa` · `#cbd5e1` (dark: màu cuối `#475569`).
+
+## 5. Màu biểu đồ
+
+| Đường | Light | Dark |
+|---|---|---|
+| Request (diện tích + nét) | `#2563eb` (fill 12%) | `#60a5fa` (fill 18%) |
+| Lỗi % (nét đứt) | `#dc2626` | `#f87171` |
+| Chi phí thực trả | `#2563eb` | `#60a5fa` |
+| Chi phí không cache (nét đứt) | `#94a3b8` | `#64748b` |
+| Cache hit % (nét chấm) | `#0d9488` | `#2dd4bf` |
+| Vùng tiết kiệm nhờ cache | `#0d9488` fill 13% | `#2dd4bf` fill 15% |
+| Tooltip | nền `#0f172a`, chữ `#e2e8f0` | nền `#1e293b` viền `#334155` |
+
+## 6. Kích thước & khoảng cách
+
+- Thanh top: cao **52px**. Nội dung: padding trang **24px**, khổ tối đa theo lưới 1200px của mockup.
+- Bo góc: thẻ lớn **14px** · ô con/cảnh báo **10px** · nút & ô nhập **8px** · pill/tab bo tròn **12px** (pill loại dây 11px).
+- Ô KPI: cao **96px**. Khoảng cách giữa các ô: **12px** trong hàng, **14–16px** giữa các hàng.
+- Nút chuyển khoảng thời gian / tab: cao 22–30px.
+- Công tắc Sáng/Tối/Auto: cao 28px, bo 14px, mục đang chọn là ô con nền surface + viền.
+- Thanh cuộn: mảnh 10px, token màu riêng (`--scrollbar-thumb`) — chi tiết ở `COMPONENTS.md` mục M.
+
+## 7. Chuyển động & quy tắc kèm theo
+
+- Chuyển động 150–250ms, tôn trọng `prefers-reduced-motion`.
+- `color-scheme: light dark`; chế độ Auto theo hệ điều hành, Sáng/Tối là ghi đè thủ công.
+- Tương phản: chữ ≥ 4.5:1, thành phần UI ≥ 3:1 (cả hai theme); hỗ trợ Forced Colors Mode.
+- Cập nhật trực tiếp bằng SSE (nhãn LIVE + chấm xanh); số RPM/TPM là số "bây giờ", tách khỏi tổng 24H.
+
+- View Transitions: chuyển trang và thay đổi lớn trên canvas dùng View Transitions API; tắt khi `prefers-reduced-motion`.
+- Dialog/Popover mở bằng `@starting-style` để có animation vào/ra mượt, không tự chế keyframe rời.
+- Ô nhập cho phép tự giãn (ô tìm kiếm ⌘K, ô ghi chú) dùng `field-sizing: content`; tiêu đề trang/ô dùng `text-wrap: balance`.
+- Chỉ dùng tính năng thuộc Baseline Widely Available; tính năng mới hơn phải có fallback.
+
+## 8. Component dùng chung
+
+Kích thước, trạng thái và hành vi của nút bấm, badge, form, segmented Allow/Block, bảng, toast, trạng thái rỗng, dialog: xem `COMPONENTS.md` cùng thư mục.
+
+## 9. Responsive & Mobile
+
+Thiết kế gốc là desktop; xuống các cỡ nhỏ hơn thì **xếp lại bố cục, không thu nhỏ nguyên xi**. Ưu tiên container queries cho từng ô/panel, viewport queries cho khung trang.
+
+### Mốc rộng
+| Mốc | Bố cục |
+|---|---|
+| ≥1024px (desktop) | Đầy đủ như mockup: KPI 4 thẻ một hàng (cache hit đứng đầu), lưới 4 ô, inspector panel bên phải |
+| 640–1023px (tablet) | KPI 2–3 ô/hàng, lưới 2 cột, inspector chuyển thành dialog trượt từ phải |
+| <640px (mobile) | 1 cột; KPI 4 thẻ xếp lưới 2×2; bảng → thẻ; điều hướng dưới đáy |
+
+### Mobile (<640px)
+- **Bottom nav** cao 60px, 4 mục (Dashboard · Studio · Providers · Logs): icon Lucide 20px + nhãn 10px, mục đang chọn màu accent. Topbar rút gọn còn: logo, LIVE, nút tìm kiếm (⌘K thành icon).
+- Biểu đồ: 2 panel **chồng dọc** (không cạnh nhau), tab cuộn ngang được, mỗi panel cao tối thiểu 110px, chú giải rút gọn nhưng không bỏ họ chỉ tiêu nào.
+- Bảng dữ liệu → **thẻ từng hàng** (nhãn: giá trị). Ngoại lệ: bảng Logs giữ dạng bảng cuộn ngang (có scrollbar theo mục M) vì log cần so cột.
+- Dialog form mở **toàn màn hình**. Ô nhập trên mobile: cao 44px, chữ **16px** (tránh trình duyệt tự zoom khi focus).
+
+### Lớp touch — `@media (pointer: coarse)`
+- Nút ≥ **40px**, hàng danh sách/bảng ≥ **48px**, mục menu popover ≥ 40px, segmented ≥ 36px; hai mục bấm kề nhau cách ≥ 8px.
+- Thiết bị `pointer: fine` (chuột/trackpad) giữ nguyên số đo desktop trong COMPONENTS.md. Badge/chip chỉ để ĐỌC thì giữ nguyên kích thước; chip bấm được phải theo cỡ touch.
+
+### Routing Studio trên mobile = chế độ xem
+- Xem các dây dạng danh sách lane thu gọn (collapsible, mục K — đúng bố cục §10); thao tác cho phép: tạm dừng/kích hoạt leg, di chuyển leg bằng nút ↑ ↓, duyệt hoặc từ chối commit của agent, mở form sửa (dialog toàn màn hình).
+- **Kéo thả canvas chỉ có ở ≥1024px + pointer fine.** Không cố nhét canvas kéo thả vào màn hình cảm ứng nhỏ.
+
+## 10. Trang Routing Studio
+
+- **Studio CHỈ quản lý template/dây** (mô hình DESIGN.md §1: một template = đúng một dây). **Trang hiện MỌI template cùng lúc, mỗi template là MỘT LANE NGANG, các lane xếp chồng lên nhau** (dây 2 nằm dưới dây 1 — chốt 2026-11-19 sau khi loại cả bản chỉ-một-dây-kèm-dropdown lẫn bản xếp-chồng-dọc-các-leg): không có dropdown chọn template; muốn sửa dây nào thì mở lane của template đó. Nút **+ Template mới** là **nút nổi sticky** ở góc dưới-phải **của cột lane** (chốt 2026-11-19): không nằm trong luồng trang (không chiếm hàng nào — chồng lane bắt đầu ngay dưới thanh bản nháp), luôn nổi trên nội dung khi cuộn chồng lane để bấm được bất cứ lúc nào; dạng pill nền accent + bóng đổ, chữ đầy đủ "+ Template mới" (không rút thành icon). **Không được che inspector sửa leg**: ở khổ desktop (inspector cố định 312px bên phải) nút né sang trái đúng bề rộng inspector + lề; ở khổ hẹp inspector là slide-over phủ trên (z-index cao hơn) nên nút giữ góc phải, và chừa thanh điều hướng dưới ở mobile. Chỉ hiện khi đang ở trang Studio. **Việc gán template cho client nằm ở trang Clients (§15)** — Studio không chứa ma trận gán.
+- **Dialog "+ Template mới"** (mục H, 560px): **Tên template \*** (trùng tên với template đang có → lỗi inline, không cho lưu) · **Bắt đầu từ** dạng radio hai lựa chọn: "Dây trống — thêm leg sau" hoặc "Sao chép dây của template khác" kèm select chọn template nguồn (mặc định là template của lane đang mở). Lưu → tạo trong **bản nháp** và lane mới xuất hiện **ở TRÊN CÙNG chồng lane**, trạng thái mở (dây trống thì thân lane hiện trạng thái rỗng mục G với nút "+ Thêm leg vào dây"); chưa Commit thì chưa có hiệu lực. Menu ⋮ trên đầu mỗi lane có **Nhân bản** (mở dialog này ở chế độ sao chép: tên điền sẵn "<tên> (bản sao)", nguồn khóa ở template của lane) · **Đổi tên** (dialog nhỏ, cũng qua bản nháp) · **Xóa template** — khóa kèm lý do khi template đang được bất kỳ ô nào gán ("Đang gán cho 3 ô ở trang Clients — gỡ gán trước"), không ai gán thì xóa qua hộp xác nhận (mục S), vẫn chỉ hiệu lực sau Commit.
+- Bố cục desktop: **cột chồng lane** (trái, co giãn) + **inspector cố định 312px** (phải, sửa leg — giữ nguyên như đã duyệt). Thanh **bản nháp** cao 46px nền `--info-bg` viền `--info-border` ngay dưới tiêu đề trang, luôn hiện khi có nháp: số thay đổi + tóm tắt thay đổi + Hủy nháp / Xem diff / Mô phỏng / Commit (Primary, ghi rõ "Commit → v<n+1>").
+- **Lane (dây)**: mỗi lane là một collapsible (mục K). **Đầu lane** cao 40px: tay kéo ⋮⋮ + tên template + số leg + badge tóm tắt (tỉ lệ lỗi · cache) + dòng nhỏ "Đang gán cho: …" (chỉ-đọc) + ⋮ + chevron mở/đóng; lane đóng vẫn lộ các tóm tắt này.
+- **Lọc nhanh Studio** (thanh lọc nhanh, COMPONENTS §AE — chỉ lọc cách hiển thị, không thuộc bản nháp): ô tìm kiếm khớp **tên template · tên leg · provider** + chip **Tất cả · Có lỗi 24h · Chưa gán ô nào**. Lane không khớp thì ẩn; lane khớp nhờ một leg bên trong thì **tự mở** và thẻ leg đó được **khoanh sáng**; có nút ✕ xóa lọc và dòng "Đang hiện n/m dây" khi đang lọc.
+- **Thứ tự lane**: lane mới tạo luôn nằm **trên cùng** chồng. Người dùng **kéo thả đầu lane** (tay kéo ⋮⋮, kéo dọc trong chồng) để sắp xếp lại thứ tự các dây; thay thế cho bàn phím/cảm ứng là hai mục "Đưa lên" / "Đưa xuống" trong menu ⋮ của lane. Thứ tự lane đi qua **bản nháp** như mọi thay đổi Studio khác: kéo xong chỉ ghi vào nháp, Commit mới hiệu lực, Hủy nháp trả thứ tự cũ. Thứ tự DOM của các lane = thứ tự hiển thị này (agent đọc/ghi cùng một thứ tự). **Thân lane** nền `#f8fafc` (dark: một nấc trên nền thẻ) chứa đúng một dây NGANG: khối đầu → các thẻ leg → khối kết thúc; dây dài hơn bề ngang thân thì **cuộn ngang trong thân lane** (không tràn trang). Mặc định mở lane đầu tiên; mở/đóng từng lane độc lập.
+- **Khối đầu dây**: nền `--text` chữ trắng, 104×64, ghi "REQUEST VÀO" + loại request mẫu đang mô phỏng (badge). **Khối kết thúc**: 58×64 ghi "200 / hết dây: 5xx".
+- **Thẻ leg**: 158×64, bo 10, viền `--border`; đang chọn = viền accent 2px; **leg mới trong nháp = viền accent nét đứt + nhãn "+ MỚI (nháp)"**; leg dùng chung nhiều dây có nhãn "dùng chung". Hàng 1: chấm trạng thái + tên 12/700 + "Prov X · n keys". Hàng 2: chip năng lực 34×16 chữ 9/600 — năng lực bị cổng chặn hiện chip đỏ "✕ TOOL". Hàng 3: số liệu 24h (req · lỗi · cache) chữ 10. Cuối dây, trước khối kết thúc, có thẻ đứt nét "+ Thêm leg" mở bộ chọn leg từ catalog.
+- Thứ tự DOM của thẻ leg trong một lane = thứ tự duyệt dây của template đó (agent đọc qua accessibility tree); các lane theo thứ tự template; dây nối/mũi tên chỉ là trang trí `aria-hidden`. Kéo thả đổi thứ tự leg = kéo NGANG trong lane của nó (vẫn `moveBefore`, vẫn có ↑ ↓/← → thay thế).
+- **Inspector**: tab pill (Thuộc tính / Kịch bản lỗi / Thống kê). Mục Thuộc tính liệt kê cổng dạng hàng chữ + badge Allow/Block; max context có thanh tỉ lệ (ngưỡng cho phép / tối đa vật lý); khung giờ giá ghi rõ cửa sổ + Allow/Block. Mục Kịch bản lỗi ghi preset + từng dòng "lớp lỗi → hành động". Cuối panel: thống kê 24h của leg + nút Sửa leg (Primary) / Tạm dừng (Secondary).
+- **Thanh mô phỏng** dưới chồng lane, cao 46px nền `--cache-bg`: kết quả simulate gần nhất cho template của lane đang sửa (lane đang mở / có leg đang chọn) với một loại request mẫu (chọn loại để xem đường đi hiệu dụng sau cổng) + số cảnh báo; chỉ khi mô phỏng sạch mới bật nút Commit.
+- Dưới cùng: dòng lịch sử phiên bản (v43 · ai commit · tóm tắt · Hoàn tác).
+- Mobile: theo §9 — Studio là chế độ xem dạng lane thu gọn, không canvas kéo thả.
+
+## 11. Dialog kịch bản xử lý lỗi (riêng từng leg)
+
+- Mở từ Inspector của leg → tab "Kịch bản lỗi" → Sửa. Là `<dialog>` bản **rộng 720–900px** (mẫu vẽ 900). Tiêu đề ghi rõ leg + provider/model; phụ đề nhấn mạnh kịch bản chỉ áp dụng cho leg này.
+- Đầu dialog: hàng **Preset** dạng segmented (Chuẩn / Kiên trì / Dừng ngay) + nút "Sao chép từ leg khác" (dropdown chọn nhanh, mục J). Đổi preset = đặt lại toàn bộ chuỗi bên dưới (có xác nhận nếu đã sửa tay).
+- Thân: **mỗi lớp lỗi một hàng** (5xx · 429 · Timeout · Stream đứt · Key hết hạn mức · 4xx). Hàng cao 66px nền `#f8fafc`: badge lớp lỗi (màu theo mức nghiêm trọng) + mô tả ngắn, rồi **chuỗi bước** dạng chip nối bằng mũi tên →.
+- Bước là chip cao 28px: Thử lại ×n (n bấm vào sửa được) · Cooldown key Ns · Đánh dấu key chết · Key kế · Leg kế · Dừng (chip nền `--text` chữ trắng — bước kết thúc). Nút "+ bước" viền đứt ở cuối chuỗi mở popover danh sách bước để thêm; mỗi chip có ✕ để gỡ; kéo hoặc ↑ ↓ để xếp lại thứ tự. Chuỗi là danh sách DOM có thứ tự để agent đọc/sửa qua `set_error_script`.
+- Ràng buộc hiển thị ngay trong dialog: chuỗi phải kết thúc bằng **Leg kế** hoặc **Dừng** — dòng trạng thái ở chân dialog báo ✓ hợp lệ hoặc chỉ rõ hàng nào chưa hợp lệ. Ghi chú ngữ nghĩa đặt cạnh hàng liên quan (Stream đứt: không thử lại để tránh trả trùng; 4xx: không failover vì lỗi do request).
+- Chân dialog: ghi rõ "vào bản nháp, hiệu lực sau commit" + Hủy bỏ / Lưu vào bản nháp (Primary).
+
+## 12. Trang Providers & Keys
+
+- Vai trò tách bạch với Studio: trang này **khai báo** provider/leg/key và quản lý ví; Studio chỉ **xếp leg vào dây**. Đổi tên leg cũng ở trang này.
+- Đầu trang: dải 4 ô thống kê nhỏ (cao 72px): tổng số dư các ví · keys đang hoạt động (n/m) · keys cần chú ý (ô warning khi > 0) · chi phí hôm nay. Nút: "+ Thêm provider" (Secondary) và "+ Thêm leg" (Primary — một Primary duy nhất).
+- Thân: **mỗi provider một thẻ**, đầu thẻ gồm chấm trạng thái + tên + base URL + kết quả kiểm tra sống gần nhất (phản hồi ms) · số dư ví + nút + Leg ở phải. **Số dư ví không nạp trong app** — app gửi request tới API của provider để lấy số dư về hiển thị, đầu thẻ luôn ghi mốc "lấy từ API HH:MM" và app TỰ lấy theo chu kỳ đã cấu hình ở provider (mặc định 5 phút); app không giữ tiền. Trên thẻ provider có nút **"Nạp ví ↗"** — nút này chỉ **mở URL trang nạp ví của chính provider** ở tab mới (đích lấy từ cấu hình provider); provider chưa cấu hình URL nạp ví thì không hiện nút. Provider có ví sắp cạn: cả thẻ viền `--warning-border` + badge ở đầu thẻ.
+- Trong thẻ: bảng leg (mục E) — cột Leg · Model · Năng lực · Template (leg đang ở dây của template nào, vị trí thứ mấy) · Req 24h · Trạng thái · ⋮. Mỗi hàng leg **mở rộng được** (collapsible) để lộ các key của leg đó.
+- **Nút quản trị trên hàng leg** (menu ⋮ của hàng, luôn có): **Tắt/Bật leg** (leg tắt bị bỏ qua như bị cổng chặn, hàng mờ 75% — bật lại bất cứ lúc nào) · **Sửa** (mở form leg §13.2) · **Xóa leg** — khóa kèm lý do khi leg còn nằm trong bất kỳ dây nào ("Đang ở dây 'Chuẩn' vị trí 2 — gỡ khỏi dây trước"), leg không ở dây nào thì xóa sau một hộp xác nhận nêu rõ hậu quả. Tương tự ở cấp provider: menu ⋮ của thẻ provider có Tạm dừng/Kích hoạt lại · Sửa (form §13.1) · Xóa provider (khóa khi còn leg).
+- **Hàng key**: tên key · giá trị **luôn che** dạng `sk-••••••••x7f2` (chỉ hiện 4 ký tự cuối) · badge trạng thái (Active / Cooldown Ns đếm ngược / Chết) · lần dùng gần nhất + số req · hành động Kiểm tra (test key) / Hiện key / ⋮. "Hiện key" phải xác nhận và **ghi vào lịch sử xem**; không bao giờ hiện full key trong danh sách. Thêm key qua dòng "+ Thêm key cho leg…" mở form (mục C).
+- Cuối trang: 2 ô — "Keys cần chú ý" (sắp hết tiền kèm ước lượng thời gian còn lại · cooldown · key lâu không dùng) và "Biến động số dư" — so số dư giữa các lần lấy từ API để suy ra chi phí theo thời gian và phát hiện giảm bất thường.
+- **Cách đăng nhập của provider**: API key, OAuth, hoặc **cả hai** (khai báo trong form provider). Với OAuth, "thông tin đăng nhập" của leg là **tài khoản đã kết nối** (hiện email + trạng thái kết nối), kết nối qua nút "Kết nối tài khoản" mở luồng OAuth của provider trong trình duyệt; token do router tự làm mới, khi hết hạn không làm mới được thì tài khoản chuyển trạng thái "Cần đăng nhập lại" và leg liên quan bị bỏ qua (không tính lỗi) tới khi đăng nhập lại. Một leg có thể có cả key lẫn tài khoản OAuth trong nhóm đăng nhập của nó. Provider OAuth thường đồng thời là subscription (quota do server provider tự tính — xem đoạn mô hình tính phí).
+- **Hai mô hình tính phí của provider** (khai báo trong form provider): (1) **Ví topup** — trả theo dùng, có số dư tiền lấy từ API, nút "Nạp ví ↗"; (2) **Subscription theo tháng** — có gói + **quota** (theo request hoặc token) + ngày reset. Provider subscription **không có số dư ví và không có nút Nạp ví**: đầu thẻ hiện tên gói + % quota + ngày reset và nút **"Gói ↗"** (mở URL quản lý gói, component Q), trong thẻ có **thanh quota** (component T) ghi rõ đã dùng/hạn mức + số ngày còn lại. Ô "tổng số dư" ở đầu trang chỉ cộng các provider topup và ghi rõ số provider. **Quota do server của provider tự tính** — app không biết số chính xác: chỉ hiển thị mức dùng khi provider có API báo (ghi rõ nguồn + giờ lấy, vẫn là số tham khảo); số router tự đếm từ log chỉ là ước lượng và phải ghi nhãn "tham khảo". Cảnh báo gần hết quota chỉ có khi provider báo số. **Hết quota được phát hiện qua phản hồi lỗi của provider** (lớp lỗi key/hết hạn mức trong kịch bản lỗi của leg) — khi đó leg bị bỏ qua như bị cổng chặn (không tính lỗi) cho tới khi provider nhận lại hoặc tới ngày reset nếu đã khai báo.
+- Mọi số dư ví ở trang này phải khớp với ô "Theo provider · số dư ví" ở Dashboard.
+
+## 13. Form Thêm / Sửa provider và Thêm / Sửa model (leg)
+
+Hai form là `<dialog>` (mục H): provider 560px, leg **720px (bản rộng)**. Thêm và Sửa dùng cùng một mẫu; bản Sửa có thêm khối trạng thái và vùng nguy hiểm.
+
+### 13.1 Provider
+- **Mô hình tính phí** (chọn trước, đổi cả khối dưới): Ví topup (đường dẫn lấy số dư · chu kỳ tự lấy · URL trang nạp ví) hoặc **Subscription theo tháng** (tên gói · quota theo Request/Token · hạn mức mỗi kỳ (nếu biết — quota do server provider tự tính, số trong app chỉ là tham khảo) · ngày reset · URL quản lý gói — đích của nút "Gói ↗").
+- Trường: Tên provider * (tiền tố tên leg suy ra từ tên này: Provider D → D-1, D-2…) · Base URL * · Giao thức (select: Tương thích OpenAI / Anthropic / Gemini / Khác) · khối thu gọn **Số dư ví — lấy từ API**: đường dẫn lấy số dư + chu kỳ tự lấy (mặc định 5 phút) + **URL trang nạp ví của provider** (đích của nút "Nạp ví ↗" ở trang Providers — mở tab mới sang web provider) — nhắc lại: app tự gửi request lấy số dư và không tự xử lý tiền · Trạng thái Hoạt động/Tạm dừng dạng segmented (tạm dừng provider = mọi leg bị bỏ qua, không tính lỗi).
+- Nút **Kiểm tra kết nối**: gửi 1 request thử tới Base URL, báo phản hồi/lỗi ngay trong form trước khi lưu.
+- Bản Sửa: khối "Đang có n leg · m key"; vùng Xóa provider bị khóa chừng nào còn leg thuộc provider.
+
+### 13.2 Model (leg)
+- Hàng đầu: Tên leg (tự sinh theo provider, sửa được) · Model ID * kèm nút **"Lấy từ API ▾"** mở danh sách model thật của provider để chọn, tránh gõ sai.
+- **Keys của leg**: mỗi key một ô nhập luôn hiển thị dạng che, nút "+ Thêm key" viền đứt.
+- **Thuộc tính & cổng**: từng năng lực một hàng segmented Allow/Block (mục D) kèm ghi chú "mặc định từ catalog" / "khác mặc định"; Context tối đa + "cho phép tới" (hai ô số riêng); Output tối đa.
+- **Cửa sổ giá theo giờ**: khối collapsible liệt kê cửa sổ (giờ · hệ số · Allow/Block từng cửa sổ) + thêm cửa sổ.
+- **Kịch bản lỗi**: chọn preset ngay trong form + liên kết "Mở trình sửa chi tiết →" mở dialog kịch bản lỗi (mục 11) chồng lên dialog này.
+- Chân form ghi rõ: lưu vào **catalog trực tiếp** (không qua bản nháp Studio); leg mới chưa thuộc dây nào. Vùng nguy hiểm khi sửa: Xóa leg bị khóa cho tới khi leg được gỡ khỏi mọi dây, dialog xác nhận ghi rõ hậu quả.
+- Agent dùng cùng bề mặt dữ liệu (`add_leg`, `set_attribute`, `set_error_script`, tạo/sửa provider) — form và agent không bao giờ lệch nhau.
+
+## 14. Trang Logs
+
+- **Bộ lọc đầy đủ** (áp đồng nhất cho cả 2 chế độ xem và cho file xuất): ô tìm (mã request / session / turn / prompt / route_reason) · **khoảng ngày Từ–Đến** + preset 1H/24H/7/30/60 ngày · Client · Provider · Leg · Model · **Key** (chọn theo leg, hiện dạng che/vân tay — khớp `key_fingerprint` của repo) · Loại request · Kết quả (status) · **Lớp lỗi** (5xx/429/4xx/timeout/stream/chỉ cổng chặn) · **Đối soát** (đã khớp/lệch/chưa đối soát) · Cache (hit/miss). Bộ lọc ít dùng nằm sau nút "+ Bộ lọc khác" để thanh lọc không phình. Trạng thái LIVE (Đang chảy / Dừng đóng băng) nằm cùng thanh lọc. Cuối thanh lọc luôn có nút **"Đặt lại bộ lọc"**: một bấm đưa mọi thứ về mặc định (xóa ô tìm, mọi select về "Tất cả", khoảng ngày về 60 ngày, bỏ chọn tag) — không cần xác nhận, áp ngay cho cả hai chế độ xem.
+- Dòng tóm tắt trên bảng: số request trong tầm nhìn · tỉ lệ lỗi · độ trễ p95 · chi phí · cache hit — tính theo đúng bộ lọc đang áp.
+- **Ô Thời gian luôn hiện đủ ngày + giờ** (yêu cầu của người dùng): hai dòng trong một ô — dòng chính giờ **HH:MM:SS**, dòng phụ ngày **DD/MM/YYYY** chữ nhỏ màu muted; áp dụng ở cả hai chế độ xem (hàng lượt dùng thời điểm bắt đầu lượt, đủ cả giây). Log giữ 60 ngày nên chỉ giờ phút giây là không xác định được thời điểm. Hàng Logs vì vậy cao 48px. Xuất dữ liệu luôn ghi timestamp đầy đủ.
+- Bảng (mục E): Thời gian · Client · Loại · **Đường đi** · Kết quả (badge) · **Vào · Cache · Ra · Cache %** · Chi phí · Độ trễ. Cột **Loại hiện dạng badge** (mục B) theo đúng bảng màu loại ở §4 — TEXT+TOOL xanh dương, VISION tím, SINH ẢNH hồng, SINH VIDEO vàng — luôn có chữ loại kèm màu (không chỉ màu), để quét nhanh request thuộc loại nào. Bốn cột token là **cột riêng** (không gộp một ô): số rút gọn dạng 48,2k ở bảng, số đầy đủ trong chi tiết mở rộng; **Cache % = cache ÷ (vào + cache)**, làm tròn số nguyên, hiện "—" khi mẫu số bằng 0, và tô **teal (họ màu cache)** khi ≥50% để quét nhanh. Cột Đường đi là trung tâm của trang: dạng chữ nén "A-1 ✕ 5xx → B-1", "A-2 ⛔ cổng: TEXT Block → B-1" — đọc một dòng biết ngay request chạy thế nào; cổng chặn hiện trong đường đi nhưng **không tính là lỗi**.
+- Hàng mở rộng (collapsible, mục K): chi tiết request — mã request, phiên bản cấu hình lúc chạy, endpoint; **từng lần thử** đánh số (leg · key dạng che · kết quả/thời gian · hành động mà kịch bản lỗi của leg đã thực hiện); ghi chú quyết định cổng liên quan; hành động: Sao chép JSON · Mở leg trong Studio · Lọc theo request này.
+- Nguyên tắc dữ liệu: chỉ lưu **siêu dữ liệu** (router chỉ route và ghi log, không quản context) — nội dung prompt/response không lưu mặc định; key luôn dạng che (mục R). Log giữ **60 ngày** (yêu cầu của nh-router để phục vụ đánh giá hiệu quả — repo cũ mặc định 14 ngày, cần đặt lại cấu hình dọn dẹp), xuất được **JSONL (mặc định — tối ưu cho agent) / CSV / JSON** theo đúng bộ lọc đang áp.
+- Bộ lọc "Kết quả" có lựa chọn riêng **"Chỉ cổng chặn"** để kiểm tra cổng chặn đúng ý đồ mà không lẫn lỗi thật. Trên mobile bảng giữ dạng bảng cuộn ngang (ngoại lệ ở mục 9).
+- **Phân trang lazy (bắt buộc — chỉ đạo 2026-11-19)**: log giữ 60 ngày nên **tuyệt đối không tải hết một lần** (trang sẽ đơ vài giây). Bảng luôn phân trang phía server theo đúng API sẵn có (50/trang, tối đa 200): **chỉ trang hiện tại được tải và dựng DOM** (tối đa bằng kích thước trang), chi tiết mở rộng (danh sách lần thử) cũng chỉ tải khi bấm mở dòng đó. Thanh phân trang dưới bảng: chọn kích thước trang **25 / 50 / 100** (mặc định 50) · "Tổng n dòng" · nút ‹ › và số trang rút gọn có dấu … · nhảy tới trang. Đổi bộ lọc/kích thước trang = về trang 1. Chế độ Theo lượt phân trang theo lượt, cùng thanh điều khiển. Khi LIVE đang chảy: ở trang 1 thì dòng mới vào đầu như §14 đã tả; đang ở trang khác thì **không tự xô trang** — hiện pill "Có n dòng mới — về trang 1" để người dùng tự quyết. Xuất file vẫn xuất toàn bộ theo bộ lọc (server xuất, không qua DOM).
+
+- **Hiển thị request lỗi trong Logs** (áp cho cả 2 chế độ xem): chỉ request **thất bại cuối cùng** (hết dây/timeout/stream đứt không cứu được) mới nhuộm nền đỏ nhạt + badge error + ô đường đi họ error + một dòng trích lỗi cuối của upstream ngay dưới đường đi. Request **lỗi nhưng được failover cứu** → hàng trắng bình thường, badge 200, dấu ✕ chỉ nằm ở ô đường đi. **4xx do client** → badge xám trung tính, không nhuộm, không tính vào tỉ lệ lỗi của router. Chi tiết hàng lỗi mở rộng: danh sách lần thử (mục X) kèm thông báo lỗi upstream từng lần + hành động "Sao chép lỗi đầy đủ / Lọc các request lỗi giống vậy / Mở leg trong Studio". Ở cấp lượt: lượt lỗi khi mọi request đều lỗi (nhuộm như trên); lượt xong nhưng có request lỗi bên trong → hàng trắng + ghi chú warning "n/m request lỗi, đã failover cứu".
+- **Gắn tag cho request / lượt** (component Y): người dùng (và agent) gắn tag tự do cho từng request hoặc cả lượt để lọc lại sau — phục vụ đánh giá hiệu quả trên 60 ngày log. Bộ lọc Logs có thêm ô **Tag** (chọn nhiều). Tag là dữ liệu mới backend phải lưu riêng (repo cũ chưa có tag cho log).
+- **Chế độ xem theo lượt prompt (turn)** — yêu cầu cốt lõi của người dùng: biết **mỗi lượt prompt tốn bao nhiêu request, token và tiền**. Trang Logs có **2 chế độ xem** (segmented): Theo request · **Theo lượt prompt**. Session không phải chế độ xem riêng — nó là khóa lọc và được ghi trong dòng lượt. Một lượt = nhóm các dòng `request_logs` cùng (`session_id`, `turn_id`) — repo hiện tại đã có sẵn hai cột này và `sessions_repo` đã có mẫu tổng hợp tương tự theo session. Bảng lượt: Thời gian · Client · Session · Lượt · **Số request** · Tokens vào · Cache · **Cache %** (tính từ tổng vào/cache của cả lượt, cùng công thức như chế độ request) · Ra · **Chi phí** (tổng `cost_vnd`) · Giá gốc · Tiết kiệm % · Kết quả (lượt lỗi khi mọi request đều lỗi). Các request con khi mở rộng một lượt cũng hiện đủ Vào · Cache · Ra · Cache % như chế độ Theo request. **Một lượt có thể có 20–30+ request** (agent chạy dài): danh sách con trong vùng mở rộng **nạp theo đợt 10** — mở lượt chỉ dựng 10 request đầu, cuối danh sách có nút **"Hiện thêm 10 (còn n)"**, bấm mới dựng tiếp đợt sau (không dựng cả 30 dòng một lúc, cùng nguyên tắc lazy với phân trang §AD); đầu vùng mở rộng luôn có dòng tổng của lượt (số request · tokens · chi phí) để đối chiếu khi chưa mở hết; số thứ tự request con dùng số thường "#12" (không dùng số khoanh tròn, chỉ đủ tới ~20). Mở rộng một lượt = danh sách các request trong lượt (đường đi + tiền từng request) + dòng tổng. Failover/thử lại **vẫn tính vào tiền của lượt** vì người dùng thực sự tốn chúng. Dòng tóm tắt ở chế độ này: số lượt · TB request/lượt · **chi phí TB/lượt** · lượt đắt nhất · cache TB. Xuất CSV ở chế độ lượt = 1 dòng 1 lượt. Chi phí TB/lượt cũng nên có mặt ở Dashboard.
+
+### Đối chiếu với repo smart-ai-router (kiểm chứng 19/11/2026)
+- Dữ liệu thật nằm ở bảng `request_logs` (SQLite): mỗi request **một dòng = route CUỐI cùng** + `route_reason` dạng chữ. Các cột sẵn có mà trang phải tận dụng: client_label/client_token · provider/model · protocol · input/cached/output tokens + `predicted_cached_tokens` (đoán cache lúc route) · `cost_vnd` + `official_cost_vnd` + `saved_vnd` (thật vs giá gốc vs tiết kiệm — khớp Dashboard) · latency · status_code · `key_fingerprint` (định danh key dạng vân tay, khớp hiển thị che mục R) · đơn giá và tách chi phí (`price_*_per_1m`, `cost_calc_*`, `flat_per_request_vnd`) · `is_off_peak`/`peak_multiplier` (khớp cửa sổ giá theo giờ) · **`verification_status`** (đối soát tiền — hàng log có trạng thái đã/chưa đối soát, nên có badge + bộ lọc riêng) · `provider_request_id`/`client_request_id` · hậu kiểm cache (`prefix_hash`, `since_prev_request_s` — vì sao trượt cache).
+- **Khác biệt lớn nhất**: repo hiện tại KHÔNG ghi từng lần thử failover (executor chỉ log route cuối; `route_telemetry` chỉ là tổng hợp theo giờ). Cột "Đường đi" và chi tiết từng lần thử trong thiết kế này là **yêu cầu dữ liệu MỚI cho backend nh-router** (ghi attempt-level log), không phải dữ liệu có sẵn — khi chưa có, chi tiết request tạm hiển thị `route_reason` của route cuối.
+- Repo hiện tại **có lưu `user_prompt`** và cho tìm kiếm trên nó (cùng session_id/turn_id/route_reason); log cũng gom được theo **session/turn**. Thiết kế giữ khả năng tìm theo prompt/session như repo, chế độ xem chỉ có request và lượt — đã chốt không làm chế độ session riêng.
+
+## 15. Trang Clients
+
+- **Vai trò**: quản lý client (ứng dụng gọi router: Claude Code, Cursor, Cline, Hermes…) và **gán template theo ô client × loại request**. Routing Studio không chứa ma trận gán — trang này là nơi duy nhất gán. Thay đổi gán đi qua cùng bản nháp/commit/version như sửa dây ở Studio.
+- **Đầu trang**: dải 3 ô thống kê nhỏ: client đang bật (n/m) · request 24h qua mọi client · client thiếu dây bắt buộc (0; ô chuyển warning khi > 0). Nút "+ Thêm client" (Primary, duy nhất ở trang).
+- **Lọc nhanh Clients** (thanh lọc nhanh, COMPONENTS §AE — chỉ lọc cách hiển thị): ô tìm kiếm theo **tên client** + chip **Tất cả · Đang bật · Đã tắt · Thiếu dây bắt buộc**; lọc áp dụng ngay khi gõ/bấm (không nút Áp dụng), kèm dòng "Đang hiện n/m client" khi đang lọc và trạng thái rỗng (mục G) khi không client nào khớp. Dải thống kê ở đầu trang luôn tính trên TOÀN BỘ client, không theo bộ lọc.
+- **Thân — bảng client** (mục E): cột **Client** (tên + token che kiểu mục R `sk-client-••••9f3a` + badge trạng thái Đang bật / Đã tắt) · **TEXT_TOOL (bắt buộc)** · **VISION** · **IMAGE** · **VIDEO** — bốn cột slot, mỗi ô là select chọn template hoặc "— chưa nối" · **Req 24h** · **Chi phí 24h** · ⋮.
+- **Luật gán**: mỗi client tối đa 4 dây (4 ô), tối thiểu phải có TEXT_TOOL — chọn "— chưa nối" ở cột TEXT_TOOL bị chặn tại chỗ (select quay về giá trị cũ) + lỗi validate hiện ngay dưới bảng và chặn Commit ở thanh nháp; ba cột còn lại để trống tự do. Ghi chú cố định dưới bảng: "Request thuộc loại chưa nối trả lỗi ngay vì không có dây để chạy."
+- **Trạng thái client**: switch Bật/Tắt ở menu ⋮ hoặc ngay cột Client. Client đã tắt: hàng mờ 75%, mọi request của client đó bị từ chối ngay ở đầu vào (không tính vào lỗi router, vẫn ghi log với kết quả riêng). **Khi client đã tắt, toàn bộ ô gán template và các nút token trong hàng của nó bị khóa (disabled, không bấm/sửa được)** — chỉ nút Bật còn hoạt động; muốn đổi gán hay thao tác token phải bật client trước.
+- **Token client KHÔNG phải bí mật** — nó chỉ để xác thực client nào đang gọi tới, như một định danh. Vì vậy: hiển thị trong bảng ở dạng rút gọn cho gọn, nhưng "Hiện token" mở xem đầy đủ ngay, không cần xác nhận, không tự che, không ghi lịch sử xem; nút Sao chép luôn sẵn. "Đổi token" (rotate) ở menu ⋮ chỉ là cấp lại định danh: token cũ mất hiệu lực ngay, token mới hiện ngay trong hàng. Phân biệt rõ với **API key của provider (mục R)** — đó mới là bí mật thật, giữ nguyên chế độ che/xác nhận/ghi log.
+- **Thêm client**: dialog (mục H, 560px; bản vẽ `09-clients/client-add-dialog-current.svg`): phụ đề "Client là ứng dụng gọi router bằng token riêng." · **Tên client \*** (hint: "Tên hiển thị trong Dashboard, Logs và ma trận gán."; gửi trống → lỗi inline đỏ "Chưa nhập tên client" ngay dưới ô, dialog không đóng) · **Template cho TEXT_TOOL \*** — cạnh nhãn có pill đỏ "bắt buộc" (mục B), select chỉ gồm các template (mặc định "Chuẩn", KHÔNG có lựa chọn để trống), hint "Mỗi client phải có ít nhất dây TEXT_TOOL — không để trống được." · khối **"Dây tùy chọn"**: ba select VISION / IMAGE / VIDEO xếp dọc, mặc định "— chưa nối" · hộp ghi chú info (component AA) về token tự sinh · chân: Hủy bỏ / Thêm client. Token tự sinh khi lưu và hiện ngay trong hàng client mới — xem/sao chép lại tự do bất cứ lúc nào, không có hộp "hiện một lần".
+- **Quản lý từng client — cụm hành động cuối hàng**: nút **Tắt / Bật** (Secondary nhỏ, luôn nhìn thấy) + nút **⋮** mở menu (mục J): **Sửa client…** · **Xem Logs của client này** (mở trang Logs với bộ lọc Client đặt sẵn) · **Đổi token** · **Xóa client…** (chữ đỏ). Cụm nút canh phải, mỗi nút 32px, khoảng cách 8px — cùng khuôn cụm hành động của hàng leg ở trang Providers. Client đang tắt: trong menu chỉ **Bật client** và **Xóa client…** dùng được; Sửa / Đổi token khóa kèm lý do (nhất quán luật khóa cả hàng khi tắt).
+- **Dialog Sửa client** (mục H, 560px; bản vẽ `09-clients/client-edit-dialog-current.svg`): cùng khuôn dialog Thêm, mở từ menu ⋮. Các phần: **Tên client \*** (đổi tên chỉ đổi nhãn hiển thị — token, gán và lịch sử log giữ nguyên) · **Token client**: dòng token rút gọn kèm Hiện / Sao chép / Đổi token ngay trong dialog · bốn select gán (TEXT_TOOL bắt buộc + VISION / IMAGE / VIDEO) — sửa trong dialog hay sửa ô select ngay trên bảng là một, cùng vào bản nháp · **Vùng nguy hiểm** (mục S) ở cuối dialog chứa nút Xóa. Nút lưu: "Lưu thay đổi" — đóng dialog, thay đổi nằm trong bản nháp chờ Commit như mọi thay đổi gán.
+- **Xóa client**: ở vùng nguy hiểm của dialog Sửa client (mục S); bị khóa khi client đang bật — phải tắt client trước mới xóa được, dòng khóa ghi rõ lý do. Khi đã tắt, bấm Xóa mở hộp xác nhận riêng nêu rõ hậu quả: client cùng các ô gán của nó bị xóa **sau khi Commit** (Hủy nháp thì khôi phục), token mất hiệu lực ngay khi commit, **log lịch sử giữ nguyên** và vẫn lọc được theo tên client cũ. Xóa xong, dải thống kê đầu trang và ô "Theo client" ở Dashboard cập nhật theo.
+- **Khớp số liệu**: Req 24h và Chi phí 24h theo client ở trang này phải khớp ô "Theo client" ở Dashboard và bộ lọc Client ở Logs (cùng một nguồn số).
+
+## 16. Hộp lệnh ngôn ngữ tự nhiên (⌘K mở rộng)
+
+- **Điểm vào**: palette ⌘K dùng chung một ô nhập. Gõ tên trang/lệnh nhanh → kết quả điều hướng như cũ; gõ thành câu (hoặc không có kết quả khớp) → xuất hiện dòng "Xử lý lệnh bằng AI: '<câu đã gõ>' ⏎" ở cuối danh sách. Cũng mở được bằng nút "⌘K Lệnh" trên topbar.
+- **Luồng xử lý**: gửi câu lệnh → trạng thái "Đang phân tích lệnh…" (skeleton, mục L) → model phân tích thành danh sách hành động trên đúng bề mặt tool của agent (DESIGN §4) → tạo **bản nháp** + validate + simulate tự động → hiện **thẻ xác nhận lệnh** (component AB): danh sách hành động đánh số viết bằng câu chữ đầy đủ ("Thêm leg B-1 vào template 'Chuẩn', sau A-2"), dòng kết quả mô phỏng, nút **Commit** / Xem diff / Hủy. Chưa bấm Commit thì không có gì thay đổi; Hủy = bỏ bản nháp.
+- **Hỏi lại khi thiếu thông tin**: lệnh mơ hồ ("gắn dây cho Cline") → thẻ chuyển thành câu hỏi + chip chọn (TEXT_TOOL / VISION / IMAGE / VIDEO…); chọn xong mới phân tích tiếp. Không tự đoán những chỗ ảnh hưởng định tuyến.
+- **Câu hỏi tra cứu**: lệnh dạng câu hỏi ("hôm nay leg nào lỗi nhiều nhất?", "tháng này tốn bao nhiêu tiền 1 lượt prompt?") → trả lời ngay trong thẻ bằng số liệu thật + nút mở trang liên quan (Logs/Dashboard). Không tạo bản nháp.
+- **Hành động nguy hiểm** (xóa template, tắt client, gỡ leg khỏi mọi dây): thẻ xác nhận ghi rõ hậu quả bằng chữ (như mục S) và nút Commit đổi thành nút nguy hiểm — vẫn một lần bấm của người dùng, không thêm hộp xác nhận lồng nhau.
+- **Model phân tích**: chạy qua chính router này bằng một client nội bộ dành riêng (ví dụ "Assistant", ô TEXT_TOOL của nó gán template rẻ/nhanh) — cấu hình ở trang Clients như mọi client; chi phí phân tích lệnh hiện trong Logs như request thường, gắn tag "lệnh-ui". Router chết dây của client Assistant thì hộp lệnh báo rõ "không phân tích được lệnh" và điều hướng ⌘K thường vẫn dùng được.
+- **Agent-first nhất quán**: hộp lệnh chỉ là thêm một caller của cùng bề mặt tool — không thêm tool, không đường tắt riêng; mọi cam kết đều qua draft/commit/version như agent ngoài.
+
+## 17. Dashboard — Hoạt động trực tiếp (panel theo dõi realtime)
+
+Panel nằm ngay dưới hàng KPI của Dashboard (vị trí ưu tiên theo dõi, trước biểu đồ), chia 2 cột: **Request mới nhất** (~2/3) và **Lượt prompt mới nhất** (~1/3); mobile xếp dọc, cột Lượt nằm dưới cột Request.
+
+- **Đầu panel**: tiêu đề "Hoạt động trực tiếp" + LIVE indicator (mục I) + nút **Tạm dừng / Dõi tiếp** (Secondary nhỏ). Tạm dừng chỉ đóng băng hiển thị (dữ liệu vẫn chảy ngầm, có dòng chữ "Đang tạm dừng — n request mới" để biết mình đang xem dữ liệu cũ), Dõi tiếp nhảy về dữ liệu mới nhất.
+- **Dòng request** (cao ~36px, danh sách ngữ nghĩa, tối đa 8 dòng, dòng mới vào đầu): giờ **HH:MM:SS** · **badge loại request** (màu §4: TEXT+TOOL / VISION / SINH ẢNH / SINH VIDEO) · tên client · đường đi rút gọn theo mục V (vd "A-1 ✕ 5xx → B-1") · badge kết quả (200 / mã lỗi) · độ trễ · **số token chi tiết dạng gọn** "vào · cache · ra" kèm Cache % (vd "48,2k · 75,4k · 1,2k · 61%", cùng công thức và quy tắc teal như §14) · chi phí. Quy tắc màu lỗi **giống hệt Logs §14**: chỉ lỗi cuối chặng (hết dây) mới tô nền đỏ nhẹ + badge lỗi; request được failover cứu = nền trắng, badge 200; 4xx phía client = badge xám trung tính. Cache hit có ký hiệu ⚡ kèm chữ "cache" ở cuối dòng khi có.
+- **Dòng lượt prompt** (tối đa 5 dòng): giờ bắt đầu HH:MM:SS · client · "Lượt n" · số request · tổng tokens · **chi phí lượt** (chữ đậm) · badge kết quả theo quy tắc của mục W (lỗi chỉ khi mọi request trong lượt đều lỗi; có request lỗi nhưng đã cứu thì ghi chú cảnh báo nhỏ). Lượt **đang chạy** có chấm LIVE nhỏ và các con số cập nhật tại chỗ khi có request mới thuộc lượt đó, không nhảy dòng.
+- **Tương tác**: bấm dòng request → mở Logs ở chế độ Theo request, lọc đúng request đó; bấm dòng lượt → mở Logs ở chế độ Theo lượt, mở sẵn lượt đó. Cả panel là DOM chữ đầy đủ (agent đọc được trạng thái router hiện tại từ đây); hiệu ứng dòng mới trượt vào bị tắt khi `prefers-reduced-motion`.
+- **Trạng thái chết**: mất kết nối SSE quá 15 giây → đầu panel đổi sang badge cảnh báo "Mất kết nối trực tiếp — dữ liệu lúc HH:MM:SS" (mục L), số liệu giữ nguyên kèm thời điểm, tự nối lại khi có mạng.

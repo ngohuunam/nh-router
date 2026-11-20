@@ -1,0 +1,90 @@
+<!-- NH Router mockup | title: Component AD — Thanh phân trang + Component AE — Thanh lọc nhanh (dark) | status: current | keywords: components, pagination, quick filter, lazy, logs, clients, studio -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="780" viewBox="0 0 1240 780" font-family="Inter, system-ui, sans-serif">
+<rect width="1240" height="780" fill="#111c33"/>
+<text x="32" y="44" font-size="18" font-weight="700" fill="#f1f5f9">Component AD — Thanh phân trang (Pagination)</text>
+<text x="32" y="66" font-size="12" fill="#94a3b8">Dưới bảng dài (Logs 2 chế độ + mọi bảng dài sau này) · nạp lazy theo trang · đổi lọc/trang-đích đều về trang 1 · 2026-11-20</text>
+
+<!-- AD main bar -->
+<text x="32" y="106" font-size="13" font-weight="700" fill="#f1f5f9">Thanh đầy đủ — đang ở trang 2</text>
+<rect x="32" y="120" width="1176" height="56" rx="10" fill="#111c33" stroke="#1e293b"/>
+<text x="52" y="154" font-size="13" fill="#cbd5e1">Tổng <tspan font-weight="700" fill="#f1f5f9">1.248</tspan> dòng</text>
+<rect x="238" y="132" width="118" height="32" rx="8" fill="#111c33" stroke="#475569"/>
+<text x="250" y="153" font-size="13" fill="#f1f5f9">50</text>
+<text x="330" y="153" font-size="12" fill="#94a3b8">▾</text>
+<text x="366" y="154" font-size="12" fill="#94a3b8">dòng/trang</text>
+<!-- page cluster -->
+<rect x="520" y="132" width="32" height="32" rx="8" fill="#111c33" stroke="#475569"/>
+<text x="531" y="154" font-size="14" fill="#cbd5e1">‹</text>
+<rect x="560" y="132" width="32" height="32" rx="8" fill="#111c33" stroke="#475569"/>
+<text x="570" y="153" font-size="13" fill="#cbd5e1">1</text>
+<rect x="600" y="132" width="32" height="32" rx="8" fill="#3b82f6"/>
+<text x="610" y="153" font-size="13" font-weight="700" fill="#111c33">2</text>
+<rect x="640" y="132" width="32" height="32" rx="8" fill="#111c33" stroke="#475569"/>
+<text x="650" y="153" font-size="13" fill="#cbd5e1">3</text>
+<rect x="680" y="132" width="32" height="32" rx="8" fill="#111c33" stroke="#475569"/>
+<text x="690" y="153" font-size="13" fill="#cbd5e1">4</text>
+<text x="722" y="153" font-size="13" fill="#64748b">…</text>
+<rect x="748" y="132" width="40" height="32" rx="8" fill="#111c33" stroke="#475569"/>
+<text x="758" y="153" font-size="13" fill="#cbd5e1">24</text>
+<rect x="796" y="132" width="40" height="32" rx="8" fill="#111c33" stroke="#475569"/>
+<text x="806" y="153" font-size="13" fill="#cbd5e1">25</text>
+<rect x="844" y="132" width="32" height="32" rx="8" fill="#111c33" stroke="#475569"/>
+<text x="855" y="154" font-size="14" fill="#cbd5e1">›</text>
+<text x="906" y="154" font-size="13" fill="#94a3b8">Đi tới</text>
+<rect x="952" y="132" width="52" height="32" rx="8" fill="#111c33" stroke="#475569"/>
+<text x="966" y="153" font-size="13" fill="#64748b">12</text>
+<text x="1014" y="154" font-size="12" fill="#94a3b8">Enter để nhảy</text>
+<text x="32" y="200" font-size="11" fill="#94a3b8">Nút trang 32px bo 8 · trang hiện tại nền accent đặc, chữ trắng đậm, aria-current="page" · tối đa ~7 mục số, phần giấu là "…" tĩnh · mọi nút có nhãn aria ("Trang trước", "Trang 2"…) cho agent.</text>
+
+<!-- AD states -->
+<text x="32" y="240" font-size="13" font-weight="700" fill="#f1f5f9">Trạng thái biên + pill LIVE</text>
+<rect x="32" y="254" width="560" height="56" rx="10" fill="#111c33" stroke="#1e293b"/>
+<rect x="52" y="266" width="32" height="32" rx="8" fill="#1e293b" stroke="#1e293b"/>
+<text x="63" y="288" font-size="14" fill="#64748b">‹</text>
+<rect x="92" y="266" width="32" height="32" rx="8" fill="#3b82f6"/>
+<text x="102" y="287" font-size="13" font-weight="700" fill="#111c33">1</text>
+<rect x="132" y="266" width="32" height="32" rx="8" fill="#111c33" stroke="#475569"/>
+<text x="142" y="287" font-size="13" fill="#cbd5e1">2</text>
+<rect x="172" y="266" width="32" height="32" rx="8" fill="#111c33" stroke="#475569"/>
+<text x="183" y="288" font-size="14" fill="#cbd5e1">›</text>
+<text x="224" y="288" font-size="12" fill="#94a3b8">‹ disabled mờ 50% ở trang 1 · › ở trang cuối</text>
+<rect x="640" y="254" width="568" height="56" rx="10" fill="#172554" stroke="#1e3a8a"/>
+<text x="660" y="288" font-size="13" fill="#93c5fd">● Có <tspan font-weight="700">12</tspan> dòng mới — <tspan font-weight="700">về trang 1</tspan></text>
+<text x="980" y="288" font-size="12" fill="#94a3b8">chỉ khi LIVE đang chảy</text>
+<text x="32" y="334" font-size="11" fill="#94a3b8">Nút disabled vẫn đọc được nhãn (cho agent). Pill LIVE: chỉ hiện khi không ở trang 1, bấm mới về — không tự đổi trang. Khổ hẹp &lt;640px: thanh xuống 2 hàng (Tổng + select ở trên, cụm trang ở dưới).</text>
+
+<!-- AE -->
+<text x="32" y="386" font-size="18" font-weight="700" fill="#f1f5f9">Component AE — Thanh lọc nhanh (Quick filter)</text>
+<text x="32" y="408" font-size="12" fill="#94a3b8">Lọc HIỂN THỊ tức thì trên dữ liệu đã có trong trang (Clients, chồng lane Studio) · không nút Áp dụng · không thuộc bản nháp · mất khi tải lại trang · 2026-11-20</text>
+
+<text x="32" y="448" font-size="13" font-weight="700" fill="#f1f5f9">Ở Routing Studio — đang lọc "Có lỗi"</text>
+<rect x="32" y="462" width="430" height="36" rx="8" fill="#111c33" stroke="#475569"/>
+<text x="48" y="485" font-size="13" fill="#64748b">⌕</text>
+<text x="72" y="485" font-size="13" fill="#f1f5f9">vision</text>
+<text x="112" y="485" font-size="13" fill="#64748b">— tìm template, leg, provider…</text>
+<rect x="478" y="466" width="76" height="28" rx="14" fill="#111c33" stroke="#475569"/>
+<text x="494" y="484" font-size="12" fill="#cbd5e1">Tất cả</text>
+<rect x="562" y="466" width="76" height="28" rx="14" fill="#3b82f6"/>
+<text x="578" y="484" font-size="12" font-weight="700" fill="#111c33">Có lỗi</text>
+<rect x="646" y="466" width="92" height="28" rx="14" fill="#111c33" stroke="#475569"/>
+<text x="662" y="484" font-size="12" fill="#cbd5e1">Chưa gán</text>
+<text x="758" y="485" font-size="12" fill="#94a3b8">Đang hiện <tspan font-weight="700" fill="#f1f5f9">3/7</tspan> template</text>
+<rect x="906" y="466" width="92" height="28" rx="14" fill="#2a1215" stroke="#7f1d1d"/>
+<text x="922" y="484" font-size="12" fill="#fca5a5">✕ xóa lọc</text>
+<text x="32" y="522" font-size="11" fill="#94a3b8">Ô tìm 36px · chip 28px: chọn = nền accent đặc chữ trắng đậm, bỏ chọn về nền surface viền border · lane khớp theo leg thì tự mở lane và khoanh sáng leg đó.</text>
+
+<text x="32" y="562" font-size="13" font-weight="700" fill="#f1f5f9">Ở trang Clients — chip trạng thái</text>
+<rect x="32" y="576" width="430" height="36" rx="8" fill="#111c33" stroke="#475569"/>
+<text x="48" y="599" font-size="13" fill="#64748b">⌕</text>
+<text x="72" y="599" font-size="13" fill="#64748b">Tìm theo tên client…</text>
+<rect x="478" y="580" width="88" height="28" rx="14" fill="#3b82f6"/>
+<text x="494" y="598" font-size="12" font-weight="700" fill="#111c33">Đang bật</text>
+<rect x="574" y="580" width="76" height="28" rx="14" fill="#111c33" stroke="#475569"/>
+<text x="590" y="598" font-size="12" fill="#cbd5e1">Đã tắt</text>
+<text x="670" y="599" font-size="12" fill="#94a3b8">Đang hiện <tspan font-weight="700" fill="#f1f5f9">5/6</tspan> client</text>
+<text x="32" y="636" font-size="11" fill="#94a3b8">Không khớp kết quả nào → trạng thái rỗng (mục G) kèm nút "✕ xóa lọc". Khác Logs (§14): Logs dùng bộ lọc đầy đủ 2 hàng + phân trang lazy (mục AD) vì dữ liệu lớn.</text>
+
+<rect x="32" y="664" width="1176" height="84" rx="10" fill="#0b2422" stroke="#134e4a"/>
+<text x="52" y="694" font-size="13" font-weight="700" fill="#2dd4bf">Quy tắc chung AD + AE</text>
+<text x="52" y="718" font-size="12" fill="#cbd5e1">AD = điều hướng dữ liệu lớn, có trạng thái trang, nạp lazy. AE = lọc hiển thị tại chỗ, không trạng thái, áp dụng ngay khi gõ/bấm. Cả hai đều có nhãn chữ đầy đủ để agent đọc và thao tác.</text>
+</svg>

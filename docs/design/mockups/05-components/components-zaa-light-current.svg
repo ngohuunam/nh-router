@@ -1,0 +1,33 @@
+<!-- NH Router mockup | title: Components Z (ô gán template) + AA (hộp ghi chú) + pill bắt buộc (light) | status: current | keywords: components, assignment cell, note box, required pill -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="470" viewBox="0 0 1240 470" font-family="Inter, system-ui, sans-serif">
+<rect width="1240" height="470" fill="#ffffff"/>
+<text x="32" y="44" font-size="18" font-weight="700" fill="#0f172a">Components bổ sung — Z · AA · pill "bắt buộc"</text>
+<text x="32" y="66" font-size="12" fill="#64748b">Phát sinh từ trang Clients (UI-SPEC §15) · 2026-11-19</text>
+<!-- Z section -->
+<text x="32" y="104" font-size="14" font-weight="700" fill="#0f172a">Z. Ô gán template (trong bảng Clients)</text>
+<rect x="32" y="118" width="700" height="128" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+<text x="48" y="142" font-size="11" font-weight="600" fill="#94a3b8">CLIENT</text>
+<text x="200" y="142" font-size="11" font-weight="600" fill="#94a3b8">TEXT_TOOL (bắt buộc)</text>
+<text x="420" y="142" font-size="11" font-weight="600" fill="#94a3b8">VISION</text>
+<rect x="32" y="150" width="700" height="1" fill="#e2e8f0"/>
+<text x="48" y="176" font-size="12" font-weight="600" fill="#0f172a">Claude Code</text>
+<rect x="200" y="158" width="190" height="30" rx="8" fill="#f8fafc" stroke="#e2e8f0"/><text x="212" y="178" font-size="12" fill="#0f172a">Chuẩn</text><text x="366" y="178" font-size="11" fill="#94a3b8">▾</text>
+<rect x="420" y="158" width="190" height="30" rx="8" fill="#f8fafc" stroke="#e2e8f0"/><text x="432" y="178" font-size="12" fill="#0f172a">Vision mạnh</text><text x="586" y="178" font-size="11" fill="#94a3b8">▾</text>
+<text x="48" y="218" font-size="12" font-weight="600" fill="#0f172a">Cursor</text>
+<rect x="200" y="200" width="190" height="30" rx="8" fill="#f8fafc" stroke="#e2e8f0"/><text x="212" y="220" font-size="12" fill="#0f172a">Tiết kiệm</text><text x="366" y="220" font-size="11" fill="#94a3b8">▾</text>
+<rect x="420" y="200" width="190" height="30" rx="8" fill="#f8fafc" stroke="#e2e8f0"/><text x="432" y="220" font-size="12" fill="#94a3b8">— chưa nối</text><text x="586" y="220" font-size="11" fill="#94a3b8">▾</text>
+<text x="32" y="268" font-size="11" fill="#64748b">Select 30px trong ô bảng · "— chưa nối" = không có dây cho loại đó · cột bắt buộc không chọn được "— chưa nối" · đổi ô → vào bản nháp.</text>
+<!-- B required pill -->
+<text x="780" y="104" font-size="14" font-weight="700" fill="#0f172a">B+. Pill "bắt buộc"</text>
+<text x="780" y="140" font-size="12" font-weight="600" fill="#0f172a">Template cho TEXT_TOOL *</text>
+<rect x="958" y="126" width="72" height="18" rx="9" fill="#fef2f2"/><text x="968" y="139" font-size="10" font-weight="600" fill="#dc2626">bắt buộc</text>
+<text x="780" y="162" font-size="11" fill="#94a3b8">Badge 18px họ error, đặt cạnh nhãn trường/slot bắt buộc,</text>
+<text x="780" y="180" font-size="11" fill="#94a3b8">luôn kèm hint giải thích vì sao bắt buộc.</text>
+<!-- AA section -->
+<text x="32" y="316" font-size="14" font-weight="700" fill="#0f172a">AA. Hộp ghi chú ngữ nghĩa (note box)</text>
+<rect x="32" y="330" width="560" height="34" rx="8" fill="#eff6ff" stroke="#bfdbfe"/>
+<text x="46" y="352" font-size="12" fill="#1e40af">Token tự sinh khi lưu — chỉ để xác thực client gọi tới, xem lại được bất cứ lúc nào.</text>
+<rect x="32" y="376" width="560" height="34" rx="8" fill="#fffbeb" stroke="#fde68a"/>
+<text x="46" y="398" font-size="12" fill="#92400e">Client Roo Code đang tắt — request của client này bị từ chối ở đầu vào.</text>
+<text x="32" y="436" font-size="11" fill="#64748b">Hộp tĩnh trong form/dialog/trang: nền tint + viền cùng họ (info / warning), chữ đầy đủ không rút gọn. Khác Toast (sau hành động) và thanh trạng thái (theo tiến trình).</text>
+</svg>

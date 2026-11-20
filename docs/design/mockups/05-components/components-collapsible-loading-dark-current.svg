@@ -1,0 +1,76 @@
+<!-- NH Router | Collapsible & Loading state, bản DARK | status: current (dark theme) -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" style="width:100%;height:auto;display:block;border-radius:12px" font-family="Inter,system-ui,sans-serif">
+  <rect x="0" y="0" width="1200" height="660" rx="12" fill="#0b1120"/>
+  <text x="24" y="40" font-size="20" font-weight="700" fill="#f1f5f9">Collapsible &amp; Loading state</text>
+  <text x="24" y="60" font-size="12" fill="#94a3b8">Thu gọn vẫn phải thấy tóm tắt quan trọng · Loading chỉ hiện khi chờ quá 300ms và giữ nguyên khung để không nhảy layout</text>
+
+  <!-- COLLAPSIBLE -->
+  <rect x="24" y="76" width="560" height="560" rx="14" fill="#111c33" stroke="#263449"/>
+  <text x="42" y="104" font-size="13" font-weight="700" fill="#f1f5f9">K · Collapsible — đầu mục là nút bấm, cao 40, chevron xoay 200ms</text>
+  <text x="42" y="130" font-size="11" fill="#94a3b8">Trạng thái MỞ — dây VISION trong Routing Studio:</text>
+  <rect x="42" y="140" width="524" height="150" rx="10" fill="#16233c" stroke="#263449"/>
+  <rect x="42" y="140" width="524" height="40" rx="10" fill="#2e1065"/>
+  <text x="56" y="165" font-size="12" font-weight="700" fill="#c4b5fd">⌄  VISION</text>
+  <rect x="380" y="150" width="80" height="20" rx="10" fill="#111c33"/><text x="420" y="164" font-size="10" font-weight="600" fill="#94a3b8" text-anchor="middle">3 leg</text>
+  <rect x="468" y="150" width="86" height="20" rx="10" fill="#111c33"/><text x="511" y="164" font-size="10" font-weight="600" fill="#34d399" text-anchor="middle">✓ 96,2%</text>
+  <rect x="58" y="196" width="130" height="34" rx="8" fill="#111c33" stroke="#334155"/><text x="123" y="217" font-size="12" font-weight="600" fill="#f1f5f9" text-anchor="middle">A-1 · Prov A</text>
+  <text x="196" y="217" font-size="14" fill="#64748b">→</text>
+  <rect x="222" y="196" width="130" height="34" rx="8" fill="#111c33" stroke="#334155"/><text x="287" y="217" font-size="12" font-weight="600" fill="#f1f5f9" text-anchor="middle">A-2 · Prov A</text>
+  <text x="360" y="217" font-size="14" fill="#64748b">→</text>
+  <rect x="386" y="196" width="130" height="34" rx="8" fill="#111c33" stroke="#334155"/><text x="451" y="217" font-size="12" font-weight="600" fill="#f1f5f9" text-anchor="middle">B-1 · Prov B</text>
+  <text x="58" y="262" font-size="11" fill="#64748b">Nội dung mở bằng animation grid-rows 0fr → 1fr (mượt, không đo chiều cao bằng JS)</text>
+  <text x="42" y="300" font-size="11" fill="#94a3b8">Trạng thái THU GỌN — vẫn thấy tóm tắt, không giấu hết:</text>
+  <rect x="42" y="310" width="524" height="40" rx="10" fill="#451a03" stroke="#263449"/>
+  <text x="56" y="335" font-size="12" font-weight="700" fill="#fcd34d">›  SINH VIDEO</text>
+  <rect x="330" y="320" width="80" height="20" rx="10" fill="#111c33"/><text x="370" y="334" font-size="10" font-weight="600" fill="#94a3b8" text-anchor="middle">2 leg</text>
+  <rect x="418" y="320" width="136" height="20" rx="10" fill="#2a1215"/><text x="486" y="334" font-size="10" font-weight="600" fill="#fca5a5" text-anchor="middle">❌ lỗi 4,5% — cao nhất</text>
+  <text x="42" y="380" font-size="11" fill="#94a3b8">Trong form khai báo leg — mục nâng cao thu gọn mặc định:</text>
+  <rect x="42" y="390" width="524" height="40" rx="10" fill="#111c33" stroke="#263449"/>
+  <text x="56" y="415" font-size="12" font-weight="600" fill="#f1f5f9">›  Khung giờ giá (nâng cao)</text>
+  <text x="552" y="415" font-size="11" fill="#64748b" text-anchor="end">2 khung giờ</text>
+  <rect x="42" y="438" width="524" height="40" rx="10" fill="#111c33" stroke="#263449"/>
+  <text x="56" y="463" font-size="12" font-weight="600" fill="#f1f5f9">›  Kịch bản xử lý lỗi chi tiết</text>
+  <text x="552" y="463" font-size="11" fill="#64748b" text-anchor="end">preset: Chuẩn</text>
+  <text x="42" y="508" font-size="11" fill="#64748b">Đầu mục là &lt;button&gt; có aria-expanded; bấm bằng bàn phím được (Enter/Space).</text>
+  <text x="42" y="528" font-size="11" fill="#64748b">Trạng thái thu/mở của từng dây được NHỚ lại cho lần mở sau.</text>
+  <text x="42" y="548" font-size="11" fill="#64748b">Nơi dùng: lane dây ở Studio · nhóm cảnh báo · hàng chi tiết trong Logs · mục nâng cao trong form.</text>
+  <text x="42" y="578" font-size="11" fill="#fca5a5">Cấm: thu gọn mà giấu mất lỗi — có lỗi thì badge lỗi phải hiện ngay cả khi thu gọn.</text>
+  <text x="42" y="606" font-size="11" fill="#64748b">Mặc định: dây có lỗi hoặc đang được sửa thì MỞ, dây ổn định ít dùng thì THU GỌN.</text>
+
+  <!-- LOADING -->
+  <rect x="608" y="76" width="568" height="560" rx="14" fill="#111c33" stroke="#263449"/>
+  <text x="626" y="104" font-size="13" font-weight="700" fill="#f1f5f9">L · Loading state — skeleton giữ đúng khung thật</text>
+  <text x="626" y="130" font-size="11" fill="#94a3b8">Skeleton của ô KPI (đúng kích thước ô thật 96px):</text>
+  <rect x="626" y="140" width="250" height="96" rx="14" fill="#111c33" stroke="#263449"/>
+  <rect x="642" y="156" width="90" height="11" rx="5" fill="#263449"/>
+  <rect x="642" y="176" width="130" height="24" rx="6" fill="#263449"/>
+  <rect x="642" y="210" width="170" height="10" rx="5" fill="#1e293b"/>
+  <rect x="892" y="140" width="266" height="96" rx="14" fill="#111c33" stroke="#263449"/>
+  <rect x="908" y="156" width="240" height="52" rx="6" fill="#1e293b"/>
+  <line x1="908" y1="222" x2="1148" y2="222" stroke="#263449"/>
+  <text x="908" y="230" font-size="9" fill="#64748b">skeleton biểu đồ: khối xám + trục</text>
+  <text x="626" y="262" font-size="11" fill="#94a3b8">Skeleton hàng bảng (3 hàng mẫu):</text>
+  <rect x="626" y="272" width="532" height="14" rx="7" fill="#263449"/>
+  <rect x="626" y="294" width="532" height="14" rx="7" fill="#1e293b"/>
+  <rect x="626" y="316" width="420" height="14" rx="7" fill="#263449"/>
+  <text x="626" y="352" font-size="11" fill="#94a3b8">Nút đang xử lý — spinner thay icon, chữ đổi, khóa nút, GIỮ NGUYÊN chiều rộng:</text>
+  <rect x="626" y="362" width="170" height="32" rx="8" fill="#3b82f6" opacity="0.75"/>
+  <circle cx="652" cy="378" r="7" fill="none" stroke="#111c33" stroke-width="2.5" stroke-dasharray="32 12"/>
+  <text x="668" y="383" font-size="13" font-weight="600" fill="#ffffff">Đang lưu…</text>
+  <rect x="808" y="362" width="170" height="32" rx="8" fill="#3b82f6" opacity="0.75"/>
+  <circle cx="834" cy="378" r="7" fill="none" stroke="#111c33" stroke-width="2.5" stroke-dasharray="32 12"/>
+  <text x="850" y="383" font-size="13" font-weight="600" fill="#ffffff">Đang mô phỏng…</text>
+  <text x="626" y="424" font-size="11" fill="#94a3b8">Thanh tiến trình mảnh 2px trên đỉnh trang khi commit / tải trang (không xác định %):</text>
+  <rect x="626" y="434" width="532" height="3" rx="1" fill="#263449"/>
+  <rect x="626" y="434" width="210" height="3" rx="1" fill="#3b82f6"/>
+  <text x="626" y="464" font-size="11" fill="#94a3b8">Mất kết nối trực tiếp — badge LIVE đổi trạng thái, dữ liệu cũ làm mờ kèm mốc giờ:</text>
+  <rect x="626" y="474" width="230" height="26" rx="13" fill="#2a1f08" stroke="#713f12"/>
+  <circle cx="642" cy="487" r="4" fill="#fcd34d"/>
+  <text x="654" y="491" font-size="11" font-weight="600" fill="#fcd34d">Đang kết nối lại… (lần 2)</text>
+  <rect x="868" y="474" width="180" height="26" rx="13" fill="#1e293b"/>
+  <text x="958" y="491" font-size="11" fill="#94a3b8" text-anchor="middle">dữ liệu lúc 15:02 · mờ 60%</text>
+  <text x="626" y="530" font-size="11" fill="#64748b">Hiệu ứng skeleton: nhấp nháy opacity 1.2s; reduced-motion thì đứng yên.</text>
+  <text x="626" y="550" font-size="11" fill="#64748b">Phân biệt rõ 3 trạng thái: ĐANG TẢI (skeleton) · RỖNG (mục G) · LỖI TẢI (khối lỗi + nút Thử lại).</text>
+  <text x="626" y="578" font-size="11" fill="#fca5a5">Cấm: spinner toàn màn hình che hết dữ liệu đã có — tải thêm thì chỉ vùng đang tải mới loading.</text>
+  <text x="626" y="606" font-size="11" fill="#64748b">Số liệu trực tiếp (RPM/TPM) khi mất số mới thì giữ số cũ + mốc giờ, không nhảy về 0.</text>
+</svg>

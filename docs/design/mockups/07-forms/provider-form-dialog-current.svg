@@ -1,0 +1,62 @@
+<!-- NH Router | Dialog Thêm / Sửa provider — có mô hình tính phí topup/subscription | status: current -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 984" style="width:100%;height:auto;display:block;border-radius:12px" font-family="Inter,system-ui,sans-serif">
+  <rect x="0" y="0" width="1200" height="984" rx="12" fill="#eef2f7"/>
+  <rect x="0" y="0" width="1200" height="984" rx="12" fill="#0f172a" opacity="0.45"/>
+  <rect x="320" y="30" width="560" height="924" rx="14" fill="#ffffff"/>
+  <text x="352" y="66" font-size="17" font-weight="700" fill="#0f172a">Thêm provider</text>
+  <text x="848" y="66" font-size="16" fill="#64748b" text-anchor="end">✕</text>
+  <line x1="352" y1="82" x2="848" y2="82" stroke="#f1f5f9"/>
+  <text x="352" y="112" font-size="12" font-weight="600" fill="#0f172a">Tên provider *</text>
+  <rect x="352" y="120" width="496" height="34" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="364" y="142" font-size="13" fill="#0f172a">Provider D</text>
+  <text x="352" y="182" font-size="12" font-weight="600" fill="#0f172a">Base URL *</text>
+  <rect x="352" y="190" width="496" height="34" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="364" y="212" font-size="13" fill="#0f172a">https://api.provider-d.com/v1</text>
+  <text x="352" y="252" font-size="12" font-weight="600" fill="#0f172a">Giao thức</text>
+  <rect x="352" y="260" width="496" height="34" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="364" y="282" font-size="13" fill="#0f172a">Tương thích OpenAI</text>
+  <text x="836" y="282" font-size="13" fill="#64748b" text-anchor="end">▾</text>
+
+  <text x="352" y="324" font-size="12" font-weight="600" fill="#0f172a">Cách đăng nhập (chọn được cả hai)</text><rect x="352" y="332" width="150" height="30" rx="8" fill="#eff6ff" stroke="#2563eb"/><text x="427" y="352" font-size="12" font-weight="600" fill="#1d4ed8" text-anchor="middle">☑ API key</text><rect x="514" y="332" width="230" height="30" rx="8" fill="#eff6ff" stroke="#2563eb"/><text x="629" y="352" font-size="12" font-weight="600" fill="#1d4ed8" text-anchor="middle">☑ OAuth — tài khoản</text><rect x="352" y="356" width="496" height="252" rx="10" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="368" y="382" font-size="12" font-weight="700" fill="#0f172a">⌄ Mô hình tính phí</text>
+  <rect x="368" y="392" width="464" height="30" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="486" y="412" font-size="12" fill="#64748b" text-anchor="middle">Ví topup · trả theo dùng</text>
+  <rect x="602" y="396" width="226" height="22" rx="6" fill="#2563eb"/><text x="715" y="411" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">Subscription · theo tháng</text>
+  <text x="368" y="448" font-size="12" fill="#334155">Tên gói</text>
+  <rect x="560" y="430" width="272" height="30" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="572" y="449" font-size="12" fill="#334155">Tháng Pro</text>
+  <text x="368" y="484" font-size="12" fill="#334155">Quota tính theo</text>
+  <rect x="560" y="466" width="130" height="30" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="572" y="485" font-size="12" fill="#334155">Request</text>
+  <text x="702" y="485" font-size="11" fill="#94a3b8">hoặc Token</text>
+  <text x="368" y="520" font-size="12" fill="#334155">Hạn mức (nếu biết)</text>
+  <rect x="560" y="502" width="130" height="30" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="572" y="521" font-size="12" fill="#334155">20.000</text>
+  <text x="702" y="521" font-size="11" fill="#94a3b8">req / tháng</text>
+  <text x="368" y="556" font-size="12" fill="#334155">Ngày reset quota</text>
+  <rect x="560" y="538" width="130" height="30" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="572" y="557" font-size="12" fill="#334155">Ngày 1</text>
+  <text x="702" y="557" font-size="11" fill="#94a3b8">hằng tháng</text>
+  <text x="368" y="592" font-size="12" fill="#334155">URL quản lý gói</text>
+  <rect x="560" y="574" width="272" height="30" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="572" y="593" font-size="12" fill="#334155">https://provider-d.com/plan</text>
+
+  <text x="352" y="636" font-size="11" fill="#94a3b8">Quota do server của provider TỰ TÍNH — số app hiển thị (nếu lấy được từ API) chỉ là tham khảo, không phải số chính thức.</text>
+  <text x="352" y="658" font-size="11" fill="#94a3b8">Chọn "Ví topup" thì khối này đổi thành: đường dẫn lấy số dư · chu kỳ tự lấy · URL trang nạp ví (bản form trước).</text>
+  <text x="352" y="688" font-size="12" font-weight="600" fill="#0f172a">Trạng thái</text>
+  <rect x="352" y="696" width="220" height="30" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+  <rect x="356" y="700" width="106" height="22" rx="6" fill="#059669"/><text x="409" y="715" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">Hoạt động</text>
+  <text x="519" y="715" font-size="12" fill="#64748b" text-anchor="middle">Tạm dừng</text>
+  <line x1="352" y1="744" x2="848" y2="744" stroke="#f1f5f9"/>
+  <rect x="352" y="760" width="180" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="442" y="781" font-size="13" font-weight="600" fill="#0f172a" text-anchor="middle">Kiểm tra kết nối</text>
+  <rect x="544" y="760" width="130" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="609" y="781" font-size="13" font-weight="600" fill="#0f172a" text-anchor="middle">Hủy bỏ</text>
+  <rect x="686" y="760" width="162" height="32" rx="8" fill="#2563eb"/>
+  <text x="767" y="781" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">Lưu provider</text>
+  <rect x="352" y="812" width="496" height="56" rx="10" fill="#eff6ff"/>
+  <text x="368" y="836" font-size="12" fill="#1e40af">Provider subscription KHÔNG có số dư ví và KHÔNG có nút Nạp ví — trên thẻ provider</text>
+  <text x="368" y="856" font-size="12" fill="#1e40af">hiện gói + trạng thái quota (do provider tự tính), và nút "Gói ↗" mở URL quản lý gói ở tab mới</text>
+  <text x="352" y="896" font-size="11" fill="#94a3b8">Hết quota = các leg của provider bị bỏ qua như bị cổng chặn (không tính lỗi), tới ngày reset tự hồi phục.</text>
+  <text x="352" y="920" font-size="11" fill="#94a3b8">Chỉ khi provider có API báo mức dùng mới có cảnh báo gần hết quota; thường app chỉ biết khi provider trả lỗi hết quota.</text>
+</svg>

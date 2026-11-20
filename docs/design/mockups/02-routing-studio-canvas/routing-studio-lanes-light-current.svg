@@ -1,0 +1,137 @@
+<!-- NH Router mockup | title: Routing Studio — mọi template một lane ngang, các lane xếp chồng (light) | status: current | keywords: routing studio, stacked lanes, collapsible -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" font-family="Inter, system-ui, sans-serif">
+<rect width="1440" height="900" fill="#eef2f7"/>
+<rect x="0" y="0" width="1440" height="52" fill="#ffffff"/>
+<circle cx="36" cy="26" r="9" fill="#2563eb"/><text x="52" y="31" font-size="15" font-weight="700" fill="#0f172a">NH Router</text>
+<text x="170" y="31" font-size="13" fill="#64748b">Dashboard</text>
+<text x="262" y="31" font-size="13" font-weight="600" fill="#2563eb">Routing Studio</text>
+<text x="386" y="31" font-size="13" fill="#64748b">Clients</text>
+<text x="448" y="31" font-size="13" fill="#64748b">Providers &amp; Keys</text>
+<text x="574" y="31" font-size="13" fill="#64748b">Logs</text>
+<text x="24" y="88" font-size="20" font-weight="700" fill="#0f172a">Routing Studio</text>
+<text x="1250" y="92" font-size="12" fill="#64748b">Phiên bản hiện tại: v43</text>
+<rect x="24" y="104" width="1392" height="46" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
+<text x="40" y="132" font-size="12" fill="#1e40af"><tspan font-weight="700">Bản nháp #12</tspan> · 3 thay đổi: thêm A-2 vào 'Tiết kiệm' · gán Cline·IMAGE → 'Vision mạnh' · cổng TEXT của A-2 → Block</text>
+<rect x="1050" y="112" width="86" height="30" rx="8" fill="#ffffff" stroke="#bfdbfe"/>
+<text x="1064" y="132" font-size="12" fill="#1e40af">Hủy nháp</text>
+<rect x="1144" y="112" width="86" height="30" rx="8" fill="#ffffff" stroke="#bfdbfe"/>
+<text x="1158" y="132" font-size="12" fill="#1e40af">Xem diff</text>
+<rect x="1238" y="112" width="86" height="30" rx="8" fill="#ffffff" stroke="#bfdbfe"/>
+<text x="1252" y="132" font-size="12" fill="#1e40af">Mô phỏng</text>
+<rect x="1332" y="112" width="84" height="30" rx="8" fill="#2563eb" stroke="#bfdbfe"/>
+<text x="1346" y="132" font-size="12" font-weight="600" fill="#ffffff">Commit</text>
+<rect x="24" y="160" width="300" height="36" rx="8" fill="#ffffff" stroke="#94a3b8"/>
+<text x="38" y="184" font-size="14" fill="#94a3b8">⌕</text>
+<text x="60" y="183" font-size="12" fill="#94a3b8">Tìm template, leg, provider…</text>
+<rect x="336" y="164" width="64" height="28" rx="14" fill="#2563eb"/><text x="350" y="182" font-size="11" font-weight="600" fill="#ffffff">Tất cả</text>
+<rect x="408" y="164" width="62" height="28" rx="14" fill="#ffffff" stroke="#e2e8f0"/><text x="422" y="182" font-size="11" fill="#64748b">Có lỗi</text>
+<rect x="478" y="164" width="84" height="28" rx="14" fill="#ffffff" stroke="#e2e8f0"/><text x="492" y="182" font-size="11" fill="#64748b">Chưa gán</text>
+<g transform="translate(0 48)">
+<rect x="24" y="162" width="1024" height="150" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+<text x="38" y="188" font-size="12" fill="#94a3b8">⋮⋮</text>
+<text x="60" y="188" font-size="13" fill="#64748b">▾</text>
+<text x="82" y="188" font-size="13" font-weight="700" fill="#0f172a">Chuẩn</text>
+<text x="138" y="188" font-size="11" fill="#64748b">4 leg</text>
+<rect x="330" y="172" width="67.2" height="20" rx="10" fill="#fef2f2"/><text x="338" y="186" font-size="10" font-weight="600" fill="#b91c1c">lỗi 2,1%</text>
+<rect x="405.2" y="172" width="73.6" height="20" rx="10" fill="#f0fdfa"/><text x="413.2" y="186" font-size="10" font-weight="600" fill="#115e59">cache 38%</text>
+<text x="560" y="188" font-size="11" fill="#94a3b8">Đang gán cho: Claude Code·VISION · Hermes·VISION · Cline·IMAGE</text>
+<text x="1016" y="189" font-size="15" font-weight="700" fill="#64748b">⋮</text>
+<rect x="24" y="202" width="1024" height="1" fill="#e2e8f0"/>
+<rect x="24" y="203" width="1024" height="109" rx="14" fill="#f8fafc"/>
+<rect x="48" y="226" width="104" height="64" rx="10" fill="#0f172a"/>
+<text x="62" y="254" font-size="11" font-weight="700" fill="#ffffff">REQUEST</text>
+<text x="62" y="270" font-size="11" font-weight="700" fill="#ffffff">VÀO</text>
+<rect x="62" y="276" width="62" height="16" rx="8" fill="#2e1065"/><text x="70" y="288" font-size="8" font-weight="600" fill="#c4b5fd">VISION</text>
+<text x="158" y="262" font-size="13" fill="#94a3b8">→</text>
+<rect x="176" y="226" width="158" height="64" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+<circle cx="190" cy="242" r="4" fill="#059669"/>
+<text x="200" y="246" font-size="12" font-weight="700" fill="#0f172a">A-1</text>
+<text x="234" y="246" font-size="9" fill="#64748b">Provider A · 3 keys</text>
+<rect x="186" y="254" width="38" height="16" rx="4" fill="#f1f5f9"/><text x="191" y="265" font-size="8" font-weight="600" fill="#64748b">TEXT</text>
+<rect x="228" y="254" width="46" height="16" rx="4" fill="#f1f5f9"/><text x="233" y="265" font-size="8" font-weight="600" fill="#64748b">VISION</text>
+<text x="186" y="284" font-size="9" fill="#64748b">4.812 · 8,2% · 44%</text>
+<text x="340" y="262" font-size="13" fill="#94a3b8">→</text>
+<rect x="358" y="226" width="158" height="64" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+<circle cx="372" cy="242" r="4" fill="#059669"/>
+<text x="382" y="246" font-size="12" font-weight="700" fill="#0f172a">A-2</text>
+<text x="416" y="246" font-size="9" fill="#64748b">Provider A · 2 keys</text>
+<rect x="368" y="254" width="38" height="16" rx="4" fill="#fee2e2"/><text x="373" y="265" font-size="8" font-weight="600" fill="#b91c1c">✕ TEXT</text>
+<rect x="410" y="254" width="46" height="16" rx="4" fill="#f1f5f9"/><text x="415" y="265" font-size="8" font-weight="600" fill="#64748b">VISION</text>
+<text x="368" y="284" font-size="9" fill="#64748b">1.204 · 1,1% · 38%</text>
+<text x="522" y="262" font-size="13" fill="#94a3b8">→</text>
+<rect x="540" y="226" width="158" height="64" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+<circle cx="554" cy="242" r="4" fill="#059669"/>
+<text x="564" y="246" font-size="12" font-weight="700" fill="#0f172a">B-1</text>
+<text x="598" y="246" font-size="9" fill="#64748b">Provider B · 4 keys</text>
+<rect x="550" y="254" width="38" height="16" rx="4" fill="#f1f5f9"/><text x="555" y="265" font-size="8" font-weight="600" fill="#64748b">TEXT</text>
+<rect x="592" y="254" width="38" height="16" rx="4" fill="#f1f5f9"/><text x="597" y="265" font-size="8" font-weight="600" fill="#64748b">TOOL</text>
+<rect x="634" y="254" width="46" height="16" rx="4" fill="#f1f5f9"/><text x="639" y="265" font-size="8" font-weight="600" fill="#64748b">VISION</text>
+<text x="550" y="284" font-size="9" fill="#64748b">3.930 · 0,8% · 41%</text>
+<text x="704" y="262" font-size="13" fill="#94a3b8">→</text>
+<rect x="722" y="226" width="158" height="64" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+<circle cx="736" cy="242" r="4" fill="#059669"/>
+<text x="746" y="246" font-size="12" font-weight="700" fill="#0f172a">C-1</text>
+<text x="780" y="246" font-size="9" fill="#64748b">Provider C · OAuth</text>
+<rect x="732" y="254" width="38" height="16" rx="4" fill="#f1f5f9"/><text x="737" y="265" font-size="8" font-weight="600" fill="#64748b">TEXT</text>
+<rect x="774" y="254" width="38" height="16" rx="4" fill="#f1f5f9"/><text x="779" y="265" font-size="8" font-weight="600" fill="#64748b">TOOL</text>
+<rect x="816" y="254" width="46" height="16" rx="4" fill="#f1f5f9"/><text x="821" y="265" font-size="8" font-weight="600" fill="#64748b">VISION</text>
+<text x="732" y="284" font-size="9" fill="#64748b">642 · 0,4% · 12%</text>
+<text x="886" y="262" font-size="13" fill="#94a3b8">→</text>
+<rect x="904" y="226" width="58" height="64" rx="10" fill="#f1f5f9" stroke="#e2e8f0"/>
+<text x="916" y="254" font-size="11" font-weight="700" fill="#0f172a">200</text>
+<text x="912" y="270" font-size="8" fill="#64748b">hết dây: 5xx</text>
+<rect x="24" y="324" width="1024" height="40" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+<text x="38" y="350" font-size="12" fill="#94a3b8">⋮⋮</text>
+<text x="60" y="350" font-size="13" fill="#64748b">▸</text>
+<text x="82" y="350" font-size="13" font-weight="700" fill="#0f172a">Tiết kiệm</text>
+<text x="170" y="350" font-size="11" fill="#64748b">2 leg</text>
+<rect x="330" y="334" width="67.2" height="20" rx="10" fill="#f0fdfa"/><text x="338" y="348" font-size="10" font-weight="600" fill="#115e59">lỗi 0,9%</text>
+<rect x="405.2" y="334" width="73.6" height="20" rx="10" fill="#f0fdfa"/><text x="413.2" y="348" font-size="10" font-weight="600" fill="#115e59">cache 45%</text>
+<text x="560" y="350" font-size="11" fill="#94a3b8">Đang gán cho: Cursor·TEXT_TOOL · Cursor·VISION</text>
+<text x="1016" y="351" font-size="15" font-weight="700" fill="#64748b">⋮</text>
+<rect x="24" y="376" width="1024" height="40" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+<text x="38" y="402" font-size="12" fill="#94a3b8">⋮⋮</text>
+<text x="60" y="402" font-size="13" fill="#64748b">▸</text>
+<text x="82" y="402" font-size="13" font-weight="700" fill="#0f172a">Vision mạnh</text>
+<text x="186" y="402" font-size="11" fill="#64748b">3 leg</text>
+<rect x="330" y="386" width="67.2" height="20" rx="10" fill="#fef2f2"/><text x="338" y="400" font-size="10" font-weight="600" fill="#b91c1c">lỗi 1,4%</text>
+<rect x="405.2" y="386" width="73.6" height="20" rx="10" fill="#f0fdfa"/><text x="413.2" y="400" font-size="10" font-weight="600" fill="#115e59">cache 33%</text>
+<text x="560" y="402" font-size="11" fill="#94a3b8">Đang gán cho: Claude Code·TEXT_TOOL · Cline·IMAGE</text>
+<text x="1016" y="403" font-size="15" font-weight="700" fill="#64748b">⋮</text>
+<rect x="24" y="428" width="1024" height="40" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+<text x="38" y="454" font-size="12" fill="#94a3b8">⋮⋮</text>
+<text x="60" y="454" font-size="13" fill="#64748b">▸</text>
+<text x="82" y="454" font-size="13" font-weight="700" fill="#0f172a">Thử nghiệm</text>
+<text x="178" y="454" font-size="11" fill="#64748b">1 leg</text>
+<rect x="330" y="438" width="67.2" height="20" rx="10" fill="#f1f5f9"/><text x="338" y="452" font-size="10" font-weight="600" fill="#64748b">chưa gán</text>
+<text x="560" y="454" font-size="11" fill="#94a3b8">Chưa gán cho ô nào</text>
+<text x="1016" y="455" font-size="15" font-weight="700" fill="#64748b">⋮</text>
+<rect x="24" y="484" width="1024" height="46" rx="10" fill="#f0fdfa" stroke="#99f6e4"/>
+<text x="40" y="513" font-size="12" fill="#115e59">Mô phỏng — template 'Chuẩn' (mẫu VISION): REQUEST VÀO → A-1 → A-2 → B-1 → 200 · 0 cảnh báo · Commit được phép</text>
+<text x="24" y="558" font-size="11" fill="#94a3b8">Lịch sử: v43 (agent, 14:02) — thêm A-2 vào 'Tiết kiệm' · Hoàn tác</text>
+</g>
+<rect x="1080" y="166" width="336" height="502" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+<text x="1096" y="194" font-size="14" font-weight="700" fill="#0f172a">Leg B-1</text>
+<text x="1096" y="212" font-size="11" fill="#64748b">Provider B · 4 keys · đang chọn trong dây 'Chuẩn'</text>
+<rect x="1096" y="224" width="96" height="26" rx="13" fill="#2563eb"/><text x="1112" y="242" font-size="11" font-weight="600" fill="#ffffff">Thuộc tính</text>
+<rect x="1200" y="224" width="96" height="26" rx="13" fill="#f1f5f9"/><text x="1214" y="242" font-size="11" fill="#64748b">Kịch bản lỗi</text>
+<rect x="1304" y="224" width="80" height="26" rx="13" fill="#f1f5f9"/><text x="1318" y="242" font-size="11" fill="#64748b">Thống kê</text>
+<text x="1096" y="282" font-size="12" fill="#0f172a">TEXT</text>
+<rect x="1312" y="265" width="88" height="24" rx="6" fill="#047857"/><text x="1326" y="281" font-size="11" font-weight="700" fill="#ffffff">✓ Allow</text>
+<text x="1096" y="318" font-size="12" fill="#0f172a">TOOL</text>
+<rect x="1312" y="301" width="88" height="24" rx="6" fill="#047857"/><text x="1326" y="317" font-size="11" font-weight="700" fill="#ffffff">✓ Allow</text>
+<text x="1096" y="354" font-size="12" fill="#0f172a">VISION</text>
+<rect x="1312" y="337" width="88" height="24" rx="6" fill="#047857"/><text x="1326" y="353" font-size="11" font-weight="700" fill="#ffffff">✓ Allow</text>
+<text x="1096" y="390" font-size="12" fill="#0f172a">IMAGE</text>
+<rect x="1312" y="373" width="88" height="24" rx="6" fill="#dc2626"/><text x="1326" y="389" font-size="11" font-weight="700" fill="#ffffff">✕ Block</text>
+<text x="1096" y="432" font-size="12" fill="#0f172a">Context cho phép tới</text><text x="1330" y="432" font-size="12" font-weight="600" fill="#0f172a">200k / 1M</text>
+<rect x="1096" y="442" width="304" height="8" rx="4" fill="#e2e8f0"/><rect x="1096" y="442" width="61" height="8" rx="4" fill="#2563eb"/>
+<text x="1096" y="474" font-size="12" fill="#0f172a">Khung giờ giá: Peak 18–22h</text><rect x="1312" y="457" width="88" height="24" rx="6" fill="#dc2626"/><text x="1326" y="473" font-size="11" font-weight="700" fill="#ffffff">✕ Block</text>
+<text x="1096" y="514" font-size="11" fill="#64748b">24h: 3.930 req · lỗi 0,8% · cache 41% · p95 1,8s</text>
+<rect x="1096" y="528" width="140" height="34" rx="8" fill="#2563eb"/><text x="1128" y="550" font-size="12" font-weight="600" fill="#ffffff">Sửa leg</text>
+<rect x="1248" y="528" width="152" height="34" rx="8" fill="#ffffff" stroke="#e2e8f0"/><text x="1284" y="550" font-size="12" fill="#0f172a">Tạm dừng</text>
+<ellipse cx="943" cy="822" rx="88" ry="8" fill="#0f172a" opacity="0.12"/>
+<rect x="858" y="776" width="170" height="44" rx="22" fill="#2563eb"/>
+<text x="880" y="804" font-size="13" font-weight="600" fill="#ffffff">+ Template mới</text>
+<text x="24" y="872" font-size="12" fill="#64748b">NH Router — Routing Studio: các lane xếp chồng + nút nổi sticky (2026-11-19)</text>
+</svg>

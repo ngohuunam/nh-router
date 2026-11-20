@@ -1,0 +1,70 @@
+<!-- NH Router | Logs — hiển thị hàng lỗi & gắn tag | status: current -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 960" style="width:100%;height:auto;display:block;border-radius:12px" font-family="Inter,system-ui,sans-serif">
+  <rect x="0" y="0" width="1200" height="960" rx="12" fill="#eef2f7"/>
+  <text x="24" y="40" font-size="20" font-weight="700" fill="#0f172a">Logs — hàng lỗi hiển thị thế nào &amp; gắn tag</text>
+  <text x="24" y="60" font-size="12" fill="#64748b">Nguyên tắc: chỉ request THẤT BẠI CUỐI CÙNG mới nhuộm đỏ · lỗi đã failover cứu được thì không · 4xx do client thì trung tính</text>
+
+  <!-- SECTION 1: ROWS -->
+  <rect x="24" y="76" width="1152" height="252" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="42" y="104" font-size="13" font-weight="700" fill="#0f172a">Ba loại hàng trong bảng</text>
+  <text x="42" y="130" font-size="11" fill="#94a3b8">THỜI GIAN / ĐƯỜNG ĐI</text><text x="760" y="130" font-size="11" fill="#94a3b8">KẾT QUẢ</text><text x="880" y="130" font-size="11" fill="#94a3b8">TAG</text>
+  <line x1="42" y1="140" x2="1158" y2="140" stroke="#f1f5f9"/>
+  <text x="42" y="166" font-size="12" fill="#334155">16:02:37 · A-1 <tspan fill="#b91c1c">✕ 5xx</tspan> → B-1</text>
+  <rect x="760" y="152" width="52" height="20" rx="10" fill="#ecfdf5"/><text x="786" y="166" font-size="11" font-weight="600" fill="#059669" text-anchor="middle">200</text>
+  <rect x="880" y="152" width="86" height="20" rx="10" fill="#f1f5f9"/><circle cx="892" cy="162" r="3" fill="#2563eb"/><text x="902" y="166" font-size="10" fill="#334155">điều tra</text>
+  <text x="976" y="166" font-size="11" fill="#94a3b8">+ tag</text>
+  <text x="42" y="188" font-size="11" fill="#64748b">Đã hồi phục nhờ failover — hàng trắng bình thường, dấu ✕ ở đường đi là đủ, KHÔNG nhuộm đỏ</text>
+  <rect x="24" y="200" width="1152" height="56" fill="#fef2f2"/>
+  <text x="42" y="224" font-size="12" fill="#7f1d1d">16:02:19 · A-1 ✕ 5xx → B-1 ✕ 5xx → C-1 ✕ 5xx · hết dây</text>
+  <rect x="760" y="210" width="52" height="20" rx="10" fill="#dc2626"/><text x="786" y="224" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">5xx</text>
+  <rect x="880" y="210" width="86" height="20" rx="10" fill="#ffffff"/><circle cx="892" cy="220" r="3" fill="#dc2626"/><text x="902" y="224" font-size="10" fill="#334155">lỗi lạ</text>
+  <rect x="976" y="210" width="86" height="20" rx="10" fill="#f1f5f9"/><circle cx="988" cy="220" r="3" fill="#2563eb"/><text x="998" y="224" font-size="10" fill="#334155">điều tra</text>
+  <text x="1072" y="224" font-size="11" fill="#94a3b8">+ tag</text>
+  <text x="42" y="246" font-size="11" fill="#b91c1c">Lỗi cuối: Provider C trả 503 "model overloaded" · đã thử 3 leg trong 7,4s · trả 5xx về client</text>
+  <text x="42" y="282" font-size="12" fill="#334155">16:02:12 · A-1 <tspan fill="#64748b">✕ 4xx — dừng ngay theo kịch bản</tspan></text>
+  <rect x="760" y="268" width="52" height="20" rx="10" fill="#f1f5f9"/><text x="786" y="282" font-size="11" font-weight="600" fill="#334155" text-anchor="middle">4xx</text>
+  <text x="880" y="282" font-size="11" fill="#94a3b8">+ tag</text>
+  <text x="42" y="304" font-size="11" fill="#64748b">4xx là lỗi do request của client — badge xám trung tính, không nhuộm, không tính vào tỉ lệ lỗi của router</text>
+
+  <!-- SECTION 2: ERROR DETAIL + TAG POPOVER -->
+  <rect x="24" y="344" width="1152" height="330" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="42" y="372" font-size="13" font-weight="700" fill="#0f172a">Mở hàng lỗi ra — chi tiết &amp; gắn tag</text>
+  <rect x="42" y="386" width="700" height="180" rx="10" fill="#fff7f7" stroke="#fecaca"/>
+  <text x="58" y="412" font-size="11" font-weight="700" fill="#b91c1c">REQUEST req_8f31aa · THẤT BẠI SAU 3 LẦN THỬ · TỔNG 7,4s</text>
+  <text x="58" y="438" font-size="12" fill="#334155">① A-1 · key A1-1 · ✕ 503 — "upstream unavailable" → kịch bản: Key kế</text>
+  <text x="58" y="464" font-size="12" fill="#334155">② A-1 · key A1-2 · ✕ 503 — "upstream unavailable" → kịch bản: Leg kế</text>
+  <text x="58" y="490" font-size="12" fill="#334155">③ B-1 · key B1-1 · ✕ timeout 5,0s → kịch bản: Leg kế</text>
+  <text x="58" y="516" font-size="12" fill="#334155">④ C-1 · OAuth · ✕ 503 — "model overloaded" → hết dây: trả 5xx về client</text>
+  <text x="58" y="546" font-size="12" fill="#2563eb">Sao chép lỗi đầy đủ</text>
+  <text x="230" y="546" font-size="12" fill="#2563eb">Lọc các request lỗi giống vậy</text>
+  <text x="480" y="546" font-size="12" fill="#2563eb">Mở C-1 trong Studio →</text>
+  <text x="42" y="596" font-size="12" fill="#334155">Tag của request này:</text>
+  <rect x="190" y="582" width="86" height="22" rx="11" fill="#fef2f2" stroke="#fecaca"/><circle cx="202" cy="593" r="3" fill="#dc2626"/><text x="212" y="597" font-size="11" fill="#334155">lỗi lạ ✕</text>
+  <rect x="286" y="582" width="86" height="22" rx="11" fill="#eff6ff" stroke="#bfdbfe"/><circle cx="298" cy="593" r="3" fill="#2563eb"/><text x="308" y="597" font-size="11" fill="#334155">điều tra ✕</text>
+  <rect x="382" y="582" width="70" height="22" rx="11" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="4 3"/><text x="417" y="597" font-size="11" fill="#64748b" text-anchor="middle">+ Tag</text>
+  <!-- TAG POPOVER -->
+  <rect x="382" y="612" width="250" height="150" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+  <rect x="392" y="622" width="230" height="28" rx="6" fill="#f8fafc" stroke="#e2e8f0"/><text x="402" y="640" font-size="12" fill="#94a3b8">Tìm hoặc tạo tag…</text>
+  <text x="402" y="668" font-size="12" fill="#334155">☑ <tspan fill="#dc2626">●</tspan> lỗi lạ</text>
+  <text x="402" y="692" font-size="12" fill="#334155">☑ <tspan fill="#2563eb">●</tspan> điều tra</text>
+  <text x="402" y="716" font-size="12" fill="#334155">☐ <tspan fill="#d97706">●</tspan> chờ provider</text>
+  <text x="402" y="740" font-size="12" fill="#2563eb">+ Tạo tag "…" mới</text>
+  <text x="700" y="412" font-size="12" fill="#334155">Popover gắn tag (mục J): tick/bỏ tick là gắn/gỡ ngay,</text>
+  <text x="700" y="436" font-size="12" fill="#334155">tạo tag mới ngay trong ô tìm — tag có chấm màu từ bảng 8 màu cố định</text>
+  <text x="700" y="472" font-size="12" fill="#334155">Tag gắn được ở cả 2 chế độ: request lẻ, hoặc cả lượt</text>
+  <text x="700" y="496" font-size="12" fill="#334155">(gắn cho lượt = gắn vào khóa lượt, lọc ra cả lượt đó)</text>
+  <text x="700" y="532" font-size="12" fill="#334155">Bộ lọc của Logs có thêm ô <tspan font-weight="700">Tag</tspan> — chọn 1+ tag để lọc</text>
+  <text x="700" y="558" font-size="12" fill="#334155">Agent cũng đọc/gắn tag qua cùng bề mặt dữ liệu</text>
+  <text x="42" y="650" font-size="11" fill="#b45309">⚠ Tag cần backend lưu riêng (bảng tag theo request/lượt) — repo cũ chưa có tag cho log (chỉ client mới có tag)</text>
+
+  <!-- SECTION 3: TURN-LEVEL -->
+  <rect x="24" y="690" width="1152" height="120" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="42" y="718" font-size="13" font-weight="700" fill="#0f172a">Ở chế độ lượt prompt</text>
+  <text x="42" y="746" font-size="12" fill="#7f1d1d">Lượt THẤT BẠI (mọi request đều lỗi) → nhuộm đỏ như hàng request lỗi · tag gắn ở cấp lượt</text>
+  <text x="42" y="772" font-size="12" fill="#92400e">Lượt XONG nhưng có request lỗi bên trong → hàng trắng + ghi chú vàng "2/9 request lỗi, đã failover cứu"</text>
+  <text x="42" y="798" font-size="12" fill="#334155">Lượt sạch → bình thường. Tag của lượt và tag của từng request con là hai lớp riêng, lọc được cả hai.</text>
+  <rect x="24" y="826" width="1152" height="110" rx="14" fill="#eff6ff"/>
+  <text x="42" y="854" font-size="12" fill="#1e40af">Mục đích của tag: đánh dấu các ca đáng nhớ (lỗi lạ, ca đắt bất thường, ca để đối chiếu với provider…) rồi lọc lại sau — phục vụ đúng việc đánh giá hiệu quả trong 60 ngày lưu log.</text>
+  <text x="42" y="880" font-size="12" fill="#1e40af">Thông báo lỗi của upstream chỉ hiện dạng trích ngắn ở hàng; bản đầy đủ nằm trong chi tiết và nút "Sao chép lỗi đầy đủ".</text>
+  <text x="42" y="906" font-size="12" fill="#1e40af">Màu tag chỉ là chấm phân loại — nghĩa của tag nằm ở chữ, không ai phải học thuộc bảng màu.</text>
+</svg>

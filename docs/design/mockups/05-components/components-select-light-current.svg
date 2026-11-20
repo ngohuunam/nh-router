@@ -1,0 +1,38 @@
+<!-- NH Router mockup | title: Component AC — Dropdown chọn (select) đóng/mở (light) | status: current | keywords: components, select, dropdown, picker -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="430" viewBox="0 0 1240 430" font-family="Inter, system-ui, sans-serif">
+<rect width="1240" height="430" fill="#ffffff"/>
+<text x="32" y="44" font-size="18" font-weight="700" fill="#0f172a">Component AC — Dropdown chọn (Select)</text>
+<text x="32" y="66" font-size="12" fill="#64748b">&lt;select&gt; gốc · ô đóng style theo token · danh sách mở hiện để native (base-select đã thử ở demo, chưa ổn định nên gỡ) · 2026-11-19</text>
+<!-- closed -->
+<text x="32" y="106" font-size="13" font-weight="700" fill="#0f172a">Trạng thái đóng</text>
+<rect x="32" y="120" width="300" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="46" y="143" font-size="13" fill="#0f172a">Chuẩn</text>
+<text x="306" y="143" font-size="12" fill="#64748b">▾</text>
+<rect x="32" y="168" width="300" height="30" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+<text x="46" y="188" font-size="12" fill="#94a3b8">— chưa nối</text>
+<text x="306" y="188" font-size="11" fill="#94a3b8">▾</text>
+<text x="32" y="222" font-size="11" fill="#64748b">36px trong form (mục C) · 30px trong ô bảng (mục Z) · giá trị rỗng chữ faint.</text>
+<!-- open -->
+<text x="420" y="106" font-size="13" font-weight="700" fill="#0f172a">Danh sách mở — thiết kế đích khi base-select ổn định</text>
+<rect x="420" y="120" width="300" height="36" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+<text x="434" y="143" font-size="13" fill="#0f172a">Chuẩn</text>
+<text x="694" y="143" font-size="12" fill="#64748b">▴</text>
+<rect x="420" y="164" width="300" height="196" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+<rect x="426" y="170" width="288" height="32" rx="6" fill="#eff6ff"/>
+<text x="438" y="191" font-size="13" font-weight="600" fill="#1d4ed8">✓ Chuẩn</text>
+<rect x="426" y="204" width="288" height="32" rx="6" fill="#f8fafc"/>
+<text x="456" y="225" font-size="13" fill="#0f172a">Tiết kiệm</text>
+<text x="456" y="259" font-size="13" fill="#0f172a">Vision mạnh</text>
+<text x="456" y="293" font-size="13" fill="#0f172a">Thử nghiệm</text>
+<rect x="426" y="302" width="288" height="1" fill="#e2e8f0"/>
+<text x="456" y="327" font-size="13" fill="#94a3b8">— chưa nối</text>
+<text x="420" y="384" font-size="11" fill="#64748b">Option 32px bo 6 · đang chọn: nền accent tint + ✓ + chữ 600 · hover: nền muted.</text>
+<!-- notes -->
+<text x="800" y="106" font-size="13" font-weight="700" fill="#0f172a">Quy tắc</text>
+<text x="800" y="134" font-size="12" fill="#334155">• Bàn phím giữ nguyên của select gốc:</text>
+<text x="800" y="154" font-size="12" fill="#334155">mũi tên, gõ tìm, Esc — không tự chế listbox.</text>
+<text x="800" y="182" font-size="12" fill="#334155">• Hơn ~8 mục hoặc cần tìm: dùng dropdown</text>
+<text x="800" y="202" font-size="12" fill="#334155">chọn nhanh có ô tìm (mục J).</text>
+<text x="800" y="230" font-size="12" fill="#334155">• Picker cao tối đa ~280px, cuộn mảnh (mục M).</text>
+<text x="800" y="258" font-size="12" fill="#334155">• Mobile: giữ picker native của hệ điều hành.</text>
+</svg>

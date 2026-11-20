@@ -1,0 +1,119 @@
+/* NH Router — design tokens (bản chuẩn theo UI-SPEC.md). color-scheme + data-theme ghi đè. */
+:root {
+  color-scheme: light;
+  --bg: #eef2f7;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+  --border: #e2e8f0;
+  --text: #0f172a;
+  --muted: #64748b;
+  --faint: #94a3b8;
+  --accent: #2563eb;
+  --accent-strong: #1d4ed8;
+  --accent-soft: #eff6ff;
+  --success: #059669;
+  --error: #dc2626;
+  --error-strong: #b91c1c;
+  --error-bg: #fef2f2;
+  --error-border: #fecaca;
+  --warning: #b45309;
+  --warning-strong: #92400e;
+  --warning-bg: #fffbeb;
+  --warning-border: #fde68a;
+  --cache: #0f766e;
+  --cache-line: #0d9488;
+  --cache-bg: #f0fdfa;
+  --cache-border: #99f6e4;
+  --info-bg: #eff6ff;
+  --info-border: #bfdbfe;
+  --info-text: #1e40af;
+  --chain-text-bg: #dbeafe;   --chain-text-fg: #1d4ed8;
+  --chain-vision-bg: #ede9fe; --chain-vision-fg: #6d28d9;
+  --chain-image-bg: #fce7f3;  --chain-image-fg: #be185d;
+  --chain-video-bg: #fef3c7;  --chain-video-fg: #b45309;
+  --font: "Inter", system-ui, sans-serif;
+  --radius-card: 14px;
+  --radius-inner: 10px;
+  --radius-control: 8px;
+  --topbar-h: 52px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0b1120;
+    --surface: #111c33;
+    --surface-muted: #1e293b;
+    --border: #1e293b;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --faint: #64748b;
+    --accent: #3b82f6;
+    --accent-strong: #93c5fd;
+    --accent-soft: #172554;
+    --success: #34d399;
+    --error: #f87171;
+    --error-strong: #fca5a5;
+    --error-bg: #2a1215;
+    --error-border: #7f1d1d;
+    --warning: #fcd34d;
+    --warning-strong: #fcd34d;
+    --warning-bg: #2a1f08;
+    --warning-border: #713f12;
+    --cache: #2dd4bf;
+    --cache-line: #2dd4bf;
+    --cache-bg: #0b2422;
+    --cache-border: #134e4a;
+    --info-bg: #0b1e3a;
+    --info-border: #1e3a8a;
+    --info-text: #93c5fd;
+    --chain-text-bg: #172554;   --chain-text-fg: #93c5fd;
+    --chain-vision-bg: #2e1065; --chain-vision-fg: #c4b5fd;
+    --chain-image-bg: #500724;  --chain-image-fg: #f9a8d4;
+    --chain-video-bg: #451a03;  --chain-video-fg: #fcd34d;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b1120;
+  --surface: #111c33;
+  --surface-muted: #1e293b;
+  --border: #1e293b;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --faint: #64748b;
+  --accent: #3b82f6;
+  --accent-strong: #93c5fd;
+  --accent-soft: #172554;
+  --success: #34d399;
+  --error: #f87171;
+  --error-strong: #fca5a5;
+  --error-bg: #2a1215;
+  --error-border: #7f1d1d;
+  --warning: #fcd34d;
+  --warning-strong: #fcd34d;
+  --warning-bg: #2a1f08;
+  --warning-border: #713f12;
+  --cache: #2dd4bf;
+  --cache-line: #2dd4bf;
+  --cache-bg: #0b2422;
+  --cache-border: #134e4a;
+  --info-bg: #0b1e3a;
+  --info-border: #1e3a8a;
+  --info-text: #93c5fd;
+  --chain-text-bg: #172554;   --chain-text-fg: #93c5fd;
+  --chain-vision-bg: #2e1065; --chain-vision-fg: #c4b5fd;
+  --chain-image-bg: #500724;  --chain-image-fg: #f9a8d4;
+  --chain-video-bg: #451a03;  --chain-video-fg: #fcd34d;
+}
+
+/* Scrollbar — COMPONENTS.md §M */
+:root { --scrollbar-thumb: #cbd5e1; --scrollbar-thumb-hover: #94a3b8; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --scrollbar-thumb: #334155; --scrollbar-thumb-hover: #475569; }
+}
+:root[data-theme="dark"] { --scrollbar-thumb: #334155; --scrollbar-thumb-hover: #475569; }
+* { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 5px; }
+::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
