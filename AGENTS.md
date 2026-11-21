@@ -16,7 +16,7 @@
 | Skill thao tác Routing Studio | Quy trình 9 bước + 18+ atomic tools cho agent | `d:\Code\nh-router\skills\routing-studio-agent\SKILL.md` |
 | Đặc tả UI & Components | Thông số 5 màn hình, hộp lệnh ⌘K, 31 components (`A`–`AE`) | `d:\Code\nh-router\docs\design\UI-SPEC.md` |
 | Guide phát triển component UI | Quy trình folder-mỗi-component (Lit + Vite), light DOM bắt buộc, pipeline nghiệm thu `DESIGNED→APPROVED`, ánh xạ `A`–`AE` → folder | `d:\Code\nh-router\docs\design\COMPONENT-DEV-GUIDE.md` |
-| **Bắt đầu phiên UI** | Điểm vào bắt buộc khi làm việc trong `ui/`: **quy tắc cứng từng atom** (`Document atom` → `Test đỏ` → `Code` → `Test xanh` → `Document atom` → `Document toàn dự án`), thứ tự đọc tài liệu, lệnh verify | `d:\Code\nh-router\ui\AGENTS.md` |
+| **Bắt đầu phiên UI** | Điểm vào bắt buộc khi làm việc trong `ui/` (và khi user gõ **`"dev ui tiếp"`**): tự tìm atom tiếp theo (`§A→§AE`), **quy tắc cứng từng atom** (`Document atom (MWG)` → `Test đỏ` → `Code` → `Test xanh + Browser QA (MWG)` → `Document atom (tự APPROVED)` → `Document toàn dự án`), lệnh verify | `d:\Code\nh-router\ui\AGENTS.md` |
 
 ---
 
@@ -57,9 +57,31 @@ Get-ChildItem app -Recurse -Filter *.py | Select-String -Pattern '^"""\[ATOM\]|C
 
 ---
 
-## 4. Kiểm thử dự án
+## 4. Kiểm thử dự án & Quy tắc viết test tối ưu
+
+### Chiến thuật chạy Full Test Suite chia giai đoạn (Fail-fast, mỗi giai đoạn `< 20s`)
+Khi kiểm thử toàn bộ dự án (trước khi báo xong tác vụ lớn hoặc trước lúc `git commit`), **chạy tuần tự 4 giai đoạn dưới đây** (dừng ngay ở giai đoạn fail để sửa, không chờ chạy dồn một cục; tổng 4 giai đoạn phủ **100% full test**):
+
 ```powershell
-python -m pytest -v
-cd d:\Code\nh-router\ui; npx vitest run; npm run build
+# Giai đoạn 1 (< 3s): Đặc tả, Architecture Guard A1–A8, DB/Security & Routing Engine
+python -m pytest -q tests/test_design_spec.py tests/test_atomic_architecture.py tests/test_backend_db_and_security.py tests/test_backend_routing_engine.py
+
+# Giai đoạn 2 (< 5s): Control Plane, Proxy/Streaming, API/SSE & CLI nhctl
+python -m pytest -q tests/test_backend_control_plane.py tests/test_backend_proxy_and_streaming.py tests/test_backend_api_and_logs.py tests/test_backend_cli_nhctl.py
+
+# Giai đoạn 3 (< 8s): Frontend Vitest & Type-check/Build
+cd d:\Code\nh-router\ui; npx vitest run; npm run build; cd d:\Code\nh-router
+
+# Giai đoạn 4 (< 12s): Benchmark 300.000 dòng (chỉ chạy khi Giai đoạn 1–3 đã xanh 100%)
+python -m pytest -q tests/test_backend_benchmark_300k.py
 ```
-*(Trạng thái `2026-11-21`: backend `app/` đã hoàn chỉnh; `ui/` đang phát triển từng atom (`common/button/` `APPROVED`, `ui/showcase.html` sẵn sàng), phần screens còn lại là scaffolding tạm; `pytest` **28/28 PASS**, `vitest` **12/12 PASS**.)*
+*(Trạng thái `2026-11-21`: backend `app/` đã hoàn chỉnh; `ui/` đang phát triển từng atom (`common/button/` `APPROVED`, `ui/showcase.html` sẵn sàng), phần screens còn lại là scaffolding tạm; tổng `pytest` **28/28 PASS** (~17.3s), `vitest` **12/12 PASS** (~4.8s).)*
+
+### Quy tắc bắt buộc khi viết test (Tối ưu thời gian — Cấm test lan man)
+1. **Đúng trọng tâm, không lặp thừa:** Chỉ viết test phủ đúng hợp đồng, bất biến và edge-case cốt lõi của atom đang làm; cấm nhân bản nhiều test cùng kiểm tra 1 nhánh logic.
+2. **Tránh chi phí khởi tạo nặng lặp lại:**
+   - **CLI:** Giữ tối đa **1 smoke test subprocess** cho entrypoint; các case còn lại gọi in-process (`run_cli(...)`).
+   - **DB / Seed lớn:** Dùng tập dữ liệu nhỏ nhất đủ chứng minh đúng logic; nếu bắt buộc benchmark số lượng lớn, tạo dữ liệu trực tiếp trong SQLite (`WITH RECURSIVE`) thay vì vòng lặp Python.
+   - **UI:** Dùng chung môi trường `jsdom` (`singleThread` + `isolate: false`), dọn DOM bằng `afterEach`, dùng `vi.useFakeTimers()` thay cho `setTimeout` chờ thật.
+3. **Chạy test theo phạm vi (Targeted Testing):** Khi đang dev từng atom, chỉ chạy file test của đúng atom đó (`npx vitest run src/__tests__/nh-<tên>.test.ts` hoặc `pytest tests/test_<tên>.py`); chỉ chạy đủ 4 giai đoạn ở bước verify cuối hoặc trước khi commit.
+4. **Ngân sách thời gian mỗi giai đoạn `< 20s`:** Mỗi nhóm test trong 4 giai đoạn (và toàn bộ `vitest` `< 10s`) phải giữ ngưỡng **< 20s/giai đoạn**; nếu thêm test mới làm nhóm vượt quá 20s phải tách nhóm hoặc tối ưu lại ngay.

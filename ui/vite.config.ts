@@ -18,5 +18,12 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    isolate: false,
+    pool: "threads",
+    poolOptions: {
+      threads: {
+        singleThread: true,
+      },
+    },
   },
 });

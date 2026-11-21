@@ -30,20 +30,20 @@
 
 Mâu thuẫn giữa SVG/mockup và spec → **dừng phần bị ảnh hưởng, hỏi lại** — không tự chọn một nguồn.
 
-## 2. Lệnh copy-paste (đo thật 2026-11-21)
+## 2. Lệnh copy-paste & Tối ưu thời gian test (đo thật 2026-11-21)
 
 ```powershell
 cd d:\Code\nh-router\ui
 npm install                # chỉ lần đầu / khi đổi package.json
 npm run dev                # dev server http://localhost:5173 (showcase tại /showcase.html; proxy /api, /health -> 127.0.0.1:8000)
-npx vitest run             # đo 2026-11-21: 12/12 PASS, ~17.5s
-npm run build              # đo 2026-11-21: PASS ~1.1s -> ui/dist/ (tsc + vite)
-python -m pytest -v        # CHẠY TỪ GỐC REPO d:\Code\nh-router — 28/28 PASS, ~36s
+npx vitest run src/__tests__/nh-<tên>.test.ts  # chạy nhanh 1 atom lúc dev (B2/B4)
+npx vitest run             # đo 2026-11-21 (singleThread jsdom): 12/12 PASS, ~4.9s
+npm run build              # đo 2026-11-21: PASS ~1.2s -> ui/dist/ (tsc + vite)
+python -m pytest tests/test_design_spec.py     # CHẠY TỪ GỐC REPO — quét docs/tokens: 13/13 PASS, ~1.5s
+python -m pytest -v        # Toàn bộ backend + benchmark 300k (~17.3s) — chỉ chạy khi sửa app/ hoặc lúc commit
 ```
 
-- **Cụm verify bắt buộc trước khi báo xong mọi thay đổi UI:** `npx vitest run` + `npm run build`
-  + `python -m pytest -v` (pytest gồm `tests/test_design_spec.py` quét **docs và tokens.css** —
-  sửa tài liệu/tokens cũng có thể làm pytest fail, đừng nghĩ nó chỉ test Python).
+- **Cụm verify nhanh bắt buộc trước khi báo xong mọi thay đổi UI (~7.5s):** `npx vitest run` + `npm run build` + `python -m pytest tests/test_design_spec.py` (không chạy thừa `test_backend_benchmark_300k.py` và CLI subprocess khi chỉ sửa UI).
 - Sau build, UI mới nằm ở `ui/dist/` — FastAPI (`nhctl serve`) phục vụ thư mục này; đổi source không
   tự hiện lên server backend chạy sẵn cho tới khi build lại.
 
@@ -69,6 +69,7 @@ python -m pytest -v        # CHẠY TỪ GỐC REPO d:\Code\nh-router — 28/28 
 4. **Mọi màu/size qua token `tokens.css`** — cấm hardcode (component hiện tại còn vi phạm — xem §4).
 5. **Screens chỉ là orchestrator** — UI có đặc tả phải qua component; chỉ component `APPROVED` mới lắp vào screen chính.
 6. **CẤM tự ý thêm polyfill/dependency**; CẤM tự ý đưa Shadow DOM vào — thấy cần thì dừng, hỏi.
+7. **Viết test gọn, nhanh (< 10s toàn suite):** Chỉ assert đúng hợp đồng `spec.md` & `modern-web-guidance` (không test lan man/lặp thừa), dọn DOM ở `afterEach`, dùng fake timers thay `setTimeout` chờ thật, và chỉ chạy file test của atom đang làm ở Bước 2 & 4.
 
 ## 4. Cái SAI / bẫy đã biết trong code hiện tại (đừng lặp lại, đừng "sửa hộ" khi chưa được giao)
 
@@ -90,11 +91,22 @@ python -m pytest -v        # CHẠY TỪ GỐC REPO d:\Code\nh-router — 28/28 
   (các mốc như "chốt 2026-11-19") — đó là quyết định người dùng, không phải của agent.
 - Backend thiếu dữ liệu/endpoint mà UI cần (ví dụ attempt-level log cho mục X) — không tự bịa API.
 
-## 6. Chưa làm / chưa verify (ngày 2026-11-21)
+## 6. Tiến độ UI & Tự động tìm việc khi nhận lệnh `"dev ui tiếp"` (cập nhật 2026-11-21)
 
-- **26/29 folder component chưa khởi tạo** — chỉ tồn tại trên giấy (guide §2.3); hiện có:
-  `common/button/` (`APPROVED`, §A), `app/command-palette/` (`IMPLEMENTED` tạm), `studio/error-script-dialog/` (`IMPLEMENTED` tạm).
-- **Trang showcase** (`ui/showcase.html` + `ui/src/showcase/`) đã dựng xong và nghiệm thu trực quan `nh-button` lên `APPROVED` (Light/Dark + Desktop/Mobile 390px).
+> **Quy tắc tự động tiếp nối:** Khi người dùng nhắn `"dev ui tiếp"` (không chỉ định tên component), Agent **KHÔNG được hỏi lại** mà phải tự xác định atom tiếp theo bằng lệnh 1-hop:
+> ```powershell
+> Get-ChildItem ui\src\components -Recurse -Filter spec.md | Select-String -Pattern '\*\*Trạng thái:\*\*'
+> ```
+> - **Thứ tự ưu tiên triển khai (`§A → §AE` theo `COMPONENT-DEV-GUIDE.md` §2.3):**
+>   `button` (A) → `badge` (B) → `form-field` (C) → `segmented` (D) → `table` (E) → `toast` (F) → `empty-state` (G) → `dialog` (H) → `popover` (J) → `collapsible` (K) → `loading` (L) → `process-bar` (N) → `note-box` (AA) → `select` (AC) → `quick-filter` (AE) → `leg-card` (O) → `error-script-dialog` (P) → `external-link` (Q) → `masked-secret` (R) → `danger-zone` (S) → `quota-bar` (T) → `oauth-row` (U) → `path-cell` (V) → `turn-row` (W) → `attempt-list` (X) → `tag-chip` (Y) → `pagination` (AD) → `assign-cell` (Z) → `command-palette` (AB).
+> - **Logic chọn atom:**
+>   1. Nếu có atom chính thức đang dở dang (`SPECIFIED` / `IMPLEMENTED` / `TESTED`, không tính 2 file tạm cũ `app/command-palette/` và `studio/error-script-dialog/` khi chưa tới lượt §P/§AB) → **làm tiếp atom đó lên `APPROVED`**.
+>   2. Ngược lại → lấy **atom đầu tiên trong danh sách trên chưa `APPROVED`** và chạy ngay chu trình 6 bước (§3).
+
+- **Đã xong (`APPROVED`):** `common/button/` (§A).
+- **Kế tiếp mặc định:** `common/badge/` (§B).
+- **Tạm thời có sẵn (chỉ thay khi tới lượt §P / §AB):** `studio/error-script-dialog/` (`IMPLEMENTED` tạm), `app/command-palette/` (`IMPLEMENTED` tạm).
+- **Trang showcase** (`ui/showcase.html` + `ui/src/showcase/`) đã sẵn sàng; mỗi atom mới phải thêm tab/section preview vào `ui/src/showcase/main.ts`.
 - Chưa tách `*.styles.ts` cho 2 component có sẵn; `app.css` vẫn giữ styles của chúng.
 - Cả 2 component ở trạng thái `IMPLEMENTED` bản tối giản, **sai lệch đặc tả chưa xử lý** —
   danh sách đầy đủ trong `spec.md` của từng folder.

@@ -1,24 +1,36 @@
 """Kiểm thử Wave 2: CLI Agent-First `nhctl` (--json, Semantic Exit Codes, batch apply, map, schema)."""
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import subprocess
 import sys
 from pathlib import Path
 
+from app.cli.main import run_cli
 
-def _run_nhctl(db_path: Path, *args: str) -> tuple[int, dict]:
+
+def _run_nhctl_subprocess(db_path: Path, *args: str) -> tuple[int, dict]:
     cmd = [sys.executable, "-m", "app.cli", "--db", str(db_path), *args, "--json"]
     proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
     data = json.loads(proc.stdout)
     return proc.returncode, data
 
 
+def _run_nhctl(db_path: Path, *args: str) -> tuple[int, dict]:
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        code = run_cli(["--db", str(db_path), *args, "--json"])
+    data = json.loads(buf.getvalue())
+    return code, data
+
+
 def test_nhctl_cli_end_to_end_and_exit_codes(tmp_path: Path) -> None:
     db_file = tmp_path / "cli_test.db"
 
-    # 1. state show & map & schema -> exit 0
-    code, state = _run_nhctl(db_file, "state", "show")
+    # 1. Smoke test subprocess thật cho entrypoint `python -m app.cli`, còn lại chạy in-process
+    code, state = _run_nhctl_subprocess(db_file, "state", "show")
     assert code == 0 and state["schema_version"] == "1.0" and state["data"]["version"] == 1
 
     code, atom_map = _run_nhctl(db_file, "map")

@@ -9,25 +9,18 @@ from app.db.storage import StorageManager
 
 
 def test_benchmark_300k_logs_query_and_dashboard() -> None:
-    """Chèn nhanh 300.000 dòng request_logs bằng executemany và đo độ trễ truy vấn phân trang + metrics."""
+    """Chèn nhanh 300.000 dòng request_logs bằng SQLite CTE và đo độ trễ truy vấn phân trang + metrics."""
     st = StorageManager(":memory:")
     with st.transaction() as conn:
         seed_default_state(conn)
         now = time.time()
-        rows = [
-            (
-                f"req_{i:06d}", now - (i % 80000), f"sess_{i % 500}", f"turn_{i % 1000}",
-                "cli-assistant", "CLI Assistant", "TEXT_TOOL", "tpl-chuan", "Chuẩn",
-                "prov-1", "A-1", "gpt-4o-mini", "openai", 1, "A-1", "A-1",
-                "success" if i % 10 else "final_error", 200 if i % 10 else 502,
-                "" if i % 10 else "5xx", "", 100, 40 if i % 2 == 0 else 0, 0, 50, 190,
-                12.5, 25.0, 12.5, 120.0, "fp1", "sk-••1111", 0, 1.0,
-                "unverified", "", "", "", "ph1", -1.0, "hello", "",
+        conn.execute(
+            """WITH RECURSIVE seq(i) AS (
+                SELECT 0
+                UNION ALL
+                SELECT i + 1 FROM seq WHERE i < 299999
             )
-            for i in range(300_000)
-        ]
-        conn.executemany(
-            """INSERT INTO request_logs (
+            INSERT INTO request_logs (
                 request_id, timestamp, session_id, turn_id, client_id, client_label,
                 request_type, template_id, template_name, provider_id, leg_id, model_id,
                 protocol, config_version, path_summary, path_full, outcome_category, status_code,
@@ -36,8 +29,25 @@ def test_benchmark_300k_logs_query_and_dashboard() -> None:
                 saved_vnd, latency_ms, key_fingerprint, key_masked, is_off_peak, peak_multiplier,
                 verification_status, verification_note, provider_request_id, client_request_id,
                 prefix_hash, since_prev_request_s, user_prompt, route_reason
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-            rows,
+            )
+            SELECT
+                printf('req_%06d', i),
+                ? - (i % 80000),
+                'sess_' || (i % 500),
+                'turn_' || (i % 1000),
+                'cli-assistant', 'CLI Assistant', 'TEXT_TOOL', 'tpl-chuan', 'Chuẩn',
+                'prov-1', 'A-1', 'gpt-4o-mini', 'openai', 1, 'A-1', 'A-1',
+                CASE WHEN i % 10 != 0 THEN 'success' ELSE 'final_error' END,
+                CASE WHEN i % 10 != 0 THEN 200 ELSE 502 END,
+                CASE WHEN i % 10 != 0 THEN '' ELSE '5xx' END,
+                '',
+                100,
+                CASE WHEN i % 2 = 0 THEN 40 ELSE 0 END,
+                0, 50, 190,
+                12.5, 25.0, 12.5, 120.0, 'fp1', 'sk-••1111', 0, 1.0,
+                'unverified', '', '', '', 'ph1', -1.0, 'hello', ''
+            FROM seq""",
+            (now,),
         )
 
     with st.read_conn() as conn:
