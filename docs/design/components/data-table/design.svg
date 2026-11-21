@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="600" viewBox="0 0 1200 600">
+<rect width="1200" height="600" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">E · Bảng dữ liệu — nh-table</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Header 11px viết hoa --faint, kẻ dưới --border · Hàng cao 40px (bản gọn 34px), kẻ dưới #f1f5f9 · Cột số căn phải · cột tên 12/600 · badge trong bảng bản gọn cao 20px chữ 10</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">BẢNG CHUẨN — HÀNG 40PX</text>
+<text x="40" y="142" font-size="11" font-weight="600" fill="#94a3b8">TEMPLATE</text>
+<text x="330" y="142" font-size="11" font-weight="600" fill="#94a3b8">CLIENT</text>
+<text x="540" y="142" font-size="11" font-weight="600" fill="#94a3b8">LOẠI</text>
+<text x="700" y="142" font-size="11" font-weight="600" fill="#94a3b8">TRẠNG THÁI</text>
+<text x="1000" y="142" text-anchor="end" font-size="11" font-weight="600" fill="#94a3b8">LƯỢT</text>
+<text x="1160" y="142" text-anchor="end" font-size="11" font-weight="600" fill="#94a3b8">CHI PHÍ</text>
+<line x1="40" y1="150" x2="1160" y2="150" stroke="#cbd5e1" stroke-width="1"/>
+<text x="40" y="176" font-size="12" font-weight="600" fill="#0f172a">Chuẩn</text>
+<text x="330" y="176" font-size="12" font-weight="400" fill="#0f172a">Claude Code</text>
+<rect x="540" y="160" width="86" height="20" rx="10" fill="#f1f5f9"/><text x="583" y="174" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">TEXT + TOOL</text>
+<rect x="700" y="160" width="92" height="20" rx="10" fill="#f1f5f9"/><circle cx="712" cy="170" r="3" fill="#16a34a"/><text x="721" y="174" font-size="10" font-weight="600" fill="#0f172a">Đang chạy</text>
+<text x="1000" y="176" text-anchor="end" font-size="12" font-weight="400" fill="#0f172a">12.480</text>
+<text x="1160" y="176" text-anchor="end" font-size="12" font-weight="400" fill="#0f172a">312.400đ</text>
+<line x1="40" y1="190" x2="1160" y2="190" stroke="#f1f5f9" stroke-width="1"/>
+<rect x="40" y="190" width="1120" height="40" fill="#f8fafc"/>
+<text x="40" y="216" font-size="12" font-weight="600" fill="#0f172a">Tiết kiệm</text>
+<text x="330" y="216" font-size="12" font-weight="400" fill="#0f172a">Cursor</text>
+<rect x="540" y="200" width="58" height="20" rx="10" fill="#f1f5f9"/><text x="569" y="214" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">VISION</text>
+<rect x="700" y="200" width="86" height="20" rx="10" fill="#f1f5f9"/><circle cx="712" cy="210" r="3" fill="#d97706"/><text x="721" y="214" font-size="10" font-weight="600" fill="#0f172a">Cooldown</text>
+<text x="1000" y="216" text-anchor="end" font-size="12" font-weight="400" fill="#0f172a">8.214</text>
+<text x="1160" y="216" text-anchor="end" font-size="12" font-weight="400" fill="#0f172a">198.750đ</text>
+<line x1="40" y1="230" x2="1160" y2="230" stroke="#f1f5f9" stroke-width="1"/>
+<text x="40" y="256" font-size="12" font-weight="600" fill="#0f172a">Dự phòng</text>
+<text x="330" y="256" font-size="12" font-weight="400" fill="#0f172a">Cline</text>
+<rect x="540" y="240" width="86" height="20" rx="10" fill="#f1f5f9"/><text x="583" y="254" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">TEXT + TOOL</text>
+<rect x="700" y="240" width="70" height="20" rx="10" fill="#f1f5f9"/><circle cx="712" cy="250" r="3" fill="#64748b"/><text x="721" y="254" font-size="10" font-weight="600" fill="#0f172a">Đã tắt</text>
+<text x="1000" y="256" text-anchor="end" font-size="12" font-weight="400" fill="#0f172a">1.036</text>
+<text x="1160" y="256" text-anchor="end" font-size="12" font-weight="400" fill="#0f172a">24.900đ</text>
+<line x1="40" y1="270" x2="1160" y2="270" stroke="#f1f5f9" stroke-width="1"/>
+<text x="40" y="292" font-size="11" font-weight="400" fill="#64748b">Hàng giữa đang hover: nền #f8fafc · hàng bấm được có cursor pointer, bấm mở chi tiết.</text>
+<text x="40" y="336" font-size="12" font-weight="400" fill="#0f172a">BẢN GỌN — HÀNG 34PX</text>
+<text x="40" y="362" font-size="11" font-weight="600" fill="#94a3b8">TEMPLATE</text>
+<text x="330" y="362" font-size="11" font-weight="600" fill="#94a3b8">TRẠNG THÁI</text>
+<text x="760" y="362" text-anchor="end" font-size="11" font-weight="600" fill="#94a3b8">CHI PHÍ</text>
+<line x1="40" y1="370" x2="760" y2="370" stroke="#cbd5e1" stroke-width="1"/>
+<text x="40" y="392" font-size="12" font-weight="600" fill="#0f172a">Chuẩn</text>
+<rect x="330" y="380" width="92" height="20" rx="10" fill="#f1f5f9"/><circle cx="342" cy="390" r="3" fill="#16a34a"/><text x="351" y="394" font-size="10" font-weight="600" fill="#0f172a">Đang chạy</text>
+<text x="760" y="392" text-anchor="end" font-size="12" font-weight="400" fill="#0f172a">312.400đ</text>
+<line x1="40" y1="404" x2="760" y2="404" stroke="#f1f5f9" stroke-width="1"/>
+<text x="40" y="426" font-size="12" font-weight="600" fill="#0f172a">Tiết kiệm</text>
+<rect x="330" y="414" width="66" height="20" rx="10" fill="#f1f5f9"/><circle cx="342" cy="424" r="3" fill="#dc2626"/><text x="351" y="428" font-size="10" font-weight="600" fill="#b91c1c">Lỗi 5xx</text>
+<text x="760" y="426" text-anchor="end" font-size="12" font-weight="400" fill="#0f172a">198.750đ</text>
+<line x1="40" y1="438" x2="760" y2="438" stroke="#f1f5f9" stroke-width="1"/>
+<text x="40" y="460" font-size="11" font-weight="400" fill="#64748b">Bản gọn dùng cho bảng phụ / trong dialog — vẫn giữ badge 20px chữ 10 và cột số căn phải.</text>
+<text x="40" y="504" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="528" font-size="12" font-weight="400" fill="#64748b">•  Header 11px viết hoa màu --faint, đường kẻ dưới --border; kẻ giữa các hàng #f1f5f9 (dark: --border).</text>
+<text x="40" y="548" font-size="12" font-weight="400" fill="#64748b">•  Cột số luôn căn phải; cột tên 12/600; badge trong bảng dùng bản gọn cao 20px, chữ 10.</text>
+<text x="40" y="568" font-size="12" font-weight="400" fill="#64748b">•  Hover hàng nền #f8fafc (dark: --surface-muted); hàng bấm được có cursor pointer, bấm mở chi tiết.</text>
+</svg>

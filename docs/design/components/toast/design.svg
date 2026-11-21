@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="632" viewBox="0 0 1200 632">
+<rect width="1200" height="632" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">F · Toast — nh-toast</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Góc phải dưới · rộng 260–320px · bo 10 · nền surface, viền theo họ ngữ nghĩa · tiêu đề 11/600 + dòng phụ 10px --muted · mọi toast đều có nút × đóng, vùng bấm 28px</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">CÁC HỌ TOAST</text>
+<rect x="40" y="132" width="320" height="56" rx="10" fill="#ffffff" stroke="#16a34a"/>
+<text x="56" y="154" font-size="11" font-weight="600" fill="#0f172a">Đã lưu bản nháp</text>
+<text x="56" y="172" font-size="10" font-weight="400" fill="#64748b">Template Chuẩn áp dụng cho 3 client.</text>
+<rect x="328" y="138" width="28" height="28" rx="6" fill="none" stroke="#cbd5e1" stroke-dasharray="3 3"/>
+<path d="M338 148 l8 8 M346 148 l-8 8" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"/>
+<text x="40" y="206" font-size="11" font-weight="400" fill="#64748b">success / cache — viền --cache-border · tự tắt sau 8 giây · khung đứt nét = vùng bấm 28px của nút ×</text>
+<rect x="40" y="222" width="320" height="56" rx="10" fill="#ffffff" stroke="#dc2626"/>
+<text x="56" y="244" font-size="11" font-weight="600" fill="#0f172a">Không gửi được request</text>
+<text x="56" y="262" font-size="10" font-weight="400" fill="#64748b">Provider FAN trả 502 — đã chuyển leg dự phòng.</text>
+<path d="M338 238 l8 8 M346 238 l-8 8" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"/>
+<text x="40" y="296" font-size="11" font-weight="400" fill="#64748b">error — viền --error-border · KHÔNG bao giờ tự tắt, chỉ mất khi bấm × hoặc "Tắt hết"</text>
+<rect x="40" y="312" width="320" height="56" rx="10" fill="#ffffff" stroke="#2563eb"/>
+<text x="56" y="334" font-size="11" font-weight="600" fill="#0f172a">Đang mô phỏng</text>
+<text x="56" y="352" font-size="10" font-weight="400" fill="#64748b">Mô phỏng chạy trên bản nháp hiện tại.</text>
+<path d="M338 328 l8 8 M346 328 l-8 8" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"/>
+<text x="40" y="386" font-size="11" font-weight="400" fill="#64748b">info — tự tắt sau 8 giây</text>
+<text x="40" y="430" font-size="12" font-weight="400" fill="#0f172a">KHÔNG LÀM</text>
+<rect x="40" y="446" width="320" height="48" rx="10" fill="#ffffff" stroke="#dc2626"/>
+<text x="56" y="467" font-size="11" font-weight="600" fill="#0f172a">Lỗi kết nối provider</text>
+<text x="56" y="483" font-size="10" font-weight="400" fill="#64748b">Tự tắt sau 5 giây</text>
+<path d="M376 450 l16 22 M392 450 l-16 22" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>
+<text x="40" y="516" font-size="11" font-weight="400" fill="#64748b">Toast lỗi tự tắt — người dùng không nhìn trang lúc lỗi xảy ra là mất thông tin lỗi.</text>
+<text x="560" y="116" font-size="12" font-weight="400" fill="#0f172a">CHỒNG TOAST Ở GÓC PHẢI DƯỚI — TỐI ĐA 3</text>
+<rect x="560" y="132" width="600" height="224" rx="10" fill="#f1f5f9"/>
+<rect x="1030" y="146" width="86" height="22" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="1073" y="161" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Tắt hết</text>
+<rect x="856" y="178" width="280" height="48" rx="10" fill="#ffffff" stroke="#16a34a"/>
+<text x="870" y="198" font-size="11" font-weight="600" fill="#0f172a">Đã commit bản nháp</text>
+<text x="870" y="214" font-size="10" font-weight="400" fill="#64748b">Phiên bản 12 đang chạy.</text>
+<path d="M1118 190 l7 7 M1125 190 l-7 7" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"/>
+<rect x="856" y="234" width="280" height="48" rx="10" fill="#ffffff" stroke="#d97706"/>
+<text x="870" y="254" font-size="11" font-weight="600" fill="#0f172a">Quota sắp hết</text>
+<text x="870" y="270" font-size="10" font-weight="400" fill="#64748b">Key FAN đạt 85% hạn mức tháng.</text>
+<path d="M1118 246 l7 7 M1125 246 l-7 7" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"/>
+<rect x="856" y="290" width="280" height="48" rx="10" fill="#ffffff" stroke="#dc2626"/>
+<text x="870" y="310" font-size="11" font-weight="600" fill="#0f172a">Leg dự phòng cũng lỗi</text>
+<text x="870" y="326" font-size="10" font-weight="400" fill="#64748b">Request dừng tại leg cuối của chain.</text>
+<path d="M1118 302 l7 7 M1125 302 l-7 7" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"/>
+<text x="584" y="330" font-size="11" font-weight="400" fill="#94a3b8">góc phải dưới màn hình</text>
+<text x="560" y="380" font-size="11" font-weight="400" fill="#64748b">Từ 2 toast trở lên: nút nhỏ "Tắt hết" hiện phía trên chồng — một bấm dọn sạch cả chồng, kể cả toast lỗi,</text>
+<text x="560" y="398" font-size="11" font-weight="400" fill="#64748b">tránh cảnh toast che hết tầm nhìn mà tắt từng cái không kịp.</text>
+<text x="40" y="556" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="580" font-size="12" font-weight="400" fill="#64748b">•  Toast thành công / thông tin tự tắt sau 8 giây (chốt 2026-11-19 — dài hơn mức 5 giây cũ để kịp đọc).</text>
+<text x="40" y="600" font-size="12" font-weight="400" fill="#64748b">•  Toast lỗi không bao giờ tự tắt — chỉ mất khi người dùng bấm × hoặc "Tắt hết"; tối đa 3 toast chồng.</text>
+<text x="40" y="620" font-size="12" font-weight="400" fill="#64748b">•  Mọi toast đều có nút × với vùng bấm 28px để người dùng tắt chủ động bất cứ lúc nào.</text>
+</svg>

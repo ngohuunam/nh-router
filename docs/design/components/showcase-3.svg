@@ -1,0 +1,313 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="2516" height="2974" viewBox="0 0 2516 2974">
+<rect width="2516" height="2974" fill="#f8fafc"/>
+<text x="40" y="72" font-size="34" font-weight="700" fill="#0f172a">NH Router — Showcase trang 3/4 · §Q–§X — Nhóm Providers, Keys &amp; Logs</text>
+<text x="40" y="106" font-size="15" font-weight="400" fill="#64748b">Mỗi ô là bản design light desktop của 1 component trong COMPONENTS.md · 21/11/2026</text>
+<text x="40" y="140" font-size="15" font-weight="400" fill="#64748b">Q · External link button · R · Masked secret · S · Danger zone · T · Quota bar · U · OAuth account row · V · Path cell · W · Aggregate row · X · Attempt list</text>
+<rect x="39" y="195" width="1202" height="682" fill="none" stroke="#e2e8f0"/>
+<svg x="40" y="196" width="1200" height="680" viewBox="0 0 1200 680">
+<rect width="1200" height="680" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">Q · Nút liên kết ngoài — nh-external-link</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Biến thể của Secondary (mục A) dành cho hành động rời app: nhãn + icon ↗ (Lucide external-link), chữ màu accent · mở URL ở tab mới · đích đến do người dùng cấu hình trước, không hardcode</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">TRÊN THẺ PROVIDER — ĐÃ CẤU HÌNH URL NẠP VÍ</text>
+<rect x="40" y="132" width="520" height="104" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="56" y="158" font-size="13" font-weight="700" fill="#0f172a">APIKEY.FAN</text>
+<text x="56" y="182" font-size="12" font-weight="400" fill="#64748b">Số dư ví: 1.250.000đ · lấy từ API lúc 09:41</text>
+<rect x="416" y="192" width="128" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="432" y="213" font-size="13" font-weight="600" fill="#2563eb">Nạp ví</text>
+<g fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(504 201) scale(0.583)"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></g>
+<text x="40" y="258" font-size="11" font-weight="400" fill="#64748b">Ví dụ duy nhất hiện tại: "Nạp ví ↗" trên thẻ provider. Mở URL nạp ví ở tab mới (target=_blank, rel=noopener) — URL do người dùng cấu hình trong form provider.</text>
+<text x="40" y="298" font-size="12" font-weight="400" fill="#0f172a">CHƯA CẤU HÌNH ĐÍCH — NÚT KHÔNG HIỆN</text>
+<rect x="40" y="314" width="520" height="104" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="56" y="340" font-size="13" font-weight="700" fill="#0f172a">STALI</text>
+<text x="56" y="364" font-size="12" font-weight="400" fill="#64748b">Số dư ví: 480.000đ · lấy từ API lúc 09:41</text>
+<text x="56" y="390" font-size="11" font-weight="400" fill="#94a3b8">URL nạp ví: chưa cấu hình</text>
+<text x="40" y="440" font-size="11" font-weight="400" fill="#64748b">Chưa cấu hình đích thì không hiện nút — không hiện nút mờ, không hiện nút disabled.</text>
+<text x="40" y="480" font-size="12" font-weight="400" fill="#0f172a">KHÔNG LÀM — DÙNG CHO HÀNH ĐỘNG NỘI BỘ</text>
+<rect x="40" y="496" width="150" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="54" y="517" font-size="13" font-weight="600" fill="#2563eb">Xem logs</text>
+<g fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(158 505) scale(0.583)"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></g>
+<path d="M210 502 l16 20 M226 502 l-16 20" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>
+<text x="40" y="550" font-size="11" font-weight="400" fill="#64748b">Không bao giờ dùng cho hành động nội bộ — hành động rời app phải nhìn khác hẳn hành động trong app.</text>
+<text x="40" y="596" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="620" font-size="12" font-weight="400" fill="#64748b">•  Nhãn + icon ↗, chữ màu --accent: biến thể của Secondary chỉ dành cho hành động rời app.</text>
+<text x="40" y="640" font-size="12" font-weight="400" fill="#64748b">•  Mở URL ở tab mới (target=_blank rel=noopener); đích đến phải do người dùng cấu hình trước — không hardcode.</text>
+<text x="40" y="660" font-size="12" font-weight="400" fill="#64748b">•  Chưa cấu hình đích thì không hiện nút, không hiện nút mờ.</text>
+</svg>
+<rect x="1275" y="195" width="1202" height="762" fill="none" stroke="#e2e8f0"/>
+<svg x="1276" y="196" width="1200" height="760" viewBox="0 0 1200 760">
+<rect width="1200" height="760" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">R · Trường &amp; hàng bí mật che — nh-secret</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Dùng cho API key ở mọi nơi xuất hiện · giá trị luôn che dạng sk-••••••••x7f2 — chỉ 4 ký tự cuối, phần giữa là • cố định, không lộ độ dài thật · Hiện key: xác nhận, tối đa 30 giây, ghi lịch sử xem</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">HÀNG KEY — PROVIDERS &amp; KEYS</text>
+<rect x="40" y="132" width="1120" height="52" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="56" y="164" font-size="12" font-weight="600" fill="#0f172a">APIKEY.FAN · key chính</text>
+<text x="320" y="164" font-size="13" font-weight="400" fill="#0f172a">sk-••••••••x7f2</text>
+<rect x="944" y="142" width="96" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="968" y="163" font-size="12" font-weight="600" fill="#0f172a">Hiện key</text>
+<rect x="1052" y="142" width="96" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="1074" y="163" font-size="12" font-weight="600" fill="#0f172a">Sao chép</text>
+<text x="40" y="206" font-size="11" font-weight="400" fill="#64748b">Sao chép key đi qua nút riêng — không cần hiện key. Agent không bao giờ nhận được giá trị key đầy đủ qua bề mặt dữ liệu, chỉ nhận dạng che + 4 ký tự cuối.</text>
+<text x="40" y="246" font-size="12" font-weight="400" fill="#0f172a">ĐANG HIỆN — TỰ CHE SAU 30 GIÂY VÀ GHI LỊCH SỬ XEM</text>
+<rect x="40" y="262" width="1120" height="52" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="56" y="294" font-size="12" font-weight="600" fill="#0f172a">APIKEY.FAN · key chính</text>
+<text x="320" y="294" font-size="13" font-weight="400" fill="#0f172a">sk-4f8ac2b91d77e05aa3c6x7f2</text>
+<rect x="560" y="277" width="132" height="22" rx="11" fill="#fef3c7"/><text x="574" y="292" font-size="11" font-weight="600" fill="#b45309">Tự che sau 0:27</text>
+<rect x="1024" y="272" width="124" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="1058" y="293" font-size="12" font-weight="600" fill="#0f172a">Che ngay</text>
+<text x="40" y="336" font-size="11" font-weight="400" fill="#64748b">Lịch sử xem: Ngô Hữu Nam đã xem key này · 21/11/2026 09:41.</text>
+<text x="40" y="358" font-size="11" font-weight="400" fill="#64748b">Hiện key bắt buộc xác nhận trước; hiện tối đa 30 giây rồi tự che lại, và ghi vào lịch sử xem (ai xem, khi nào).</text>
+<text x="40" y="398" font-size="12" font-weight="400" fill="#0f172a">Ô NHẬP KEY MỚI — NHẬP XONG LÀ CHE NGAY</text>
+<text x="40" y="424" font-size="12" font-weight="600" fill="#0f172a">API key</text>
+<rect x="40" y="432" width="360" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="52" y="455" font-size="13" font-weight="400" fill="#0f172a">••••••••••••••••••••</text>
+<text x="40" y="488" font-size="11" font-weight="400" fill="#64748b">Ô nhập key trong form leg cũng vậy: nhập xong là che ngay — không có trạng thái "hiện sẵn" trong form.</text>
+<text x="40" y="528" font-size="12" font-weight="400" fill="#0f172a">NGOẠI LỆ — TOKEN CLIENT KHÔNG THUỘC COMPONENT NÀY</text>
+<rect x="40" y="544" width="1120" height="52" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="56" y="576" font-size="12" font-weight="600" fill="#0f172a">Token client — Claude Code</text>
+<text x="340" y="576" font-size="13" font-weight="400" fill="#0f172a">nh-••••••••9f2c</text>
+<rect x="932" y="554" width="110" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="954" y="575" font-size="12" font-weight="600" fill="#0f172a">Hiện token</text>
+<rect x="1052" y="554" width="96" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="1074" y="575" font-size="12" font-weight="600" fill="#0f172a">Sao chép</text>
+<text x="40" y="618" font-size="11" font-weight="400" fill="#64748b">Token client chỉ là định danh xác thực client gọi tới, không phải bí mật: "Hiện token" mở ngay — không xác nhận, không tự che, không ghi lịch sử; sao chép tự do.</text>
+<text x="40" y="662" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="686" font-size="12" font-weight="400" fill="#64748b">•  Giá trị key luôn hiển thị dạng che: chỉ 4 ký tự cuối, phần giữa là • cố định — không lộ độ dài thật.</text>
+<text x="40" y="706" font-size="12" font-weight="400" fill="#64748b">•  Hiện key: bắt buộc xác nhận, hiện tối đa 30 giây rồi tự che lại, và ghi vào lịch sử xem (ai xem, khi nào).</text>
+<text x="40" y="726" font-size="12" font-weight="400" fill="#64748b">•  Ô nhập key mới: nhập xong là che ngay; sao chép qua nút riêng, không cần hiện key.</text>
+<text x="40" y="746" font-size="12" font-weight="400" fill="#64748b">•  Đừng áp kỷ luật của mục R lên token client — token chỉ dùng cùng kiểu hiển thị rút gọn cho gọn bảng.</text>
+</svg>
+<rect x="39" y="911" width="1202" height="612" fill="none" stroke="#e2e8f0"/>
+<svg x="40" y="912" width="1200" height="610" viewBox="0 0 1200 610">
+<rect width="1200" height="610" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">S · Vùng nguy hiểm — nh-danger-zone</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Khối ở cuối form Sửa (provider, leg) · nền --error-bg bo 10 · tiêu đề + mô tả hậu quả bằng chữ cụ thể · nút xóa kiểu Danger (mục A), mở dialog xác nhận (mục H) ghi rõ hậu quả</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">VÙNG NGUY HIỂM — ĐỦ ĐIỀU KIỆN XÓA</text>
+<rect x="40" y="132" width="720" height="118" rx="10" fill="#fee2e2" stroke="#fecaca"/>
+<text x="56" y="158" font-size="13" font-weight="700" fill="#b91c1c">Xóa provider này</text>
+<text x="56" y="180" font-size="12" font-weight="400" fill="#0f172a">Xóa "APIKEY.FAN" sẽ xóa 2 key của provider và gỡ mọi leg thuộc provider</text>
+<text x="56" y="198" font-size="12" font-weight="400" fill="#0f172a">khỏi các dây đang dùng. Hành động không hoàn tác được.</text>
+<rect x="56" y="210" width="130" height="32" rx="8" fill="#dc2626"/><text x="76" y="231" font-size="12" font-weight="600" fill="#ffffff">Xóa provider</text>
+<text x="40" y="272" font-size="11" font-weight="400" fill="#64748b">Bấm nút xóa mở dialog xác nhận (mục H) ghi rõ hậu quả — không xóa ngay tại form.</text>
+<text x="40" y="312" font-size="12" font-weight="400" fill="#0f172a">BỊ KHÓA KÈM LÝ DO — CHƯA ĐỦ ĐIỀU KIỆN XÓA</text>
+<rect x="40" y="328" width="720" height="118" rx="10" fill="#fee2e2" stroke="#fecaca"/>
+<text x="56" y="354" font-size="13" font-weight="700" fill="#b91c1c">Xóa leg này</text>
+<text x="56" y="376" font-size="12" font-weight="400" fill="#0f172a">Leg "STALI · gpt-5" đang nằm trong 2 dây: Chuẩn (TEXT_TOOL), Dự phòng (TEXT_TOOL).</text>
+<rect x="56" y="392" width="110" height="32" rx="8" fill="#e2e8f0"/><text x="84" y="413" font-size="12" font-weight="600" fill="#94a3b8">Xóa leg</text>
+<text x="182" y="413" font-size="11" font-weight="600" fill="#b91c1c">Chưa thể xóa — gỡ leg khỏi 2 dây trên trước.</text>
+<text x="40" y="468" font-size="11" font-weight="400" fill="#64748b">Trạng thái bị khóa kèm lý do là một phần của component: nút disabled và dòng chữ ngay dưới ghi rõ đang vướng ở đâu — không để người dùng bấm rồi mới biết.</text>
+<text x="40" y="488" font-size="11" font-weight="400" fill="#64748b">Tương tự phía provider: "Chưa thể xóa — provider còn 3 leg, gỡ hết leg trước."</text>
+<text x="40" y="532" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="556" font-size="12" font-weight="400" fill="#64748b">•  Tiêu đề + mô tả hậu quả bằng chữ cụ thể — không viết chung chung kiểu "hành động này nguy hiểm".</text>
+<text x="40" y="576" font-size="12" font-weight="400" fill="#64748b">•  Nút xóa nằm trong vùng này theo kiểu Danger (mục A) và mở dialog xác nhận (mục H) ghi rõ hậu quả.</text>
+<text x="40" y="596" font-size="12" font-weight="400" fill="#64748b">•  Chưa đủ điều kiện xóa (provider còn leg, leg còn nằm trong dây): nút disabled + dòng chữ ghi rõ đang vướng ở đâu.</text>
+</svg>
+<rect x="1275" y="991" width="1202" height="622" fill="none" stroke="#e2e8f0"/>
+<svg x="1276" y="992" width="1200" height="620" viewBox="0 0 1200 620">
+<rect width="1200" height="620" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">T · Thanh quota — nh-quota-bar</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Thanh tiến độ hạn mức cho provider subscription · track cao 8px bo 4 nền --surface-muted · màu theo mức: &lt; 85% --success · ≥ 85% --warning · 100% --error · luôn kèm chữ ngay cạnh/dưới thanh</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">CÁC MỨC — SỐ DO PROVIDER BÁO</text>
+<rect x="40" y="138" width="560" height="8" rx="4" fill="#e2e8f0"/><rect x="40" y="138" width="347" height="8" rx="4" fill="#16a34a"/>
+<text x="616" y="147" font-size="12" font-weight="400" fill="#0f172a">12.400 / 20.000 req · còn 12 ngày tới reset</text>
+<text x="616" y="166" font-size="11" font-weight="400" fill="#94a3b8">Nguồn: API provider · lấy lúc 09:41</text>
+<rect x="40" y="194" width="560" height="8" rx="4" fill="#e2e8f0"/><rect x="40" y="194" width="493" height="8" rx="4" fill="#d97706"/>
+<text x="616" y="203" font-size="12" font-weight="400" fill="#0f172a">17.600 / 20.000 req · còn 12 ngày tới reset</text>
+<text x="616" y="222" font-size="11" font-weight="600" fill="#b45309">≥ 85% — mức cần chú ý</text>
+<rect x="40" y="250" width="560" height="8" rx="4" fill="#e2e8f0"/><rect x="40" y="250" width="560" height="8" rx="4" fill="#dc2626"/>
+<text x="616" y="259" font-size="12" font-weight="400" fill="#0f172a">20.000 / 20.000 req</text>
+<text x="616" y="278" font-size="11" font-weight="600" fill="#b91c1c">đã hết quota — leg bị bỏ qua tới ngày reset</text>
+<text x="40" y="308" font-size="11" font-weight="400" fill="#64748b">Không bao giờ chỉ nhìn màu: mọi mức đều kèm chữ "đã dùng / hạn mức · còn N ngày tới reset".</text>
+<text x="40" y="348" font-size="12" font-weight="400" fill="#0f172a">BIẾN THỂ KHÔNG RÕ SỐ — MẶC ĐỊNH VỚI SUBSCRIPTION</text>
+<text x="40" y="376" font-size="13" font-weight="400" fill="#0f172a">quota do provider tự tính</text>
+<text x="40" y="398" font-size="12" font-weight="400" fill="#64748b">Router tự đếm: 8.214 req · <tspan font-weight="600">tham khảo</tspan></text>
+<text x="40" y="424" font-size="11" font-weight="400" fill="#64748b">Khi provider không báo mức dùng, KHÔNG vẽ thanh — chỉ hiện dòng chữ trên. Thanh chỉ xuất hiện khi có số do provider báo, luôn ghi nguồn + giờ lấy.</text>
+<text x="40" y="464" font-size="12" font-weight="400" fill="#0f172a">NƠI DÙNG</text>
+<text x="40" y="490" font-size="12" font-weight="400" fill="#0f172a">•  Đầu thẻ provider subscription (Providers &amp; Keys)</text>
+<text x="40" y="512" font-size="12" font-weight="400" fill="#0f172a">•  Ô Theo provider ở Dashboard</text>
+<text x="40" y="534" font-size="12" font-weight="400" fill="#0f172a">•  Ô cần chú ý khi quota ≥ 85% hoặc cạn</text>
+<text x="40" y="574" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="598" font-size="12" font-weight="400" fill="#64748b">•  Hết quota (100%): thanh đầy màu --error + chữ "đã hết quota — leg bị bỏ qua tới ngày reset".</text>
+</svg>
+<rect x="39" y="1557" width="1202" height="602" fill="none" stroke="#e2e8f0"/>
+<svg x="40" y="1558" width="1200" height="600" viewBox="0 0 1200 600">
+<rect width="1200" height="600" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">U · Hàng tài khoản OAuth — nh-oauth-row</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Hàng đăng nhập dạng tài khoản, dùng ở Providers &amp; Keys và form leg · khác hàng key (mục R): hiện định danh tài khoản (email rút gọn) + badge trạng thái kết nối · không có giá trị bí mật nào để hiện/che</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">BA TRẠNG THÁI KẾT NỐI</text>
+<rect x="40" y="132" width="1120" height="56" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<circle cx="70" cy="160" r="14" fill="#e2e8f0"/><g fill="none" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"><circle cx="70" cy="155" r="4"/><path d="M62 168 a8 6 0 0 1 16 0"/></g>
+<text x="96" y="156" font-size="13" font-weight="600" fill="#0f172a">ChatGPT (OAuth)</text>
+<text x="96" y="174" font-size="11" font-weight="400" fill="#64748b">nam…@gmail.com</text>
+<rect x="896" y="149" width="118" height="22" rx="11" fill="#dcfce7"/><circle cx="909" cy="160" r="3" fill="#16a34a"/><text x="917" y="164" font-size="11" font-weight="600" fill="#15803d">Đã kết nối</text>
+<rect x="1030" y="144" width="114" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="1046" y="165" font-size="12" font-weight="600" fill="#0f172a">Ngắt kết nối</text>
+<rect x="40" y="204" width="1120" height="56" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<circle cx="70" cy="232" r="14" fill="#e2e8f0"/><g fill="none" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"><circle cx="70" cy="227" r="4"/><path d="M62 240 a8 6 0 0 1 16 0"/></g>
+<text x="96" y="228" font-size="13" font-weight="600" fill="#0f172a">Claude (OAuth)</text>
+<text x="96" y="246" font-size="11" font-weight="400" fill="#64748b">nhnam…@mdfvrgkiengiang.vn</text>
+<rect x="864" y="221" width="150" height="22" rx="11" fill="#fef3c7"/><circle cx="877" cy="232" r="3" fill="#d97706"/><text x="885" y="236" font-size="11" font-weight="600" fill="#b45309">Cần đăng nhập lại</text>
+<rect x="1030" y="216" width="114" height="32" rx="8" fill="#2563eb"/><text x="1048" y="237" font-size="12" font-weight="600" fill="#ffffff">Đăng nhập lại</text>
+<rect x="40" y="276" width="1120" height="56" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<circle cx="70" cy="304" r="14" fill="#e2e8f0"/><g fill="none" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"><circle cx="70" cy="299" r="4"/><path d="M62 312 a8 6 0 0 1 16 0"/></g>
+<text x="96" y="300" font-size="13" font-weight="600" fill="#0f172a">Gemini (OAuth)</text>
+<text x="96" y="318" font-size="11" font-weight="400" fill="#64748b">nam…@gmail.com</text>
+<rect x="874" y="293" width="140" height="22" rx="11" fill="#e2e8f0"/><circle cx="887" cy="304" r="3" fill="#64748b"/><text x="895" y="308" font-size="11" font-weight="600" fill="#475569">Đã ngắt kết nối</text>
+<rect x="1030" y="288" width="114" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="1062" y="309" font-size="12" font-weight="600" fill="#0f172a">Kết nối</text>
+<text x="40" y="354" font-size="11" font-weight="400" fill="#64748b">Badge luôn là chấm + chữ theo họ ngữ nghĩa (mục B). "Cần đăng nhập lại" luôn kèm nút Đăng nhập lại mở luồng OAuth.</text>
+<text x="40" y="394" font-size="12" font-weight="400" fill="#0f172a">KHI MẤT KẾT NỐI — ẢNH HƯỞNG Ở STUDIO</text>
+<rect x="40" y="410" width="330" height="40" rx="8" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="54" y="435" font-size="12" font-weight="600" fill="#64748b">Leg: ChatGPT · gpt-5</text>
+<rect x="238" y="419" width="112" height="22" rx="11" fill="#e2e8f0"/><circle cx="251" cy="430" r="3" fill="#64748b"/><text x="259" y="434" font-size="11" font-weight="600" fill="#475569">Bị bỏ qua</text>
+<text x="40" y="472" font-size="11" font-weight="400" fill="#64748b">Khi tài khoản mất kết nối, mọi leg dùng tài khoản đó hiện trạng thái suy giảm tương ứng ở Studio: bị bỏ qua, không tính lỗi.</text>
+<text x="40" y="512" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="536" font-size="12" font-weight="400" fill="#64748b">•  Hàng hiện định danh tài khoản (email rút gọn) + badge trạng thái kết nối — không có giá trị bí mật nào để hiện/che ở hàng này.</text>
+<text x="40" y="556" font-size="12" font-weight="400" fill="#64748b">•  Token OAuth không bao giờ hiển thị trong UI và agent không tiếp cận được token.</text>
+<text x="40" y="576" font-size="12" font-weight="400" fill="#64748b">•  Trạng thái: "Đã kết nối" (success) · "Cần đăng nhập lại" (warning, kèm nút Đăng nhập lại) · "Đã ngắt kết nối" (muted).</text>
+</svg>
+<rect x="1275" y="1647" width="1202" height="602" fill="none" stroke="#e2e8f0"/>
+<svg x="1276" y="1648" width="1200" height="600" viewBox="0 0 1200 600">
+<rect width="1200" height="600" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">V · Ô đường đi — Path cell · bảng Logs</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Hành trình của 1 request dạng chữ nén: các leg nối bằng →, kết quả của từng leg nằm ngay sau tên leg · chữ thuần, cấu trúc cố định để agent đọc được toàn bộ đường đi</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">TRONG BẢNG LOGS — CÁC TÌNH HUỐNG</text>
+<rect x="40" y="132" width="880" height="136" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="40" y="132" width="880" height="28" fill="#f1f5f9"/>
+<path d="M40 160 H920 M40 196 H920 M40 232 H920" stroke="#cbd5e1" stroke-width="1"/>
+<text x="52" y="150" font-size="11" font-weight="600" fill="#64748b">THỜI GIAN</text>
+<text x="210" y="150" font-size="11" font-weight="600" fill="#64748b">CLIENT</text>
+<text x="380" y="150" font-size="11" font-weight="600" fill="#64748b">ĐƯỜNG ĐI</text>
+<text x="52" y="183" font-size="12" font-weight="400" fill="#64748b">14:02:11</text>
+<text x="210" y="183" font-size="12" font-weight="400" fill="#0f172a">Claude Code</text>
+<text x="380" y="183" font-size="12" font-weight="400" fill="#0f172a">A-1</text>
+<text x="52" y="219" font-size="12" font-weight="400" fill="#64748b">14:03:47</text>
+<text x="210" y="219" font-size="12" font-weight="400" fill="#0f172a">Claude Code</text>
+<text x="380" y="219" font-size="12" font-weight="400" fill="#0f172a">A-1</text>
+<text x="406" y="219" font-size="12" font-weight="600" fill="#b91c1c">× 5xx</text>
+<text x="452" y="219" font-size="12" font-weight="400" fill="#0f172a">→ B-1</text>
+<text x="52" y="255" font-size="12" font-weight="400" fill="#64748b">14:05:02</text>
+<text x="210" y="255" font-size="12" font-weight="400" fill="#0f172a">Cursor</text>
+<text x="380" y="255" font-size="12" font-weight="400" fill="#0f172a">A-2</text>
+<polygon points="410,243 418,243 421,246 421,254 418,257 410,257 407,254 407,246" fill="#dc2626"/>
+<rect x="410" y="249" width="8" height="2.4" fill="#ffffff"/>
+<text x="428" y="255" font-size="12" font-weight="400" fill="#64748b">cổng: TEXT Block</text>
+<text x="540" y="255" font-size="12" font-weight="400" fill="#0f172a">→ B-1</text>
+<text x="40" y="292" font-size="11" font-weight="400" fill="#64748b">Hàng 1 đi thẳng nên chỉ ghi tên leg. Hàng 3: cổng chặn hiện chữ xám kèm thuộc tính nào chặn — không tính là lỗi của leg.</text>
+<text x="40" y="332" font-size="12" font-weight="400" fill="#0f172a">RÚT GỌN KHI DÀI · KHI MỌI LEG ĐỀU LỖI</text>
+<rect x="40" y="348" width="540" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="56" y="375" font-size="13" font-weight="400" fill="#0f172a">A-1</text>
+<text x="84" y="375" font-size="13" font-weight="600" fill="#b91c1c">× 5xx</text>
+<text x="128" y="375" font-size="13" font-weight="400" fill="#0f172a">→ B-1</text>
+<text x="176" y="375" font-size="13" font-weight="600" fill="#b91c1c">× Timeout</text>
+<text x="252" y="375" font-size="13" font-weight="400" fill="#0f172a">→ … (+2 leg)</text>
+<rect x="600" y="348" width="560" height="44" rx="8" fill="#ffffff" stroke="#dc2626"/>
+<text x="616" y="375" font-size="13" font-weight="600" fill="#b91c1c">A-1 × 5xx → B-1 × 429 → C-2 × Timeout</text>
+<text x="40" y="414" font-size="11" font-weight="400" fill="#64748b">Dài quá 3 leg thì rút gọn "… (+n leg)" — toàn trình đầy đủ nằm ở hàng mở rộng.</text>
+<text x="600" y="414" font-size="11" font-weight="400" fill="#64748b">Mọi leg đều lỗi (hết dây) — cả ô dùng họ màu error.</text>
+<text x="40" y="458" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="484" font-size="12" font-weight="400" fill="#64748b">•  Kết quả của từng leg nằm ngay sau tên leg ("A-1 × 5xx"), các leg nối bằng "→"; đi thẳng thì chỉ ghi tên leg.</text>
+<text x="40" y="504" font-size="12" font-weight="400" fill="#64748b">•  Cổng chặn: chữ xám + ghi thuộc tính nào chặn ("cổng: TEXT Block") — không tính là lỗi.</text>
+<text x="40" y="524" font-size="12" font-weight="400" fill="#64748b">•  Dài quá 3 leg thì rút gọn "… (+n leg)"; toàn trình đầy đủ nằm ở hàng mở rộng.</text>
+<text x="40" y="544" font-size="12" font-weight="400" fill="#64748b">•  Mọi leg đều lỗi (hết dây) thì cả ô dùng họ màu error.</text>
+<text x="40" y="564" font-size="12" font-weight="400" fill="#64748b">•  Ô là chữ thuần có cấu trúc cố định — agent đọc được toàn bộ đường đi từ ô này.</text>
+</svg>
+<rect x="39" y="2193" width="1202" height="742" fill="none" stroke="#e2e8f0"/>
+<svg x="40" y="2194" width="1200" height="740" viewBox="0 0 1200 740">
+<rect width="1200" height="740" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">W · Hàng tổng hợp — Aggregate row · lượt prompt trong Logs</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Hàng cha trong bảng Logs ở chế độ gom nhóm: hiển thị tổng thật của các request con · kết quả của hàng cha suy từ con · khóa gom là turn_id trong một session_id</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">HÀNG CHA — CHẾ ĐỘ XEM THEO LƯỢT</text>
+<rect x="40" y="132" width="1120" height="104" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="40" y="132" width="1120" height="28" fill="#f1f5f9"/>
+<path d="M40 160 H1160 M40 198 H1160" stroke="#cbd5e1" stroke-width="1"/>
+<text x="72" y="150" font-size="11" font-weight="600" fill="#64748b">LƯỢT</text>
+<text x="330" y="150" font-size="11" font-weight="600" fill="#64748b">REQUEST</text>
+<text x="440" y="150" font-size="11" font-weight="600" fill="#64748b">TOKENS VÀO · CACHE · RA</text>
+<text x="690" y="150" font-size="11" font-weight="600" fill="#64748b">CHI PHÍ</text>
+<text x="800" y="150" font-size="11" font-weight="600" fill="#64748b">GIÁ GỐC</text>
+<text x="900" y="150" font-size="11" font-weight="600" fill="#64748b">TIẾT KIỆM</text>
+<text x="1000" y="150" font-size="11" font-weight="600" fill="#64748b">GHI CHÚ</text>
+<path d="M48 174 l5 5 l5 -5" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="72" y="183" font-size="12" font-weight="600" fill="#0f172a">Lượt #128 · Claude Code</text>
+<text x="330" y="183" font-size="12" font-weight="400" fill="#0f172a">24 request</text>
+<text x="440" y="183" font-size="12" font-weight="400" fill="#0f172a">182.4k · 96.1k · 21.3k</text>
+<text x="690" y="183" font-size="12" font-weight="400" fill="#0f172a">₫19.640</text>
+<text x="800" y="183" font-size="12" font-weight="400" fill="#0f172a">₫31.200</text>
+<text x="900" y="183" font-size="12" font-weight="400" fill="#0f172a">37%</text>
+<text x="1000" y="183" font-size="12" font-weight="600" fill="#d97706">2 failover</text>
+<path d="M50 209 l6 6 l-6 6" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="72" y="221" font-size="12" font-weight="600" fill="#0f172a">Lượt #129 · Cursor</text>
+<text x="330" y="221" font-size="12" font-weight="400" fill="#0f172a">6 request</text>
+<text x="440" y="221" font-size="12" font-weight="400" fill="#0f172a">41.2k · 0 · 3.8k</text>
+<text x="690" y="221" font-size="12" font-weight="400" fill="#0f172a">₫4.120</text>
+<text x="800" y="221" font-size="12" font-weight="400" fill="#0f172a">₫4.120</text>
+<text x="900" y="221" font-size="12" font-weight="400" fill="#0f172a">0%</text>
+<text x="1000" y="221" font-size="12" font-weight="600" fill="#b91c1c">Lỗi — mọi con đều lỗi</text>
+<text x="40" y="260" font-size="11" font-weight="400" fill="#64748b">Số của hàng cha là tổng thật của các con — không phải số của một request lẻ. Hàng cha chỉ lỗi khi MỌI request con đều lỗi; có failover/thử lại thì ghi chú kèm theo.</text>
+<text x="40" y="300" font-size="12" font-weight="400" fill="#0f172a">VÙNG MỞ RỘNG CỦA LƯỢT #128 — REQUEST CON NẠP THEO ĐỢT 10</text>
+<rect x="40" y="316" width="1120" height="216" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="64" y="342" font-size="12" font-weight="400" fill="#64748b">Tổng lượt: 24 request · 182.4k tokens vào · 96.1k cache · 21.3k ra · chi phí ₫19.640 · tiết kiệm 37%</text>
+<path d="M64 356 H1136" stroke="#e2e8f0" stroke-width="1"/>
+<text x="64" y="384" font-size="12" font-weight="400" fill="#94a3b8">#1</text>
+<text x="104" y="384" font-size="12" font-weight="400" fill="#64748b">14:02:11</text>
+<text x="190" y="384" font-size="12" font-weight="400" fill="#0f172a">A-1</text>
+<text x="1000" y="384" font-size="12" font-weight="600" fill="#16a34a">Thành công</text>
+<text x="64" y="414" font-size="12" font-weight="400" fill="#94a3b8">#2</text>
+<text x="104" y="414" font-size="12" font-weight="400" fill="#64748b">14:02:19</text>
+<text x="190" y="414" font-size="12" font-weight="400" fill="#0f172a">A-1</text>
+<text x="216" y="414" font-size="12" font-weight="600" fill="#b91c1c">× 5xx</text>
+<text x="262" y="414" font-size="12" font-weight="400" fill="#0f172a">→ B-1</text>
+<text x="1000" y="414" font-size="12" font-weight="600" fill="#16a34a">Thành công</text>
+<text x="64" y="444" font-size="12" font-weight="400" fill="#94a3b8">#3</text>
+<text x="104" y="444" font-size="12" font-weight="400" fill="#64748b">14:02:26</text>
+<text x="190" y="444" font-size="12" font-weight="400" fill="#0f172a">A-2</text>
+<text x="218" y="444" font-size="12" font-weight="400" fill="#64748b">cổng: TEXT Block</text>
+<text x="322" y="444" font-size="12" font-weight="400" fill="#0f172a">→ B-1</text>
+<text x="1000" y="444" font-size="12" font-weight="600" fill="#16a34a">Thành công</text>
+<text x="64" y="478" font-size="12" font-weight="400" fill="#94a3b8">…</text>
+<rect x="460" y="492" width="280" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="600" y="512" font-size="12" font-weight="400" fill="#0f172a" text-anchor="middle">Hiện thêm 10 (còn 14)</text>
+<text x="40" y="556" font-size="11" font-weight="400" fill="#64748b">Mở hàng cha chỉ dựng 10 con đầu — không dựng toàn bộ con một lúc. Vùng mở rộng không đặt max-height, không cuộn riêng: cuộn bằng trang chính. Đầu vùng mở rộng có dòng tổng của lượt để đối chiếu.</text>
+<text x="40" y="596" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="622" font-size="12" font-weight="400" fill="#64748b">•  Hàng cha hiển thị tổng thật của các request con: số request · tokens vào/cache/ra · chi phí · giá gốc · tiết kiệm %.</text>
+<text x="40" y="642" font-size="12" font-weight="400" fill="#64748b">•  Kết quả hàng cha suy từ con: chỉ lỗi khi MỌI request con đều lỗi; có failover/thử lại thì ghi chú kèm theo.</text>
+<text x="40" y="662" font-size="12" font-weight="400" fill="#64748b">•  Khóa gom là turn_id trong một session_id; session chỉ là khóa lọc — Logs chỉ có 2 chế độ xem: request và lượt.</text>
+<text x="40" y="682" font-size="12" font-weight="400" fill="#64748b">•  Con nạp theo đợt 10 với nút "Hiện thêm 10 (còn n)"; số thứ tự con dùng "#n"; mở rộng hàng cha = danh sách request con với ô đường đi của chúng.</text>
+<text x="40" y="702" font-size="12" font-weight="400" fill="#64748b">•  Xuất dữ liệu tôn trọng chế độ xem: đang ở chế độ lượt thì 1 dòng xuất = 1 hàng tổng hợp.</text>
+</svg>
+<rect x="1275" y="2283" width="1202" height="642" fill="none" stroke="#e2e8f0"/>
+<svg x="1276" y="2284" width="1200" height="640" viewBox="0 0 1200 640">
+<rect width="1200" height="640" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">X · Danh sách lần thử — Attempt list · chi tiết 1 request trong Logs</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Trong hàng mở rộng của 1 request: mỗi lần thử là một dòng — leg · key dạng che · kết quả + thời gian chờ · hành động mà kịch bản lỗi của leg đã thực hiện</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">CÁC LẦN THỬ CỦA 1 REQUEST</text>
+<rect x="40" y="132" width="1120" height="196" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<circle cx="70" cy="162" r="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="70" y="166" font-size="11" font-weight="600" fill="#0f172a" text-anchor="middle">1</text>
+<text x="96" y="167" font-size="12" font-weight="600" fill="#0f172a">A-1</text>
+<text x="122" y="167" font-size="12" font-weight="400" fill="#64748b">· key ••••3f9a ·</text>
+<text x="222" y="167" font-size="12" font-weight="600" fill="#b91c1c">Timeout sau 30s</text>
+<text x="330" y="167" font-size="12" font-weight="400" fill="#64748b">· hành động:</text>
+<text x="408" y="167" font-size="12" font-weight="600" fill="#0f172a">timeout → Thử lại ×1</text>
+<circle cx="70" cy="200" r="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="70" y="204" font-size="11" font-weight="600" fill="#0f172a" text-anchor="middle">2</text>
+<text x="96" y="205" font-size="12" font-weight="600" fill="#0f172a">A-1</text>
+<text x="122" y="205" font-size="12" font-weight="400" fill="#64748b">· key ••••3f9a ·</text>
+<text x="222" y="205" font-size="12" font-weight="600" fill="#b91c1c">Lỗi 5xx (502) sau 812ms</text>
+<text x="378" y="205" font-size="12" font-weight="400" fill="#64748b">· hành động:</text>
+<text x="456" y="205" font-size="12" font-weight="600" fill="#0f172a">5xx → chuyển Leg kế</text>
+<circle cx="70" cy="238" r="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="70" y="242" font-size="11" font-weight="600" fill="#0f172a" text-anchor="middle">3</text>
+<text x="96" y="243" font-size="12" font-weight="600" fill="#0f172a">B-1</text>
+<text x="122" y="243" font-size="12" font-weight="400" fill="#64748b">· key ••••77c2 ·</text>
+<text x="222" y="243" font-size="12" font-weight="600" fill="#16a34a">Thành công sau 1.240ms</text>
+<text x="368" y="243" font-size="12" font-weight="400" fill="#64748b">· hành động:</text>
+<text x="446" y="243" font-size="12" font-weight="400" fill="#0f172a">không có — đã thành công</text>
+<path d="M64 262 H1136" stroke="#e2e8f0" stroke-width="1"/>
+<text x="64" y="288" font-size="12" font-weight="700" fill="#0f172a">Kết quả chung:</text>
+<text x="168" y="288" font-size="12" font-weight="700" fill="#16a34a">Thành công qua B-1 sau 3 lần thử</text>
+<text x="64" y="312" font-size="12" font-weight="400" fill="#64748b">Quyết định cổng: A-2 bị chặn bởi cổng TEXT Block trước khi thử — ghi thành dòng riêng ngay dưới danh sách, không tính là lần thử.</text>
+<text x="40" y="352" font-size="11" font-weight="400" fill="#64748b">Đây là nơi kịch bản lỗi riêng từng leg (mục P) đối chiếu được với hành vi thật.</text>
+<text x="40" y="392" font-size="12" font-weight="400" fill="#0f172a">KHI CHƯA CÓ DỮ LIỆU LẦN THỬ</text>
+<rect x="40" y="408" width="1120" height="54" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="64" y="441" font-size="12" font-weight="400" fill="#64748b">route_reason của route cuối: "leg A-1 timeout 2 lần → failover sang B-1 theo kịch bản lỗi" — hiển thị thay cho danh sách lần thử.</text>
+<text x="40" y="486" font-size="11" font-weight="400" fill="#64748b">Danh sách lần thử phụ thuộc dữ liệu attempt-level ở backend (UI-SPEC §14) — repo cũ chỉ ghi route cuối.</text>
+<text x="40" y="526" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="552" font-size="12" font-weight="400" fill="#64748b">•  Mỗi dòng lần thử: leg · key dạng che (mục R) · kết quả + thời gian chờ · hành động kịch bản lỗi của leg đã thực hiện ("timeout → Thử lại ×1", "→ chuyển Leg kế").</text>
+<text x="40" y="572" font-size="12" font-weight="400" fill="#64748b">•  Dòng cuối là kết quả chung; quyết định cổng liên quan ghi thành dòng riêng ngay dưới danh sách.</text>
+<text x="40" y="592" font-size="12" font-weight="400" fill="#64748b">•  Kịch bản lỗi riêng từng leg (mục P) trở nên đối chiếu được với hành vi thật tại danh sách này.</text>
+<text x="40" y="612" font-size="12" font-weight="400" fill="#64748b">•  Chưa có dữ liệu attempt-level thì hiển thị route_reason của route cuối thay thế.</text>
+</svg>
+</svg>

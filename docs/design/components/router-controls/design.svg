@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="576" viewBox="0 0 1200 576">
+<rect width="1200" height="576" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">D · Điều khiển router — segmented Allow/Block · tab pill</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Segmented Allow/Block cao 28px · mục chọn nền đặc + dấu ✓/× + chữ trắng đậm, không dựa vào màu đơn thuần · Tab pill cao 24px · Segmented khoảng thời gian cao 30px · luôn đúng 1 mục được chọn</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">SEGMENTED ALLOW/BLOCK — CỔNG THUỘC TÍNH</text>
+<text x="40" y="140" font-size="12" font-weight="600" fill="#0f172a">Cổng context</text>
+<rect x="40" y="148" width="134" height="28" rx="8" fill="#f1f5f9"/>
+<rect x="43" y="151" width="62" height="22" rx="6" fill="#16a34a"/>
+<text x="74" y="166" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✓ Allow</text>
+<rect x="108" y="151" width="63" height="22" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="139" y="166" text-anchor="middle" font-size="11" font-weight="400" fill="#64748b">Block</text>
+<text x="190" y="166" font-size="11" font-weight="400" fill="#64748b">mặc định từ catalog</text>
+<text x="40" y="196" font-size="11" font-weight="400" fill="#64748b">Allow đang chọn — nền success đặc, dấu ✓, chữ trắng đậm.</text>
+<text x="40" y="214" font-size="11" font-weight="400" fill="#64748b">Mục không chọn: nền surface, viền, chữ --muted mảnh.</text>
+<text x="640" y="140" font-size="12" font-weight="600" fill="#0f172a">Cổng nhà cung cấp</text>
+<rect x="640" y="148" width="134" height="28" rx="8" fill="#f1f5f9"/>
+<rect x="643" y="151" width="62" height="22" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="674" y="166" text-anchor="middle" font-size="11" font-weight="400" fill="#64748b">Allow</text>
+<rect x="708" y="151" width="63" height="22" rx="6" fill="#dc2626"/>
+<text x="739" y="166" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">× Block</text>
+<text x="790" y="166" font-size="11" font-weight="400" fill="#64748b">đang chặn (khác mặc định)</text>
+<text x="640" y="196" font-size="11" font-weight="400" fill="#64748b">Block đang chọn — nền error đặc, dấu ×, chữ trắng đậm.</text>
+<text x="640" y="214" font-size="11" font-weight="400" fill="#64748b">Nhãn phụ cho biết đây là giá trị ghi đè lên catalog.</text>
+<text x="40" y="258" font-size="12" font-weight="400" fill="#0f172a">TAB PILL</text>
+<rect x="40" y="274" width="76" height="24" rx="12" fill="#2563eb"/>
+<text x="78" y="289" text-anchor="middle" font-size="11" font-weight="600" fill="#ffffff">Tất cả</text>
+<rect x="128" y="274" width="96" height="24" rx="12" fill="#f1f5f9"/>
+<text x="176" y="289" text-anchor="middle" font-size="11" font-weight="400" fill="#64748b">Đang chạy</text>
+<rect x="236" y="274" width="76" height="24" rx="12" fill="#f1f5f9"/>
+<text x="274" y="289" text-anchor="middle" font-size="11" font-weight="400" fill="#64748b">Đã tắt</text>
+<text x="40" y="318" font-size="11" font-weight="400" fill="#64748b">Cao 24px, bo 12 · chọn = nền accent chữ trắng 600 · chưa chọn = nền --surface-muted chữ --muted.</text>
+<text x="40" y="352" font-size="12" font-weight="400" fill="#0f172a">SEGMENTED KHOẢNG THỜI GIAN</text>
+<rect x="40" y="368" width="224" height="30" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="68" y="387" text-anchor="middle" font-size="11" font-weight="400" fill="#64748b">1H</text>
+<rect x="100" y="372" width="48" height="22" rx="6" fill="#2563eb"/>
+<text x="124" y="387" text-anchor="middle" font-size="11" font-weight="600" fill="#ffffff">24H</text>
+<text x="180" y="387" text-anchor="middle" font-size="11" font-weight="400" fill="#64748b">7D</text>
+<text x="236" y="387" text-anchor="middle" font-size="11" font-weight="400" fill="#64748b">30D</text>
+<text x="40" y="418" font-size="11" font-weight="400" fill="#64748b">Khung cao 30px, bo 8, viền --border · mục chọn là ô con 22px nền accent.</text>
+<text x="640" y="352" font-size="12" font-weight="400" fill="#0f172a">KHÔNG LÀM — CHỌN BẰNG TINT NHẠT</text>
+<rect x="640" y="368" width="134" height="28" rx="8" fill="#f1f5f9"/>
+<rect x="643" y="371" width="62" height="22" rx="6" fill="#e2e8f0"/>
+<text x="674" y="386" text-anchor="middle" font-size="11" font-weight="600" fill="#16a34a">✓ Allow</text>
+<text x="739" y="386" text-anchor="middle" font-size="11" font-weight="400" fill="#64748b">Block</text>
+<path d="M796 370 l16 22 M812 370 l-16 22" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>
+<text x="640" y="418" font-size="11" font-weight="400" fill="#64748b">Nền tint nhạt cho trạng thái chọn — khó phân biệt, lỗi đã gặp ở bản demo.</text>
+<text x="40" y="462" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="486" font-size="12" font-weight="400" fill="#64748b">•  Mục đang chọn phải nhìn phát biết ngay, không dựa vào màu đơn thuần: Allow = nền --success đặc + ✓ + chữ trắng đậm; Block = nền --error đặc + × + chữ trắng đậm.</text>
+<text x="40" y="506" font-size="12" font-weight="400" fill="#64748b">•  Tuyệt đối không dùng nền tint nhạt cho trạng thái chọn của segmented Allow/Block.</text>
+<text x="40" y="526" font-size="12" font-weight="400" fill="#64748b">•  Nhãn phụ bên phải segmented phân biệt giá trị kế thừa ("mặc định từ catalog") và giá trị ghi đè ("đang chặn (khác mặc định)").</text>
+<text x="40" y="546" font-size="12" font-weight="400" fill="#64748b">•  Mọi segmented luôn có đúng 1 mục được chọn.</text>
+</svg>

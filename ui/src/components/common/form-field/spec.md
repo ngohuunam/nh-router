@@ -2,7 +2,7 @@
 
 **Tag:** `<nh-form-field>` · **Class:** `NhFormField`
 **Trạng thái:** `APPROVED` — 2026-11-21 (`nh-form-field.test.ts` 6/6 PASS, `tsc && vite build` PASS, Visual QA trên `showcase.html` Light/Dark + Desktop/Mobile 390px + `:user-invalid`/switch/input + đối chiếu `modern-web-guidance` PASS)
-**Nguồn hình thức:** `docs/design/COMPONENTS.md` §C · `design.svg` / `design-dark.svg` (snapshot từ `docs/design/mockups/05-components/components-sheet-{light,dark}-current.svg`)
+**Nguồn hình thức:** `docs/design/COMPONENTS.md` §C · `design.svg` (snapshot từ `docs/design/components/form/design.svg`)
 
 ## Mục đích & phạm vi
 
@@ -57,7 +57,14 @@ Thành phần trường biểu mẫu chuẩn hóa cho NH Router, bao gồm ô nh
 - **Mobile & Touch:** `@media (pointer: coarse)` nâng chiều cao tối thiểu lên `2.75rem` (44px); `@media (max-width: 640px)` đặt `font-size: max(1rem, 1em)` tránh iOS tự zoom.
 - CSS đặt tại `nh-form-field.styles.ts`, đăng ký 1 lần qua `document.adoptedStyleSheets` trong `index.ts`; mọi selector bắt đầu bằng `.nh-form-field`.
 
-## Sai lệch đã biết so với §C
+## Sai lệch đã biết so với §C & Ghi dấu theo dõi (`2026-11-21`)
 
+- **Đã điều chỉnh khớp mockup `docs/design/components/form/design.svg`:**
+  - Nâng kích thước fallback switch CSS (`.nh-form-field__switch--fallback`) từ `38×22px` (`2.375rem`) lên `40×22px` (`2.5rem`, `translateX(1.125rem)`).
+  - Thêm `margin-block-end: 0.125rem` ở `.nh-form-field__label-row` để khoảng cách nhãn ↔ ô là `8px` (`0.5rem`), trong khi khoảng cách ô ↔ hint giữ `6px` (`0.375rem`).
+- **Cố ý giữ khác mockup để tuân thủ tối thượng `modern-web-guidance` & `UI-SPEC.md`:**
+  - **Màu sắc & tương phản (`UI-SPEC §2`, `color`):** Giữ token `--border-strong` (`#64748b`), `--faint` (`#526077`), `--error-strong` (`#b91c1c`) đạt WCAG AA thay vì mã hex cũ (`#cbd5e1`, `#94a3b8`) trong file SVG minh họa.
+  - **Vòng `:focus-visible`:** Giữ opacity `25%` (`color-mix(in srgb, var(--accent) 25%, transparent)`) đồng bộ với `nh-button` / `nh-segmented` cho độ rõ focus (WCAG 2.4.7) thay vì giảm xuống `20%` như SVG.
+  - **Touch target & Mobile (`form-factor-adaptation`, `respect-os-text-scale`):** Dùng `min-block-size` (không khóa `height`), nâng lên `2.75rem` (44px) ở `@media (pointer: coarse)` và `max(1rem, 1em)` ở mobile.
 - Không cài thêm dependency `input-switch-polyfill` (tuân thủ `ui/AGENTS.md` §3 cấm tự ý thêm polyfill/dependency); thay bằng fallback CSS nhẹ + `role="switch"` khi `!('switch' in HTMLInputElement.prototype)`.
 - Chưa kiểm thử thực tế trên Safari/iOS (nơi hỗ trợ `<input type="checkbox" switch>` gốc) và screen reader.

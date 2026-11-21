@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="742" viewBox="0 0 1200 742">
+<rect width="1200" height="742" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">AD · Thanh phân trang (Pagination) — nh-pagination</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Đặt dưới bảng, dùng chung cho mọi bảng dài · nạp lazy: chỉ tải và dựng DOM dữ liệu của trang hiện tại · đổi bộ lọc / kích thước trang / chế độ xem thì quay về trang 1</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">THANH ĐẦY ĐỦ — ĐANG Ở TRANG 3 / 24</text>
+<path d="M40 140 H1160" stroke="#e2e8f0" stroke-width="1"/>
+<text x="40" y="178" font-size="13" font-weight="400" fill="#0f172a"><tspan>Tổng </tspan><tspan font-weight="600">1.184</tspan><tspan> dòng</tspan></text>
+<rect x="176" y="156" width="158" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="188" y="178" font-size="13" font-weight="400" fill="#0f172a">50 dòng/trang</text>
+<path d="M309 166 l5 5 l5 -5" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="540" y="156" width="36" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="558" y="179" font-size="16" font-weight="400" fill="#0f172a" text-anchor="middle">‹</text>
+<rect x="582" y="156" width="36" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="600" y="178" font-size="13" font-weight="400" fill="#0f172a" text-anchor="middle">1</text>
+<text x="636" y="178" font-size="13" font-weight="400" fill="#94a3b8" text-anchor="middle">…</text>
+<rect x="654" y="156" width="36" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="672" y="178" font-size="13" font-weight="400" fill="#0f172a" text-anchor="middle">2</text>
+<rect x="696" y="156" width="36" height="32" rx="8" fill="#2563eb" stroke="#2563eb"/><text x="714" y="178" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">3</text>
+<rect x="738" y="156" width="36" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="756" y="178" font-size="13" font-weight="400" fill="#0f172a" text-anchor="middle">4</text>
+<text x="792" y="178" font-size="13" font-weight="400" fill="#94a3b8" text-anchor="middle">…</text>
+<rect x="810" y="156" width="42" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="831" y="178" font-size="13" font-weight="400" fill="#0f172a" text-anchor="middle">24</text>
+<rect x="858" y="156" width="36" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="876" y="179" font-size="16" font-weight="400" fill="#0f172a" text-anchor="middle">›</text>
+<text x="922" y="178" font-size="13" font-weight="400" fill="#0f172a">Đi tới</text>
+<rect x="974" y="156" width="56" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="1002" y="178" font-size="13" font-weight="400" fill="#0f172a" text-anchor="middle">7</text>
+<text x="1042" y="178" font-size="11" font-weight="400" fill="#94a3b8">nhấn Enter</text>
+<text x="40" y="214" font-size="11" font-weight="400" fill="#64748b">Từ trái sang phải: nhãn Tổng n dòng (số theo bộ lọc hiện tại) · select kích thước trang 25 / 50 / 100 (mặc định 50) · cụm nút trang · ô Đi tới (Enter để nhảy).</text>
+<text x="40" y="232" font-size="11" font-weight="400" fill="#64748b">Trang hiện tại: nền accent đặc, chữ trắng đậm, có aria-current=“page” · nhãn select đổi thành “lượt/trang” ở chế độ xem theo lượt của Logs.</text>
+<text x="40" y="272" font-size="12" font-weight="400" fill="#0f172a">DISABLED Ở HAI ĐẦU — MỜ 50%, KHÔNG BẤM ĐƯỢC, NHÃN VẪN ĐỌC ĐƯỢC</text>
+<g opacity="0.5"><rect x="40" y="288" width="32" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="56" y="311" font-size="16" font-weight="400" fill="#0f172a" text-anchor="middle">‹</text></g>
+<rect x="78" y="288" width="32" height="32" rx="8" fill="#2563eb" stroke="#2563eb"/><text x="94" y="310" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">1</text>
+<rect x="116" y="288" width="32" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="132" y="310" font-size="13" font-weight="400" fill="#0f172a" text-anchor="middle">2</text>
+<rect x="154" y="288" width="32" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="170" y="310" font-size="13" font-weight="400" fill="#0f172a" text-anchor="middle">3</text>
+<text x="204" y="310" font-size="13" font-weight="400" fill="#94a3b8" text-anchor="middle">…</text>
+<rect x="222" y="288" width="38" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="241" y="310" font-size="13" font-weight="400" fill="#0f172a" text-anchor="middle">24</text>
+<rect x="266" y="288" width="32" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="282" y="311" font-size="16" font-weight="400" fill="#0f172a" text-anchor="middle">›</text>
+<rect x="620" y="288" width="32" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="636" y="311" font-size="16" font-weight="400" fill="#0f172a" text-anchor="middle">‹</text>
+<rect x="658" y="288" width="32" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="674" y="310" font-size="13" font-weight="400" fill="#0f172a" text-anchor="middle">1</text>
+<text x="708" y="310" font-size="13" font-weight="400" fill="#94a3b8" text-anchor="middle">…</text>
+<rect x="726" y="288" width="38" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="745" y="310" font-size="13" font-weight="400" fill="#0f172a" text-anchor="middle">22</text>
+<rect x="770" y="288" width="32" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="786" y="310" font-size="13" font-weight="400" fill="#0f172a" text-anchor="middle">23</text>
+<rect x="808" y="288" width="38" height="32" rx="8" fill="#2563eb" stroke="#2563eb"/><text x="827" y="310" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">24</text>
+<g opacity="0.5"><rect x="852" y="288" width="32" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="868" y="311" font-size="16" font-weight="400" fill="#0f172a" text-anchor="middle">›</text></g>
+<text x="40" y="342" font-size="11" font-weight="400" fill="#64748b">Trang 1 / 24 — nút ‹ (Trang trước) bị disabled.</text>
+<text x="620" y="342" font-size="11" font-weight="400" fill="#64748b">Trang 24 / 24 — nút › (Trang sau) bị disabled.</text>
+<text x="40" y="382" font-size="12" font-weight="400" fill="#0f172a">PILL DÒNG MỚI — KHI LIVE ĐANG CHẢY VÀ NGƯỜI DÙNG KHÔNG Ở TRANG 1</text>
+<rect x="40" y="396" width="254" height="28" rx="14" fill="#f1f5f9" stroke="#2563eb"/><circle cx="58" cy="410" r="4" fill="#2563eb"/><text x="70" y="414" font-size="12" font-weight="600" fill="#2563eb">Có 18 dòng mới — về trang 1</text>
+<text x="312" y="414" font-size="11" font-weight="400" fill="#64748b">Pill nằm phía trên bảng — không tự đổi trang; người dùng bấm mới quay về trang 1.</text>
+<text x="40" y="464" font-size="12" font-weight="400" fill="#0f172a">KHỔ HẸP &lt;640PX — TỰ XUỐNG 2 HÀNG, KHÔNG TRÀN NGANG</text>
+<rect x="40" y="480" width="560" height="96" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="56" y="513" font-size="12" font-weight="400" fill="#0f172a">Tổng 1.184 dòng</text>
+<rect x="196" y="494" width="142" height="28" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="208" y="513" font-size="12" font-weight="400" fill="#0f172a">50 dòng/trang</text>
+<path d="M318 503 l4.5 4.5 l4.5 -4.5" fill="none" stroke="#64748b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="56" y="530" width="30" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="71" y="553" font-size="15" font-weight="400" fill="#0f172a" text-anchor="middle">‹</text>
+<rect x="91" y="530" width="30" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="106" y="552" font-size="12" font-weight="400" fill="#0f172a" text-anchor="middle">1</text>
+<rect x="126" y="530" width="30" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="141" y="552" font-size="12" font-weight="400" fill="#0f172a" text-anchor="middle">2</text>
+<rect x="161" y="530" width="30" height="32" rx="8" fill="#2563eb" stroke="#2563eb"/><text x="176" y="552" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">3</text>
+<rect x="196" y="530" width="30" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="211" y="552" font-size="12" font-weight="400" fill="#0f172a" text-anchor="middle">4</text>
+<rect x="231" y="530" width="30" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="246" y="553" font-size="15" font-weight="400" fill="#0f172a" text-anchor="middle">›</text>
+<text x="281" y="552" font-size="12" font-weight="400" fill="#0f172a">Đi tới</text>
+<rect x="326" y="530" width="48" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="350" y="552" font-size="12" font-weight="400" fill="#0f172a" text-anchor="middle">3</text>
+<text x="40" y="600" font-size="11" font-weight="400" fill="#64748b">Hàng trên: tổng số + select kích thước trang · hàng dưới: cụm nút trang + ô Đi tới.</text>
+<text x="40" y="640" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="664" font-size="12" font-weight="400" fill="#64748b">•  Nút trang cao 32px, bo 8; số trang rút gọn tối đa ~7 mục — phần bị giấu thay bằng dấu … tĩnh, không bấm được.</text>
+<text x="40" y="684" font-size="12" font-weight="400" fill="#64748b">•  Mọi nút có nhãn chữ / aria đầy đủ (“Trang trước”, “Trang 2”…) để agent thao tác được.</text>
+<text x="40" y="704" font-size="12" font-weight="400" fill="#64748b">•  Hành vi lazy là một phần của component: chỉ dữ liệu của trang hiện tại được tải và dựng DOM.</text>
+<text x="40" y="724" font-size="12" font-weight="400" fill="#64748b">•  Khi LIVE đang chảy, pill “Có n dòng mới — về trang 1” hiện phía trên bảng và không tự đổi trang.</text>
+</svg>

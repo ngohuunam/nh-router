@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="440" viewBox="0 0 1200 440">
+<rect width="1200" height="440" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">N · Thanh trạng thái quy trình — process bar</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Thanh ngang cao 46px, bo 10, nền/viền theo họ ngữ nghĩa · xuất hiện theo ngữ cảnh ở đầu hoặc cuối vùng làm việc</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">THANH BẢN NHÁP — họ info, luôn hiện khi có nháp</text>
+<rect x="40" y="132" width="1120" height="46" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+<g fill="none" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round"><circle cx="66" cy="155" r="8"/><path d="M66 151 v5 M66 159.5 v0.5"/></g>
+<text x="84" y="160" font-size="13" font-weight="400" fill="#0f172a"><tspan font-weight="700">Bản nháp #3 — 5 thay đổi chưa commit</tspan><tspan> · thêm leg FAN GPT-5 · đổi thứ tự 2 leg · tắt client Cursor</tspan></text>
+<text x="836" y="160" font-size="12" font-weight="400" fill="#64748b">Hủy</text>
+<rect x="872" y="140" width="84" height="30" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="914" y="159" font-size="12" font-weight="600" fill="#0f172a" text-anchor="middle">Xem diff</text>
+<rect x="964" y="140" width="88" height="30" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="1008" y="159" font-size="12" font-weight="600" fill="#0f172a" text-anchor="middle">Mô phỏng</text>
+<rect x="1060" y="140" width="88" height="30" rx="8" fill="#2563eb"/>
+<text x="1104" y="159" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">Commit</text>
+<text x="40" y="202" font-size="11" font-weight="400" fill="#64748b">Icon + “Bản nháp #n — k thay đổi chưa commit” + tóm tắt thay đổi dạng chữ + cụm hành động ở phải (Hủy / Xem diff / Mô phỏng / Commit).</text>
+<text x="40" y="246" font-size="12" font-weight="400" fill="#0f172a">THANH KẾT QUẢ MÔ PHỎNG — họ cache/success</text>
+<rect x="40" y="262" width="1120" height="46" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+<g fill="none" stroke="#16a34a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="66" cy="285" r="8"/><path d="M62 285 l3 3 l5 -6"/></g>
+<text x="84" y="290" font-size="13" font-weight="400" fill="#0f172a"><tspan font-weight="700">Mô phỏng lúc 14:32:</tspan><tspan> Chuẩn qua 3 leg, dừng ở FAN · Tiết kiệm: lỗi ở leg 2 (cooldown)</tspan></text>
+<circle cx="1018" cy="285" r="3" fill="#16a34a"/>
+<text x="1028" y="290" font-size="12" font-weight="600" fill="#0f172a">Sẵn sàng commit</text>
+<text x="40" y="332" font-size="11" font-weight="400" fill="#64748b">“Mô phỏng lúc HH:MM:” + kết quả từng dây dạng chữ + trạng thái sẵn sàng commit ở phải.</text>
+<text x="40" y="376" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="400" font-size="12" font-weight="400" fill="#64748b">•  Thanh này là phần tử DOM dạng chữ đầy đủ — agent đọc được số thay đổi và kết quả; không phải banner trang trí.</text>
+<text x="40" y="420" font-size="12" font-weight="400" fill="#64748b">•  Hai biến thể đã dùng: thanh bản nháp (info) và thanh kết quả mô phỏng (cache/success).</text>
+</svg>

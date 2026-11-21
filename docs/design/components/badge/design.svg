@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="540" viewBox="0 0 1200 540">
+<rect width="1200" height="540" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">B · Badge &amp; trạng thái — nh-badge</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Pill cao 22px · bo 11px · chữ 11/600 · chấm 6px hoặc icon 11px trước chữ · trạng thái luôn là chấm/icon + chữ, không bao giờ chỉ màu</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">HỌ NGỮ NGHĨA — nền tint nhạt, chữ đậm cùng họ</text>
+<rect x="40" y="132" width="88" height="22" rx="11.0" fill="#dcfce7"/><circle cx="53" cy="143.0" r="3" fill="#16a34a"/><text x="61" y="147" font-size="11" font-weight="600" fill="#15803d">Đang chạy</text>
+<text x="40" y="172" font-size="11" font-weight="400" fill="#64748b">success</text>
+<rect x="164.42" y="132" width="76" height="22" rx="11.0" fill="#fee2e2"/><circle cx="177.42" cy="143.0" r="3" fill="#dc2626"/><text x="185.42" y="147" font-size="11" font-weight="600" fill="#b91c1c">Lỗi 5xx</text>
+<text x="164.42" y="172" font-size="11" font-weight="400" fill="#64748b">error</text>
+<rect x="276.08" y="132" width="101" height="22" rx="11.0" fill="#fef3c7"/><circle cx="289.08" cy="143.0" r="3" fill="#d97706"/><text x="297.08" y="147" font-size="11" font-weight="600" fill="#b45309">Quota ≥ 85%</text>
+<text x="276.08" y="172" font-size="11" font-weight="400" fill="#64748b">warning</text>
+<rect x="413.26" y="132" width="88" height="22" rx="11.0" fill="#ccfbf1"/><circle cx="426.26" cy="143.0" r="3" fill="#14b8a6"/><text x="434.26" y="147" font-size="11" font-weight="600" fill="#0f766e">Cache hit</text>
+<text x="413.26" y="172" font-size="11" font-weight="400" fill="#64748b">cache</text>
+<rect x="537.68" y="132" width="114" height="22" rx="11.0" fill="#dbeafe"/><circle cx="550.68" cy="143.0" r="3" fill="#2563eb"/><text x="558.68" y="147" font-size="11" font-weight="600" fill="#1d4ed8">Đang mô phỏng</text>
+<text x="537.68" y="172" font-size="11" font-weight="400" fill="#64748b">info</text>
+<rect x="687.6199999999999" y="132" width="69" height="22" rx="11.0" fill="#e2e8f0"/><circle cx="700.6199999999999" cy="143.0" r="3" fill="#64748b"/><text x="708.6199999999999" y="147" font-size="11" font-weight="600" fill="#475569">Đã tắt</text>
+<text x="687.6199999999999" y="172" font-size="11" font-weight="400" fill="#64748b">neutral</text>
+<text x="40" y="212" font-size="12" font-weight="400" fill="#0f172a">TRẠNG THÁI THẬT TRONG APP</text>
+<rect x="40" y="228" width="69" height="22" rx="11.0" fill="#dcfce7"/><circle cx="53" cy="239.0" r="3" fill="#16a34a"/><text x="61" y="243" font-size="11" font-weight="600" fill="#15803d">Active</text>
+<text x="40" y="268" font-size="11" font-weight="400" fill="#64748b">key / leg khả dụng</text>
+<rect x="145.28" y="228" width="108" height="22" rx="11.0" fill="#fef3c7"/><g stroke="#d97706" stroke-width="1.4" fill="none"><circle cx="158.28" cy="239.0" r="4.5"/><path d="M158.28 236.5 v2.5 l2 1.2"/></g><text x="166.28" y="243" font-size="11" font-weight="600" fill="#b45309">Cooldown 42s</text>
+<text x="145.28" y="268" font-size="11" font-weight="400" fill="#64748b">đếm ngược → tự về Active</text>
+<rect x="288.84000000000003" y="228" width="57" height="22" rx="11.0" fill="#fee2e2"/><circle cx="301.84000000000003" cy="239.0" r="3" fill="#dc2626"/><text x="309.84000000000003" y="243" font-size="11" font-weight="600" fill="#b91c1c">Dead</text>
+<text x="288.84000000000003" y="268" font-size="11" font-weight="400" fill="#64748b">key chết</text>
+<rect x="381.36" y="228" width="82" height="22" rx="11.0" fill="#e2e8f0"/><circle cx="394.36" cy="239.0" r="3" fill="#64748b"/><text x="402.36" y="243" font-size="11" font-weight="600" fill="#475569">Tạm dừng</text>
+<text x="381.36" y="268" font-size="11" font-weight="400" fill="#64748b">leg/provider tạm dừng</text>
+<rect x="499.4" y="228" width="76" height="22" rx="11.0" fill="#fee2e2"/><circle cx="512.4" cy="239.0" r="3" fill="#dc2626"/><text x="520.4" y="243" font-size="11" font-weight="600" fill="#b91c1c">CHỜ XÓA</text>
+<text x="499.4" y="268" font-size="11" font-weight="400" fill="#64748b">client chờ xóa trong nháp</text>
+<text x="40" y="308" font-size="12" font-weight="400" fill="#0f172a">BADGE LOẠI REQUEST — bảng màu riêng (UI-SPEC §4)</text>
+<rect x="40" y="324" width="90" height="22" rx="11.0" fill="#dbeafe"/><text x="50" y="339" font-size="11" font-weight="600" fill="#1d4ed8">TEXT + TOOL</text>
+<rect x="154.18" y="324" width="58" height="22" rx="11.0" fill="#ede9fe"/><text x="164.18" y="339" font-size="11" font-weight="600" fill="#6d28d9">VISION</text>
+<rect x="236.46" y="324" width="71" height="22" rx="11.0" fill="#fce7f3"/><text x="246.46" y="339" font-size="11" font-weight="600" fill="#be185d">SINH ẢNH</text>
+<rect x="331.5" y="324" width="84" height="22" rx="11.0" fill="#fef3c7"/><text x="341.5" y="339" font-size="11" font-weight="600" fill="#b45309">SINH VIDEO</text>
+<text x="40" y="384" font-size="12" font-weight="400" fill="#0f172a">PILL "BẮT BUỘC" — biến thể nhỏ 18px, họ error, luôn kèm hint giải thích</text>
+<text x="40" y="416" font-size="12" font-weight="600" fill="#0f172a">Template cho TEXT_TOOL</text>
+<rect x="196" y="402" width="66" height="18" rx="9.0" fill="#fee2e2"/><text x="206" y="415" font-size="10" font-weight="600" fill="#b91c1c">bắt buộc</text>
+<text x="40" y="440" font-size="11" font-weight="400" fill="#94a3b8">Mỗi client phải có dây TEXT_TOOL — validate chặn Commit nếu thiếu.</text>
+<g stroke="#94a3b8" stroke-width="1"><path d="M1130 132 v22 M1124 132 h12 M1124 154 h12"/></g>
+<text x="1100" y="172" font-size="11" font-weight="400" fill="#94a3b8">22px</text>
+<text x="700" y="384" font-size="12" font-weight="400" fill="#0f172a">KHÔNG LÀM — badge chỉ có màu, không chữ:</text>
+<rect x="700" y="398" width="30" height="22" rx="11" fill="#fee2e2"/><circle cx="715" cy="409" r="3" fill="#dc2626"/>
+<path d="M742 400 l14 18 M756 400 l-14 18" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>
+<text x="700" y="440" font-size="11" font-weight="400" fill="#94a3b8">Người dùng (và agent) không đọc được ý nghĩa.</text>
+<text x="40" y="486" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="510" font-size="12" font-weight="400" fill="#64748b">•  Màu badge đi theo ngữ nghĩa toàn app: success / error / warning / cache / info / neutral — không tự chế màu mới.</text>
+<text x="40" y="530" font-size="12" font-weight="400" fill="#64748b">•  Badge loại request dùng bảng màu §4 riêng, chỉ dành cho loại request, không dùng cho trạng thái.</text>
+</svg>

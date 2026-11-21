@@ -2,7 +2,7 @@
 
 **Tag:** `<nh-badge>` · **Class:** `NhBadge`
 **Trạng thái:** `APPROVED` — 2026-11-21 (`nh-badge.test.ts` 6/6 PASS, `tsc && vite build` PASS, Visual QA trên `showcase.html` Light/Dark + Desktop/Mobile 390px + đếm ngược cooldown + đối chiếu `modern-web-guidance` PASS)
-**Nguồn hình thức:** `docs/design/COMPONENTS.md` §B · `design.svg` / `design-dark.svg` (snapshot từ `docs/design/mockups/05-components/components-sheet-{light,dark}-current.svg`)
+**Nguồn hình thức:** `docs/design/COMPONENTS.md` §B · `design.svg` (snapshot từ `docs/design/components/badge/design.svg`)
 
 ## Mục đích & phạm vi
 

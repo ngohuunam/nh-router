@@ -37,7 +37,7 @@ cd d:\Code\nh-router\ui
 npm install                # chỉ lần đầu / khi đổi package.json
 npm run dev                # dev server http://localhost:5173 (showcase tại /showcase.html; proxy /api, /health -> 127.0.0.1:8000)
 npx vitest run src/__tests__/nh-<tên>.test.ts  # chạy nhanh 1 atom lúc dev (B2/B4)
-npx vitest run             # đo 2026-11-21 (singleThread jsdom): 24/24 PASS, ~4.9s
+npx vitest run             # đo 2026-11-21 (singleThread jsdom): 29/29 PASS
 npm run build              # đo 2026-11-21: PASS ~1.2s -> ui/dist/ (tsc + vite)
 python -m pytest tests/test_design_spec.py     # CHẠY TỪ GỐC REPO — quét docs/tokens: 13/13 PASS, ~1.5s
 python -m pytest -v        # Toàn bộ backend + benchmark 300k (~17.3s) — chỉ chạy khi sửa app/ hoặc lúc commit
@@ -53,7 +53,8 @@ python -m pytest -v        # Toàn bộ backend + benchmark 300k (~17.3s) — ch
 >
 > 1. **PHÁT TRIỂN THEO TỪNG ATOM:** Tuyệt đối KHÔNG làm một lượt nhiều atom khi chưa được phép rõ ràng. Mỗi phiên / lượt chỉ tập trung làm duy nhất 1 atom component.
 > 2. **CHU TRÌNH 6 BƯỚC BẮT BUỘC CHO MỖI ATOM:**
->    - **Bước 1 — Document atom (chuẩn `modern-web-guidance`):** Khởi tạo folder `ui/src/components/<nhóm>/<tên>/`, snapshot `design.svg` từ mockup gốc. **Bắt buộc tra cứu skill `modern-web-guidance`** (`search` / `retrieve`) về semantic HTML, ARIA, contrast, states — và **luôn tra kèm `css-layout`** khi atom có phần tử phụ tùy chọn (badge, icon, hint) hoặc đứng cạnh anh em theo hàng ngang (khóa `min-block-size` vùng nhãn/tiêu đề, dùng `subgrid` ở lưới cha) — trước khi viết `spec.md` (props, events, states, a11y, trạng thái `SPECIFIED` kèm ngày).
+>    - **Bước 1 — Document atom (chuẩn `modern-web-guidance`):** Khởi tạo folder `ui/src/components/<nhóm>/<tên>/`, copy snapshot `design.svg` từ `docs/design/components/<tên-mockup>/design.svg` (tra bảng ánh xạ tại `COMPONENT-DEV-GUIDE.md` §2.3). **Bắt buộc tra cứu skill `modern-web-guidance`** (`search` / `retrieve`) về semantic HTML, ARIA, contrast, states — và **luôn tra kèm `css-layout`** khi atom có phần tử phụ tùy chọn (badge, icon, hint) hoặc đứng cạnh anh em theo hàng ngang (khóa `min-block-size` vùng nhãn/tiêu đề, dùng `subgrid` ở lưới cha) — trước khi viết `spec.md` (props, events, states, a11y, trạng thái `SPECIFIED` kèm ngày).
+>    - **Nguyên tắc tối thượng (`modern-web-guidance` + `UI-SPEC.md` > Mockup):** Tuyệt đối tuân thủ 2 bộ quy tắc tối thượng là **`modern-web-guidance`** và **`UI-SPEC.md`** (`tokens.css` WCAG AA, `rem`, `min-block-size`, touch target ≥ 44px ở `pointer: coarse`, ARIA/semantics, `<dialog>`/`popover` gốc). **Nếu làm theo mockup (`design.svg`) mà vi phạm `modern-web-guidance` hoặc `UI-SPEC.md` thì TUYỆT ĐỐI KHÔNG làm theo mockup**, phải làm theo 2 bộ quy tắc này và ghi rõ vào `spec.md` để theo dõi.
 >    - **Bước 2 — Test đỏ:** Viết unit test tại `ui/src/__tests__/nh-<tên>.test.ts` theo đặc tả `spec.md` & `modern-web-guidance`; chạy `npx vitest run` và **xác nhận TEST ĐỎ (FAILED)** vì chưa có mã nguồn hoàn thiện.
 >    - **Bước 3 — Code:** Viết mã nguồn component `nh-<tên>.ts` (Light DOM, tokens CSS thuần, ≤ 250 dòng) và tích hợp demo vào `ui/src/showcase/main.ts` (**xếp các cặp biến thể đối lập — có/không badge, có/không icon — đứng cùng 1 hàng trên desktop** để lộ ngay lỗi lệch hàng nếu có).
 >    - **Bước 4 — Test xanh & Kiểm thử trình duyệt theo `modern-web-guidance`:**
@@ -105,8 +106,8 @@ python -m pytest -v        # Toàn bộ backend + benchmark 300k (~17.3s) — ch
 >   1. Nếu có atom chính thức đang dở dang (`SPECIFIED` / `IMPLEMENTED` / `TESTED`, không tính 2 file tạm cũ `app/command-palette/` và `studio/error-script-dialog/` khi chưa tới lượt §P/§AB) → **làm tiếp atom đó lên `APPROVED`**.
 >   2. Ngược lại → lấy **atom đầu tiên trong danh sách trên chưa `APPROVED`** và chạy ngay chu trình 6 bước (§3).
 
-- **Đã xong (`APPROVED`):** `common/button/` (§A), `common/badge/` (§B), `common/form-field/` (§C).
-- **Kế tiếp mặc định:** `common/segmented/` (§D).
+- **Đã xong (`APPROVED`):** `common/button/` (§A), `common/badge/` (§B), `common/form-field/` (§C), `common/segmented/` (§D).
+- **Kế tiếp mặc định:** `common/table/` (§E).
 - **Tạm thời có sẵn (chỉ thay khi tới lượt §P / §AB):** `studio/error-script-dialog/` (`IMPLEMENTED` tạm), `app/command-palette/` (`IMPLEMENTED` tạm).
 - **Trang showcase** (`ui/showcase.html` + `ui/src/showcase/`) đã sẵn sàng; mỗi atom mới phải thêm tab/section preview vào `ui/src/showcase/main.ts`.
 - Chưa tách `*.styles.ts` cho 2 component có sẵn; `app.css` vẫn giữ styles của chúng.

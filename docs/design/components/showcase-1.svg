@@ -1,0 +1,394 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="2516" height="2804" viewBox="0 0 2516 2804">
+<rect width="2516" height="2804" fill="#f8fafc"/>
+<text x="40" y="72" font-size="34" font-weight="700" fill="#0f172a">NH Router — Showcase trang 1/4 · §A–§H — Nhóm nền tảng</text>
+<text x="40" y="106" font-size="15" font-weight="400" fill="#64748b">Mỗi ô là bản design light desktop của 1 component trong COMPONENTS.md · 21/11/2026</text>
+<text x="40" y="140" font-size="15" font-weight="400" fill="#64748b">A · Button · B · Badge · C · Form · D · Router controls · E · Data table · F · Toast · G · Empty state · H · Dialog</text>
+<rect x="39" y="195" width="1202" height="562" fill="none" stroke="#e2e8f0"/>
+<svg x="40" y="196" width="1200" height="560" viewBox="0 0 1200 560">
+<rect width="1200" height="560" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">A · Button — nh-button</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Cao 32px (bản nhỏ 28px) · bo góc 8px · padding ngang 14px · chữ 13/600 (nhỏ 12/600) · icon Lucide 16px trước chữ, cách 6px</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">BIẾN THỂ — trạng thái mặc định</text>
+<rect x="40" y="132" width="100" height="32" rx="8" fill="#2563eb" stroke="#2563eb"/><path d="M55 147.0 l4 4 l7 -8" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="76" y="153" font-size="13" font-weight="600" fill="#ffffff">Commit</text>
+<text x="40" y="184" font-size="11" font-weight="400" fill="#64748b">Primary</text>
+<rect x="172" y="132" width="84" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="186" y="153" font-size="13" font-weight="600" fill="#0f172a">Hủy bỏ</text>
+<text x="172" y="184" font-size="11" font-weight="400" fill="#64748b">Secondary</text>
+<rect x="288" y="132" width="96" height="32" rx="8" fill="none" stroke="none"/><text x="302" y="153" font-size="13" font-weight="600" fill="#2563eb">Xem diff</text>
+<text x="288" y="184" font-size="11" font-weight="400" fill="#64748b">Ghost</text>
+<rect x="416" y="132" width="140" height="32" rx="8" fill="#dc2626" stroke="#dc2626"/><g stroke="#ffffff" stroke-width="1.8" fill="none" stroke-linecap="round"><path d="M430 143 h12 M433.5 143 v-2.5 h5 V143 M431.5 143 l0.8 10.5 h7.4 L440.5 143 M434.5 146.5 v4 M437.5 146.5 v4"/></g><text x="452" y="153" font-size="13" font-weight="600" fill="#ffffff">Xóa template</text>
+<text x="416" y="184" font-size="11" font-weight="400" fill="#64748b">Danger</text>
+<rect x="588" y="132" width="104" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><g stroke="#b91c1c" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M606 141 l-4 4 l4 4 M602 145 h6 a5 5 0 0 1 0 10 h-3"/></g><text x="624" y="153" font-size="13" font-weight="600" fill="#b91c1c">Hoàn tác</text>
+<text x="588" y="184" font-size="11" font-weight="400" fill="#64748b">Secondary-danger</text>
+<text x="40" y="232" font-size="12" font-weight="400" fill="#0f172a">TRẠNG THÁI — lấy Primary làm mẫu</text>
+<rect x="40" y="248" width="100" height="32" rx="8" fill="#2563eb" stroke="#2563eb"/><path d="M55 263.0 l4 4 l7 -8" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="76" y="269" font-size="13" font-weight="600" fill="#ffffff">Commit</text>
+<text x="40" y="300" font-size="11" font-weight="400" fill="#64748b">Default</text>
+<rect x="172" y="248" width="100" height="32" rx="8" fill="#1d4ed8" stroke="#1d4ed8"/><path d="M187 263.0 l4 4 l7 -8" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="208" y="269" font-size="13" font-weight="600" fill="#ffffff">Commit</text>
+<text x="172" y="300" font-size="11" font-weight="400" fill="#64748b">Hover — đậm 1 nấc</text>
+<rect x="304" y="248" width="100" height="32" rx="8" fill="#1e40af" stroke="#1e40af"/><path d="M319 263.0 l4 4 l7 -8" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="340" y="269" font-size="13" font-weight="600" fill="#ffffff">Commit</text>
+<text x="304" y="300" font-size="11" font-weight="400" fill="#64748b">Active — nhấn</text>
+<rect x="433" y="245" width="106" height="38" rx="11" fill="none" stroke="#2563eb" stroke-opacity="0.3" stroke-width="3"/><rect x="436" y="248" width="100" height="32" rx="8" fill="#2563eb" stroke="#2563eb"/><path d="M451 263.0 l4 4 l7 -8" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="472" y="269" font-size="13" font-weight="600" fill="#ffffff">Commit</text>
+<text x="436" y="300" font-size="11" font-weight="400" fill="#64748b">Focus (vòng 3px, mờ 25%)</text>
+<rect x="568" y="248" width="100" height="32" rx="8" fill="#e2e8f0" stroke="#e2e8f0"/><path d="M583 263.0 l4 4 l7 -8" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="604" y="269" font-size="13" font-weight="600" fill="#94a3b8">Commit</text>
+<text x="568" y="300" font-size="11" font-weight="400" fill="#64748b">Disabled</text>
+<rect x="700" y="248" width="116" height="32" rx="8" fill="#2563eb" stroke="#2563eb"/><path d="M722 256 a8 8 0 1 1 -8 8" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/><text x="738" y="269" font-size="13" font-weight="600" fill="#ffffff">Đang lưu…</text>
+<text x="700" y="300" font-size="11" font-weight="400" fill="#64748b">Loading</text>
+<text x="40" y="348" font-size="12" font-weight="400" fill="#0f172a">BẢN NHỎ — 28px, chữ 12/600</text>
+<rect x="40" y="364" width="76" height="28" rx="8" fill="#2563eb" stroke="#2563eb"/><text x="54" y="382" font-size="12" font-weight="600" fill="#ffffff">Lưu</text>
+<rect x="140" y="364" width="76" height="28" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="154" y="382" font-size="12" font-weight="600" fill="#0f172a">Hủy</text>
+<rect x="240" y="364" width="92" height="28" rx="8" fill="none" stroke="none"/><text x="254" y="382" font-size="12" font-weight="600" fill="#2563eb">Chi tiết</text>
+<g stroke="#94a3b8" stroke-width="1"><path d="M1130 132 v32 M1124 132 h12 M1124 164 h12"/></g>
+<text x="1096" y="184" font-size="11" font-weight="400" fill="#94a3b8">32px</text>
+<text x="40" y="448" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="474" font-size="12" font-weight="400" fill="#64748b">•  Mỗi màn hình chỉ có MỘT nút Primary.</text>
+<text x="40" y="494" font-size="12" font-weight="400" fill="#64748b">•  Hành động phá hủy (Danger) phải qua dialog xác nhận (mục H) — nút Danger không tự thực thi ngay.</text>
+<text x="40" y="514" font-size="12" font-weight="400" fill="#64748b">•  Secondary-danger dành cho hành động rút lại/nặng ký nhưng không phá hủy (vd Hoàn tác commit).</text>
+<text x="40" y="534" font-size="12" font-weight="400" fill="#64748b">•  Không dùng emoji làm icon trong bản thật — icon Lucide 16px, nét 2px.</text>
+<text x="40" y="554" font-size="12" font-weight="400" fill="#64748b">•  Disabled: nền mờ, chữ mờ, con trỏ mặc định, không phát event.</text>
+</svg>
+<rect x="1275" y="195" width="1202" height="542" fill="none" stroke="#e2e8f0"/>
+<svg x="1276" y="196" width="1200" height="540" viewBox="0 0 1200 540">
+<rect width="1200" height="540" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">B · Badge &amp; trạng thái — nh-badge</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Pill cao 22px · bo 11px · chữ 11/600 · chấm 6px hoặc icon 11px trước chữ · trạng thái luôn là chấm/icon + chữ, không bao giờ chỉ màu</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">HỌ NGỮ NGHĨA — nền tint nhạt, chữ đậm cùng họ</text>
+<rect x="40" y="132" width="88" height="22" rx="11.0" fill="#dcfce7"/><circle cx="53" cy="143.0" r="3" fill="#16a34a"/><text x="61" y="147" font-size="11" font-weight="600" fill="#15803d">Đang chạy</text>
+<text x="40" y="172" font-size="11" font-weight="400" fill="#64748b">success</text>
+<rect x="164.42" y="132" width="76" height="22" rx="11.0" fill="#fee2e2"/><circle cx="177.42" cy="143.0" r="3" fill="#dc2626"/><text x="185.42" y="147" font-size="11" font-weight="600" fill="#b91c1c">Lỗi 5xx</text>
+<text x="164.42" y="172" font-size="11" font-weight="400" fill="#64748b">error</text>
+<rect x="276.08" y="132" width="101" height="22" rx="11.0" fill="#fef3c7"/><circle cx="289.08" cy="143.0" r="3" fill="#d97706"/><text x="297.08" y="147" font-size="11" font-weight="600" fill="#b45309">Quota ≥ 85%</text>
+<text x="276.08" y="172" font-size="11" font-weight="400" fill="#64748b">warning</text>
+<rect x="413.26" y="132" width="88" height="22" rx="11.0" fill="#ccfbf1"/><circle cx="426.26" cy="143.0" r="3" fill="#14b8a6"/><text x="434.26" y="147" font-size="11" font-weight="600" fill="#0f766e">Cache hit</text>
+<text x="413.26" y="172" font-size="11" font-weight="400" fill="#64748b">cache</text>
+<rect x="537.68" y="132" width="114" height="22" rx="11.0" fill="#dbeafe"/><circle cx="550.68" cy="143.0" r="3" fill="#2563eb"/><text x="558.68" y="147" font-size="11" font-weight="600" fill="#1d4ed8">Đang mô phỏng</text>
+<text x="537.68" y="172" font-size="11" font-weight="400" fill="#64748b">info</text>
+<rect x="687.6199999999999" y="132" width="69" height="22" rx="11.0" fill="#e2e8f0"/><circle cx="700.6199999999999" cy="143.0" r="3" fill="#64748b"/><text x="708.6199999999999" y="147" font-size="11" font-weight="600" fill="#475569">Đã tắt</text>
+<text x="687.6199999999999" y="172" font-size="11" font-weight="400" fill="#64748b">neutral</text>
+<text x="40" y="212" font-size="12" font-weight="400" fill="#0f172a">TRẠNG THÁI THẬT TRONG APP</text>
+<rect x="40" y="228" width="69" height="22" rx="11.0" fill="#dcfce7"/><circle cx="53" cy="239.0" r="3" fill="#16a34a"/><text x="61" y="243" font-size="11" font-weight="600" fill="#15803d">Active</text>
+<text x="40" y="268" font-size="11" font-weight="400" fill="#64748b">key / leg khả dụng</text>
+<rect x="145.28" y="228" width="108" height="22" rx="11.0" fill="#fef3c7"/><g stroke="#d97706" stroke-width="1.4" fill="none"><circle cx="158.28" cy="239.0" r="4.5"/><path d="M158.28 236.5 v2.5 l2 1.2"/></g><text x="166.28" y="243" font-size="11" font-weight="600" fill="#b45309">Cooldown 42s</text>
+<text x="145.28" y="268" font-size="11" font-weight="400" fill="#64748b">đếm ngược → tự về Active</text>
+<rect x="288.84000000000003" y="228" width="57" height="22" rx="11.0" fill="#fee2e2"/><circle cx="301.84000000000003" cy="239.0" r="3" fill="#dc2626"/><text x="309.84000000000003" y="243" font-size="11" font-weight="600" fill="#b91c1c">Dead</text>
+<text x="288.84000000000003" y="268" font-size="11" font-weight="400" fill="#64748b">key chết</text>
+<rect x="381.36" y="228" width="82" height="22" rx="11.0" fill="#e2e8f0"/><circle cx="394.36" cy="239.0" r="3" fill="#64748b"/><text x="402.36" y="243" font-size="11" font-weight="600" fill="#475569">Tạm dừng</text>
+<text x="381.36" y="268" font-size="11" font-weight="400" fill="#64748b">leg/provider tạm dừng</text>
+<rect x="499.4" y="228" width="76" height="22" rx="11.0" fill="#fee2e2"/><circle cx="512.4" cy="239.0" r="3" fill="#dc2626"/><text x="520.4" y="243" font-size="11" font-weight="600" fill="#b91c1c">CHỜ XÓA</text>
+<text x="499.4" y="268" font-size="11" font-weight="400" fill="#64748b">client chờ xóa trong nháp</text>
+<text x="40" y="308" font-size="12" font-weight="400" fill="#0f172a">BADGE LOẠI REQUEST — bảng màu riêng (UI-SPEC §4)</text>
+<rect x="40" y="324" width="90" height="22" rx="11.0" fill="#dbeafe"/><text x="50" y="339" font-size="11" font-weight="600" fill="#1d4ed8">TEXT + TOOL</text>
+<rect x="154.18" y="324" width="58" height="22" rx="11.0" fill="#ede9fe"/><text x="164.18" y="339" font-size="11" font-weight="600" fill="#6d28d9">VISION</text>
+<rect x="236.46" y="324" width="71" height="22" rx="11.0" fill="#fce7f3"/><text x="246.46" y="339" font-size="11" font-weight="600" fill="#be185d">SINH ẢNH</text>
+<rect x="331.5" y="324" width="84" height="22" rx="11.0" fill="#fef3c7"/><text x="341.5" y="339" font-size="11" font-weight="600" fill="#b45309">SINH VIDEO</text>
+<text x="40" y="384" font-size="12" font-weight="400" fill="#0f172a">PILL "BẮT BUỘC" — biến thể nhỏ 18px, họ error, luôn kèm hint giải thích</text>
+<text x="40" y="416" font-size="12" font-weight="600" fill="#0f172a">Template cho TEXT_TOOL</text>
+<rect x="196" y="402" width="66" height="18" rx="9.0" fill="#fee2e2"/><text x="206" y="415" font-size="10" font-weight="600" fill="#b91c1c">bắt buộc</text>
+<text x="40" y="440" font-size="11" font-weight="400" fill="#94a3b8">Mỗi client phải có dây TEXT_TOOL — validate chặn Commit nếu thiếu.</text>
+<g stroke="#94a3b8" stroke-width="1"><path d="M1130 132 v22 M1124 132 h12 M1124 154 h12"/></g>
+<text x="1100" y="172" font-size="11" font-weight="400" fill="#94a3b8">22px</text>
+<text x="700" y="384" font-size="12" font-weight="400" fill="#0f172a">KHÔNG LÀM — badge chỉ có màu, không chữ:</text>
+<rect x="700" y="398" width="30" height="22" rx="11" fill="#fee2e2"/><circle cx="715" cy="409" r="3" fill="#dc2626"/>
+<path d="M742 400 l14 18 M756 400 l-14 18" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>
+<text x="700" y="440" font-size="11" font-weight="400" fill="#94a3b8">Người dùng (và agent) không đọc được ý nghĩa.</text>
+<text x="40" y="486" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="510" font-size="12" font-weight="400" fill="#64748b">•  Màu badge đi theo ngữ nghĩa toàn app: success / error / warning / cache / info / neutral — không tự chế màu mới.</text>
+<text x="40" y="530" font-size="12" font-weight="400" fill="#64748b">•  Badge loại request dùng bảng màu §4 riêng, chỉ dành cho loại request, không dùng cho trạng thái.</text>
+</svg>
+<rect x="1275" y="771" width="1202" height="662" fill="none" stroke="#e2e8f0"/>
+<svg x="1276" y="772" width="1200" height="660" viewBox="0 0 1200 660">
+<rect width="1200" height="660" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">C · Form — nh-input · nh-select · nh-switch</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Nhãn 12/600 trên ô, cách ô 8px · Ô nhập cao 36px · bo 8 · viền #cbd5e1 · chữ 13 · Hint 11px --faint dưới ô 6px</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">Ô NHẬP — 4 TRẠNG THÁI</text>
+<text x="40" y="140" font-size="12" font-weight="600" fill="#0f172a">Tên template</text>
+<rect x="40" y="148" width="240" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><text x="52" y="171" font-size="13" font-weight="400" fill="#0f172a">Chuẩn</text>
+<text x="40" y="202" font-size="11" font-weight="400" fill="#94a3b8">Tên hiển thị trong ma trận gán.</text>
+<text x="40" y="224" font-size="11" font-weight="400" fill="#64748b">Default</text>
+<text x="320" y="140" font-size="12" font-weight="600" fill="#0f172a">Tên client</text>
+<rect x="317" y="145" width="246" height="42" rx="11" fill="none" stroke="#2563eb" stroke-opacity="0.2" stroke-width="3"/><rect x="320" y="148" width="240" height="36" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1"/><text x="332" y="171" font-size="13" font-weight="400" fill="#0f172a">Claude Code</text>
+<text x="320" y="202" font-size="11" font-weight="400" fill="#94a3b8">Focus: viền accent + vòng mờ 3px.</text>
+<text x="320" y="224" font-size="11" font-weight="400" fill="#64748b">Focus</text>
+<text x="600" y="140" font-size="12" font-weight="600" fill="#0f172a">Tên provider</text>
+<rect x="600" y="148" width="240" height="36" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1"/><text x="612" y="171" font-size="13" font-weight="400" fill="#0f172a">Anthropic</text>
+<text x="600" y="202" font-size="11" font-weight="400" fill="#b91c1c">Tên này đã có trong catalog.</text>
+<text x="600" y="224" font-size="11" font-weight="400" fill="#64748b">Lỗi — viền error + chữ lỗi 11px</text>
+<text x="880" y="140" font-size="12" font-weight="600" fill="#0f172a">Token client</text>
+<rect x="880" y="148" width="240" height="36" rx="8" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1"/><text x="892" y="171" font-size="13" font-weight="400" fill="#94a3b8">nh-9f2…</text>
+<text x="880" y="202" font-size="11" font-weight="400" fill="#94a3b8">Disabled: không nhập được.</text>
+<text x="880" y="224" font-size="11" font-weight="400" fill="#64748b">Disabled</text>
+<text x="40" y="268" font-size="12" font-weight="400" fill="#0f172a">SELECT · SWITCH · CHECKBOX / RADIO</text>
+<text x="40" y="292" font-size="12" font-weight="600" fill="#0f172a">Template cho TEXT_TOOL</text>
+<rect x="40" y="300" width="240" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="52" y="323" font-size="13" font-weight="400" fill="#0f172a">Chuẩn</text>
+<path d="M256 315 l6 6 l6 -6" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="40" y="354" font-size="11" font-weight="400" fill="#64748b">Select: cùng cao/viền với input,</text>
+<text x="40" y="372" font-size="11" font-weight="400" fill="#64748b">chevron ▼ bên phải, màu --muted.</text>
+<text x="320" y="292" font-size="12" font-weight="600" fill="#0f172a">Bật / tắt client</text>
+<rect x="320" y="300" width="40" height="22" rx="11" fill="#2563eb"/><circle cx="350" cy="311" r="8" fill="#ffffff"/>
+<text x="368" y="315" font-size="12" font-weight="700" fill="#0f172a">Bật</text>
+<rect x="420" y="300" width="40" height="22" rx="11" fill="#e2e8f0"/><circle cx="430" cy="311" r="8" fill="#ffffff"/>
+<text x="468" y="315" font-size="12" font-weight="700" fill="#0f172a">Tắt</text>
+<text x="320" y="354" font-size="11" font-weight="400" fill="#64748b">Switch 40×22, núm 16–18px,</text>
+<text x="320" y="372" font-size="11" font-weight="400" fill="#64748b">dùng accent-color gốc.</text>
+<text x="600" y="292" font-size="12" font-weight="600" fill="#0f172a">Checkbox / radio</text>
+<rect x="600" y="300" width="16" height="16" rx="4" fill="#2563eb" stroke="#2563eb"/>
+<path d="M603 308 l3 3 l6 -6" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="624" y="313" font-size="12" font-weight="400" fill="#0f172a">Cho phép cache</text>
+<circle cx="608" cy="338" r="8" fill="none" stroke="#2563eb" stroke-width="2"/><circle cx="608" cy="338" r="4" fill="#2563eb"/>
+<text x="624" y="342" font-size="12" font-weight="400" fill="#0f172a">TEXT_TOOL</text>
+<text x="600" y="372" font-size="11" font-weight="400" fill="#64748b">Checkbox/radio: accent-color: var(--accent).</text>
+<text x="880" y="292" font-size="12" font-weight="600" fill="#0f172a">Khi nào báo lỗi?</text>
+<text x="880" y="318" font-size="12" font-weight="400" fill="#0f172a">Chỉ báo sau khi người dùng</text>
+<text x="880" y="338" font-size="12" font-weight="400" fill="#0f172a">đã chạm vào ô (:user-invalid).</text>
+<text x="880" y="358" font-size="11" font-weight="400" fill="#64748b">Chưa chạm thì không đỏ ô.</text>
+<text x="40" y="420" font-size="12" font-weight="400" fill="#0f172a">KHÔNG LÀM</text>
+<rect x="40" y="436" width="300" height="52" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="52" y="458" font-size="13" font-weight="400" fill="#0f172a">Tên provider</text>
+<rect x="360" y="428" width="220" height="34" rx="8" fill="#fee2e2" stroke="#fecaca"/>
+<text x="372" y="450" font-size="11" font-weight="600" fill="#b91c1c">Lỗi: tên đã tồn tại</text>
+<path d="M560 440 l14 18 M574 440 l-14 18" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>
+<text x="40" y="510" font-size="11" font-weight="400" fill="#64748b">Lỗi form hiện ngay dưới ô — không dùng toast.</text>
+<rect x="640" y="436" width="300" height="52" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="652" y="458" font-size="13" font-weight="400" fill="#94a3b8">Nhập tên template…</text>
+<path d="M960 444 l14 18 M974 444 l-14 18" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>
+<text x="640" y="510" font-size="11" font-weight="400" fill="#64748b">Nhãn luôn nằm trên ô — không thay bằng placeholder.</text>
+<g stroke="#94a3b8" stroke-width="1"><path d="M1130 148 v36 M1124 148 h12 M1124 184 h12"/></g>
+<text x="1096" y="202" font-size="11" font-weight="400" fill="#94a3b8">36px</text>
+<text x="40" y="556" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="582" font-size="12" font-weight="400" fill="#64748b">•  Lỗi hiện ngay dưới ô, viền --error + chữ lỗi 11px --error — không dùng toast cho lỗi form.</text>
+<text x="40" y="602" font-size="12" font-weight="400" fill="#64748b">•  Focus: viền --accent + vòng mờ 3px (accent, opacity 20%).</text>
+<text x="40" y="622" font-size="12" font-weight="400" fill="#64748b">•  Select dùng cùng chiều cao/viền với input; danh sách mở giữ dạng native của hệ điều hành (mục AC).</text>
+<text x="40" y="642" font-size="12" font-weight="400" fill="#64748b">•  Switch 40×22, checkbox/radio dùng accent-color gốc — không tự vẽ trạng thái bằng màu riêng.</text>
+</svg>
+<rect x="39" y="791" width="1202" height="578" fill="none" stroke="#e2e8f0"/>
+<svg x="40" y="792" width="1200" height="576" viewBox="0 0 1200 576">
+<rect width="1200" height="576" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">D · Điều khiển router — segmented Allow/Block · tab pill</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Segmented Allow/Block cao 28px · mục chọn nền đặc + dấu ✓/× + chữ trắng đậm, không dựa vào màu đơn thuần · Tab pill cao 24px · Segmented khoảng thời gian cao 30px · luôn đúng 1 mục được chọn</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">SEGMENTED ALLOW/BLOCK — CỔNG THUỘC TÍNH</text>
+<text x="40" y="140" font-size="12" font-weight="600" fill="#0f172a">Cổng context</text>
+<rect x="40" y="148" width="134" height="28" rx="8" fill="#f1f5f9"/>
+<rect x="43" y="151" width="62" height="22" rx="6" fill="#16a34a"/>
+<text x="74" y="166" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✓ Allow</text>
+<rect x="108" y="151" width="63" height="22" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="139" y="166" text-anchor="middle" font-size="11" font-weight="400" fill="#64748b">Block</text>
+<text x="190" y="166" font-size="11" font-weight="400" fill="#64748b">mặc định từ catalog</text>
+<text x="40" y="196" font-size="11" font-weight="400" fill="#64748b">Allow đang chọn — nền success đặc, dấu ✓, chữ trắng đậm.</text>
+<text x="40" y="214" font-size="11" font-weight="400" fill="#64748b">Mục không chọn: nền surface, viền, chữ --muted mảnh.</text>
+<text x="640" y="140" font-size="12" font-weight="600" fill="#0f172a">Cổng nhà cung cấp</text>
+<rect x="640" y="148" width="134" height="28" rx="8" fill="#f1f5f9"/>
+<rect x="643" y="151" width="62" height="22" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="674" y="166" text-anchor="middle" font-size="11" font-weight="400" fill="#64748b">Allow</text>
+<rect x="708" y="151" width="63" height="22" rx="6" fill="#dc2626"/>
+<text x="739" y="166" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">× Block</text>
+<text x="790" y="166" font-size="11" font-weight="400" fill="#64748b">đang chặn (khác mặc định)</text>
+<text x="640" y="196" font-size="11" font-weight="400" fill="#64748b">Block đang chọn — nền error đặc, dấu ×, chữ trắng đậm.</text>
+<text x="640" y="214" font-size="11" font-weight="400" fill="#64748b">Nhãn phụ cho biết đây là giá trị ghi đè lên catalog.</text>
+<text x="40" y="258" font-size="12" font-weight="400" fill="#0f172a">TAB PILL</text>
+<rect x="40" y="274" width="76" height="24" rx="12" fill="#2563eb"/>
+<text x="78" y="289" text-anchor="middle" font-size="11" font-weight="600" fill="#ffffff">Tất cả</text>
+<rect x="128" y="274" width="96" height="24" rx="12" fill="#f1f5f9"/>
+<text x="176" y="289" text-anchor="middle" font-size="11" font-weight="400" fill="#64748b">Đang chạy</text>
+<rect x="236" y="274" width="76" height="24" rx="12" fill="#f1f5f9"/>
+<text x="274" y="289" text-anchor="middle" font-size="11" font-weight="400" fill="#64748b">Đã tắt</text>
+<text x="40" y="318" font-size="11" font-weight="400" fill="#64748b">Cao 24px, bo 12 · chọn = nền accent chữ trắng 600 · chưa chọn = nền --surface-muted chữ --muted.</text>
+<text x="40" y="352" font-size="12" font-weight="400" fill="#0f172a">SEGMENTED KHOẢNG THỜI GIAN</text>
+<rect x="40" y="368" width="224" height="30" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="68" y="387" text-anchor="middle" font-size="11" font-weight="400" fill="#64748b">1H</text>
+<rect x="100" y="372" width="48" height="22" rx="6" fill="#2563eb"/>
+<text x="124" y="387" text-anchor="middle" font-size="11" font-weight="600" fill="#ffffff">24H</text>
+<text x="180" y="387" text-anchor="middle" font-size="11" font-weight="400" fill="#64748b">7D</text>
+<text x="236" y="387" text-anchor="middle" font-size="11" font-weight="400" fill="#64748b">30D</text>
+<text x="40" y="418" font-size="11" font-weight="400" fill="#64748b">Khung cao 30px, bo 8, viền --border · mục chọn là ô con 22px nền accent.</text>
+<text x="640" y="352" font-size="12" font-weight="400" fill="#0f172a">KHÔNG LÀM — CHỌN BẰNG TINT NHẠT</text>
+<rect x="640" y="368" width="134" height="28" rx="8" fill="#f1f5f9"/>
+<rect x="643" y="371" width="62" height="22" rx="6" fill="#e2e8f0"/>
+<text x="674" y="386" text-anchor="middle" font-size="11" font-weight="600" fill="#16a34a">✓ Allow</text>
+<text x="739" y="386" text-anchor="middle" font-size="11" font-weight="400" fill="#64748b">Block</text>
+<path d="M796 370 l16 22 M812 370 l-16 22" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>
+<text x="640" y="418" font-size="11" font-weight="400" fill="#64748b">Nền tint nhạt cho trạng thái chọn — khó phân biệt, lỗi đã gặp ở bản demo.</text>
+<text x="40" y="462" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="486" font-size="12" font-weight="400" fill="#64748b">•  Mục đang chọn phải nhìn phát biết ngay, không dựa vào màu đơn thuần: Allow = nền --success đặc + ✓ + chữ trắng đậm; Block = nền --error đặc + × + chữ trắng đậm.</text>
+<text x="40" y="506" font-size="12" font-weight="400" fill="#64748b">•  Tuyệt đối không dùng nền tint nhạt cho trạng thái chọn của segmented Allow/Block.</text>
+<text x="40" y="526" font-size="12" font-weight="400" fill="#64748b">•  Nhãn phụ bên phải segmented phân biệt giá trị kế thừa ("mặc định từ catalog") và giá trị ghi đè ("đang chặn (khác mặc định)").</text>
+<text x="40" y="546" font-size="12" font-weight="400" fill="#64748b">•  Mọi segmented luôn có đúng 1 mục được chọn.</text>
+</svg>
+<rect x="39" y="1403" width="1202" height="602" fill="none" stroke="#e2e8f0"/>
+<svg x="40" y="1404" width="1200" height="600" viewBox="0 0 1200 600">
+<rect width="1200" height="600" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">E · Bảng dữ liệu — nh-table</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Header 11px viết hoa --faint, kẻ dưới --border · Hàng cao 40px (bản gọn 34px), kẻ dưới #f1f5f9 · Cột số căn phải · cột tên 12/600 · badge trong bảng bản gọn cao 20px chữ 10</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">BẢNG CHUẨN — HÀNG 40PX</text>
+<text x="40" y="142" font-size="11" font-weight="600" fill="#94a3b8">TEMPLATE</text>
+<text x="330" y="142" font-size="11" font-weight="600" fill="#94a3b8">CLIENT</text>
+<text x="540" y="142" font-size="11" font-weight="600" fill="#94a3b8">LOẠI</text>
+<text x="700" y="142" font-size="11" font-weight="600" fill="#94a3b8">TRẠNG THÁI</text>
+<text x="1000" y="142" text-anchor="end" font-size="11" font-weight="600" fill="#94a3b8">LƯỢT</text>
+<text x="1160" y="142" text-anchor="end" font-size="11" font-weight="600" fill="#94a3b8">CHI PHÍ</text>
+<line x1="40" y1="150" x2="1160" y2="150" stroke="#cbd5e1" stroke-width="1"/>
+<text x="40" y="176" font-size="12" font-weight="600" fill="#0f172a">Chuẩn</text>
+<text x="330" y="176" font-size="12" font-weight="400" fill="#0f172a">Claude Code</text>
+<rect x="540" y="160" width="86" height="20" rx="10" fill="#f1f5f9"/><text x="583" y="174" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">TEXT + TOOL</text>
+<rect x="700" y="160" width="92" height="20" rx="10" fill="#f1f5f9"/><circle cx="712" cy="170" r="3" fill="#16a34a"/><text x="721" y="174" font-size="10" font-weight="600" fill="#0f172a">Đang chạy</text>
+<text x="1000" y="176" text-anchor="end" font-size="12" font-weight="400" fill="#0f172a">12.480</text>
+<text x="1160" y="176" text-anchor="end" font-size="12" font-weight="400" fill="#0f172a">312.400đ</text>
+<line x1="40" y1="190" x2="1160" y2="190" stroke="#f1f5f9" stroke-width="1"/>
+<rect x="40" y="190" width="1120" height="40" fill="#f8fafc"/>
+<text x="40" y="216" font-size="12" font-weight="600" fill="#0f172a">Tiết kiệm</text>
+<text x="330" y="216" font-size="12" font-weight="400" fill="#0f172a">Cursor</text>
+<rect x="540" y="200" width="58" height="20" rx="10" fill="#f1f5f9"/><text x="569" y="214" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">VISION</text>
+<rect x="700" y="200" width="86" height="20" rx="10" fill="#f1f5f9"/><circle cx="712" cy="210" r="3" fill="#d97706"/><text x="721" y="214" font-size="10" font-weight="600" fill="#0f172a">Cooldown</text>
+<text x="1000" y="216" text-anchor="end" font-size="12" font-weight="400" fill="#0f172a">8.214</text>
+<text x="1160" y="216" text-anchor="end" font-size="12" font-weight="400" fill="#0f172a">198.750đ</text>
+<line x1="40" y1="230" x2="1160" y2="230" stroke="#f1f5f9" stroke-width="1"/>
+<text x="40" y="256" font-size="12" font-weight="600" fill="#0f172a">Dự phòng</text>
+<text x="330" y="256" font-size="12" font-weight="400" fill="#0f172a">Cline</text>
+<rect x="540" y="240" width="86" height="20" rx="10" fill="#f1f5f9"/><text x="583" y="254" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">TEXT + TOOL</text>
+<rect x="700" y="240" width="70" height="20" rx="10" fill="#f1f5f9"/><circle cx="712" cy="250" r="3" fill="#64748b"/><text x="721" y="254" font-size="10" font-weight="600" fill="#0f172a">Đã tắt</text>
+<text x="1000" y="256" text-anchor="end" font-size="12" font-weight="400" fill="#0f172a">1.036</text>
+<text x="1160" y="256" text-anchor="end" font-size="12" font-weight="400" fill="#0f172a">24.900đ</text>
+<line x1="40" y1="270" x2="1160" y2="270" stroke="#f1f5f9" stroke-width="1"/>
+<text x="40" y="292" font-size="11" font-weight="400" fill="#64748b">Hàng giữa đang hover: nền #f8fafc · hàng bấm được có cursor pointer, bấm mở chi tiết.</text>
+<text x="40" y="336" font-size="12" font-weight="400" fill="#0f172a">BẢN GỌN — HÀNG 34PX</text>
+<text x="40" y="362" font-size="11" font-weight="600" fill="#94a3b8">TEMPLATE</text>
+<text x="330" y="362" font-size="11" font-weight="600" fill="#94a3b8">TRẠNG THÁI</text>
+<text x="760" y="362" text-anchor="end" font-size="11" font-weight="600" fill="#94a3b8">CHI PHÍ</text>
+<line x1="40" y1="370" x2="760" y2="370" stroke="#cbd5e1" stroke-width="1"/>
+<text x="40" y="392" font-size="12" font-weight="600" fill="#0f172a">Chuẩn</text>
+<rect x="330" y="380" width="92" height="20" rx="10" fill="#f1f5f9"/><circle cx="342" cy="390" r="3" fill="#16a34a"/><text x="351" y="394" font-size="10" font-weight="600" fill="#0f172a">Đang chạy</text>
+<text x="760" y="392" text-anchor="end" font-size="12" font-weight="400" fill="#0f172a">312.400đ</text>
+<line x1="40" y1="404" x2="760" y2="404" stroke="#f1f5f9" stroke-width="1"/>
+<text x="40" y="426" font-size="12" font-weight="600" fill="#0f172a">Tiết kiệm</text>
+<rect x="330" y="414" width="66" height="20" rx="10" fill="#f1f5f9"/><circle cx="342" cy="424" r="3" fill="#dc2626"/><text x="351" y="428" font-size="10" font-weight="600" fill="#b91c1c">Lỗi 5xx</text>
+<text x="760" y="426" text-anchor="end" font-size="12" font-weight="400" fill="#0f172a">198.750đ</text>
+<line x1="40" y1="438" x2="760" y2="438" stroke="#f1f5f9" stroke-width="1"/>
+<text x="40" y="460" font-size="11" font-weight="400" fill="#64748b">Bản gọn dùng cho bảng phụ / trong dialog — vẫn giữ badge 20px chữ 10 và cột số căn phải.</text>
+<text x="40" y="504" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="528" font-size="12" font-weight="400" fill="#64748b">•  Header 11px viết hoa màu --faint, đường kẻ dưới --border; kẻ giữa các hàng #f1f5f9 (dark: --border).</text>
+<text x="40" y="548" font-size="12" font-weight="400" fill="#64748b">•  Cột số luôn căn phải; cột tên 12/600; badge trong bảng dùng bản gọn cao 20px, chữ 10.</text>
+<text x="40" y="568" font-size="12" font-weight="400" fill="#64748b">•  Hover hàng nền #f8fafc (dark: --surface-muted); hàng bấm được có cursor pointer, bấm mở chi tiết.</text>
+</svg>
+<rect x="1275" y="1467" width="1202" height="634" fill="none" stroke="#e2e8f0"/>
+<svg x="1276" y="1468" width="1200" height="632" viewBox="0 0 1200 632">
+<rect width="1200" height="632" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">F · Toast — nh-toast</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Góc phải dưới · rộng 260–320px · bo 10 · nền surface, viền theo họ ngữ nghĩa · tiêu đề 11/600 + dòng phụ 10px --muted · mọi toast đều có nút × đóng, vùng bấm 28px</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">CÁC HỌ TOAST</text>
+<rect x="40" y="132" width="320" height="56" rx="10" fill="#ffffff" stroke="#16a34a"/>
+<text x="56" y="154" font-size="11" font-weight="600" fill="#0f172a">Đã lưu bản nháp</text>
+<text x="56" y="172" font-size="10" font-weight="400" fill="#64748b">Template Chuẩn áp dụng cho 3 client.</text>
+<rect x="328" y="138" width="28" height="28" rx="6" fill="none" stroke="#cbd5e1" stroke-dasharray="3 3"/>
+<path d="M338 148 l8 8 M346 148 l-8 8" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"/>
+<text x="40" y="206" font-size="11" font-weight="400" fill="#64748b">success / cache — viền --cache-border · tự tắt sau 8 giây · khung đứt nét = vùng bấm 28px của nút ×</text>
+<rect x="40" y="222" width="320" height="56" rx="10" fill="#ffffff" stroke="#dc2626"/>
+<text x="56" y="244" font-size="11" font-weight="600" fill="#0f172a">Không gửi được request</text>
+<text x="56" y="262" font-size="10" font-weight="400" fill="#64748b">Provider FAN trả 502 — đã chuyển leg dự phòng.</text>
+<path d="M338 238 l8 8 M346 238 l-8 8" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"/>
+<text x="40" y="296" font-size="11" font-weight="400" fill="#64748b">error — viền --error-border · KHÔNG bao giờ tự tắt, chỉ mất khi bấm × hoặc "Tắt hết"</text>
+<rect x="40" y="312" width="320" height="56" rx="10" fill="#ffffff" stroke="#2563eb"/>
+<text x="56" y="334" font-size="11" font-weight="600" fill="#0f172a">Đang mô phỏng</text>
+<text x="56" y="352" font-size="10" font-weight="400" fill="#64748b">Mô phỏng chạy trên bản nháp hiện tại.</text>
+<path d="M338 328 l8 8 M346 328 l-8 8" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"/>
+<text x="40" y="386" font-size="11" font-weight="400" fill="#64748b">info — tự tắt sau 8 giây</text>
+<text x="40" y="430" font-size="12" font-weight="400" fill="#0f172a">KHÔNG LÀM</text>
+<rect x="40" y="446" width="320" height="48" rx="10" fill="#ffffff" stroke="#dc2626"/>
+<text x="56" y="467" font-size="11" font-weight="600" fill="#0f172a">Lỗi kết nối provider</text>
+<text x="56" y="483" font-size="10" font-weight="400" fill="#64748b">Tự tắt sau 5 giây</text>
+<path d="M376 450 l16 22 M392 450 l-16 22" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>
+<text x="40" y="516" font-size="11" font-weight="400" fill="#64748b">Toast lỗi tự tắt — người dùng không nhìn trang lúc lỗi xảy ra là mất thông tin lỗi.</text>
+<text x="560" y="116" font-size="12" font-weight="400" fill="#0f172a">CHỒNG TOAST Ở GÓC PHẢI DƯỚI — TỐI ĐA 3</text>
+<rect x="560" y="132" width="600" height="224" rx="10" fill="#f1f5f9"/>
+<rect x="1030" y="146" width="86" height="22" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="1073" y="161" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Tắt hết</text>
+<rect x="856" y="178" width="280" height="48" rx="10" fill="#ffffff" stroke="#16a34a"/>
+<text x="870" y="198" font-size="11" font-weight="600" fill="#0f172a">Đã commit bản nháp</text>
+<text x="870" y="214" font-size="10" font-weight="400" fill="#64748b">Phiên bản 12 đang chạy.</text>
+<path d="M1118 190 l7 7 M1125 190 l-7 7" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"/>
+<rect x="856" y="234" width="280" height="48" rx="10" fill="#ffffff" stroke="#d97706"/>
+<text x="870" y="254" font-size="11" font-weight="600" fill="#0f172a">Quota sắp hết</text>
+<text x="870" y="270" font-size="10" font-weight="400" fill="#64748b">Key FAN đạt 85% hạn mức tháng.</text>
+<path d="M1118 246 l7 7 M1125 246 l-7 7" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"/>
+<rect x="856" y="290" width="280" height="48" rx="10" fill="#ffffff" stroke="#dc2626"/>
+<text x="870" y="310" font-size="11" font-weight="600" fill="#0f172a">Leg dự phòng cũng lỗi</text>
+<text x="870" y="326" font-size="10" font-weight="400" fill="#64748b">Request dừng tại leg cuối của chain.</text>
+<path d="M1118 302 l7 7 M1125 302 l-7 7" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"/>
+<text x="584" y="330" font-size="11" font-weight="400" fill="#94a3b8">góc phải dưới màn hình</text>
+<text x="560" y="380" font-size="11" font-weight="400" fill="#64748b">Từ 2 toast trở lên: nút nhỏ "Tắt hết" hiện phía trên chồng — một bấm dọn sạch cả chồng, kể cả toast lỗi,</text>
+<text x="560" y="398" font-size="11" font-weight="400" fill="#64748b">tránh cảnh toast che hết tầm nhìn mà tắt từng cái không kịp.</text>
+<text x="40" y="556" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="580" font-size="12" font-weight="400" fill="#64748b">•  Toast thành công / thông tin tự tắt sau 8 giây (chốt 2026-11-19 — dài hơn mức 5 giây cũ để kịp đọc).</text>
+<text x="40" y="600" font-size="12" font-weight="400" fill="#64748b">•  Toast lỗi không bao giờ tự tắt — chỉ mất khi người dùng bấm × hoặc "Tắt hết"; tối đa 3 toast chồng.</text>
+<text x="40" y="620" font-size="12" font-weight="400" fill="#64748b">•  Mọi toast đều có nút × với vùng bấm 28px để người dùng tắt chủ động bất cứ lúc nào.</text>
+</svg>
+<rect x="39" y="2039" width="1202" height="538" fill="none" stroke="#e2e8f0"/>
+<svg x="40" y="2040" width="1200" height="536" viewBox="0 0 1200 536">
+<rect width="1200" height="536" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">G · Trạng thái rỗng — empty state</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Giữa ô: icon Lucide 32px viền --faint · tiêu đề 13/600 · mô tả 11 --muted · nút hành động Primary bản nhỏ ở dưới · văn bản nói rõ "chưa có gì + cách tạo"</text>
+<rect x="40" y="110" width="540" height="280" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="60" y="136" font-size="11" font-weight="400" fill="#94a3b8">Routing Studio — danh sách template</text>
+<g fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round">
+<circle cx="310" cy="180" r="16"/>
+<path d="M310 171 v18 M301 180 h18"/>
+</g>
+<text x="310" y="230" text-anchor="middle" font-size="13" font-weight="600" fill="#0f172a">Chưa có template nào</text>
+<text x="310" y="250" text-anchor="middle" font-size="11" font-weight="400" fill="#64748b">Tạo template đầu tiên để bắt đầu định tuyến request cho client.</text>
+<rect x="250" y="268" width="120" height="28" rx="8" fill="#2563eb"/>
+<text x="310" y="286" text-anchor="middle" font-size="12" font-weight="600" fill="#ffffff">Tạo template</text>
+<text x="40" y="414" font-size="11" font-weight="400" fill="#64748b">Icon 32px --faint · tiêu đề 13/600 · mô tả 11 --muted · nút Primary bản nhỏ.</text>
+<rect x="620" y="110" width="540" height="280" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="640" y="136" font-size="11" font-weight="400" fill="#94a3b8">Logs — kết quả lọc</text>
+<g fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round">
+<circle cx="884" cy="174" r="11"/>
+<path d="M892 182 l10 10"/>
+</g>
+<text x="890" y="230" text-anchor="middle" font-size="13" font-weight="600" fill="#0f172a">Chưa có log nào trong khoảng này</text>
+<text x="890" y="250" text-anchor="middle" font-size="11" font-weight="400" fill="#64748b">Thử nới khoảng thời gian hoặc xóa bộ lọc để xem thêm.</text>
+<rect x="835" y="268" width="110" height="28" rx="8" fill="#2563eb"/>
+<text x="890" y="286" text-anchor="middle" font-size="12" font-weight="600" fill="#ffffff">Xóa bộ lọc</text>
+<text x="620" y="414" font-size="11" font-weight="400" fill="#64748b">Mô tả chỉ rõ cách khắc phục — không để ô trống trơn không lời giải thích.</text>
+<text x="40" y="458" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="482" font-size="12" font-weight="400" fill="#64748b">•  Mọi danh sách / bảng rỗng đều có empty state ở giữa ô — icon, tiêu đề, mô tả và nút hành động.</text>
+<text x="40" y="502" font-size="12" font-weight="400" fill="#64748b">•  Văn bản phải nói rõ "chưa có gì + cách tạo"; nút Primary bản nhỏ dẫn thẳng tới thao tác tạo / khắc phục.</text>
+</svg>
+<rect x="1275" y="2135" width="1202" height="630" fill="none" stroke="#e2e8f0"/>
+<svg x="1276" y="2136" width="1200" height="628" viewBox="0 0 1200 628">
+<rect width="1200" height="628" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">H · Dialog — thẻ &lt;dialog&gt; gốc (showModal)</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Rộng 560px (form) / 720px (nội dung rộng) · bo 14 · padding 20 · backdrop rgba(15,23,42,.5) · Popover cho menu/tooltip — không tự chế modal div · khóa cuộn nền khi dialog mở</text>
+<rect x="40" y="104" width="760" height="360" rx="12" fill="#0f172a" fill-opacity="0.5"/>
+<rect x="64" y="126" width="200" height="14" rx="4" fill="#ffffff" fill-opacity="0.35"/>
+<rect x="64" y="150" width="140" height="14" rx="4" fill="#ffffff" fill-opacity="0.25"/>
+<text x="64" y="446" font-size="11" font-weight="400" fill="#ffffff" fill-opacity="0.85">backdrop rgba(15,23,42,.5) — trang nền đứng yên hoàn toàn</text>
+<rect x="120" y="144" width="560" height="250" rx="14" fill="#ffffff"/>
+<text x="140" y="180" font-size="15" font-weight="700" fill="#0f172a">Xóa client Cursor khỏi bản nháp?</text>
+<text x="140" y="208" font-size="12" font-weight="400" fill="#64748b">Client này đang được gán template Chuẩn cho TEXT_TOOL.</text>
+<text x="140" y="226" font-size="12" font-weight="400" fill="#64748b">Xóa khỏi bản nháp sẽ gỡ mọi gán dây của client trong bản nháp này.</text>
+<rect x="440" y="330" width="72" height="34" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="476" y="351" text-anchor="middle" font-size="13" font-weight="600" fill="#0f172a">Hủy</text>
+<rect x="524" y="330" width="136" height="34" rx="8" fill="#dc2626"/>
+<text x="592" y="351" text-anchor="middle" font-size="12" font-weight="600" fill="#ffffff">Xóa khỏi bản nháp</text>
+<text x="40" y="490" font-size="11" font-weight="400" fill="#64748b">Dialog xác nhận phá hủy: nút Danger + câu chữ nói đúng hậu quả — "Xóa khỏi bản nháp", không viết chung chung "OK".</text>
+<text x="840" y="124" font-size="12" font-weight="400" fill="#0f172a">KÍCH THƯỚC</text>
+<text x="840" y="150" font-size="12" font-weight="400" fill="#0f172a">Form: rộng 560px</text>
+<text x="840" y="170" font-size="12" font-weight="400" fill="#0f172a">Nội dung rộng: 720px</text>
+<text x="840" y="190" font-size="12" font-weight="400" fill="#0f172a">Bo 14px · padding 20px</text>
+<text x="840" y="210" font-size="12" font-weight="400" fill="#0f172a">Tiêu đề 14–16/700</text>
+<text x="840" y="244" font-size="12" font-weight="400" fill="#0f172a">KHÓA CUỘN NỀN</text>
+<text x="840" y="270" font-size="12" font-weight="400" fill="#0f172a">Trang nền đứng yên hoàn toàn khi dialog mở —</text>
+<text x="840" y="288" font-size="12" font-weight="400" fill="#0f172a">cuộn chỉ diễn ra bên trong dialog.</text>
+<text x="840" y="308" font-size="11" font-weight="400" fill="#94a3b8">body overflow: hidden + overscroll-behavior: none</text>
+<text x="840" y="330" font-size="11" font-weight="400" fill="#94a3b8">Dialog lồng nhau vẫn giữ khóa tới khi dialog cuối cùng đóng.</text>
+<text x="840" y="364" font-size="12" font-weight="400" fill="#0f172a">KHÔNG LÀM</text>
+<rect x="840" y="380" width="300" height="92" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="856" y="406" font-size="12" font-weight="600" fill="#0f172a">Xóa client?</text>
+<rect x="1052" y="428" width="56" height="26" rx="6" fill="#2563eb"/>
+<text x="1080" y="445" text-anchor="middle" font-size="12" font-weight="600" fill="#ffffff">OK</text>
+<path d="M1116 384 l14 18 M1130 384 l-14 18" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>
+<text x="840" y="494" font-size="11" font-weight="400" fill="#64748b">Nút "OK" chung chung — không nói rõ</text>
+<text x="840" y="512" font-size="11" font-weight="400" fill="#64748b">hậu quả của hành động phá hủy.</text>
+<text x="40" y="532" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="556" font-size="12" font-weight="400" fill="#64748b">•  Dùng thẻ &lt;dialog&gt; gốc (showModal); menu / tooltip dùng Popover — không tự chế modal div.</text>
+<text x="40" y="576" font-size="12" font-weight="400" fill="#64748b">•  Khóa cuộn nền tới khi dialog cuối cùng đóng; nội dung dài cuộn trong dialog, không cuộn trang.</text>
+<text x="40" y="596" font-size="12" font-weight="400" fill="#64748b">•  Chân dialog: cụm nút ở bên phải — Hủy (Secondary) bên trái cụm, nút xác nhận ở ngoài cùng phải.</text>
+</svg>
+</svg>

@@ -2,7 +2,7 @@
 
 **Tag:** `<nh-button>` · **Class:** `NhButton`
 **Trạng thái:** `APPROVED` — 2026-11-21 (`nh-button.test.ts` 8/8 PASS, `tsc && vite build` PASS, Visual QA trên `showcase.html` Light/Dark + Desktop/Mobile 390px + đối chiếu `modern-web-guidance` PASS)
-**Nguồn hình thức:** `docs/design/COMPONENTS.md` §A · `design.svg` / `design-dark.svg` (snapshot từ `docs/design/mockups/05-components/components-sheet-{light,dark}-current.svg`)
+**Nguồn hình thức:** `docs/design/COMPONENTS.md` §A · `design.svg` / `design-dark.svg` (snapshot từ `docs/design/components/button/{design,design-dark}.svg`)
 
 ## Mục đích & phạm vi
 

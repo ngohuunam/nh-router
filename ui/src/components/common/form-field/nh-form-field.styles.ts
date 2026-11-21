@@ -22,6 +22,7 @@ export const nhFormFieldStyles = `
   align-items: center;
   gap: 0.5rem;
   min-block-size: 1.25rem;
+  margin-block-end: 0.125rem;
 }
 
 .nh-form-field__label-row nh-badge {
@@ -152,7 +153,7 @@ textarea.nh-form-field__control {
 .nh-form-field__switch--fallback {
   appearance: none;
   -webkit-appearance: none;
-  inline-size: 2.375rem;
+  inline-size: 2.5rem;
   block-size: 1.375rem;
   border-radius: 9999px;
   background-color: var(--border-strong);
@@ -177,7 +178,7 @@ textarea.nh-form-field__control {
 }
 
 .nh-form-field__switch--fallback:checked::before {
-  transform: translateX(1rem);
+  transform: translateX(1.125rem);
 }
 
 @media (pointer: coarse) {

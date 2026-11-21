@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="830" viewBox="0 0 1200 830">
+<rect width="1200" height="830" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">AB · Thẻ xác nhận lệnh AI (AI command card) — trong palette ⌘K</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Kết quả phân tích một câu lệnh ngôn ngữ tự nhiên (UI-SPEC §16) · hành động đánh số, viết bằng câu chữ đầy đủ · mỗi dòng có trạng thái riêng · dòng mô phỏng thu gọn dưới danh sách</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">THẺ CHÍNH — KẾT QUẢ PHÂN TÍCH LỆNH</text>
+<rect x="40" y="132" width="1120" height="300" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="64" y="164" font-size="14" font-weight="700" fill="#0f172a">Đã hiểu thành 3 hành động</text>
+<text x="64" y="186" font-size="12" font-weight="400" fill="#64748b">Câu lệnh gốc: “thêm leg STALI vào template Chuẩn, chỉ nhận context từ 128k trở lên, rồi xóa client Cursor bản thử”</text>
+<path d="M64 202 H1136" stroke="#e2e8f0" stroke-width="1"/>
+<circle cx="80" cy="224" r="11" fill="#f1f5f9" stroke="#cbd5e1"/><text x="80" y="229" font-size="12" font-weight="600" fill="#0f172a" text-anchor="middle">1</text>
+<text x="104" y="229" font-size="13" font-weight="400" fill="#0f172a">Thêm leg STALI · claude-sonnet vào cuối chain của template “Chuẩn” (loại TEXT_TOOL).</text>
+<rect x="996" y="213" width="100" height="22" rx="11" fill="#f1f5f9"/><path d="M1008 224 l3.5 3.5 l6 -7" fill="none" stroke="#16a34a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><text x="1024" y="228" font-size="11" font-weight="600" fill="#16a34a">Sẵn sàng</text>
+<circle cx="80" cy="258" r="11" fill="#f1f5f9" stroke="#cbd5e1"/><text x="80" y="263" font-size="12" font-weight="600" fill="#0f172a" text-anchor="middle">2</text>
+<text x="104" y="263" font-size="13" font-weight="400" fill="#0f172a">Đặt cổng (gate) cho leg vừa thêm: chỉ nhận model có context từ 128k trở lên.</text>
+<rect x="996" y="247" width="100" height="22" rx="11" fill="#f1f5f9"/><path d="M1008 258 l3.5 3.5 l6 -7" fill="none" stroke="#16a34a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><text x="1024" y="262" font-size="11" font-weight="600" fill="#16a34a">Sẵn sàng</text>
+<circle cx="80" cy="292" r="11" fill="#f1f5f9" stroke="#cbd5e1"/><text x="80" y="297" font-size="12" font-weight="600" fill="#0f172a" text-anchor="middle">3</text>
+<text x="104" y="297" font-size="13" font-weight="400" fill="#0f172a">Xóa client “Cursor bản thử” khỏi danh sách client.</text>
+<path d="M1004 286 l10 10 M1014 286 l-10 10" stroke="#dc2626" stroke-width="1.8" stroke-linecap="round"/><text x="1022" y="297" font-size="11" font-weight="600" fill="#b91c1c">Bị validate chặn</text>
+<text x="104" y="315" font-size="11" font-weight="400" fill="#b91c1c">Lý do: client đang bật — phải tắt client trước thì validate mới cho xóa.</text>
+<rect x="64" y="330" width="1072" height="36" rx="8" fill="#f1f5f9"/>
+<text x="80" y="353" font-size="12" font-weight="400" fill="#0f172a"><tspan font-weight="600">Mô phỏng:</tspan><tspan> 2 hành động sẵn sàng chạy trên 20 request gần nhất — 20 qua · 0 lỗi · hành động bị chặn không tham gia mô phỏng.</tspan></text>
+<rect x="64" y="382" width="104" height="34" rx="8" fill="#dc2626"/><text x="116" y="404" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">Commit</text>
+<rect x="180" y="382" width="104" height="34" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="232" y="404" font-size="13" font-weight="400" fill="#0f172a" text-anchor="middle">Xem diff</text>
+<text x="308" y="404" font-size="13" font-weight="400" fill="#64748b">Hủy</text>
+<text x="1136" y="404" font-size="11" font-weight="400" fill="#b91c1c" text-anchor="end">Commit hiện biến thể nguy hiểm vì có hành động phá hủy (xóa client).</text>
+<text x="40" y="456" font-size="11" font-weight="400" fill="#64748b">Chân thẻ: Commit (Primary; biến thể nguy hiểm khi có hành động phá hủy) · Xem diff · Hủy — người dùng tự bấm Commit, lệnh gõ không tự commit.</text>
+<text x="40" y="496" font-size="12" font-weight="400" fill="#0f172a">HAI BIẾN THỂ CỦA THẺ</text>
+<rect x="40" y="512" width="550" height="176" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="64" y="542" font-size="13" font-weight="700" fill="#0f172a">Biến thể hỏi lại — lệnh chưa rõ nghĩa</text>
+<text x="64" y="570" font-size="13" font-weight="400" fill="#0f172a">Bạn muốn thêm leg STALI vào template nào?</text>
+<rect x="64" y="584" width="76" height="28" rx="14" fill="#ffffff" stroke="#cbd5e1"/><text x="102" y="602" font-size="12" font-weight="400" fill="#0f172a" text-anchor="middle">Chuẩn</text>
+<rect x="152" y="584" width="96" height="28" rx="14" fill="#ffffff" stroke="#cbd5e1"/><text x="200" y="602" font-size="12" font-weight="400" fill="#0f172a" text-anchor="middle">Tiết kiệm</text>
+<rect x="260" y="584" width="100" height="28" rx="14" fill="#ffffff" stroke="#cbd5e1"/><text x="310" y="602" font-size="12" font-weight="400" fill="#0f172a" text-anchor="middle">Mạnh nhất</text>
+<text x="64" y="644" font-size="11" font-weight="400" fill="#64748b">Chọn một chip là tiếp tục phân tích câu lệnh —</text>
+<text x="64" y="662" font-size="11" font-weight="400" fill="#64748b">chưa tạo hành động và chưa commit.</text>
+<rect x="610" y="512" width="550" height="176" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="634" y="542" font-size="13" font-weight="700" fill="#0f172a">Biến thể trả lời tra cứu — lệnh là câu hỏi</text>
+<text x="634" y="570" font-size="13" font-weight="400" fill="#0f172a">Cache hit trong 24 giờ qua đạt 63% · chi phí 1.240.000đ.</text>
+<text x="634" y="590" font-size="13" font-weight="400" fill="#0f172a">Lỗi 24H: 12 request · tổng lượt prompt: 8.412 lượt.</text>
+<rect x="634" y="606" width="140" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="704" y="627" font-size="13" font-weight="400" fill="#0f172a" text-anchor="middle">Mở Dashboard</text>
+<text x="634" y="662" font-size="11" font-weight="400" fill="#64748b">Chỉ trả lời số liệu và mở trang liên quan — không có nút Commit.</text>
+<text x="40" y="728" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="752" font-size="12" font-weight="400" fill="#64748b">•  Danh sách hành động đánh số, mỗi dòng là câu chữ đầy đủ (đối tượng + vị trí + giá trị) — không icon-only, không viết tắt tên đối tượng.</text>
+<text x="40" y="772" font-size="12" font-weight="400" fill="#64748b">•  Mỗi dòng có trạng thái riêng: sẵn sàng, hoặc bị validate chặn kèm lý do màu đỏ ngay dưới dòng đó.</text>
+<text x="40" y="792" font-size="12" font-weight="400" fill="#64748b">•  Dòng kết quả mô phỏng (dạng thu gọn của thanh mô phỏng mục N) nằm dưới danh sách, trước chân thẻ.</text>
+<text x="40" y="812" font-size="12" font-weight="400" fill="#64748b">•  Biến thể hỏi lại thay danh sách bằng câu hỏi + hàng chip 28px (mục P); biến thể tra cứu thay bằng đoạn trả lời + nút mở trang, không có Commit.</text>
+</svg>

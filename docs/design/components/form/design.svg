@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="660" viewBox="0 0 1200 660">
+<rect width="1200" height="660" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">C · Form — nh-input · nh-select · nh-switch</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Nhãn 12/600 trên ô, cách ô 8px · Ô nhập cao 36px · bo 8 · viền #cbd5e1 · chữ 13 · Hint 11px --faint dưới ô 6px</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">Ô NHẬP — 4 TRẠNG THÁI</text>
+<text x="40" y="140" font-size="12" font-weight="600" fill="#0f172a">Tên template</text>
+<rect x="40" y="148" width="240" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><text x="52" y="171" font-size="13" font-weight="400" fill="#0f172a">Chuẩn</text>
+<text x="40" y="202" font-size="11" font-weight="400" fill="#94a3b8">Tên hiển thị trong ma trận gán.</text>
+<text x="40" y="224" font-size="11" font-weight="400" fill="#64748b">Default</text>
+<text x="320" y="140" font-size="12" font-weight="600" fill="#0f172a">Tên client</text>
+<rect x="317" y="145" width="246" height="42" rx="11" fill="none" stroke="#2563eb" stroke-opacity="0.2" stroke-width="3"/><rect x="320" y="148" width="240" height="36" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1"/><text x="332" y="171" font-size="13" font-weight="400" fill="#0f172a">Claude Code</text>
+<text x="320" y="202" font-size="11" font-weight="400" fill="#94a3b8">Focus: viền accent + vòng mờ 3px.</text>
+<text x="320" y="224" font-size="11" font-weight="400" fill="#64748b">Focus</text>
+<text x="600" y="140" font-size="12" font-weight="600" fill="#0f172a">Tên provider</text>
+<rect x="600" y="148" width="240" height="36" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1"/><text x="612" y="171" font-size="13" font-weight="400" fill="#0f172a">Anthropic</text>
+<text x="600" y="202" font-size="11" font-weight="400" fill="#b91c1c">Tên này đã có trong catalog.</text>
+<text x="600" y="224" font-size="11" font-weight="400" fill="#64748b">Lỗi — viền error + chữ lỗi 11px</text>
+<text x="880" y="140" font-size="12" font-weight="600" fill="#0f172a">Token client</text>
+<rect x="880" y="148" width="240" height="36" rx="8" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1"/><text x="892" y="171" font-size="13" font-weight="400" fill="#94a3b8">nh-9f2…</text>
+<text x="880" y="202" font-size="11" font-weight="400" fill="#94a3b8">Disabled: không nhập được.</text>
+<text x="880" y="224" font-size="11" font-weight="400" fill="#64748b">Disabled</text>
+<text x="40" y="268" font-size="12" font-weight="400" fill="#0f172a">SELECT · SWITCH · CHECKBOX / RADIO</text>
+<text x="40" y="292" font-size="12" font-weight="600" fill="#0f172a">Template cho TEXT_TOOL</text>
+<rect x="40" y="300" width="240" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="52" y="323" font-size="13" font-weight="400" fill="#0f172a">Chuẩn</text>
+<path d="M256 315 l6 6 l6 -6" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="40" y="354" font-size="11" font-weight="400" fill="#64748b">Select: cùng cao/viền với input,</text>
+<text x="40" y="372" font-size="11" font-weight="400" fill="#64748b">chevron ▼ bên phải, màu --muted.</text>
+<text x="320" y="292" font-size="12" font-weight="600" fill="#0f172a">Bật / tắt client</text>
+<rect x="320" y="300" width="40" height="22" rx="11" fill="#2563eb"/><circle cx="350" cy="311" r="8" fill="#ffffff"/>
+<text x="368" y="315" font-size="12" font-weight="700" fill="#0f172a">Bật</text>
+<rect x="420" y="300" width="40" height="22" rx="11" fill="#e2e8f0"/><circle cx="430" cy="311" r="8" fill="#ffffff"/>
+<text x="468" y="315" font-size="12" font-weight="700" fill="#0f172a">Tắt</text>
+<text x="320" y="354" font-size="11" font-weight="400" fill="#64748b">Switch 40×22, núm 16–18px,</text>
+<text x="320" y="372" font-size="11" font-weight="400" fill="#64748b">dùng accent-color gốc.</text>
+<text x="600" y="292" font-size="12" font-weight="600" fill="#0f172a">Checkbox / radio</text>
+<rect x="600" y="300" width="16" height="16" rx="4" fill="#2563eb" stroke="#2563eb"/>
+<path d="M603 308 l3 3 l6 -6" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="624" y="313" font-size="12" font-weight="400" fill="#0f172a">Cho phép cache</text>
+<circle cx="608" cy="338" r="8" fill="none" stroke="#2563eb" stroke-width="2"/><circle cx="608" cy="338" r="4" fill="#2563eb"/>
+<text x="624" y="342" font-size="12" font-weight="400" fill="#0f172a">TEXT_TOOL</text>
+<text x="600" y="372" font-size="11" font-weight="400" fill="#64748b">Checkbox/radio: accent-color: var(--accent).</text>
+<text x="880" y="292" font-size="12" font-weight="600" fill="#0f172a">Khi nào báo lỗi?</text>
+<text x="880" y="318" font-size="12" font-weight="400" fill="#0f172a">Chỉ báo sau khi người dùng</text>
+<text x="880" y="338" font-size="12" font-weight="400" fill="#0f172a">đã chạm vào ô (:user-invalid).</text>
+<text x="880" y="358" font-size="11" font-weight="400" fill="#64748b">Chưa chạm thì không đỏ ô.</text>
+<text x="40" y="420" font-size="12" font-weight="400" fill="#0f172a">KHÔNG LÀM</text>
+<rect x="40" y="436" width="300" height="52" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="52" y="458" font-size="13" font-weight="400" fill="#0f172a">Tên provider</text>
+<rect x="360" y="428" width="220" height="34" rx="8" fill="#fee2e2" stroke="#fecaca"/>
+<text x="372" y="450" font-size="11" font-weight="600" fill="#b91c1c">Lỗi: tên đã tồn tại</text>
+<path d="M560 440 l14 18 M574 440 l-14 18" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>
+<text x="40" y="510" font-size="11" font-weight="400" fill="#64748b">Lỗi form hiện ngay dưới ô — không dùng toast.</text>
+<rect x="640" y="436" width="300" height="52" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="652" y="458" font-size="13" font-weight="400" fill="#94a3b8">Nhập tên template…</text>
+<path d="M960 444 l14 18 M974 444 l-14 18" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>
+<text x="640" y="510" font-size="11" font-weight="400" fill="#64748b">Nhãn luôn nằm trên ô — không thay bằng placeholder.</text>
+<g stroke="#94a3b8" stroke-width="1"><path d="M1130 148 v36 M1124 148 h12 M1124 184 h12"/></g>
+<text x="1096" y="202" font-size="11" font-weight="400" fill="#94a3b8">36px</text>
+<text x="40" y="556" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="582" font-size="12" font-weight="400" fill="#64748b">•  Lỗi hiện ngay dưới ô, viền --error + chữ lỗi 11px --error — không dùng toast cho lỗi form.</text>
+<text x="40" y="602" font-size="12" font-weight="400" fill="#64748b">•  Focus: viền --accent + vòng mờ 3px (accent, opacity 20%).</text>
+<text x="40" y="622" font-size="12" font-weight="400" fill="#64748b">•  Select dùng cùng chiều cao/viền với input; danh sách mở giữ dạng native của hệ điều hành (mục AC).</text>
+<text x="40" y="642" font-size="12" font-weight="400" fill="#64748b">•  Switch 40×22, checkbox/radio dùng accent-color gốc — không tự vẽ trạng thái bằng màu riêng.</text>
+</svg>

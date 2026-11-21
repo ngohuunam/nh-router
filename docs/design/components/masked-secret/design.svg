@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="760" viewBox="0 0 1200 760">
+<rect width="1200" height="760" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">R · Trường &amp; hàng bí mật che — nh-secret</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Dùng cho API key ở mọi nơi xuất hiện · giá trị luôn che dạng sk-••••••••x7f2 — chỉ 4 ký tự cuối, phần giữa là • cố định, không lộ độ dài thật · Hiện key: xác nhận, tối đa 30 giây, ghi lịch sử xem</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">HÀNG KEY — PROVIDERS &amp; KEYS</text>
+<rect x="40" y="132" width="1120" height="52" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="56" y="164" font-size="12" font-weight="600" fill="#0f172a">APIKEY.FAN · key chính</text>
+<text x="320" y="164" font-size="13" font-weight="400" fill="#0f172a">sk-••••••••x7f2</text>
+<rect x="944" y="142" width="96" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="968" y="163" font-size="12" font-weight="600" fill="#0f172a">Hiện key</text>
+<rect x="1052" y="142" width="96" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="1074" y="163" font-size="12" font-weight="600" fill="#0f172a">Sao chép</text>
+<text x="40" y="206" font-size="11" font-weight="400" fill="#64748b">Sao chép key đi qua nút riêng — không cần hiện key. Agent không bao giờ nhận được giá trị key đầy đủ qua bề mặt dữ liệu, chỉ nhận dạng che + 4 ký tự cuối.</text>
+<text x="40" y="246" font-size="12" font-weight="400" fill="#0f172a">ĐANG HIỆN — TỰ CHE SAU 30 GIÂY VÀ GHI LỊCH SỬ XEM</text>
+<rect x="40" y="262" width="1120" height="52" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="56" y="294" font-size="12" font-weight="600" fill="#0f172a">APIKEY.FAN · key chính</text>
+<text x="320" y="294" font-size="13" font-weight="400" fill="#0f172a">sk-4f8ac2b91d77e05aa3c6x7f2</text>
+<rect x="560" y="277" width="132" height="22" rx="11" fill="#fef3c7"/><text x="574" y="292" font-size="11" font-weight="600" fill="#b45309">Tự che sau 0:27</text>
+<rect x="1024" y="272" width="124" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="1058" y="293" font-size="12" font-weight="600" fill="#0f172a">Che ngay</text>
+<text x="40" y="336" font-size="11" font-weight="400" fill="#64748b">Lịch sử xem: Ngô Hữu Nam đã xem key này · 21/11/2026 09:41.</text>
+<text x="40" y="358" font-size="11" font-weight="400" fill="#64748b">Hiện key bắt buộc xác nhận trước; hiện tối đa 30 giây rồi tự che lại, và ghi vào lịch sử xem (ai xem, khi nào).</text>
+<text x="40" y="398" font-size="12" font-weight="400" fill="#0f172a">Ô NHẬP KEY MỚI — NHẬP XONG LÀ CHE NGAY</text>
+<text x="40" y="424" font-size="12" font-weight="600" fill="#0f172a">API key</text>
+<rect x="40" y="432" width="360" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="52" y="455" font-size="13" font-weight="400" fill="#0f172a">••••••••••••••••••••</text>
+<text x="40" y="488" font-size="11" font-weight="400" fill="#64748b">Ô nhập key trong form leg cũng vậy: nhập xong là che ngay — không có trạng thái "hiện sẵn" trong form.</text>
+<text x="40" y="528" font-size="12" font-weight="400" fill="#0f172a">NGOẠI LỆ — TOKEN CLIENT KHÔNG THUỘC COMPONENT NÀY</text>
+<rect x="40" y="544" width="1120" height="52" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="56" y="576" font-size="12" font-weight="600" fill="#0f172a">Token client — Claude Code</text>
+<text x="340" y="576" font-size="13" font-weight="400" fill="#0f172a">nh-••••••••9f2c</text>
+<rect x="932" y="554" width="110" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="954" y="575" font-size="12" font-weight="600" fill="#0f172a">Hiện token</text>
+<rect x="1052" y="554" width="96" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="1074" y="575" font-size="12" font-weight="600" fill="#0f172a">Sao chép</text>
+<text x="40" y="618" font-size="11" font-weight="400" fill="#64748b">Token client chỉ là định danh xác thực client gọi tới, không phải bí mật: "Hiện token" mở ngay — không xác nhận, không tự che, không ghi lịch sử; sao chép tự do.</text>
+<text x="40" y="662" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="686" font-size="12" font-weight="400" fill="#64748b">•  Giá trị key luôn hiển thị dạng che: chỉ 4 ký tự cuối, phần giữa là • cố định — không lộ độ dài thật.</text>
+<text x="40" y="706" font-size="12" font-weight="400" fill="#64748b">•  Hiện key: bắt buộc xác nhận, hiện tối đa 30 giây rồi tự che lại, và ghi vào lịch sử xem (ai xem, khi nào).</text>
+<text x="40" y="726" font-size="12" font-weight="400" fill="#64748b">•  Ô nhập key mới: nhập xong là che ngay; sao chép qua nút riêng, không cần hiện key.</text>
+<text x="40" y="746" font-size="12" font-weight="400" fill="#64748b">•  Đừng áp kỷ luật của mục R lên token client — token chỉ dùng cùng kiểu hiển thị rút gọn cho gọn bảng.</text>
+</svg>

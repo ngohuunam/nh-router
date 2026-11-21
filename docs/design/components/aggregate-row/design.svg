@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="740" viewBox="0 0 1200 740">
+<rect width="1200" height="740" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">W · Hàng tổng hợp — Aggregate row · lượt prompt trong Logs</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Hàng cha trong bảng Logs ở chế độ gom nhóm: hiển thị tổng thật của các request con · kết quả của hàng cha suy từ con · khóa gom là turn_id trong một session_id</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">HÀNG CHA — CHẾ ĐỘ XEM THEO LƯỢT</text>
+<rect x="40" y="132" width="1120" height="104" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="40" y="132" width="1120" height="28" fill="#f1f5f9"/>
+<path d="M40 160 H1160 M40 198 H1160" stroke="#cbd5e1" stroke-width="1"/>
+<text x="72" y="150" font-size="11" font-weight="600" fill="#64748b">LƯỢT</text>
+<text x="330" y="150" font-size="11" font-weight="600" fill="#64748b">REQUEST</text>
+<text x="440" y="150" font-size="11" font-weight="600" fill="#64748b">TOKENS VÀO · CACHE · RA</text>
+<text x="690" y="150" font-size="11" font-weight="600" fill="#64748b">CHI PHÍ</text>
+<text x="800" y="150" font-size="11" font-weight="600" fill="#64748b">GIÁ GỐC</text>
+<text x="900" y="150" font-size="11" font-weight="600" fill="#64748b">TIẾT KIỆM</text>
+<text x="1000" y="150" font-size="11" font-weight="600" fill="#64748b">GHI CHÚ</text>
+<path d="M48 174 l5 5 l5 -5" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="72" y="183" font-size="12" font-weight="600" fill="#0f172a">Lượt #128 · Claude Code</text>
+<text x="330" y="183" font-size="12" font-weight="400" fill="#0f172a">24 request</text>
+<text x="440" y="183" font-size="12" font-weight="400" fill="#0f172a">182.4k · 96.1k · 21.3k</text>
+<text x="690" y="183" font-size="12" font-weight="400" fill="#0f172a">₫19.640</text>
+<text x="800" y="183" font-size="12" font-weight="400" fill="#0f172a">₫31.200</text>
+<text x="900" y="183" font-size="12" font-weight="400" fill="#0f172a">37%</text>
+<text x="1000" y="183" font-size="12" font-weight="600" fill="#d97706">2 failover</text>
+<path d="M50 209 l6 6 l-6 6" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="72" y="221" font-size="12" font-weight="600" fill="#0f172a">Lượt #129 · Cursor</text>
+<text x="330" y="221" font-size="12" font-weight="400" fill="#0f172a">6 request</text>
+<text x="440" y="221" font-size="12" font-weight="400" fill="#0f172a">41.2k · 0 · 3.8k</text>
+<text x="690" y="221" font-size="12" font-weight="400" fill="#0f172a">₫4.120</text>
+<text x="800" y="221" font-size="12" font-weight="400" fill="#0f172a">₫4.120</text>
+<text x="900" y="221" font-size="12" font-weight="400" fill="#0f172a">0%</text>
+<text x="1000" y="221" font-size="12" font-weight="600" fill="#b91c1c">Lỗi — mọi con đều lỗi</text>
+<text x="40" y="260" font-size="11" font-weight="400" fill="#64748b">Số của hàng cha là tổng thật của các con — không phải số của một request lẻ. Hàng cha chỉ lỗi khi MỌI request con đều lỗi; có failover/thử lại thì ghi chú kèm theo.</text>
+<text x="40" y="300" font-size="12" font-weight="400" fill="#0f172a">VÙNG MỞ RỘNG CỦA LƯỢT #128 — REQUEST CON NẠP THEO ĐỢT 10</text>
+<rect x="40" y="316" width="1120" height="216" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="64" y="342" font-size="12" font-weight="400" fill="#64748b">Tổng lượt: 24 request · 182.4k tokens vào · 96.1k cache · 21.3k ra · chi phí ₫19.640 · tiết kiệm 37%</text>
+<path d="M64 356 H1136" stroke="#e2e8f0" stroke-width="1"/>
+<text x="64" y="384" font-size="12" font-weight="400" fill="#94a3b8">#1</text>
+<text x="104" y="384" font-size="12" font-weight="400" fill="#64748b">14:02:11</text>
+<text x="190" y="384" font-size="12" font-weight="400" fill="#0f172a">A-1</text>
+<text x="1000" y="384" font-size="12" font-weight="600" fill="#16a34a">Thành công</text>
+<text x="64" y="414" font-size="12" font-weight="400" fill="#94a3b8">#2</text>
+<text x="104" y="414" font-size="12" font-weight="400" fill="#64748b">14:02:19</text>
+<text x="190" y="414" font-size="12" font-weight="400" fill="#0f172a">A-1</text>
+<text x="216" y="414" font-size="12" font-weight="600" fill="#b91c1c">× 5xx</text>
+<text x="262" y="414" font-size="12" font-weight="400" fill="#0f172a">→ B-1</text>
+<text x="1000" y="414" font-size="12" font-weight="600" fill="#16a34a">Thành công</text>
+<text x="64" y="444" font-size="12" font-weight="400" fill="#94a3b8">#3</text>
+<text x="104" y="444" font-size="12" font-weight="400" fill="#64748b">14:02:26</text>
+<text x="190" y="444" font-size="12" font-weight="400" fill="#0f172a">A-2</text>
+<text x="218" y="444" font-size="12" font-weight="400" fill="#64748b">cổng: TEXT Block</text>
+<text x="322" y="444" font-size="12" font-weight="400" fill="#0f172a">→ B-1</text>
+<text x="1000" y="444" font-size="12" font-weight="600" fill="#16a34a">Thành công</text>
+<text x="64" y="478" font-size="12" font-weight="400" fill="#94a3b8">…</text>
+<rect x="460" y="492" width="280" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="600" y="512" font-size="12" font-weight="400" fill="#0f172a" text-anchor="middle">Hiện thêm 10 (còn 14)</text>
+<text x="40" y="556" font-size="11" font-weight="400" fill="#64748b">Mở hàng cha chỉ dựng 10 con đầu — không dựng toàn bộ con một lúc. Vùng mở rộng không đặt max-height, không cuộn riêng: cuộn bằng trang chính. Đầu vùng mở rộng có dòng tổng của lượt để đối chiếu.</text>
+<text x="40" y="596" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="622" font-size="12" font-weight="400" fill="#64748b">•  Hàng cha hiển thị tổng thật của các request con: số request · tokens vào/cache/ra · chi phí · giá gốc · tiết kiệm %.</text>
+<text x="40" y="642" font-size="12" font-weight="400" fill="#64748b">•  Kết quả hàng cha suy từ con: chỉ lỗi khi MỌI request con đều lỗi; có failover/thử lại thì ghi chú kèm theo.</text>
+<text x="40" y="662" font-size="12" font-weight="400" fill="#64748b">•  Khóa gom là turn_id trong một session_id; session chỉ là khóa lọc — Logs chỉ có 2 chế độ xem: request và lượt.</text>
+<text x="40" y="682" font-size="12" font-weight="400" fill="#64748b">•  Con nạp theo đợt 10 với nút "Hiện thêm 10 (còn n)"; số thứ tự con dùng "#n"; mở rộng hàng cha = danh sách request con với ô đường đi của chúng.</text>
+<text x="40" y="702" font-size="12" font-weight="400" fill="#64748b">•  Xuất dữ liệu tôn trọng chế độ xem: đang ở chế độ lượt thì 1 dòng xuất = 1 hàng tổng hợp.</text>
+</svg>

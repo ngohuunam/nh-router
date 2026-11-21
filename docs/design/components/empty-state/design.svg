@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="536" viewBox="0 0 1200 536">
+<rect width="1200" height="536" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">G · Trạng thái rỗng — empty state</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Giữa ô: icon Lucide 32px viền --faint · tiêu đề 13/600 · mô tả 11 --muted · nút hành động Primary bản nhỏ ở dưới · văn bản nói rõ "chưa có gì + cách tạo"</text>
+<rect x="40" y="110" width="540" height="280" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="60" y="136" font-size="11" font-weight="400" fill="#94a3b8">Routing Studio — danh sách template</text>
+<g fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round">
+<circle cx="310" cy="180" r="16"/>
+<path d="M310 171 v18 M301 180 h18"/>
+</g>
+<text x="310" y="230" text-anchor="middle" font-size="13" font-weight="600" fill="#0f172a">Chưa có template nào</text>
+<text x="310" y="250" text-anchor="middle" font-size="11" font-weight="400" fill="#64748b">Tạo template đầu tiên để bắt đầu định tuyến request cho client.</text>
+<rect x="250" y="268" width="120" height="28" rx="8" fill="#2563eb"/>
+<text x="310" y="286" text-anchor="middle" font-size="12" font-weight="600" fill="#ffffff">Tạo template</text>
+<text x="40" y="414" font-size="11" font-weight="400" fill="#64748b">Icon 32px --faint · tiêu đề 13/600 · mô tả 11 --muted · nút Primary bản nhỏ.</text>
+<rect x="620" y="110" width="540" height="280" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="640" y="136" font-size="11" font-weight="400" fill="#94a3b8">Logs — kết quả lọc</text>
+<g fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round">
+<circle cx="884" cy="174" r="11"/>
+<path d="M892 182 l10 10"/>
+</g>
+<text x="890" y="230" text-anchor="middle" font-size="13" font-weight="600" fill="#0f172a">Chưa có log nào trong khoảng này</text>
+<text x="890" y="250" text-anchor="middle" font-size="11" font-weight="400" fill="#64748b">Thử nới khoảng thời gian hoặc xóa bộ lọc để xem thêm.</text>
+<rect x="835" y="268" width="110" height="28" rx="8" fill="#2563eb"/>
+<text x="890" y="286" text-anchor="middle" font-size="12" font-weight="600" fill="#ffffff">Xóa bộ lọc</text>
+<text x="620" y="414" font-size="11" font-weight="400" fill="#64748b">Mô tả chỉ rõ cách khắc phục — không để ô trống trơn không lời giải thích.</text>
+<text x="40" y="458" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="482" font-size="12" font-weight="400" fill="#64748b">•  Mọi danh sách / bảng rỗng đều có empty state ở giữa ô — icon, tiêu đề, mô tả và nút hành động.</text>
+<text x="40" y="502" font-size="12" font-weight="400" fill="#64748b">•  Văn bản phải nói rõ "chưa có gì + cách tạo"; nút Primary bản nhỏ dẫn thẳng tới thao tác tạo / khắc phục.</text>
+</svg>

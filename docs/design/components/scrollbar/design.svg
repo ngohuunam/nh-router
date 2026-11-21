@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="650" viewBox="0 0 1200 650">
+<rect width="1200" height="650" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">M · Scrollbar — thanh cuộn</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Thanh cuộn mảnh 10px (dọc và ngang như nhau) · con trượt bo tròn 5px · rãnh trong suốt · token riêng --scrollbar-thumb / --scrollbar-thumb-hover trong tokens.css</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">CUỘN DỌC — bản sáng</text>
+<text x="800" y="116" font-size="12" font-weight="400" fill="#0f172a">TOKEN MÀU</text>
+<rect x="40" y="132" width="340" height="180" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="56" y="150" width="240" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="56" y="176" width="280" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="56" y="202" width="200" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="56" y="228" width="260" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="56" y="254" width="220" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="56" y="280" width="250" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="362" y="140" width="10" height="64" rx="5" fill="#cbd5e1"/>
+<text x="40" y="330" font-size="11" font-weight="400" fill="#64748b">Trạng thái thường — thumb #cbd5e1, rãnh trong suốt</text>
+<rect x="420" y="132" width="340" height="180" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="436" y="150" width="240" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="436" y="176" width="280" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="436" y="202" width="200" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="436" y="228" width="260" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="436" y="254" width="220" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="436" y="280" width="250" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="742" y="140" width="10" height="64" rx="5" fill="#94a3b8"/>
+<text x="420" y="330" font-size="11" font-weight="400" fill="#64748b">Đang trỏ / đang kéo — màu hover #94a3b8</text>
+<rect x="800" y="132" width="360" height="120" rx="10" fill="#f1f5f9"/>
+<text x="816" y="160" font-size="12" font-weight="400" fill="#0f172a">Sáng:  --scrollbar-thumb #cbd5e1</text>
+<text x="816" y="182" font-size="12" font-weight="400" fill="#0f172a">         --scrollbar-thumb-hover #94a3b8</text>
+<text x="816" y="212" font-size="12" font-weight="400" fill="#0f172a">Tối:   --scrollbar-thumb #334155</text>
+<text x="816" y="234" font-size="12" font-weight="400" fill="#0f172a">         --scrollbar-thumb-hover #475569</text>
+<text x="800" y="278" font-size="11" font-weight="400" fill="#64748b">Đang kéo = màu hover. Token khai trong tokens.css,</text>
+<text x="800" y="296" font-size="11" font-weight="400" fill="#64748b">không hard-code màu vào component.</text>
+<g stroke="#94a3b8" stroke-width="1"><path d="M1130 140 v64 M1124 140 h12 M1124 204 h12"/></g>
+<text x="1104" y="222" font-size="11" font-weight="400" fill="#94a3b8">10px</text>
+<text x="40" y="374" font-size="12" font-weight="400" fill="#0f172a">CUỘN NGANG</text>
+<text x="640" y="374" font-size="12" font-weight="400" fill="#0f172a">CÁCH CÀI</text>
+<rect x="40" y="390" width="520" height="120" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="56" y="408" width="90" height="64" rx="6" fill="#f1f5f9"/>
+<rect x="158" y="408" width="90" height="64" rx="6" fill="#f1f5f9"/>
+<rect x="260" y="408" width="90" height="64" rx="6" fill="#f1f5f9"/>
+<rect x="362" y="408" width="90" height="64" rx="6" fill="#f1f5f9"/>
+<rect x="464" y="408" width="80" height="64" rx="6" fill="#f1f5f9"/>
+<rect x="48" y="492" width="120" height="10" rx="5" fill="#cbd5e1"/>
+<text x="40" y="534" font-size="11" font-weight="400" fill="#64748b">Ngang cũng 10px, con trượt bo tròn 5px — như canvas Studio cuộn 2 chiều.</text>
+<rect x="640" y="390" width="520" height="120" rx="10" fill="#f1f5f9"/>
+<text x="656" y="418" font-size="12" font-weight="400" fill="#0f172a">scrollbar-width: thin;</text>
+<text x="656" y="440" font-size="12" font-weight="400" fill="#0f172a">scrollbar-color: var(--scrollbar-thumb) transparent;</text>
+<text x="656" y="462" font-size="12" font-weight="400" fill="#0f172a">kèm ::-webkit-scrollbar cho Chromium để bo tròn đúng 10px</text>
+<text x="656" y="484" font-size="12" font-weight="400" fill="#0f172a">scrollbar-gutter: stable;  (ở các vùng cuộn chính)</text>
+<text x="40" y="572" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="596" font-size="12" font-weight="400" fill="#64748b">•  scrollbar-gutter: stable để nội dung không giật khi thanh cuộn xuất hiện/biến mất.</text>
+<text x="40" y="616" font-size="12" font-weight="400" fill="#64748b">•  Nơi áp dụng: canvas Studio (2 chiều) · bảng Logs · danh sách trong dropdown/popover · ô xem log chi tiết · panel inspector.</text>
+<text x="40" y="636" font-size="12" font-weight="400" fill="#64748b">•  Cấm ẩn hẳn thanh cuộn (người dùng phải nhận ra là cuộn được); không style quá tay — không hình nền, không nút mũi tên riêng.</text>
+</svg>

@@ -14,7 +14,7 @@ Quy tắc đầy đủ (cây folder, ánh xạ §A–AE → folder, light DOM b�
 - **File này (§A–AE):** hình thức — số đo, biến thể, trạng thái, hành vi đặc tả.
 - **`spec.md` trong folder:** hợp đồng chức năng (tag, props, events, a11y) + trạng thái nghiệm thu
   + sai lệch đã biết; trích dẫn §X, không chép lại số đo.
-- **`design.svg` / `design-dark.svg` trong folder:** snapshot hình thức chốt (copy từ `mockups/`).
+- **`design.svg` / `design-dark.svg` trong folder:** snapshot hình thức chốt (copy từ `docs/design/components/<tên>/`; xem quy tắc ưu tiên `modern-web-guidance` + `UI-SPEC.md` tại `COMPONENT-DEV-GUIDE.md`).
 - Không có folder riêng: **M** (scrollbar — rule CSS trong `tokens.css`/`app.css`) và **I**
   (LIVE indicator ở shell `main.ts`; icon là quy ước Lucide).
 

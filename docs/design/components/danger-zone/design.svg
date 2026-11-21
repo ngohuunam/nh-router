@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="610" viewBox="0 0 1200 610">
+<rect width="1200" height="610" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">S · Vùng nguy hiểm — nh-danger-zone</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Khối ở cuối form Sửa (provider, leg) · nền --error-bg bo 10 · tiêu đề + mô tả hậu quả bằng chữ cụ thể · nút xóa kiểu Danger (mục A), mở dialog xác nhận (mục H) ghi rõ hậu quả</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">VÙNG NGUY HIỂM — ĐỦ ĐIỀU KIỆN XÓA</text>
+<rect x="40" y="132" width="720" height="118" rx="10" fill="#fee2e2" stroke="#fecaca"/>
+<text x="56" y="158" font-size="13" font-weight="700" fill="#b91c1c">Xóa provider này</text>
+<text x="56" y="180" font-size="12" font-weight="400" fill="#0f172a">Xóa "APIKEY.FAN" sẽ xóa 2 key của provider và gỡ mọi leg thuộc provider</text>
+<text x="56" y="198" font-size="12" font-weight="400" fill="#0f172a">khỏi các dây đang dùng. Hành động không hoàn tác được.</text>
+<rect x="56" y="210" width="130" height="32" rx="8" fill="#dc2626"/><text x="76" y="231" font-size="12" font-weight="600" fill="#ffffff">Xóa provider</text>
+<text x="40" y="272" font-size="11" font-weight="400" fill="#64748b">Bấm nút xóa mở dialog xác nhận (mục H) ghi rõ hậu quả — không xóa ngay tại form.</text>
+<text x="40" y="312" font-size="12" font-weight="400" fill="#0f172a">BỊ KHÓA KÈM LÝ DO — CHƯA ĐỦ ĐIỀU KIỆN XÓA</text>
+<rect x="40" y="328" width="720" height="118" rx="10" fill="#fee2e2" stroke="#fecaca"/>
+<text x="56" y="354" font-size="13" font-weight="700" fill="#b91c1c">Xóa leg này</text>
+<text x="56" y="376" font-size="12" font-weight="400" fill="#0f172a">Leg "STALI · gpt-5" đang nằm trong 2 dây: Chuẩn (TEXT_TOOL), Dự phòng (TEXT_TOOL).</text>
+<rect x="56" y="392" width="110" height="32" rx="8" fill="#e2e8f0"/><text x="84" y="413" font-size="12" font-weight="600" fill="#94a3b8">Xóa leg</text>
+<text x="182" y="413" font-size="11" font-weight="600" fill="#b91c1c">Chưa thể xóa — gỡ leg khỏi 2 dây trên trước.</text>
+<text x="40" y="468" font-size="11" font-weight="400" fill="#64748b">Trạng thái bị khóa kèm lý do là một phần của component: nút disabled và dòng chữ ngay dưới ghi rõ đang vướng ở đâu — không để người dùng bấm rồi mới biết.</text>
+<text x="40" y="488" font-size="11" font-weight="400" fill="#64748b">Tương tự phía provider: "Chưa thể xóa — provider còn 3 leg, gỡ hết leg trước."</text>
+<text x="40" y="532" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="556" font-size="12" font-weight="400" fill="#64748b">•  Tiêu đề + mô tả hậu quả bằng chữ cụ thể — không viết chung chung kiểu "hành động này nguy hiểm".</text>
+<text x="40" y="576" font-size="12" font-weight="400" fill="#64748b">•  Nút xóa nằm trong vùng này theo kiểu Danger (mục A) và mở dialog xác nhận (mục H) ghi rõ hậu quả.</text>
+<text x="40" y="596" font-size="12" font-weight="400" fill="#64748b">•  Chưa đủ điều kiện xóa (provider còn leg, leg còn nằm trong dây): nút disabled + dòng chữ ghi rõ đang vướng ở đâu.</text>
+</svg>

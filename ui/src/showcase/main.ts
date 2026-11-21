@@ -5,6 +5,8 @@ import { customElement, state } from "lit/decorators.js";
 import "../components/common/button";
 import "../components/common/badge";
 import "../components/common/form-field";
+import "../components/common/segmented";
+import type { NhSegmentedOption } from "../components/common/segmented";
 
 interface ShowcaseItem {
   id: string;
@@ -18,6 +20,14 @@ const REGISTRY: ShowcaseItem[] = [
   { id: "button", section: "§A", name: "Button", tag: "<nh-button>", status: "APPROVED" },
   { id: "badge", section: "§B", name: "Badge", tag: "<nh-badge>", status: "APPROVED" },
   { id: "form-field", section: "§C", name: "Form Field", tag: "<nh-form-field>", status: "APPROVED" },
+  { id: "segmented", section: "§D", name: "Segmented", tag: "<nh-segmented>", status: "APPROVED" },
+];
+
+const PERIOD_OPTIONS: NhSegmentedOption[] = [
+  { value: "1h", label: "1H" },
+  { value: "24h", label: "24H" },
+  { value: "7d", label: "7D" },
+  { value: "30d", label: "30D" },
 ];
 
 const checkIcon = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
@@ -36,6 +46,9 @@ export class NhShowcase extends LitElement {
   @state() private viewport: "desktop" | "mobile" = "desktop";
   @state() private simLoading = false;
   @state() private cooldownDemo = 42;
+  @state() private segPeriod = "24h";
+  @state() private segTextGate = "allow";
+  @state() private segImageGate = "block";
   @state() private eventLog = "Chưa có sự kiện nào — bấm nút bất kỳ để kiểm tra.";
 
   protected createRenderRoot() {
@@ -340,6 +353,83 @@ export class NhShowcase extends LitElement {
     `;
   }
 
+  private renderSegmentedStage() {
+    return html`
+      <div class="sc-section">
+        <h3 class="sc-section-title">CỔNG THUỘC TÍNH — Allow / Block (đối lập có/không hint cùng hàng)</h3>
+        <div class="sc-grid-2">
+          <div class="sc-item">
+            <nh-segmented
+              variant="allow-block"
+              label="Cổng TEXT"
+              .value=${this.segTextGate}
+              hint="mặc định từ catalog"
+              @nh-change=${(e: CustomEvent<{ value: string }>) => {
+                this.segTextGate = e.detail.value;
+                this.logClick(`Segmented TEXT -> ${e.detail.value}`);
+              }}
+            ></nh-segmented>
+            <span class="sc-caption">Allow (nền đặc #047857 + ✓) + hint</span>
+          </div>
+          <div class="sc-item">
+            <nh-segmented
+              variant="allow-block"
+              label="Cổng IMAGE"
+              .value=${this.segImageGate}
+              @nh-change=${(e: CustomEvent<{ value: string }>) => {
+                this.segImageGate = e.detail.value;
+                this.logClick(`Segmented IMAGE -> ${e.detail.value}`);
+              }}
+            ></nh-segmented>
+            <span class="sc-caption">Block (nền đặc #dc2626 + ✕) không hint</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sc-section">
+        <h3 class="sc-section-title">KHOẢNG THỜI GIAN — Default &amp; Size / Disabled</h3>
+        <div class="sc-grid-2">
+          <div class="sc-item">
+            <nh-segmented
+              label="Khoảng thời gian thống kê"
+              .options=${PERIOD_OPTIONS}
+              .value=${this.segPeriod}
+              @nh-change=${(e: CustomEvent<{ value: string }>) => {
+                this.segPeriod = e.detail.value;
+                this.logClick(`Segmented Period -> ${e.detail.value}`);
+              }}
+            ></nh-segmented>
+            <span class="sc-caption">Default (md: 30px) — đang chọn: ${this.segPeriod}</span>
+          </div>
+          <div class="sc-item">
+            <nh-segmented
+              size="sm"
+              label="Khoảng thời gian nhỏ"
+              .options=${PERIOD_OPTIONS}
+              value="7d"
+              disabled
+            ></nh-segmented>
+            <span class="sc-caption">Size sm (26px) + disabled</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sc-section">
+        <h3 class="sc-section-title">SỰ KIỆN TƯƠNG TÁC</h3>
+        <div class="sc-event-log">${this.eventLog}</div>
+      </div>
+
+      <div class="sc-section">
+        <h3 class="sc-section-title">QUY TẮC</h3>
+        <ul class="sc-rules">
+          <li>role="radiogroup" + role="radio" với aria-checked, roving tabindex và điều hướng phím mũi tên / Home / End.</li>
+          <li>Allow/Block luôn dùng nền đặc + ký hiệu ✓ / ✕ (aria-hidden="true") thay vì chỉ dựa vào màu.</li>
+          <li>pointer: coarse nâng vùng chạm lên 44px; flex-wrap: wrap tránh tràn ngang trên 390px.</li>
+        </ul>
+      </div>
+    `;
+  }
+
   render() {
     const active = REGISTRY.find((item) => item.id === this.activeId) ?? REGISTRY[0];
 
@@ -420,7 +510,9 @@ export class NhShowcase extends LitElement {
                   ? this.renderBadgeStage()
                   : this.activeId === "form-field"
                     ? this.renderFormFieldStage()
-                    : html`<p>Chưa có preview.</p>`}
+                    : this.activeId === "segmented"
+                      ? this.renderSegmentedStage()
+                      : html`<p>Chưa có preview.</p>`}
             </section>
           </main>
         </div>

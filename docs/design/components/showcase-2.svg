@@ -1,0 +1,475 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="2516" height="2848" viewBox="0 0 2516 2848">
+<rect width="2516" height="2848" fill="#f8fafc"/>
+<text x="40" y="72" font-size="34" font-weight="700" fill="#0f172a">NH Router — Showcase trang 2/4 · §I–§P — Nhóm tương tác &amp; Studio</text>
+<text x="40" y="106" font-size="15" font-weight="400" fill="#64748b">Mỗi ô là bản design light desktop của 1 component trong COMPONENTS.md · 21/11/2026</text>
+<text x="40" y="140" font-size="15" font-weight="400" fill="#64748b">I · Misc · J · Popover · K · Collapsible · L · Loading state · M · Scrollbar · N · Process bar · O · Leg card · P · Step chain editor</text>
+<rect x="39" y="195" width="1202" height="566" fill="none" stroke="#e2e8f0"/>
+<svg x="40" y="196" width="1200" height="564" viewBox="0 0 1200 564">
+<rect width="1200" height="564" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">I · Khác — LIVE · tooltip biểu đồ · skeleton · icon</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">LIVE: chấm 10px --success + chữ LIVE 12px cùng màu ở topbar · Tooltip biểu đồ nền #0f172a chữ #e2e8f0 bo 8 chữ 10–11 · Skeleton nền --surface-muted nhấp nháy nhẹ · Icon Lucide lưới 24 stroke 2</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">LIVE INDICATOR — Ở TOPBAR</text>
+<rect x="40" y="132" width="540" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="60" y="159" font-size="13" font-weight="700" fill="#0f172a">NH Router</text>
+<circle cx="520" cy="154" r="5" fill="#16a34a"/>
+<text x="532" y="158" font-size="12" font-weight="600" fill="#16a34a">LIVE</text>
+<text x="40" y="198" font-size="11" font-weight="400" fill="#64748b">Chấm 10px --success + chữ "LIVE" 12px cùng màu — trạng thái kèm chữ, không chỉ màu.</text>
+<text x="620" y="116" font-size="12" font-weight="400" fill="#0f172a">TOOLTIP BIỂU ĐỒ</text>
+<rect x="620" y="132" width="210" height="76" rx="8" fill="#0f172a"/>
+<text x="636" y="154" font-size="11" font-weight="600" fill="#e2e8f0">Thứ 3, 18/11 — 24H</text>
+<circle cx="641" cy="169" r="3.5" fill="#2563eb"/>
+<text x="652" y="173" font-size="10" font-weight="400" fill="#e2e8f0">Chi phí 1,24tr</text>
+<circle cx="641" cy="187" r="3.5" fill="#16a34a"/>
+<text x="652" y="191" font-size="10" font-weight="400" fill="#e2e8f0">Cache hit 68%</text>
+<text x="620" y="230" font-size="11" font-weight="400" fill="#64748b">Nền #0f172a, chữ #e2e8f0, bo 8, chữ 10–11 · luôn có nhãn chữ đi kèm màu.</text>
+<text x="620" y="248" font-size="11" font-weight="400" fill="#64748b">Dark: nền #1e293b, viền #334155.</text>
+<text x="40" y="282" font-size="12" font-weight="400" fill="#0f172a">SKELETON</text>
+<rect x="40" y="298" width="540" height="104" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="60" y="318" width="180" height="14" rx="4" fill="#f1f5f9"/>
+<rect x="60" y="344" width="480" height="10" rx="4" fill="#e2e8f0"/>
+<rect x="60" y="362" width="400" height="10" rx="4" fill="#f1f5f9"/>
+<text x="40" y="424" font-size="11" font-weight="400" fill="#64748b">Khối nền --surface-muted nhấp nháy nhẹ · tôn trọng prefers-reduced-motion thì đứng yên.</text>
+<text x="620" y="282" font-size="12" font-weight="400" fill="#0f172a">ICON — BỘ LUCIDE</text>
+<g fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="630" cy="310" r="7"/>
+<path d="M635 315 l7 7"/>
+<circle cx="676" cy="312" r="10"/>
+<path d="M676 305 v7 l5 3"/>
+<path d="M711 312 l6 6 l11 -12"/>
+<path d="M756 307 l8 8 l8 -8"/>
+<path d="M800 304 l16 16 M816 304 l-16 16"/>
+</g>
+<text x="620" y="352" font-size="11" font-weight="400" fill="#64748b">Lưới 24 · stroke 2 · màu currentColor · 20px khi đứng độc lập, 16px trong nút / chữ.</text>
+<rect x="620" y="366" width="118" height="26" rx="6" fill="#2563eb"/>
+<path d="M633 379 l3.5 3.5 l6 -7" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="648" y="383" font-size="11" font-weight="600" fill="#ffffff">Xác nhận</text>
+<text x="620" y="412" font-size="11" font-weight="400" fill="#64748b">Icon trong nút thu nhỏ 16px và mang màu currentColor của nút.</text>
+<text x="40" y="448" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="472" font-size="12" font-weight="400" fill="#64748b">•  LIVE luôn là chấm + chữ ở topbar — không để chấm màu đứng một mình.</text>
+<text x="40" y="492" font-size="12" font-weight="400" fill="#64748b">•  Tooltip biểu đồ luôn có nhãn chữ đi kèm màu; chữ 10–11 trên nền tối.</text>
+<text x="40" y="512" font-size="12" font-weight="400" fill="#64748b">•  Skeleton tôn trọng prefers-reduced-motion: người dùng giảm chuyển động thì skeleton đứng yên.</text>
+<text x="40" y="532" font-size="12" font-weight="400" fill="#64748b">•  Chỉ dùng bộ Lucide cho icon toàn app — không trộn bộ icon khác, không dùng emoji làm icon.</text>
+</svg>
+<rect x="1275" y="195" width="1202" height="652" fill="none" stroke="#e2e8f0"/>
+<svg x="1276" y="196" width="1200" height="650" viewBox="0 0 1200 650">
+<rect width="1200" height="650" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">J · Popover — nh-popover</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Popover API gốc (popover + anchor positioning) cho mọi lớp nổi nhỏ · 3 loại: menu hành động · tooltip · dropdown chọn nhanh · chỉ 1 popover mở tại một thời điểm</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">MENU HÀNH ĐỘNG</text>
+<text x="360" y="116" font-size="12" font-weight="400" fill="#0f172a">TOOLTIP</text>
+<text x="680" y="116" font-size="12" font-weight="400" fill="#0f172a">DROPDOWN CHỌN NHANH</text>
+<rect x="40" y="132" width="36" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<circle cx="58" cy="143" r="1.8" fill="#64748b"/><circle cx="58" cy="150" r="1.8" fill="#64748b"/><circle cx="58" cy="157" r="1.8" fill="#64748b"/>
+<rect x="45" y="189" width="220" height="152" rx="10" fill="#e2e8f0" opacity="0.5"/>
+<rect x="40" y="184" width="220" height="152" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="48" y="192" width="204" height="32" rx="6" fill="#f1f5f9"/>
+<g fill="none" stroke="#64748b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M68 214 l-2 6 l6 -2 l9 -9 a2.1 2.1 0 0 0 -3 -3 z"/></g>
+<text x="84" y="212" font-size="13" font-weight="400" fill="#0f172a">Đổi tên leg</text>
+<g stroke="#64748b" stroke-width="1.8" stroke-linecap="round"><path d="M63 232 v16 M71 232 v16"/></g>
+<text x="84" y="244" font-size="13" font-weight="400" fill="#0f172a">Tạm dừng</text>
+<g fill="none" stroke="#64748b" stroke-width="1.6"><rect x="62" y="264" width="11" height="11" rx="2"/><path d="M66 264 v-3 a2 2 0 0 1 2 -2 h9 a2 2 0 0 1 2 2 v9 a2 2 0 0 1 -2 2 h-3"/></g>
+<text x="84" y="276" font-size="13" font-weight="400" fill="#0f172a">Nhân bản</text>
+<path d="M56 292 h188" stroke="#e2e8f0" stroke-width="1"/>
+<g fill="none" stroke="#dc2626" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M60 304 h16 M64 304 v-3 h8 v3 M62 304 l1 12 a1.5 1.5 0 0 0 1.5 1.4 h7 a1.5 1.5 0 0 0 1.5 -1.4 l1 -12"/></g>
+<text x="84" y="316" font-size="13" font-weight="400" fill="#b91c1c">Xóa leg</text>
+<text x="40" y="366" font-size="11" font-weight="400" fill="#64748b">Rộng 220px (200–240), bo 10, viền --border, đổ bóng nhẹ;</text>
+<text x="40" y="384" font-size="11" font-weight="400" fill="#64748b">mục cao 32px bo 6, icon Lucide 16 + chữ 13; mục đang trỏ</text>
+<text x="40" y="402" font-size="11" font-weight="400" fill="#64748b">nền --surface-muted; mục nguy hiểm chữ --error-strong,</text>
+<text x="40" y="420" font-size="11" font-weight="400" fill="#64748b">tách nhóm bằng đường kẻ.</text>
+<text x="360" y="150" font-size="13" font-weight="400" fill="#0f172a">Cache hit</text>
+<path d="M360 158 h58" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2 2"/>
+<path d="M472 168 l6 -6 l6 6 z" fill="#0f172a"/>
+<rect x="360" y="168" width="240" height="58" rx="8" fill="#0f172a"/>
+<text x="372" y="191" font-size="11" font-weight="400" fill="#e2e8f0">Tỉ lệ prompt được phục vụ từ cache</text>
+<text x="372" y="209" font-size="11" font-weight="400" fill="#e2e8f0">của provider trong 24 giờ qua.</text>
+<text x="360" y="252" font-size="11" font-weight="400" fill="#64748b">Nền #0f172a, chữ #e2e8f0, bo 8, chữ 11, rộng tối đa 240px.</text>
+<text x="360" y="270" font-size="11" font-weight="400" fill="#64748b">Hiện sau 300ms hover/focus, ẩn ngay khi rời; chỉ chứa</text>
+<text x="360" y="288" font-size="11" font-weight="400" fill="#64748b">giải thích — không chứa nút bấm; gắn aria-describedby.</text>
+<text x="360" y="306" font-size="11" font-weight="400" fill="#64748b">Dark: nền #1e293b, viền #334155.</text>
+<rect x="680" y="132" width="340" height="196" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="692" y="144" width="316" height="32" rx="8" fill="#f1f5f9"/>
+<g fill="none" stroke="#94a3b8" stroke-width="1.6" stroke-linecap="round"><circle cx="708" cy="160" r="5"/><path d="M712 164 l4 4"/></g>
+<text x="722" y="164" font-size="12" font-weight="400" fill="#94a3b8">Lọc template…</text>
+<text x="692" y="203" font-size="12" font-weight="600" fill="#0f172a">Chuẩn</text>
+<text x="692" y="219" font-size="10" font-weight="400" fill="#64748b">FAN → Anthropic → OpenAI</text>
+<rect x="688" y="228" width="324" height="44" rx="6" fill="#f1f5f9"/>
+<text x="692" y="247" font-size="12" font-weight="600" fill="#0f172a">Tiết kiệm</text>
+<text x="692" y="263" font-size="10" font-weight="400" fill="#64748b">STALI → FAN</text>
+<g opacity="0.55">
+<text x="692" y="291" font-size="12" font-weight="600" fill="#94a3b8">Video Pro</text>
+<text x="692" y="307" font-size="10" font-weight="400" fill="#64748b">không chọn được — chưa gán key</text>
+</g>
+<text x="680" y="352" font-size="11" font-weight="400" fill="#64748b">Như menu nhưng mục cao 34–44px, 2 dòng: tên 12/600 +</text>
+<text x="680" y="370" font-size="11" font-weight="400" fill="#64748b">mô tả 10px --muted; có ô tìm lọc ở đầu khi danh sách</text>
+<text x="680" y="388" font-size="11" font-weight="400" fill="#64748b">hơn 8 mục; mục không chọn được thì xám kèm lý do.</text>
+<text x="40" y="470" font-size="12" font-weight="400" fill="#0f172a">HÀNH VI CHUNG &amp; BÀN PHÍM</text>
+<text x="40" y="496" font-size="12" font-weight="400" fill="#0f172a">Tự lật hướng khi sát mép màn hình (anchor positioning) · đóng bằng Esc hoặc bấm ra ngoài (light dismiss).</text>
+<text x="40" y="518" font-size="12" font-weight="400" fill="#0f172a">Mở/đóng có animation 150ms bằng @starting-style — tắt khi reduced-motion.</text>
+<text x="40" y="540" font-size="12" font-weight="400" fill="#0f172a">Trong menu/dropdown: ↑ ↓ di chuyển · Enter chọn · Esc đóng và focus trả về phần tử mở.</text>
+<text x="40" y="586" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="610" font-size="12" font-weight="400" fill="#64748b">•  Dùng Popover API gốc cho mọi lớp nổi nhỏ — không tự chế div nổi, không dùng dialog cho việc này.</text>
+<text x="40" y="630" font-size="12" font-weight="400" fill="#64748b">•  Chỉ 1 popover mở tại một thời điểm (trừ tooltip).</text>
+</svg>
+<rect x="39" y="795" width="1202" height="642" fill="none" stroke="#e2e8f0"/>
+<svg x="40" y="796" width="1200" height="640" viewBox="0 0 1200 640">
+<rect width="1200" height="640" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">K · Collapsible — nh-collapsible</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Đầu mục là &lt;button&gt; cao 40px với aria-expanded · chevron xoay 200ms · nội dung mở bằng animation grid-template-rows: 0fr → 1fr (không đo chiều cao bằng JS)</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">LANE ĐANG MỞ — đầu lane là collapsible (mục O)</text>
+<rect x="40" y="132" width="1120" height="118" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<path d="M40 142 a10 10 0 0 1 10 -10 h1100 a10 10 0 0 1 10 10 v30 h-1120 z" fill="#f1f5f9"/>
+<g fill="#94a3b8"><circle cx="57" cy="145" r="1.6"/><circle cx="64" cy="145" r="1.6"/><circle cx="57" cy="152" r="1.6"/><circle cx="64" cy="152" r="1.6"/><circle cx="57" cy="159" r="1.6"/><circle cx="64" cy="159" r="1.6"/></g>
+<path d="M80 148 l5 5 l5 -5" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="100" y="157" font-size="13" font-weight="600" fill="#0f172a">Chuẩn — TEXT_TOOL</text>
+<rect x="856" y="141" width="56" height="22" rx="11" fill="#e2e8f0"/><text x="884" y="156" font-size="11" font-weight="600" fill="#0f172a" text-anchor="middle">3 leg</text>
+<text x="926" y="156" font-size="11" font-weight="400" fill="#64748b">thành công 98,2%</text>
+<rect x="1052" y="141" width="94" height="22" rx="11" fill="#e2e8f0"/><text x="1099" y="156" font-size="11" font-weight="600" fill="#0f172a" text-anchor="middle">cache 62%</text>
+<g>
+<rect x="56" y="186" width="220" height="48" rx="8" fill="#ffffff" stroke="#cbd5e1"/><circle cx="72" cy="210" r="3" fill="#16a34a"/><text x="82" y="206" font-size="12" font-weight="700" fill="#0f172a">FAN GPT-5</text><text x="82" y="222" font-size="10" font-weight="400" fill="#94a3b8">1.240 req · 0,8% lỗi · 62%</text>
+<rect x="292" y="186" width="220" height="48" rx="8" fill="#ffffff" stroke="#cbd5e1"/><circle cx="308" cy="210" r="3" fill="#16a34a"/><text x="318" y="206" font-size="12" font-weight="700" fill="#0f172a">Anthropic Sonnet</text><text x="318" y="222" font-size="10" font-weight="400" fill="#94a3b8">986 req · 1,1% lỗi · 58%</text>
+<rect x="528" y="186" width="220" height="48" rx="8" fill="#ffffff" stroke="#cbd5e1"/><circle cx="544" cy="210" r="3" fill="#16a34a"/><text x="554" y="206" font-size="12" font-weight="700" fill="#0f172a">OpenAI GPT-5</text><text x="554" y="222" font-size="10" font-weight="400" fill="#94a3b8">412 req · 0,4% lỗi · 65%</text>
+</g>
+<text x="40" y="274" font-size="11" font-weight="400" fill="#64748b">Đầu mục luôn hiện tóm tắt quan trọng: số lượng (3 leg), tỉ lệ thành công và badge lỗi nếu có.</text>
+<text x="40" y="314" font-size="12" font-weight="400" fill="#0f172a">MỤC THU GỌN — tóm tắt vẫn hiện, không giấu lỗi</text>
+<rect x="40" y="330" width="1120" height="40" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<g fill="#94a3b8"><circle cx="57" cy="343" r="1.6"/><circle cx="64" cy="343" r="1.6"/><circle cx="57" cy="350" r="1.6"/><circle cx="64" cy="350" r="1.6"/><circle cx="57" cy="357" r="1.6"/><circle cx="64" cy="357" r="1.6"/></g>
+<path d="M82 345 l5 5 l-5 5" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="100" y="355" font-size="13" font-weight="600" fill="#0f172a">Dự phòng — TEXT_TOOL</text>
+<text x="880" y="355" font-size="11" font-weight="400" fill="#64748b">3 leg · thành công 91,0%</text>
+<rect x="1052" y="339" width="94" height="22" rx="11" fill="#ffffff" stroke="#dc2626"/><circle cx="1065" cy="350" r="3" fill="#dc2626"/><text x="1073" y="354" font-size="11" font-weight="600" fill="#b91c1c">Lỗi 5xx · 2</text>
+<text x="40" y="394" font-size="11" font-weight="400" fill="#64748b">Khi thu gọn vẫn phải hiện số lượng, tỉ lệ thành công và badge lỗi nếu có — cấm thu gọn mà giấu mất lỗi.</text>
+<text x="40" y="434" font-size="12" font-weight="400" fill="#0f172a">TRONG FORM KHAI BÁO LEG — thu gọn mặc định, đầu mục ghi tóm tắt</text>
+<rect x="40" y="450" width="540" height="40" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<path d="M58 465 l5 5 l-5 5" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="74" y="475" font-size="13" font-weight="600" fill="#0f172a">Khung giờ giá</text>
+<text x="564" y="475" font-size="11" font-weight="400" fill="#64748b" text-anchor="end">2 khung giờ</text>
+<rect x="620" y="450" width="540" height="40" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<path d="M638 465 l5 5 l-5 5" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="654" y="475" font-size="13" font-weight="600" fill="#0f172a">Kịch bản lỗi chi tiết</text>
+<text x="1144" y="475" font-size="11" font-weight="400" fill="#64748b" text-anchor="end">preset: Chuẩn</text>
+<text x="40" y="514" font-size="11" font-weight="400" fill="#64748b">Khung giờ giá và kịch bản lỗi chi tiết đều thu gọn mặc định; đầu mục ghi tóm tắt “2 khung giờ” / “preset: Chuẩn”.</text>
+<text x="40" y="556" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="580" font-size="12" font-weight="400" fill="#64748b">•  Mặc định: mục có lỗi hoặc đang sửa thì MỞ; mục ổn định, ít dùng thì THU GỌN. Trạng thái thu/mở của từng mục được nhớ cho lần mở sau.</text>
+<text x="40" y="600" font-size="12" font-weight="400" fill="#64748b">•  Lane Studio: tay kéo (sáu chấm) ở mép trái để kéo sắp xếp thứ tự lane trong chồng (kéo dọc); thay thế bằng mục “Đưa lên / Đưa xuống” trong menu (ba chấm dọc) của lane.</text>
+<text x="40" y="620" font-size="12" font-weight="400" fill="#64748b">•  Nơi dùng: lane dây trong Routing Studio · nhóm trong ô Cần chú ý · hàng chi tiết trong Logs · mục nâng cao trong form khai báo leg.</text>
+</svg>
+<rect x="1275" y="881" width="1202" height="652" fill="none" stroke="#e2e8f0"/>
+<svg x="1276" y="882" width="1200" height="650" viewBox="0 0 1200 650">
+<rect width="1200" height="650" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">L · Loading state — trạng thái tải</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Chỉ hiện loading khi chờ quá 300ms (tránh chớp) · ba trạng thái phân biệt rõ: ĐANG TẢI (skeleton) · RỖNG (mục G) · LỖI TẢI (khối lỗi + nút Thử lại)</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">SKELETON — giữ đúng khung thật để layout không nhảy (CLS = 0)</text>
+<rect x="40" y="132" width="260" height="96" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="56" y="148" width="80" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="56" y="168" width="140" height="24" rx="6" fill="#e2e8f0"/>
+<rect x="56" y="204" width="100" height="10" rx="5" fill="#e2e8f0"/>
+<text x="40" y="246" font-size="11" font-weight="400" fill="#64748b">Ô KPI — đúng 96px</text>
+<rect x="340" y="132" width="380" height="96" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<path d="M364 148 v64 h332" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="388" y="176" width="36" height="36" fill="#e2e8f0"/>
+<rect x="448" y="162" width="36" height="50" fill="#e2e8f0"/>
+<rect x="508" y="186" width="36" height="26" fill="#e2e8f0"/>
+<rect x="568" y="156" width="36" height="56" fill="#e2e8f0"/>
+<rect x="628" y="170" width="36" height="42" fill="#e2e8f0"/>
+<text x="340" y="246" font-size="11" font-weight="400" fill="#64748b">Biểu đồ — khối + trục</text>
+<rect x="760" y="132" width="400" height="28" rx="6" fill="#f1f5f9"/><rect x="772" y="141" width="180" height="10" rx="5" fill="#e2e8f0"/><rect x="1052" y="141" width="60" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="760" y="166" width="400" height="28" rx="6" fill="#f1f5f9"/><rect x="772" y="175" width="140" height="10" rx="5" fill="#e2e8f0"/><rect x="1052" y="175" width="60" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="760" y="200" width="400" height="28" rx="6" fill="#f1f5f9"/><rect x="772" y="209" width="200" height="10" rx="5" fill="#e2e8f0"/><rect x="1052" y="209" width="60" height="10" rx="5" fill="#e2e8f0"/>
+<text x="760" y="246" font-size="11" font-weight="400" fill="#64748b">Hàng bảng — đúng chiều cao hàng · còn có biến thể dòng chữ</text>
+<text x="40" y="290" font-size="11" font-weight="400" fill="#64748b">Hiệu ứng nhấp nháy opacity chu kỳ 1.2s; prefers-reduced-motion thì đứng yên.</text>
+<text x="40" y="330" font-size="12" font-weight="400" fill="#0f172a">NÚT ĐANG XỬ LÝ</text>
+<text x="640" y="330" font-size="12" font-weight="400" fill="#0f172a">THANH TIẾN TRÌNH Ở ĐỈNH TRANG</text>
+<rect x="40" y="346" width="120" height="36" rx="8" fill="#2563eb"/>
+<text x="100" y="369" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">Lưu</text>
+<rect x="190" y="346" width="120" height="36" rx="8" fill="#2563eb" opacity="0.75"/>
+<path d="M214 357 a7 7 0 1 1 -7 7" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+<text x="228" y="369" font-size="13" font-weight="600" fill="#ffffff">Đang lưu…</text>
+<text x="40" y="404" font-size="11" font-weight="400" fill="#64748b">Spinner 14px thay icon, chữ đổi sang dạng “Đang lưu… /</text>
+<text x="40" y="422" font-size="11" font-weight="400" fill="#64748b">Đang mô phỏng…”, nút bị khóa nhưng giữ nguyên chiều rộng.</text>
+<rect x="640" y="346" width="520" height="3" fill="#e2e8f0"/>
+<rect x="640" y="346" width="300" height="3" fill="#2563eb"/>
+<text x="640" y="404" font-size="11" font-weight="400" fill="#64748b">Thanh mảnh 2–3px màu accent ở đỉnh trang, cho commit /</text>
+<text x="640" y="422" font-size="11" font-weight="400" fill="#64748b">tải trang khi không xác định được %.</text>
+<text x="40" y="466" font-size="12" font-weight="400" fill="#0f172a">MẤT KẾT NỐI LIVE</text>
+<text x="640" y="466" font-size="12" font-weight="400" fill="#0f172a">LỖI TẢI</text>
+<rect x="40" y="482" width="252" height="22" rx="11" fill="#f1f5f9" stroke="#d97706"/>
+<circle cx="53" cy="493" r="3" fill="#d97706"/>
+<text x="61" y="497" font-size="11" font-weight="600" fill="#0f172a">Đang kết nối lại… (lần 2)</text>
+<g opacity="0.6">
+<text x="40" y="540" font-size="20" font-weight="700" fill="#0f172a">RPM 1.240 · TPM 86.500</text>
+</g>
+<text x="40" y="562" font-size="11" font-weight="400" fill="#64748b">dữ liệu lúc 14:32</text>
+<text x="40" y="584" font-size="11" font-weight="400" fill="#64748b">Badge LIVE đổi thành badge warning; dữ liệu cũ hiển thị mờ 60%</text>
+<text x="40" y="602" font-size="11" font-weight="400" fill="#64748b">kèm mốc giờ; số trực tiếp giữ số cũ, không nhảy về 0.</text>
+<rect x="640" y="482" width="520" height="84" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<g fill="none" stroke="#dc2626" stroke-width="1.8" stroke-linecap="round"><circle cx="676" cy="524" r="11"/><path d="M676 517 v5 M676 530 v0.5"/></g>
+<text x="700" y="520" font-size="13" font-weight="600" fill="#0f172a">Không tải được danh sách leg</text>
+<text x="700" y="540" font-size="11" font-weight="400" fill="#64748b">Kiểm tra kết nối rồi thử lại.</text>
+<rect x="1052" y="506" width="88" height="32" rx="8" fill="#ffffff" stroke="#2563eb"/>
+<text x="1096" y="527" font-size="12" font-weight="600" fill="#2563eb" text-anchor="middle">Thử lại</text>
+<text x="640" y="584" font-size="11" font-weight="400" fill="#64748b">Khối lỗi + nút Thử lại — phân biệt rõ với trạng thái RỖNG (mục G)</text>
+<text x="640" y="602" font-size="11" font-weight="400" fill="#64748b">và với ĐANG TẢI (skeleton).</text>
+<text x="40" y="632" font-size="12" font-weight="400" fill="#64748b">Quy tắc: cấm spinner toàn màn hình che dữ liệu đã có — tải thêm vùng nào thì chỉ vùng đó loading.</text>
+</svg>
+<rect x="39" y="1471" width="1202" height="652" fill="none" stroke="#e2e8f0"/>
+<svg x="40" y="1472" width="1200" height="650" viewBox="0 0 1200 650">
+<rect width="1200" height="650" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">M · Scrollbar — thanh cuộn</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Thanh cuộn mảnh 10px (dọc và ngang như nhau) · con trượt bo tròn 5px · rãnh trong suốt · token riêng --scrollbar-thumb / --scrollbar-thumb-hover trong tokens.css</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">CUỘN DỌC — bản sáng</text>
+<text x="800" y="116" font-size="12" font-weight="400" fill="#0f172a">TOKEN MÀU</text>
+<rect x="40" y="132" width="340" height="180" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="56" y="150" width="240" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="56" y="176" width="280" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="56" y="202" width="200" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="56" y="228" width="260" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="56" y="254" width="220" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="56" y="280" width="250" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="362" y="140" width="10" height="64" rx="5" fill="#cbd5e1"/>
+<text x="40" y="330" font-size="11" font-weight="400" fill="#64748b">Trạng thái thường — thumb #cbd5e1, rãnh trong suốt</text>
+<rect x="420" y="132" width="340" height="180" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="436" y="150" width="240" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="436" y="176" width="280" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="436" y="202" width="200" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="436" y="228" width="260" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="436" y="254" width="220" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="436" y="280" width="250" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="742" y="140" width="10" height="64" rx="5" fill="#94a3b8"/>
+<text x="420" y="330" font-size="11" font-weight="400" fill="#64748b">Đang trỏ / đang kéo — màu hover #94a3b8</text>
+<rect x="800" y="132" width="360" height="120" rx="10" fill="#f1f5f9"/>
+<text x="816" y="160" font-size="12" font-weight="400" fill="#0f172a">Sáng:  --scrollbar-thumb #cbd5e1</text>
+<text x="816" y="182" font-size="12" font-weight="400" fill="#0f172a">         --scrollbar-thumb-hover #94a3b8</text>
+<text x="816" y="212" font-size="12" font-weight="400" fill="#0f172a">Tối:   --scrollbar-thumb #334155</text>
+<text x="816" y="234" font-size="12" font-weight="400" fill="#0f172a">         --scrollbar-thumb-hover #475569</text>
+<text x="800" y="278" font-size="11" font-weight="400" fill="#64748b">Đang kéo = màu hover. Token khai trong tokens.css,</text>
+<text x="800" y="296" font-size="11" font-weight="400" fill="#64748b">không hard-code màu vào component.</text>
+<g stroke="#94a3b8" stroke-width="1"><path d="M1130 140 v64 M1124 140 h12 M1124 204 h12"/></g>
+<text x="1104" y="222" font-size="11" font-weight="400" fill="#94a3b8">10px</text>
+<text x="40" y="374" font-size="12" font-weight="400" fill="#0f172a">CUỘN NGANG</text>
+<text x="640" y="374" font-size="12" font-weight="400" fill="#0f172a">CÁCH CÀI</text>
+<rect x="40" y="390" width="520" height="120" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="56" y="408" width="90" height="64" rx="6" fill="#f1f5f9"/>
+<rect x="158" y="408" width="90" height="64" rx="6" fill="#f1f5f9"/>
+<rect x="260" y="408" width="90" height="64" rx="6" fill="#f1f5f9"/>
+<rect x="362" y="408" width="90" height="64" rx="6" fill="#f1f5f9"/>
+<rect x="464" y="408" width="80" height="64" rx="6" fill="#f1f5f9"/>
+<rect x="48" y="492" width="120" height="10" rx="5" fill="#cbd5e1"/>
+<text x="40" y="534" font-size="11" font-weight="400" fill="#64748b">Ngang cũng 10px, con trượt bo tròn 5px — như canvas Studio cuộn 2 chiều.</text>
+<rect x="640" y="390" width="520" height="120" rx="10" fill="#f1f5f9"/>
+<text x="656" y="418" font-size="12" font-weight="400" fill="#0f172a">scrollbar-width: thin;</text>
+<text x="656" y="440" font-size="12" font-weight="400" fill="#0f172a">scrollbar-color: var(--scrollbar-thumb) transparent;</text>
+<text x="656" y="462" font-size="12" font-weight="400" fill="#0f172a">kèm ::-webkit-scrollbar cho Chromium để bo tròn đúng 10px</text>
+<text x="656" y="484" font-size="12" font-weight="400" fill="#0f172a">scrollbar-gutter: stable;  (ở các vùng cuộn chính)</text>
+<text x="40" y="572" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="596" font-size="12" font-weight="400" fill="#64748b">•  scrollbar-gutter: stable để nội dung không giật khi thanh cuộn xuất hiện/biến mất.</text>
+<text x="40" y="616" font-size="12" font-weight="400" fill="#64748b">•  Nơi áp dụng: canvas Studio (2 chiều) · bảng Logs · danh sách trong dropdown/popover · ô xem log chi tiết · panel inspector.</text>
+<text x="40" y="636" font-size="12" font-weight="400" fill="#64748b">•  Cấm ẩn hẳn thanh cuộn (người dùng phải nhận ra là cuộn được); không style quá tay — không hình nền, không nút mũi tên riêng.</text>
+</svg>
+<rect x="1275" y="1567" width="1202" height="442" fill="none" stroke="#e2e8f0"/>
+<svg x="1276" y="1568" width="1200" height="440" viewBox="0 0 1200 440">
+<rect width="1200" height="440" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">N · Thanh trạng thái quy trình — process bar</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Thanh ngang cao 46px, bo 10, nền/viền theo họ ngữ nghĩa · xuất hiện theo ngữ cảnh ở đầu hoặc cuối vùng làm việc</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">THANH BẢN NHÁP — họ info, luôn hiện khi có nháp</text>
+<rect x="40" y="132" width="1120" height="46" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+<g fill="none" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round"><circle cx="66" cy="155" r="8"/><path d="M66 151 v5 M66 159.5 v0.5"/></g>
+<text x="84" y="160" font-size="13" font-weight="400" fill="#0f172a"><tspan font-weight="700">Bản nháp #3 — 5 thay đổi chưa commit</tspan><tspan> · thêm leg FAN GPT-5 · đổi thứ tự 2 leg · tắt client Cursor</tspan></text>
+<text x="836" y="160" font-size="12" font-weight="400" fill="#64748b">Hủy</text>
+<rect x="872" y="140" width="84" height="30" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="914" y="159" font-size="12" font-weight="600" fill="#0f172a" text-anchor="middle">Xem diff</text>
+<rect x="964" y="140" width="88" height="30" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="1008" y="159" font-size="12" font-weight="600" fill="#0f172a" text-anchor="middle">Mô phỏng</text>
+<rect x="1060" y="140" width="88" height="30" rx="8" fill="#2563eb"/>
+<text x="1104" y="159" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">Commit</text>
+<text x="40" y="202" font-size="11" font-weight="400" fill="#64748b">Icon + “Bản nháp #n — k thay đổi chưa commit” + tóm tắt thay đổi dạng chữ + cụm hành động ở phải (Hủy / Xem diff / Mô phỏng / Commit).</text>
+<text x="40" y="246" font-size="12" font-weight="400" fill="#0f172a">THANH KẾT QUẢ MÔ PHỎNG — họ cache/success</text>
+<rect x="40" y="262" width="1120" height="46" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+<g fill="none" stroke="#16a34a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="66" cy="285" r="8"/><path d="M62 285 l3 3 l5 -6"/></g>
+<text x="84" y="290" font-size="13" font-weight="400" fill="#0f172a"><tspan font-weight="700">Mô phỏng lúc 14:32:</tspan><tspan> Chuẩn qua 3 leg, dừng ở FAN · Tiết kiệm: lỗi ở leg 2 (cooldown)</tspan></text>
+<circle cx="1018" cy="285" r="3" fill="#16a34a"/>
+<text x="1028" y="290" font-size="12" font-weight="600" fill="#0f172a">Sẵn sàng commit</text>
+<text x="40" y="332" font-size="11" font-weight="400" fill="#64748b">“Mô phỏng lúc HH:MM:” + kết quả từng dây dạng chữ + trạng thái sẵn sàng commit ở phải.</text>
+<text x="40" y="376" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="400" font-size="12" font-weight="400" fill="#64748b">•  Thanh này là phần tử DOM dạng chữ đầy đủ — agent đọc được số thay đổi và kết quả; không phải banner trang trí.</text>
+<text x="40" y="420" font-size="12" font-weight="400" fill="#64748b">•  Hai biến thể đã dùng: thanh bản nháp (info) và thanh kết quả mô phỏng (cache/success).</text>
+</svg>
+<rect x="1275" y="2043" width="1202" height="678" fill="none" stroke="#e2e8f0"/>
+<svg x="1276" y="2044" width="1200" height="676" viewBox="0 0 1200 676">
+<rect width="1200" height="676" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">O · Thẻ leg &amp; chip năng lực — nh-leg-card</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Thẻ leg 158×64, bo 10, viền --border · node = leg (Provider + Model) · một component duy nhất cho mọi trạng thái — cấm fork theo trạng thái</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">THẺ LEG — CÁC TRẠNG THÁI</text>
+<text x="600" y="116" font-size="12" font-weight="400" fill="#0f172a">CHIP NĂNG LỰC MINI — 34×16, bo 4, chữ 9/600 viết hoa</text>
+<g>
+<rect x="40" y="132" width="158" height="64" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<g fill="#94a3b8"><circle cx="46" cy="159" r="1.3"/><circle cx="51" cy="159" r="1.3"/><circle cx="46" cy="165" r="1.3"/><circle cx="51" cy="165" r="1.3"/><circle cx="46" cy="171" r="1.3"/><circle cx="51" cy="171" r="1.3"/></g>
+<circle cx="64" cy="145" r="3" fill="#16a34a"/>
+<text x="71" y="149" font-size="12" font-weight="700" fill="#0f172a">FAN GPT-5</text>
+<g fill="#64748b"><circle cx="189" cy="139" r="1.6"/><circle cx="189" cy="144.5" r="1.6"/><circle cx="189" cy="150" r="1.6"/></g>
+<text x="58" y="162" font-size="10" font-weight="400" fill="#94a3b8">Prov A · 3 keys</text>
+<rect x="58" y="169" width="30" height="14" rx="4" fill="#f1f5f9"/><text x="73" y="179.5" font-size="8.5" font-weight="600" fill="#0f172a" text-anchor="middle">TOOL</text>
+<rect x="94" y="169" width="42" height="14" rx="4" fill="#f1f5f9"/><text x="115" y="179.5" font-size="8.5" font-weight="600" fill="#0f172a" text-anchor="middle">VISION</text>
+<text x="58" y="192" font-size="9.5" font-weight="400" fill="#64748b">1.240 req · 0,8% lỗi · 62%</text>
+</g>
+<text x="40" y="212" font-size="11" font-weight="400" fill="#64748b">Active — chấm xanh</text>
+<g>
+<rect x="218" y="132" width="158" height="64" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+<g fill="#94a3b8"><circle cx="224" cy="159" r="1.3"/><circle cx="229" cy="159" r="1.3"/><circle cx="224" cy="165" r="1.3"/><circle cx="229" cy="165" r="1.3"/><circle cx="224" cy="171" r="1.3"/><circle cx="229" cy="171" r="1.3"/></g>
+<circle cx="242" cy="145" r="3" fill="#16a34a"/>
+<text x="249" y="149" font-size="12" font-weight="700" fill="#0f172a">Claude Sonnet</text>
+<g fill="#64748b"><circle cx="367" cy="139" r="1.6"/><circle cx="367" cy="144.5" r="1.6"/><circle cx="367" cy="150" r="1.6"/></g>
+<text x="236" y="162" font-size="10" font-weight="400" fill="#94a3b8">Prov B · 2 keys</text>
+<rect x="236" y="169" width="30" height="14" rx="4" fill="#f1f5f9"/><text x="251" y="179.5" font-size="8.5" font-weight="600" fill="#0f172a" text-anchor="middle">TOOL</text>
+<text x="236" y="192" font-size="9.5" font-weight="400" fill="#64748b">986 req · 1,1% lỗi · 58%</text>
+</g>
+<text x="218" y="212" font-size="11" font-weight="400" fill="#64748b">Đang chọn — viền accent 2px</text>
+<g>
+<rect x="396" y="132" width="158" height="64" rx="10" fill="#ffffff" stroke="#d97706"/>
+<g fill="#94a3b8"><circle cx="402" cy="159" r="1.3"/><circle cx="407" cy="159" r="1.3"/><circle cx="402" cy="165" r="1.3"/><circle cx="407" cy="165" r="1.3"/><circle cx="402" cy="171" r="1.3"/><circle cx="407" cy="171" r="1.3"/></g>
+<circle cx="420" cy="145" r="3" fill="#d97706"/>
+<text x="427" y="149" font-size="12" font-weight="700" fill="#0f172a">STALI GPT-5</text>
+<g fill="#64748b"><circle cx="545" cy="139" r="1.6"/><circle cx="545" cy="144.5" r="1.6"/><circle cx="545" cy="150" r="1.6"/></g>
+<text x="414" y="162" font-size="10" font-weight="600" fill="#d97706">cooldown key 1/3 · 42s</text>
+<rect x="414" y="169" width="30" height="14" rx="4" fill="#f1f5f9"/><text x="429" y="179.5" font-size="8.5" font-weight="600" fill="#0f172a" text-anchor="middle">TOOL</text>
+<text x="414" y="192" font-size="9.5" font-weight="400" fill="#64748b">2.310 req · 2,4% lỗi · 41%</text>
+</g>
+<text x="396" y="212" font-size="11" font-weight="400" fill="#64748b">Cooldown key — đếm ngược,</text>
+<text x="396" y="228" font-size="11" font-weight="400" fill="#64748b">tự về Active</text>
+<g opacity="0.75">
+<rect x="40" y="244" width="158" height="64" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<g fill="#94a3b8"><circle cx="46" cy="271" r="1.3"/><circle cx="51" cy="271" r="1.3"/><circle cx="46" cy="277" r="1.3"/><circle cx="51" cy="277" r="1.3"/><circle cx="46" cy="283" r="1.3"/><circle cx="51" cy="283" r="1.3"/></g>
+<circle cx="64" cy="257" r="3" fill="#94a3b8"/>
+<text x="71" y="261" font-size="12" font-weight="700" fill="#0f172a">OpenAI GPT-5</text>
+<g fill="#64748b"><circle cx="189" cy="251" r="1.6"/><circle cx="189" cy="256.5" r="1.6"/><circle cx="189" cy="262" r="1.6"/></g>
+<text x="58" y="274" font-size="10" font-weight="400" fill="#64748b">đã tạm dừng — bị bỏ qua</text>
+<rect x="58" y="281" width="30" height="14" rx="4" fill="#f1f5f9"/><text x="73" y="291.5" font-size="8.5" font-weight="600" fill="#0f172a" text-anchor="middle">TOOL</text>
+</g>
+<text x="40" y="324" font-size="11" font-weight="400" fill="#64748b">Tạm dừng — mờ 75%</text>
+<g>
+<rect x="218" y="244" width="158" height="64" rx="10" fill="#ffffff" stroke="#2563eb" stroke-dasharray="5 4"/>
+<g fill="#94a3b8"><circle cx="224" cy="271" r="1.3"/><circle cx="229" cy="271" r="1.3"/><circle cx="224" cy="277" r="1.3"/><circle cx="229" cy="277" r="1.3"/><circle cx="224" cy="283" r="1.3"/><circle cx="229" cy="283" r="1.3"/></g>
+<circle cx="242" cy="257" r="3" fill="#16a34a"/>
+<text x="249" y="261" font-size="12" font-weight="700" fill="#0f172a">FAN Sonnet</text>
+<text x="368" y="261" font-size="9" font-weight="700" fill="#2563eb" text-anchor="end">+ NHÁP</text>
+<text x="236" y="274" font-size="10" font-weight="400" fill="#94a3b8">Prov B · 1 key</text>
+<rect x="236" y="281" width="30" height="14" rx="4" fill="#f1f5f9"/><text x="251" y="291.5" font-size="8.5" font-weight="600" fill="#0f172a" text-anchor="middle">TOOL</text>
+<rect x="272" y="281" width="42" height="14" rx="4" fill="#f1f5f9"/><text x="293" y="291.5" font-size="8.5" font-weight="600" fill="#0f172a" text-anchor="middle">VISION</text>
+<text x="236" y="304" font-size="9.5" font-weight="400" fill="#94a3b8">chưa chạy — chưa có số liệu</text>
+</g>
+<text x="218" y="324" font-size="11" font-weight="400" fill="#64748b">Nháp mới — viền accent nét đứt</text>
+<g>
+<rect x="396" y="244" width="158" height="64" rx="10" fill="#ffffff" stroke="#dc2626"/>
+<g fill="#94a3b8"><circle cx="402" cy="271" r="1.3"/><circle cx="407" cy="271" r="1.3"/><circle cx="402" cy="277" r="1.3"/><circle cx="407" cy="277" r="1.3"/><circle cx="402" cy="283" r="1.3"/><circle cx="407" cy="283" r="1.3"/></g>
+<circle cx="420" cy="257" r="3" fill="#dc2626"/>
+<text x="427" y="261" font-size="12" font-weight="700" fill="#0f172a">STALI Sonnet</text>
+<g fill="#64748b"><circle cx="545" cy="251" r="1.6"/><circle cx="545" cy="256.5" r="1.6"/><circle cx="545" cy="262" r="1.6"/></g>
+<text x="414" y="274" font-size="10" font-weight="600" fill="#b91c1c">lỗi 18% · 15 phút</text>
+<rect x="414" y="281" width="30" height="14" rx="4" fill="#f1f5f9"/><text x="429" y="291.5" font-size="8.5" font-weight="600" fill="#0f172a" text-anchor="middle">TOOL</text>
+<text x="414" y="304" font-size="9.5" font-weight="400" fill="#64748b">640 req · 18% lỗi · 12%</text>
+</g>
+<text x="396" y="324" font-size="11" font-weight="400" fill="#64748b">Lỗi gần đây — dòng lỗi % theo</text>
+<text x="396" y="340" font-size="11" font-weight="400" fill="#64748b">cửa sổ 15 phút</text>
+<g>
+<rect x="40" y="356" width="158" height="64" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="5 4"/>
+<g fill="#94a3b8"><circle cx="46" cy="383" r="1.3"/><circle cx="51" cy="383" r="1.3"/><circle cx="46" cy="389" r="1.3"/><circle cx="51" cy="389" r="1.3"/><circle cx="46" cy="395" r="1.3"/><circle cx="51" cy="395" r="1.3"/></g>
+<circle cx="64" cy="369" r="3" fill="#94a3b8"/>
+<text x="71" y="373" font-size="12" font-weight="700" fill="#0f172a">FAN Imagen</text>
+<g fill="#64748b"><circle cx="189" cy="363" r="1.6"/><circle cx="189" cy="368.5" r="1.6"/><circle cx="189" cy="374" r="1.6"/></g>
+<text x="58" y="386" font-size="10" font-weight="400" fill="#64748b">bị cổng chặn: thiếu TOOL</text>
+<rect x="58" y="393" width="46" height="14" rx="4" fill="#f1f5f9" stroke="#dc2626"/><text x="81" y="403.5" font-size="8.5" font-weight="600" fill="#b91c1c" text-anchor="middle">× TOOL</text>
+</g>
+<text x="40" y="436" font-size="11" font-weight="400" fill="#64748b">Bị cổng chặn — chỉ hiện ở chế độ</text>
+<text x="40" y="452" font-size="11" font-weight="400" fill="#64748b">mô phỏng / xem trước</text>
+<g>
+<rect x="218" y="356" width="158" height="64" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<g fill="#94a3b8"><circle cx="224" cy="383" r="1.3"/><circle cx="229" cy="383" r="1.3"/><circle cx="224" cy="389" r="1.3"/><circle cx="229" cy="389" r="1.3"/><circle cx="224" cy="395" r="1.3"/><circle cx="229" cy="395" r="1.3"/></g>
+<circle cx="242" cy="369" r="3" fill="#16a34a"/>
+<text x="249" y="373" font-size="12" font-weight="700" fill="#0f172a">FAN GPT-5</text>
+<rect x="318" y="362" width="52" height="14" rx="7" fill="#e2e8f0"/><text x="344" y="372.5" font-size="8.5" font-weight="600" fill="#0f172a" text-anchor="middle">dùng chung</text>
+<text x="236" y="386" font-size="10" font-weight="400" fill="#94a3b8">Prov A · 3 keys</text>
+<rect x="236" y="393" width="30" height="14" rx="4" fill="#f1f5f9"/><text x="251" y="403.5" font-size="8.5" font-weight="600" fill="#0f172a" text-anchor="middle">TOOL</text>
+<text x="236" y="416" font-size="9.5" font-weight="400" fill="#64748b">1.240 req · 0,8% lỗi · 62%</text>
+</g>
+<text x="218" y="436" font-size="11" font-weight="400" fill="#64748b">Dùng chung nhiều dây —</text>
+<text x="218" y="452" font-size="11" font-weight="400" fill="#64748b">nhãn “dùng chung”</text>
+<g>
+<rect x="396" y="356" width="158" height="64" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="414" y="366" width="80" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="414" y="382" width="110" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="414" y="398" width="90" height="10" rx="5" fill="#e2e8f0"/>
+</g>
+<text x="396" y="436" font-size="11" font-weight="400" fill="#64748b">Skeleton — giữ đúng 158×64 (mục L)</text>
+<text x="40" y="526" font-size="11" font-weight="400" fill="#64748b">Cấu trúc thẻ: tay kéo (sáu chấm) ở mép trái (kéo đổi thứ tự, hoặc phím ↑ ↓) · hàng 1: chấm trạng thái + tên 12/700 + “Prov X · n keys” 10px mờ + menu (ba chấm dọc)</text>
+<text x="40" y="544" font-size="11" font-weight="400" fill="#64748b">· hàng 2: chip năng lực · hàng 3: số liệu 24h (req · lỗi · cache). Bấm vào thẻ = chọn leg, inspector mở chi tiết.</text>
+<rect x="600" y="132" width="34" height="16" rx="4" fill="#f1f5f9"/><text x="617" y="143.5" font-size="9" font-weight="600" fill="#0f172a" text-anchor="middle">TOOL</text>
+<rect x="646" y="132" width="48" height="16" rx="4" fill="#f1f5f9"/><text x="670" y="143.5" font-size="9" font-weight="600" fill="#0f172a" text-anchor="middle">VISION</text>
+<rect x="706" y="132" width="52" height="16" rx="4" fill="#f1f5f9" stroke="#dc2626"/><text x="732" y="143.5" font-size="9" font-weight="600" fill="#b91c1c" text-anchor="middle">× TOOL</text>
+<text x="600" y="172" font-size="11" font-weight="400" fill="#64748b">Có và được Allow: nền --surface-muted · Bị cổng chặn: nền --error-bg,</text>
+<text x="600" y="190" font-size="11" font-weight="400" fill="#64748b">chữ --error-strong, dạng “× TOOL” · Không có: không hiện chip (khác hẳn bị chặn).</text>
+<text x="600" y="230" font-size="12" font-weight="400" fill="#0f172a">BIẾN THỂ CATALOG — hàng cao 56px trong ngăn catalog</text>
+<rect x="600" y="246" width="560" height="56" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="616" y="272" font-size="13" font-weight="600" fill="#0f172a">FAN GPT-5</text>
+<text x="616" y="292" font-size="11" font-weight="400" fill="#64748b">Prov A · 3 keys · chip: TOOL · VISION</text>
+<rect x="1064" y="259" width="80" height="30" rx="8" fill="#ffffff" stroke="#2563eb"/>
+<text x="1104" y="278" font-size="12" font-weight="600" fill="#2563eb" text-anchor="middle">+ Thêm</text>
+<g opacity="0.55">
+<rect x="600" y="310" width="560" height="56" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="616" y="336" font-size="13" font-weight="600" fill="#0f172a">Anthropic Sonnet</text>
+<text x="616" y="356" font-size="11" font-weight="400" fill="#64748b">đã có trong dây Chuẩn — không cho thêm trùng</text>
+</g>
+<text x="600" y="390" font-size="11" font-weight="400" fill="#64748b">Cùng dữ liệu, hiển thị dạng danh sách + nút “+ Thêm”; leg đã có trong dây thì hàng mờ + ghi lý do.</text>
+<text x="600" y="430" font-size="12" font-weight="400" fill="#0f172a">ĐẦU LANE — biến thể của collapsible (mục K)</text>
+<rect x="600" y="446" width="560" height="40" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+<path d="M618 461 l5 5 l5 -5" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="640" y="471" font-size="13" font-weight="600" fill="#0f172a">TEXT_TOOL — Chuẩn</text>
+<rect x="976" y="455" width="168" height="22" rx="11" fill="#e2e8f0"/>
+<text x="1060" y="470" font-size="11" font-weight="600" fill="#0f172a" text-anchor="middle">3 leg · 98,2% · cache 62%</text>
+<text x="600" y="510" font-size="11" font-weight="400" fill="#64748b">Nền tint theo loại dây; bên phải luôn có badge tóm tắt (số leg · tỉ lệ thành công/lỗi · cache).</text>
+<text x="40" y="572" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="596" font-size="12" font-weight="400" fill="#64748b">•  Tên leg là định danh hiển thị chính và chỉ đổi ở trang Providers &amp; Keys; thẻ không chứa nút hành động ngoài menu (ba chấm dọc).</text>
+<text x="40" y="616" font-size="12" font-weight="400" fill="#64748b">•  Bị cổng chặn chỉ hiện ở chế độ mô phỏng/xem trước — lúc chạy thật leg bị chặn chỉ đơn giản không được chọn.</text>
+<text x="40" y="636" font-size="12" font-weight="400" fill="#64748b">•  Thẻ chỉ có một hình thức: 158×64 xếp ngang trong lane — biến thể “hàng dọc đầy cột” đã thử và bị loại, không dùng.</text>
+<text x="40" y="656" font-size="12" font-weight="400" fill="#64748b">•  Agent và người dùng luôn nhìn cùng một thẻ: agent sửa qua API, thẻ tự cập nhật theo sự kiện.</text>
+</svg>
+<rect x="39" y="2157" width="1202" height="652" fill="none" stroke="#e2e8f0"/>
+<svg x="40" y="2158" width="1200" height="650" viewBox="0 0 1200 650">
+<rect width="1200" height="650" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">P · Trình sửa chuỗi bước — nh-step-chain</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Trong dialog kịch bản lỗi · chuỗi = hàng chip cao 28px nối bằng mũi tên → · danh sách DOM có thứ tự (kéo hoặc ↑ ↓ để xếp lại) · tham số nằm trong chip, bấm vào sửa được</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">CHUỖI HỢP LỆ — KẾT THÚC BẰNG LEG KẾ HOẶC DỪNG</text>
+<rect x="40" y="132" width="120" height="28" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="52" y="151" font-size="12" font-weight="600" fill="#0f172a">Thử lại ×<tspan font-weight="700">2</tspan></text><path d="M142 142 l8 8 M150 142 l-8 8" stroke="#94a3b8" stroke-width="1.4" stroke-linecap="round"/>
+<path d="M168 146 h12" stroke="#64748b" stroke-width="1.6"/><path d="M180 141 l7 5 l-7 5 z" fill="#64748b"/>
+<rect x="196" y="132" width="140" height="28" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="208" y="151" font-size="12" font-weight="600" fill="#0f172a">Cooldown <tspan font-weight="700">30s</tspan></text><path d="M318 142 l8 8 M326 142 l-8 8" stroke="#94a3b8" stroke-width="1.4" stroke-linecap="round"/>
+<path d="M344 146 h12" stroke="#64748b" stroke-width="1.6"/><path d="M356 141 l7 5 l-7 5 z" fill="#64748b"/>
+<rect x="372" y="132" width="84" height="28" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="384" y="151" font-size="12" font-weight="600" fill="#0f172a">Leg kế</text>
+<path d="M464 146 h12" stroke="#64748b" stroke-width="1.6"/><path d="M476 141 l7 5 l-7 5 z" fill="#64748b"/>
+<rect x="492" y="132" width="84" height="28" rx="8" fill="#ffffff" stroke="#64748b" stroke-dasharray="4 3"/><text x="510" y="151" font-size="12" font-weight="600" fill="#64748b">+ bước</text>
+<text x="40" y="182" font-size="11" font-weight="400" fill="#64748b">Chuỗi cho lỗi 5xx: thử lại 2 lần, chờ 30s rồi chuyển Leg kế. Nút "+ bước" viền đứt ở cuối chuỗi mở popover (mục J) liệt kê các bước có thể thêm; mỗi chip có × để gỡ bước.</text>
+<rect x="40" y="204" width="158" height="28" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="52" y="223" font-size="12" font-weight="600" fill="#0f172a">Đánh dấu key chết</text><path d="M180 214 l8 8 M188 214 l-8 8" stroke="#94a3b8" stroke-width="1.4" stroke-linecap="round"/>
+<path d="M206 218 h12" stroke="#64748b" stroke-width="1.6"/><path d="M218 213 l7 5 l-7 5 z" fill="#64748b"/>
+<rect x="234" y="204" width="120" height="28" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="246" y="223" font-size="12" font-weight="600" fill="#0f172a">Thử lại ×<tspan font-weight="700">1</tspan></text><path d="M336 214 l8 8 M344 214 l-8 8" stroke="#94a3b8" stroke-width="1.4" stroke-linecap="round"/>
+<path d="M362 218 h12" stroke="#64748b" stroke-width="1.6"/><path d="M374 213 l7 5 l-7 5 z" fill="#64748b"/>
+<rect x="390" y="204" width="70" height="28" rx="8" fill="#0f172a"/><text x="406" y="223" font-size="12" font-weight="600" fill="#ffffff">Dừng</text>
+<text x="40" y="254" font-size="11" font-weight="400" fill="#64748b">Bước kết thúc "Dừng" là chip nền --text chữ trắng. Bước đặc biệt "Đánh dấu key chết" là chip thường nhưng không thể đứng cuối chuỗi.</text>
+<circle cx="47" cy="282" r="7" fill="none" stroke="#16a34a" stroke-width="1.6"/><path d="M43.5 282 l2.5 2.5 l4.5 -5" fill="none" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="62" y="286" font-size="12" font-weight="600" fill="#16a34a">Chuỗi hợp lệ — kết thúc bằng Leg kế hoặc Dừng.</text>
+<text x="40" y="306" font-size="11" font-weight="400" fill="#64748b">Dòng trạng thái hợp lệ nằm ở chân dialog kịch bản lỗi, thuộc về editor này.</text>
+<text x="40" y="346" font-size="12" font-weight="400" fill="#0f172a">CHƯA HỢP LỆ — BƯỚC ĐẶC BIỆT ĐỨNG CUỐI CHUỖI</text>
+<rect x="40" y="362" width="120" height="28" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="52" y="381" font-size="12" font-weight="600" fill="#0f172a">Thử lại ×<tspan font-weight="700">2</tspan></text><path d="M142 372 l8 8 M150 372 l-8 8" stroke="#94a3b8" stroke-width="1.4" stroke-linecap="round"/>
+<path d="M168 376 h12" stroke="#64748b" stroke-width="1.6"/><path d="M180 371 l7 5 l-7 5 z" fill="#64748b"/>
+<rect x="196" y="362" width="158" height="28" rx="8" fill="#ffffff" stroke="#dc2626"/><text x="208" y="381" font-size="12" font-weight="600" fill="#0f172a">Đánh dấu key chết</text><path d="M336 372 l8 8 M344 372 l-8 8" stroke="#94a3b8" stroke-width="1.4" stroke-linecap="round"/>
+<path d="M47 410 l8 14 h-16 z" fill="none" stroke="#d97706" stroke-width="1.6" stroke-linejoin="round"/><path d="M47 415 v4" stroke="#d97706" stroke-width="1.6" stroke-linecap="round"/><circle cx="47" cy="421.5" r="0.9" fill="#d97706"/>
+<text x="62" y="420" font-size="12" font-weight="600" fill="#b45309">Chưa hợp lệ: bước "Đánh dấu key chết" không thể đứng cuối — chuỗi phải kết thúc bằng Leg kế hoặc Dừng.</text>
+<text x="40" y="460" font-size="12" font-weight="400" fill="#0f172a">SẮP XẾP LẠI — KÉO HOẶC ↑ ↓</text>
+<rect x="40" y="476" width="300" height="28" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<g fill="#94a3b8"><circle cx="54" cy="484" r="1.6"/><circle cx="61" cy="484" r="1.6"/><circle cx="54" cy="490" r="1.6"/><circle cx="61" cy="490" r="1.6"/><circle cx="54" cy="496" r="1.6"/><circle cx="61" cy="496" r="1.6"/></g>
+<text x="74" y="495" font-size="12" font-weight="600" fill="#0f172a">Cooldown <tspan font-weight="700">30s</tspan></text>
+<rect x="282" y="480" width="20" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1"/><path d="M287 493 l5 -5 l5 5" fill="none" stroke="#64748b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="308" y="480" width="20" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1"/><path d="M313 487 l5 5 l5 -5" fill="none" stroke="#64748b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="40" y="526" font-size="11" font-weight="400" fill="#64748b">Chuỗi là danh sách DOM có thứ tự: kéo tay nắm hoặc bấm ↑ ↓ để xếp lại — agent đọc và sửa được từng bước.</text>
+<text x="40" y="566" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="590" font-size="12" font-weight="400" fill="#64748b">•  Chip cao 28px, nền surface, viền #cbd5e1, chữ 12/600; tham số nằm trong chip và bấm vào sửa được (Thử lại ×n, Cooldown Ns).</text>
+<text x="40" y="610" font-size="12" font-weight="400" fill="#64748b">•  Bước "Dừng": chip nền --text chữ trắng. Bước đặc biệt (Đánh dấu key chết) là chip thường nhưng không thể đứng cuối chuỗi.</text>
+<text x="40" y="630" font-size="12" font-weight="400" fill="#64748b">•  Chuỗi hợp lệ khi kết thúc bằng Leg kế hoặc Dừng; dòng trạng thái ở chân dialog báo ✓ xanh hoặc ⚠ chỉ rõ hàng chưa hợp lệ.</text>
+</svg>
+</svg>

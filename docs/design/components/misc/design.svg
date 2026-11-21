@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="564" viewBox="0 0 1200 564">
+<rect width="1200" height="564" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">I · Khác — LIVE · tooltip biểu đồ · skeleton · icon</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">LIVE: chấm 10px --success + chữ LIVE 12px cùng màu ở topbar · Tooltip biểu đồ nền #0f172a chữ #e2e8f0 bo 8 chữ 10–11 · Skeleton nền --surface-muted nhấp nháy nhẹ · Icon Lucide lưới 24 stroke 2</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">LIVE INDICATOR — Ở TOPBAR</text>
+<rect x="40" y="132" width="540" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="60" y="159" font-size="13" font-weight="700" fill="#0f172a">NH Router</text>
+<circle cx="520" cy="154" r="5" fill="#16a34a"/>
+<text x="532" y="158" font-size="12" font-weight="600" fill="#16a34a">LIVE</text>
+<text x="40" y="198" font-size="11" font-weight="400" fill="#64748b">Chấm 10px --success + chữ "LIVE" 12px cùng màu — trạng thái kèm chữ, không chỉ màu.</text>
+<text x="620" y="116" font-size="12" font-weight="400" fill="#0f172a">TOOLTIP BIỂU ĐỒ</text>
+<rect x="620" y="132" width="210" height="76" rx="8" fill="#0f172a"/>
+<text x="636" y="154" font-size="11" font-weight="600" fill="#e2e8f0">Thứ 3, 18/11 — 24H</text>
+<circle cx="641" cy="169" r="3.5" fill="#2563eb"/>
+<text x="652" y="173" font-size="10" font-weight="400" fill="#e2e8f0">Chi phí 1,24tr</text>
+<circle cx="641" cy="187" r="3.5" fill="#16a34a"/>
+<text x="652" y="191" font-size="10" font-weight="400" fill="#e2e8f0">Cache hit 68%</text>
+<text x="620" y="230" font-size="11" font-weight="400" fill="#64748b">Nền #0f172a, chữ #e2e8f0, bo 8, chữ 10–11 · luôn có nhãn chữ đi kèm màu.</text>
+<text x="620" y="248" font-size="11" font-weight="400" fill="#64748b">Dark: nền #1e293b, viền #334155.</text>
+<text x="40" y="282" font-size="12" font-weight="400" fill="#0f172a">SKELETON</text>
+<rect x="40" y="298" width="540" height="104" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="60" y="318" width="180" height="14" rx="4" fill="#f1f5f9"/>
+<rect x="60" y="344" width="480" height="10" rx="4" fill="#e2e8f0"/>
+<rect x="60" y="362" width="400" height="10" rx="4" fill="#f1f5f9"/>
+<text x="40" y="424" font-size="11" font-weight="400" fill="#64748b">Khối nền --surface-muted nhấp nháy nhẹ · tôn trọng prefers-reduced-motion thì đứng yên.</text>
+<text x="620" y="282" font-size="12" font-weight="400" fill="#0f172a">ICON — BỘ LUCIDE</text>
+<g fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="630" cy="310" r="7"/>
+<path d="M635 315 l7 7"/>
+<circle cx="676" cy="312" r="10"/>
+<path d="M676 305 v7 l5 3"/>
+<path d="M711 312 l6 6 l11 -12"/>
+<path d="M756 307 l8 8 l8 -8"/>
+<path d="M800 304 l16 16 M816 304 l-16 16"/>
+</g>
+<text x="620" y="352" font-size="11" font-weight="400" fill="#64748b">Lưới 24 · stroke 2 · màu currentColor · 20px khi đứng độc lập, 16px trong nút / chữ.</text>
+<rect x="620" y="366" width="118" height="26" rx="6" fill="#2563eb"/>
+<path d="M633 379 l3.5 3.5 l6 -7" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="648" y="383" font-size="11" font-weight="600" fill="#ffffff">Xác nhận</text>
+<text x="620" y="412" font-size="11" font-weight="400" fill="#64748b">Icon trong nút thu nhỏ 16px và mang màu currentColor của nút.</text>
+<text x="40" y="448" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="472" font-size="12" font-weight="400" fill="#64748b">•  LIVE luôn là chấm + chữ ở topbar — không để chấm màu đứng một mình.</text>
+<text x="40" y="492" font-size="12" font-weight="400" fill="#64748b">•  Tooltip biểu đồ luôn có nhãn chữ đi kèm màu; chữ 10–11 trên nền tối.</text>
+<text x="40" y="512" font-size="12" font-weight="400" fill="#64748b">•  Skeleton tôn trọng prefers-reduced-motion: người dùng giảm chuyển động thì skeleton đứng yên.</text>
+<text x="40" y="532" font-size="12" font-weight="400" fill="#64748b">•  Chỉ dùng bộ Lucide cho icon toàn app — không trộn bộ icon khác, không dùng emoji làm icon.</text>
+</svg>

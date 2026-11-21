@@ -57,8 +57,8 @@ ui/src/
 
 ```text
 button/                      # tên folder KHÔNG tiền tố, khớp mục §A–AE
-├── design.svg               # snapshot hình thức bản light (nguồn từ docs/design/mockups/, xem §4)
-├── design-dark.svg          # chỉ tạo khi component có biến thể tối đã duyệt riêng
+├── design.svg               # snapshot hình thức bản light (nguồn từ docs/design/components/<tên>/, xem §3)
+├── design-dark.svg          # chỉ tạo khi component có biến thể tối riêng (vd: button/)
 ├── spec.md                  # hợp đồng chức năng + trạng thái nghiệm thu (xem §3, §4)
 ├── nh-button.ts             # LitElement implementation (tag: <nh-button>)
 ├── nh-button.styles.ts      # CSS của component — chỉ khi tách khỏi class toàn cục (xem §3)
@@ -72,22 +72,23 @@ component 1 file duy nhất (chưa tách styles) **bỏ `index.ts`** — import 
 
 ### 2.3. Bảng ánh xạ §A–AE → folder (tra cứu 1-hop)
 
-| Nhóm | Mục § → folder `components/<nhóm>/` |
+> Nguồn mockup tương ứng nằm ở `docs/design/components/<tên-mockup>/design.svg` (các mục khác tên folder trong `ui/` được ghi chú trong ngoặc).
+
+| Nhóm | Mục § → folder `components/<nhóm>/` (tên mockup nếu khác) |
 |---|---|
-| `common/` | `button/` (A) · `badge/` (B) · `form-field/` (C) · `segmented/` (D) · `table/` (E) · `toast/` (F) · `empty-state/` (G) · `dialog/` (H) · `popover/` (J) · `collapsible/` (K) · `loading/` (L) · `process-bar/` (N) · `note-box/` (AA) · `select/` (AC) · `quick-filter/` (AE) |
-| `studio/` | `leg-card/` (O) · `error-script-dialog/` (P) |
-| `providers/` | `external-link/` (Q) · `masked-secret/` (R) · `danger-zone/` (S) · `quota-bar/` (T) · `oauth-row/` (U) |
-| `logs/` | `path-cell/` (V) · `turn-row/` (W) · `attempt-list/` (X) · `tag-chip/` (Y) · `pagination/` (AD) |
-| `clients/` | `assign-cell/` (Z) |
-| `app/` | `command-palette/` (AB) |
+| `common/` | `button/` (A) · `badge/` (B) · `form-field/` (C · mockup `form/`) · `segmented/` (D · mockup `router-controls/`) · `table/` (E · mockup `data-table/`) · `toast/` (F) · `empty-state/` (G) · `dialog/` (H) · `popover/` (J) · `collapsible/` (K) · `loading/` (L · mockup `loading-state/`) · `process-bar/` (N) · `note-box/` (AA) · `select/` (AC) · `quick-filter/` (AE) |
+| `studio/` | `leg-card/` (O) · `error-script-dialog/` (P · mockup `step-chain-editor/`) |
+| `providers/` | `external-link/` (Q · mockup `external-link-button/`) · `masked-secret/` (R) · `danger-zone/` (S) · `quota-bar/` (T) · `oauth-row/` (U · mockup `oauth-account-row/`) |
+| `logs/` | `path-cell/` (V) · `turn-row/` (W · mockup `aggregate-row/`) · `attempt-list/` (X) · `tag-chip/` (Y · mockup `tag/`) · `pagination/` (AD) |
+| `clients/` | `assign-cell/` (Z · mockup `assignment-cell/`) |
+| `app/` | `command-palette/` (AB · mockup `ai-command-card/`) |
 
 ## 3. Nội dung các file
 
 ### `design.svg` / `design-dark.svg`
 
-Nguồn tham chiếu hình thức: kích thước, bố cục, màu sắc, font, spacing, border, radius và
-các trạng thái UI. Là **snapshot** copy từ mockup `*-current.svg` tương ứng trong
-`docs/design/mockups/` (KHÔNG sửa nội dung SVG; mockup gốc vẫn là bản lưu hồ sơ).
+Nguồn tham chiếu bố cục và hình thức: kích thước, bố cục, spacing, bo góc và các trạng thái UI. Là **snapshot** copy từ `docs/design/components/<tên>/design.svg` (riêng `button/` có thêm `design-dark.svg`, `design-mobile.svg`, `design-mobile-dark.svg`; KHÔNG sửa tay nội dung SVG).
+**Quy tắc ưu tiên tối thượng:** Mockup SVG chỉ là tham chiếu hình thức (một số màu hex trong SVG là mã cũ trước WCAG audit). Mọi triển khai **tuyệt đối phải tuân theo `modern-web-guidance` và `UI-SPEC.md`** (`tokens.css` WCAG AA, `rem`, `min-block-size`, touch target ≥ 44px ở `pointer: coarse`, ARIA/semantics, `<dialog>`/`popover` gốc). Nếu làm theo mockup mà vi phạm 2 bộ quy tắc này thì **KHÔNG được làm theo mockup** — phải làm theo `modern-web-guidance` & `UI-SPEC.md` và ghi chú lại vào `spec.md`.
 Đổi thiết kế = copy lại SVG mới + reset trạng thái nghiệm thu về `DESIGNED` (§6).
 
 ### `spec.md`
@@ -167,7 +168,7 @@ Nếu SVG và `spec.md` mâu thuẫn: dừng phần bị ảnh hưởng và yêu
 >    - **B6. Document toàn dự án & Báo cáo:** Cập nhật đồng bộ các tài liệu toàn dự án liên quan (`COMPONENT-DEV-GUIDE.md`, `ui/AGENTS.md`, `CHANGELOG.md`, `SPEC.md`, `README.md`...) theo đúng Global Rules mục 0, kèm mục `### Modern Web Guidance` và báo cáo kết thúc.
 
 3. Đọc `spec.md` (folder component) + mục §X tương ứng trong `COMPONENTS.md` + `design.svg` trước khi code.
-4. `spec.md` là nguồn chuẩn về **chức năng**; `COMPONENTS.md` §X + `design.svg` là nguồn chuẩn về **hình thức**.
+4. **Thứ tự ưu tiên tối thượng:** **`modern-web-guidance` & `UI-SPEC.md` là tối thượng** (bắt buộc tuân thủ tuyệt đối về WCAG AA/`tokens.css`, `rem`, `min-block-size`, touch target ≥ 44px, ARIA/semantics, `<dialog>`/`popover` gốc). `spec.md` là nguồn chuẩn chức năng; `COMPONENTS.md` §X + `design.svg` (`docs/design/components/<tên>/`) là nguồn tham chiếu hình thức. **Nếu làm theo mockup mà vi phạm `modern-web-guidance` hoặc `UI-SPEC.md` thì TUYỆT ĐỐI KHÔNG làm theo mockup**, phải làm theo 2 bộ nguyên tắc này và ghi rõ lý do vào `spec.md`.
 5. Không tự suy diễn thông tin còn thiếu; ghi rõ điểm chưa xác định và hỏi lại.
 6. Không tự ý thay đổi thiết kế, public API hoặc component đã được duyệt (`APPROVED`).
 7. Tái sử dụng component hiện có; không tạo component trùng lặp (tra §2.3 trước khi tạo folder mới).
@@ -203,17 +204,18 @@ Chỉ component `APPROVED` mới được xem là sẵn sàng để lắp ráp t
 - **Bản chất code UI hiện tại:** Hoàn toàn **chưa triển khai dev UI chính thức**. Toàn bộ mã trong `ui/src/screens/`,
   `main.ts` và 2 folder component hiện có chỉ là **scaffolding / wireframe tạm thời** nhằm kết nối API và kiểm thử
   backend. Khi bắt đầu phát triển UI thật, sẽ thay thế dần bằng các component chuẩn theo đúng quy trình folder.
-- **Trang Showcase (`ui/showcase.html` + `ui/src/showcase/`):** đã dựng xong (Light/Dark + Desktop/Mobile 390px, hiển thị `nh-button`, `nh-badge`, `nh-form-field`).
+- **Trang Showcase (`ui/showcase.html` + `ui/src/showcase/`):** đã dựng xong (Light/Dark + Desktop/Mobile 390px, hiển thị `nh-button`, `nh-badge`, `nh-form-field`, `nh-segmented`).
 - **Component chính thức đã triển khai (theo chu trình 6 bước):**
   - `components/common/button/` (`nh-button.ts`, `nh-button.styles.ts`, `index.ts`) — §A. Trạng thái: `APPROVED` (`nh-button.test.ts` 8/8 PASS + Visual QA trên `showcase.html` PASS).
   - `components/common/badge/` (`nh-badge.ts`, `nh-badge.styles.ts`, `index.ts`) — §B. Trạng thái: `APPROVED` (`nh-badge.test.ts` 6/6 PASS + Visual QA trên `showcase.html` PASS).
   - `components/common/form-field/` (`nh-form-field.ts`, `nh-form-field.styles.ts`, `index.ts`) — §C. Trạng thái: `APPROVED` (`nh-form-field.test.ts` 6/6 PASS + Visual QA trên `showcase.html` PASS).
+  - `components/common/segmented/` (`nh-segmented.ts`, `nh-segmented.styles.ts`, `index.ts`) — §D. Trạng thái: `APPROVED` (`nh-segmented.test.ts` 5/5 PASS + Visual QA trên `showcase.html` PASS).
 - **2 component tạm thời có sẵn** được đưa sang folder theo §2.2, kèm `spec.md` + snapshot `design-light.svg`/`design-dark.svg`:
   - `components/app/command-palette/nh-command-palette.ts` — §AB · UI-SPEC §16. Trạng thái: `IMPLEMENTED` (bản tối giản, sai lệch §AB — xem spec.md).
   - `components/studio/error-script-dialog/nh-error-script-dialog.ts` — §P · UI-SPEC §11. Trạng thái: `IMPLEMENTED` (bản tối giản, sai lệch §P — xem spec.md).
 - Cả 2 đang dùng class toàn cục `app.css` (`.nh-dialog*`, `.nh-btn`, `.nh-table`, `.nh-select`...) —
   chưa tách `*.styles.ts`; điểm này ghi trong từng `spec.md` và được tách dần theo §3.
-- **Chưa làm:** 24 folder component còn lại (chỉ tồn tại trên giấy ở §2.3); tách styles component khỏi `app.css`
+- **Chưa làm:** 23 folder component còn lại (chỉ tồn tại trên giấy ở §2.3); tách styles component khỏi `app.css`
   (`app.css` giữ shell + rule dùng chung mục M).
 - **Chưa verify trên trình duyệt thật:** mọi pattern mới (`@starting-style`, `moveBefore`,
   `interestfor`, `focusgroup`...) cần kiểm chứng theo `docs/UI-AUDIT-2026-11-20.md`.

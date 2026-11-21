@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="390" height="1130" viewBox="0 0 390 1130">
+<rect width="390" height="1130" fill="#ffffff"/>
+<text x="16" y="38" font-size="17" font-weight="700" fill="#0f172a">A · Button — nh-button</text>
+<text x="16" y="60" font-size="11.5" font-weight="400" fill="#64748b">Bản mobile: cùng biến thể &amp; trạng thái,</text>
+<text x="16" y="78" font-size="11.5" font-weight="400" fill="#64748b">xếp dọc từng hàng; vùng chạm tối thiểu 44px</text>
+<text x="16" y="96" font-size="11.5" font-weight="400" fill="#64748b">quanh nút dù nút cao 32px.</text>
+<text x="16" y="128" font-size="12" font-weight="400" fill="#0f172a">BIẾN THỂ</text>
+<rect x="16" y="144" width="100" height="32" rx="8" fill="#2563eb" stroke="#2563eb"/><path d="M31 159.0 l4 4 l7 -8" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="52" y="165" font-size="13" font-weight="600" fill="#ffffff">Commit</text>
+<text x="196" y="164" font-size="11.5" font-weight="400" fill="#64748b">Primary</text>
+<rect x="16" y="198" width="84" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="30" y="219" font-size="13" font-weight="600" fill="#0f172a">Hủy bỏ</text>
+<text x="196" y="218" font-size="11.5" font-weight="400" fill="#64748b">Secondary</text>
+<rect x="16" y="252" width="96" height="32" rx="8" fill="none" stroke="none"/><text x="30" y="273" font-size="13" font-weight="600" fill="#2563eb">Xem diff</text>
+<text x="196" y="272" font-size="11.5" font-weight="400" fill="#64748b">Ghost</text>
+<rect x="16" y="306" width="140" height="32" rx="8" fill="#dc2626" stroke="#dc2626"/><g stroke="#ffffff" stroke-width="1.8" fill="none" stroke-linecap="round"><path d="M30 317 h12 M33.5 317 v-2.5 h5 V317 M31.5 317 l0.8 10.5 h7.4 L40.5 317 M34.5 320.5 v4 M37.5 320.5 v4"/></g><text x="52" y="327" font-size="13" font-weight="600" fill="#ffffff">Xóa template</text>
+<text x="196" y="326" font-size="11.5" font-weight="400" fill="#64748b">Danger</text>
+<rect x="16" y="360" width="104" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/><g stroke="#b91c1c" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M34 369 l-4 4 l4 4 M30 373 h6 a5 5 0 0 1 0 10 h-3"/></g><text x="52" y="381" font-size="13" font-weight="600" fill="#b91c1c">Hoàn tác</text>
+<text x="196" y="380" font-size="11.5" font-weight="400" fill="#64748b">Secondary-danger</text>
+<text x="16" y="428" font-size="12" font-weight="400" fill="#0f172a">TRẠNG THÁI — Primary làm mẫu</text>
+<rect x="16" y="444" width="100" height="32" rx="8" fill="#2563eb" stroke="#2563eb"/><path d="M31 459.0 l4 4 l7 -8" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="52" y="465" font-size="13" font-weight="600" fill="#ffffff">Commit</text>
+<text x="196" y="464" font-size="11.5" font-weight="400" fill="#64748b">Default</text>
+<rect x="16" y="498" width="100" height="32" rx="8" fill="#1d4ed8" stroke="#1d4ed8"/><path d="M31 513.0 l4 4 l7 -8" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="52" y="519" font-size="13" font-weight="600" fill="#ffffff">Commit</text>
+<text x="196" y="518" font-size="11.5" font-weight="400" fill="#64748b">Hover / chạm</text>
+<rect x="16" y="552" width="100" height="32" rx="8" fill="#1e40af" stroke="#1e40af"/><path d="M31 567.0 l4 4 l7 -8" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="52" y="573" font-size="13" font-weight="600" fill="#ffffff">Commit</text>
+<text x="196" y="572" font-size="11.5" font-weight="400" fill="#64748b">Active — nhấn</text>
+<rect x="13" y="603" width="106" height="38" rx="11" fill="none" stroke="#2563eb" stroke-opacity="0.3" stroke-width="3"/><rect x="16" y="606" width="100" height="32" rx="8" fill="#2563eb" stroke="#2563eb"/><path d="M31 621.0 l4 4 l7 -8" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="52" y="627" font-size="13" font-weight="600" fill="#ffffff">Commit</text>
+<text x="196" y="626" font-size="11.5" font-weight="400" fill="#64748b">Focus</text>
+<rect x="16" y="660" width="100" height="32" rx="8" fill="#e2e8f0" stroke="#e2e8f0"/><path d="M31 675.0 l4 4 l7 -8" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="52" y="681" font-size="13" font-weight="600" fill="#94a3b8">Commit</text>
+<text x="196" y="680" font-size="11.5" font-weight="400" fill="#64748b">Disabled</text>
+<rect x="16" y="714" width="116" height="32" rx="8" fill="#2563eb" stroke="#2563eb"/><path d="M38 722 a8 8 0 1 1 -8 8" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/><text x="54" y="735" font-size="13" font-weight="600" fill="#ffffff">Đang lưu…</text>
+<text x="196" y="734" font-size="11.5" font-weight="400" fill="#64748b">Loading</text>
+<text x="16" y="782" font-size="12" font-weight="400" fill="#0f172a">BẢN NHỎ — 28px, chữ 12/600</text>
+<rect x="16" y="798" width="76" height="28" rx="8" fill="#2563eb" stroke="#2563eb"/><text x="30" y="816" font-size="12" font-weight="600" fill="#ffffff">Lưu</text>
+<rect x="104" y="798" width="76" height="28" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="118" y="816" font-size="12" font-weight="600" fill="#0f172a">Hủy</text>
+<rect x="192" y="798" width="92" height="28" rx="8" fill="none" stroke="none"/><text x="206" y="816" font-size="12" font-weight="600" fill="#2563eb">Chi tiết</text>
+<text x="16" y="856" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="16" y="880" font-size="11.5" font-weight="400" fill="#64748b">•  Mỗi màn hình chỉ có MỘT nút Primary.</text>
+<text x="16" y="902" font-size="11.5" font-weight="400" fill="#64748b">•  Hành động phá hủy (Danger) phải qua dialog</text>
+<text x="16" y="919" font-size="11.5" font-weight="400" fill="#64748b">    xác nhận (mục H).</text>
+<text x="16" y="941" font-size="11.5" font-weight="400" fill="#64748b">•  Secondary-danger: rút lại / nặng ký nhưng</text>
+<text x="16" y="958" font-size="11.5" font-weight="400" fill="#64748b">    không phá hủy (vd Hoàn tác).</text>
+<text x="16" y="980" font-size="11.5" font-weight="400" fill="#64748b">•  Không dùng emoji làm icon — Lucide 16px,</text>
+<text x="16" y="997" font-size="11.5" font-weight="400" fill="#64748b">    nét 2px.</text>
+<text x="16" y="1019" font-size="11.5" font-weight="400" fill="#64748b">•  Disabled: nền mờ, chữ mờ, không nhận</text>
+<text x="16" y="1036" font-size="11.5" font-weight="400" fill="#64748b">    click, không phát event.</text>
+</svg>

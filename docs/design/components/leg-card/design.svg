@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="676" viewBox="0 0 1200 676">
+<rect width="1200" height="676" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">O · Thẻ leg &amp; chip năng lực — nh-leg-card</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Thẻ leg 158×64, bo 10, viền --border · node = leg (Provider + Model) · một component duy nhất cho mọi trạng thái — cấm fork theo trạng thái</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">THẺ LEG — CÁC TRẠNG THÁI</text>
+<text x="600" y="116" font-size="12" font-weight="400" fill="#0f172a">CHIP NĂNG LỰC MINI — 34×16, bo 4, chữ 9/600 viết hoa</text>
+<g>
+<rect x="40" y="132" width="158" height="64" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<g fill="#94a3b8"><circle cx="46" cy="159" r="1.3"/><circle cx="51" cy="159" r="1.3"/><circle cx="46" cy="165" r="1.3"/><circle cx="51" cy="165" r="1.3"/><circle cx="46" cy="171" r="1.3"/><circle cx="51" cy="171" r="1.3"/></g>
+<circle cx="64" cy="145" r="3" fill="#16a34a"/>
+<text x="71" y="149" font-size="12" font-weight="700" fill="#0f172a">FAN GPT-5</text>
+<g fill="#64748b"><circle cx="189" cy="139" r="1.6"/><circle cx="189" cy="144.5" r="1.6"/><circle cx="189" cy="150" r="1.6"/></g>
+<text x="58" y="162" font-size="10" font-weight="400" fill="#94a3b8">Prov A · 3 keys</text>
+<rect x="58" y="169" width="30" height="14" rx="4" fill="#f1f5f9"/><text x="73" y="179.5" font-size="8.5" font-weight="600" fill="#0f172a" text-anchor="middle">TOOL</text>
+<rect x="94" y="169" width="42" height="14" rx="4" fill="#f1f5f9"/><text x="115" y="179.5" font-size="8.5" font-weight="600" fill="#0f172a" text-anchor="middle">VISION</text>
+<text x="58" y="192" font-size="9.5" font-weight="400" fill="#64748b">1.240 req · 0,8% lỗi · 62%</text>
+</g>
+<text x="40" y="212" font-size="11" font-weight="400" fill="#64748b">Active — chấm xanh</text>
+<g>
+<rect x="218" y="132" width="158" height="64" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+<g fill="#94a3b8"><circle cx="224" cy="159" r="1.3"/><circle cx="229" cy="159" r="1.3"/><circle cx="224" cy="165" r="1.3"/><circle cx="229" cy="165" r="1.3"/><circle cx="224" cy="171" r="1.3"/><circle cx="229" cy="171" r="1.3"/></g>
+<circle cx="242" cy="145" r="3" fill="#16a34a"/>
+<text x="249" y="149" font-size="12" font-weight="700" fill="#0f172a">Claude Sonnet</text>
+<g fill="#64748b"><circle cx="367" cy="139" r="1.6"/><circle cx="367" cy="144.5" r="1.6"/><circle cx="367" cy="150" r="1.6"/></g>
+<text x="236" y="162" font-size="10" font-weight="400" fill="#94a3b8">Prov B · 2 keys</text>
+<rect x="236" y="169" width="30" height="14" rx="4" fill="#f1f5f9"/><text x="251" y="179.5" font-size="8.5" font-weight="600" fill="#0f172a" text-anchor="middle">TOOL</text>
+<text x="236" y="192" font-size="9.5" font-weight="400" fill="#64748b">986 req · 1,1% lỗi · 58%</text>
+</g>
+<text x="218" y="212" font-size="11" font-weight="400" fill="#64748b">Đang chọn — viền accent 2px</text>
+<g>
+<rect x="396" y="132" width="158" height="64" rx="10" fill="#ffffff" stroke="#d97706"/>
+<g fill="#94a3b8"><circle cx="402" cy="159" r="1.3"/><circle cx="407" cy="159" r="1.3"/><circle cx="402" cy="165" r="1.3"/><circle cx="407" cy="165" r="1.3"/><circle cx="402" cy="171" r="1.3"/><circle cx="407" cy="171" r="1.3"/></g>
+<circle cx="420" cy="145" r="3" fill="#d97706"/>
+<text x="427" y="149" font-size="12" font-weight="700" fill="#0f172a">STALI GPT-5</text>
+<g fill="#64748b"><circle cx="545" cy="139" r="1.6"/><circle cx="545" cy="144.5" r="1.6"/><circle cx="545" cy="150" r="1.6"/></g>
+<text x="414" y="162" font-size="10" font-weight="600" fill="#d97706">cooldown key 1/3 · 42s</text>
+<rect x="414" y="169" width="30" height="14" rx="4" fill="#f1f5f9"/><text x="429" y="179.5" font-size="8.5" font-weight="600" fill="#0f172a" text-anchor="middle">TOOL</text>
+<text x="414" y="192" font-size="9.5" font-weight="400" fill="#64748b">2.310 req · 2,4% lỗi · 41%</text>
+</g>
+<text x="396" y="212" font-size="11" font-weight="400" fill="#64748b">Cooldown key — đếm ngược,</text>
+<text x="396" y="228" font-size="11" font-weight="400" fill="#64748b">tự về Active</text>
+<g opacity="0.75">
+<rect x="40" y="244" width="158" height="64" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<g fill="#94a3b8"><circle cx="46" cy="271" r="1.3"/><circle cx="51" cy="271" r="1.3"/><circle cx="46" cy="277" r="1.3"/><circle cx="51" cy="277" r="1.3"/><circle cx="46" cy="283" r="1.3"/><circle cx="51" cy="283" r="1.3"/></g>
+<circle cx="64" cy="257" r="3" fill="#94a3b8"/>
+<text x="71" y="261" font-size="12" font-weight="700" fill="#0f172a">OpenAI GPT-5</text>
+<g fill="#64748b"><circle cx="189" cy="251" r="1.6"/><circle cx="189" cy="256.5" r="1.6"/><circle cx="189" cy="262" r="1.6"/></g>
+<text x="58" y="274" font-size="10" font-weight="400" fill="#64748b">đã tạm dừng — bị bỏ qua</text>
+<rect x="58" y="281" width="30" height="14" rx="4" fill="#f1f5f9"/><text x="73" y="291.5" font-size="8.5" font-weight="600" fill="#0f172a" text-anchor="middle">TOOL</text>
+</g>
+<text x="40" y="324" font-size="11" font-weight="400" fill="#64748b">Tạm dừng — mờ 75%</text>
+<g>
+<rect x="218" y="244" width="158" height="64" rx="10" fill="#ffffff" stroke="#2563eb" stroke-dasharray="5 4"/>
+<g fill="#94a3b8"><circle cx="224" cy="271" r="1.3"/><circle cx="229" cy="271" r="1.3"/><circle cx="224" cy="277" r="1.3"/><circle cx="229" cy="277" r="1.3"/><circle cx="224" cy="283" r="1.3"/><circle cx="229" cy="283" r="1.3"/></g>
+<circle cx="242" cy="257" r="3" fill="#16a34a"/>
+<text x="249" y="261" font-size="12" font-weight="700" fill="#0f172a">FAN Sonnet</text>
+<text x="368" y="261" font-size="9" font-weight="700" fill="#2563eb" text-anchor="end">+ NHÁP</text>
+<text x="236" y="274" font-size="10" font-weight="400" fill="#94a3b8">Prov B · 1 key</text>
+<rect x="236" y="281" width="30" height="14" rx="4" fill="#f1f5f9"/><text x="251" y="291.5" font-size="8.5" font-weight="600" fill="#0f172a" text-anchor="middle">TOOL</text>
+<rect x="272" y="281" width="42" height="14" rx="4" fill="#f1f5f9"/><text x="293" y="291.5" font-size="8.5" font-weight="600" fill="#0f172a" text-anchor="middle">VISION</text>
+<text x="236" y="304" font-size="9.5" font-weight="400" fill="#94a3b8">chưa chạy — chưa có số liệu</text>
+</g>
+<text x="218" y="324" font-size="11" font-weight="400" fill="#64748b">Nháp mới — viền accent nét đứt</text>
+<g>
+<rect x="396" y="244" width="158" height="64" rx="10" fill="#ffffff" stroke="#dc2626"/>
+<g fill="#94a3b8"><circle cx="402" cy="271" r="1.3"/><circle cx="407" cy="271" r="1.3"/><circle cx="402" cy="277" r="1.3"/><circle cx="407" cy="277" r="1.3"/><circle cx="402" cy="283" r="1.3"/><circle cx="407" cy="283" r="1.3"/></g>
+<circle cx="420" cy="257" r="3" fill="#dc2626"/>
+<text x="427" y="261" font-size="12" font-weight="700" fill="#0f172a">STALI Sonnet</text>
+<g fill="#64748b"><circle cx="545" cy="251" r="1.6"/><circle cx="545" cy="256.5" r="1.6"/><circle cx="545" cy="262" r="1.6"/></g>
+<text x="414" y="274" font-size="10" font-weight="600" fill="#b91c1c">lỗi 18% · 15 phút</text>
+<rect x="414" y="281" width="30" height="14" rx="4" fill="#f1f5f9"/><text x="429" y="291.5" font-size="8.5" font-weight="600" fill="#0f172a" text-anchor="middle">TOOL</text>
+<text x="414" y="304" font-size="9.5" font-weight="400" fill="#64748b">640 req · 18% lỗi · 12%</text>
+</g>
+<text x="396" y="324" font-size="11" font-weight="400" fill="#64748b">Lỗi gần đây — dòng lỗi % theo</text>
+<text x="396" y="340" font-size="11" font-weight="400" fill="#64748b">cửa sổ 15 phút</text>
+<g>
+<rect x="40" y="356" width="158" height="64" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="5 4"/>
+<g fill="#94a3b8"><circle cx="46" cy="383" r="1.3"/><circle cx="51" cy="383" r="1.3"/><circle cx="46" cy="389" r="1.3"/><circle cx="51" cy="389" r="1.3"/><circle cx="46" cy="395" r="1.3"/><circle cx="51" cy="395" r="1.3"/></g>
+<circle cx="64" cy="369" r="3" fill="#94a3b8"/>
+<text x="71" y="373" font-size="12" font-weight="700" fill="#0f172a">FAN Imagen</text>
+<g fill="#64748b"><circle cx="189" cy="363" r="1.6"/><circle cx="189" cy="368.5" r="1.6"/><circle cx="189" cy="374" r="1.6"/></g>
+<text x="58" y="386" font-size="10" font-weight="400" fill="#64748b">bị cổng chặn: thiếu TOOL</text>
+<rect x="58" y="393" width="46" height="14" rx="4" fill="#f1f5f9" stroke="#dc2626"/><text x="81" y="403.5" font-size="8.5" font-weight="600" fill="#b91c1c" text-anchor="middle">× TOOL</text>
+</g>
+<text x="40" y="436" font-size="11" font-weight="400" fill="#64748b">Bị cổng chặn — chỉ hiện ở chế độ</text>
+<text x="40" y="452" font-size="11" font-weight="400" fill="#64748b">mô phỏng / xem trước</text>
+<g>
+<rect x="218" y="356" width="158" height="64" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<g fill="#94a3b8"><circle cx="224" cy="383" r="1.3"/><circle cx="229" cy="383" r="1.3"/><circle cx="224" cy="389" r="1.3"/><circle cx="229" cy="389" r="1.3"/><circle cx="224" cy="395" r="1.3"/><circle cx="229" cy="395" r="1.3"/></g>
+<circle cx="242" cy="369" r="3" fill="#16a34a"/>
+<text x="249" y="373" font-size="12" font-weight="700" fill="#0f172a">FAN GPT-5</text>
+<rect x="318" y="362" width="52" height="14" rx="7" fill="#e2e8f0"/><text x="344" y="372.5" font-size="8.5" font-weight="600" fill="#0f172a" text-anchor="middle">dùng chung</text>
+<text x="236" y="386" font-size="10" font-weight="400" fill="#94a3b8">Prov A · 3 keys</text>
+<rect x="236" y="393" width="30" height="14" rx="4" fill="#f1f5f9"/><text x="251" y="403.5" font-size="8.5" font-weight="600" fill="#0f172a" text-anchor="middle">TOOL</text>
+<text x="236" y="416" font-size="9.5" font-weight="400" fill="#64748b">1.240 req · 0,8% lỗi · 62%</text>
+</g>
+<text x="218" y="436" font-size="11" font-weight="400" fill="#64748b">Dùng chung nhiều dây —</text>
+<text x="218" y="452" font-size="11" font-weight="400" fill="#64748b">nhãn “dùng chung”</text>
+<g>
+<rect x="396" y="356" width="158" height="64" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="414" y="366" width="80" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="414" y="382" width="110" height="10" rx="5" fill="#e2e8f0"/>
+<rect x="414" y="398" width="90" height="10" rx="5" fill="#e2e8f0"/>
+</g>
+<text x="396" y="436" font-size="11" font-weight="400" fill="#64748b">Skeleton — giữ đúng 158×64 (mục L)</text>
+<text x="40" y="526" font-size="11" font-weight="400" fill="#64748b">Cấu trúc thẻ: tay kéo (sáu chấm) ở mép trái (kéo đổi thứ tự, hoặc phím ↑ ↓) · hàng 1: chấm trạng thái + tên 12/700 + “Prov X · n keys” 10px mờ + menu (ba chấm dọc)</text>
+<text x="40" y="544" font-size="11" font-weight="400" fill="#64748b">· hàng 2: chip năng lực · hàng 3: số liệu 24h (req · lỗi · cache). Bấm vào thẻ = chọn leg, inspector mở chi tiết.</text>
+<rect x="600" y="132" width="34" height="16" rx="4" fill="#f1f5f9"/><text x="617" y="143.5" font-size="9" font-weight="600" fill="#0f172a" text-anchor="middle">TOOL</text>
+<rect x="646" y="132" width="48" height="16" rx="4" fill="#f1f5f9"/><text x="670" y="143.5" font-size="9" font-weight="600" fill="#0f172a" text-anchor="middle">VISION</text>
+<rect x="706" y="132" width="52" height="16" rx="4" fill="#f1f5f9" stroke="#dc2626"/><text x="732" y="143.5" font-size="9" font-weight="600" fill="#b91c1c" text-anchor="middle">× TOOL</text>
+<text x="600" y="172" font-size="11" font-weight="400" fill="#64748b">Có và được Allow: nền --surface-muted · Bị cổng chặn: nền --error-bg,</text>
+<text x="600" y="190" font-size="11" font-weight="400" fill="#64748b">chữ --error-strong, dạng “× TOOL” · Không có: không hiện chip (khác hẳn bị chặn).</text>
+<text x="600" y="230" font-size="12" font-weight="400" fill="#0f172a">BIẾN THỂ CATALOG — hàng cao 56px trong ngăn catalog</text>
+<rect x="600" y="246" width="560" height="56" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="616" y="272" font-size="13" font-weight="600" fill="#0f172a">FAN GPT-5</text>
+<text x="616" y="292" font-size="11" font-weight="400" fill="#64748b">Prov A · 3 keys · chip: TOOL · VISION</text>
+<rect x="1064" y="259" width="80" height="30" rx="8" fill="#ffffff" stroke="#2563eb"/>
+<text x="1104" y="278" font-size="12" font-weight="600" fill="#2563eb" text-anchor="middle">+ Thêm</text>
+<g opacity="0.55">
+<rect x="600" y="310" width="560" height="56" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="616" y="336" font-size="13" font-weight="600" fill="#0f172a">Anthropic Sonnet</text>
+<text x="616" y="356" font-size="11" font-weight="400" fill="#64748b">đã có trong dây Chuẩn — không cho thêm trùng</text>
+</g>
+<text x="600" y="390" font-size="11" font-weight="400" fill="#64748b">Cùng dữ liệu, hiển thị dạng danh sách + nút “+ Thêm”; leg đã có trong dây thì hàng mờ + ghi lý do.</text>
+<text x="600" y="430" font-size="12" font-weight="400" fill="#0f172a">ĐẦU LANE — biến thể của collapsible (mục K)</text>
+<rect x="600" y="446" width="560" height="40" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+<path d="M618 461 l5 5 l5 -5" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="640" y="471" font-size="13" font-weight="600" fill="#0f172a">TEXT_TOOL — Chuẩn</text>
+<rect x="976" y="455" width="168" height="22" rx="11" fill="#e2e8f0"/>
+<text x="1060" y="470" font-size="11" font-weight="600" fill="#0f172a" text-anchor="middle">3 leg · 98,2% · cache 62%</text>
+<text x="600" y="510" font-size="11" font-weight="400" fill="#64748b">Nền tint theo loại dây; bên phải luôn có badge tóm tắt (số leg · tỉ lệ thành công/lỗi · cache).</text>
+<text x="40" y="572" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="596" font-size="12" font-weight="400" fill="#64748b">•  Tên leg là định danh hiển thị chính và chỉ đổi ở trang Providers &amp; Keys; thẻ không chứa nút hành động ngoài menu (ba chấm dọc).</text>
+<text x="40" y="616" font-size="12" font-weight="400" fill="#64748b">•  Bị cổng chặn chỉ hiện ở chế độ mô phỏng/xem trước — lúc chạy thật leg bị chặn chỉ đơn giản không được chọn.</text>
+<text x="40" y="636" font-size="12" font-weight="400" fill="#64748b">•  Thẻ chỉ có một hình thức: 158×64 xếp ngang trong lane — biến thể “hàng dọc đầy cột” đã thử và bị loại, không dùng.</text>
+<text x="40" y="656" font-size="12" font-weight="400" fill="#64748b">•  Agent và người dùng luôn nhìn cùng một thẻ: agent sửa qua API, thẻ tự cập nhật theo sự kiện.</text>
+</svg>
