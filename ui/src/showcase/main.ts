@@ -7,6 +7,8 @@ import "../components/common/badge";
 import "../components/common/form-field";
 import "../components/common/segmented";
 import type { NhSegmentedOption } from "../components/common/segmented";
+import "../components/common/table";
+import type { NhTableColumn, NhTableSortDirection } from "../components/common/table";
 
 interface ShowcaseItem {
   id: string;
@@ -21,6 +23,103 @@ const REGISTRY: ShowcaseItem[] = [
   { id: "badge", section: "§B", name: "Badge", tag: "<nh-badge>", status: "APPROVED" },
   { id: "form-field", section: "§C", name: "Form Field", tag: "<nh-form-field>", status: "APPROVED" },
   { id: "segmented", section: "§D", name: "Segmented", tag: "<nh-segmented>", status: "APPROVED" },
+  { id: "table", section: "§E", name: "Table", tag: "<nh-table>", status: "APPROVED" },
+];
+
+interface DemoTemplateRow {
+  id: string;
+  template: string;
+  client: string;
+  type: string;
+  status: string;
+  statusVariant: "success" | "warning" | "neutral" | "error";
+  turns: number;
+  cost: string;
+}
+
+const DEMO_TABLE_ROWS: DemoTemplateRow[] = [
+  { id: "t1", template: "Chuẩn", client: "Claude Code", type: "TEXT + TOOL", status: "Đang chạy", statusVariant: "success", turns: 12480, cost: "312.400đ" },
+  { id: "t2", template: "Tiết kiệm", client: "Cursor", type: "VISION", status: "Cooldown", statusVariant: "warning", turns: 8214, cost: "198.750đ" },
+  { id: "t3", template: "Dự phòng", client: "Cline", type: "TEXT + TOOL", status: "Đã tắt", statusVariant: "neutral", turns: 1036, cost: "24.900đ" },
+];
+
+const DEMO_COMPACT_ROWS: DemoTemplateRow[] = [
+  { id: "c1", template: "Chuẩn", client: "Claude Code", type: "TEXT", status: "Đang chạy", statusVariant: "success", turns: 12480, cost: "312.400đ" },
+  { id: "c2", template: "Tiết kiệm", client: "Cursor", type: "VISION", status: "Lỗi 5xx", statusVariant: "error", turns: 8214, cost: "198.750đ" },
+];
+
+interface DemoInteractiveRow {
+  id: string;
+  selected: boolean;
+  name: string;
+  chainLabel: string;
+  chainVariant: "chain-text" | "chain-vision" | "chain-image";
+  statusLabel: string;
+  statusVariant: "success" | "warning" | "error" | "neutral";
+  cooldownSeconds: number;
+  gate: "allow" | "block";
+  enabled: boolean;
+  weight: string;
+  testing: boolean;
+}
+
+const INITIAL_INTERACTIVE_ROWS: DemoInteractiveRow[] = [
+  {
+    id: "r1",
+    selected: true,
+    name: "Claude Sonnet 4",
+    chainLabel: "TEXT",
+    chainVariant: "chain-text",
+    statusLabel: "Đang chạy",
+    statusVariant: "success",
+    cooldownSeconds: 0,
+    gate: "allow",
+    enabled: true,
+    weight: "70",
+    testing: false,
+  },
+  {
+    id: "r2",
+    selected: false,
+    name: "GPT-4o Vision",
+    chainLabel: "VISION",
+    chainVariant: "chain-vision",
+    statusLabel: "Cooldown",
+    statusVariant: "warning",
+    cooldownSeconds: 45,
+    gate: "allow",
+    enabled: true,
+    weight: "20",
+    testing: false,
+  },
+  {
+    id: "r3",
+    selected: false,
+    name: "Flux Pro",
+    chainLabel: "IMAGE",
+    chainVariant: "chain-image",
+    statusLabel: "Lỗi 5xx",
+    statusVariant: "error",
+    cooldownSeconds: 0,
+    gate: "block",
+    enabled: false,
+    weight: "0",
+    testing: false,
+  },
+  {
+    id: "r4",
+    selected: false,
+    name: "Local Ollama",
+    chainLabel: "TEXT",
+    chainVariant: "chain-text",
+    statusLabel: "Đã tắt",
+    statusVariant: "neutral",
+    cooldownSeconds: 0,
+    gate: "allow",
+    enabled: false,
+    weight: "10",
+    testing: false,
+  },
 ];
 
 const PERIOD_OPTIONS: NhSegmentedOption[] = [
@@ -49,6 +148,11 @@ export class NhShowcase extends LitElement {
   @state() private segPeriod = "24h";
   @state() private segTextGate = "allow";
   @state() private segImageGate = "block";
+  @state() private tableSortKey = "turns";
+  @state() private tableSortDir: NhTableSortDirection = "desc";
+  @state() private interactiveRows: DemoInteractiveRow[] = INITIAL_INTERACTIVE_ROWS.map((r) => ({ ...r }));
+  @state() private interactiveSortKey = "name";
+  @state() private interactiveSortDir: NhTableSortDirection = "asc";
   @state() private eventLog = "Chưa có sự kiện nào — bấm nút bất kỳ để kiểm tra.";
 
   protected createRenderRoot() {
@@ -147,6 +251,7 @@ export class NhShowcase extends LitElement {
         </div>
         <div class="sc-log">${this.eventLog}</div>
       </div>
+
 
       <div class="sc-section">
         <h3 class="sc-section-title">QUY TẮC</h3>
@@ -259,6 +364,7 @@ export class NhShowcase extends LitElement {
         <div class="sc-log">${this.eventLog}</div>
       </div>
 
+
       <div class="sc-section">
         <h3 class="sc-section-title">QUY TẮC</h3>
         <ul class="sc-rules">
@@ -342,6 +448,7 @@ export class NhShowcase extends LitElement {
         <div class="sc-log">${this.eventLog}</div>
       </div>
 
+
       <div class="sc-section">
         <h3 class="sc-section-title">QUY TẮC</h3>
         <ul class="sc-rules">
@@ -419,12 +526,306 @@ export class NhShowcase extends LitElement {
         <div class="sc-event-log">${this.eventLog}</div>
       </div>
 
+
       <div class="sc-section">
         <h3 class="sc-section-title">QUY TẮC</h3>
         <ul class="sc-rules">
           <li>role="radiogroup" + role="radio" với aria-checked, roving tabindex và điều hướng phím mũi tên / Home / End.</li>
           <li>Allow/Block luôn dùng nền đặc + ký hiệu ✓ / ✕ (aria-hidden="true") thay vì chỉ dựa vào màu.</li>
           <li>pointer: coarse nâng vùng chạm lên 44px; flex-wrap: wrap tránh tràn ngang trên 390px.</li>
+        </ul>
+      </div>
+    `;
+  }
+
+  private renderTableStage() {
+    const fullColumns: NhTableColumn<DemoTemplateRow>[] = [
+      { key: "template", label: "Template", emphasis: true, rowHeader: true, sortable: true },
+      { key: "client", label: "Client" },
+      {
+        key: "type",
+        label: "Loại",
+        render: (row) => html`<nh-badge size="xs" variant="neutral" label=${row.type}></nh-badge>`,
+      },
+      {
+        key: "status",
+        label: "Trạng thái",
+        render: (row) => html`<nh-badge size="xs" variant=${row.statusVariant} dot label=${row.status}></nh-badge>`,
+      },
+      {
+        key: "turns",
+        label: "Lượt",
+        numeric: true,
+        sortable: true,
+        render: (row) => row.turns.toLocaleString("vi-VN"),
+      },
+      { key: "cost", label: "Chi phí", align: "right" },
+    ];
+
+    const compactColumns: NhTableColumn<DemoTemplateRow>[] = [
+      { key: "template", label: "Template", emphasis: true, rowHeader: true },
+      {
+        key: "status",
+        label: "Trạng thái",
+        render: (row) => html`<nh-badge size="xs" variant=${row.statusVariant} dot label=${row.status}></nh-badge>`,
+      },
+      { key: "cost", label: "Chi phí", align: "right" },
+    ];
+
+    const sortedRows = [...DEMO_TABLE_ROWS].sort((a, b) => {
+      if (this.tableSortDir === "none") return 0;
+      const dir = this.tableSortDir === "asc" ? 1 : -1;
+      if (this.tableSortKey === "turns") return (a.turns - b.turns) * dir;
+      if (this.tableSortKey === "template") return a.template.localeCompare(b.template, "vi") * dir;
+      return 0;
+    });
+
+    return html`
+      <div class="sc-section">
+        <h3 class="sc-section-title">BẢNG CHUẨN — hàng 40px, clickable, sortable, badge xs</h3>
+        <nh-table
+          caption="Danh sách template định tuyến"
+          clickable
+          sort-key=${this.tableSortKey}
+          sort-direction=${this.tableSortDir}
+          .columns=${fullColumns}
+          .rows=${sortedRows}
+          @nh-row-click=${(e: CustomEvent) => {
+            const row = e.detail.row as DemoTemplateRow;
+            this.eventLog = `[${new Date().toLocaleTimeString("vi-VN")}] nh-row-click: "${row.template}" (${row.client})`;
+          }}
+          @nh-sort-change=${(e: CustomEvent) => {
+            this.tableSortKey = e.detail.key;
+            this.tableSortDir = e.detail.direction;
+            this.eventLog = `[${new Date().toLocaleTimeString("vi-VN")}] nh-sort-change: ${e.detail.key} (${e.detail.direction})`;
+          }}
+        ></nh-table>
+        <div class="sc-log" aria-live="polite">${this.eventLog}</div>
+      </div>
+
+      <div class="sc-section">
+        <h3 class="sc-section-title">CẶP SO SÁNH NGANG — bản gọn (34px) vs trạng thái rỗng</h3>
+        <div class="sc-grid-2">
+          <div class="sc-col">
+            <nh-table
+              caption="Bảng phụ gọn"
+              compact
+              .columns=${compactColumns}
+              .rows=${DEMO_COMPACT_ROWS}
+            ></nh-table>
+          </div>
+          <div class="sc-col">
+            <nh-table
+              caption="Bảng rỗng"
+              compact
+              empty-text="Chưa có dữ liệu định tuyến."
+              .columns=${compactColumns}
+              .rows=${[]}
+            ></nh-table>
+          </div>
+        </div>
+      </div>
+
+      <div class="sc-section">
+        <h3 class="sc-section-title">TỔ HỢP TƯƠNG TÁC — nh-table chứa đầy đủ component đã APPROVED (§A–§D)</h3>
+        <div class="sc-row" style="justify-content: space-between; margin-bottom: 0.75rem;">
+          <span class="sc-caption">
+            Đã chọn: <strong>${this.interactiveRows.filter((r) => r.selected).length}</strong>/${this.interactiveRows.length} ·
+            Đang bật: <strong>${this.interactiveRows.filter((r) => r.enabled).length}</strong>
+          </span>
+          <nh-button
+            size="sm"
+            variant="secondary"
+            .icon=${undoIcon}
+            label="Khôi phục dữ liệu mẫu"
+            @nh-click=${() => {
+              this.interactiveRows = INITIAL_INTERACTIVE_ROWS.map((r) => ({ ...r }));
+              this.eventLog = `[${new Date().toLocaleTimeString("vi-VN")}] Đã khôi phục 4 hàng mẫu.`;
+            }}
+          ></nh-button>
+        </div>
+        <nh-table
+          caption="Bảng tổ hợp tương tác các component đã APPROVED"
+          clickable
+          sort-key=${this.interactiveSortKey}
+          sort-direction=${this.interactiveSortDir}
+          .columns=${[
+            {
+              key: "selected",
+              label: "Chọn",
+              width: "52px",
+              align: "center",
+              render: (row: DemoInteractiveRow) => html`
+                <nh-form-field
+                  kind="checkbox"
+                  label=""
+                  .checked=${row.selected}
+                  @nh-change=${(e: CustomEvent) => {
+                    const checked = Boolean(e.detail.checked);
+                    this.interactiveRows = this.interactiveRows.map((r) =>
+                      r.id === row.id ? { ...r, selected: checked } : r
+                    );
+                    this.eventLog = `[${new Date().toLocaleTimeString("vi-VN")}] Checkbox "${row.name}": ${checked ? "đã chọn" : "bỏ chọn"}`;
+                  }}
+                ></nh-form-field>
+              `,
+            },
+            { key: "name", label: "Route / Leg", emphasis: true, rowHeader: true, sortable: true },
+            {
+              key: "status",
+              label: "Loại & Trạng thái",
+              render: (row: DemoInteractiveRow) => html`
+                <span style="display: inline-flex; flex-wrap: wrap; gap: 0.375rem; align-items: center;">
+                  <nh-badge size="xs" variant=${row.chainVariant} label=${row.chainLabel}></nh-badge>
+                  ${row.cooldownSeconds > 0
+                    ? html`<nh-badge
+                        size="xs"
+                        variant="warning"
+                        dot
+                        cooldown-seconds=${row.cooldownSeconds}
+                        label="Cooldown"
+                        @nh-cooldown-end=${() => {
+                          this.interactiveRows = this.interactiveRows.map((r) =>
+                            r.id === row.id
+                              ? { ...r, cooldownSeconds: 0, statusVariant: "success", statusLabel: "Đang chạy" }
+                              : r
+                          );
+                        }}
+                      ></nh-badge>`
+                    : html`<nh-badge
+                        size="xs"
+                        variant=${row.enabled ? row.statusVariant : "neutral"}
+                        dot
+                        label=${row.enabled ? row.statusLabel : "Đã tắt"}
+                      ></nh-badge>`}
+                </span>
+              `,
+            },
+            {
+              key: "gate",
+              label: "Cổng (Segmented)",
+              render: (row: DemoInteractiveRow) => html`
+                <nh-segmented
+                  variant="allow-block"
+                  size="sm"
+                  label=${`Cổng ${row.name}`}
+                  value=${row.gate}
+                  @nh-change=${(e: CustomEvent) => {
+                    const nextGate = e.detail.value as "allow" | "block";
+                    this.interactiveRows = this.interactiveRows.map((r) =>
+                      r.id === row.id ? { ...r, gate: nextGate } : r
+                    );
+                    this.eventLog = `[${new Date().toLocaleTimeString("vi-VN")}] Segmented "${row.name}": ${nextGate.toUpperCase()}`;
+                  }}
+                ></nh-segmented>
+              `,
+            },
+            {
+              key: "enabled",
+              label: "Bật/Tắt (Switch)",
+              render: (row: DemoInteractiveRow) => html`
+                <nh-form-field
+                  kind="switch"
+                  label=${row.enabled ? "Bật" : "Tắt"}
+                  .checked=${row.enabled}
+                  @nh-change=${(e: CustomEvent) => {
+                    const nextEnabled = Boolean(e.detail.checked);
+                    this.interactiveRows = this.interactiveRows.map((r) =>
+                      r.id === row.id ? { ...r, enabled: nextEnabled } : r
+                    );
+                    this.eventLog = `[${new Date().toLocaleTimeString("vi-VN")}] Switch "${row.name}": ${nextEnabled ? "Bật" : "Tắt"}`;
+                  }}
+                ></nh-form-field>
+              `,
+            },
+            {
+              key: "weight",
+              label: "Trọng số (%)",
+              width: "100px",
+              numeric: true,
+              sortable: true,
+              render: (row: DemoInteractiveRow) => html`
+                <div style="width: 76px;">
+                  <nh-form-field
+                    kind="input"
+                    type="number"
+                    monospace
+                    value=${row.weight}
+                    @nh-input=${(e: CustomEvent) => {
+                      const val = String(e.detail.value ?? "");
+                      this.interactiveRows = this.interactiveRows.map((r) =>
+                        r.id === row.id ? { ...r, weight: val } : r
+                      );
+                      this.eventLog = `[${new Date().toLocaleTimeString("vi-VN")}] Input trọng số "${row.name}": ${val}%`;
+                    }}
+                  ></nh-form-field>
+                </div>
+              `,
+            },
+            {
+              key: "actions",
+              label: "Hành động",
+              align: "right",
+              render: (row: DemoInteractiveRow) => html`
+                <span style="display: inline-flex; gap: 0.375rem; align-items: center;">
+                  <nh-button
+                    size="sm"
+                    variant="secondary"
+                    ?loading=${row.testing}
+                    label=${row.testing ? "Đang test…" : "Test"}
+                    @nh-click=${() => {
+                      this.interactiveRows = this.interactiveRows.map((r) =>
+                        r.id === row.id ? { ...r, testing: true } : r
+                      );
+                      this.eventLog = `[${new Date().toLocaleTimeString("vi-VN")}] Đang probe "${row.name}"...`;
+                      window.setTimeout(() => {
+                        this.interactiveRows = this.interactiveRows.map((r) =>
+                          r.id === row.id ? { ...r, testing: false } : r
+                        );
+                        this.eventLog = `[${new Date().toLocaleTimeString("vi-VN")}] Probe "${row.name}" xong (OK).`;
+                      }, 800);
+                    }}
+                  ></nh-button>
+                  <nh-button
+                    size="sm"
+                    variant="ghost"
+                    icon-only
+                    .icon=${trashIcon}
+                    aria-label=${`Xóa ${row.name}`}
+                    @nh-click=${() => {
+                      this.interactiveRows = this.interactiveRows.filter((r) => r.id !== row.id);
+                      this.eventLog = `[${new Date().toLocaleTimeString("vi-VN")}] Đã xóa "${row.name}" khỏi bảng demo.`;
+                    }}
+                  ></nh-button>
+                </span>
+              `,
+            },
+          ] as NhTableColumn<DemoInteractiveRow>[]}
+          .rows=${[...this.interactiveRows].sort((a, b) => {
+            if (this.interactiveSortDir === "none") return 0;
+            const dir = this.interactiveSortDir === "asc" ? 1 : -1;
+            if (this.interactiveSortKey === "weight") return (Number(a.weight) - Number(b.weight)) * dir;
+            if (this.interactiveSortKey === "name") return a.name.localeCompare(b.name, "vi") * dir;
+            return 0;
+          })}
+          @nh-row-click=${(e: CustomEvent) => {
+            const row = e.detail.row as DemoInteractiveRow;
+            this.eventLog = `[${new Date().toLocaleTimeString("vi-VN")}] nh-row-click (vùng trống hàng): "${row.name}"`;
+          }}
+          @nh-sort-change=${(e: CustomEvent) => {
+            this.interactiveSortKey = e.detail.key;
+            this.interactiveSortDir = e.detail.direction;
+            this.eventLog = `[${new Date().toLocaleTimeString("vi-VN")}] nh-sort-change (bảng tổ hợp): ${e.detail.key} (${e.detail.direction})`;
+          }}
+        ></nh-table>
+      </div>
+
+      <div class="sc-section">
+        <h3 class="sc-section-title">QUY TẮC</h3>
+        <ul class="sc-rules">
+          <li>Semantic HTML: &lt;table&gt;, &lt;caption&gt;, &lt;thead&gt;, &lt;th scope="col|row"&gt;, không dùng div giả bảng.</li>
+          <li>Cột số căn phải + tabular-nums; cột tên 12px/600; badge trong bảng dùng size="xs" (20px).</li>
+          <li>Wrapper .nh-table__scroll (role="region") hỗ trợ cuộn ngang trên mobile 390px không vỡ layout.</li>
         </ul>
       </div>
     `;
@@ -512,7 +913,9 @@ export class NhShowcase extends LitElement {
                     ? this.renderFormFieldStage()
                     : this.activeId === "segmented"
                       ? this.renderSegmentedStage()
-                      : html`<p>Chưa có preview.</p>`}
+                      : this.activeId === "table"
+                        ? this.renderTableStage()
+                        : html`<p>Chưa có preview.</p>`}
             </section>
           </main>
         </div>

@@ -36,7 +36,7 @@
 - Điều hướng bàn phím theo WAI-ARIA Radio Group: `ArrowRight` / `ArrowDown` di chuyển focus và chọn mục kế tiếp (vòng tròn, bỏ qua mục `disabled`); `ArrowLeft` / `ArrowUp` chọn mục trước đó; `Home` / `End` chọn mục hợp lệ đầu/cuối.
 - Ở `variant="allow-block"`: mục đang chọn luôn có nền đặc tương phản cao (`--success-fill` cho `allow`, `--error-fill` cho `block`), chữ trắng đậm và tiền tố ký hiệu `✓ ` / `✕ ` (`aria-hidden="true"`) để không phụ thuộc màu sắc đơn thuần.
 - Target size: `min-block-size` ≥ `1.75rem` (`allow-block`) / `1.875rem` (`default`), và tự nâng lên `2.75rem` (44px) ở `@media (pointer: coarse)` theo `modern-web-guidance` (`form-factor-adaptation`).
-- Chống tràn hàng trên viewport hẹp (320px–390px): `.nh-segmented` và `.nh-segmented__group` dùng `flex-wrap: wrap` + `min-inline-size: 0` để không cắt chữ hoặc tràn ngang.
+- Chống tràn hàng trên viewport hẹp (320px–390px) & giữ cụm nút 1 hàng trong `<table>`: `.nh-segmented` dùng `flex-wrap: wrap` + `min-inline-size: 0` (cho phép `hint` xuống dòng khi chật), còn `.nh-segmented__group` dùng `flex-wrap: nowrap` kèm `overflow-x: auto` + `max-inline-size: 100%` (theo `modern-web-guidance` `css-layout`: `nowrap` phải có `overflow: auto` để không tràn khi viewport hẹp hoặc OS text scale lớn).
 - Trạng thái `:focus-visible` dùng `outline: 3px solid color-mix(in srgb, var(--accent) 25%, transparent)` kèm `outline-offset: 2px` và fallback `@media (forced-colors: active)`.
 - CSS đặt tại `nh-segmented.styles.ts`, mọi selector bắt đầu bằng `.nh-segmented`, đăng ký 1 lần qua `document.adoptedStyleSheets` trong `index.ts`.
 

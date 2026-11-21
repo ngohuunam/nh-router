@@ -75,7 +75,7 @@ cd d:\Code\nh-router\ui; npx vitest run; npm run build; cd d:\Code\nh-router
 # Giai đoạn 4 (< 12s): Benchmark 300.000 dòng (chỉ chạy khi Giai đoạn 1–3 đã xanh 100%)
 python -m pytest -q tests/test_backend_benchmark_300k.py
 ```
-*(Trạng thái `2026-11-21`: backend `app/` đã hoàn chỉnh; `ui/` đang phát triển từng atom (`common/button/`, `common/badge/`, `common/form-field/`, `common/segmented/` `APPROVED`, `ui/showcase.html` sẵn sàng), phần screens còn lại là scaffolding tạm; tổng `pytest` **28/28 PASS** (~14.6s), `vitest` **29/29 PASS**.)*
+*(Trạng thái `2026-11-21`: backend `app/` đã hoàn chỉnh; `ui/` đang phát triển từng atom (`common/button/`, `common/badge/`, `common/form-field/`, `common/segmented/`, `common/table/` `APPROVED`, `ui/showcase.html` sẵn sàng), phần screens còn lại là scaffolding tạm; tổng `pytest` **28/28 PASS** (~14.6s), `vitest` **33/33 PASS**.)*
 
 ### Quy tắc bắt buộc khi viết test (Tối ưu thời gian — Cấm test lan man)
 1. **Đúng trọng tâm, không lặp thừa:** Chỉ viết test phủ đúng hợp đồng, bất biến và edge-case cốt lõi của atom đang làm; cấm nhân bản nhiều test cùng kiểm tra 1 nhánh logic.

@@ -152,4 +152,14 @@ export const nhButtonStyles = `
     transform: rotate(360deg);
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .nh-button {
+    transition: none;
+  }
+
+  .nh-button__spinner svg {
+    animation-duration: 6s;
+  }
+}
 `;

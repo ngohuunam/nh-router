@@ -210,4 +210,12 @@ textarea.nh-form-field__control {
     forced-color-adjust: none;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .nh-form-field__control,
+  .nh-form-field__switch--fallback,
+  .nh-form-field__switch--fallback::before {
+    transition: none;
+  }
+}
 `;

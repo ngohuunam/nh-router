@@ -37,7 +37,7 @@ cd d:\Code\nh-router\ui
 npm install                # chỉ lần đầu / khi đổi package.json
 npm run dev                # dev server http://localhost:5173 (showcase tại /showcase.html; proxy /api, /health -> 127.0.0.1:8000)
 npx vitest run src/__tests__/nh-<tên>.test.ts  # chạy nhanh 1 atom lúc dev (B2/B4)
-npx vitest run             # đo 2026-11-21 (singleThread jsdom): 29/29 PASS
+npx vitest run             # đo 2026-11-21 (singleThread jsdom): 33/33 PASS
 npm run build              # đo 2026-11-21: PASS ~1.2s -> ui/dist/ (tsc + vite)
 python -m pytest tests/test_design_spec.py     # CHẠY TỪ GỐC REPO — quét docs/tokens: 13/13 PASS, ~1.5s
 python -m pytest -v        # Toàn bộ backend + benchmark 300k (~17.3s) — chỉ chạy khi sửa app/ hoặc lúc commit
@@ -56,11 +56,11 @@ python -m pytest -v        # Toàn bộ backend + benchmark 300k (~17.3s) — ch
 >    - **Bước 1 — Document atom (chuẩn `modern-web-guidance`):** Khởi tạo folder `ui/src/components/<nhóm>/<tên>/`, copy snapshot `design.svg` từ `docs/design/components/<tên-mockup>/design.svg` (tra bảng ánh xạ tại `COMPONENT-DEV-GUIDE.md` §2.3). **Bắt buộc tra cứu skill `modern-web-guidance`** (`search` / `retrieve`) về semantic HTML, ARIA, contrast, states — và **luôn tra kèm `css-layout`** khi atom có phần tử phụ tùy chọn (badge, icon, hint) hoặc đứng cạnh anh em theo hàng ngang (khóa `min-block-size` vùng nhãn/tiêu đề, dùng `subgrid` ở lưới cha) — trước khi viết `spec.md` (props, events, states, a11y, trạng thái `SPECIFIED` kèm ngày).
 >    - **Nguyên tắc tối thượng (`modern-web-guidance` + `UI-SPEC.md` > Mockup):** Tuyệt đối tuân thủ 2 bộ quy tắc tối thượng là **`modern-web-guidance`** và **`UI-SPEC.md`** (`tokens.css` WCAG AA, `rem`, `min-block-size`, touch target ≥ 44px ở `pointer: coarse`, ARIA/semantics, `<dialog>`/`popover` gốc). **Nếu làm theo mockup (`design.svg`) mà vi phạm `modern-web-guidance` hoặc `UI-SPEC.md` thì TUYỆT ĐỐI KHÔNG làm theo mockup**, phải làm theo 2 bộ quy tắc này và ghi rõ vào `spec.md` để theo dõi.
 >    - **Bước 2 — Test đỏ:** Viết unit test tại `ui/src/__tests__/nh-<tên>.test.ts` theo đặc tả `spec.md` & `modern-web-guidance`; chạy `npx vitest run` và **xác nhận TEST ĐỎ (FAILED)** vì chưa có mã nguồn hoàn thiện.
->    - **Bước 3 — Code:** Viết mã nguồn component `nh-<tên>.ts` (Light DOM, tokens CSS thuần, ≤ 250 dòng) và tích hợp demo vào `ui/src/showcase/main.ts` (**xếp các cặp biến thể đối lập — có/không badge, có/không icon — đứng cùng 1 hàng trên desktop** để lộ ngay lỗi lệch hàng nếu có).
+>    - **Bước 3 — Code:** Viết mã nguồn component `nh-<tên>.ts` (Light DOM, tokens CSS thuần, ≤ 250 dòng) và tích hợp demo vào `ui/src/showcase/main.ts` (**xếp các cặp biến thể đối lập — có/không badge, có/không icon — đứng cùng 1 hàng trên desktop** để lộ ngay lỗi lệch hàng nếu có; đồng thời **tích hợp component vào bảng `TỔ HỢP TƯƠNG TÁC` tại tab `§E · Table`** — nếu là overlay/container độc lập như `dialog`/`toast` thì gắn nút/hành động kích hoạt từ hàng bảng).
 >    - **Bước 4 — Test xanh & Kiểm thử trình duyệt theo `modern-web-guidance`:**
 >      - Chạy `npx vitest run` (**100% PASS**) + `npm run build` (không lỗi TypeScript).
->      - **Agent tự mở trình duyệt** (qua `browser` subagent trên `http://localhost:5173/showcase.html`) để kiểm thử trực quan (Light/Dark, Desktop/Mobile 390px, tương tác, focus, console errors, **đo `getBoundingClientRect().top` giữa các phần tử cùng hàng xác nhận chênh lệch `<= 1px`**) và **đối chiếu bắt buộc với `modern-web-guidance`** (chỉ đạt khi đúng chuẩn `modern-web-guidance`).
->    - **Bước 5 — Document atom & Tự `APPROVED`:** Nếu 100% test tự động + nghiệm thu trình duyệt đều đạt chuẩn `modern-web-guidance`, agent **tự đánh trạng thái `APPROVED`** (kèm ngày & ghi chú đối chiếu) vào `spec.md` và cập nhật trạng thái trong Showcase. Nếu chưa đạt, giữ `TESTED` và báo cáo sai lệch.
+>      - **Agent tự mở trình duyệt** (qua `browser` subagent trên `http://localhost:5173/showcase.html`) để kiểm thử trực quan (Light/Dark, Desktop/Mobile 390px, tương tác, focus, console errors, **đo `getBoundingClientRect().top` giữa các phần tử cùng hàng xác nhận chênh lệch `<= 1px`**), **kiểm thử bắt buộc hoạt động tương tác của component khi đặt trong `<nh-table>` tại tab `§E · Table`** (không tràn/vỡ hàng, không bắn nhầm `nh-row-click`, không xung đột focus/keyboard) và **đối chiếu bắt buộc với `modern-web-guidance`** (chỉ đạt khi đúng chuẩn `modern-web-guidance` và đạt cả kiểm thử trên bảng).
+>    - **Bước 5 — Document atom & Tự `APPROVED`:** Nếu 100% test tự động + nghiệm thu trình duyệt tiêu chuẩn + **kiểm thử tương tác trên `<nh-table>`** đều đạt chuẩn `modern-web-guidance`, agent **tự đánh trạng thái `APPROVED`** (kèm ngày & ghi chú đối chiếu) vào `spec.md` và cập nhật trạng thái trong Showcase. Nếu chưa đạt, giữ `TESTED` và báo cáo sai lệch.
 >    - **Bước 6 — Document toàn dự án & Báo cáo:** Cập nhật đồng bộ toàn bộ tài liệu dự án (`COMPONENT-DEV-GUIDE.md`, `ui/AGENTS.md`, `CHANGELOG.md`, `SPEC.md`, `README.md`...) theo Global Rules mục 0, kèm mục `### Modern Web Guidance` và báo cáo nghiệm thu chi tiết.
 
 ### Các bất biến kỹ thuật bắt buộc:
@@ -84,6 +84,10 @@ python -m pytest -v        # Toàn bộ backend + benchmark 300k (~17.3s) — ch
 | **Chưa verify trên trình duyệt thật** | `@starting-style`, `moveBefore`, `interestfor`, `focusgroup`... chỉ mới nằm trong đặc tả — xem `docs/UI-AUDIT-2026-11-20.md` | Khi dùng pattern mới: test thật trên Chromium trước khi báo xong |
 | **Badge/phụ kiện trong label làm lệch hàng input** | Nhãn `15.6px` + `<nh-badge size="xs">` (`18px`) làm ô có badge cao hơn ô bên cạnh khi xếp ngang | Khóa `min-block-size: 1.25rem` cho hàng nhãn + `display: inline-flex` cho badge; dùng `subgrid` ở lưới cha khi nhãn có thể xuống 2 dòng |
 | **`auto-fit` `minmax(360px, 1fr)` tự rớt 1 cột trên split-screen** | Trong Showcase, đặt ngưỡng rộng (`360px`) khiến cửa sổ chia đôi màn hình (`stage < 736px`) bị xếp dọc thay vì 2 cột ngang để soi lệch hàng | Dùng `.sc-grid-2` (`repeat(2, minmax(0, 1fr))`), chỉ thu về `1fr` ở `.sc-stage--mobile` hoặc `@media (max-width: 640px)` |
+| **`.nh-segmented__group` đặt `flex-wrap: wrap` bị gãy 2 tầng trong `<table>`** | Trong `table-layout: auto`, `min-content` của flex container có `flex-wrap: wrap` chỉ bằng 1 nút (`Allow`), làm `Allow`/`Block` xếp chồng dọc ngay cả trên desktop | Đặt `flex-wrap: nowrap; overflow-x: auto;` cho `.nh-segmented__group`, chỉ chuyển `flex-direction: column` ở `@container nh-table (max-width: 480px)` cho mobile |
+| **`<th scope="row">` thừa hưởng `text-align: center` từ User-Agent** | `.nh-table__td` thiếu `text-align: start;` khiến `<th scope="row">` căn giữa khi text xuống 2 dòng trong khi dòng đơn bám trái | Luôn đặt tường minh `text-align: start;` trên `.nh-table__td` |
+| **Click `<label>`/custom element trong bảng bắn nhầm `nh-row-click`** | `handleRowClick` chỉ lọc `button, a, input, select, textarea` nên bấm vào `switch`/`checkbox` qua `<label>` vẫn kích hoạt click hàng | Lọc cả `label, nh-form-field, nh-segmented, nh-button` (mọi control tương tác đặt trong ô bảng) |
+| **Thiếu `@media (prefers-reduced-motion: reduce)` trong `*.styles.ts`** | Dễ bỏ sót khi thêm `transition`/`animation` cho từng atom | Mọi file `*.styles.ts` có `transition`/`animation` bắt buộc kèm `@media (prefers-reduced-motion: reduce)` |
 
 ## 5. Điều kiện dừng — hỏi lại thay vì đoán
 
@@ -106,8 +110,8 @@ python -m pytest -v        # Toàn bộ backend + benchmark 300k (~17.3s) — ch
 >   1. Nếu có atom chính thức đang dở dang (`SPECIFIED` / `IMPLEMENTED` / `TESTED`, không tính 2 file tạm cũ `app/command-palette/` và `studio/error-script-dialog/` khi chưa tới lượt §P/§AB) → **làm tiếp atom đó lên `APPROVED`**.
 >   2. Ngược lại → lấy **atom đầu tiên trong danh sách trên chưa `APPROVED`** và chạy ngay chu trình 6 bước (§3).
 
-- **Đã xong (`APPROVED`):** `common/button/` (§A), `common/badge/` (§B), `common/form-field/` (§C), `common/segmented/` (§D).
-- **Kế tiếp mặc định:** `common/table/` (§E).
+- **Đã xong (`APPROVED`):** `common/button/` (§A), `common/badge/` (§B), `common/form-field/` (§C), `common/segmented/` (§D), `common/table/` (§E).
+- **Kế tiếp mặc định:** `common/toast/` (§F).
 - **Tạm thời có sẵn (chỉ thay khi tới lượt §P / §AB):** `studio/error-script-dialog/` (`IMPLEMENTED` tạm), `app/command-palette/` (`IMPLEMENTED` tạm).
 - **Trang showcase** (`ui/showcase.html` + `ui/src/showcase/`) đã sẵn sàng; mỗi atom mới phải thêm tab/section preview vào `ui/src/showcase/main.ts`.
 - Chưa tách `*.styles.ts` cho 2 component có sẵn; `app.css` vẫn giữ styles của chúng.

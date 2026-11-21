@@ -160,11 +160,11 @@ Nếu SVG và `spec.md` mâu thuẫn: dừng phần bị ảnh hưởng và yêu
 >    $$\text{Document atom (MWG)} \longrightarrow \text{Test đỏ} \longrightarrow \text{Code} \longrightarrow \text{Test xanh + Browser QA (MWG)} \longrightarrow \text{Document atom (tự APPROVED)} \longrightarrow \text{Document toàn dự án + Báo cáo}$$
 >    - **B1. Document atom (chuẩn `modern-web-guidance`):** Khởi tạo folder `ui/src/components/<nhóm>/<tên>/`, snapshot `design.svg`. **Bắt buộc tra cứu skill `modern-web-guidance`** (`search` / `retrieve`) trước khi viết `spec.md` (props, events, states, a11y, chuyển trạng thái lên `SPECIFIED` kèm ngày).
 >    - **B2. Test đỏ:** Viết unit test tại `ui/src/__tests__/nh-<tên>.test.ts` theo `spec.md` & `modern-web-guidance`; chạy `npx vitest run` và **bắt buộc xác nhận TEST ĐỎ (FAILED)** vì chưa có code hoàn chỉnh.
->    - **B3. Code:** Viết mã nguồn component `nh-<tên>.ts` (Light DOM, tokens thuần CSS, trần ≤ 250 dòng) và tích hợp demo vào `ui/src/showcase/main.ts`.
+>    - **B3. Code:** Viết mã nguồn component `nh-<tên>.ts` (Light DOM, tokens thuần CSS, trần ≤ 250 dòng) và tích hợp demo vào `ui/src/showcase/main.ts` (gồm cả tích hợp vào bảng `TỔ HỢP TƯƠNG TÁC` ở tab `§E · Table`, hoặc kích hoạt từ hàng bảng nếu là overlay/container độc lập).
 >    - **B4. Test xanh & Kiểm thử trình duyệt theo `modern-web-guidance`:**
 >      - Chạy `npx vitest run` xác nhận **TEST XANH (100% PASS)** + `npm run build` không lỗi type.
->      - **Agent tự mở trình duyệt** (`browser` subagent trên `http://localhost:5173/showcase.html`) để kiểm thử trực quan (Light/Dark, Desktop/Mobile 390px, tương tác, focus, console errors) và **đối chiếu bắt buộc với `modern-web-guidance`**.
->    - **B5. Document atom & Tự `APPROVED`:** Chỉ khi 100% test tự động + nghiệm thu trình duyệt đạt chuẩn `modern-web-guidance`, agent mới **tự đánh `APPROVED`** (kèm ngày & ghi chú đối chiếu) vào `spec.md` và Showcase. Nếu chưa đạt, giữ `TESTED` và báo cáo sai lệch.
+>      - **Agent tự mở trình duyệt** (`browser` subagent trên `http://localhost:5173/showcase.html`) để kiểm thử trực quan (Light/Dark, Desktop/Mobile 390px, tương tác, focus, console errors), **kiểm thử bắt buộc hoạt động tương tác của component trên `<nh-table>` tại tab `§E · Table`** (không vỡ hàng, không bắn nhầm `nh-row-click`, không xung đột focus/keyboard) và **đối chiếu bắt buộc với `modern-web-guidance`**.
+>    - **B5. Document atom & Tự `APPROVED`:** Chỉ khi 100% test tự động + nghiệm thu trình duyệt tiêu chuẩn + **kiểm thử tương tác trên `<nh-table>`** đều đạt chuẩn `modern-web-guidance`, agent mới **tự đánh `APPROVED`** (kèm ngày & ghi chú đối chiếu) vào `spec.md` và Showcase. Nếu chưa đạt, giữ `TESTED` và báo cáo sai lệch.
 >    - **B6. Document toàn dự án & Báo cáo:** Cập nhật đồng bộ các tài liệu toàn dự án liên quan (`COMPONENT-DEV-GUIDE.md`, `ui/AGENTS.md`, `CHANGELOG.md`, `SPEC.md`, `README.md`...) theo đúng Global Rules mục 0, kèm mục `### Modern Web Guidance` và báo cáo kết thúc.
 
 3. Đọc `spec.md` (folder component) + mục §X tương ứng trong `COMPONENTS.md` + `design.svg` trước khi code.
@@ -204,18 +204,19 @@ Chỉ component `APPROVED` mới được xem là sẵn sàng để lắp ráp t
 - **Bản chất code UI hiện tại:** Hoàn toàn **chưa triển khai dev UI chính thức**. Toàn bộ mã trong `ui/src/screens/`,
   `main.ts` và 2 folder component hiện có chỉ là **scaffolding / wireframe tạm thời** nhằm kết nối API và kiểm thử
   backend. Khi bắt đầu phát triển UI thật, sẽ thay thế dần bằng các component chuẩn theo đúng quy trình folder.
-- **Trang Showcase (`ui/showcase.html` + `ui/src/showcase/`):** đã dựng xong (Light/Dark + Desktop/Mobile 390px, hiển thị `nh-button`, `nh-badge`, `nh-form-field`, `nh-segmented`).
+- **Trang Showcase (`ui/showcase.html` + `ui/src/showcase/`):** đã dựng xong (Light/Dark + Desktop/Mobile 390px, hiển thị `nh-button`, `nh-badge`, `nh-form-field`, `nh-segmented`, `nh-table`).
 - **Component chính thức đã triển khai (theo chu trình 6 bước):**
   - `components/common/button/` (`nh-button.ts`, `nh-button.styles.ts`, `index.ts`) — §A. Trạng thái: `APPROVED` (`nh-button.test.ts` 8/8 PASS + Visual QA trên `showcase.html` PASS).
   - `components/common/badge/` (`nh-badge.ts`, `nh-badge.styles.ts`, `index.ts`) — §B. Trạng thái: `APPROVED` (`nh-badge.test.ts` 6/6 PASS + Visual QA trên `showcase.html` PASS).
   - `components/common/form-field/` (`nh-form-field.ts`, `nh-form-field.styles.ts`, `index.ts`) — §C. Trạng thái: `APPROVED` (`nh-form-field.test.ts` 6/6 PASS + Visual QA trên `showcase.html` PASS).
   - `components/common/segmented/` (`nh-segmented.ts`, `nh-segmented.styles.ts`, `index.ts`) — §D. Trạng thái: `APPROVED` (`nh-segmented.test.ts` 5/5 PASS + Visual QA trên `showcase.html` PASS).
+  - `components/common/table/` (`nh-table.ts`, `nh-table.styles.ts`, `index.ts`) — §E. Trạng thái: `APPROVED` (`nh-table.test.ts` 4/4 PASS + Visual QA trên `showcase.html` PASS).
 - **2 component tạm thời có sẵn** được đưa sang folder theo §2.2, kèm `spec.md` + snapshot `design-light.svg`/`design-dark.svg`:
   - `components/app/command-palette/nh-command-palette.ts` — §AB · UI-SPEC §16. Trạng thái: `IMPLEMENTED` (bản tối giản, sai lệch §AB — xem spec.md).
   - `components/studio/error-script-dialog/nh-error-script-dialog.ts` — §P · UI-SPEC §11. Trạng thái: `IMPLEMENTED` (bản tối giản, sai lệch §P — xem spec.md).
 - Cả 2 đang dùng class toàn cục `app.css` (`.nh-dialog*`, `.nh-btn`, `.nh-table`, `.nh-select`...) —
   chưa tách `*.styles.ts`; điểm này ghi trong từng `spec.md` và được tách dần theo §3.
-- **Chưa làm:** 23 folder component còn lại (chỉ tồn tại trên giấy ở §2.3); tách styles component khỏi `app.css`
+- **Chưa làm:** 22 folder component còn lại (chỉ tồn tại trên giấy ở §2.3); tách styles component khỏi `app.css`
   (`app.css` giữ shell + rule dùng chung mục M).
 - **Chưa verify trên trình duyệt thật:** mọi pattern mới (`@starting-style`, `moveBefore`,
   `interestfor`, `focusgroup`...) cần kiểm chứng theo `docs/UI-AUDIT-2026-11-20.md`.

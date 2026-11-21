@@ -11,7 +11,7 @@ export const nhSegmentedStyles = `
 
 .nh-segmented__group {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.125rem;
   padding: 0.125rem;
@@ -21,6 +21,9 @@ export const nhSegmentedStyles = `
   min-block-size: 1.875rem;
   min-inline-size: 0;
   max-inline-size: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 .nh-segmented--allow-block .nh-segmented__group {
@@ -138,6 +141,12 @@ export const nhSegmentedStyles = `
   }
   .nh-segmented__item[aria-checked="true"] {
     outline: 2px solid Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nh-segmented__item {
+    transition: none;
   }
 }
 `;
