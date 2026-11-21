@@ -1,8 +1,8 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.1.2`  
-**Cập nhật:** `2026-11-20`  
-**Trạng thái:** Giai đoạn thiết kế & chuẩn hóa đặc tả (đã vá xong UI, Backend Plan rev3, và bộ rule kiến trúc Micro-Atom ≤ 250 dòng + CLI `nhctl` Agent-First; chưa có mã nguồn runtime).
+**Phiên bản:** `0.2.0`  
+**Cập nhật:** `2026-11-21`  
+**Trạng thái:** Đã hoàn thành triển khai runtime `0.2.0` (Backend `app/` theo Micro-Atom `A1`–`A8`, CLI `nhctl`, REST/SSE API, và scaffolding Web UI `ui/` kết nối API; quy tắc phát triển UI chính thức theo từng atom đã được chốt).
 
 ---
 
@@ -15,7 +15,7 @@
 | **Frontend (Routing Studio UI)** | TypeScript + Lit (Web Components, ưu tiên Light DOM cho DOM-order agent-readable) + Vite + `tokens.css` thuần (không Tailwind/framework CSS) | `docs/DESIGN.md`, `docs/design/UI-SPEC.md`, `docs/design/COMPONENTS.md`, `docs/design/tokens.css` |
 | **Backend Proxy & Control Plane** | Python + FastAPI + SQLite theo **kiến trúc Micro-Atom (≤ 250 dòng/file, Facade ≤ 100 dòng)**; kế thừa `norm_atoms` và streaming B92–B95 từ `smart-ai-router` (đã phân rã); **đã chốt bỏ** 7 `harness_atoms`; làm lại route engine, gate, kịch bản lỗi, template & draft/commit | `docs/BACKEND-AUDIT-2026-11-20.md`, `docs/BACKEND-PLAN.md`, `docs/ATOMIC-ARCHITECTURE-RULES.md` |
 | **Bề mặt cho Agent (Chính: CLI `nhctl`)** | **CLI Agent-First (`nhctl ... --json`)** là bề mặt điều khiển số 1 (Dual-Mode reload Snapshot & Semantic Exit Codes `0/2/3/4/5/6`); Web UI & REST API là lớp phụ dùng chung service layer (`draft` → `validate` → `simulate` → `commit`) + Hộp lệnh ⌘K | `AGENTS.md`, `docs/ATOMIC-ARCHITECTURE-RULES.md`, `docs/DESIGN.md §4`, `skills/routing-studio-agent/SKILL.md` |
-| **Kiểm thử** | `pytest` (đặc tả & backend) · Vitest + Playwright (frontend khi khởi tạo) | `tests/test_design_spec.py` |
+| **Kiểm thử** | `pytest` (28/28 PASS — kiến trúc Micro-Atom, DB/Security, Routing Engine, Control Plane, CLI `nhctl`, Proxy/Streaming, API/SSE, 300k Benchmark, Design Specs) · Vitest (2/2 PASS — `ui/src/__tests__/app.test.ts`) | `tests/test_*.py`, `ui/src/__tests__/app.test.ts` |
 
 ---
 
@@ -42,9 +42,12 @@
 | `docs/DESIGN.md` | Quyết định kiến trúc đã chốt (mô hình định tuyến, cổng, kịch bản lỗi, agent surface, stack kỹ thuật) |
 | `docs/BACKEND-AUDIT-2026-11-20.md` | Audit `smart-ai-router` v2.7.77 và phán quyết GIỮ / LÀM LẠI / LÀM MỚI / BỎ |
 | `docs/BACKEND-PLAN.md` | Kế hoạch & đặc tả kỹ thuật chi tiết Backend `0.2.0-plan-rev3` (DDL 13+3 bảng SQLite, phân quyền Control Plane, SSRF/AEAD, engine định tuyến, 18+ tools, REST APIs và bảng đóng `BR-01..BR-10`, `BI-01..BI-10`) |
+| `docs/BACKEND-SPEC.md` | Tài liệu vận hành Backend, cấu trúc phân tầng DAG & bất biến bảo mật cho AI Agents (`0.2.0`) |
 | `docs/UI-AUDIT-2026-11-20.md` | Audit bộ UI theo `modern-web-guidance` (đo WCAG & CSS/DOM/A11y) |
 | `docs/design/UI-SPEC.md` | Thông số giao diện chuẩn cho Dashboard, Studio, Providers & Keys, Logs, Clients, ⌘K |
 | `docs/design/COMPONENTS.md` | Đặc tả kích thước, trạng thái, hành vi cho 31 nhóm component dùng chung (`A`–`AE`) |
+| `docs/design/COMPONENT-DEV-GUIDE.md` | Quy trình phát triển component UI (`1.2-nh-router`): folder-mỗi-component, light DOM bắt buộc, phân vai nguồn sự thật, pipeline `DESIGNED→APPROVED` |
+| `ui/AGENTS.md` | Chỉ dẫn bắt đầu mỗi phiên làm việc UI cho AI Agent: thứ tự đọc tài liệu, lệnh verify (`vitest`/`build`/`pytest`), bẫy code hiện có, điều kiện dừng |
 | `docs/design/tokens.css` | Bộ biến CSS chuẩn cho Light/Dark theme và scrollbar |
 | `docs/design/mockups/INDEX.md` | Mục lục 74 file mockup thiết kế (59 bản `-current.svg` chuẩn) |
 | `skills/routing-studio-agent/SKILL.md` | Bản nháp skill thao tác cấu hình định tuyến cho agent |

@@ -11,9 +11,12 @@
 |---|---|---|
 | Bộ quy chuẩn Micro-Atom & CLI | Luật kiến trúc `A1`–`A8`, cây thư mục, chuẩn `nhctl --json`, bảng cắt nhỏ atom | `d:\Code\nh-router\docs\ATOMIC-ARCHITECTURE-RULES.md` |
 | Kế hoạch Backend (`0.2.0-plan-rev2`) | DDL 13+3 bảng SQLite, phân quyền 4 Principal, SSRF/AEAD, engine định tuyến, APIs | `d:\Code\nh-router\docs\BACKEND-PLAN.md` |
+| Đặc tả vận hành Backend (`0.2.0`) | Cấu trúc phân tầng DAG, lệnh chạy/test, bất biến bảo mật & chưa verify | `d:\Code\nh-router\docs\BACKEND-SPEC.md` |
 | Đặc tả tổng thể & Bug Fix Matrix | Tổng quan hệ thống & ma trận lỗi đã kiểm chứng | `d:\Code\nh-router\SPEC.md` |
 | Skill thao tác Routing Studio | Quy trình 9 bước + 18+ atomic tools cho agent | `d:\Code\nh-router\skills\routing-studio-agent\SKILL.md` |
 | Đặc tả UI & Components | Thông số 5 màn hình, hộp lệnh ⌘K, 31 components (`A`–`AE`) | `d:\Code\nh-router\docs\design\UI-SPEC.md` |
+| Guide phát triển component UI | Quy trình folder-mỗi-component (Lit + Vite), light DOM bắt buộc, pipeline nghiệm thu `DESIGNED→APPROVED`, ánh xạ `A`–`AE` → folder | `d:\Code\nh-router\docs\design\COMPONENT-DEV-GUIDE.md` |
+| **Bắt đầu phiên UI** | Điểm vào bắt buộc khi làm việc trong `ui/`: **quy tắc cứng từng atom** (`Document atom` → `Test đỏ` → `Code` → `Test xanh` → `Document atom` → `Document toàn dự án`), thứ tự đọc tài liệu, lệnh verify | `d:\Code\nh-router\ui\AGENTS.md` |
 
 ---
 
@@ -57,5 +60,6 @@ Get-ChildItem app -Recurse -Filter *.py | Select-String -Pattern '^"""\[ATOM\]|C
 ## 4. Kiểm thử dự án
 ```powershell
 python -m pytest -v
+cd d:\Code\nh-router\ui; npx vitest run; npm run build
 ```
-*(Hiện tại tính tới `2026-11-20`: đang ở giai đoạn đặc tả `0.1.1` / `0.2.0-plan-rev2`, chưa tạo thư mục `app/`.)*
+*(Trạng thái `2026-11-21`: backend `app/` đã hoàn chỉnh; `ui/` hiện là scaffolding tạm kết nối API/backend (chưa dev UI chính thức); `pytest` **28/28 PASS**, `vitest` **2/2 PASS**.)*

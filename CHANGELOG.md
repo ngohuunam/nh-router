@@ -2,6 +2,32 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.0] - 2026-11-21
+
+### Added
+- **Wave 0 — Packaging & Guard (`pyproject.toml`, `app/__init__.py`, `app/config.py`, `tests/test_atomic_architecture.py`):** đóng gói entrypoint `nhctl = "app.cli.__main__:main"`, cấu hình tập trung `Settings`, và test AST tự động kiểm tra 8 quy tắc `A1`–`A8` (trần dòng, header `[ATOM]`, tên file 1-hop, cấm `.commit()`/`.rollback()` ngoài `Tx: owner`, DAG một chiều, parity `SKILL.md`).
+- **Wave 1 — SQLite DB, Security & Snapshot (`app/db/`):** `StorageManager` (WAL, `RLock`, `BEGIN IMMEDIATE`), DDL 13+3 bảng (`schema_ddl.py`), mã hóa AEAD + fingerprint + masking (`crypto_aead.py`), SSRF outbound guard (`ssrf_outbound_guard.py`), `RoutingSnapshot` bất biến trong RAM (`snapshot_store.py`), 8 repo atom `Tx: participant`, và `maintenance_retention_60d.py` (`Tx: owner`, purge theo lô 1000 dòng).
+- **Wave 2 — Core Control Plane, Routing Engine Logic & CLI `nhctl` (`app/core/`, `app/cli/`):**
+  - Phân quyền 4 Principal (`invocation_context.py`) + Same-Origin/CSRF + single-use SSE ticket (`csrf_and_ticket_guard.py`).
+  - Phân loại request 4 loại (`classify_atoms/`), Cổng AND (`gate_atoms/`), máy trạng thái Error Script 6 lớp + lọc bí mật (`error_atoms/`).
+  - Quản lý nháp/commit/undo (`draft_atoms/`), CRUD catalog (`catalog_atoms/`), facade `control_plane.py` (22 tools `SKILL.md`), và CLI `nhctl` (`app/cli/cli_atoms/`) với `--json` + Semantic Exit Codes (`0,2,3,4,5,6,7`).
+- **Wave 3 — Billing, Probe, Protocol Normalization & Upstream (`app/core/billing_atoms/`, `app/adapters/`):**
+  - Tính chi phí `token_usd` / `flat_vnd` / `subscription` (`calculate_attempt_cost.py`), fingerprint phiên & Turn tracker, đối soát breakdown.
+  - Probe ví thật & `/v1/models` (`probe_topup_wallet.py`, `probe_remote_models_and_health.py`) có SSRF guard `resolve_dns=True`.
+  - Facade `normalizer.py` (≤ 70 dòng) + 8 `norm_atoms/` (OpenAI ↔ Anthropic, `/v1/responses`, SSE stream translators) và `upstream.py` + 10 `upstream_atoms/` (B95 capacity guard + `finally` flush log, B94 heartbeat, 6-class failover).
+- **Wave 4 — Assistant `⌘K`, Thin REST API Adapters, SSE & Docs (`app/core/assistant_atoms/`, `app/api/`, `app/main.py`, `docs/BACKEND-SPEC.md`):**
+  - Bộ phân tích lệnh tiếng Việt (`parse_vietnamese_command.py`, `run_assistant_draft_flow.py`) khóa cứng `internal_assistant` chỉ thao tác nháp.
+  - 6 thin FastAPI adapters (`≤ 120` dòng/file) phục vụ Proxy `/v1/*`, Routing Studio, Providers/Legs/Keys, Clients, Dashboard/Logs, Health/SSE (`/api/internal/reload-snapshot`) và `app/main.py` phục vụ `ui/dist/`.
+  - Tài liệu vận hành cho agent: `docs/BACKEND-SPEC.md`.
+- **Wave 5 — Web UI (`ui/`):** Vite + TypeScript + Lit (Light DOM) + `ui/src/styles/tokens.css`, 5 màn hình (`Dashboard`, `Routing Studio`, `Providers & Keys`, `Clients & Token`, `Logs`), hộp lệnh `⌘K` (chặn `isComposing`) và dialog kịch bản lỗi 6 lớp.
+- **Wave 5b — Quy trình phát triển component UI (`docs/design/COMPONENT-DEV-GUIDE.md` `1.2-nh-router`):** chốt mô hình folder-mỗi-component trong `ui/src/components/<nhóm>/<tên>/` (29 folder ánh xạ §A–AE; mục M/I không có folder), light DOM bắt buộc (cấm Shadow DOM), kỷ luật CSS light-DOM (selector dưới class gốc, đăng ký qua `adoptedStyleSheets`), pipeline nghiệm thu `DESIGNED→SPECIFIED→IMPLEMENTED→TESTED→APPROVED` và phân vai nguồn sự thật `COMPONENTS.md` (hình thức) ↔ `spec.md` cục bộ (chức năng). Dời 2 component có sẵn vào folder mới (`app/command-palette/`, `studio/error-script-dialog/`) kèm `spec.md` + snapshot `design-light/dark.svg` từ mockup; sửa import tại `main.ts`, `screen-studio.ts`, `app.test.ts`. Mục cấu trúc mới "§0" trong `docs/design/COMPONENTS.md`, dòng tài liệu mới trong `AGENTS.md` §1, `README.md`, `SPEC.md` §3. Quyết định người dùng: KHÔNG xây guard vitest quét cấu trúc component.
+- **`ui/AGENTS.md` — chỉ dẫn bắt đầu phiên làm việc UI:** điểm vào cho AI Agent khi chạm `ui/` — vai trò UI là bề mặt phụ, thứ tự đọc tài liệu (guide → COMPONENTS §X → spec.md → UI-SPEC → tokens), lệnh verify copy-paste được với số đo thật (`vitest` 2/2 PASS ~8s · `build` ~1.1s · `pytest` 28/28 PASS ~36s, đo 2026-11-21), bảng cái SAI đã biết (độ sâu import `../../../api/client`, dialog div chưa phải `<dialog>`, hardcode `#dc2626`, cảnh báo Lit change-in-update, pattern chưa verify trên trình duyệt thật), điều kiện dừng-hỏi-lại và mục chưa làm (27/29 folder, showcase, tách styles). Thêm dòng trỏ tới trong `AGENTS.md` gốc, `COMPONENT-DEV-GUIDE.md` §1, `README.md`, `SPEC.md`.
+- **Quy tắc cứng phát triển UI theo từng Atom (`ui/AGENTS.md` §3, `docs/design/COMPONENT-DEV-GUIDE.md` §5, `AGENTS.md` §1):** thiết lập quy tắc bắt buộc Agent phát triển UI tuần tự theo từng atom đơn lẻ (cấm làm một lượt nhiều atom khi không được phép rõ ràng); chuẩn hóa chu trình 6 bước khép kín (`Document atom` → `Test đỏ` → `Code` → `Test xanh` → `Document atom` → `Document toàn dự án`); làm rõ trạng thái mã nguồn `ui/` hiện tại chỉ là scaffolding/wireframe tạm để kết nối API/backend và sẽ được thay thế dần khi dev UI chính thức.
+
+### Tests
+- `python -m pytest -v`: **28/28 passed** (kiến trúc Micro-Atom, DB & security, routing engine, control plane, CLI `nhctl`, proxy/streaming, REST API/CSRF/SSE, benchmark 300.000 dòng log, và design specs).
+- `cd ui && npx vitest run && npm run build`: **2/2 Vitest passed**, build sản phẩm `ui/dist/` thành công.
+
 ## [0.1.3] - 2026-11-20
 
 ### Added

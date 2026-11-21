@@ -3,6 +3,21 @@
 Đặc tả số đo cho các component dùng ở mọi trang. Màu/font lấy từ `UI-SPEC.md` + `tokens.css` —
 file này chỉ quy định kích thước, trạng thái và hành vi của từng component.
 
+## 0. Cấu trúc folder & quy trình phát triển (bổ sung 2026-11-21)
+
+Bộ component phát triển theo quy trình **folder-mỗi-component**: mỗi component một folder độc lập
+trong `ui/src/components/<nhóm>/<tên>/` gồm `spec.md` + `design.svg` + `nh-*.ts` (+ `*.styles.ts`/
+`index.ts` khi tách), pipeline nghiệm thu `DESIGNED → SPECIFIED → IMPLEMENTED → TESTED → APPROVED`.
+Quy tắc đầy đủ (cây folder, ánh xạ §A–AE → folder, light DOM bắt buộc, kỷ luật CSS) tại
+`d:\Code\nh-router\docs\design\COMPONENT-DEV-GUIDE.md`. Phân vai nguồn sự thật:
+
+- **File này (§A–AE):** hình thức — số đo, biến thể, trạng thái, hành vi đặc tả.
+- **`spec.md` trong folder:** hợp đồng chức năng (tag, props, events, a11y) + trạng thái nghiệm thu
+  + sai lệch đã biết; trích dẫn §X, không chép lại số đo.
+- **`design.svg` / `design-dark.svg` trong folder:** snapshot hình thức chốt (copy từ `mockups/`).
+- Không có folder riêng: **M** (scrollbar — rule CSS trong `tokens.css`/`app.css`) và **I**
+  (LIVE indicator ở shell `main.ts`; icon là quy ước Lucide).
+
 ## A. Nút bấm (Button)
 - Chiều cao tối thiểu: **`min-block-size: 2rem`** (32px; bản nhỏ `1.75rem`/28px; trên `@media (pointer: coarse)` tối thiểu `2.75rem`/44px — tránh khóa `height` cố định để không cắt chữ khi zoom/scale), bo góc **8px**, padding ngang 14px, chữ **0.8125rem/600** (nhỏ: `0.75rem/600`), tối thiểu 24×24 CSS px trên desktop.
 - Icon Lucide 16px (`aria-hidden="true"` khi đi kèm chữ) đi trước chữ, cách chữ 6px. **Không dùng emoji làm icon trong bản thật** (mockup chỉ là placeholder). Nút chỉ có icon bắt buộc có `aria-label`.

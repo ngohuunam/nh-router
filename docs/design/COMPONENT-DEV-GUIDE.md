@@ -1,0 +1,213 @@
+# COMPONENT-DEV-GUIDE.md — Quy trình phát triển bộ component UI (Lit + Vite)
+
+**Phiên bản:** `1.2-nh-router`
+**Ngày lập:** `2026-11-21`
+**Nguồn:** điều chỉnh từ bản guide `1.1` do người dùng cung cấp cùng ngày. **Hai điều chỉnh đã chốt** so với bản 1.1:
+
+1. **File nguồn đặt tên theo tag** (`nh-button.ts` thay vì `button.ts` trong mẫu gốc) — tên file = tên tag = grep 1-hop, khớp pattern `nh-command-palette.ts` sẵn có và triết lý đặt tên `1-Hop Glob` (`A4`) của backend.
+2. **Phân vai nguồn sự thật với tài liệu tập trung** (§4): `COMPONENTS.md` §A–AE giữ vai trò đặc tả **hình thức** (số đo, biến thể, hành vi); `spec.md` trong từng folder chỉ chứa **hợp đồng chức năng** (props, events, a11y) — tránh hai bản trùng lặp rồi lệch nhau.
+
+Tài liệu này quy định **CÁCH phát triển component** (folder, quy trình, pipeline nghiệm thu).
+**HÌNH THỨC từng component** nằm ở `docs/design/COMPONENTS.md` §A–AE; thông số màn hình nằm ở `docs/design/UI-SPEC.md`.
+**Điểm vào đầu mỗi phiên làm việc UI:** `d:\Code\nh-router\ui\AGENTS.md` (thứ tự đọc, lệnh verify, bẫy đã biết).
+
+---
+
+## 1. Mục tiêu
+
+Mỗi component là một **folder độc lập**, chứa thiết kế, đặc tả, mã nguồn và kiểm thử.
+Áp dụng cho **một website cụ thể** (NH Router), không xây dựng UI framework tổng quát.
+
+Nguyên tắc xuyên suốt của NH Router: **UI phục vụ agent trước** — mọi cấu trúc phải nằm
+trong DOM thật, đọc được thứ tự và trạng thái bằng text. Vì vậy **không dùng Shadow DOM** (xem §3).
+
+## 2. Cấu trúc folder
+
+### 2.1. Vị trí trong cây `ui/src/` — 2 cấp tối đa: `components/<nhóm>/<component>/`
+
+```text
+ui/src/
+├── main.ts                          # shell app (topbar, sidebar, ⌘K) — KHÔNG phải component
+├── api/client.ts                    # REST + SSE (dùng chung)
+├── styles/
+│   ├── tokens.css                   # design tokens — nguồn duy nhất của màu/size
+│   └── app.css                      # shell/layout + rule dùng chung (mục M scrollbar)
+├── components/
+│   ├── common/                      # dùng chung mọi screen — 15 folder (§A–H, J–L, N, AA, AC, AE)
+│   ├── studio/                      # riêng Routing Studio — leg-card (§O), error-script-dialog (§P)
+│   ├── providers/                   # riêng trang Providers — external-link (§Q), masked-secret (§R),
+│   │                                #   danger-zone (§S), quota-bar (§T), oauth-row (§U)
+│   ├── logs/                        # riêng trang Logs — path-cell (§V), turn-row (§W), attempt-list (§X),
+│   │                                #   tag-chip (§Y), pagination (§AD)
+│   ├── clients/                     # riêng trang Clients — assign-cell (§Z)
+│   └── app/                         # app-level singleton — command-palette (§AB, UI-SPEC §16)
+├── screens/                         # 5 màn hình — chỉ orchestrator: lắp component, fetch, state màn hình
+├── showcase/                        # (chưa làm) trang nghiệm thu component theo §6
+└── __tests__/                       # vitest — test component đặt tại đây (đặt tên theo tag)
+```
+
+**29 folder component** ứng 29 mục §A–AE có element. **2 mục không có folder riêng** (component thuần CSS/quy ước):
+
+| Mục | Nơi sống |
+|---|---|
+| **M** — Scrollbar | Rule CSS trong `ui/src/styles/tokens.css` / `app.css`, đánh dấu comment `/* [COMP] M — scrollbar */` |
+| **I** — LIVE indicator / icon / tooltip biểu đồ | LIVE indicator nằm ở shell `main.ts`; icon là quy ước dùng Lucide; tooltip biểu đồ thuộc screen dashboard |
+
+### 2.2. Cấu trúc một folder component
+
+```text
+button/                      # tên folder KHÔNG tiền tố, khớp mục §A–AE
+├── design.svg               # snapshot hình thức bản light (nguồn từ docs/design/mockups/, xem §4)
+├── design-dark.svg          # chỉ tạo khi component có biến thể tối đã duyệt riêng
+├── spec.md                  # hợp đồng chức năng + trạng thái nghiệm thu (xem §3, §4)
+├── nh-button.ts             # LitElement implementation (tag: <nh-button>)
+├── nh-button.styles.ts      # CSS của component — chỉ khi tách khỏi class toàn cục (xem §3)
+├── nh-button.types.ts       # types/interfaces — chỉ khi cần
+├── index.ts                 # public exports + đăng ký stylesheet — chỉ khi component có > 1 file
+└── (nh-button.test.ts đặt tại ui/src/__tests__/nh-button.test.ts)
+```
+
+Không cần tạo file rỗng hoặc file không có tác dụng. Component đơn giản có thể ít file hơn:
+component 1 file duy nhất (chưa tách styles) **bỏ `index.ts`** — import thẳng file `nh-*.ts`.
+
+### 2.3. Bảng ánh xạ §A–AE → folder (tra cứu 1-hop)
+
+| Nhóm | Mục § → folder `components/<nhóm>/` |
+|---|---|
+| `common/` | `button/` (A) · `badge/` (B) · `form-field/` (C) · `segmented/` (D) · `table/` (E) · `toast/` (F) · `empty-state/` (G) · `dialog/` (H) · `popover/` (J) · `collapsible/` (K) · `loading/` (L) · `process-bar/` (N) · `note-box/` (AA) · `select/` (AC) · `quick-filter/` (AE) |
+| `studio/` | `leg-card/` (O) · `error-script-dialog/` (P) |
+| `providers/` | `external-link/` (Q) · `masked-secret/` (R) · `danger-zone/` (S) · `quota-bar/` (T) · `oauth-row/` (U) |
+| `logs/` | `path-cell/` (V) · `turn-row/` (W) · `attempt-list/` (X) · `tag-chip/` (Y) · `pagination/` (AD) |
+| `clients/` | `assign-cell/` (Z) |
+| `app/` | `command-palette/` (AB) |
+
+## 3. Nội dung các file
+
+### `design.svg` / `design-dark.svg`
+
+Nguồn tham chiếu hình thức: kích thước, bố cục, màu sắc, font, spacing, border, radius và
+các trạng thái UI. Là **snapshot** copy từ mockup `*-current.svg` tương ứng trong
+`docs/design/mockups/` (KHÔNG sửa nội dung SVG; mockup gốc vẫn là bản lưu hồ sơ).
+Đổi thiết kế = copy lại SVG mới + reset trạng thái nghiệm thu về `DESIGNED` (§6).
+
+### `spec.md`
+
+Hợp đồng của component — **chỉ chứa chức năng, không chép lại số đo hình thức** (số đo đã nằm ở
+`COMPONENTS.md` §X, trích dẫn là đủ). Tối thiểu gồm:
+
+- Tên component, custom element tag, dòng **Trạng thái nghiệm thu** (§6) kèm ngày.
+- Mục đích và phạm vi sử dụng.
+- Props: kiểu dữ liệu, giá trị mặc định, mô tả.
+- Events: tên event, payload, thời điểm phát, có `bubbles` hay không.
+- States nội bộ (nếu có) và hành vi chính (keyboard, IME, validation...).
+- Accessibility (role, aria, focus).
+- **Sai lệch đã biết so với `COMPONENTS.md` §X / `UI-SPEC.md`** — ghi rõ từng điểm chưa đạt
+  thay vì im lặng (nguyên tắc tài liệu: ghi cái SAI quan trọng hơn ghi cái đúng).
+- Trỏ tới `design.svg` / `design-dark.svg` kèm đường dẫn mockup gốc.
+
+### Source code (`nh-*.ts`)
+
+- Dùng `LitElement` và TypeScript. Tag custom element dạng `nh-<tên>` (tiền tố `nh-` bắt buộc).
+- **Không dùng Shadow DOM**: component render thẳng vào light DOM bằng
+  `createRenderRoot() { return this; }`. Đây là mặc định bắt buộc — cấu trúc, thứ tự phần tử
+  và trạng thái (chữ, class, thuộc tính) phải đọc được trực tiếp từ DOM. Chỉ khi có lý do thật
+  đặc biệt mới được đề xuất ngoại lệ, và phải ghi rõ lý do vào `spec.md` chờ duyệt;
+  agent không tự ý quyết định.
+- CSS không còn encapsulation của Shadow DOM nên phải tự kỷ luật:
+  - Khi component còn dùng class toàn cục của `app.css` (giai đoạn đầu) — được phép, nhưng ghi
+    vào `spec.md`; khi tách styles riêng thì:
+  - `nh-*.styles.ts` export CSS dạng text; mọi selector bắt đầu bằng class gốc của component
+    (`.nh-button`, `.nh-button--primary`, `.nh-button .nh-button__icon`). **Cấm** selector toàn cục
+    kiểu `button {}`, `* {}`, `:root {}` trong file styles của component.
+  - `index.ts` đăng ký stylesheet đó **một lần duy nhất** vào `document.adoptedStyleSheets`
+    khi component được import.
+  - Ưu tiên dùng design tokens/CSS variables từ `tokens.css`; không hardcode giá trị đã có token.
+- Event: vì không có Shadow DOM, event nổi (bubble) tự nhiên trong DOM — đặt `bubbles: true`
+  khi event cần đi lên phần tử cha; `composed: true` không còn cần thiết.
+- `index.ts` (khi có) export component và types công khai.
+
+### `nh-*.test.ts` (đặt tại `ui/src/__tests__/`)
+
+Kiểm tra render, props, variants, states, events, keyboard và accessibility theo `spec.md`.
+Thêm một kiểm tra riêng cho NH Router: component **không tạo shadow root**
+(`element.shadowRoot` phải `null`) và nội dung đọc được từ light DOM.
+Chạy: `cd d:\Code\nh-router\ui && npx vitest run`.
+
+### `index.ts` (chỉ khi component có > 1 file)
+
+Gom public exports + đăng ký stylesheet. Component 1 file: bỏ qua, import thẳng `nh-*.ts`.
+
+## 4. Phân vai nguồn sự thật (chống trùng lặp — áp dụng §2.2 Điều cấm của global rules)
+
+| Nguồn | Chứa | Không chứa |
+|---|---|---|
+| `docs/design/COMPONENTS.md` §A–AE | Hình thức: số đo, biến thể, trạng thái đặc tả, hành vi | props/events triển khai |
+| `docs/design/UI-SPEC.md` | Thông số 5 màn hình, vị trí lắp component | chi tiết component |
+| `docs/design/mockups/` | Mockup SVG lưu hồ sơ (bản `*-current`) | — |
+| `components/<nhóm>/<tên>/design.svg` (+ `-dark`) | Snapshot hình thức chốt cho component | nội dung sửa tay |
+| `components/<nhóm>/<tên>/spec.md` | Hợp đồng chức năng: props, events, states, a11y, sai lệch đã biết, trạng thái nghiệm thu | số đo hình thức (trích dẫn §X là đủ) |
+| `ui/src/styles/tokens.css` | Tokens — nguồn duy nhất của màu/size | giá trị component riêng |
+
+Nếu SVG và `spec.md` mâu thuẫn: dừng phần bị ảnh hưởng và yêu cầu xác nhận; không tự chọn một nguồn.
+
+## 5. Quy tắc cứng cho AI Agent (MANDATORY RULES)
+
+> **BẤT DI BẤT DỊCH:**
+>
+> 1. **PHÁT TRIỂN THEO TỪNG ATOM:** Tuyệt đối KHÔNG làm một lượt nhiều atom khi chưa được phép rõ ràng. Mỗi phiên / lượt chỉ tập trung làm duy nhất 1 atom component.
+> 2. **CHU TRÌNH 6 BƯỚC BẮT BUỘC CHO MỖI ATOM:**
+>    $$\text{Document atom} \longrightarrow \text{Test đỏ} \longrightarrow \text{Code} \longrightarrow \text{Test xanh} \longrightarrow \text{Document atom} \longrightarrow \text{Document toàn dự án}$$
+>    - **B1. Document atom:** Khởi tạo folder `ui/src/components/<nhóm>/<tên>/`, snapshot `design.svg`, viết `spec.md` (props, events, states, a11y, chuyển trạng thái lên `SPECIFIED` kèm ngày).
+>    - **B2. Test đỏ:** Viết unit test tại `ui/src/__tests__/nh-<tên>.test.ts`; chạy `npx vitest run` và **bắt buộc xác nhận TEST ĐỎ (FAILED)** vì chưa có code hoàn chỉnh.
+>    - **B3. Code:** Viết mã nguồn component `nh-<tên>.ts` (Light DOM, tokens thuần CSS, trần ≤ 250 dòng).
+>    - **B4. Test xanh:** Chạy `npx vitest run` xác nhận **TEST XANH (100% PASS)** + `npm run build` không lỗi type.
+>    - **B5. Document atom:** Cập nhật lại `spec.md`: ghi nhận số test pass, ngày kiểm thử, sai lệch nếu có, chuyển trạng thái lên `TESTED` hoặc `APPROVED`.
+>    - **B6. Document toàn dự án:** Cập nhật đồng bộ các tài liệu toàn dự án liên quan (`COMPONENT-DEV-GUIDE.md`, `ui/AGENTS.md`, `CHANGELOG.md`, `SPEC.md`, `README.md`...) theo đúng Global Rules mục 0.
+
+3. Đọc `spec.md` (folder component) + mục §X tương ứng trong `COMPONENTS.md` + `design.svg` trước khi code.
+4. `spec.md` là nguồn chuẩn về **chức năng**; `COMPONENTS.md` §X + `design.svg` là nguồn chuẩn về **hình thức**.
+5. Không tự suy diễn thông tin còn thiếu; ghi rõ điểm chưa xác định và hỏi lại.
+6. Không tự ý thay đổi thiết kế, public API hoặc component đã được duyệt (`APPROVED`).
+7. Tái sử dụng component hiện có; không tạo component trùng lặp (tra §2.3 trước khi tạo folder mới).
+8. Chỉ sửa component được giao và các file liên quan cần thiết.
+9. Sau khi code, chạy `npx vitest run` và kiểm tra hiển thị ở đúng viewport (showcase khi đã có).
+10. Báo cáo file đã sửa, chức năng đã làm, test đã chạy và sai lệch còn tồn tại.
+11. Không tự ý đưa Shadow DOM vào bất kỳ component nào; thấy cần encapsulation thì dừng và hỏi trước.
+
+## 6. Quy trình triển khai & pipeline trạng thái
+
+1. Phân tích SVG trang → lập danh sách component (đối chiếu §2.3, tránh tạo trùng).
+2. Chuẩn hóa design tokens (`tokens.css`).
+3. Hoàn thiện `design.svg` và `spec.md` cho từng component.
+4. Implement từng component bằng Lit (light DOM, §3).
+5. Test (`npx vitest run`) và kiểm tra trực quan trên trang showcase (chưa làm — §7).
+6. Chỉ đưa component `APPROVED` vào screen chính.
+7. Lắp ráp trang theo SVG tổng thể và chạy visual QA.
+
+Trạng thái nghiệm thu (ghi 1 dòng trong `spec.md`, kèm ngày):
+
+```text
+DESIGNED → SPECIFIED → IMPLEMENTED → TESTED → APPROVED
+```
+
+Chỉ component `APPROVED` mới được xem là sẵn sàng để lắp ráp trang chính.
+Đổi design/spec đã duyệt = reset trạng thái về đầu pipeline.
+
+**Quyết định 2026-11-21 (người dùng):** KHÔNG xây guard vitest tự động quét cấu trúc folder
+(kiểu `A8` của backend) — cấu trúc đảm bảo bằng quy trình §6 + review. Đừng đề xuất lại.
+
+## 7. Hiện trạng ban đầu (chốt 2026-11-21)
+
+- **Bản chất code UI hiện tại:** Hoàn toàn **chưa triển khai dev UI chính thức**. Toàn bộ mã trong `ui/src/screens/`,
+  `main.ts` và 2 folder component hiện có chỉ là **scaffolding / wireframe tạm thời** nhằm kết nối API và kiểm thử
+  backend. Khi bắt đầu phát triển UI thật, sẽ thay thế dần bằng các component chuẩn theo đúng quy trình folder.
+- **2 component tạm thời có sẵn** được đưa sang folder theo §2.2, kèm `spec.md` + snapshot `design-light.svg`/`design-dark.svg`:
+  - `components/app/command-palette/nh-command-palette.ts` — §AB · UI-SPEC §16. Trạng thái: `IMPLEMENTED` (bản tối giản, sai lệch §AB — xem spec.md).
+  - `components/studio/error-script-dialog/nh-error-script-dialog.ts` — §P · UI-SPEC §11. Trạng thái: `IMPLEMENTED` (bản tối giản, sai lệch §P — xem spec.md).
+- Cả 2 đang dùng class toàn cục `app.css` (`.nh-dialog*`, `.nh-btn`, `.nh-table`, `.nh-select`...) —
+  chưa tách `*.styles.ts`; điểm này ghi trong từng `spec.md` và được tách dần theo §3.
+- **Chưa làm:** 27 folder component còn lại (chỉ tồn tại trên giấy ở §2.3); trang showcase
+  (`ui/showcase.html` + `ui/src/showcase/`); tách styles component khỏi `app.css`
+  (`app.css` giữ shell + rule dùng chung mục M).
+- **Chưa verify trên trình duyệt thật:** mọi pattern mới (`@starting-style`, `moveBefore`,
+  `interestfor`, `focusgroup`...) cần kiểm chứng theo `docs/UI-AUDIT-2026-11-20.md`.

@@ -6,3 +6,9 @@ dist/
 .env
 *.bak*
 *.tmp*
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+data/
+

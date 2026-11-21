@@ -1,0 +1,58 @@
+<!-- NH Router mockup | title: Hộp lệnh ngôn ngữ tự nhiên trong palette ⌘K + thẻ xác nhận lệnh AI (light) | status: current | keywords: command box, natural language, cmdk, ai card -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="860" viewBox="0 0 1440 860" font-family="Inter, system-ui, sans-serif">
+<rect width="1440" height="860" fill="#0b1120"/>
+<rect x="0" y="0" width="1440" height="52" fill="#111c33"/>
+<circle cx="36" cy="26" r="9" fill="#3b82f6"/>
+<text x="52" y="31" font-size="15" font-weight="700" fill="#f1f5f9">NH Router</text>
+<text x="170" y="31" font-size="13" fill="#94a3b8">Dashboard</text>
+<text x="262" y="31" font-size="13" font-weight="600" fill="#3b82f6">Routing Studio</text>
+<text x="386" y="31" font-size="13" fill="#94a3b8">Clients</text>
+<text x="448" y="31" font-size="13" fill="#94a3b8">Providers &amp; Keys</text>
+<text x="574" y="31" font-size="13" fill="#94a3b8">Logs</text>
+<text x="24" y="92" font-size="20" font-weight="700" fill="#f1f5f9">Routing Studio</text>
+<rect x="24" y="112" width="1392" height="300" rx="14" fill="#111c33" stroke="#1e293b"/>
+<rect x="0" y="0" width="1440" height="860" fill="#f1f5f9" opacity="0.5"/>
+<!-- palette -->
+<rect x="330" y="90" width="720" height="430" rx="14" fill="#111c33"/>
+<rect x="354" y="112" width="44" height="26" rx="6" fill="#1e293b"/><text x="364" y="130" font-size="12" font-weight="600" fill="#94a3b8">⌘K</text>
+<text x="412" y="131" font-size="14" fill="#f1f5f9">thêm leg A-2 vào template Tiết kiệm sau A-1</text>
+<rect x="330" y="152" width="720" height="1" fill="#1e293b"/>
+<!-- ai card -->
+<rect x="354" y="170" width="672" height="252" rx="12" fill="#111c33" stroke="#1e293b"/>
+<text x="378" y="200" font-size="13" font-weight="700" fill="#f1f5f9">Đã hiểu thành 3 hành động:</text>
+<circle cx="390" cy="228" r="10" fill="#3b82f6"/><text x="386" y="233" font-size="11" font-weight="700" fill="#111c33">1</text>
+<text x="412" y="233" font-size="13" fill="#f1f5f9">Tạo bản nháp từ cấu hình hiện tại (v43)</text>
+<circle cx="390" cy="262" r="10" fill="#3b82f6"/><text x="386" y="267" font-size="11" font-weight="700" fill="#111c33">2</text>
+<text x="412" y="267" font-size="13" fill="#f1f5f9">Thêm leg A-2 vào template "Tiết kiệm", ngay sau A-1</text>
+<circle cx="390" cy="296" r="10" fill="#3b82f6"/><text x="386" y="301" font-size="11" font-weight="700" fill="#111c33">3</text>
+<text x="412" y="301" font-size="13" fill="#f1f5f9">Dây "Tiết kiệm" mới: A-1 → A-2 → B-1</text>
+<rect x="378" y="320" width="624" height="32" rx="8" fill="#064e3b"/>
+<text x="392" y="341" font-size="12" fill="#6ee7b7">✓ Mô phỏng đạt — không leg nào bị cổng chặn bất ngờ</text>
+<rect x="378" y="366" width="150" height="36" rx="8" fill="#3b82f6"/>
+<text x="398" y="389" font-size="13" font-weight="600" fill="#111c33">Commit thay đổi</text>
+<rect x="540" y="366" width="100" height="36" rx="8" fill="#111c33" stroke="#1e293b"/>
+<text x="564" y="389" font-size="13" fill="#f1f5f9">Xem diff</text>
+<rect x="652" y="366" width="80" height="36" rx="8" fill="#111c33" stroke="#1e293b"/>
+<text x="678" y="389" font-size="13" fill="#f1f5f9">Hủy</text>
+<text x="354" y="452" font-size="12" fill="#94a3b8">Lệnh gõ tay chỉ đi vào bản nháp — bấm Commit mới có hiệu lực, như agent ngoài.</text>
+<text x="354" y="474" font-size="12" fill="#64748b">Model phân tích chạy qua chính router (client nội bộ "Assistant") · chi phí lệnh hiện trong Logs, tag "lệnh-ui".</text>
+<!-- side examples -->
+<text x="1090" y="118" font-size="13" font-weight="700" fill="#111c33">Hai biến thể khác của thẻ:</text>
+<rect x="1090" y="134" width="326" height="150" rx="12" fill="#111c33"/>
+<text x="1112" y="162" font-size="12" font-weight="700" fill="#fcd34d">Chưa rõ — cần hỏi lại:</text>
+<text x="1112" y="184" font-size="12" fill="#f1f5f9">"gắn dây cho Cline" — gắn cho loại nào?</text>
+<rect x="1112" y="198" width="86" height="28" rx="14" fill="#1e293b"/><text x="1124" y="217" font-size="11" fill="#f1f5f9">TEXT_TOOL</text>
+<rect x="1206" y="198" width="62" height="28" rx="14" fill="#1e293b"/><text x="1218" y="217" font-size="11" fill="#f1f5f9">VISION</text>
+<rect x="1276" y="198" width="60" height="28" rx="14" fill="#1e293b"/><text x="1288" y="217" font-size="11" fill="#f1f5f9">IMAGE</text>
+<rect x="1112" y="234" width="60" height="28" rx="14" fill="#1e293b"/><text x="1124" y="253" font-size="11" fill="#f1f5f9">VIDEO</text>
+<text x="1112" y="272" font-size="11" fill="#64748b">Không tự đoán chỗ ảnh hưởng định tuyến.</text>
+<rect x="1090" y="300" width="326" height="130" rx="12" fill="#111c33"/>
+<text x="1112" y="328" font-size="12" font-weight="700" fill="#3b82f6">Câu hỏi tra cứu — trả lời tại chỗ:</text>
+<text x="1112" y="350" font-size="12" fill="#f1f5f9">"leg nào lỗi nhiều nhất hôm nay?"</text>
+<text x="1112" y="374" font-size="12" font-weight="600" fill="#f1f5f9">→ A-1: 96 lỗi 5xx trong 24h</text>
+<rect x="1112" y="388" width="90" height="28" rx="8" fill="#111c33" stroke="#1e293b"/>
+<text x="1126" y="407" font-size="11" fill="#3b82f6">Mở Logs</text>
+<text x="1090" y="478" font-size="12" fill="#111c33">Gõ tên trang → điều hướng như ⌘K thường.</text>
+<text x="1090" y="498" font-size="12" fill="#111c33">Gõ thành câu → dòng "Xử lý lệnh bằng AI ⏎".</text>
+<text x="24" y="826" font-size="12" fill="#94a3b8">NH Router — Hộp lệnh ngôn ngữ tự nhiên, UI-SPEC §16 (2026-11-19)</text>
+</svg>

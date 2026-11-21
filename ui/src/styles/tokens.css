@@ -1,0 +1,329 @@
+/* NH Router — design tokens (chuẩn hóa theo UI-SPEC.md & modern-web-guidance).
+ * Hỗ trợ light/dark tự động qua color-scheme: light dark + light-dark(),
+ * ghi đè qua <meta name="color-scheme"> (chống FOUC) hoặc [data-theme],
+ * kèm fallback @media (prefers-color-scheme: dark) cho trình duyệt cũ. */
+
+:root {
+  color-scheme: light dark;
+  interpolate-size: allow-keywords;
+
+  /* --- Raw Light / Dark palette --- */
+  --bg-light: #eef2f7;                 --bg-dark: #0b1120;
+  --surface-light: #ffffff;            --surface-dark: #111c33;
+  --surface-topbar-light: #ffffff;     --surface-topbar-dark: #0f172a;
+  --surface-muted-light: #f1f5f9;      --surface-muted-dark: #1e293b;
+  --border-light: #e2e8f0;             --border-dark: #1e293b;
+  --border-strong-light: #64748b;      --border-strong-dark: #64748b;
+
+  --text-light: #0f172a;               --text-dark: #f1f5f9;
+  --text-secondary-light: #334155;     --text-secondary-dark: #cbd5e1;
+  --muted-light: #475569;              --muted-dark: #94a3b8;
+  --faint-light: #526077;              --faint-dark: #8496ae;
+
+  --accent-light: #2563eb;             --accent-dark: #60a5fa;
+  --accent-fill-light: #2563eb;        --accent-fill-dark: #2563eb;
+  --accent-strong-light: #1d4ed8;      --accent-strong-dark: #93c5fd;
+  --accent-soft-light: #eff6ff;        --accent-soft-dark: #172554;
+  --accent-text-light: #1d4ed8;        --accent-text-dark: #93c5fd;
+
+  --success-light: #047857;            --success-dark: #34d399;
+  --success-fill-light: #047857;       --success-fill-dark: #047857;
+  --error-light: #dc2626;              --error-dark: #f87171;
+  --error-fill-light: #dc2626;         --error-fill-dark: #dc2626;
+  --error-strong-light: #b91c1c;       --error-strong-dark: #fca5a5;
+  --error-bg-light: #fef2f2;           --error-bg-dark: #2a1215;
+  --error-border-light: #fecaca;       --error-border-dark: #7f1d1d;
+
+  --warning-light: #b45309;            --warning-dark: #fcd34d;
+  --warning-strong-light: #92400e;     --warning-strong-dark: #fcd34d;
+  --warning-bg-light: #fffbeb;         --warning-bg-dark: #2a1f08;
+  --warning-border-light: #fde68a;     --warning-border-dark: #713f12;
+
+  --cache-light: #0f766e;              --cache-dark: #2dd4bf;
+  --cache-line-light: #0d9488;         --cache-line-dark: #2dd4bf;
+  --cache-bg-light: #f0fdfa;           --cache-bg-dark: #0b2422;
+  --cache-border-light: #99f6e4;       --cache-border-dark: #134e4a;
+
+  --info-bg-light: #eff6ff;            --info-bg-dark: #0b1e3a;
+  --info-border-light: #bfdbfe;        --info-border-dark: #1e3a8a;
+  --info-text-light: #1e40af;          --info-text-dark: #93c5fd;
+
+  --chain-text-bg-light: #dbeafe;      --chain-text-bg-dark: #172554;
+  --chain-text-fg-light: #1d4ed8;      --chain-text-fg-dark: #93c5fd;
+  --chain-vision-bg-light: #ede9fe;    --chain-vision-bg-dark: #2e1065;
+  --chain-vision-fg-light: #6d28d9;    --chain-vision-fg-dark: #c4b5fd;
+  --chain-image-bg-light: #fce7f3;     --chain-image-bg-dark: #500724;
+  --chain-image-fg-light: #be185d;     --chain-image-fg-dark: #f9a8d4;
+  --chain-video-bg-light: #fef3c7;     --chain-video-bg-dark: #451a03;
+  --chain-video-fg-light: #b45309;     --chain-video-fg-dark: #fcd34d;
+
+  --scrollbar-thumb-light: #64748b;       --scrollbar-thumb-dark: #64748b;
+  --scrollbar-thumb-hover-light: #475569; --scrollbar-thumb-hover-dark: #94a3b8;
+
+  /* --- Fallback mặc định Light (cho trình duyệt chưa hỗ trợ light-dark()) --- */
+  --bg: var(--bg-light);
+  --surface: var(--surface-light);
+  --surface-topbar: var(--surface-topbar-light);
+  --surface-muted: var(--surface-muted-light);
+  --border: var(--border-light);
+  --border-strong: var(--border-strong-light);
+  --text: var(--text-light);
+  --text-secondary: var(--text-secondary-light);
+  --muted: var(--muted-light);
+  --faint: var(--faint-light);
+  --accent: var(--accent-light);
+  --accent-fill: var(--accent-fill-light);
+  --accent-strong: var(--accent-strong-light);
+  --accent-soft: var(--accent-soft-light);
+  --accent-text: var(--accent-text-light);
+  --success: var(--success-light);
+  --success-fill: var(--success-fill-light);
+  --error: var(--error-light);
+  --error-fill: var(--error-fill-light);
+  --error-strong: var(--error-strong-light);
+  --error-bg: var(--error-bg-light);
+  --error-border: var(--error-border-light);
+  --warning: var(--warning-light);
+  --warning-strong: var(--warning-strong-light);
+  --warning-bg: var(--warning-bg-light);
+  --warning-border: var(--warning-border-light);
+  --cache: var(--cache-light);
+  --cache-line: var(--cache-line-light);
+  --cache-bg: var(--cache-bg-light);
+  --cache-border: var(--cache-border-light);
+  --info-bg: var(--info-bg-light);
+  --info-border: var(--info-border-light);
+  --info-text: var(--info-text-light);
+  --chain-text-bg: var(--chain-text-bg-light);     --chain-text-fg: var(--chain-text-fg-light);
+  --chain-vision-bg: var(--chain-vision-bg-light); --chain-vision-fg: var(--chain-vision-fg-light);
+  --chain-image-bg: var(--chain-image-bg-light);   --chain-image-fg: var(--chain-image-fg-light);
+  --chain-video-bg: var(--chain-video-bg-light);   --chain-video-fg: var(--chain-video-fg-light);
+  --scrollbar-thumb: var(--scrollbar-thumb-light);
+  --scrollbar-thumb-hover: var(--scrollbar-thumb-hover-light);
+  --shadow: 0 8px 24px rgb(15 23 42 / 0.12);
+
+  /* --- Typography, Spacing & Sizing --- */
+  --font: "Inter", system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius-card: 14px;
+  --radius-inner: 10px;
+  --radius-control: 8px;
+  --topbar-h: 52px;
+  --target-size: 24px;
+
+  accent-color: var(--accent);
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
+}
+
+/* Ghi đè color-scheme theo <meta name="color-scheme"> hoặc [data-theme] */
+:root:has(> head > meta[name="color-scheme"][content="light"]),
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]),
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"])) {
+    --bg: var(--bg-dark);
+    --surface: var(--surface-dark);
+    --surface-topbar: var(--surface-topbar-dark);
+    --surface-muted: var(--surface-muted-dark);
+    --border: var(--border-dark);
+    --border-strong: var(--border-strong-dark);
+    --text: var(--text-dark);
+    --text-secondary: var(--text-secondary-dark);
+    --muted: var(--muted-dark);
+    --faint: var(--faint-dark);
+    --accent: var(--accent-dark);
+    --accent-fill: var(--accent-fill-dark);
+    --accent-strong: var(--accent-strong-dark);
+    --accent-soft: var(--accent-soft-dark);
+    --accent-text: var(--accent-text-dark);
+    --success: var(--success-dark);
+    --success-fill: var(--success-fill-dark);
+    --error: var(--error-dark);
+    --error-fill: var(--error-fill-dark);
+    --error-strong: var(--error-strong-dark);
+    --error-bg: var(--error-bg-dark);
+    --error-border: var(--error-border-dark);
+    --warning: var(--warning-dark);
+    --warning-strong: var(--warning-strong-dark);
+    --warning-bg: var(--warning-bg-dark);
+    --warning-border: var(--warning-border-dark);
+    --cache: var(--cache-dark);
+    --cache-line: var(--cache-line-dark);
+    --cache-bg: var(--cache-bg-dark);
+    --cache-border: var(--cache-border-dark);
+    --info-bg: var(--info-bg-dark);
+    --info-border: var(--info-border-dark);
+    --info-text: var(--info-text-dark);
+    --chain-text-bg: var(--chain-text-bg-dark);     --chain-text-fg: var(--chain-text-fg-dark);
+    --chain-vision-bg: var(--chain-vision-bg-dark); --chain-vision-fg: var(--chain-vision-fg-dark);
+    --chain-image-bg: var(--chain-image-bg-dark);   --chain-image-fg: var(--chain-image-fg-dark);
+    --chain-video-bg: var(--chain-video-bg-dark);   --chain-video-fg: var(--chain-video-fg-dark);
+    --scrollbar-thumb: var(--scrollbar-thumb-dark);
+    --scrollbar-thumb-hover: var(--scrollbar-thumb-hover-dark);
+    --shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]),
+:root[data-theme="dark"] {
+  --bg: var(--bg-dark);
+  --surface: var(--surface-dark);
+  --surface-topbar: var(--surface-topbar-dark);
+  --surface-muted: var(--surface-muted-dark);
+  --border: var(--border-dark);
+  --border-strong: var(--border-strong-dark);
+  --text: var(--text-dark);
+  --text-secondary: var(--text-secondary-dark);
+  --muted: var(--muted-dark);
+  --faint: var(--faint-dark);
+  --accent: var(--accent-dark);
+  --accent-fill: var(--accent-fill-dark);
+  --accent-strong: var(--accent-strong-dark);
+  --accent-soft: var(--accent-soft-dark);
+  --accent-text: var(--accent-text-dark);
+  --success: var(--success-dark);
+  --success-fill: var(--success-fill-dark);
+  --error: var(--error-dark);
+  --error-fill: var(--error-fill-dark);
+  --error-strong: var(--error-strong-dark);
+  --error-bg: var(--error-bg-dark);
+  --error-border: var(--error-border-dark);
+  --warning: var(--warning-dark);
+  --warning-strong: var(--warning-strong-dark);
+  --warning-bg: var(--warning-bg-dark);
+  --warning-border: var(--warning-border-dark);
+  --cache: var(--cache-dark);
+  --cache-line: var(--cache-line-dark);
+  --cache-bg: var(--cache-bg-dark);
+  --cache-border: var(--cache-border-dark);
+  --info-bg: var(--info-bg-dark);
+  --info-border: var(--info-border-dark);
+  --info-text: var(--info-text-dark);
+  --chain-text-bg: var(--chain-text-bg-dark);     --chain-text-fg: var(--chain-text-fg-dark);
+  --chain-vision-bg: var(--chain-vision-bg-dark); --chain-vision-fg: var(--chain-vision-fg-dark);
+  --chain-image-bg: var(--chain-image-bg-dark);   --chain-image-fg: var(--chain-image-fg-dark);
+  --chain-video-bg: var(--chain-video-bg-dark);   --chain-video-fg: var(--chain-video-fg-dark);
+  --scrollbar-thumb: var(--scrollbar-thumb-dark);
+  --scrollbar-thumb-hover: var(--scrollbar-thumb-hover-dark);
+}
+
+/* Tiến hóa chuẩn: ánh xạ light-dark() theo computed color-scheme (không cần lặp lại cho toggle) */
+@supports (color: light-dark(white, black)) {
+  :root {
+    --bg: light-dark(var(--bg-light), var(--bg-dark));
+    --surface: light-dark(var(--surface-light), var(--surface-dark));
+    --surface-topbar: light-dark(var(--surface-topbar-light), var(--surface-topbar-dark));
+    --surface-muted: light-dark(var(--surface-muted-light), var(--surface-muted-dark));
+    --border: light-dark(var(--border-light), var(--border-dark));
+    --border-strong: light-dark(var(--border-strong-light), var(--border-strong-dark));
+    --text: light-dark(var(--text-light), var(--text-dark));
+    --text-secondary: light-dark(var(--text-secondary-light), var(--text-secondary-dark));
+    --muted: light-dark(var(--muted-light), var(--muted-dark));
+    --faint: light-dark(var(--faint-light), var(--faint-dark));
+    --accent: light-dark(var(--accent-light), var(--accent-dark));
+    --accent-fill: light-dark(var(--accent-fill-light), var(--accent-fill-dark));
+    --accent-strong: light-dark(var(--accent-strong-light), var(--accent-strong-dark));
+    --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
+    --accent-text: light-dark(var(--accent-text-light), var(--accent-text-dark));
+    --success: light-dark(var(--success-light), var(--success-dark));
+    --success-fill: light-dark(var(--success-fill-light), var(--success-fill-dark));
+    --error: light-dark(var(--error-light), var(--error-dark));
+    --error-fill: light-dark(var(--error-fill-light), var(--error-fill-dark));
+    --error-strong: light-dark(var(--error-strong-light), var(--error-strong-dark));
+    --error-bg: light-dark(var(--error-bg-light), var(--error-bg-dark));
+    --error-border: light-dark(var(--error-border-light), var(--error-border-dark));
+    --warning: light-dark(var(--warning-light), var(--warning-dark));
+    --warning-strong: light-dark(var(--warning-strong-light), var(--warning-strong-dark));
+    --warning-bg: light-dark(var(--warning-bg-light), var(--warning-bg-dark));
+    --warning-border: light-dark(var(--warning-border-light), var(--warning-border-dark));
+    --cache: light-dark(var(--cache-light), var(--cache-dark));
+    --cache-line: light-dark(var(--cache-line-light), var(--cache-line-dark));
+    --cache-bg: light-dark(var(--cache-bg-light), var(--cache-bg-dark));
+    --cache-border: light-dark(var(--cache-border-light), var(--cache-border-dark));
+    --info-bg: light-dark(var(--info-bg-light), var(--info-bg-dark));
+    --info-border: light-dark(var(--info-border-light), var(--info-border-dark));
+    --info-text: light-dark(var(--info-text-light), var(--info-text-dark));
+    --chain-text-bg: light-dark(var(--chain-text-bg-light), var(--chain-text-bg-dark));
+    --chain-text-fg: light-dark(var(--chain-text-fg-light), var(--chain-text-fg-dark));
+    --chain-vision-bg: light-dark(var(--chain-vision-bg-light), var(--chain-vision-bg-dark));
+    --chain-vision-fg: light-dark(var(--chain-vision-fg-light), var(--chain-vision-fg-dark));
+    --chain-image-bg: light-dark(var(--chain-image-bg-light), var(--chain-image-bg-dark));
+    --chain-image-fg: light-dark(var(--chain-image-fg-light), var(--chain-image-fg-dark));
+    --chain-video-bg: light-dark(var(--chain-video-bg-light), var(--chain-video-bg-dark));
+    --chain-video-fg: light-dark(var(--chain-video-fg-light), var(--chain-video-fg-dark));
+    --scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
+    --scrollbar-thumb-hover: light-dark(var(--scrollbar-thumb-hover-light), var(--scrollbar-thumb-hover-dark));
+  }
+}
+
+/* Tăng cường tương phản & Forced Colors Mode (WCAG 1.4.11) */
+@media (prefers-contrast: more) {
+  :root {
+    --border-strong-light: #000000;
+    --border-strong-dark: #ffffff;
+    --scrollbar-thumb-light: #000000;
+    --scrollbar-thumb-hover-light: #000000;
+    --scrollbar-thumb-dark: #ffffff;
+    --scrollbar-thumb-hover-dark: #ffffff;
+  }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --border: ButtonBorder;
+    --border-strong: ButtonBorder;
+    --scrollbar-thumb: CanvasText;
+    --scrollbar-thumb-hover: Highlight;
+  }
+}
+
+/* Scrollbar — COMPONENTS.md §M (KHÔNG đặt scrollbar-width/color trên *) */
+:root,
+.scroller {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+@supports not (scrollbar-color: auto) {
+  :root,
+  .scroller {
+    scrollbar-width: auto;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 5px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+/* Dialog modal scroll containment — COMPONENTS.md §H (thay cho body overflow: hidden) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

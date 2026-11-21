@@ -1,0 +1,104 @@
+# AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
+
+> **Đọc file này ĐẦU TIÊN khi chạm vào `d:\Code\nh-router\ui\`.** Nó là điểm vào: thứ tự đọc tài liệu,
+> lệnh copy-paste, cái SAI đã biết và điều kiện dừng. Chi tiết quy trình nằm ở guide — file này
+> KHÔNG chép lại, chỉ trỏ và cảnh báo.
+
+## 0. Bạn đang ở đâu (đọc 30 giây)
+
+- Web UI là **BỀ MẶT PHỤ** của nh-router. Bề mặt chính là CLI `nhctl`. UI không chứa logic nghiệp vụ —
+  nó gọi REST API `/api/*` cùng origin (dev: Vite proxy sang `http://127.0.0.1:8000`).
+- **HIỆN TRẠNG PHÁT TRIỂN: HOÀN TOÀN CHƯA TRIỂN KHAI DEV UI CHÍNH THỨC.** Mọi code UI hiện có trong
+  `screens/`, `main.ts`, hay 2 dialog trong `components/` chỉ là **scaffolding / wireframe tạm thời**
+  nhằm kết nối API và kiểm thử backend. Khi bắt đầu triển khai UI chính thức tới đâu, sẽ thay thế/đập bỏ
+  phần code tạm này bằng các component chuẩn chỉ theo đúng quy trình folder (§3, §6).
+- Stack: **Lit 3 + TypeScript + Vite 6**, **Light DOM bắt buộc** (`createRenderRoot() { return this; }` —
+  cấm Shadow DOM), tokens thuần CSS (`src/styles/tokens.css`, không Tailwind/framework).
+- Backend FastAPI phục vụ sản phẩm build từ `ui/dist/`; `npm run build` = `tsc && vite build` (type-check
+  là một phần của build — TS lỗi là build fail).
+
+## 1. Thứ tự đọc tài liệu trước khi viết code (đừng nhảy cóc)
+
+| # | Tài liệu | Khi nào bắt buộc |
+|---|---|---|
+| 1 | File này | Luôn |
+| 2 | `docs/design/COMPONENT-DEV-GUIDE.md` (`1.2-nh-router`) | Sửa/tạo component — quy trình folder-mỗi-component, pipeline `DESIGNED→APPROVED`, kỷ luật CSS light-DOM |
+| 3 | `docs/design/COMPONENTS.md` **§X** tương ứng | Hình thức component (số đo, biến thể, trạng thái đặc tả) |
+| 4 | `spec.md` + `design-light/dark.svg` trong folder component | Chức năng đã triển khai (props/events/sai lệch đã biết) — chỉ component có folder |
+| 5 | `docs/design/UI-SPEC.md` | Sửa bố cục/hành vi cấp màn hình |
+| 6 | `ui/src/styles/tokens.css` | Trước khi dùng bất kỳ màu/size nào |
+
+Mâu thuẫn giữa SVG/mockup và spec → **dừng phần bị ảnh hưởng, hỏi lại** — không tự chọn một nguồn.
+
+## 2. Lệnh copy-paste (đo thật 2026-11-21)
+
+```powershell
+cd d:\Code\nh-router\ui
+npm install                # chỉ lần đầu / khi đổi package.json
+npm run dev                # dev server http://localhost:5173 (proxy /api, /health -> 127.0.0.1:8000; cần `nhctl serve` chạy)
+npx vitest run             # đo 2026-11-21: 2/2 PASS, ~8s
+npm run build              # đo 2026-11-21: PASS ~1.1s -> ui/dist/ (tsc + vite)
+python -m pytest -v        # CHẠY TỪ GỐC REPO d:\Code\nh-router — 28/28 PASS, ~36s
+```
+
+- **Cụm verify bắt buộc trước khi báo xong mọi thay đổi UI:** `npx vitest run` + `npm run build`
+  + `python -m pytest -v` (pytest gồm `tests/test_design_spec.py` quét **docs và tokens.css** —
+  sửa tài liệu/tokens cũng có thể làm pytest fail, đừng nghĩ nó chỉ test Python).
+- Sau build, UI mới nằm ở `ui/dist/` — FastAPI (`nhctl serve`) phục vụ thư mục này; đổi source không
+  tự hiện lên server backend chạy sẵn cho tới khi build lại.
+
+## 3. Quy tắc cứng & Chu trình phát triển từng Atom (MANDATORY ATOM-BY-ATOM RULE)
+
+> **BẤT DI BẤT DỊCH CHO AGENT KHI PHÁT TRIỂN UI:**
+>
+> 1. **PHÁT TRIỂN THEO TỪNG ATOM:** Tuyệt đối KHÔNG làm một lượt nhiều atom khi chưa được phép rõ ràng. Mỗi phiên / lượt chỉ tập trung làm duy nhất 1 atom component.
+> 2. **CHU TRÌNH 6 BƯỚC BẮT BUỘC CHO MỖI ATOM:**
+>    - **Bước 1 — Document atom:** Khởi tạo folder `ui/src/components/<nhóm>/<tên>/`, snapshot `design.svg` từ mockup gốc, lập `spec.md` (hợp đồng props, events, states, a11y, đánh dấu trạng thái `SPECIFIED` kèm ngày).
+>    - **Bước 2 — Test đỏ:** Viết unit test tại `ui/src/__tests__/nh-<tên>.test.ts` theo đặc tả `spec.md`; chạy `npx vitest run` và **xác nhận TEST ĐỎ (FAILED)** vì chưa có mã nguồn hoàn thiện.
+>    - **Bước 3 — Code:** Viết mã nguồn component `nh-<tên>.ts` (Light DOM, tokens CSS thuần, ≤ 250 dòng).
+>    - **Bước 4 — Test xanh:** Chạy `npx vitest run` và **xác nhận TEST XANH (100% PASS)** + `npm run build` không lỗi TypeScript.
+>    - **Bước 5 — Document atom:** Cập nhật lại `spec.md` trong folder component: ghi nhận kết quả test, sai lệch còn tồn tại (nếu có), nâng trạng thái nghiệm thu lên `TESTED` hoặc `APPROVED`.
+>    - **Bước 6 — Document toàn dự án:** Rà soát và cập nhật toàn bộ tài liệu dự án bị ảnh hưởng (`COMPONENT-DEV-GUIDE.md`, `ui/AGENTS.md`, `CHANGELOG.md`, `SPEC.md`, `README.md`...) theo đúng tôn chỉ Global Rules mục 0.
+
+### Các bất biến kỹ thuật bắt buộc:
+1. **Light DOM**, không Shadow DOM; `element.shadowRoot` phải `null`.
+2. **1 component = 1 folder** `ui/src/components/<nhóm>/<tên>/`: `spec.md` + `design.svg` + `nh-<tên>.ts` (+ `*.styles.ts`, `index.ts` khi tách). Ánh xạ mục `§A–AE` → folder ở guide §2.3.
+3. **Tag = `nh-<tên>`**; tên file `.ts` = đúng tên tag (grep 1-hop). Không tạo file rỗng/vô dụng.
+4. **Mọi màu/size qua token `tokens.css`** — cấm hardcode (component hiện tại còn vi phạm — xem §4).
+5. **Screens chỉ là orchestrator** — UI có đặc tả phải qua component; chỉ component `APPROVED` mới lắp vào screen chính.
+6. **CẤM tự ý thêm polyfill/dependency**; CẤM tự ý đưa Shadow DOM vào — thấy cần thì dừng, hỏi.
+
+## 4. Cái SAI / bẫy đã biết trong code hiện tại (đừng lặp lại, đừng "sửa hộ" khi chưa được giao)
+
+| Bẫy | Chi tiết | Đúng phải là |
+|---|---|---|
+| **Độ sâu import lệch nhau** | File trong `components/<nhóm>/<tên>/` import API bằng `../../../api/client` (3 nháy); screen dùng `../api/client` (1 nháy). Dời file mà quên sửa là vỡ build. | Đếm lại nháy sau MỌI lần di chuyển file |
+| **2 component còn là "dialog div"** | `nh-command-palette`, `nh-error-script-dialog` dùng backdrop div tự quản + Esc tay, KHÔNG phải `<dialog>` gốc theo mục H | Khi được giao nâng cấp: `<dialog>` + `showModal()`/`commandfor` |
+| **Styles nằm class toàn cục** | Cả 2 component dùng `.nh-dialog*`, `.nh-btn`, `.nh-table`, `.nh-select` từ `app.css` — chưa tách `*.styles.ts` | Tách dần theo guide §3; `app.css` chỉ còn shell + mục M |
+| **Hardcode màu** | `nh-command-palette.ts` render lỗi bằng `color:#dc2626` thay vì `var(--error)` | Dùng token |
+| **Cảnh báo Lit trong vitest (không phải fail)** | stderr: "Lit is in dev mode" và "change-in-update" từ `nh-error-script-dialog` (clone sâu trong `updated()` tự bắn update nữa). Suite vẫn PASS 2/2 ngày 2026-11-21. | Ghi nhận, không "tắt cảnh báo"; xử lý khi được giao sửa component đó |
+| **Chưa verify trên trình duyệt thật** | `@starting-style`, `moveBefore`, `interestfor`, `focusgroup`... chỉ mới nằm trong đặc tả — xem `docs/UI-AUDIT-2026-11-20.md` | Khi dùng pattern mới: test thật trên Chromium trước khi báo xong |
+
+## 5. Điều kiện dừng — hỏi lại thay vì đoán
+
+- SVG/mockup mâu thuẫn với `spec.md`/`COMPONENTS.md` (guide §5).
+- Cần encapsulation kiểu Shadow DOM, hoặc cần thêm dependency/polyfill mới.
+- Component đích ở trạng thái `APPROVED` mà yêu cầu đòi đổi public API/thiết kế.
+- Thay đổi đụng tới **hành vi đã ghi "ĐÃ CHỐT"** trong `UI-SPEC.md`/`COMPONENTS.md`
+  (các mốc như "chốt 2026-11-19") — đó là quyết định người dùng, không phải của agent.
+- Backend thiếu dữ liệu/endpoint mà UI cần (ví dụ attempt-level log cho mục X) — không tự bịa API.
+
+## 6. Chưa làm / chưa verify (ngày 2026-11-21)
+
+- **27/29 folder component chưa khởi tạo** — chỉ tồn tại trên giấy (guide §2.3); hiện có:
+  `app/command-palette/`, `studio/error-script-dialog/`.
+- **Trang showcase** (`ui/showcase.html`) chưa có — bước nghiệm thu trực quan guide §6.5 chưa chạy được.
+- Chưa tách `*.styles.ts` cho 2 component có sẵn; `app.css` vẫn giữ styles của chúng.
+- Cả 2 component ở trạng thái `IMPLEMENTED` bản tối giản, **sai lệch đặc tả chưa xử lý** —
+  danh sách đầy đủ trong `spec.md` của từng folder.
+
+## 7. Báo cáo khi kết thúc phiên (theo guide §5.8)
+
+Ghi rõ: file đã sửa · chức năng đã làm · lệnh verify đã chạy kèm số test PASS/FAIL ·
+sai lệch còn tồn tại so với đặc tả. KHÔNG commit khi chưa được người dùng ra lệnh
+(bộ docs/changelog phải đồng bộ trước theo mục 0 của global rules).
