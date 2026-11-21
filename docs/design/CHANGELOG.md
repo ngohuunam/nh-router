@@ -4,6 +4,8 @@ Nhật ký thay đổi của bộ tài liệu trong thư mục `docs/design/` (D
 
 ## 2026-11-21
 
+- [Sửa] `COMPONENTS.md` — hợp nhất: bản trên máy anh là bản A–AE đầy đủ hơn bản mirror cũ của Muse (bản mirror đã đồng bộ lại theo máy anh), nên §AF Chart được ghi bổ sung vào cuối bản hiện hành này thay vì ghi đè.
+
 - [Thêm] `mockups/01-dashboard/dashboard-v5-light-current.svg`, `dashboard-v5-dark-current.svg`, `dashboard-v5-mobile-current.svg` — vẽ lại Dashboard theo UI-SPEC §17: KPI → panel "Hoạt động trực tiếp" 2 bảng (Request mới nhất / Lượt prompt mới nhất) → ChartTile + Cần chú ý → 4 BottomTile; bản mobile xếp panel chồng dọc. Bộ số liệu mẫu khớp nhau trên toàn trang (412.600đ = 268.300đ + 144.300đ; 1.284 req = 214 lượt × 6,0).
 - [Sửa] Dashboard v4 (light/dark/mobile) chuyển thành superseded; `mockups/INDEX.md` và `PAGE-DASHBOARD.md` cập nhật theo v5 (gồm bổ sung panel trực tiếp vào thứ tự mobile ở §7).
 

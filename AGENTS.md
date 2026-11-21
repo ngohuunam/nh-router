@@ -14,9 +14,9 @@
 | Đặc tả vận hành Backend (`0.2.0`) | Cấu trúc phân tầng DAG, lệnh chạy/test, bất biến bảo mật & chưa verify | `d:\Code\nh-router\docs\BACKEND-SPEC.md` |
 | Đặc tả tổng thể & Bug Fix Matrix | Tổng quan hệ thống & ma trận lỗi đã kiểm chứng | `d:\Code\nh-router\SPEC.md` |
 | Skill thao tác Routing Studio | Quy trình 9 bước + 18+ atomic tools cho agent | `d:\Code\nh-router\skills\routing-studio-agent\SKILL.md` |
-| Đặc tả UI & Components | Thông số 5 màn hình, hộp lệnh ⌘K, 31 components (`A`–`AE`) | `d:\Code\nh-router\docs\design\UI-SPEC.md` |
-| Guide phát triển component UI | Quy trình folder-mỗi-component (Lit + Vite), light DOM bắt buộc, pipeline nghiệm thu `DESIGNED→APPROVED`, ánh xạ `A`–`AE` → folder | `d:\Code\nh-router\docs\design\COMPONENT-DEV-GUIDE.md` |
-| **Bắt đầu phiên UI** | Điểm vào bắt buộc khi làm việc trong `ui/` (và khi user gõ **`"dev ui tiếp"`**): tự tìm atom tiếp theo (`§A→§AE`), **quy tắc cứng từng atom** (`Document atom (MWG)` → `Test đỏ` → `Code` → `Test xanh + Browser QA (MWG)` → `Document atom (tự APPROVED)` → `Document toàn dự án`), lệnh verify | `d:\Code\nh-router\ui\AGENTS.md` |
+| Đặc tả UI & Components | Thông số 5 màn hình, hộp lệnh ⌘K, 32 components (`A`–`AF`) | `d:\Code\nh-router\docs\design\UI-SPEC.md` |
+| Guide phát triển component UI | Quy trình folder-mỗi-component (Lit + Vite), light DOM bắt buộc, pipeline nghiệm thu `DESIGNED→APPROVED`, ánh xạ `A`–`AF` → folder | `d:\Code\nh-router\docs\design\COMPONENT-DEV-GUIDE.md` |
+| **Bắt đầu phiên UI** | Điểm vào bắt buộc khi làm việc trong `ui/` (và khi user gõ **`"dev ui tiếp"`**): tự tìm atom tiếp theo (`§A→§AF`), **quy tắc cứng từng atom** (`Document atom (MWG)` → `Test đỏ` → `Code` → `Test xanh + Browser QA (MWG)` → `Document atom (tự APPROVED)` → `Document toàn dự án`), lệnh verify | `d:\Code\nh-router\ui\AGENTS.md` |
 
 ---
 

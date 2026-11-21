@@ -40,13 +40,14 @@ ui/src/
 │   ├── logs/                        # riêng trang Logs — path-cell (§V), turn-row (§W), attempt-list (§X),
 │   │                                #   tag-chip (§Y), pagination (§AD)
 │   ├── clients/                     # riêng trang Clients — assign-cell (§Z)
+│   ├── dashboard/                   # riêng trang Dashboard — chart (§AF)
 │   └── app/                         # app-level singleton — command-palette (§AB, UI-SPEC §16)
 ├── screens/                         # 5 màn hình — chỉ orchestrator: lắp component, fetch, state màn hình
 ├── showcase/                        # trang nghiệm thu trực quan component (ui/showcase.html)
 └── __tests__/                       # vitest — test component đặt tại đây (đặt tên theo tag)
 ```
 
-**29 folder component** ứng 29 mục §A–AE có element. **2 mục không có folder riêng** (component thuần CSS/quy ước):
+**30 folder component** ứng 30 mục §A–AF có element. **2 mục không có folder riêng** (component thuần CSS/quy ước):
 
 | Mục | Nơi sống |
 |---|---|
@@ -81,6 +82,7 @@ component 1 file duy nhất (chưa tách styles) **bỏ `index.ts`** — import 
 | `providers/` | `external-link/` (Q · mockup `external-link-button/`) · `masked-secret/` (R) · `danger-zone/` (S) · `quota-bar/` (T) · `oauth-row/` (U · mockup `oauth-account-row/`) |
 | `logs/` | `path-cell/` (V) · `turn-row/` (W · mockup `aggregate-row/`) · `attempt-list/` (X) · `tag-chip/` (Y · mockup `tag/`) · `pagination/` (AD) |
 | `clients/` | `assign-cell/` (Z · mockup `assignment-cell/`) |
+| `dashboard/` | `chart/` (AF) |
 | `app/` | `command-palette/` (AB · mockup `ai-command-card/`) |
 
 ## 3. Nội dung các file

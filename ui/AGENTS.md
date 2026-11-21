@@ -104,8 +104,8 @@ python -m pytest -v        # Toàn bộ backend + benchmark 300k (~17.3s) — ch
 > ```powershell
 > Get-ChildItem ui\src\components -Recurse -Filter spec.md | Select-String -Pattern '\*\*Trạng thái:\*\*'
 > ```
-> - **Thứ tự ưu tiên triển khai (`§A → §AE` theo `COMPONENT-DEV-GUIDE.md` §2.3):**
->   `button` (A) → `badge` (B) → `form-field` (C) → `segmented` (D) → `table` (E) → `toast` (F) → `empty-state` (G) → `dialog` (H) → `popover` (J) → `collapsible` (K) → `loading` (L) → `process-bar` (N) → `note-box` (AA) → `select` (AC) → `quick-filter` (AE) → `leg-card` (O) → `error-script-dialog` (P) → `external-link` (Q) → `masked-secret` (R) → `danger-zone` (S) → `quota-bar` (T) → `oauth-row` (U) → `path-cell` (V) → `turn-row` (W) → `attempt-list` (X) → `tag-chip` (Y) → `pagination` (AD) → `assign-cell` (Z) → `command-palette` (AB).
+> - **Thứ tự ưu tiên triển khai (`§A → §AF` theo `COMPONENT-DEV-GUIDE.md` §2.3):**
+>   `button` (A) → `badge` (B) → `form-field` (C) → `segmented` (D) → `table` (E) → `toast` (F) → `empty-state` (G) → `dialog` (H) → `popover` (J) → `collapsible` (K) → `loading` (L) → `process-bar` (N) → `note-box` (AA) → `select` (AC) → `quick-filter` (AE) → `leg-card` (O) → `error-script-dialog` (P) → `external-link` (Q) → `masked-secret` (R) → `danger-zone` (S) → `quota-bar` (T) → `oauth-row` (U) → `path-cell` (V) → `turn-row` (W) → `attempt-list` (X) → `tag-chip` (Y) → `pagination` (AD) → `assign-cell` (Z) → `chart` (AF) → `command-palette` (AB).
 > - **Logic chọn atom:**
 >   1. Nếu có atom chính thức đang dở dang (`SPECIFIED` / `IMPLEMENTED` / `TESTED`, không tính 2 file tạm cũ `app/command-palette/` và `studio/error-script-dialog/` khi chưa tới lượt §P/§AB) → **làm tiếp atom đó lên `APPROVED`**.
 >   2. Ngược lại → lấy **atom đầu tiên trong danh sách trên chưa `APPROVED`** và chạy ngay chu trình 6 bước (§3).
