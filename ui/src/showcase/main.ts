@@ -3,6 +3,7 @@ import "./showcase.css";
 import { LitElement, html } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import "../components/common/button";
+import "../components/common/badge";
 
 interface ShowcaseItem {
   id: string;
@@ -14,12 +15,17 @@ interface ShowcaseItem {
 
 const REGISTRY: ShowcaseItem[] = [
   { id: "button", section: "§A", name: "Button", tag: "<nh-button>", status: "APPROVED" },
+  { id: "badge", section: "§B", name: "Badge", tag: "<nh-badge>", status: "APPROVED" },
 ];
 
 const checkIcon = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
 const trashIcon = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`;
 const undoIcon = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>`;
 const plusIcon = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>`;
+const alertIcon = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>`;
+const xCircleIcon = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>`;
+const databaseIcon = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>`;
+const botIcon = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>`;
 
 @customElement("nh-showcase")
 export class NhShowcase extends LitElement {
@@ -27,6 +33,7 @@ export class NhShowcase extends LitElement {
   @state() private theme: "light" | "dark" = "light";
   @state() private viewport: "desktop" | "mobile" = "desktop";
   @state() private simLoading = false;
+  @state() private cooldownDemo = 42;
   @state() private eventLog = "Chưa có sự kiện nào — bấm nút bất kỳ để kiểm tra.";
 
   protected createRenderRoot() {
@@ -139,6 +146,115 @@ export class NhShowcase extends LitElement {
     `;
   }
 
+  private renderBadgeStage() {
+    return html`
+      <div class="sc-section">
+        <h3 class="sc-section-title">HỌ MÀU NGỮ NGHĨA — chấm/icon + chữ (pill 22px)</h3>
+        <div class="sc-row">
+          <div class="sc-item">
+            <nh-badge variant="success" dot label="Active"></nh-badge>
+            <span class="sc-caption">Success</span>
+          </div>
+          <div class="sc-item">
+            <nh-badge variant="error" .icon=${xCircleIcon} label="Lỗi 5xx"></nh-badge>
+            <span class="sc-caption">Error</span>
+          </div>
+          <div class="sc-item">
+            <nh-badge variant="warning" .icon=${alertIcon} label="Ví sắp cạn"></nh-badge>
+            <span class="sc-caption">Warning</span>
+          </div>
+          <div class="sc-item">
+            <nh-badge variant="cache" .icon=${databaseIcon} label="Cache 48%"></nh-badge>
+            <span class="sc-caption">Cache</span>
+          </div>
+          <div class="sc-item">
+            <nh-badge variant="info" .icon=${botIcon} label="Agent commit"></nh-badge>
+            <span class="sc-caption">Info</span>
+          </div>
+          <div class="sc-item">
+            <nh-badge variant="neutral" dot label="Đã tắt"></nh-badge>
+            <span class="sc-caption">Neutral</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sc-section">
+        <h3 class="sc-section-title">LOẠI DÂY (UI-SPEC §4) &amp; KÍCH THƯỚC</h3>
+        <div class="sc-row">
+          <div class="sc-item">
+            <nh-badge variant="chain-text" label="TEXT + TOOL"></nh-badge>
+            <span class="sc-caption">chain-text</span>
+          </div>
+          <div class="sc-item">
+            <nh-badge variant="chain-vision" label="VISION"></nh-badge>
+            <span class="sc-caption">chain-vision</span>
+          </div>
+          <div class="sc-item">
+            <nh-badge variant="chain-image" label="SINH ẢNH"></nh-badge>
+            <span class="sc-caption">chain-image</span>
+          </div>
+          <div class="sc-item">
+            <nh-badge variant="chain-video" label="SINH VIDEO"></nh-badge>
+            <span class="sc-caption">chain-video</span>
+          </div>
+          <div class="sc-item">
+            <nh-badge variant="success" size="sm" dot label="Active (sm 20px)"></nh-badge>
+            <span class="sc-caption">Bảng (sm)</span>
+          </div>
+          <div class="sc-item">
+            <nh-badge variant="error" size="xs" label="bắt buộc"></nh-badge>
+            <span class="sc-caption">Pill bắt buộc (xs)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sc-section">
+        <h3 class="sc-section-title">ĐẾM NGƯỢC COOLDOWN — tự cập nhật theo giây, hết giờ về Active</h3>
+        <div class="sc-row">
+          <nh-badge
+            cooldown-seconds=${this.cooldownDemo}
+            @nh-cooldown-end=${(e: CustomEvent<{ previousSeconds: number }>) => {
+              const time = new Date().toLocaleTimeString("vi-VN");
+              this.eventLog = `[${time}] nh-cooldown-end (từ ${e.detail.previousSeconds}s -> Active)`;
+            }}
+          ></nh-badge>
+          <nh-button
+            variant="secondary"
+            size="sm"
+            label="Thử đếm ngược 4s"
+            @nh-click=${() => {
+              this.cooldownDemo = 0;
+              queueMicrotask(() => {
+                this.cooldownDemo = 4;
+              });
+            }}
+          ></nh-button>
+          <nh-button
+            variant="ghost"
+            size="sm"
+            label="Đặt lại 42s"
+            @nh-click=${() => {
+              this.cooldownDemo = 0;
+              queueMicrotask(() => {
+                this.cooldownDemo = 42;
+              });
+            }}
+          ></nh-button>
+        </div>
+        <div class="sc-log">${this.eventLog}</div>
+      </div>
+
+      <div class="sc-section">
+        <h3 class="sc-section-title">QUY TẮC</h3>
+        <ul class="sc-rules">
+          <li>Trạng thái luôn là chấm/icon (aria-hidden="true") + chữ — không bao giờ chỉ dùng màu.</li>
+          <li>Mọi cặp màu nền/chữ đạt tương phản ≥ 4,5:1 ở cả Light &amp; Dark; Forced Colors Mode có viền CanvasText.</li>
+          <li>Badge đếm ngược dùng font-variant-numeric: tabular-nums để tránh giật chiều rộng khi đổi số giây.</li>
+        </ul>
+      </div>
+    `;
+  }
+
   render() {
     const active = REGISTRY.find((item) => item.id === this.activeId) ?? REGISTRY[0];
 
@@ -213,7 +329,11 @@ export class NhShowcase extends LitElement {
                 <h1 class="sc-stage-title">${active.section} · ${active.name} (${active.tag})</h1>
                 <span class="sc-stage-meta">Trạng thái: ${active.status}</span>
               </div>
-              ${this.activeId === "button" ? this.renderButtonStage() : html`<p>Chưa có preview.</p>`}
+              ${this.activeId === "button"
+                ? this.renderButtonStage()
+                : this.activeId === "badge"
+                  ? this.renderBadgeStage()
+                  : html`<p>Chưa có preview.</p>`}
             </section>
           </main>
         </div>
