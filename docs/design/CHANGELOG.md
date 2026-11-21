@@ -4,6 +4,8 @@ Nhật ký thay đổi của bộ tài liệu trong thư mục `docs/design/` (D
 
 ## 2026-11-21
 
+- [Sửa] `COMPONENT-DEV-GUIDE.md` §7 — cập nhật hiện trạng sau khi triển khai `empty-state/` (§G): component chính thức `APPROVED` lên 7 (`button`, `badge`, `form-field`, `segmented`, `table`, `toast`, `empty-state`); mục "Chưa làm" còn 20 folder; atom kế tiếp mặc định `dialog/` (§H).
+
 - [Thêm] `docs/MODERN-WEB-AUDIT-2026-11-21.md` — audit Modern Web Guidance cho **toàn dự án** (tài liệu + mockup + code `ui/`): ma trận 13 chủ đề kèm bằng chứng đếm mẫu trong `ui/src`; đã đưa `animation.css` vào `ui/src/styles/` + `@import` trong `app.css`; các việc dev còn lại (meta color-scheme + inline script ở index.html, View Transitions, field-sizing, chốt hệ tên token) liệt kê theo ưu tiên trong báo cáo.
 
 - [Thêm] `animation.css` — tách toàn bộ chuyển động thành file CSS riêng (theo ý anh, vì dự án đã vào dev): token `--dur-*`/`--ease-*` (chuyển từ `tokens.css` sang), keyframes dùng chung, rule top-layer/skeleton/view-transition và khối `prefers-reduced-motion`; đã kiểm tra theo Modern Web Guidance mục Motion (chỉ transform + opacity, `@starting-style` + `allow-discrete`, gating bằng `no-preference`, không dùng mẹo `0.01ms`, chấm LIVE gắn với nút Tạm dừng theo WCAG 2.2.2). `UI-SPEC.md` §7 và `DESIGN.md` §8 cập nhật trỏ về file này.

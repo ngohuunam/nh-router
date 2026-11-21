@@ -214,12 +214,13 @@ Chỉ component `APPROVED` mới được xem là sẵn sàng để lắp ráp t
   - `components/common/segmented/` (`nh-segmented.ts`, `nh-segmented.styles.ts`, `index.ts`) — §D. Trạng thái: `APPROVED` (`nh-segmented.test.ts` 5/5 PASS + Visual QA trên `showcase.html` PASS).
   - `components/common/table/` (`nh-table.ts`, `nh-table.styles.ts`, `index.ts`) — §E. Trạng thái: `APPROVED` (`nh-table.test.ts` 4/4 PASS + Visual QA trên `showcase.html` PASS).
   - `components/common/toast/` (`nh-toast.ts`, `nh-toast.styles.ts`, `nh-toast.timer.ts`, `nh-toast.types.ts`, `index.ts`) — §F. Trạng thái: `APPROVED` (`nh-toast.test.ts` 5/5 PASS + Visual QA trên `showcase.html` + tích hợp `<nh-table>` PASS).
+  - `components/common/empty-state/` (`nh-empty-state.ts`, `nh-empty-state.styles.ts`, `index.ts`) — §G. Trạng thái: `APPROVED` (`nh-empty-state.test.ts` 5/5 PASS + Browser QA trên `showcase.html` Light/Dark + Desktop/Mobile 390px + cặp đối lập cùng hàng chênh `top` 0px + ô `<nh-empty-state>` trong `<nh-table>` không bắn nhầm `nh-row-click`).
 - **2 component tạm thời có sẵn** được đưa sang folder theo §2.2, kèm `spec.md` + snapshot `design-light.svg`/`design-dark.svg`:
   - `components/app/command-palette/nh-command-palette.ts` — §AB · UI-SPEC §16. Trạng thái: `IMPLEMENTED` (bản tối giản, sai lệch §AB — xem spec.md).
   - `components/studio/error-script-dialog/nh-error-script-dialog.ts` — §P · UI-SPEC §11. Trạng thái: `IMPLEMENTED` (bản tối giản, sai lệch §P — xem spec.md).
 - Cả 2 đang dùng class toàn cục `app.css` (`.nh-dialog*`, `.nh-btn`, `.nh-table`, `.nh-select`...) —
   chưa tách `*.styles.ts`; điểm này ghi trong từng `spec.md` và được tách dần theo §3.
-- **Chưa làm:** 21 folder component còn lại (chỉ tồn tại trên giấy ở §2.3); tách styles component khỏi `app.css`
+- **Chưa làm:** 20 folder component còn lại (chỉ tồn tại trên giấy ở §2.3); tách styles component khỏi `app.css`
   (`app.css` giữ shell + rule dùng chung mục M).
 - **Chưa verify trên trình duyệt thật:** mọi pattern mới (`@starting-style`, `moveBefore`,
   `interestfor`, `focusgroup`...) cần kiểm chứng theo `docs/UI-AUDIT-2026-11-20.md`.

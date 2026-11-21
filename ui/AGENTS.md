@@ -37,7 +37,7 @@ cd d:\Code\nh-router\ui
 npm install                # chỉ lần đầu / khi đổi package.json
 npm run dev                # dev server http://localhost:5173 (showcase tại /showcase.html; proxy /api, /health -> 127.0.0.1:8000)
 npx vitest run src/__tests__/nh-<tên>.test.ts  # chạy nhanh 1 atom lúc dev (B2/B4)
-npx vitest run             # đo 2026-11-21 (singleThread jsdom): 38/38 PASS
+npx vitest run             # đo 2026-11-21 (singleThread jsdom): 43/43 PASS
 npm run build              # đo 2026-11-21: PASS ~1.2s -> ui/dist/ (tsc + vite)
 python -m pytest tests/test_design_spec.py     # CHẠY TỪ GỐC REPO — quét docs/tokens: 13/13 PASS, ~1.5s
 python -m pytest -v        # Toàn bộ backend + benchmark 300k (~17.3s) — chỉ chạy khi sửa app/ hoặc lúc commit
@@ -110,8 +110,8 @@ python -m pytest -v        # Toàn bộ backend + benchmark 300k (~17.3s) — ch
 >   1. Nếu có atom chính thức đang dở dang (`SPECIFIED` / `IMPLEMENTED` / `TESTED`, không tính 2 file tạm cũ `app/command-palette/` và `studio/error-script-dialog/` khi chưa tới lượt §P/§AB) → **làm tiếp atom đó lên `APPROVED`**.
 >   2. Ngược lại → lấy **atom đầu tiên trong danh sách trên chưa `APPROVED`** và chạy ngay chu trình 6 bước (§3).
 
-- **Đã xong (`APPROVED`):** `common/button/` (§A), `common/badge/` (§B), `common/form-field/` (§C), `common/segmented/` (§D), `common/table/` (§E), `common/toast/` (§F).
-- **Kế tiếp mặc định:** `common/empty-state/` (§G).
+- **Đã xong (`APPROVED`):** `common/button/` (§A), `common/badge/` (§B), `common/form-field/` (§C), `common/segmented/` (§D), `common/table/` (§E), `common/toast/` (§F), `common/empty-state/` (§G).
+- **Kế tiếp mặc định:** `common/dialog/` (§H).
 - **Tạm thời có sẵn (chỉ thay khi tới lượt §P / §AB):** `studio/error-script-dialog/` (`IMPLEMENTED` tạm), `app/command-palette/` (`IMPLEMENTED` tạm).
 - **Trang showcase** (`ui/showcase.html` + `ui/src/showcase/`) đã sẵn sàng; mỗi atom mới phải thêm tab/section preview vào `ui/src/showcase/main.ts`.
 - Chưa tách `*.styles.ts` cho 2 component có sẵn; `app.css` vẫn giữ styles của chúng.

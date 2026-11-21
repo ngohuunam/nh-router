@@ -12,6 +12,7 @@ import "../components/common/table";
 import type { NhTableColumn, NhTableSortDirection } from "../components/common/table";
 import "../components/common/toast";
 import type { NhToast, NhToastInput } from "../components/common/toast";
+import "../components/common/empty-state";
 
 interface ShowcaseItem {
   id: string;
@@ -28,6 +29,7 @@ const REGISTRY: ShowcaseItem[] = [
   { id: "segmented", section: "§D", name: "Segmented", tag: "<nh-segmented>", status: "APPROVED" },
   { id: "table", section: "§E", name: "Table", tag: "<nh-table>", status: "APPROVED" },
   { id: "toast", section: "§F", name: "Toast", tag: "<nh-toast>", status: "APPROVED" },
+  { id: "empty-state", section: "§G", name: "Empty State", tag: "<nh-empty-state>", status: "APPROVED" },
 ];
 
 interface DemoTemplateRow {
@@ -65,6 +67,12 @@ interface DemoInteractiveRow {
   enabled: boolean;
   weight: string;
   testing: boolean;
+}
+
+interface DemoEmptyRow {
+  id: string;
+  name: string;
+  sub: string;
 }
 
 const INITIAL_INTERACTIVE_ROWS: DemoInteractiveRow[] = [
@@ -137,6 +145,8 @@ const checkIcon = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 const trashIcon = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`;
 const undoIcon = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>`;
 const plusIcon = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>`;
+const circlePlusIcon = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>`;
+const searchIcon = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`;
 const alertIcon = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>`;
 const xCircleIcon = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>`;
 const databaseIcon = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>`;
@@ -835,6 +845,37 @@ export class NhShowcase extends LitElement {
       </div>
 
       <div class="sc-section">
+        <h3 class="sc-section-title">TRẠNG THÁI RỖNG TRONG Ô BẢNG (§G) — nút hành động không bắn nhầm nh-row-click</h3>
+        <nh-table
+          caption="Bảng với ô chứa nh-empty-state"
+          clickable
+          .columns=${[
+            { key: "name", label: "Route / Leg", emphasis: true, rowHeader: true },
+            {
+              key: "sub",
+              label: "Gán mẫu con",
+              render: () => html`
+                <nh-empty-state
+                  heading="Chưa có gán mẫu"
+                  description="Chọn template cho leg này."
+                  action-label="Gán mẫu"
+                  @nh-empty-state-action=${() => {
+                    this.eventLog = `[${new Date().toLocaleTimeString("vi-VN")}] nh-empty-state-action (ô bảng): Gán mẫu — không kèm nh-row-click`;
+                  }}
+                ></nh-empty-state>
+              `,
+            },
+          ] as NhTableColumn<DemoEmptyRow>[]}
+          .rows=${[{ id: "es1", name: "Leg phụ A", sub: "" }]}
+          @nh-row-click=${(e: CustomEvent) => {
+            const row = e.detail.row as DemoEmptyRow;
+            this.eventLog = `[${new Date().toLocaleTimeString("vi-VN")}] nh-row-click (ô empty-state): "${row.name}"`;
+          }}
+        ></nh-table>
+        <div class="sc-log" aria-live="polite">${this.eventLog}</div>
+      </div>
+
+      <div class="sc-section">
         <h3 class="sc-section-title">QUY TẮC</h3>
         <ul class="sc-rules">
           <li>Semantic HTML: &lt;table&gt;, &lt;caption&gt;, &lt;thead&gt;, &lt;th scope="col|row"&gt;, không dùng div giả bảng.</li>
@@ -998,6 +1039,66 @@ export class NhShowcase extends LitElement {
     `;
   }
 
+  private renderEmptyStateStage() {
+    return html`
+      <div class="sc-section">
+        <h3 class="sc-section-title">CẶP ĐỐI LẬP — có/không ICON (cùng 1 hàng desktop)</h3>
+        <div class="sc-grid-2">
+          <div class="sc-card">
+            <nh-empty-state
+              .icon=${circlePlusIcon}
+              heading="Chưa có template nào"
+              description="Tạo template đầu tiên để bắt đầu định tuyến request cho client."
+              action-label="Tạo template"
+              @nh-empty-state-action=${() => {
+                this.eventLog = `[${new Date().toLocaleTimeString("vi-VN")}] nh-empty-state-action: Tạo template`;
+              }}
+            ></nh-empty-state>
+          </div>
+          <div class="sc-card">
+            <nh-empty-state
+              heading="Chưa có template nào"
+              description="Cùng văn án, không icon — khối thấp hơn, vẫn căn giữa trong card."
+            ></nh-empty-state>
+          </div>
+        </div>
+      </div>
+
+      <div class="sc-section">
+        <h3 class="sc-section-title">CẶP ĐỐI LẬP — có/không NÚT HÀNH ĐỘNG (mockup Logs)</h3>
+        <div class="sc-grid-2">
+          <div class="sc-card">
+            <nh-empty-state
+              .icon=${searchIcon}
+              heading="Chưa có log nào trong khoảng này"
+              description="Thử nới khoảng thời gian hoặc xóa bộ lọc để xem thêm."
+              action-label="Xóa bộ lọc"
+              @nh-empty-state-action=${() => {
+                this.eventLog = `[${new Date().toLocaleTimeString("vi-VN")}] nh-empty-state-action: Xóa bộ lọc`;
+              }}
+            ></nh-empty-state>
+          </div>
+          <div class="sc-card">
+            <nh-empty-state
+              heading="Chưa có dữ liệu định tuyến"
+              description="Bộ lọc hiện tại không trả kết quả — văn án nêu rõ cách khắc phục, không kèm nút."
+            ></nh-empty-state>
+          </div>
+        </div>
+        <div class="sc-log" aria-live="polite">${this.eventLog}</div>
+      </div>
+
+      <div class="sc-section">
+        <h3 class="sc-section-title">QUY TẮC</h3>
+        <ul class="sc-rules">
+          <li>Mọi danh sách / bảng rỗng đều có empty state ở giữa ô — icon, tiêu đề, mô tả và nút hành động.</li>
+          <li>Văn bản phải nói rõ "chưa có gì + cách tạo"; nút Primary bản nhỏ dẫn thẳng tới thao tác tạo / khắc phục.</li>
+          <li><code>role="status"</code>: khi khối xuất hiện sau khi lọc/nạp dữ liệu, screen reader đọc trọn nội dung; icon 32px chỉ trang trí (<code>aria-hidden</code>).</li>
+        </ul>
+      </div>
+    `;
+  }
+
   render() {
     const active = REGISTRY.find((item) => item.id === this.activeId) ?? REGISTRY[0];
 
@@ -1083,7 +1184,9 @@ export class NhShowcase extends LitElement {
                       : this.activeId === "table"
                         ? this.renderTableStage()
                         : this.activeId === "toast"
-                          ? this.renderToastStage()
+                        ? this.renderToastStage()
+                        : this.activeId === "empty-state"
+                          ? this.renderEmptyStateStage()
                           : html`<p>Chưa có preview.</p>`}
             </section>
           </main>
