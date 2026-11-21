@@ -13,7 +13,7 @@
   nhằm kết nối API và kiểm thử backend. Khi bắt đầu triển khai UI chính thức tới đâu, sẽ thay thế/đập bỏ
   phần code tạm này bằng các component chuẩn chỉ theo đúng quy trình folder (§3, §6).
 - Stack: **Lit 3 + TypeScript + Vite 6**, **Light DOM bắt buộc** (`createRenderRoot() { return this; }` —
-  cấm Shadow DOM), tokens thuần CSS (`src/styles/tokens.css`, không Tailwind/framework).
+  cấm Shadow DOM), tokens thuần CSS (`src/styles/tokens.css` + `src/styles/animation.css`, không Tailwind/framework).
 - Backend FastAPI phục vụ sản phẩm build từ `ui/dist/`; `npm run build` = `tsc && vite build` (type-check
   là một phần của build — TS lỗi là build fail).
 
@@ -26,7 +26,7 @@
 | 3 | `docs/design/COMPONENTS.md` **§X** tương ứng | Hình thức component (số đo, biến thể, trạng thái đặc tả) |
 | 4 | `spec.md` + `design-light/dark.svg` trong folder component | Chức năng đã triển khai (props/events/sai lệch đã biết) — chỉ component có folder |
 | 5 | `docs/design/UI-SPEC.md` | Sửa bố cục/hành vi cấp màn hình |
-| 6 | `ui/src/styles/tokens.css` | Trước khi dùng bất kỳ màu/size nào |
+| 6 | `ui/src/styles/tokens.css` + `ui/src/styles/animation.css` | Trước khi dùng màu/size/thời lượng/easing — cấm hardcode `--dur-*`/`--ease-*` |
 
 Mâu thuẫn giữa SVG/mockup và spec → **dừng phần bị ảnh hưởng, hỏi lại** — không tự chọn một nguồn.
 
@@ -37,7 +37,7 @@ cd d:\Code\nh-router\ui
 npm install                # chỉ lần đầu / khi đổi package.json
 npm run dev                # dev server http://localhost:5173 (showcase tại /showcase.html; proxy /api, /health -> 127.0.0.1:8000)
 npx vitest run src/__tests__/nh-<tên>.test.ts  # chạy nhanh 1 atom lúc dev (B2/B4)
-npx vitest run             # đo 2026-11-21 (singleThread jsdom): 33/33 PASS
+npx vitest run             # đo 2026-11-21 (singleThread jsdom): 38/38 PASS
 npm run build              # đo 2026-11-21: PASS ~1.2s -> ui/dist/ (tsc + vite)
 python -m pytest tests/test_design_spec.py     # CHẠY TỪ GỐC REPO — quét docs/tokens: 13/13 PASS, ~1.5s
 python -m pytest -v        # Toàn bộ backend + benchmark 300k (~17.3s) — chỉ chạy khi sửa app/ hoặc lúc commit
@@ -67,7 +67,7 @@ python -m pytest -v        # Toàn bộ backend + benchmark 300k (~17.3s) — ch
 1. **Light DOM**, không Shadow DOM; `element.shadowRoot` phải `null`.
 2. **1 component = 1 folder** `ui/src/components/<nhóm>/<tên>/`: `spec.md` + `design.svg` + `nh-<tên>.ts` (+ `*.styles.ts`, `index.ts` khi tách). Ánh xạ mục `§A–AE` → folder ở guide §2.3.
 3. **Tag = `nh-<tên>`**; tên file `.ts` = đúng tên tag (grep 1-hop). Không tạo file rỗng/vô dụng.
-4. **Mọi màu/size qua token `tokens.css`** — cấm hardcode (component hiện tại còn vi phạm — xem §4).
+4. **Mọi màu/size qua token `tokens.css` và chuyển động qua `animation.css`** — dùng `--dur-fast`/`--dur-base`/`--dur-slow` + `--ease-out`/`--ease-in`/`--ease-standard`, chỉ animate `transform`/`opacity`, tách `transition-behavior: allow-discrete;` khỏi shorthand `transition`, cấm hardcode (component tạm cũ còn vi phạm — xem §4).
 5. **Screens chỉ là orchestrator** — UI có đặc tả phải qua component; chỉ component `APPROVED` mới lắp vào screen chính.
 6. **CẤM tự ý thêm polyfill/dependency**; CẤM tự ý đưa Shadow DOM vào — thấy cần thì dừng, hỏi.
 7. **Viết test gọn, nhanh (< 10s toàn suite):** Chỉ assert đúng hợp đồng `spec.md` & `modern-web-guidance` (không test lan man/lặp thừa), dọn DOM ở `afterEach`, dùng fake timers thay `setTimeout` chờ thật, và chỉ chạy file test của atom đang làm ở Bước 2 & 4.
@@ -87,7 +87,7 @@ python -m pytest -v        # Toàn bộ backend + benchmark 300k (~17.3s) — ch
 | **`.nh-segmented__group` đặt `flex-wrap: wrap` bị gãy 2 tầng trong `<table>`** | Trong `table-layout: auto`, `min-content` của flex container có `flex-wrap: wrap` chỉ bằng 1 nút (`Allow`), làm `Allow`/`Block` xếp chồng dọc ngay cả trên desktop | Đặt `flex-wrap: nowrap; overflow-x: auto;` cho `.nh-segmented__group`, chỉ chuyển `flex-direction: column` ở `@container nh-table (max-width: 480px)` cho mobile |
 | **`<th scope="row">` thừa hưởng `text-align: center` từ User-Agent** | `.nh-table__td` thiếu `text-align: start;` khiến `<th scope="row">` căn giữa khi text xuống 2 dòng trong khi dòng đơn bám trái | Luôn đặt tường minh `text-align: start;` trên `.nh-table__td` |
 | **Click `<label>`/custom element trong bảng bắn nhầm `nh-row-click`** | `handleRowClick` chỉ lọc `button, a, input, select, textarea` nên bấm vào `switch`/`checkbox` qua `<label>` vẫn kích hoạt click hàng | Lọc cả `label, nh-form-field, nh-segmented, nh-button` (mọi control tương tác đặt trong ô bảng) |
-| **Thiếu `@media (prefers-reduced-motion: reduce)` trong `*.styles.ts`** | Dễ bỏ sót khi thêm `transition`/`animation` cho từng atom | Mọi file `*.styles.ts` có `transition`/`animation` bắt buộc kèm `@media (prefers-reduced-motion: reduce)` |
+| **Hardcode chuyển động hoặc thiếu `prefers-reduced-motion: reduce`** | Tự gõ `120ms ease`/`0.2s`, gộp `allow-discrete` vào shorthand `transition`, hoặc quên `reduced-motion` trong `*.styles.ts` | Dùng token `--dur-*`/`--ease-*` từ `ui/src/styles/animation.css`; tách `transition-behavior: allow-discrete;` riêng dòng; luôn kèm `@media (prefers-reduced-motion: reduce)` |
 
 ## 5. Điều kiện dừng — hỏi lại thay vì đoán
 
@@ -110,8 +110,8 @@ python -m pytest -v        # Toàn bộ backend + benchmark 300k (~17.3s) — ch
 >   1. Nếu có atom chính thức đang dở dang (`SPECIFIED` / `IMPLEMENTED` / `TESTED`, không tính 2 file tạm cũ `app/command-palette/` và `studio/error-script-dialog/` khi chưa tới lượt §P/§AB) → **làm tiếp atom đó lên `APPROVED`**.
 >   2. Ngược lại → lấy **atom đầu tiên trong danh sách trên chưa `APPROVED`** và chạy ngay chu trình 6 bước (§3).
 
-- **Đã xong (`APPROVED`):** `common/button/` (§A), `common/badge/` (§B), `common/form-field/` (§C), `common/segmented/` (§D), `common/table/` (§E).
-- **Kế tiếp mặc định:** `common/toast/` (§F).
+- **Đã xong (`APPROVED`):** `common/button/` (§A), `common/badge/` (§B), `common/form-field/` (§C), `common/segmented/` (§D), `common/table/` (§E), `common/toast/` (§F).
+- **Kế tiếp mặc định:** `common/empty-state/` (§G).
 - **Tạm thời có sẵn (chỉ thay khi tới lượt §P / §AB):** `studio/error-script-dialog/` (`IMPLEMENTED` tạm), `app/command-palette/` (`IMPLEMENTED` tạm).
 - **Trang showcase** (`ui/showcase.html` + `ui/src/showcase/`) đã sẵn sàng; mỗi atom mới phải thêm tab/section preview vào `ui/src/showcase/main.ts`.
 - Chưa tách `*.styles.ts` cho 2 component có sẵn; `app.css` vẫn giữ styles của chúng.

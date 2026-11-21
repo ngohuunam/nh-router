@@ -17,7 +17,10 @@ export const nhButtonStyles = `
   text-decoration: none;
   cursor: pointer;
   user-select: none;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  transition:
+    background-color var(--dur-fast, 120ms) var(--ease-standard, ease),
+    border-color var(--dur-fast, 120ms) var(--ease-standard, ease),
+    color var(--dur-fast, 120ms) var(--ease-standard, ease);
 }
 
 .nh-button--sm {

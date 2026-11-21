@@ -1,4 +1,5 @@
 import "../styles/tokens.css";
+import "../styles/animation.css";
 import "./showcase.css";
 import { LitElement, html } from "lit";
 import { customElement, state } from "lit/decorators.js";
@@ -9,6 +10,8 @@ import "../components/common/segmented";
 import type { NhSegmentedOption } from "../components/common/segmented";
 import "../components/common/table";
 import type { NhTableColumn, NhTableSortDirection } from "../components/common/table";
+import "../components/common/toast";
+import type { NhToast, NhToastInput } from "../components/common/toast";
 
 interface ShowcaseItem {
   id: string;
@@ -24,6 +27,7 @@ const REGISTRY: ShowcaseItem[] = [
   { id: "form-field", section: "§C", name: "Form Field", tag: "<nh-form-field>", status: "APPROVED" },
   { id: "segmented", section: "§D", name: "Segmented", tag: "<nh-segmented>", status: "APPROVED" },
   { id: "table", section: "§E", name: "Table", tag: "<nh-table>", status: "APPROVED" },
+  { id: "toast", section: "§F", name: "Toast", tag: "<nh-toast>", status: "APPROVED" },
 ];
 
 interface DemoTemplateRow {
@@ -783,6 +787,11 @@ export class NhShowcase extends LitElement {
                           r.id === row.id ? { ...r, testing: false } : r
                         );
                         this.eventLog = `[${new Date().toLocaleTimeString("vi-VN")}] Probe "${row.name}" xong (OK).`;
+                        this._pushToast({
+                          variant: row.statusVariant === "error" || !row.enabled ? "error" : "success",
+                          title: row.statusVariant === "error" || !row.enabled ? `Probe "${row.name}" lỗi` : `Probe "${row.name}" thành công`,
+                          description: row.statusVariant === "error" || !row.enabled ? "Leg đang tắt hoặc trả lỗi 5xx — toast lỗi không tự tắt." : "Độ trễ ổn định, sẵn sàng định tuyến.",
+                        });
                       }, 800);
                     }}
                   ></nh-button>
@@ -795,6 +804,11 @@ export class NhShowcase extends LitElement {
                     @nh-click=${() => {
                       this.interactiveRows = this.interactiveRows.filter((r) => r.id !== row.id);
                       this.eventLog = `[${new Date().toLocaleTimeString("vi-VN")}] Đã xóa "${row.name}" khỏi bảng demo.`;
+                      this._pushToast({
+                        variant: "info",
+                        title: `Đã xóa "${row.name}"`,
+                        description: "Có thể bấm Khôi phục dữ liệu mẫu để hoàn tác.",
+                      });
                     }}
                   ></nh-button>
                 </span>
@@ -826,6 +840,159 @@ export class NhShowcase extends LitElement {
           <li>Semantic HTML: &lt;table&gt;, &lt;caption&gt;, &lt;thead&gt;, &lt;th scope="col|row"&gt;, không dùng div giả bảng.</li>
           <li>Cột số căn phải + tabular-nums; cột tên 12px/600; badge trong bảng dùng size="xs" (20px).</li>
           <li>Wrapper .nh-table__scroll (role="region") hỗ trợ cuộn ngang trên mobile 390px không vỡ layout.</li>
+        </ul>
+      </div>
+    `;
+  }
+
+  private _pushToast(input: NhToastInput) {
+    const toastEl = this.querySelector("#sc-toast") as NhToast | null;
+    toastEl?.push(input);
+  }
+
+  private renderToastStage() {
+    return html`
+      <div class="sc-section">
+        <h3 class="sc-section-title">CÁC HỌ TOAST (POPOVER="MANUAL" · TOP LAYER)</h3>
+        <div class="sc-row">
+          <nh-button
+            variant="primary"
+            size="sm"
+            label="Success (8s)"
+            @nh-click=${(e: Event) =>
+              this._pushToast({
+                variant: "success",
+                title: "Đã lưu bản nháp",
+                description: "Template Chuẩn áp dụng cho 3 client.",
+                triggerEl: e.currentTarget as HTMLElement,
+              })}
+          ></nh-button>
+          <nh-button
+            variant="secondary"
+            size="sm"
+            label="Info (8s)"
+            @nh-click=${(e: Event) =>
+              this._pushToast({
+                variant: "info",
+                title: "Đang mô phỏng",
+                description: "Mô phỏng chạy trên bản nháp hiện tại.",
+                triggerEl: e.currentTarget as HTMLElement,
+              })}
+          ></nh-button>
+          <nh-button
+            variant="secondary"
+            size="sm"
+            label="Warning (8s)"
+            @nh-click=${(e: Event) =>
+              this._pushToast({
+                variant: "warning",
+                title: "Quota sắp hết",
+                description: "Key FAN đạt 85% hạn mức tháng.",
+                triggerEl: e.currentTarget as HTMLElement,
+              })}
+          ></nh-button>
+          <nh-button
+            variant="danger"
+            size="sm"
+            label="Error (không tự tắt)"
+            @nh-click=${(e: Event) =>
+              this._pushToast({
+                variant: "error",
+                title: "Không gửi được request",
+                description: "Provider FAN trả 502 — chỉ mất khi bấm ✕ hoặc Tắt hết.",
+                triggerEl: e.currentTarget as HTMLElement,
+              })}
+          ></nh-button>
+        </div>
+      </div>
+
+      <div class="sc-section">
+        <h3 class="sc-section-title">SO SÁNH ĐỐI LẬP & CHỒNG KHÔNG GIỚI HẠN + MODAL QUEUE</h3>
+        <div class="sc-grid-2">
+          <div class="sc-card">
+            <div class="sc-row">
+              <nh-button
+                variant="secondary"
+                size="sm"
+                label="Toast ngắn (chỉ tiêu đề)"
+                @nh-click=${(e: Event) =>
+                  this._pushToast({
+                    variant: "success",
+                    title: "Đã sao chép token",
+                    triggerEl: e.currentTarget as HTMLElement,
+                  })}
+              ></nh-button>
+              <nh-button
+                variant="secondary"
+                size="sm"
+                label="Toast có nút hành động"
+                @nh-click=${(e: Event) =>
+                  this._pushToast({
+                    variant: "info",
+                    title: "Đã xóa rule tạm",
+                    description: "Thay đổi chỉ nằm trên bản nháp.",
+                    actionLabel: "Hoàn tác",
+                    triggerEl: e.currentTarget as HTMLElement,
+                  })}
+              ></nh-button>
+            </div>
+          </div>
+          <div class="sc-card">
+            <div class="sc-row">
+              <nh-button
+                variant="secondary"
+                size="sm"
+                label="Bắn 4 toast (không giới hạn)"
+                @nh-click=${() => {
+                  this._pushToast({ variant: "info", title: "Bước 1: Kiểm tra schema" });
+                  this._pushToast({ variant: "warning", title: "Bước 2: Key sắp chạm ngưỡng" });
+                  this._pushToast({ variant: "error", title: "Bước 3: Leg 2 trả 502" });
+                  this._pushToast({ variant: "success", title: "Bước 4: Đã chuyển sang Leg 3" });
+                }}
+              ></nh-button>
+              <nh-button
+                variant="ghost"
+                size="sm"
+                label="Thử modal <dialog> hoãn toast"
+                @nh-click=${() => {
+                  const dlg = this.querySelector("#sc-toast-modal") as HTMLDialogElement | null;
+                  if (dlg && typeof dlg.showModal === "function") {
+                    dlg.showModal();
+                    this._pushToast({
+                      variant: "success",
+                      title: "Toast được hoãn khi modal mở",
+                      description: "Vừa xả ra ngay sau khi đóng <dialog>.",
+                    });
+                  }
+                }}
+              ></nh-button>
+            </div>
+          </div>
+        </div>
+        <dialog id="sc-toast-modal" style="padding: 1.25rem; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--text); max-width: 420px;">
+          <h4 style="margin: 0 0 0.5rem; font-size: 0.875rem;">Modal đang mở</h4>
+          <p style="margin: 0 0 1rem; font-size: 0.75rem; color: var(--muted);">
+            Một toast đã được đẩy vào hàng đợi. Đóng dialog này để thấy toast tự động xuất hiện.
+          </p>
+          <nh-button
+            variant="primary"
+            size="sm"
+            label="Đóng modal"
+            @nh-click=${() => {
+              const dlg = this.querySelector("#sc-toast-modal") as HTMLDialogElement | null;
+              dlg?.close();
+            }}
+          ></nh-button>
+        </dialog>
+        <div class="sc-log" aria-live="polite">${this.eventLog}</div>
+      </div>
+
+      <div class="sc-section">
+        <h3 class="sc-section-title">QUY TẮC</h3>
+        <ul class="sc-rules">
+          <li>Container dùng <code>popover="manual"</code> trong <code>&lt;div role="region" aria-label="Thông báo"&gt;</code> ở góc phải dưới.</li>
+          <li>Toast thành công/thông tin/cảnh báo tự tắt sau 8 giây (tạm dừng khi focus hoặc hover); toast lỗi KHÔNG BAO GIỜ tự tắt.</li>
+          <li>Không giới hạn trần toast mặc định (cuộn dọc bên trong nếu vượt chiều cao màn hình); từ 2 toast trở lên hiện nút "Tắt hết". Hoãn toast nền khi đang có modal <code>&lt;dialog&gt;</code> mở.</li>
         </ul>
       </div>
     `;
@@ -915,10 +1082,24 @@ export class NhShowcase extends LitElement {
                       ? this.renderSegmentedStage()
                       : this.activeId === "table"
                         ? this.renderTableStage()
-                        : html`<p>Chưa có preview.</p>`}
+                        : this.activeId === "toast"
+                          ? this.renderToastStage()
+                          : html`<p>Chưa có preview.</p>`}
             </section>
           </main>
         </div>
+        <nh-toast
+          id="sc-toast"
+          @nh-toast-action=${(e: CustomEvent) => {
+            this.eventLog = `[${new Date().toLocaleTimeString("vi-VN")}] nh-toast-action: ${e.detail.id}`;
+          }}
+          @nh-toast-dismiss=${(e: CustomEvent) => {
+            this.eventLog = `[${new Date().toLocaleTimeString("vi-VN")}] nh-toast-dismiss: ${e.detail.id} (${e.detail.reason})`;
+          }}
+          @nh-toast-clear=${(e: CustomEvent) => {
+            this.eventLog = `[${new Date().toLocaleTimeString("vi-VN")}] nh-toast-clear: đã tắt ${e.detail.count} toast`;
+          }}
+        ></nh-toast>
       </div>
     `;
   }

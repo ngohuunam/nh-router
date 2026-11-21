@@ -49,7 +49,9 @@ export const nhFormFieldStyles = `
   font-family: inherit;
   font-size: 0.8125rem;
   line-height: 1.4;
-  transition: border-color 120ms ease, outline-color 120ms ease;
+  transition:
+    border-color var(--dur-fast, 120ms) var(--ease-standard, ease),
+    outline-color var(--dur-fast, 120ms) var(--ease-standard, ease);
 }
 
 .nh-form-field__control::placeholder {
@@ -158,7 +160,7 @@ textarea.nh-form-field__control {
   border-radius: 9999px;
   background-color: var(--border-strong);
   position: relative;
-  transition: background-color 150ms ease;
+  transition: background-color var(--dur-fast, 120ms) var(--ease-standard, ease);
 }
 
 .nh-form-field__switch--fallback::before {
@@ -170,7 +172,7 @@ textarea.nh-form-field__control {
   block-size: 1rem;
   border-radius: 50%;
   background-color: #ffffff;
-  transition: transform 150ms ease;
+  transition: transform var(--dur-fast, 120ms) var(--ease-standard, ease);
 }
 
 .nh-form-field__switch--fallback:checked {

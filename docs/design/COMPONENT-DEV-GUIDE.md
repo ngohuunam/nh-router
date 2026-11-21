@@ -124,7 +124,7 @@ Hợp đồng của component — **chỉ chứa chức năng, không chép lạ
     kiểu `button {}`, `* {}`, `:root {}` trong file styles của component.
   - `index.ts` đăng ký stylesheet đó **một lần duy nhất** vào `document.adoptedStyleSheets`
     khi component được import.
-  - Ưu tiên dùng design tokens/CSS variables từ `tokens.css`; không hardcode giá trị đã có token.
+  - Ưu tiên dùng design tokens/CSS variables từ `tokens.css` (màu/size/radius) và `animation.css` (`--dur-fast`, `--dur-base`, `--dur-slow`, `--ease-out`, `--ease-in`, `--ease-standard`); không hardcode giá trị đã có token. Với top-layer (`<dialog>`, `[popover]`), đặt `transition-behavior: allow-discrete;` tách riêng sau `transition` và luôn kèm `@media (prefers-reduced-motion: reduce)`.
 - Event: vì không có Shadow DOM, event nổi (bubble) tự nhiên trong DOM — đặt `bubbles: true`
   khi event cần đi lên phần tử cha; `composed: true` không còn cần thiết.
 - `index.ts` (khi có) export component và types công khai.
@@ -206,19 +206,20 @@ Chỉ component `APPROVED` mới được xem là sẵn sàng để lắp ráp t
 - **Bản chất code UI hiện tại:** Hoàn toàn **chưa triển khai dev UI chính thức**. Toàn bộ mã trong `ui/src/screens/`,
   `main.ts` và 2 folder component hiện có chỉ là **scaffolding / wireframe tạm thời** nhằm kết nối API và kiểm thử
   backend. Khi bắt đầu phát triển UI thật, sẽ thay thế dần bằng các component chuẩn theo đúng quy trình folder.
-- **Trang Showcase (`ui/showcase.html` + `ui/src/showcase/`):** đã dựng xong (Light/Dark + Desktop/Mobile 390px, hiển thị `nh-button`, `nh-badge`, `nh-form-field`, `nh-segmented`, `nh-table`).
+- **Trang Showcase (`ui/showcase.html` + `ui/src/showcase/`):** đã dựng xong (Light/Dark + Desktop/Mobile 390px, hiển thị `nh-button`, `nh-badge`, `nh-form-field`, `nh-segmented`, `nh-table`, `nh-toast`).
 - **Component chính thức đã triển khai (theo chu trình 6 bước):**
   - `components/common/button/` (`nh-button.ts`, `nh-button.styles.ts`, `index.ts`) — §A. Trạng thái: `APPROVED` (`nh-button.test.ts` 8/8 PASS + Visual QA trên `showcase.html` PASS).
   - `components/common/badge/` (`nh-badge.ts`, `nh-badge.styles.ts`, `index.ts`) — §B. Trạng thái: `APPROVED` (`nh-badge.test.ts` 6/6 PASS + Visual QA trên `showcase.html` PASS).
   - `components/common/form-field/` (`nh-form-field.ts`, `nh-form-field.styles.ts`, `index.ts`) — §C. Trạng thái: `APPROVED` (`nh-form-field.test.ts` 6/6 PASS + Visual QA trên `showcase.html` PASS).
   - `components/common/segmented/` (`nh-segmented.ts`, `nh-segmented.styles.ts`, `index.ts`) — §D. Trạng thái: `APPROVED` (`nh-segmented.test.ts` 5/5 PASS + Visual QA trên `showcase.html` PASS).
   - `components/common/table/` (`nh-table.ts`, `nh-table.styles.ts`, `index.ts`) — §E. Trạng thái: `APPROVED` (`nh-table.test.ts` 4/4 PASS + Visual QA trên `showcase.html` PASS).
+  - `components/common/toast/` (`nh-toast.ts`, `nh-toast.styles.ts`, `nh-toast.timer.ts`, `nh-toast.types.ts`, `index.ts`) — §F. Trạng thái: `APPROVED` (`nh-toast.test.ts` 5/5 PASS + Visual QA trên `showcase.html` + tích hợp `<nh-table>` PASS).
 - **2 component tạm thời có sẵn** được đưa sang folder theo §2.2, kèm `spec.md` + snapshot `design-light.svg`/`design-dark.svg`:
   - `components/app/command-palette/nh-command-palette.ts` — §AB · UI-SPEC §16. Trạng thái: `IMPLEMENTED` (bản tối giản, sai lệch §AB — xem spec.md).
   - `components/studio/error-script-dialog/nh-error-script-dialog.ts` — §P · UI-SPEC §11. Trạng thái: `IMPLEMENTED` (bản tối giản, sai lệch §P — xem spec.md).
 - Cả 2 đang dùng class toàn cục `app.css` (`.nh-dialog*`, `.nh-btn`, `.nh-table`, `.nh-select`...) —
   chưa tách `*.styles.ts`; điểm này ghi trong từng `spec.md` và được tách dần theo §3.
-- **Chưa làm:** 22 folder component còn lại (chỉ tồn tại trên giấy ở §2.3); tách styles component khỏi `app.css`
+- **Chưa làm:** 21 folder component còn lại (chỉ tồn tại trên giấy ở §2.3); tách styles component khỏi `app.css`
   (`app.css` giữ shell + rule dùng chung mục M).
 - **Chưa verify trên trình duyệt thật:** mọi pattern mới (`@starting-style`, `moveBefore`,
   `interestfor`, `focusgroup`...) cần kiểm chứng theo `docs/UI-AUDIT-2026-11-20.md`.

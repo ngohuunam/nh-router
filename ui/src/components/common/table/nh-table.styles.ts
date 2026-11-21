@@ -128,7 +128,7 @@ export const nhTableStyles = `
 
 .nh-table__row {
   border-block-end: 1px solid var(--border);
-  transition: background-color 120ms ease;
+  transition: background-color var(--dur-fast, 120ms) var(--ease-standard, ease);
 }
 
 .nh-table__row:hover {
@@ -238,6 +238,15 @@ export const nhTableStyles = `
 @media (prefers-reduced-motion: reduce) {
   .nh-table__row {
     transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .nh-table__scroll:focus-visible,
+  .nh-table__sort-btn:focus-visible,
+  .nh-table__row-btn:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
   }
 }
 

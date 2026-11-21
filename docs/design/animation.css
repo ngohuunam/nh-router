@@ -1,0 +1,160 @@
+/* NH Router — animation.css: toàn bộ chuyển động của hệ thống ở một file riêng.
+   Đặc tả: UI-SPEC.md §7 (khối Chuyển động). Nạp SAU tokens.css.
+   Chỉ chứa: token thời lượng/easing, keyframes dùng chung, rule mặc định cho
+   top-layer / dòng LIVE / skeleton / view transition, và khối reduced-motion.
+   Style của từng component vẫn ở component đó — file này không chứa style component.
+   Tuân thủ Modern Web Guidance (Motion): chỉ animate transform + opacity,
+   @starting-style + transition-behavior: allow-discrete cho top-layer,
+   tôn trọng prefers-reduced-motion, không nhấp nháy quá 3 lần/giây. */
+
+:root {
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* ---------- Keyframes dùng chung (chỉ transform + opacity) ---------- */
+
+@keyframes nh-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes nh-live-row-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes nh-toast-in {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes nh-pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+@keyframes nh-skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* ---------- Top layer: <dialog> và [popover] (COMPONENTS mục H, J) ---------- */
+
+dialog,
+[popover] {
+  transition:
+    opacity var(--dur-fast) var(--ease-in),
+    transform var(--dur-fast) var(--ease-in),
+    display var(--dur-fast),
+    overlay var(--dur-fast);
+  transition-behavior: allow-discrete;
+}
+
+dialog:not([open]),
+[popover]:not(:popover-open) {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+dialog:not([open]) {
+  transform: translateY(4px) scale(0.98);
+}
+
+dialog[open],
+[popover]:popover-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition-duration: var(--dur-base);
+  transition-timing-function: var(--ease-out);
+}
+
+@starting-style {
+  dialog[open],
+  [popover]:popover-open {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  dialog[open] {
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+/* ---------- Dòng LIVE (panel trực tiếp §17, Logs) ---------- */
+
+/* Chỉ chạy khi người dùng KHÔNG yêu cầu giảm chuyển động:
+   theo Modern Web Guidance, dùng no-preference để "không có animation"
+   thay vì khai rồi hủy bằng animation: none. */
+@media (prefers-reduced-motion: no-preference) {
+  .nh-live-row {
+    animation: nh-live-row-in var(--dur-base) var(--ease-out);
+  }
+
+  .nh-live-dot {
+    animation: nh-pulse-dot 2.4s ease-in-out infinite;
+  }
+
+  .nh-toast {
+    animation: nh-toast-in var(--dur-base) var(--ease-out);
+  }
+}
+
+/* ---------- Skeleton (COMPONENTS mục L) ---------- */
+
+.nh-skeleton {
+  animation: nh-skeleton-pulse 1.2s ease-in-out infinite;
+}
+
+/* ---------- View Transitions (UI-SPEC §7) ---------- */
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-slow);
+  animation-timing-function: var(--ease-standard);
+}
+
+/* ---------- Giảm chuyển động: bỏ đường đi, giữ nguyên đích đến ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  dialog,
+  [popover],
+  dialog[open],
+  [popover]:popover-open,
+  dialog:not([open]),
+  [popover]:not(:popover-open) {
+    transform: none;
+    transition-property: opacity, display, overlay;
+    transition-duration: var(--dur-fast);
+    transition-behavior: allow-discrete;
+  }
+
+  @starting-style {
+    dialog[open],
+    [popover]:popover-open {
+      transform: none;
+    }
+  }
+
+  /* Skeleton đứng yên (mục L). */
+  .nh-skeleton {
+    animation: none;
+  }
+
+  /* View Transitions: cập nhật DOM thẳng, không animation (UI-SPEC §7). */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+
+  /* Thanh tiến trình không xác định: GIẢM TỐC chứ không tắt hẳn —
+     animation: none sẽ làm thanh rộng 0px trên Chromium (mục L). */
+  .nh-progress-indeterminate,
+  progress:indeterminate {
+    animation-duration: 8s;
+  }
+}

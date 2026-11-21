@@ -6,6 +6,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOKENS_CSS = ROOT / "docs" / "design" / "tokens.css"
+ANIMATION_CSS = ROOT / "docs" / "design" / "animation.css"
+UI_ANIMATION_CSS = ROOT / "ui" / "src" / "styles" / "animation.css"
 COMPONENTS_MD = ROOT / "docs" / "design" / "COMPONENTS.md"
 UI_SPEC_MD = ROOT / "docs" / "design" / "UI-SPEC.md"
 DESIGN_MD = ROOT / "docs" / "DESIGN.md"
@@ -215,13 +217,18 @@ def test_dialog_scroll_containment_and_no_body_lock() -> None:
 
 
 def test_all_referenced_design_tokens_defined_in_tokens_css() -> None:
-    """Mọi token thiết kế được nhắc trong UI-SPEC.md và COMPONENTS.md đều có mặt trong tokens.css."""
+    """Mọi token thiết kế được nhắc trong UI-SPEC.md và COMPONENTS.md đều có mặt trong tokens.css hoặc animation.css."""
+    assert ANIMATION_CSS.exists() and UI_ANIMATION_CSS.exists()
+    assert ANIMATION_CSS.read_text(encoding="utf-8") == UI_ANIMATION_CSS.read_text(encoding="utf-8"), (
+        "docs/design/animation.css và ui/src/styles/animation.css bị lệch nội dung"
+    )
     defined = set(re.findall(r"(--[a-z][a-z0-9-]*)\s*:", TOKENS_CSS.read_text(encoding="utf-8")))
+    defined |= set(re.findall(r"(--[a-z][a-z0-9-]*)\s*:", ANIMATION_CSS.read_text(encoding="utf-8")))
     non_theme_custom_props = {"--copy", "--interest-delay-start"}
     for doc in (UI_SPEC_MD, COMPONENTS_MD):
         refs = set(re.findall(r"`(--[a-z][a-z0-9-]*)`", doc.read_text(encoding="utf-8")))
         missing = sorted(refs - defined - non_theme_custom_props)
-        assert not missing, f"{doc.name} tham chiếu token chưa có trong tokens.css: {missing}"
+        assert not missing, f"{doc.name} tham chiếu token chưa có trong tokens.css/animation.css: {missing}"
 
 
 def test_modern_web_guidance_rules_present_in_specs() -> None:

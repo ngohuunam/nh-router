@@ -4,6 +4,12 @@ Nhật ký thay đổi của bộ tài liệu trong thư mục `docs/design/` (D
 
 ## 2026-11-21
 
+- [Thêm] `docs/MODERN-WEB-AUDIT-2026-11-21.md` — audit Modern Web Guidance cho **toàn dự án** (tài liệu + mockup + code `ui/`): ma trận 13 chủ đề kèm bằng chứng đếm mẫu trong `ui/src`; đã đưa `animation.css` vào `ui/src/styles/` + `@import` trong `app.css`; các việc dev còn lại (meta color-scheme + inline script ở index.html, View Transitions, field-sizing, chốt hệ tên token) liệt kê theo ưu tiên trong báo cáo.
+
+- [Thêm] `animation.css` — tách toàn bộ chuyển động thành file CSS riêng (theo ý anh, vì dự án đã vào dev): token `--dur-*`/`--ease-*` (chuyển từ `tokens.css` sang), keyframes dùng chung, rule top-layer/skeleton/view-transition và khối `prefers-reduced-motion`; đã kiểm tra theo Modern Web Guidance mục Motion (chỉ transform + opacity, `@starting-style` + `allow-discrete`, gating bằng `no-preference`, không dùng mẹo `0.01ms`, chấm LIVE gắn với nút Tạm dừng theo WCAG 2.2.2). `UI-SPEC.md` §7 và `DESIGN.md` §8 cập nhật trỏ về file này.
+
+- [Thêm] `UI-SPEC.md` §7 — khối **Chuyển động** đầy đủ: token thời lượng/easing (120/200/320ms), nguyên tắc chỉ animate transform + opacity, bảng kê chuyển động theo phần tử (dialog, popover, toast, thu gọn, tab/segmented, dòng LIVE, biểu đồ, kéo thả, hover), chấm LIVE nhấp 2.4s, và ma trận `prefers-reduced-motion`; `tokens.css` thêm `--dur-fast/base/slow` + `--ease-out/in/standard`. Trước đây spec chuyển động chỉ rải rác vài dòng ở §7, COMPONENTS mục H/K/L và §17.
+
 - [Sửa] `COMPONENTS.md` — hợp nhất: bản trên máy anh là bản A–AE đầy đủ hơn bản mirror cũ của Muse (bản mirror đã đồng bộ lại theo máy anh), nên §AF Chart được ghi bổ sung vào cuối bản hiện hành này thay vì ghi đè.
 
 - [Thêm] `mockups/01-dashboard/dashboard-v5-light-current.svg`, `dashboard-v5-dark-current.svg`, `dashboard-v5-mobile-current.svg` — vẽ lại Dashboard theo UI-SPEC §17: KPI → panel "Hoạt động trực tiếp" 2 bảng (Request mới nhất / Lượt prompt mới nhất) → ChartTile + Cần chú ý → 4 BottomTile; bản mobile xếp panel chồng dọc. Bộ số liệu mẫu khớp nhau trên toàn trang (412.600đ = 268.300đ + 144.300đ; 1.284 req = 214 lượt × 6,0).
