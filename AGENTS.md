@@ -62,4 +62,4 @@ Get-ChildItem app -Recurse -Filter *.py | Select-String -Pattern '^"""\[ATOM\]|C
 python -m pytest -v
 cd d:\Code\nh-router\ui; npx vitest run; npm run build
 ```
-*(Trạng thái `2026-11-21`: backend `app/` đã hoàn chỉnh; `ui/` hiện là scaffolding tạm kết nối API/backend (chưa dev UI chính thức); `pytest` **28/28 PASS**, `vitest` **2/2 PASS**.)*
+*(Trạng thái `2026-11-21`: backend `app/` đã hoàn chỉnh; `ui/` đang phát triển từng atom (`common/button/` `APPROVED`, `ui/showcase.html` sẵn sàng), phần screens còn lại là scaffolding tạm; `pytest` **28/28 PASS**, `vitest` **12/12 PASS**.)*

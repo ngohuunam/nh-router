@@ -35,8 +35,8 @@ Mâu thuẫn giữa SVG/mockup và spec → **dừng phần bị ảnh hưởng,
 ```powershell
 cd d:\Code\nh-router\ui
 npm install                # chỉ lần đầu / khi đổi package.json
-npm run dev                # dev server http://localhost:5173 (proxy /api, /health -> 127.0.0.1:8000; cần `nhctl serve` chạy)
-npx vitest run             # đo 2026-11-21: 2/2 PASS, ~8s
+npm run dev                # dev server http://localhost:5173 (showcase tại /showcase.html; proxy /api, /health -> 127.0.0.1:8000)
+npx vitest run             # đo 2026-11-21: 12/12 PASS, ~17.5s
 npm run build              # đo 2026-11-21: PASS ~1.1s -> ui/dist/ (tsc + vite)
 python -m pytest -v        # CHẠY TỪ GỐC REPO d:\Code\nh-router — 28/28 PASS, ~36s
 ```
@@ -53,12 +53,14 @@ python -m pytest -v        # CHẠY TỪ GỐC REPO d:\Code\nh-router — 28/28 
 >
 > 1. **PHÁT TRIỂN THEO TỪNG ATOM:** Tuyệt đối KHÔNG làm một lượt nhiều atom khi chưa được phép rõ ràng. Mỗi phiên / lượt chỉ tập trung làm duy nhất 1 atom component.
 > 2. **CHU TRÌNH 6 BƯỚC BẮT BUỘC CHO MỖI ATOM:**
->    - **Bước 1 — Document atom:** Khởi tạo folder `ui/src/components/<nhóm>/<tên>/`, snapshot `design.svg` từ mockup gốc, lập `spec.md` (hợp đồng props, events, states, a11y, đánh dấu trạng thái `SPECIFIED` kèm ngày).
->    - **Bước 2 — Test đỏ:** Viết unit test tại `ui/src/__tests__/nh-<tên>.test.ts` theo đặc tả `spec.md`; chạy `npx vitest run` và **xác nhận TEST ĐỎ (FAILED)** vì chưa có mã nguồn hoàn thiện.
->    - **Bước 3 — Code:** Viết mã nguồn component `nh-<tên>.ts` (Light DOM, tokens CSS thuần, ≤ 250 dòng).
->    - **Bước 4 — Test xanh:** Chạy `npx vitest run` và **xác nhận TEST XANH (100% PASS)** + `npm run build` không lỗi TypeScript.
->    - **Bước 5 — Document atom:** Cập nhật lại `spec.md` trong folder component: ghi nhận kết quả test, sai lệch còn tồn tại (nếu có), nâng trạng thái nghiệm thu lên `TESTED` hoặc `APPROVED`.
->    - **Bước 6 — Document toàn dự án:** Rà soát và cập nhật toàn bộ tài liệu dự án bị ảnh hưởng (`COMPONENT-DEV-GUIDE.md`, `ui/AGENTS.md`, `CHANGELOG.md`, `SPEC.md`, `README.md`...) theo đúng tôn chỉ Global Rules mục 0.
+>    - **Bước 1 — Document atom (chuẩn `modern-web-guidance`):** Khởi tạo folder `ui/src/components/<nhóm>/<tên>/`, snapshot `design.svg` từ mockup gốc. **Bắt buộc tra cứu skill `modern-web-guidance`** (`search` / `retrieve`) về semantic HTML, ARIA, contrast, states trước khi viết `spec.md` (props, events, states, a11y, trạng thái `SPECIFIED` kèm ngày).
+>    - **Bước 2 — Test đỏ:** Viết unit test tại `ui/src/__tests__/nh-<tên>.test.ts` theo đặc tả `spec.md` & `modern-web-guidance`; chạy `npx vitest run` và **xác nhận TEST ĐỎ (FAILED)** vì chưa có mã nguồn hoàn thiện.
+>    - **Bước 3 — Code:** Viết mã nguồn component `nh-<tên>.ts` (Light DOM, tokens CSS thuần, ≤ 250 dòng) và tích hợp demo vào `ui/src/showcase/main.ts`.
+>    - **Bước 4 — Test xanh & Kiểm thử trình duyệt theo `modern-web-guidance`:**
+>      - Chạy `npx vitest run` (**100% PASS**) + `npm run build` (không lỗi TypeScript).
+>      - **Agent tự mở trình duyệt** (qua `browser` subagent trên `http://localhost:5173/showcase.html`) để kiểm thử trực quan (Light/Dark, Desktop/Mobile 390px, tương tác, focus, console errors) và **đối chiếu bắt buộc với `modern-web-guidance`** (chỉ đạt khi đúng chuẩn `modern-web-guidance`).
+>    - **Bước 5 — Document atom & Tự `APPROVED`:** Nếu 100% test tự động + nghiệm thu trình duyệt đều đạt chuẩn `modern-web-guidance`, agent **tự đánh trạng thái `APPROVED`** (kèm ngày & ghi chú đối chiếu) vào `spec.md` và cập nhật trạng thái trong Showcase. Nếu chưa đạt, giữ `TESTED` và báo cáo sai lệch.
+>    - **Bước 6 — Document toàn dự án & Báo cáo:** Cập nhật đồng bộ toàn bộ tài liệu dự án (`COMPONENT-DEV-GUIDE.md`, `ui/AGENTS.md`, `CHANGELOG.md`, `SPEC.md`, `README.md`...) theo Global Rules mục 0, kèm mục `### Modern Web Guidance` và báo cáo nghiệm thu chi tiết.
 
 ### Các bất biến kỹ thuật bắt buộc:
 1. **Light DOM**, không Shadow DOM; `element.shadowRoot` phải `null`.
@@ -90,9 +92,9 @@ python -m pytest -v        # CHẠY TỪ GỐC REPO d:\Code\nh-router — 28/28 
 
 ## 6. Chưa làm / chưa verify (ngày 2026-11-21)
 
-- **27/29 folder component chưa khởi tạo** — chỉ tồn tại trên giấy (guide §2.3); hiện có:
-  `app/command-palette/`, `studio/error-script-dialog/`.
-- **Trang showcase** (`ui/showcase.html`) chưa có — bước nghiệm thu trực quan guide §6.5 chưa chạy được.
+- **26/29 folder component chưa khởi tạo** — chỉ tồn tại trên giấy (guide §2.3); hiện có:
+  `common/button/` (`APPROVED`, §A), `app/command-palette/` (`IMPLEMENTED` tạm), `studio/error-script-dialog/` (`IMPLEMENTED` tạm).
+- **Trang showcase** (`ui/showcase.html` + `ui/src/showcase/`) đã dựng xong và nghiệm thu trực quan `nh-button` lên `APPROVED` (Light/Dark + Desktop/Mobile 390px).
 - Chưa tách `*.styles.ts` cho 2 component có sẵn; `app.css` vẫn giữ styles của chúng.
 - Cả 2 component ở trạng thái `IMPLEMENTED` bản tối giản, **sai lệch đặc tả chưa xử lý** —
   danh sách đầy đủ trong `spec.md` của từng folder.

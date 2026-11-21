@@ -54,7 +54,7 @@ nhctl serve
 # Kiểm thử toàn bộ Backend + Architecture Guard (28/28 PASS)
 python -m pytest -v
 
-# Kiểm thử Frontend components (2/2 PASS)
+# Kiểm thử Frontend components (12/12 PASS)
 cd ui; npx vitest run; cd ..
 ```
 
