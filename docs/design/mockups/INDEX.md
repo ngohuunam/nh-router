@@ -17,9 +17,12 @@ Thư mục này chứa toàn bộ hình mockup UI của NH Router (định dạn
 | `dashboard-v2-cache-light-superseded.svg` | superseded | Dashboard v2 — đưa cache thành chỉ tiêu cấp 1. Thêm KPI Cache hit + tiền tiết kiệm, biểu đồ Chi phí & Cache (thực trả vs không cache), cột CACHE trong Top leg, cảnh báo cache tụt. |
 | `dashboard-v3-request-error-light-superseded.svg` | superseded | Dashboard v3 — bổ sung họ Request và Lỗi. Biểu đồ Tổng hợp 2 tầng (Request & Lỗi trên, Chi phí & Cache dưới), KPI Lỗi 24h tách 5xx/4xx/timeout, cổng chặn không tính lỗi. |
 | `dashboard-live-activity-light-current.svg` | current | Panel 'Hoạt động trực tiếp' của Dashboard (UI-SPEC §17): cột Request mới nhất (giờ · client · đường đi · badge · độ trễ · cache · chi phí, lỗi cuối chặng tô đỏ) + cột Lượt prompt mới nhất (chi phí lượt đậm, lượt đang chạy cập nhật tại chỗ); nút Tạm dừng/Dõi tiếp, bấm dòng nhảy sang Logs. |
-| `dashboard-v4-light-current.svg` | current | Dashboard v4 LIGHT — BẢN CHUẨN HIỆN TẠI (theme sáng). Bản dashboard chốt: + tab Tokens và token tuyệt đối (In/Out/Cache read/write), RPM/TPM trực tiếp, ô Theo provider kèm số dư ví. Tham khảo XingChi. |
-| `dashboard-v4-dark-current.svg` | current | Dashboard v4 DARK — BẢN CHUẨN HIỆN TẠI (theme tối). Đúng bố cục v4 với bộ token tối: nền #0b1120, mặt thẻ #111c33, màu ngữ nghĩa tăng sáng đạt WCAG. |
-| `dashboard-v4-mobile-current.svg` | current | Dashboard v4 MOBILE — bản chuẩn khổ <640px (UI-SPEC §9): KPI 4 thẻ lưới 2×2, panel chồng dọc, bottom nav. |
+| `dashboard-v4-light-superseded.svg` | superseded | Dashboard v4 LIGHT — đã thay bằng v5 (21/11/2026): còn vẽ khối tĩnh "Hoạt động gần đây" ở cuối trang thay vì panel realtime §17 ngay dưới KPI. Nội dung: + tab Tokens và token tuyệt đối (In/Out/Cache read/write), RPM/TPM trực tiếp, ô Theo provider kèm số dư ví. Tham khảo XingChi. |
+| `dashboard-v4-dark-superseded.svg` | superseded | Dashboard v4 DARK — bản tối của v4, đã thay bằng v5. |
+| `dashboard-v5-light-current.svg` | current | Dashboard v5 LIGHT — BẢN CHUẨN HIỆN TẠI (theme sáng). Vẽ lại theo UI-SPEC §17: TopBar 5 mục → PageHeader → KPI 4 thẻ → panel "Hoạt động trực tiếp" (Request mới nhất 8 dòng ~2/3 + Lượt prompt mới nhất 5 dòng ~1/3, SSE, Tạm dừng/Dõi tiếp) → ChartTile + Cần chú ý → 4 BottomTile. Bỏ khối tĩnh cuối trang của v4. |
+| `dashboard-v5-dark-current.svg` | current | Dashboard v5 DARK — BẢN CHUẨN HIỆN TẠI (theme tối). Đúng bố cục v5 với bộ token tối. |
+| `dashboard-v4-mobile-superseded.svg` | superseded | Dashboard v4 MOBILE — đã thay bằng v5. |
+| `dashboard-v5-mobile-current.svg` | current | Dashboard v5 MOBILE — bản chuẩn khổ <640px (UI-SPEC §9 + §17): KPI 2×2 → panel trực tiếp chồng dọc (Request trên, Lượt dưới) → ChartTile → Cần chú ý (2 cảnh báo) → ô Provider → bottom nav. |
 | `dashboard-live-activity-dark-current.svg` | current | Panel 'Hoạt động trực tiếp' — bản TỐI của bản current ở trên (token tối UI-SPEC §3). Bổ sung 20/11/2026. |
 
 ## 02-routing-studio-canvas — Canvas Routing Studio

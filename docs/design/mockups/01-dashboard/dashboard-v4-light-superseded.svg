@@ -1,4 +1,4 @@
-<!-- NH Router design mockup | Dashboard v4 LIGHT — BẢN CHUẨN HIỆN TẠI (theme sáng) | status: current | keywords: dashboard v4 current light tokens rpm tpm provider balance -->
+<!-- NH Router design mockup | Dashboard v4 LIGHT — ĐÃ THAY BẰNG V5 (theme sáng) | status: superseded | keywords: dashboard v4 current light tokens rpm tpm provider balance -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 902" style="width:100%;height:auto;display:block;border-radius:12px" font-family="Inter,system-ui,sans-serif">
   <rect x="0" y="0" width="1200" height="902" rx="12" fill="#eef2f7"/>
   <rect x="0" y="0" width="1200" height="52" fill="#ffffff"/>

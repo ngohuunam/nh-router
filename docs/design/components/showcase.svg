@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="2516" height="11140" viewBox="0 0 2516 11140">
-<rect width="2516" height="11140" fill="#f8fafc"/>
-<text x="40" y="72" font-size="34" font-weight="700" fill="#0f172a">NH Router — Showcase 31 component (§A–§AE)</text>
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="2516" height="11618" viewBox="0 0 2516 11618">
+<rect width="2516" height="11618" fill="#f8fafc"/>
+<text x="40" y="72" font-size="34" font-weight="700" fill="#0f172a">NH Router — Showcase 32 component (§A–§AF)</text>
 <text x="40" y="106" font-size="15" font-weight="400" fill="#64748b">Mỗi ô là bản design light desktop của 1 component trong COMPONENTS.md · Button (§A) dùng bản desktop light · 21/11/2026</text>
 <text x="40" y="140" font-size="15" font-weight="400" fill="#64748b">A Button · B Badge · C Form · D Router controls · E Data table · F Toast · G Empty state · H Dialog · I Misc · J Popover · K Collapsible · L Loading · M Scrollbar · N Process bar · O Leg card · P Step chain</text>
-<text x="40" y="166" font-size="15" font-weight="400" fill="#64748b">Q Ext link · R Masked secret · S Danger zone · T Quota bar · U OAuth row · V Path cell · W Aggregate row · X Attempt list · Y Tag · Z Assignment cell · AA Note box · AB AI command card · AC Select · AD Pagination · AE Quick filter</text>
+<text x="40" y="166" font-size="15" font-weight="400" fill="#64748b">Q Ext link · R Masked secret · S Danger zone · T Quota bar · U OAuth row · V Path cell · W Aggregate row · X Attempt list · Y Tag · Z Assignment cell · AA Note box · AB AI command card · AC Select · AD Pagination · AE Quick filter · AF Chart</text>
 <rect x="39" y="221" width="1202" height="562" fill="none" stroke="#e2e8f0"/>
 <svg x="40" y="222" width="1200" height="560" viewBox="0 0 1200 560">
 <rect width="1200" height="560" fill="#ffffff"/>
@@ -1534,5 +1534,81 @@
 <text x="40" y="678" font-size="12" font-weight="400" fill="#64748b">•  Trạng thái hiển thị thuần túy: không thuộc bản nháp, không đổi dữ liệu, mất khi tải lại trang.</text>
 <text x="40" y="698" font-size="12" font-weight="400" fill="#64748b">•  Khác trang Logs (§14): Logs dùng bộ lọc đầy đủ hai hàng + phân trang lazy vì dữ liệu lớn; lọc nhanh chỉ cho danh sách đã có sẵn trong trang.</text>
 <text x="40" y="718" font-size="12" font-weight="400" fill="#64748b">•  Nơi dùng: trang Clients (tìm tên + chip trạng thái) · Routing Studio (tìm template / leg / provider + chip Có lỗi / Chưa gán).</text>
+</svg>
+<rect x="39" y="10577" width="1202" height="1002" fill="none" stroke="#e2e8f0"/>
+<svg x="40" y="10578" width="1200" height="1000" viewBox="0 0 1200 1000">
+<rect width="1200" height="1000" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">AF · Biểu đồ — nh-chart · trong ChartTile của Dashboard</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">ChartTile 700×330 · 2 panel chung trục thời gian · tối đa 3 đường/panel, phân biệt bằng màu + kiểu nét · tooltip theo mục I · skeleton giữ khung theo mục L</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">CHART TILE — TAB TỔNG HỢP (700×330)</text>
+<rect x="40" y="132" width="700" height="330" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="56" y="156" font-size="12" font-weight="700" fill="#2563eb">Tổng hợp</text>
+<text x="140" y="156" font-size="12" font-weight="400" fill="#64748b">Chi phí &amp; Cache</text>
+<text x="262" y="156" font-size="12" font-weight="400" fill="#64748b">Request &amp; Lỗi</text>
+<text x="382" y="156" font-size="12" font-weight="400" fill="#64748b">Tokens</text>
+<rect x="52" y="164" width="76" height="2" fill="#2563eb"/>
+<text x="724" y="156" font-size="11" font-weight="400" fill="#94a3b8" text-anchor="end">2 panel chung trục thời gian</text>
+<line x1="40" y1="168" x2="740" y2="168" stroke="#e2e8f0"/>
+<text x="56" y="190" font-size="11" font-weight="600" fill="#0f172a">REQUEST &amp; LỖI</text>
+<text x="724" y="190" font-size="11" font-weight="400" fill="#64748b" text-anchor="end">5xx 128 · 4xx 342 · timeout 17 · cổng chặn 9 (không tính lỗi)</text>
+<line x1="76" y1="206" x2="692" y2="206" stroke="#e2e8f0"/>
+<line x1="76" y1="232" x2="692" y2="232" stroke="#e2e8f0"/>
+<line x1="76" y1="258" x2="692" y2="258" stroke="#e2e8f0"/>
+<line x1="76" y1="284" x2="692" y2="284" stroke="#e2e8f0"/>
+<text x="70" y="210" font-size="10" fill="#94a3b8" text-anchor="end">120</text>
+<text x="70" y="288" font-size="10" fill="#94a3b8" text-anchor="end">0</text>
+<text x="698" y="210" font-size="10" fill="#94a3b8">10%</text>
+<text x="698" y="288" font-size="10" fill="#94a3b8">0%</text>
+<polyline points="76,222 99,226 122,238 144,255 167,269 190,275 213,272 236,261 259,249 281,241 304,243 327,252 350,264 373,273 395,274 418,265 441,249 464,233 487,223 509,222 532,230 555,242 578,252 601,255 624,249 646,238 669,226 692,221" fill="none" stroke="#2563eb" stroke-width="2"/>
+<polyline points="76,271 99,273 122,271 144,266 167,261 190,259 213,261 236,266 259,272 281,277 304,279 327,277 350,272 373,266 395,262 418,262 441,265 464,269 487,272 509,272 532,268 555,261 578,256 601,256 624,256 646,256 669,259 692,263" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="56" y="322" font-size="11" font-weight="600" fill="#0f172a">CHI PHÍ &amp; CACHE</text>
+<text x="724" y="322" font-size="11" font-weight="400" fill="#64748b" text-anchor="end">Tokens: In 1,2M · Out 340k · Cache read 890k · write 96k</text>
+<line x1="76" y1="338" x2="692" y2="338" stroke="#e2e8f0"/>
+<line x1="76" y1="364" x2="692" y2="364" stroke="#e2e8f0"/>
+<line x1="76" y1="390" x2="692" y2="390" stroke="#e2e8f0"/>
+<line x1="76" y1="416" x2="692" y2="416" stroke="#e2e8f0"/>
+<text x="70" y="342" font-size="10" fill="#94a3b8" text-anchor="end">900k</text>
+<text x="70" y="420" font-size="10" fill="#94a3b8" text-anchor="end">0</text>
+<text x="698" y="342" font-size="10" fill="#94a3b8">100%</text>
+<text x="698" y="420" font-size="10" fill="#94a3b8">0%</text>
+<polyline points="76,380 99,390 122,402 144,409 167,408 190,398 213,383 236,369 259,361 281,361 304,368 327,377 350,383 373,382 395,372 418,359 441,355 464,355 487,355 509,360 532,373 555,383 578,386 601,380 624,370 646,360 669,357 692,362" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5 4"/>
+<polyline points="76,383 99,378 122,378 144,383 167,391 190,397 213,400 236,398 259,392 281,386 304,382 327,384 350,390 373,399 395,405 418,407 441,403 464,395 487,386 509,380 532,379 555,382 578,388 601,392 624,392 646,386 669,378 692,378" fill="none" stroke="#2563eb" stroke-width="2"/>
+<polyline points="76,408 99,403 122,394 144,385 167,381 190,384 213,393 236,403 259,409 281,407 304,398 327,385 350,373 373,366 395,368 418,376 441,385 464,392 487,392 509,385 532,375 555,367 578,364 601,370 624,382 646,395 669,405 692,407" fill="none" stroke="#0d9488" stroke-width="2.5" stroke-dasharray="1 4" stroke-linecap="round"/>
+<line x1="430" y1="200" x2="430" y2="416" stroke="#94a3b8" stroke-dasharray="3 3"/>
+<circle cx="430" cy="238" r="3.5" fill="#2563eb"/><circle cx="430" cy="368" r="3.5" fill="#0d9488"/>
+<text x="76" y="442" font-size="10" fill="#94a3b8">00:00</text>
+<text x="384" y="442" font-size="10" fill="#94a3b8" text-anchor="middle">12:00</text>
+<text x="692" y="442" font-size="10" fill="#94a3b8" text-anchor="end">24:00</text>
+<text x="40" y="486" font-size="11" font-weight="400" fill="#64748b">Đường gióng đứng chạy qua cả hai panel khi hover — một trục thời gian duy nhất; trục % nằm bên phải mỗi panel, có nhãn %.</text>
+<text x="780" y="116" font-size="12" font-weight="400" fill="#0f172a">ĐƯỜNG &amp; KIỂU NÉT — PHÂN BIỆT BẰNG MÀU + NÉT</text>
+<line x1="780" y1="146" x2="824" y2="146" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round"/>
+<text x="836" y="150" font-size="12" font-weight="400" fill="#0f172a">req/phút · chi phí thực trả — liền, --accent</text>
+<line x1="780" y1="176" x2="824" y2="176" stroke="#dc2626" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="5 4"/>
+<text x="836" y="180" font-size="12" font-weight="400" fill="#0f172a">lỗi % — đứt, --error</text>
+<line x1="780" y1="206" x2="824" y2="206" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="5 4"/>
+<text x="836" y="210" font-size="12" font-weight="400" fill="#0f172a">chi phí không cache — đứt xám</text>
+<line x1="780" y1="236" x2="824" y2="236" stroke="#0d9488" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 4"/>
+<text x="836" y="240" font-size="12" font-weight="400" fill="#0f172a">cache hit % — chấm teal, đầu tròn</text>
+<text x="780" y="282" font-size="12" font-weight="400" fill="#0f172a">TOOLTIP — THEO MỤC I, BÁM ĐIỂM GẦN NHẤT</text>
+<rect x="780" y="298" width="330" height="96" rx="8" fill="#0f172a"/>
+<text x="796" y="324" font-size="11" font-weight="700" fill="#e2e8f0">14:00</text>
+<circle cx="801" cy="342" r="3.5" fill="#2563eb"/><text x="812" y="346" font-size="11" fill="#e2e8f0">86 req/phút</text>
+<circle cx="801" cy="364" r="3.5" fill="#dc2626"/><text x="812" y="368" font-size="11" fill="#e2e8f0">lỗi 4,2% · trong đó 5xx 12 req</text>
+<text x="780" y="424" font-size="11" font-weight="400" fill="#64748b">Mỗi dòng: chấm màu + nhãn chữ + giá trị — không</text>
+<text x="780" y="442" font-size="11" font-weight="400" fill="#64748b">bao giờ chỉ dựa vào màu.</text>
+<text x="40" y="540" font-size="12" font-weight="400" fill="#0f172a">TRẠNG THÁI</text>
+<rect x="40" y="556" width="560" height="150" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="56" y="572" width="120" height="12" rx="6" fill="#e2e8f0"/><rect x="56" y="596" width="528" height="10" rx="5" fill="#e2e8f0"/><rect x="56" y="616" width="528" height="10" rx="5" fill="#e2e8f0"/><rect x="56" y="636" width="528" height="10" rx="5" fill="#e2e8f0"/><rect x="56" y="664" width="200" height="12" rx="6" fill="#e2e8f0"/>
+<text x="40" y="730" font-size="11" font-weight="400" fill="#64748b">Đang tải — skeleton giữ đúng khung tile + trục (mục L), layout không nhảy.</text>
+<rect x="620" y="556" width="540" height="150" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="890" y="636" font-size="12" font-weight="400" fill="#94a3b8" text-anchor="middle">Chưa có dữ liệu trong khoảng này</text>
+<text x="620" y="730" font-size="11" font-weight="400" fill="#64748b">Rỗng — giữ nguyên trục, chỉ hiện dòng chữ mờ giữa panel.</text>
+<text x="40" y="784" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="808" font-size="12" font-weight="400" fill="#64748b">•  Tối đa 3 đường/panel; mỗi đường phân biệt bằng cả màu + kiểu nét — trạng thái không bao giờ chỉ bằng màu.</text>
+<text x="40" y="828" font-size="12" font-weight="400" fill="#64748b">•  Hai panel khóa chung trục thời gian; hover hiện đường gióng ở cả hai; LIVE chỉ thêm điểm ở đầu phải, không vẽ lại trục.</text>
+<text x="40" y="848" font-size="12" font-weight="400" fill="#64748b">•  Agent đọc số qua dòng tóm tắt chữ ở đầu panel và dữ liệu DOM của biểu đồ — không đọc pixel.</text>
+<text x="40" y="868" font-size="12" font-weight="400" fill="#64748b">•  Tooltip theo mục I: nền #0f172a, chữ #e2e8f0, bo 8, chữ 10–11, luôn có nhãn chữ đi kèm chấm màu.</text>
+<text x="40" y="904" font-size="12" font-weight="400" fill="#0f172a">KHÔNG LÀM</text>
+<text x="40" y="928" font-size="12" font-weight="400" fill="#64748b">•  Không biểu đồ tròn cho dữ liệu thời gian · không trục Y thứ hai mà không ghi nhãn · không hoạt ảnh làm dịch chuyển trục/mốc khi cập nhật.</text>
 </svg>
 </svg>
