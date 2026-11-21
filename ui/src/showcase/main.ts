@@ -4,6 +4,7 @@ import { LitElement, html } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import "../components/common/button";
 import "../components/common/badge";
+import "../components/common/form-field";
 
 interface ShowcaseItem {
   id: string;
@@ -16,6 +17,7 @@ interface ShowcaseItem {
 const REGISTRY: ShowcaseItem[] = [
   { id: "button", section: "§A", name: "Button", tag: "<nh-button>", status: "APPROVED" },
   { id: "badge", section: "§B", name: "Badge", tag: "<nh-badge>", status: "APPROVED" },
+  { id: "form-field", section: "§C", name: "Form Field", tag: "<nh-form-field>", status: "APPROVED" },
 ];
 
 const checkIcon = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
@@ -255,6 +257,89 @@ export class NhShowcase extends LitElement {
     `;
   }
 
+  private renderFormFieldStage() {
+    return html`
+      <div class="sc-section">
+        <h3 class="sc-section-title">Ô NHẬP DỮ LIỆU — cao 36px (touch 44px), nhãn 12/600 trên, gợi ý 11px dưới</h3>
+        <div class="sc-grid-2">
+          <nh-form-field
+            label="Tên leg"
+            value="A-1"
+            monospace
+            hint="Mã ngắn hiển thị trên canvas"
+            @nh-input=${(e: CustomEvent<{ value: string }>) => {
+              this.eventLog = `[nh-input] Tên leg = "${e.detail.value}"`;
+            }}
+          ></nh-form-field>
+          <nh-form-field
+            label="Max context (token)"
+            type="number"
+            value="200000"
+            hint="Ngưỡng lọc cổng max_context"
+          ></nh-form-field>
+          <nh-form-field
+            label="Base URL (lỗi từ server)"
+            type="url"
+            monospace
+            value="api.provider-a"
+            error="Thiếu https:// — URL phải bắt đầu bằng https://"
+          ></nh-form-field>
+          <nh-form-field
+            label="Template cho TEXT_TOOL"
+            required
+            required-badge
+            placeholder="Nhập tên template..."
+            hint="Thử bấm vào ô rồi rời ra (blur) khi để trống để xem :user-invalid"
+          ></nh-form-field>
+        </div>
+      </div>
+
+      <div class="sc-section">
+        <h3 class="sc-section-title">TEXTAREA, SWITCH &amp; CHECKBOX</h3>
+        <div class="sc-grid-2">
+          <nh-form-field
+            kind="textarea"
+            label="Mô tả chuỗi"
+            rows="3"
+            placeholder="Nhập ghi chú vận hành..."
+          ></nh-form-field>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <nh-form-field
+              kind="switch"
+              label="Bật leg này"
+              checked
+              @nh-change=${(e: CustomEvent<{ checked: boolean }>) => {
+                this.eventLog = `[nh-change] Bật leg = ${e.detail.checked}`;
+              }}
+            ></nh-form-field>
+            <nh-form-field
+              kind="switch"
+              label="Tạm dừng tự động khi 429"
+            ></nh-form-field>
+            <nh-form-field
+              kind="checkbox"
+              label="Ghi log payload tóm tắt"
+              checked
+              @nh-change=${(e: CustomEvent<{ checked: boolean }>) => {
+                this.eventLog = `[nh-change] Ghi log = ${e.detail.checked}`;
+              }}
+            ></nh-form-field>
+          </div>
+        </div>
+        <div class="sc-log">${this.eventLog}</div>
+      </div>
+
+      <div class="sc-section">
+        <h3 class="sc-section-title">QUY TẮC</h3>
+        <ul class="sc-rules">
+          <li>Khởi tạo aria-invalid="false"; chỉ bật aria-invalid="true" và gắn errorId vào aria-describedby khi :user-invalid hoặc có lỗi server.</li>
+          <li>Ô nhập slug/URL/Model ID tự tắt autocorrect, autocapitalize, spellcheck.</li>
+          <li>Mobile (≤640px): font-size ≥ 16px chống iOS zoom; pointer: coarse: min-block-size 44px.</li>
+        </ul>
+      </div>
+    `;
+  }
+
   render() {
     const active = REGISTRY.find((item) => item.id === this.activeId) ?? REGISTRY[0];
 
@@ -333,7 +418,9 @@ export class NhShowcase extends LitElement {
                 ? this.renderButtonStage()
                 : this.activeId === "badge"
                   ? this.renderBadgeStage()
-                  : html`<p>Chưa có preview.</p>`}
+                  : this.activeId === "form-field"
+                    ? this.renderFormFieldStage()
+                    : html`<p>Chưa có preview.</p>`}
             </section>
           </main>
         </div>

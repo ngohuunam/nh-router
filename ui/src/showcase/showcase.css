@@ -163,6 +163,23 @@ body {
   max-inline-size: 390px;
 }
 
+.sc-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.sc-stage--mobile .sc-grid-2 {
+  grid-template-columns: 1fr;
+}
+
+@media (max-width: 640px) {
+  .sc-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
 .sc-stage-header {
   display: flex;
   align-items: baseline;
