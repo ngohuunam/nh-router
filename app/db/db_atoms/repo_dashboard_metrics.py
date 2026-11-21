@@ -59,10 +59,20 @@ def query_dashboard_summary(conn: sqlite3.Connection, window_seconds: int = 8640
     recent_turns = [
         dict(r)
         for r in conn.execute(
-            "SELECT session_id, turn_id, MIN(timestamp) AS started_at, MAX(client_label) AS client_label, "
-            "COUNT(*) AS request_count, SUM(total_tokens) AS total_tokens, SUM(cost_vnd) AS cost_vnd, "
-            "SUM(CASE WHEN outcome_category='final_error' THEN 1 ELSE 0 END) AS error_count "
-            "FROM request_logs GROUP BY session_id, turn_id ORDER BY MAX(timestamp) DESC LIMIT 5"
+            """WITH recent_keys AS (
+                SELECT DISTINCT session_id, turn_id
+                FROM request_logs
+                ORDER BY timestamp DESC
+                LIMIT 200
+            )
+            SELECT r.session_id, r.turn_id, MIN(r.timestamp) AS started_at, MAX(r.client_label) AS client_label,
+                COUNT(*) AS request_count, SUM(r.total_tokens) AS total_tokens, SUM(r.cost_vnd) AS cost_vnd,
+                SUM(CASE WHEN r.outcome_category='final_error' THEN 1 ELSE 0 END) AS error_count
+            FROM request_logs r
+            JOIN recent_keys k ON r.session_id = k.session_id AND r.turn_id = k.turn_id
+            GROUP BY r.session_id, r.turn_id
+            ORDER BY MAX(r.timestamp) DESC
+            LIMIT 5"""
         ).fetchall()
     ]
 

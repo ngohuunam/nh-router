@@ -9,10 +9,15 @@ from app.db.storage import StorageManager
 
 
 def test_benchmark_300k_logs_query_and_dashboard() -> None:
-    """Chèn nhanh 300.000 dòng request_logs bằng SQLite CTE và đo độ trễ truy vấn phân trang + metrics."""
+    """Chèn nhanh 300.000 dòng request_logs bằng SQLite CTE (rebuild index sau insert) và đo độ trễ truy vấn."""
     st = StorageManager(":memory:")
     with st.transaction() as conn:
         seed_default_state(conn)
+        idx_defs = conn.execute(
+            "SELECT name, sql FROM sqlite_master WHERE type='index' AND tbl_name='request_logs' AND sql IS NOT NULL"
+        ).fetchall()
+        for idx in idx_defs:
+            conn.execute(f"DROP INDEX IF EXISTS {idx['name']}")
         now = time.time()
         conn.execute(
             """WITH RECURSIVE seq(i) AS (
@@ -49,6 +54,8 @@ def test_benchmark_300k_logs_query_and_dashboard() -> None:
             FROM seq""",
             (now,),
         )
+        for idx in idx_defs:
+            conn.execute(idx["sql"])
 
     with st.read_conn() as conn:
         t0 = time.perf_counter()
