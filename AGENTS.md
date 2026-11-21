@@ -60,7 +60,7 @@ Get-ChildItem app -Recurse -Filter *.py | Select-String -Pattern '^"""\[ATOM\]|C
 ## 4. Kiểm thử dự án & Quy tắc viết test tối ưu
 
 ### Chiến thuật chạy Full Test Suite chia giai đoạn (Fail-fast, mỗi giai đoạn `< 20s`)
-Khi kiểm thử toàn bộ dự án (trước khi báo xong tác vụ lớn hoặc trước lúc `git commit`), **chạy tuần tự 4 giai đoạn dưới đây** (dừng ngay ở giai đoạn fail để sửa, không chờ chạy dồn một cục; tổng 4 giai đoạn phủ **100% full test**):
+Khi cần kiểm thử toàn bộ dự án (hoặc phần backend bị chạm tới), **chạy tuần tự theo vùng thay đổi từ 4 giai đoạn dưới đây** (dừng ngay ở giai đoạn fail để sửa, không chờ chạy dồn một cục; nếu chỉ sửa `ui/`/`docs/`, chỉ chạy Giai đoạn 3 + `tests/test_design_spec.py`):
 
 ```powershell
 # Giai đoạn 1 (< 3s): Đặc tả, Architecture Guard A1–A8, DB/Security & Routing Engine
@@ -83,5 +83,9 @@ python -m pytest -q tests/test_backend_benchmark_300k.py
    - **CLI:** Giữ tối đa **1 smoke test subprocess** cho entrypoint; các case còn lại gọi in-process (`run_cli(...)`).
    - **DB / Seed lớn:** Dùng tập dữ liệu nhỏ nhất đủ chứng minh đúng logic; nếu bắt buộc benchmark số lượng lớn, tạo dữ liệu trực tiếp trong SQLite (`WITH RECURSIVE`) thay vì vòng lặp Python.
    - **UI:** Dùng chung môi trường `jsdom` (`singleThread` + `isolate: false`), dọn DOM bằng `afterEach`, dùng `vi.useFakeTimers()` thay cho `setTimeout` chờ thật.
-3. **Chạy test theo phạm vi (Targeted Testing):** Khi đang dev từng atom, chỉ chạy file test của đúng atom đó (`npx vitest run src/__tests__/nh-<tên>.test.ts` hoặc `pytest tests/test_<tên>.py`); chỉ chạy đủ 4 giai đoạn ở bước verify cuối hoặc trước khi commit.
+3. **Chạy test theo phạm vi (Targeted & Change-Aware Testing):**
+   - Khi đang dev từng atom, chỉ chạy file test của đúng atom đó (`npx vitest run src/__tests__/nh-<tên>.test.ts` hoặc `pytest tests/test_<tên>.py`).
+   - Trước khi báo xong hoặc `git commit`, **agent tự chọn giai đoạn test theo vùng file thay đổi** (hook `pre-commit` chỉ kiểm tra docs/changelog, không chạy test cứng):
+     - Chỉ sửa `ui/` hoặc `docs/`: chạy **Giai đoạn 3** (`vitest` + `npm run build`) + `python -m pytest -q tests/test_design_spec.py` (~8s); **không** chạy thừa test DB/CLI/benchmark 300k.
+     - Có sửa `app/`, `tests/` backend hoặc `pyproject.toml`: chạy **Giai đoạn 1 + 2 + 4** (và thêm Giai đoạn 3 nếu có chạm `ui/`).
 4. **Ngân sách thời gian mỗi giai đoạn `< 20s`:** Mỗi nhóm test trong 4 giai đoạn (và toàn bộ `vitest` `< 10s`) phải giữ ngưỡng **< 20s/giai đoạn**; nếu thêm test mới làm nhóm vượt quá 20s phải tách nhóm hoặc tối ưu lại ngay.
