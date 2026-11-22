@@ -1,5 +1,9 @@
 # BACKEND-PLAN.md — Kế Hoạch & Đặc Tả Kỹ Thuật Backend NH Router (`0.2.0-plan-rev3`)
 
+> [!WARNING]
+> **[LEGACY / SUPERSEDED — 2026-11-22]:** Tài liệu này thuộc kế hoạch Backend mock `0.2.0` cũ (kế thừa `smart-ai-router` / `norm_atoms`).  
+> Khi tái thiết Backend greenfield `v0.3.0` (`protocol-bridge 1.0.0`), **nguồn sự thật hiện hành** là: [`docs/BACKEND-REBUILD-PLAN.md`](BACKEND-REBUILD-PLAN.md), [`docs/backend/ATOM-DEV-GUIDE.md`](backend/ATOM-DEV-GUIDE.md) và [`app/AGENTS.md`](../app/AGENTS.md). File này chỉ giữ lại để tham chiếu DDL 16 bảng gốc và bảo toàn kiểm thử lịch sử `tests/test_design_spec.py`.
+
 **Phiên bản kế hoạch:** `0.2.0-plan-rev3`  
 **Ngày lập:** `2026-11-20` (vá `BR-01..10`, `BI-01..10`, đồng bộ kiến trúc Micro-Atom ≤ 250 dòng & CLI Agent-First `nhctl`)  
 **Trạng thái:** Bản thiết kế hoàn chỉnh đã đóng các lỗ hổng bảo mật/đồng bộ/hợp đồng thiết kế, đồng bộ với `docs/ATOMIC-ARCHITECTURE-RULES.md`, sẵn sàng cho bước review cuối và triển khai mã nguồn `app/`.  

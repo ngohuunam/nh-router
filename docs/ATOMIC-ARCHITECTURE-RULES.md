@@ -1,5 +1,9 @@
 # ATOMIC-ARCHITECTURE-RULES.md — Bộ Quy Tắc Kiến Trúc Micro-Atom & CLI Agent-First (`0.1.1-rules`)
 
+> [!WARNING]
+> **[LEGACY / SUPERSEDED — 2026-11-22]:** Tài liệu này mô tả chuẩn `A1–A8` (`*_atoms/` phẳng) của bản Backend `0.2.0` cũ và **chứa bẫy cũ** (dòng 60 ghi sai tên SSE `route_state_committed` — tên đúng mà FE `ui/dist/` lắng nghe là **`routing_committed`**).  
+> Chuẩn kiến trúc hiện hành cho Backend `v0.3.0-greenfield` là **`B1–B10` (`33` Folder-per-Atom)** tại [`docs/BACKEND-REBUILD-PLAN.md`](BACKEND-REBUILD-PLAN.md), [`docs/backend/ATOM-DEV-GUIDE.md`](backend/ATOM-DEV-GUIDE.md) và [`app/AGENTS.md`](../app/AGENTS.md). File này được giữ lại chỉ để đối chiếu lịch sử và bảo toàn `tests/test_design_spec.py`.
+
 **Phiên bản:** `0.1.1-rules`  
 **Ngày lập:** `2026-11-20` (đã vá toàn bộ `AB-01`..`AB-10` và `AI-01`..`AI-10` từ `docs/ATOMIC-RULES-AUDIT-2026-11-20.md`)  
 **Trạng thái:** Bản quy chuẩn hoàn chỉnh đã đóng các lỗ hổng kiểm chứng thực nghiệm (`AB-01`..`AB-10`), sẵn sàng cho Pha 1 khởi tạo `d:\Code\nh-router\app\`.  

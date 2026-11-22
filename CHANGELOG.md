@@ -2,6 +2,16 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased] - 0.3.0-greenfield (Docs & Planning - 2026-11-22)
+
+### Docs & Planning — Đồng bộ Bộ Tài Liệu AI Agent (Bộ A) & Human (Bộ B) cho Tái Thiết Backend
+- **Kế hoạch tái thiết Backend (`docs/BACKEND-REBUILD-PLAN.md`):** chốt kiến trúc greenfield `33` Folder-per-Atom (`L0_foundation`: 3, `L1_persistence`: 6, `L2_domain`: 8, `L4a_cli`: 5 xây ở Pha 4A trước HTTP, `L3_protocol_bridge`: 5 tích hợp `D:\Code\protocol-bridge` `1.0.0`, `L4b_http`: 6), quy trình 5 bước cứng từng atom (`SPECIFIED → TEST_RED → IMPLEMENTED → TEST_GREEN → APPROVED`), guard `B1–B10`, `22/22` parity `SKILL.md` qua `nhctl`, khóa cứng 9 điểm tương thích FE đã build (`ui/dist/` giữ nguyên 100%, SSE `"routing_committed"`, `probe.models: list[str]`, `path_summary` `" -> "`, `draft_revision` optional với `ui_admin` `⌘K`, tách `protocol_capabilities_json`), và tiêu chí nghiệm thu `RouterConformanceHarness` (`7/7`) + `mock_lab` (`39/39` External + `44/44` Internal).
+- **Tài liệu AI Agent Bộ A (`app/AGENTS.md`, `docs/backend/ATOM-DEV-GUIDE.md`, `AGENTS.md`, `SPEC.md`, `skills/routing-studio-agent/SKILL.md`):**
+  - Tạo mới `app/AGENTS.md` (điểm vào `"dev be tiếp"`, bảng tiến độ `0/33` atoms, lệnh quét 1-hop & bẫy `RC01–RC12`/FE) và `docs/backend/ATOM-DEV-GUIDE.md` (template `ATOM.md`, header `[ATOM]` 4 dòng, DDL 16 bảng greenfield, cẩm nang `protocol-bridge 1.0.0`, hợp đồng REST/SSE).
+  - Cập nhật `AGENTS.md` (tiến hóa `A1–A8 → B1–B10`), `SPEC.md` (phạm vi `0.3.0-greenfield` & Bug Fix Matrix `GR-01..GR-03`), và nâng cấp `skills/routing-studio-agent/SKILL.md` từ nháp `0.1` lên `v1.0.0` (đủ cú pháp `nhctl ... --json`, exit codes, Dual-Mode và quản trị catalog/client/logs).
+  - Gắn banner `[LEGACY / SUPERSEDED — 2026-11-22]` lên đầu `docs/BACKEND-PLAN.md`, `docs/ATOMIC-ARCHITECTURE-RULES.md`, và `docs/BACKEND-SPEC.md` (giữ nguyên toàn văn để tham chiếu lịch sử và bảo toàn `tests/test_design_spec.py`).
+- **Tài liệu Người dùng Bộ B (`README.md`, `docs/guides/USER-GUIDE.md`, `docs/guides/CLI-GUIDE.md`, `docs/guides/OPERATIONS.md`):** viết mới bộ tài liệu Human tách biệt (Quickstart, cấu hình Claude Code/Cursor/Cline/Codex/Gemini CLI, hiểu Routing Studio 5 màn hình + `⌘K`, sổ tay `nhctl` 6 tình huống, vận hành biến môi trường, AEAD, SSRF, WAL backup, đối soát chi phí `RC12` và xử lý sự cố).
+
 ## [0.2.0] - 2026-11-22
 
 ### Added — Hoàn thiện Web UI 30/30 Components, Showcase & 5 Màn hình chính (2026-11-22)

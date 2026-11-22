@@ -1,5 +1,9 @@
 # BACKEND-SPEC.md — Đặc tả Backend & Control Plane cho AI Agents (`nh-router`)
 
+> [!WARNING]
+> **[LEGACY / SUPERSEDED — 2026-11-22]:** Tài liệu vận hành này mô tả runtime Backend mock `0.2.0` cũ (dựa trên `norm_atoms` / `upstream_atoms`).  
+> Đối với Backend greenfield `v0.3.0` (đang chuẩn bị triển khai `0/33` atoms), hãy đọc [`app/AGENTS.md`](../app/AGENTS.md), [`docs/BACKEND-REBUILD-PLAN.md`](BACKEND-REBUILD-PLAN.md) và [`docs/backend/ATOM-DEV-GUIDE.md`](backend/ATOM-DEV-GUIDE.md).
+
 > **Phiên bản:** `0.2.0` | **Cập nhật:** `2026-11-22`
 > **Kiến trúc:** Micro-Atom (`A1`–`A8` tại `d:\Code\nh-router\docs\ATOMIC-ARCHITECTURE-RULES.md`) + CLI Agent-First (`nhctl`)
 

@@ -1,0 +1,85 @@
+# Hướng Dẫn Sử Dụng `nh-router` (User Guide)
+
+> **Cập nhật:** `2026-11-22` · **Đối tượng:** Người dùng cuối, kỹ sư dùng coding agents & quản trị viên Web UI.  
+> **Lưu ý trạng thái:** Web UI (`ui/dist/`) đã hoàn thiện đầy đủ; Backend `v0.3.0-greenfield` đang chuẩn bị triển khai từ Pha 0 → Pha 6 theo [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md). Các URL, màn hình và luồng thao tác dưới đây phản ánh đúng hợp đồng đã khóa của hệ thống.
+
+---
+
+## 1. `nh-router` giúp ích gì cho bạn?
+
+Thay vì phải chỉnh tay URL/API key trong từng ứng dụng AI mỗi khi một nhà cung cấp bị quá tải (`429`), lỗi mạng (`5xx`), hoặc tăng giá giờ cao điểm:
+- Bạn trỏ **tất cả** coding agent của mình về một địa chỉ duy nhất của `nh-router` (ví dụ `http://127.0.0.1:8000`).
+- `nh-router` tự động **biên dịch giao thức 4×4** (OpenAI Chat ↔ OpenAI Responses ↔ Anthropic Messages ↔ Gemini `v1beta`) qua thư viện `protocol-bridge`, chọn nhà cung cấp tốt nhất theo dây bạn cấu hình, xoay key/chuyển provider khi lỗi, và thống kê tiền thực trả + số tiền tiết kiệm được nhờ Prompt Cache theo đơn vị VNĐ.
+- **Không cắt xén ngữ cảnh:** `nh-router` không can thiệp hay tóm tắt lén lịch sử hội thoại của agent.
+
+---
+
+## 2. Yêu cầu hệ thống & Khởi chạy nhanh
+
+1. **Yêu cầu phần mềm:**
+   - **Python `>= 3.11`**
+   - Gói nội bộ `protocol-bridge` (`1.0.0` tại `D:\Code\protocol-bridge`)
+   - Node.js (chỉ cần nếu bạn muốn chạy lại unit test UI; bản production `ui/dist/` đã được build sẵn)
+2. **Cài đặt phụ thuộc:**
+   ```powershell
+   pip install -e D:\Code\protocol-bridge
+   pip install -e d:\Code\nh-router
+   ```
+3. **Đặt khóa bảo mật AEAD** (dùng để mã hóa API keys và đồng bộ giải mã giữa CLI và Web UI):
+   ```powershell
+   # Sinh 1 khóa hợp lệ 1 lần duy nhất (lưu lại ở nơi an toàn, không commit lên Git):
+   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+
+   # Đặt biến môi trường trước khi chạy nhctl hoặc nhctl serve:
+   $env:NH_ROUTER_SECRET_KEY = "<khoa-vua-sinh>"
+   ```
+4. **Khởi chạy máy chủ:**
+   ```powershell
+   cd d:\Code\nh-router
+   nhctl serve
+   ```
+   Mở trình duyệt tại **`http://127.0.0.1:8000`** để truy cập Web UI **Routing Studio**.
+
+---
+
+## 3. Kết nối Coding Agents vào `nh-router`
+
+Trước tiên, hãy tạo (hoặc xem) Client và Token cho từng công cụ ở tab **Clients** trên Web UI (hoặc bằng lệnh `nhctl client add ...`). Mỗi Client có một token dạng `sk-client-...`.
+
+| Công cụ / SDK | Endpoint `nh-router` sử dụng | Cấu hình trỏ về Local Router (`Port 8000`) |
+|---|---|---|
+| **Claude Code** | `POST /v1/messages` | `ANTHROPIC_BASE_URL=http://127.0.0.1:8000`<br>`ANTHROPIC_AUTH_TOKEN=sk-client-...` *(hoặc `ANTHROPIC_API_KEY`)* |
+| **Cursor / Cline / Roo Code / OpenAI Chat SDK** | `POST /v1/chat/completions` | **Base URL:** `http://127.0.0.1:8000/v1`<br>**API Key:** `sk-client-...` |
+| **Codex CLI / OpenAI Responses SDK** | `POST /v1/responses` | **Base URL:** `http://127.0.0.1:8000/v1`<br>**API Key:** `sk-client-...` |
+| **Gemini CLI / Google GenAI (`v1beta`)** | `POST /v1beta/models/{model}:generateContent`<br>`POST /v1beta/models/{model}:streamGenerateContent` | **Base URL:** `http://127.0.0.1:8000`<br>**API Key:** `sk-client-...` *(gửi qua `x-goog-api-key` hoặc `Authorization: Bearer ...`)* |
+
+> **Mẹo hay:** Bạn vẫn giữ nguyên dây định tuyến bất kể client gửi request chuẩn nào; `nh-router` tự dịch payload + SSE stream (kể cả suy luận `thinking` và gọi `tools`) sang định dạng upstream mà Leg đó hỗ trợ.
+
+---
+
+## 4. Hiểu nhanh mô hình Routing Studio (trong 2 phút)
+
+1. **Request Type (4 loại đầu vào):** Mọi request vào được tự động phân loại thành `TEXT_TOOL` (chat + tool), `VISION` (chat có ảnh), `IMAGE` (tạo ảnh), hoặc `VIDEO` (tạo video).
+2. **Leg (`Provider + Model`):** Một "chặng" xử lý thực tế (ví dụ `A-1` là OpenAI `gpt-5`, `B-1` là Anthropic `claude-opus`). Mỗi Leg chứa nhiều API key hoặc tài khoản OAuth. Một Leg có thể dùng chung trong nhiều Template.
+3. **AND Gate (Cổng kiểm soát vào Leg):** Mỗi Leg khai báo điều kiện `Allow` / `Block` cho từng loại request, giới hạn `max_context` / `max_output`, và khung giờ giá (ví dụ `Block` khung giờ cao điểm). Request trượt bất kỳ điều kiện nào sẽ **nhảy êm sang Leg tiếp theo** mà không tính là lỗi.
+4. **Kịch bản lỗi 6 lớp (Error Script):** Khi đã gọi tới Leg mà gặp sự cố (`5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted`), Leg chạy đúng kịch bản bạn đặt: `retry(n)` → `next_key` → `next_leg` → hoặc `stop`.
+5. **Template dây & Ma trận gán `(Client × Loại Request)`:** Mỗi Template là danh sách Leg có thứ tự ưu tiên từ trên xuống dưới. Mỗi Client có 4 ô gán Template (ô `TEXT_TOOL` là bắt buộc).
+6. **Quy trình sửa an toàn (`Nháp → Kiểm chứng → Mô phỏng → Lưu → Hoàn tác`):** Mọi thay đổi trên Routing Studio hoặc qua hộp lệnh `⌘K` / Agent CLI đều chạy trên **bản nháp** trước. Chỉ khi bạn bấm **Lưu (Commit)** thì dây chạy thật mới cập nhật, kèm lịch sử **Hoàn tác (Undo)** tức thì nếu cần quay lại phiên bản cũ.
+
+---
+
+## 5. Khám phá 5 màn hình Web UI & Hộp lệnh `⌘K`
+
+- **Dashboard:** Theo dõi tỷ lệ Cache Hit (`%`, số VNĐ tiết kiệm), chi phí thực trả so với giá không cache, biểu đồ lưu lượng/lỗi theo cửa sổ thời gian (`1H`, `24H`, `7D`, `30D`), thống kê theo Client/Provider/Top Legs và nút **Hoàn tác** phiên bản định tuyến gần nhất.
+- **Routing Studio:** Thiết kế Template dây (thêm/gỡ/kéo-thả đổi thứ tự Leg), bật/tắt nhanh Leg, chỉnh AND Gate (`Allow`/`Block`) và Kịch bản lỗi 6 lớp ở Inspector, chạy **Mô phỏng** đường đi cho từng loại request, xem Diff và Lưu phiên bản mới.
+- **Providers & Keys:** Khai báo nhà cung cấp (`OpenAI`, `Anthropic`, `Gemini`, `Other`), chạy **Probe** kiểm tra danh sách model & số dư ví, thêm nhiều API Key / tài khoản OAuth cho mỗi Leg, test kết nối từng key và mở xem key đầy đủ (mọi lần mở xem đều được ghi audit).
+- **Clients:** Tạo/tắt/bật ứng dụng gọi router, copy nhanh Client Token, xoay token khi bị lộ, và gán nhanh Template cho 4 ô `TEXT_TOOL`, `VISION`, `IMAGE`, `VIDEO`. *(Không thể xóa Client đang bật hoặc Client nội bộ hệ thống.)*
+- **Nhật ký (Logs):** Xem theo **Từng request** hoặc gộp theo **Lượt prompt (Turns)**, xem chuỗi đường đi từng chặng (`A-1 -> B-1`), chi tiết từng attempt (bị cổng chặn hay gọi upstream lỗi gì, tốn bao nhiêu VNĐ), gắn nhãn Tag và xuất CSV/JSONL/JSON.
+- **Hộp lệnh `⌘K` (Command Palette):** Nhấn `Ctrl+K` (Windows/Linux) hoặc `⌘K` (macOS) ở bất kỳ trang nào để nhảy tab nhanh hoặc gõ yêu cầu bằng **tiếng Việt tự nhiên** (ví dụ: *"bỏ C-1 khỏi template Chuẩn"*, *"A-2 chặn text"*). AI chỉ dựng bản nháp + Diff + Mô phỏng để bạn tự kiểm tra và bấm **Commit**.
+
+---
+
+## 6. Tài liệu tiếp theo
+
+- Cần điều khiển toàn bộ hệ thống bằng terminal / script / AI Agent? Xem [`CLI-GUIDE.md`](CLI-GUIDE.md).
+- Cần cấu hình biến môi trường, khóa bảo mật và xử lý lỗi? Xem [`OPERATIONS.md`](OPERATIONS.md).

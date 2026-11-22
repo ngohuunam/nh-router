@@ -1,95 +1,123 @@
-# SKILL.md — Routing Studio Agent Skill (BẢN NHÁP 0.1)
+# SKILL.md — Agent CLI `nhctl` & Routing Studio Skill (`v1.0.0`)
 
-> Skill cho agent thao tác cấu hình định tuyến của Smart AI Router thay mặt người dùng:
-> thêm/bớt dây, đặt điều kiện cổng (Allow/Block theo thuộc tính), đặt kịch bản xử lý lỗi —
-> qua bộ tool có cấu trúc, KHÔNG qua click giao diện.
-> Trạng thái: nháp thiết kế, chưa triển khai. Mọi tên tool là đề xuất.
+> **Phiên bản:** `1.0.0` | **Cập nhật:** `2026-11-22`  
+> **Mục tiêu:** Quy chuẩn thao tác cấu hình định tuyến, catalog, client và nhật ký của `nh-router` bằng **CLI `nhctl ... --json` (ưu tiên số 1)** hoặc HTTP JSON (`/api/agent/tool`), thay cho thao tác click giao diện.  
+> **Trạng thái triển khai (`2026-11-22`):** Đặc tả hợp đồng chuẩn cho `L2_domain` + `L4a_cli` (`v0.3.0-greenfield`, chuẩn bị dựng ở Pha 3 & Pha 4A; hiện tại `0/33` atoms đã code).
 
 ---
 
 ## 1. Mô hình miền — phải thuộc trước khi thao tác
 
-- **Template dây**: một template có tên (Chuẩn, Tiết kiệm, Vision mạnh...) = đúng **MỘT dây**
-  (danh sách leg CÓ THỨ TỰ). Template không gắn cứng với loại request nào.
-- **Client**: một ứng dụng gọi router (Claude Code, Cline, Hermes...). Mỗi client có tối đa
-  4 ô — một ô cho mỗi loại request; mỗi ô **gán (assign) đúng 1 template**. Ô TEXT_TOOL là
-  **bắt buộc**; ba ô còn lại để trống (chưa nối) được — request thuộc loại chưa nối trả lỗi
-  ngay. Một template dùng chung cho nhiều client và nhiều loại.
-- **Loại request**: phân loại NGAY Ở ĐẦU VÀO theo endpoint + payload — `TEXT_TOOL` (chat
-  không ảnh; tool là phụ kiện của chat), `VISION` (chat có ảnh; kép ảnh+tool vào loại này),
-  `IMAGE`, `VIDEO`. Request chạy dây của template ở ô (client, loại) của nó.
-- **Leg (node)**: một cặp Provider + Model, kèm các key của nó. Một leg là MỘT thực thể:
-  nó có thể nằm trong dây của nhiều template, sửa một chỗ ăn mọi nơi.
-- **Thuộc tính của leg** — mỗi thuộc tính khai kèm điều kiện **Allow/Block** của chính nó:
-  - Capability: `TEXT`, `TOOL`, `VISION`, `IMAGE`, `VIDEO` — Có (Allow/Block) hoặc Không có (tự Block).
-  - `max_context` (vật lý) + mốc Allow: Allow khi context ≤ N, Block khi > N (N mặc định = max).
-  - `max_output`: Allow khi output yêu cầu ≤ giá trị khai.
-  - Khung giờ giá: các khoảng giờ + hệ số giá (×2, −10%...) + Allow/Block từng khung
-    (Block khung peak = node bị bỏ qua trong giờ đó).
-- **Cổng (gate)** = phép AND của mọi điều kiện thuộc tính. Request trượt bất kỳ điều kiện nào
-  → bỏ qua leg, nhảy leg kế. Bỏ qua ở cổng KHÔNG phải lỗi.
-- **Kịch bản xử lý lỗi** — riêng từng leg, chỉ chạy khi đã vào leg và lần gọi thất bại.
-  Mỗi loại lỗi → một hành động: `retry(n)` thử lại tại leg, `next_key` đổi key trong leg,
-  `next_leg` nhảy leg kế, `stop` dừng và trả lỗi cho client.
-  Loại lỗi: `5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted`.
-- **Bất biến**: thứ tự trong dây = thứ tự duyệt; hết dây (hoặc kịch bản lỗi ra lệnh `stop`)
-  → trả lỗi về client; chi phí KHÔNG tham gia sắp xếp thứ tự dây.
+- **Template dây:** một template có tên (`Chuẩn`, `Tiết kiệm`, `Vision mạnh`...) = đúng **MỘT dây** (danh sách leg CÓ THỨ TỰ). Template không gắn cứng với loại request nào.
+- **Client:** một ứng dụng gọi router (`Claude Code`, `Cursor`, `Cline`, `Codex`, `Gemini CLI`...). Mỗi client có tối đa `4` ô — một ô cho mỗi loại request; mỗi ô **gán (assign) đúng 1 template**. Ô `TEXT_TOOL` là **bắt buộc**; ba ô còn lại (`VISION`, `IMAGE`, `VIDEO`) để trống được — request thuộc loại chưa nối trả lỗi ngay.
+- **Loại request:** phân loại NGAY Ở ĐẦU VÀO theo endpoint + payload — `TEXT_TOOL` (chat không ảnh; tool là phụ kiện của chat), `VISION` (chat có ảnh; kể cả ảnh+tool), `IMAGE`, `VIDEO`.
+- **Leg (node):** một cặp `Provider + Model`, kèm credentials của nó. Một leg là thực thể độc lập: có thể nằm trong dây của nhiều template, sửa một chỗ ăn mọi nơi.
+- **Thuộc tính của leg:**
+  - Capability Routing Gate (`legs.capabilities_json`): `TEXT`, `TOOL`, `VISION`, `IMAGE`, `VIDEO` (`allow`/`block`), `max_context` / `allow_context_up_to`, `max_output` / `allow_output_up_to`, khung giờ giá `time_windows` (`allow`/`block` + hệ số).
+  - Năng lực dịch giao thức `protocol-bridge` (`protocol_capabilities_json` trên Provider & Leg): `origin_protocol`, `supported_protocols`, `thinking_api_style`, `supported_efforts`, `supports_sampling_params`, `native_tools_policy`, v.v. — **tách biệt hoàn toàn** với Capability Routing Gate.
+- **Cổng (AND Gate):** phép `AND` của mọi điều kiện thuộc tính. Trượt cổng → nhảy êm sang leg kế, không tính là lỗi.
+- **Kịch bản xử lý lỗi:** riêng từng leg, chạy khi đã gọi vào leg và thất bại (`5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted`) với chuỗi hành động (`retry(n)`, `next_key`, `next_leg`, `stop`).
+- **Bất biến:** thứ tự trong dây = thứ tự duyệt; chi phí không tham gia sắp xếp thứ tự dây.
 
-## 2. Danh sách tool (CLI `nhctl` & API trên backend router)
+---
 
-> **Ưu tiên Agent-First (`docs/ATOMIC-ARCHITECTURE-RULES.md`):** Khi chạy trên máy chủ có shell, Agent ưu tiên gọi trực tiếp qua **CLI `nhctl ... --json`** (bề mặt chính, ví dụ `nhctl state show --json`, `nhctl draft apply -f plan.json --json`) với cùng bộ tên tool & tham số dưới đây, hoặc gọi qua HTTP `/api/agent/tool` nếu chạy từ xa.
+## 2. Bề mặt điều khiển chuẩn cho Agent (`nhctl` CLI & `/api/agent/tool`)
 
-### 2.1 Đọc trạng thái
-| Tool | Tham số chính | Trả về |
+> **Ưu tiên Agent-First (`nhctl`):** Khi chạy trên máy chủ có shell, Agent gọi trực tiếp **`nhctl ... --json`** (hoặc `python -m app.cli ... --json`). Mọi lệnh trả về JSON envelope thống nhất:
+> `{"ok": true|false, "command": "...", "data": {...}, "error": null|{"code": "...", "message": "..."}, "next_suggested_commands": [...]}`
+> kèm **Semantic Exit Codes:** `0` (OK) · `2` (validation/tham số) · `3` (không tìm thấy) · `4` (conflict/revision/đang bật) · `5` (auth) · `6` (mạng/upstream/SSRF) · `7` (lỗi nội bộ).  
+> **Dual-Mode Sync:** Khi Daemon (`nhctl serve`) đang chạy, lệnh ghi của `nhctl` tự gửi tín hiệu `POST /api/internal/reload-snapshot` để cập nhật RAM Snapshot và phát SSE **`routing_committed`** / `snapshot_reloaded` tới Web UI ngay lập tức.
+
+### 2.1. Đọc trạng thái & Tra cứu (`Read — 3 tools`)
+
+| Tool ID (`/api/agent/tool`) | Lệnh CLI `nhctl` tương ứng | Tham số chính & Ghi chú |
 |---|---|---|
-| `get_route_state` | `template?` | Toàn bộ sơ đồ (template → dây → leg → thuộc tính → kịch bản lỗi; ma trận gán client × loại → template) + `version` |
-| `list_catalog` | — | Provider/Model đã khai và thuộc tính gốc (capability, max context...) để đối chiếu khi agent cần biết leg nào TỒN TẠI |
-| `get_leg_stats` | `leg_id`, `window` | Tỉ lệ 200, latency, số lần được failover tới — chỉ đọc |
+| `get_route_state` | `nhctl state show [--template <tid>] --json` | Toàn bộ sơ đồ template → leg → thuộc tính → ma trận client × loại + `version` |
+| `list_catalog` | `nhctl catalog list --json` | Toàn bộ `providers`, `legs`, `protocol_capabilities`, `credentials` (đã che bí mật) |
+| `get_leg_stats` | `nhctl leg stats <leg_id> [--window 86400] --json` | Tỉ lệ 200, latency, chi phí, số lần failover tới — chỉ đọc |
 
-### 2.2 Sửa trên bản nháp (draft) — không tool nào chạm cấu hình thật trực tiếp
-| Tool | Tham số chính | Ghi chú |
-|---|---|---|
-| `create_draft` | `base_version` | Mở draft từ một version cụ thể |
-| `create_template` | `draft_id`, `name` | Template mới với dây rỗng |
-| `clone_template` | `draft_id`, `from_template`, `name` | Nhân bản dây của template gốc |
-| `rename_template` | `draft_id`, `template_id`, `name` | Đổi tên template trong nháp |
-| `reorder_templates` | `draft_id`, `template_ids[]` | Đổi thứ tự dọc các lane template trên Studio |
-| `delete_template` | `draft_id`, `template_id` | PHÁ HỦY — xem hàng rào §5; bị chặn khi còn ô nào gán template này |
-| `assign_template` | `draft_id`, `client`, `type`, `template_id` | Gán template cho ô (client, loại request); `template_id=null` = ngắt nối ô — chỉ VISION/IMAGE/VIDEO, TEXT_TOOL không được ngắt |
-| `stage_client_changes` | `draft_id`, `client_id`, `name?`, `delete?` | Stage đổi tên hoặc xóa client đã tắt trong bản nháp (chỉ hiệu lực sau Commit) |
-| `add_leg` | `draft_id`, `template_id`, `leg_id`, `position?` | Leg phải có trong catalog; mặc định thêm cuối dây |
-| `remove_leg` | `draft_id`, `template_id`, `leg_id` | Chỉ gỡ khỏi dây của template đó, không xóa leg |
-| `move_leg` | `draft_id`, `template_id`, `leg_id`, `to_index` | Đổi thứ tự duyệt |
-| `set_attribute` | `draft_id`, `leg_id`, `attribute`, `mode`, `expected_revision?` | mode cho capability: `allow`/`block`; cho context: `allow_up_to` (số); cho khung giờ: `{window, modifier, mode}`; `expected_revision` chống ghi đè |
-| `set_error_script` | `draft_id`, `leg_id`, `rules[]`, `expected_revision?` | rules: `{on, action, times?}` — ghi đè toàn bộ kịch bản của leg |
-| `discard_draft` | `draft_id` | Hủy draft |
+### 2.2. Sửa trên bản nháp (`Draft — 14 tools`, không chạm cấu hình thật trước Commit)
 
-### 2.3 Kiểm chứng & chốt
-| Tool | Tham số chính | Trả về |
+| Tool ID | Lệnh CLI `nhctl` tương ứng | Ghi chú & Ràng buộc |
 |---|---|---|
-| `validate` | `draft_id` | Lỗi (client thiếu dây TEXT_TOOL bắt buộc, dây rỗng, leg không vào được dây vì thiếu capability, thuộc tính Block mâu thuẫn khai báo gốc...) + cảnh báo |
-| `simulate` | `draft_id`, `request_profile` | Đường đi từng bước: vào leg nào, bị cổng chặn ở đâu, RESP nào. profile: `{type, has_tool, context_tokens...}` |
-| `diff` | `draft_id` | Diff đọc được bằng chữ, để báo người dùng |
-| `commit` | `draft_id`, `base_version`, `draft_revision?` | Version mới; nếu version hoặc revision đã bị đổi → trả `conflict`, KHÔNG ghi đè |
-| `undo_version` | `target_version?` | Hoàn tác về phiên bản trước bằng cách tạo commit version mới (chỉ `ui_admin`, không khôi phục secret/token cũ) |
+| `create_draft` | `nhctl draft create --base-version <v> --json` | Mở draft từ một `version` cụ thể, trả `draft_id` + `draft_revision` |
+| `create_template` | `nhctl draft template create <draft_id> --id <tid> --name <n> --json` | Template mới với dây rỗng |
+| `clone_template` | `nhctl draft template clone <draft_id> --source <src> --new-id <id> --name <n> --json` | Nhân bản dây của template gốc |
+| `rename_template` | `nhctl draft template rename <draft_id> --id <tid> --name <n> --json` | Đổi tên template trong nháp |
+| `reorder_templates` | `nhctl draft template reorder <draft_id> --order <t1,t2,...> --json` | Đổi thứ tự dọc các lane template |
+| `delete_template` | `nhctl draft template delete <draft_id> --id <tid> --json` | PHÁ HỦY (§5) — bị chặn nếu còn ô `(client, type)` đang gán template này |
+| `assign_template` | `nhctl draft assign <draft_id> --client <cid> --type <rt> --template <tid\|null> --json` | Không được ngắt (`null`) ô `TEXT_TOOL` |
+| `stage_client_changes` | `nhctl draft client-stage <draft_id> --client <cid> [--name <n>] [--delete] --json` | Stage đổi tên hoặc xóa client đã tắt trong nháp |
+| `add_leg` | `nhctl draft leg add <draft_id> --template <tid> --leg <lid> [--pos <idx>] --json` | Leg phải tồn tại trong catalog |
+| `remove_leg` | `nhctl draft leg remove <draft_id> --template <tid> --leg <lid> --json` | Chỉ gỡ khỏi dây của template đó |
+| `move_leg` | `nhctl draft leg move <draft_id> --template <tid> --leg <lid> --pos <idx> --json` | Đổi thứ tự duyệt trong dây |
+| `set_attribute` | `nhctl draft leg attr <draft_id> --leg <lid> --attr <name> --value <val> [--expected-revision <r>] --json` | `enabled`, capability (`allow`/`block`), `max_context`, `max_output`, `time_windows` |
+| `set_error_script` | `nhctl draft leg error-script <draft_id> --leg <lid> --preset <p> [--rules-json '<json>'] [--expected-revision <r>] --json` | Ghi đè kịch bản 6 lớp (`5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted`) |
+| `discard_draft` | `nhctl draft discard <draft_id> --json` | Hủy nháp |
+
+### 2.3. Kiểm chứng, Chốt & Hoàn tác (`Verify / Commit — 5 tools`) + Batch 1-Shot
+
+| Tool ID | Lệnh CLI `nhctl` tương ứng | Trả về / Ràng buộc |
+|---|---|---|
+| `validate` | `nhctl draft validate <draft_id> --json` | `{valid, errors, warnings}` — chặn thiếu `TEXT_TOOL`, dây rỗng, mâu thuẫn capability |
+| `simulate` | `nhctl draft simulate <draft_id> [--client <cid> \| --template <tid>] --type <rt> --json` | Đường đi từng bước (`steps[]`, `path_summary` ASCII `" -> "`, `final_status`) |
+| `diff` | `nhctl draft diff <draft_id> --json` | `summary_lines[]`, `is_destructive`, `affected_templates`, `affected_clients` |
+| `commit` | `nhctl draft commit <draft_id> --base-version <v> [--revision <r>] --summary "..." --json` | Version mới; trả exit `4` (`conflict`) nếu `base_version` hoặc `revision` lệch |
+| `undo_version` | `nhctl version undo [--target-version <v>] --json` | Hoàn tác bằng version mới; không khôi phục secret/token cũ |
+| *(Batch 1-Shot)* | `nhctl draft apply -f <plan.json> [--commit] --json` | Thực thi chuỗi ops → validate → diff → (tùy chọn) commit trong 1 lệnh |
+
+### 2.4. Lệnh Quản trị Catalog, Clients, Logs & Chẩn đoán (`nhctl` Only / Admin)
+
+```powershell
+# Provider (kèm protocol_capabilities cho protocol-bridge 1.0.0) & Probe
+nhctl provider list --json
+nhctl provider add --id prov-a --name "OpenAI Main" --prefix A --base-url https://api.openai.com/v1 --protocol openai --auth-mode api_key --billing-mode topup --protocol-caps-json '{"origin_protocol":"openai"}' --json
+nhctl provider probe <provider_id> --json
+
+# Leg & Credentials (secret được mã hóa AEAD; reveal có audit log)
+nhctl leg list --json
+nhctl leg add --id A-1 --provider prov-a --name "GPT Main" --model gpt-5 --json
+nhctl key add --leg A-1 --type api_key --label "Primary" --secret "<SECRET>" --json
+nhctl key test <cred_id> --json
+
+# Clients & Token
+nhctl client list --json
+nhctl client add --name "Claude Code" --template tpl-chuan --json
+nhctl client toggle <client_id> --enabled true|false --json
+nhctl client rotate-token <client_id> --json
+nhctl client delete <client_id> --json          # Exit 4 nếu client đang enabled hoặc is_internal
+
+# Logs, Dashboard, Hộp lệnh NL & Chẩn đoán hệ thống
+nhctl logs requests --limit 50 --json
+nhctl logs turns --limit 20 --json
+nhctl logs show <request_id> --json
+nhctl logs tag <request_id> --tag <label> --json
+nhctl logs export --format jsonl --view requests --json
+nhctl dashboard metrics --window 86400 --json
+nhctl ask "bỏ C-1 khỏi template Chuẩn" --json
+nhctl map --json
+nhctl schema --json
+nhctl doctor --json
+nhctl serve --host 127.0.0.1 --port 8000
+```
+
+---
 
 ## 3. Quy trình bắt buộc (không nhảy bước)
 
-1. `get_route_state` — đọc trạng thái hiện tại, ghi nhớ `version`.
-2. Đối chiếu tên người dùng nói ("A-2", "template Tiết kiệm") với ID thật trong state/catalog.
-   Tên không tồn tại → HỎI LẠI, không tự bịa.
-3. `create_draft` từ version vừa đọc.
-4. Áp các thao tác sửa lên draft.
+1. `get_route_state` (`nhctl state show --json`) — đọc trạng thái hiện tại, ghi nhớ `version`.
+2. Đối chiếu tên người dùng nói ("A-2", "template Tiết kiệm") với ID thật trong state/catalog. Tên không tồn tại → **HỎI LẠI**, không tự bịa.
+3. `create_draft` từ `version` vừa đọc.
+4. Áp các thao tác sửa lên draft (`add_leg`, `remove_leg`, `move_leg`, `set_attribute`, `set_error_script`, `assign_template`...).
 5. `validate` — có lỗi thì sửa draft hoặc báo người dùng, không commit khi còn lỗi.
 6. `simulate` cho MỌI loại request bị ảnh hưởng bởi thay đổi.
-7. `diff` → trình người dùng nếu thao tác thuộc nhóm phá hủy (§5); còn lại commit luôn
-   khi người dùng đã ra lệnh rõ.
-8. `commit` — gặp `conflict` thì quay lại bước 1, lập kế hoạch lại trên state mới.
-9. Báo cáo: version mới + tóm tắt diff + kết quả simulate.
+7. `diff` → trình người dùng nếu thao tác thuộc nhóm phá hủy (§5); còn lại commit luôn khi người dùng đã ra lệnh rõ.
+8. `commit` — gặp `conflict` (exit `4`) thì quay lại bước 1, lập kế hoạch lại trên state mới.
+9. Báo cáo: `version` mới + tóm tắt `diff` + kết quả `simulate`.
 
-## 4. Dịch ngôn ngữ tự nhiên → thao tác (mẫu)
+---
 
-Bảng này áp dụng cho cả agent ngoài lẫn **hộp lệnh ngôn ngữ tự nhiên ngay trong UI** (UI-SPEC §16): người dùng gõ câu lệnh thẳng vào ⌘K trên trình duyệt, một model chạy qua chính router (client nội bộ "Assistant") dịch câu lệnh thành đúng các tool dưới đây, luôn dừng ở bản nháp để người dùng tự bấm Commit. Không có tool riêng cho hộp lệnh.
+## 4. Dịch ngôn ngữ tự nhiên → thao tác (dùng cho Agent & Hộp lệnh `⌘K`)
 
 | Người dùng nói | Thao tác |
 |---|---|
@@ -104,44 +132,36 @@ Bảng này áp dụng cho cả agent ngoài lẫn **hộp lệnh ngôn ngữ t�
 | "đưa B-1 lên đầu dây" | `move_leg(template, B-1, to_index=0)` |
 | "bỏ C-1 khỏi template Chuẩn" | `remove_leg(template_Chuẩn, C-1)` |
 
+---
+
 ## 5. Hàng rào an toàn
 
 - Không bao giờ bịa provider/model/key/leg chưa có trong catalog.
-- Không `allow` một capability mà model không có (server cũng sẽ chặn ở `validate`).
-- Thao tác phá hủy — `delete_template`, gỡ leg cuối cùng của một dây, đổi gán template của client
-  đang chạy production khi người dùng chưa ra lệnh rõ — phải trình diff và chờ xác nhận.
+- Không `allow` một capability mà model không có (`validate` sẽ chặn).
+- Không trộn khóa cấu hình Routing Gate UI (`TEXT/TOOL/VISION`) vào `protocol_capabilities_json` của `protocol-bridge`.
+- Thao tác phá hủy — `delete_template`, gỡ leg cuối cùng của một dây, đổi gán template của client đang chạy production khi người dùng chưa ra lệnh rõ — phải trình `diff` và chờ xác nhận.
 - Một task = một draft. Không sửa song song hai draft trên cùng template.
 - `conflict` version không bao giờ được giải quyết bằng ghi đè cưỡng bức.
-- Thay đổi thuộc tính của leg ảnh hưởng MỌI template chứa leg đó — phải simulate các template liên quan,
-  và nêu rõ điều này trong báo cáo.
+- Thay đổi thuộc tính của leg ảnh hưởng MỌI template chứa leg đó — phải `simulate` các template liên quan và nêu rõ trong báo cáo.
 
-## 6. Ví dụ trọn gói
+---
 
-Lệnh: *"tạo template Tiết kiệm từ Chuẩn, gán cho Cline ở TEXT_TOOL; trong template đó
-bỏ C-1 ra, A-2 chặn text, lỗi 5xx của A-2 thì thử lại 1 lần rồi mới nhảy"*
+## 6. Ví dụ trọn gói (CLI `nhctl`)
 
-```
-get_route_state()                                → version 42 (template Chuẩn: A-1 → B-1 → C-1)
-create_draft(base_version=42)                    → draft d7
-clone_template(d7, Chuẩn, "Tiết kiệm")           → template t-tk
-remove_leg(d7, t-tk, C-1)
-set_attribute(d7, A-2, TEXT, block)
-set_error_script(d7, A-2, [{on:"5xx", action:"retry", times:1, then:"next_leg"}])
-assign_template(d7, Cline, TEXT_TOOL, t-tk)
-validate(d7)                                     → ok
-simulate(d7, {template:t-tk, type:TEXT_TOOL})    → A-1 → B-1 (A-2 bị cổng TEXT chặn, bỏ qua êm) → RESP 200
-simulate(d7, {template:t-tk, type:VISION})       → A-1 → A-2 → B-1 → RESP 200
-commit(d7, base_version=42)                      → version 43
-Báo cáo: "Đã tạo template Tiết kiệm (A-1 → A-2 → B-1), gán cho ô Cline·TEXT_TOOL; A-2 chặn TEXT;
-          kịch bản 5xx của A-2: thử lại ×1 → nhảy. Simulate: text và vision đều tới RESP 200."
+Lệnh: *"tạo template Tiết kiệm từ Chuẩn, gán cho Cline ở TEXT_TOOL; trong template đó bỏ C-1 ra, A-2 chặn text, lỗi 5xx của A-2 thì thử lại 1 lần rồi mới nhảy"*
+
+```powershell
+nhctl state show --json                                            # version 42
+nhctl draft create --base-version 42 --json                        # draft d7
+nhctl draft template clone d7 --source Chuẩn --new-id t-tk --name "Tiết kiệm" --json
+nhctl draft leg remove d7 --template t-tk --leg C-1 --json
+nhctl draft leg attr d7 --leg A-2 --attr TEXT --value block --json
+nhctl draft leg error-script d7 --leg A-2 --preset custom --rules-json '[{"on":"5xx","action":"retry","times":1,"then":"next_leg"}]' --json
+nhctl draft assign d7 --client Cline --type TEXT_TOOL --template t-tk --json
+nhctl draft validate d7 --json                                     # valid: true
+nhctl draft simulate d7 --template t-tk --type TEXT_TOOL --json    # A-1 -> B-1
+nhctl draft simulate d7 --template t-tk --type VISION --json       # A-1 -> A-2 -> B-1
+nhctl draft commit d7 --base-version 42 --summary "Tạo template Tiết kiệm" --json   # version 43 + SSE routing_committed
 ```
 
-## 7. Ghi chú triển khai (ngoài phạm vi skill)
-
-- UI người dùng và tool của agent sửa CÙNG một state; UI nhận cập nhật trực tiếp (SSE)
-  khi agent commit — người dùng nhìn thấy thay đổi trên canvas ngay.
-- WebMCP (`document.modelContext.registerTool`) có thể bọc lại chính các tool này cho
-  agent trong trình duyệt sau này; hiện còn experimental (origin trial Chrome/Edge),
-  không lấy làm nền.
-- Định danh leg/chain dùng ID ổn định, không dùng vị trí hiển thị — kéo thả trên UI
-  không làm agent lạc tham chiếu.
+*(Định danh leg/template dùng ID ổn định, không dùng vị trí hiển thị — kéo thả trên UI không làm agent lạc tham chiếu.)*

@@ -1,0 +1,147 @@
+# Sổ Tay CLI `nhctl` (CLI Guide)
+
+> **Cập nhật:** `2026-11-22` · **Đối tượng:** Người dùng kỹ thuật, DevOps automation & AI Coding Agents.  
+> **Lưu ý trạng thái:** Hợp đồng CLI `nhctl` đã được chốt tại [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md) §3.1 và sẽ được cài đặt ở **Pha 4A (`L4a_cli`)** trước lớp HTTP.
+
+---
+
+## 1. Tại sao dùng `nhctl`?
+
+- **100% tính năng đều chạy từ terminal:** Từ thêm Provider/Key/Client, chỉnh sửa bản nháp định tuyến, mô phỏng đường đi đến tra cứu logs & KPI Dashboard.
+- **Thân thiện với Script & AI Agent (`--json`):** Mọi lệnh hỗ trợ `--json` trả cùng một khuôn JSON ổn định kèm gợi ý bước tiếp theo (`next_suggested_commands`) và **Semantic Exit Codes** rõ ràng.
+- **Dual-Mode tự động đồng bộ Web UI:** Khi chỉnh cấu hình bằng CLI trong lúc Daemon (`nhctl serve`) đang chạy, `nhctl` tự động ghi SQLite an toàn rồi báo Daemon nạp lại RAM Snapshot và phát sự kiện SSE (`routing_committed` / `snapshot_reloaded`) tới trình duyệt đang mở.
+
+---
+
+## 2. Định dạng JSON & Bảng Mã Thoát (Exit Codes)
+
+Mọi lệnh gắn cờ `--json` trả về:
+
+```json
+{
+  "ok": true,
+  "command": "state show",
+  "data": { "...": "..." },
+  "error": null,
+  "next_suggested_commands": [
+    "nhctl draft create --base-version 1 --json"
+  ]
+}
+```
+
+| Exit Code | Ý nghĩa | Cách xử lý gợi ý trong script |
+|---:|---|---|
+| `0` | Thành công | Đọc `data` và đi tiếp |
+| `2` | Sai cú pháp hoặc dữ liệu không hợp lệ | Kiểm tra tham số hoặc chạy `nhctl draft validate` |
+| `3` | Không tìm thấy ID (`draft_id`, `leg_id`, `client_id`...) | Chạy `list` / `state show` để lấy ID đúng |
+| `4` | Xung đột trạng thái / optimistic lock / client đang bật | Đọc lại `version` mới nhất rồi lập lại draft; hoặc tắt client trước khi xóa |
+| `5` | Lỗi phân quyền | Kiểm tra quyền Principal |
+| `6` | Lỗi mạng / timeout / SSRF Guard chặn | Kiểm tra URL upstream hoặc mạng |
+| `7` | Lỗi nội bộ hệ thống | Kiểm tra DB path & logs stderr |
+
+---
+
+## 3. Các tình huống sử dụng thực tế (Copy-Paste)
+
+### Tình huống 1 — Khởi chạy & kiểm tra sức khỏe hệ thống
+```powershell
+# Khởi động Proxy + Web UI tại http://127.0.0.1:8000
+nhctl serve --host 127.0.0.1 --port 8000
+
+# Kiểm tra môi trường, DB SQLite, protocol-bridge & khóa AEAD
+nhctl doctor --json
+
+# Xem bản đồ code micro-atom & JSON schema của các lệnh
+nhctl map --json
+nhctl schema --json
+```
+
+### Tình huống 2 — Thêm Provider, Leg và API Key
+```powershell
+# Xem danh mục provider/leg/key hiện có (key luôn ở dạng che sk-••••1234)
+nhctl catalog list --json
+
+# Thêm Provider (hỗ trợ truyền protocol_capabilities cho protocol-bridge 1.0.0)
+nhctl provider add `
+  --id prov-openai `
+  --name "OpenAI Main" `
+  --prefix A `
+  --base-url https://api.openai.com/v1 `
+  --protocol openai `
+  --auth-mode api_key `
+  --billing-mode topup `
+  --protocol-caps-json '{"origin_protocol":"openai","supported_protocols":["openai","openai_responses"]}' `
+  --json
+
+# Probe thử kết nối & lấy danh sách model từ provider
+nhctl provider probe prov-openai --json
+
+# Tạo Leg A-1 gắn với model gpt-5 và thêm API key
+nhctl leg add --id A-1 --provider prov-openai --name "GPT Main" --model gpt-5 --json
+nhctl key add --leg A-1 --type api_key --label "Primary" --secret "sk-..." --json
+nhctl key test <cred_id> --json
+```
+
+### Tình huống 3 — Tạo Client & Xoay Token an toàn
+```powershell
+# Liệt kê client và ma trận gán 4 ô (TEXT_TOOL, VISION, IMAGE, VIDEO)
+nhctl client list --json
+
+# Tạo client mới cho Claude Code, gán mặc định vào template tpl-chuan
+nhctl client add --name "Claude Code" --template tpl-chuan --json
+
+# Tạm tắt client, xoay token khi nghi lộ, hoặc xóa sau khi đã tắt
+nhctl client toggle cli-claude-code --enabled false --json
+nhctl client rotate-token cli-claude-code --json
+nhctl client delete cli-claude-code --json
+```
+
+### Tình huống 4 — Chỉnh sửa cấu hình định tuyến theo quy trình Nháp an toàn
+```powershell
+# Bước 1: Đọc version hiện tại
+nhctl state show --json
+
+# Bước 2: Mở bản nháp từ version hiện tại (vd version 1)
+nhctl draft create --base-version 1 --json    # -> trả draft_id, vd d1
+
+# Bước 3: Thao tác trên nháp (tạo/nhân bản template, thêm/bỏ/dời leg, sửa gate & error script, gán client)
+nhctl draft template clone d1 --source tpl-chuan --new-id tpl-economy --name "Tiết kiệm" --json
+nhctl draft leg attr d1 --leg A-2 --attr TEXT --value block --json
+nhctl draft leg error-script d1 --leg A-2 --preset custom --rules-json '[{"on":"5xx","action":"retry","times":1,"then":"next_leg"}]' --json
+nhctl draft assign d1 --client cli-claude-code --type TEXT_TOOL --template tpl-economy --json
+
+# Bước 4: Kiểm chứng & Mô phỏng đường đi trước khi áp dụng
+nhctl draft validate d1 --json
+nhctl draft simulate d1 --client cli-claude-code --type TEXT_TOOL --json
+nhctl draft diff d1 --json
+
+# Bước 5: Lưu phiên bản mới (hoặc hủy nháp nếu đổi ý; hoàn tác nếu cần)
+nhctl draft commit d1 --base-version 1 --summary "Chuyen Claude Code sang day Tiet kiem" --json
+# Hoặc: nhctl draft discard d1 --json
+# Hoặc: nhctl version undo --json
+```
+
+### Tình huống 5 — Áp dụng hàng loạt 1 lệnh (`draft apply`)
+Phù hợp cho automation CI hoặc agent muốn gom nhiều thay đổi vào một file JSON duy nhất:
+```powershell
+nhctl draft apply -f routing-plan.json --commit --json
+```
+
+### Tình huống 6 — Tra cứu Logs, KPI Dashboard & Hỏi bằng tiếng Việt (`ask`)
+```powershell
+# Xem 50 request gần nhất hoặc 20 lượt hội thoại gần nhất
+nhctl logs requests --limit 50 --json
+nhctl logs turns --limit 20 --json
+
+# Xem chi tiết attempts của 1 request & gắn nhãn theo dõi
+nhctl logs show <request_id> --json
+nhctl logs tag <request_id> --tag "bug-429" --json
+
+# Xuất báo cáo logs ra JSONL / CSV
+nhctl logs export --format jsonl --view requests > requests-export.jsonl
+
+# Đọc KPI 24h & gửi câu lệnh tiếng Việt giống hộp lệnh ⌘K
+nhctl dashboard metrics --window 86400 --json
+nhctl ask "A-2 chi nhan context duoi 200000" --json
+```
+*(Lưu ý an toàn: `nhctl ask` chỉ dựng bản nháp và trả validation/diff để kiểm tra, không tự ý commit vào cấu hình chạy thật.)*

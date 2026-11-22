@@ -1,0 +1,68 @@
+# Hướng Dẫn Vận Hành & Bảo Mật `nh-router` (Operations Guide)
+
+> **Cập nhật:** `2026-11-22` · **Đối tượng:** Quản trị viên hệ thống, người vận hành local/server.  
+> **Lưu ý trạng thái:** Các quy chuẩn vận hành bên dưới áp dụng cho kiến trúc `nh-router v0.3.0-greenfield` (bắt đầu triển khai từ Pha 0).
+
+---
+
+## 1. Biến môi trường cốt lõi
+
+| Biến môi trường | Ý nghĩa | Khuyến nghị Production |
+|---|---|---|
+| `NH_ROUTER_SECRET_KEY` | Khóa AEAD (Fernet) dùng để mã hóa/giải mã API key, OAuth refresh token và client token trong SQLite. | **Bắt buộc đặt cố định.** Nếu bỏ trống, mỗi tiến trình Python sẽ sinh khóa tạm riêng — tiến trình CLI và Daemon `nhctl serve` sẽ không giải mã được credential của nhau. |
+| `NH_ROUTER_DB` | Đường dẫn tới file SQLite cơ sở dữ liệu (mặc định vùng `data/nh_router.db`). | Dùng ổ SSD cục bộ hỗ trợ khóa file (tránh mount SMB/NFS cho SQLite WAL). |
+| `NH_ALLOW_LOOPBACK_UPSTREAM` | Mặc định `0` (tắt). Chỉ khi đặt `=1` mới cho phép gọi upstream ở `127.0.0.1` / `localhost`. | **Luôn giữ `0` ở production.** Chỉ bật `=1` khi chạy kiểm thử tích hợp hoặc `mock_lab` local. |
+
+---
+
+## 2. Các bất biến bảo mật bắt buộc
+
+1. **Chống SSRF (`L0/ssrf_net_guard`):**
+   - Kiểm tra cú pháp URL khi lưu vào catalog, và phân giải DNS thực (`resolve_dns=True`) ngay trước khi tạo kết nối HTTP outbound tới nhà cung cấp (`proxy`, `provider probe`, `key test`).
+   - Mọi địa chỉ nội bộ, link-local (`169.254.169.254`), `0.0.0.0`, và loopback mặc định đều bị từ chối. Ngay cả khi bật `NH_ALLOW_LOOPBACK_UPSTREAM=1` để test local, địa chỉ metadata cloud (`169.254.169.254`) vẫn bị chặn tuyệt đối.
+2. **Bảo mật Secret & Nhật ký Audit:**
+   - API keys của provider không bao giờ xuất hiện nguyên dạng trong `request_logs`, `request_attempts`, SSE events, hay file export — thông báo lỗi upstream luôn được lọc bỏ `Bearer ...` / `sk-...` trước khi lưu.
+   - Hành động bấm mở xem API key đầy đủ qua UI (`POST /api/keys/{cred_id}/reveal` yêu cầu `{"confirmed": true}`) hoặc CLI trả kèm header `Cache-Control: no-store` và được ghi dấu thời gian/tác nhân vào bảng `key_reveal_logs`.
+3. **Bảo vệ Client đang hoạt động & Client nội bộ:**
+   - Không thể xóa Client khi `enabled = true` hoặc `is_internal = true` (`HTTP 409` / CLI exit `4`). Phải tắt (`enabled = false`) trước rồi mới xóa hoặc stage xóa qua draft.
+4. **Phân quyền 4 Principal:**
+   - `client_bearer`: chỉ gọi Data Plane (`/v1/*`, `/v1beta/*`), không đọc/sửa Admin API.
+   - Trợ lý `⌘K` (`nhctl ask` / `/api/assistant/ask`): chỉ đọc state và đề xuất thay đổi trên bản nháp (`draft`), không tự `commit`, `undo_version` hay đọc key plaintext.
+   - Quản trị UI (`ui_admin`) & CLI cục bộ (`agent_local_cli`): toàn quyền quản trị theo quy trình kiểm chứng.
+
+---
+
+## 3. Quản lý dữ liệu SQLite WAL, Backup & Lưu trữ 60 ngày
+
+- Cơ sở dữ liệu chạy ở chế độ **`WAL` (`journal_mode = WAL`, `foreign_keys = ON`)**, hỗ trợ đọc song song từ Proxy trong khi Control Plane ghi theo giao dịch rõ ràng (`BEGIN IMMEDIATE`).
+- **Sao lưu an toàn khi Daemon đang chạy:** Không copy thô chỉ file `.db` vì có thể bỏ sót dữ liệu nằm trong `-wal`. Hãy dùng lệnh backup nóng chuẩn của SQLite (hoặc sao chép đồng bộ lúc đã dừng `nhctl serve`):
+  ```powershell
+  sqlite3 data/nh_router.db ".backup 'backups/nh_router-backup.db'"
+  ```
+- **Chính sách giữ log:** Nhật ký `request_logs` và `request_attempts` được thiết kế cho vòng đời **60 ngày** (xóa theo lô nhỏ để tránh khóa ghi Proxy). Trước khi dọn log cũ, hãy export báo cáo định kỳ bằng `nhctl logs export --format jsonl`.
+
+---
+
+## 4. Đọc đúng chỉ số Token & Chi phí VNĐ (`RC12`)
+
+Khi đối soát hóa đơn với Dashboard hoặc `nhctl logs show`:
+- Các chỉ số `CanonicalUsage` tuân thủ chuẩn **inclusive** của `protocol-bridge`:
+  - `input_tokens` **đã bao gồm** `cached_tokens` và `cache_write_tokens` (Anthropic) / `tool_use_prompt_tokens` (Gemini).
+  - `output_tokens` **đã bao gồm** `reasoning_tokens` (`thinking` / `thoughtsTokenCount`).
+- Vì vậy:
+  - **Tổng token thanh toán** = `input_tokens + output_tokens` *(tuyệt đối không cộng `cached_tokens` lần thứ hai)*.
+  - **Uncached input** = `max(0, input_tokens - (cached_tokens or 0) - cache_write_tokens)`.
+  - **`saved_vnd`** là phần chênh lệch giữa giá gốc nếu không cache (`official_cost_vnd`) và chi phí thực trả sau áp dụng đơn giá cache + khung giờ (`cost_vnd`).
+
+---
+
+## 5. Xử lý sự cố thường gặp (Troubleshooting)
+
+| Triệu chứng | Nguyên nhân phổ biến | Cách khắc phục |
+|---|---|---|
+| CLI báo lỗi giải mã AEAD hoặc Web UI không probe được key đã tạo bằng CLI | CLI và Daemon chạy với 2 giá trị `NH_ROUTER_SECRET_KEY` khác nhau (hoặc đang dùng khóa tạm). | Đặt cùng `NH_ROUTER_SECRET_KEY` cho mọi terminal/service rồi thêm lại key. |
+| Client nhận `HTTP 400` với mã `StatelessGuardError` ngay cả khi có nhiều Leg | Client gửi tham số phụ thuộc server trạng thái (`previous_response_id`, `background: true`, `store: true`, `conversation`, `item_reference`) không tương thích khi router chuyển hãng động (`RC06`). | Tắt chế độ stateful ở phía client SDK hoặc cấu hình gửi toàn bộ lịch sử chuẩn thay vì `previous_response_id`. |
+| Bấm Lưu (`commit`) bị báo xung đột (`HTTP 409` / CLI exit `4`) | Cấu hình thật (`current_version`) hoặc bản nháp (`draft_revision`) đã có người/agent khác sửa trước đó. | Gọi `nhctl state show --json` / tải lại trang Studio, mở nháp mới từ version hiện tại rồi áp lại thay đổi. |
+| Không xóa được Client trong tab Clients | Client đang ở trạng thái bật (`enabled=true`) hoặc là client hệ thống nội bộ (`is_internal=true`). | Tắt toggle kích hoạt của Client trước khi bấm xóa (riêng client nội bộ không được phép xóa). |
+| Probe nhà cung cấp chạy ở `127.0.0.1` báo bị chặn SSRF | `NH_ALLOW_LOOPBACK_UPSTREAM` đang ở mặc định (`0`). | Chỉ bật `$env:NH_ALLOW_LOOPBACK_UPSTREAM = "1"` trong môi trường kiểm thử cục bộ; tắt ngay trên production. |
+| Chạy `nhctl draft commit` từ terminal nhưng trình duyệt Web UI không tự cập nhật | Daemon chạy ở cổng khác hoặc chưa nhận reload notify; kết nối SSE `/api/events` đã hết hạn. | Kiểm tra `nhctl doctor --json` / làm mới tab trình duyệt để cấp lại ticket SSE. |
