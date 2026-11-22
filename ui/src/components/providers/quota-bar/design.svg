@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="620" viewBox="0 0 1200 620">
+<rect width="1200" height="620" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">T · Thanh quota — nh-quota-bar</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Thanh tiến độ hạn mức cho provider subscription · track cao 8px bo 4 nền --surface-muted · màu theo mức: &lt; 85% --success · ≥ 85% --warning · 100% --error · luôn kèm chữ ngay cạnh/dưới thanh</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">CÁC MỨC — SỐ DO PROVIDER BÁO</text>
+<rect x="40" y="138" width="560" height="8" rx="4" fill="#e2e8f0"/><rect x="40" y="138" width="347" height="8" rx="4" fill="#16a34a"/>
+<text x="616" y="147" font-size="12" font-weight="400" fill="#0f172a">12.400 / 20.000 req · còn 12 ngày tới reset</text>
+<text x="616" y="166" font-size="11" font-weight="400" fill="#94a3b8">Nguồn: API provider · lấy lúc 09:41</text>
+<rect x="40" y="194" width="560" height="8" rx="4" fill="#e2e8f0"/><rect x="40" y="194" width="493" height="8" rx="4" fill="#d97706"/>
+<text x="616" y="203" font-size="12" font-weight="400" fill="#0f172a">17.600 / 20.000 req · còn 12 ngày tới reset</text>
+<text x="616" y="222" font-size="11" font-weight="600" fill="#b45309">≥ 85% — mức cần chú ý</text>
+<rect x="40" y="250" width="560" height="8" rx="4" fill="#e2e8f0"/><rect x="40" y="250" width="560" height="8" rx="4" fill="#dc2626"/>
+<text x="616" y="259" font-size="12" font-weight="400" fill="#0f172a">20.000 / 20.000 req</text>
+<text x="616" y="278" font-size="11" font-weight="600" fill="#b91c1c">đã hết quota — leg bị bỏ qua tới ngày reset</text>
+<text x="40" y="308" font-size="11" font-weight="400" fill="#64748b">Không bao giờ chỉ nhìn màu: mọi mức đều kèm chữ "đã dùng / hạn mức · còn N ngày tới reset".</text>
+<text x="40" y="348" font-size="12" font-weight="400" fill="#0f172a">BIẾN THỂ KHÔNG RÕ SỐ — MẶC ĐỊNH VỚI SUBSCRIPTION</text>
+<text x="40" y="376" font-size="13" font-weight="400" fill="#0f172a">quota do provider tự tính</text>
+<text x="40" y="398" font-size="12" font-weight="400" fill="#64748b">Router tự đếm: 8.214 req · <tspan font-weight="600">tham khảo</tspan></text>
+<text x="40" y="424" font-size="11" font-weight="400" fill="#64748b">Khi provider không báo mức dùng, KHÔNG vẽ thanh — chỉ hiện dòng chữ trên. Thanh chỉ xuất hiện khi có số do provider báo, luôn ghi nguồn + giờ lấy.</text>
+<text x="40" y="464" font-size="12" font-weight="400" fill="#0f172a">NƠI DÙNG</text>
+<text x="40" y="490" font-size="12" font-weight="400" fill="#0f172a">•  Đầu thẻ provider subscription (Providers &amp; Keys)</text>
+<text x="40" y="512" font-size="12" font-weight="400" fill="#0f172a">•  Ô Theo provider ở Dashboard</text>
+<text x="40" y="534" font-size="12" font-weight="400" fill="#0f172a">•  Ô cần chú ý khi quota ≥ 85% hoặc cạn</text>
+<text x="40" y="574" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="598" font-size="12" font-weight="400" fill="#64748b">•  Hết quota (100%): thanh đầy màu --error + chữ "đã hết quota — leg bị bỏ qua tới ngày reset".</text>
+</svg>

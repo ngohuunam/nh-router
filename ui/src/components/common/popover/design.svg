@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="650" viewBox="0 0 1200 650">
+<rect width="1200" height="650" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">J · Popover — nh-popover</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Popover API gốc (popover + anchor positioning) cho mọi lớp nổi nhỏ · 3 loại: menu hành động · tooltip · dropdown chọn nhanh · chỉ 1 popover mở tại một thời điểm</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">MENU HÀNH ĐỘNG</text>
+<text x="360" y="116" font-size="12" font-weight="400" fill="#0f172a">TOOLTIP</text>
+<text x="680" y="116" font-size="12" font-weight="400" fill="#0f172a">DROPDOWN CHỌN NHANH</text>
+<rect x="40" y="132" width="36" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<circle cx="58" cy="143" r="1.8" fill="#64748b"/><circle cx="58" cy="150" r="1.8" fill="#64748b"/><circle cx="58" cy="157" r="1.8" fill="#64748b"/>
+<rect x="45" y="189" width="220" height="152" rx="10" fill="#e2e8f0" opacity="0.5"/>
+<rect x="40" y="184" width="220" height="152" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="48" y="192" width="204" height="32" rx="6" fill="#f1f5f9"/>
+<g fill="none" stroke="#64748b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M68 214 l-2 6 l6 -2 l9 -9 a2.1 2.1 0 0 0 -3 -3 z"/></g>
+<text x="84" y="212" font-size="13" font-weight="400" fill="#0f172a">Đổi tên leg</text>
+<g stroke="#64748b" stroke-width="1.8" stroke-linecap="round"><path d="M63 232 v16 M71 232 v16"/></g>
+<text x="84" y="244" font-size="13" font-weight="400" fill="#0f172a">Tạm dừng</text>
+<g fill="none" stroke="#64748b" stroke-width="1.6"><rect x="62" y="264" width="11" height="11" rx="2"/><path d="M66 264 v-3 a2 2 0 0 1 2 -2 h9 a2 2 0 0 1 2 2 v9 a2 2 0 0 1 -2 2 h-3"/></g>
+<text x="84" y="276" font-size="13" font-weight="400" fill="#0f172a">Nhân bản</text>
+<path d="M56 292 h188" stroke="#e2e8f0" stroke-width="1"/>
+<g fill="none" stroke="#dc2626" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M60 304 h16 M64 304 v-3 h8 v3 M62 304 l1 12 a1.5 1.5 0 0 0 1.5 1.4 h7 a1.5 1.5 0 0 0 1.5 -1.4 l1 -12"/></g>
+<text x="84" y="316" font-size="13" font-weight="400" fill="#b91c1c">Xóa leg</text>
+<text x="40" y="366" font-size="11" font-weight="400" fill="#64748b">Rộng 220px (200–240), bo 10, viền --border, đổ bóng nhẹ;</text>
+<text x="40" y="384" font-size="11" font-weight="400" fill="#64748b">mục cao 32px bo 6, icon Lucide 16 + chữ 13; mục đang trỏ</text>
+<text x="40" y="402" font-size="11" font-weight="400" fill="#64748b">nền --surface-muted; mục nguy hiểm chữ --error-strong,</text>
+<text x="40" y="420" font-size="11" font-weight="400" fill="#64748b">tách nhóm bằng đường kẻ.</text>
+<text x="360" y="150" font-size="13" font-weight="400" fill="#0f172a">Cache hit</text>
+<path d="M360 158 h58" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2 2"/>
+<path d="M472 168 l6 -6 l6 6 z" fill="#0f172a"/>
+<rect x="360" y="168" width="240" height="58" rx="8" fill="#0f172a"/>
+<text x="372" y="191" font-size="11" font-weight="400" fill="#e2e8f0">Tỉ lệ prompt được phục vụ từ cache</text>
+<text x="372" y="209" font-size="11" font-weight="400" fill="#e2e8f0">của provider trong 24 giờ qua.</text>
+<text x="360" y="252" font-size="11" font-weight="400" fill="#64748b">Nền #0f172a, chữ #e2e8f0, bo 8, chữ 11, rộng tối đa 240px.</text>
+<text x="360" y="270" font-size="11" font-weight="400" fill="#64748b">Hiện sau 300ms hover/focus, ẩn ngay khi rời; chỉ chứa</text>
+<text x="360" y="288" font-size="11" font-weight="400" fill="#64748b">giải thích — không chứa nút bấm; gắn aria-describedby.</text>
+<text x="360" y="306" font-size="11" font-weight="400" fill="#64748b">Dark: nền #1e293b, viền #334155.</text>
+<rect x="680" y="132" width="340" height="196" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="692" y="144" width="316" height="32" rx="8" fill="#f1f5f9"/>
+<g fill="none" stroke="#94a3b8" stroke-width="1.6" stroke-linecap="round"><circle cx="708" cy="160" r="5"/><path d="M712 164 l4 4"/></g>
+<text x="722" y="164" font-size="12" font-weight="400" fill="#94a3b8">Lọc template…</text>
+<text x="692" y="203" font-size="12" font-weight="600" fill="#0f172a">Chuẩn</text>
+<text x="692" y="219" font-size="10" font-weight="400" fill="#64748b">FAN → Anthropic → OpenAI</text>
+<rect x="688" y="228" width="324" height="44" rx="6" fill="#f1f5f9"/>
+<text x="692" y="247" font-size="12" font-weight="600" fill="#0f172a">Tiết kiệm</text>
+<text x="692" y="263" font-size="10" font-weight="400" fill="#64748b">STALI → FAN</text>
+<g opacity="0.55">
+<text x="692" y="291" font-size="12" font-weight="600" fill="#94a3b8">Video Pro</text>
+<text x="692" y="307" font-size="10" font-weight="400" fill="#64748b">không chọn được — chưa gán key</text>
+</g>
+<text x="680" y="352" font-size="11" font-weight="400" fill="#64748b">Như menu nhưng mục cao 34–44px, 2 dòng: tên 12/600 +</text>
+<text x="680" y="370" font-size="11" font-weight="400" fill="#64748b">mô tả 10px --muted; có ô tìm lọc ở đầu khi danh sách</text>
+<text x="680" y="388" font-size="11" font-weight="400" fill="#64748b">hơn 8 mục; mục không chọn được thì xám kèm lý do.</text>
+<text x="40" y="470" font-size="12" font-weight="400" fill="#0f172a">HÀNH VI CHUNG &amp; BÀN PHÍM</text>
+<text x="40" y="496" font-size="12" font-weight="400" fill="#0f172a">Tự lật hướng khi sát mép màn hình (anchor positioning) · đóng bằng Esc hoặc bấm ra ngoài (light dismiss).</text>
+<text x="40" y="518" font-size="12" font-weight="400" fill="#0f172a">Mở/đóng có animation 150ms bằng @starting-style — tắt khi reduced-motion.</text>
+<text x="40" y="540" font-size="12" font-weight="400" fill="#0f172a">Trong menu/dropdown: ↑ ↓ di chuyển · Enter chọn · Esc đóng và focus trả về phần tử mở.</text>
+<text x="40" y="586" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="610" font-size="12" font-weight="400" fill="#64748b">•  Dùng Popover API gốc cho mọi lớp nổi nhỏ — không tự chế div nổi, không dùng dialog cho việc này.</text>
+<text x="40" y="630" font-size="12" font-weight="400" fill="#64748b">•  Chỉ 1 popover mở tại một thời điểm (trừ tooltip).</text>
+</svg>

@@ -90,6 +90,19 @@ def query_requests_paginated(
     for it in items:
         denom = it["input_tokens"] + it["cached_tokens"]
         it["cache_pct"] = round(it["cached_tokens"] * 100 / denom) if denom > 0 else None
+        it["tags"] = []
+    if items:
+        req_ids = [it["request_id"] for it in items]
+        ph = ",".join("?" for _ in req_ids)
+        tag_rows = conn.execute(
+            f"SELECT target_id, tag, color_index FROM log_tags WHERE target_type='request' AND target_id IN ({ph}) ORDER BY created_at ASC",
+            req_ids,
+        ).fetchall()
+        tags_map: dict[str, list[dict[str, Any]]] = {}
+        for tr in tag_rows:
+            tags_map.setdefault(tr["target_id"], []).append({"tag": tr["tag"], "color_index": int(tr["color_index"])})
+        for it in items:
+            it["tags"] = tags_map.get(it["request_id"], [])
     return {
         "total": total, "page": page, "page_size": page_size,
         "summary": {
@@ -111,6 +124,11 @@ def get_request_detail_with_attempts(conn: sqlite3.Connection, request_id: str) 
         "SELECT * FROM request_attempts WHERE request_log_id = ? ORDER BY attempt_no ASC", (item["id"],)
     ).fetchall()
     item["attempts"] = [dict(a) for a in atts]
+    tags = conn.execute(
+        "SELECT id, tag, color_index, created_at FROM log_tags WHERE target_type='request' AND target_id = ? ORDER BY created_at ASC",
+        (request_id,),
+    ).fetchall()
+    item["tags"] = [dict(t) for t in tags]
     return item
 
 
@@ -138,11 +156,31 @@ def query_turns_paginated(
         it["cache_pct"] = round(int(it["cached_tokens"] or 0) * 100 / denom) if denom > 0 else None
         it["turn_status"] = "error" if it["error_count"] == it["request_count"] else "ok"
         it["saved_pct"] = round(max(0.0, (it["official_cost_vnd"] - it["cost_vnd"]) * 100 / it["official_cost_vnd"]), 1) if it["official_cost_vnd"] > 0 else 0.0
+        it["tags"] = []
+    if items:
+        turn_ids = [f"{it['session_id']}::{it['turn_id']}" for it in items]
+        ph = ",".join("?" for _ in turn_ids)
+        tag_rows = conn.execute(
+            f"SELECT target_id, tag, color_index FROM log_tags WHERE target_type='turn' AND target_id IN ({ph}) ORDER BY created_at ASC",
+            turn_ids,
+        ).fetchall()
+        tags_map: dict[str, list[dict[str, Any]]] = {}
+        for tr in tag_rows:
+            tags_map.setdefault(tr["target_id"], []).append({"tag": tr["tag"], "color_index": int(tr["color_index"])})
+        for it in items:
+            it["tags"] = tags_map.get(f"{it['session_id']}::{it['turn_id']}", [])
     avg_cost = round(sum(t["cost_vnd"] for t in all_turns) / total, 2) if total else 0.0
     max_cost = round(max((t["cost_vnd"] for t in all_turns), default=0.0), 2)
+    avg_reqs = round(sum(int(t["request_count"] or 0) for t in all_turns) / total, 1) if total else 0.0
+    sum_in_all = sum(int(t["input_tokens"] or 0) for t in all_turns)
+    sum_cac_all = sum(int(t["cached_tokens"] or 0) for t in all_turns)
+    avg_cache = round(sum_cac_all * 100.0 / (sum_in_all + sum_cac_all), 1) if (sum_in_all + sum_cac_all) > 0 else 0.0
     return {
         "total": total, "page": page, "page_size": page_size,
-        "summary": {"total_turns": total, "avg_cost_per_turn_vnd": avg_cost, "max_turn_cost_vnd": max_cost},
+        "summary": {
+            "total_turns": total, "avg_cost_per_turn_vnd": avg_cost,
+            "max_turn_cost_vnd": max_cost, "avg_requests_per_turn": avg_reqs, "avg_cache_pct": avg_cache,
+        },
         "items": items,
     }
 
@@ -163,6 +201,9 @@ def query_turn_children_batch(
         (session_id, turn_id, limit, offset),
     ).fetchall()
     items = [dict(r) for r in rows]
+    for it in items:
+        denom = int(it["input_tokens"] or 0) + int(it["cached_tokens"] or 0)
+        it["cache_pct"] = round(int(it["cached_tokens"] or 0) * 100 / denom) if denom > 0 else None
     remaining = max(0, total - (offset + len(items)))
     return {
         "turn_totals": dict(tot) if tot else {},
@@ -172,3 +213,12 @@ def query_turn_children_batch(
         "has_more": remaining > 0,
         "remaining_count": remaining,
     }
+
+
+def list_all_distinct_tags(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    """Liệt kê tất cả tag đã gắn kèm số lần dùng (phục vụ bộ lọc & bộ chọn Tag Logs)."""
+    rows = conn.execute(
+        "SELECT tag, MIN(color_index) AS color_index, COUNT(*) AS usage_count "
+        "FROM log_tags GROUP BY tag ORDER BY usage_count DESC, tag ASC"
+    ).fetchall()
+    return [dict(r) for r in rows]

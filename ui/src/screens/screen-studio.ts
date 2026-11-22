@@ -1,208 +1,452 @@
-import { LitElement, html } from "lit";
-import { customElement, state } from "lit/decorators.js";
-import { apiDelete, apiGet, apiPost } from "../api/client";
-import "../components/studio/error-script-dialog/nh-error-script-dialog";
+import { LitElement, html, nothing, type PropertyValues } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import { apiGet, apiPost } from "../api/client";
+import "../components/common/badge";
+import "../components/common/button";
+import "../components/common/collapsible";
+import type { NhDialog } from "../components/common/dialog";
+import "../components/common/empty-state";
+import "../components/common/form-field";
+import "../components/common/loading";
+import "../components/common/popover";
+import "../components/common/process-bar";
+import "../components/common/segmented";
+import "../components/providers/danger-zone";
+import "../components/studio/error-script-dialog";
+import type { ErrorPresetKey, NhErrorScriptMap } from "../components/studio/error-script-dialog";
+import "../components/studio/leg-card";
+import type { NhLegCapChip } from "../components/studio/leg-card";
+import {
+  applyDraftOpWithState,
+  commitActiveDraft,
+  discardActiveDraft,
+  ensureActiveDraft,
+  getActiveDraft,
+  type ActiveDraftSession,
+  type DraftTemplate,
+} from "../lib/draft-store";
+import { icons } from "../lib/icons";
+import { pushToast } from "../lib/toast-bus";
+import { renderStudioDialogs } from "./screen-studio-dialogs";
+import { handleChainPointerDown } from "./screen-studio-drag";
 
-interface Leg {
+interface StudioLeg {
   id: string;
+  name: string;
   provider_id: string;
   model_id: string;
   enabled: boolean;
-  error_script?: Record<string, Array<{ action: string; times?: number }>>;
+  capabilities: Record<string, { supported?: boolean; mode?: string }>;
+  max_context: number;
+  allow_context_up_to: number;
+  error_script_preset: ErrorPresetKey;
+  error_script: NhErrorScriptMap;
+  credentials?: Array<unknown>;
 }
 
-interface Template {
-  id: string;
-  name: string;
-  leg_ids: string[];
-}
-
-interface RouteState {
-  current_version: number;
-  templates: Template[];
-  active_draft?: { draft_id: string; base_version: number } | null;
-}
+const CAP_KEYS: Array<NhLegCapChip["key"]> = ["TEXT", "TOOL", "VISION", "IMAGE", "VIDEO"];
 
 @customElement("nh-screen-studio")
 export class NhScreenStudio extends LitElement {
-  @state() private stateData: RouteState | null = null;
-  @state() private catalogLegs: Leg[] = [];
-  @state() private draftId: string | null = null;
-  @state() private baseVersion = 1;
-  @state() private selectedLegId = "";
-  @state() private collapsed: Record<string, boolean> = {};
-  @state() private scriptDialogOpen = false;
-  @state() private statusMsg = "";
+  @property({ type: String }) focusLegId = "";
+  @property({ type: Number }) refreshTick = 0;
 
-  protected createRenderRoot() {
-    return this;
-  }
+  @state() private version = 1;
+  @state() private liveTemplates: DraftTemplate[] = [];
+  @state() private legs: StudioLeg[] = [];
+  @state() private providersMap: Record<string, string> = {};
+  @state() private clients: Array<{ id: string; name: string }> = [];
+  @state() private draft: ActiveDraftSession | null = getActiveDraft();
+  @state() private selectedLegId = "";
+  @state() private selectedTplId = "";
+  @state() private loading = true;
+  @state() private error = "";
+  @state() private busy = false;
+  @state() private scriptDlgOpen = false;
+  @state() private createName = "";
+  @state() private cloneSourceId = "";
+  @state() private renameTplId = "";
+  @state() private renameName = "";
+  @state() private simClient = "";
+  @state() private simType = "TEXT_TOOL";
+  @state() private simResult: Record<string, unknown> | null = null;
+
+  protected createRenderRoot() { return this; }
 
   connectedCallback() {
     super.connectedCallback();
-    void this.load();
+    window.addEventListener("nh-draft-updated", this._onDraftSync as EventListener);
+    void this._load(true);
   }
 
-  async load() {
-    const [st, cat] = await Promise.all([
-      apiGet<RouteState>("/api/routing/state"),
-      apiGet<{ legs: Leg[] }>("/api/routing/catalog"),
-    ]);
-    this.stateData = st;
-    this.catalogLegs = cat.legs || [];
-    this.baseVersion = st.current_version;
-    if (st.active_draft?.draft_id) {
-      this.draftId = st.active_draft.draft_id;
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    window.removeEventListener("nh-draft-updated", this._onDraftSync as EventListener);
+  }
+
+  protected updated(changed: PropertyValues<this>) {
+    if (changed.has("focusLegId") && this.focusLegId) this.selectedLegId = this.focusLegId;
+    if (changed.has("refreshTick") && changed.get("refreshTick") !== undefined) void this._load(false);
+  }
+
+  private _onDraftSync = (e: CustomEvent<ActiveDraftSession | null>) => { this.draft = e.detail; };
+
+  private async _load(showSkeleton: boolean): Promise<void> {
+    if (showSkeleton) this.loading = true;
+    this.error = "";
+    try {
+      const [sRes, cRes] = await Promise.all([
+        apiGet<{ version: number; templates: DraftTemplate[]; clients: Array<{ id: string; name: string }> }>("/api/routing/state"),
+        apiGet<{ providers: Array<{ id: string; name: string }>; legs: StudioLeg[] }>("/api/routing/catalog"),
+      ]);
+      this.version = sRes.version ?? 1;
+      this.liveTemplates = sRes.templates ?? [];
+      this.clients = sRes.clients ?? [];
+      this.legs = cRes.legs ?? [];
+      this.providersMap = Object.fromEntries((cRes.providers ?? []).map((p) => [p.id, p.name]));
+      if (!this.selectedLegId && (this.focusLegId || this.legs[0])) this.selectedLegId = this.focusLegId || this.legs[0].id;
+      if (!this.selectedTplId && this._templates()[0]) this.selectedTplId = this._templates()[0].id;
+      if (!this.simClient && this.clients[0]) this.simClient = this.clients[0].name;
+    } catch (err) {
+      this.error = err instanceof Error ? err.message : String(err);
+    } finally {
+      this.loading = false;
     }
   }
 
-  private async ensureDraft(): Promise<string> {
-    if (this.draftId) return this.draftId;
-    const d = await apiPost<{ draft_id: string; base_version: number }>("/api/routing/drafts", {});
-    this.draftId = d.draft_id;
-    this.baseVersion = d.base_version;
-    return this.draftId;
+  private _templates(): DraftTemplate[] { return this.draft?.state.templates ?? this.liveTemplates; }
+
+  private _effectiveLeg(legId: string): StudioLeg | undefined {
+    const base = this.legs.find((l) => l.id === legId);
+    if (!base) return undefined;
+    const ov = this.draft?.state.leg_overrides?.[legId]?.fields as Partial<StudioLeg> | undefined;
+    return ov ? { ...base, ...ov, capabilities: { ...base.capabilities, ...(ov.capabilities || {}) } } : base;
   }
 
-  private async addLeg(templateId: string, legId: string) {
-    if (!legId) return;
-    const did = await this.ensureDraft();
-    await apiPost(`/api/routing/drafts/${did}/ops`, { tool: "add_leg", args: { template_id: templateId, leg_id: legId } });
-    this.statusMsg = `Đã thêm ${legId} vào nháp`;
-    await this.load();
+  private _showDlg(id: string): void {
+    const dlg = this.querySelector<NhDialog>(`#${id}`);
+    if (dlg) { if (dlg.hasUpdated) dlg.show(); else void dlg.updateComplete.then(() => dlg.show()); }
   }
 
-  private async moveLeg(templateId: string, legId: string, toIndex: number) {
-    const did = await this.ensureDraft();
-    await apiPost(`/api/routing/drafts/${did}/ops`, { tool: "move_leg", args: { template_id: templateId, leg_id: legId, to_index: Math.max(0, toIndex) } });
-    await this.load();
+  private async _moveLeg(tplId: string, legId: string, toIndex: number): Promise<void> {
+    try {
+      await applyDraftOpWithState(
+        "move_leg",
+        { template_id: tplId, leg_id: legId, to_index: toIndex },
+        (prev) => {
+          const t = prev.templates.find((x) => x.id === tplId);
+          if (t) {
+            const items = t.leg_ids.filter((x) => x !== legId);
+            items.splice(Math.max(0, Math.min(toIndex, items.length)), 0, legId);
+            t.leg_ids = items;
+          }
+          return prev;
+        },
+        this.version,
+      );
+    } catch (err) {
+      pushToast({ variant: "error", title: "Không di chuyển được leg", description: err instanceof Error ? err.message : String(err) });
+    }
   }
 
-  private async removeLeg(templateId: string, legId: string) {
-    const did = await this.ensureDraft();
-    await apiPost(`/api/routing/drafts/${did}/ops`, { tool: "remove_leg", args: { template_id: templateId, leg_id: legId } });
-    await this.load();
+  private async _addLeg(tplId: string, legId: string): Promise<void> {
+    try {
+      await applyDraftOpWithState(
+        "add_leg",
+        { template_id: tplId, leg_id: legId },
+        (prev) => {
+          const t = prev.templates.find((x) => x.id === tplId);
+          if (t && !t.leg_ids.includes(legId)) { t.leg_ids.push(legId); t.new_leg_ids = [...(t.new_leg_ids || []), legId]; }
+          return prev;
+        },
+        this.version,
+      );
+      this.selectedLegId = legId;
+    } catch (err) {
+      pushToast({ variant: "error", title: "Không thêm được leg", description: err instanceof Error ? err.message : String(err) });
+    }
   }
 
-  private async commitDraft() {
-    if (!this.draftId) return;
-    await apiPost(`/api/routing/drafts/${this.draftId}/validate`, {});
-    await apiPost(`/api/routing/drafts/${this.draftId}/commit`, { base_version: this.baseVersion, summary: "UI Studio commit" });
-    this.draftId = null;
-    this.statusMsg = "Đã áp dụng phiên bản mới!";
-    await this.load();
+  private async _removeLeg(tplId: string, legId: string): Promise<void> {
+    try {
+      await applyDraftOpWithState(
+        "remove_leg",
+        { template_id: tplId, leg_id: legId },
+        (prev) => {
+          const t = prev.templates.find((x) => x.id === tplId);
+          if (t) t.leg_ids = t.leg_ids.filter((x) => x !== legId);
+          return prev;
+        },
+        this.version,
+      );
+    } catch (err) {
+      pushToast({ variant: "error", title: "Không gỡ được leg", description: err instanceof Error ? err.message : String(err) });
+    }
   }
 
-  private async discardDraft() {
-    if (!this.draftId) return;
-    await apiDelete(`/api/routing/drafts/${this.draftId}`);
-    this.draftId = null;
-    this.statusMsg = "Đã huỷ bản nháp";
-    await this.load();
+  private async _setLegAttr(legId: string, attr: string, value: unknown): Promise<void> {
+    try {
+      await applyDraftOpWithState(
+        "set_attribute",
+        { leg_id: legId, attr, value },
+        (prev) => {
+          const cur = (prev.leg_overrides[legId] ??= { base_entity_revision: 1, fields: {} });
+          if (CAP_KEYS.includes(attr as NhLegCapChip["key"])) {
+            const caps = { ...((cur.fields.capabilities as Record<string, unknown>) || {}) };
+            const prevCap = this.legs.find((l) => l.id === legId)?.capabilities?.[attr] ?? { supported: true, mode: "block" };
+            caps[attr] = { ...prevCap, mode: value };
+            cur.fields.capabilities = caps;
+          } else { cur.fields[attr] = value; }
+          return prev;
+        },
+        this.version,
+      );
+    } catch (err) {
+      pushToast({ variant: "error", title: "Cập nhật leg thất bại", description: err instanceof Error ? err.message : String(err) });
+    }
   }
 
-  private async undoVersion() {
-    await apiPost("/api/routing/undo", {});
-    this.draftId = null;
-    this.statusMsg = "Đã hoàn tác về phiên bản trước";
-    await this.load();
+  private async _commit(): Promise<void> {
+    this.busy = true;
+    try {
+      await commitActiveDraft("Studio: lưu thay đổi cấu hình");
+      this.querySelector<NhDialog>("#studio-diff-dlg")?.close();
+      pushToast({ variant: "success", title: "Đã Commit cấu hình mới" });
+      await this._load(false);
+    } catch (err) {
+      pushToast({ variant: "error", title: "Commit thất bại", description: err instanceof Error ? err.message : String(err) });
+    } finally { this.busy = false; }
   }
 
-  private async saveErrorScript(e: CustomEvent<{ legId: string; script: unknown }>) {
-    const did = await this.ensureDraft();
-    await apiPost(`/api/routing/drafts/${did}/ops`, {
-      tool: "set_error_script",
-      args: { leg_id: e.detail.legId, rules: e.detail.script },
-    });
-    this.scriptDialogOpen = false;
-    this.statusMsg = `Đã lưu kịch bản lỗi cho ${e.detail.legId}`;
+  private async _undo(): Promise<void> {
+    try {
+      await apiPost("/api/routing/undo", {});
+      pushToast({ variant: "success", title: "Đã hoàn tác 1 phiên bản" });
+      await this._load(false);
+    } catch (err) {
+      pushToast({ variant: "error", title: "Hoàn tác thất bại", description: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  private _renderInspector() {
+    const leg = this._effectiveLeg(this.selectedLegId);
+    const tpl = this._templates().find((t) => t.id === this.selectedTplId);
+    if (!leg) return html`<nh-empty-state heading="Chọn 1 Leg" description="Bấm vào thẻ leg trên canvas để chỉnh cổng và kịch bản lỗi."></nh-empty-state>`;
+    return html`<div class="nh-stack">
+      <div class="nh-between">
+        <div><strong>${leg.id}</strong> · <span class="nh-kpi-sub">${leg.model_id}</span></div>
+        <nh-badge size="sm" variant=${leg.enabled ? "success" : "neutral"} dot label=${leg.enabled ? "Đang bật" : "Tạm dừng"}></nh-badge>
+      </div>
+      <nh-form-field kind="switch" label="Cho phép tham gia định tuyến" .checked=${leg.enabled} @nh-change=${(e: CustomEvent) => void this._setLegAttr(leg.id, "enabled", e.detail.checked)}></nh-form-field>
+      <div class="nh-stack">
+        <span class="nh-kpi-sub" style="font-weight:600;">Cổng năng lực (AND Gate)</span>
+        ${(["TEXT", "TOOL", "VISION", "IMAGE"] as const).map((k) => {
+          const allowed = leg.capabilities?.[k]?.mode !== "block" && leg.capabilities?.[k]?.supported !== false;
+          return html`<nh-segmented size="sm" variant="allow-block" label=${`Cổng ${k}`} .value=${allowed ? "allow" : "block"} ?disabled=${leg.capabilities?.[k]?.supported === false} @nh-change=${(e: CustomEvent) => void this._setLegAttr(leg.id, k, e.detail.value)}></nh-segmented>`;
+        })}
+      </div>
+      <nh-button size="sm" variant="secondary" label="Cấu hình kịch bản lỗi 6 lớp…" .icon=${icons.sliders(13)} @nh-click=${() => { this.scriptDlgOpen = true; }}></nh-button>
+      ${tpl ? html`<nh-danger-zone heading=${`Xóa Template "${tpl.name}"`} description="Gỡ template khỏi bản nháp Studio." action-label="Xóa khỏi nháp" confirm-heading=${`Xóa template "${tpl.name}" khỏi nháp?`} ?locked=${this._templates().length <= 1} lock-reason="Phải giữ lại ít nhất 1 template." @nh-danger-confirm=${() => void applyDraftOpWithState("delete_template", { template_id: tpl.id }, (p) => { p.templates = p.templates.filter((x) => x.id !== tpl.id); return p; }, this.version).catch((e) => pushToast({ variant: "error", title: "Xóa template thất bại", description: e instanceof Error ? e.message : String(e) }))}></nh-danger-zone>` : nothing}
+    </div>`;
   }
 
   render() {
-    const tpls = this.stateData?.templates || [];
-    const selectedLeg = this.catalogLegs.find((l) => l.id === this.selectedLegId);
-    return html`
-      <div>
-        <div class="nh-between" style="margin-bottom:12px">
-          <div class="nh-row">
-            <h2 style="margin:0">Routing Studio</h2>
-            <span class="nh-badge">v${this.stateData?.current_version ?? 1}</span>
-            ${this.draftId ? html`<span class="nh-badge nh-badge-warn">Đang sửa nháp</span>` : ""}
-          </div>
-          <div class="nh-row">
-            <button class="nh-btn" @click=${() => this.undoVersion()}>Hoàn tác</button>
-            ${this.draftId
-              ? html`
-                  <button class="nh-btn nh-btn-danger" @click=${() => this.discardDraft()}>Huỷ nháp</button>
-                  <button class="nh-btn nh-btn-primary" @click=${() => this.commitDraft()}>Áp dụng (Commit)</button>
-                `
-              : ""}
-          </div>
+    const tpls = this._templates();
+    const selLeg = this._effectiveLeg(this.selectedLegId);
+
+    return html`<div class="nh-stack">
+      <div class="nh-page-header">
+        <div>
+          <h1 class="nh-page-title" tabindex="-1">Routing Studio</h1>
+          <p class="nh-page-subtitle">Phiên bản v${this.version} · Kéo thẻ để sắp xếp thứ tự fallback hoặc sửa cổng trực tiếp</p>
         </div>
-        ${this.statusMsg ? html`<p style="color:var(--accent-primary,#2563eb)">${this.statusMsg}</p>` : ""}
-        <div class="nh-studio-layout">
-          <div>
-            ${tpls.map(
-              (tpl) => html`
-                <div class="nh-lane">
-                  <div class="nh-between">
-                    <button class="nh-btn" @click=${() => (this.collapsed = { ...this.collapsed, [tpl.id]: !this.collapsed[tpl.id] })}>
-                      ${this.collapsed[tpl.id] ? "▶" : "▼"} <strong>${tpl.name}</strong> (${tpl.leg_ids.length} leg)
-                    </button>
-                    <select class="nh-select" @change=${(e: Event) => { const v = (e.target as HTMLSelectElement).value; void this.addLeg(tpl.id, v); (e.target as HTMLSelectElement).value = ""; }}>
-                      <option value="">+ Thêm leg...</option>
-                      ${this.catalogLegs.map((l) => html`<option value=${l.id}>${l.id} (${l.model_id})</option>`)}
-                    </select>
-                  </div>
-                  ${this.collapsed[tpl.id]
-                    ? ""
-                    : html`
-                        <div class="nh-leg-strip">
-                          ${tpl.leg_ids.map(
-                            (lid, idx) => html`
-                              <div class="nh-leg-chip ${this.selectedLegId === lid ? "selected" : ""}" @click=${() => (this.selectedLegId = lid)}>
-                                <div class="nh-between">
-                                  <strong class="nh-mono">${lid}</strong>
-                                  <span class="nh-badge">#${idx + 1}</span>
-                                </div>
-                                <div class="nh-row" style="margin-top:6px">
-                                  <button class="nh-btn" ?disabled=${idx === 0} @click=${(e: Event) => { e.stopPropagation(); void this.moveLeg(tpl.id, lid, idx - 1); }}>←</button>
-                                  <button class="nh-btn" ?disabled=${idx === tpl.leg_ids.length - 1} @click=${(e: Event) => { e.stopPropagation(); void this.moveLeg(tpl.id, lid, idx + 1); }}>→</button>
-                                  <button class="nh-btn nh-btn-danger" @click=${(e: Event) => { e.stopPropagation(); void this.removeLeg(tpl.id, lid); }}>×</button>
-                                </div>
-                              </div>
-                            `
-                          )}
-                        </div>
-                      `}
-                </div>
-              `
-            )}
-          </div>
-          <aside class="nh-card">
-            <strong>Chi tiết Leg (312px)</strong>
-            ${selectedLeg
-              ? html`
-                  <div style="margin-top:8px">
-                    <div class="nh-mono">ID: ${selectedLeg.id}</div>
-                    <div>Model: ${selectedLeg.model_id}</div>
-                    <div>Provider: ${selectedLeg.provider_id}</div>
-                    <div class="nh-row" style="margin-top:10px">
-                      <button class="nh-btn nh-btn-primary" @click=${() => (this.scriptDialogOpen = true)}>Sửa Kịch bản lỗi 6 lớp</button>
-                    </div>
-                  </div>
-                `
-              : html`<p style="color:#64748b">Chọn 1 leg chip bên trái để xem/sửa thuộc tính.</p>`}
-          </aside>
+        <div class="nh-toolbar">
+          <nh-button size="sm" variant="secondary" label="Mô phỏng" .icon=${icons.play(13)} @nh-click=${() => { this.simResult = null; this._showDlg("studio-sim-dlg"); }}></nh-button>
+          <nh-button size="sm" variant="secondary-danger" label="Hoàn tác" .icon=${icons.undo(13)} @nh-click=${() => void this._undo()}></nh-button>
         </div>
-        <nh-error-script-dialog
-          .open=${this.scriptDialogOpen}
-          .legId=${this.selectedLegId}
-          .script=${selectedLeg?.error_script || {}}
-          @close=${() => (this.scriptDialogOpen = false)}
-          @save-script=${(e: CustomEvent) => this.saveErrorScript(e)}
-        ></nh-error-script-dialog>
       </div>
-    `;
+
+      ${this.draft && this.draft.changes_count > 0
+        ? html`<nh-process-bar
+            variant="draft"
+            label=${`Bản nháp có ${this.draft.changes_count} thay đổi chưa Commit`}
+            summary=${this.draft.summary_lines.slice(0, 2).join(" · ")}
+            .actions=${html`
+              <nh-button size="sm" variant="secondary" label="Xem Diff" @nh-click=${() => this._showDlg("studio-diff-dlg")}></nh-button>
+              <nh-button size="sm" variant="secondary-danger" label="Hủy nháp" @nh-click=${() => void discardActiveDraft()}></nh-button>
+              <nh-button size="sm" variant="primary" label="Commit" ?loading=${this.busy} @nh-click=${() => void this._commit()}></nh-button>
+            `}
+          ></nh-process-bar>`
+        : nothing}
+
+      ${this.loading && tpls.length === 0 ? html`<nh-loading variant="skeleton" preset="table-row" rows="3" delay-ms="0"></nh-loading>` : nothing}
+      ${this.error ? html`<nh-loading variant="error" error-message=${this.error} @nh-retry=${() => void this._load(true)}></nh-loading>` : nothing}
+
+      <div class="nh-grid-main-side">
+        <div class="nh-stack">
+          ${tpls.map((tpl) => {
+            const availLegs = this.legs.filter((l) => !tpl.leg_ids.includes(l.id));
+            return html`<nh-collapsible
+              variant="lane"
+              open
+              heading=${`Template: ${tpl.name}`}
+              summary-meta=${`${tpl.leg_ids.length} leg`}
+              .actions=${html`
+                <nh-popover mode="dropdown" trigger-label="+ Thêm leg" trigger-size="sm" searchable .items=${availLegs.map((l) => ({ id: l.id, label: l.id, description: `${this.providersMap[l.provider_id] || ""} · ${l.model_id}` }))} @nh-popover-select=${(e: CustomEvent<{ id: string }>) => void this._addLeg(tpl.id, e.detail.id)}></nh-popover>
+                <nh-button size="sm" variant="ghost" label="Nhân bản" @nh-click=${() => { this.cloneSourceId = tpl.id; this.createName = `${tpl.name} (bản sao)`; this._showDlg("studio-create-tpl-dlg"); }}></nh-button>
+                <nh-button size="sm" variant="ghost" label="Đổi tên" @nh-click=${() => { this.renameTplId = tpl.id; this.renameName = tpl.name; this._showDlg("studio-rename-tpl-dlg"); }}></nh-button>
+              `}
+              .body=${html`<div
+                class="nh-studio-chain"
+                @pointerdown=${(e: PointerEvent) => handleChainPointerDown(e, e.currentTarget as HTMLElement, (lid, idx) => void this._moveLeg(tpl.id, lid, idx))}
+              >
+                ${tpl.leg_ids.length === 0
+                  ? html`<nh-empty-state heading="Dây rỗng" description="Thêm ít nhất 1 leg để phục vụ route."></nh-empty-state>`
+                  : tpl.leg_ids.map((lid, idx) => {
+                      const leg = this._effectiveLeg(lid);
+                      if (!leg) return nothing;
+                      const caps: NhLegCapChip[] = CAP_KEYS.map((k) => ({ key: k, allowed: leg.capabilities?.[k]?.mode !== "block" && leg.capabilities?.[k]?.supported !== false }));
+                      return html`<div class="nh-studio-chain-item">
+                        ${idx > 0 ? html`<span class="nh-studio-arrow" aria-hidden="true">${icons.arrowRight(15)}</span>` : nothing}
+                        <nh-leg-card
+                          leg-id=${leg.id}
+                          name=${leg.name}
+                          provider-name=${this.providersMap[leg.provider_id] || leg.provider_id}
+                          model-id=${leg.model_id}
+                          key-count=${leg.credentials?.length ?? 1}
+                          .capabilities=${caps}
+                          status=${leg.enabled ? "active" : "paused"}
+                          ?selected=${this.selectedLegId === leg.id}
+                          ?draft-new=${(tpl.new_leg_ids || []).includes(leg.id)}
+                          draggable
+                          ?can-move-prev=${idx > 0}
+                          ?can-move-next=${idx < tpl.leg_ids.length - 1}
+                          @nh-leg-select=${() => { this.selectedLegId = leg.id; this.selectedTplId = tpl.id; }}
+                          @nh-leg-move=${(e: CustomEvent<{ direction: "prev" | "next" }>) => void this._moveLeg(tpl.id, leg.id, idx + (e.detail.direction === "prev" ? -1 : 1))}
+                          @nh-leg-toggle=${() => void this._setLegAttr(leg.id, "enabled", !leg.enabled)}
+                          @nh-leg-remove=${() => void this._removeLeg(tpl.id, leg.id)}
+                        ></nh-leg-card>
+                      </div>`;
+                    })}
+              </div>`}
+            ></nh-collapsible>`;
+          })}
+          <div class="nh-studio-add-lane">
+            <nh-button variant="primary" size="sm" label="Template mới" .icon=${icons.plus(14)} @nh-click=${() => {
+              this.cloneSourceId = "";
+              this.createName = "";
+              this._showDlg("studio-create-tpl-dlg");
+            }}></nh-button>
+          </div>
+        </div>
+
+        <aside class="nh-card nh-studio-inspector" aria-label="Inspector thuộc tính Leg">
+          <h2 class="nh-card__title">Inspector</h2>
+          ${this._renderInspector()}
+        </aside>
+      </div>
+
+      <nh-error-script-dialog
+        ?open=${this.scriptDlgOpen}
+        leg-id=${selLeg?.id || ""}
+        provider-label=${selLeg ? (this.providersMap[selLeg.provider_id] || "") : ""}
+        model-id=${selLeg?.model_id || ""}
+        .preset=${selLeg?.error_script_preset || "standard"}
+        .script=${selLeg?.error_script || {}}
+        @nh-close=${() => { this.scriptDlgOpen = false; }}
+        @nh-save-script=${(e: CustomEvent<{ legId: string; preset: ErrorPresetKey; script: NhErrorScriptMap }>) => {
+          this.scriptDlgOpen = false;
+          void applyDraftOpWithState(
+            "set_error_script",
+            { leg_id: e.detail.legId, preset: e.detail.preset, rules: e.detail.script },
+            (prev) => {
+              const cur = (prev.leg_overrides[e.detail.legId] ??= { base_entity_revision: 1, fields: {} });
+              cur.fields.error_script_preset = e.detail.preset;
+              cur.fields.error_script = e.detail.script;
+              return prev;
+            },
+            this.version,
+          ).catch((err) => {
+            pushToast({ variant: "error", title: "Lưu kịch bản lỗi thất bại", description: err instanceof Error ? err.message : String(err) });
+          });
+        }}
+      ></nh-error-script-dialog>
+
+      ${renderStudioDialogs({
+        createName: this.createName,
+        cloneSourceId: this.cloneSourceId,
+        renameName: this.renameName,
+        draft: this.draft,
+        clients: this.clients,
+        simClient: this.simClient,
+        simType: this.simType,
+        simResult: this.simResult,
+        busy: this.busy,
+        onCreateName: (v) => { this.createName = v; },
+        onCreateSubmit: () => void this._submitCreateOrClone(),
+        onCreateClose: () => this.querySelector<NhDialog>("#studio-create-tpl-dlg")?.close(),
+        onRenameInput: (v) => { this.renameName = v; },
+        onRenameSubmit: () => void this._submitRename(),
+        onRenameClose: () => this.querySelector<NhDialog>("#studio-rename-tpl-dlg")?.close(),
+        onDiffClose: () => this.querySelector<NhDialog>("#studio-diff-dlg")?.close(),
+        onCommitFromDiff: () => void this._commit(),
+        onSimClient: (v) => { this.simClient = v; },
+        onSimType: (v) => { this.simType = v; },
+        onSimRun: () => void this._runSim(),
+        onSimClose: () => this.querySelector<NhDialog>("#studio-sim-dlg")?.close(),
+      })}
+    </div>`;
+  }
+
+  private async _submitCreateOrClone(): Promise<void> {
+    this.busy = true;
+    try {
+      const tool = this.cloneSourceId ? "clone_template" : "create_template";
+      const args = this.cloneSourceId ? { from_template: this.cloneSourceId, name: this.createName.trim() } : { name: this.createName.trim() };
+      await applyDraftOpWithState(tool, args, (prev, res) => {
+        const tplObj = res.template as { id?: string } | undefined;
+        const id = String(tplObj?.id ?? res.template_id ?? `tpl-${Date.now()}`);
+        const legIds = this.cloneSourceId ? [...(prev.templates.find((t) => t.id === this.cloneSourceId)?.leg_ids ?? [])] : [];
+        prev.templates = [{ id, name: this.createName.trim(), sort_order: 0, leg_ids: legIds }, ...prev.templates].map((x, i) => ({ ...x, sort_order: i }));
+        return prev;
+      }, this.version);
+      this.querySelector<NhDialog>("#studio-create-tpl-dlg")?.close();
+    } catch (err) {
+      pushToast({ variant: "error", title: "Thao tác template thất bại", description: err instanceof Error ? err.message : String(err) });
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async _submitRename(): Promise<void> {
+    this.busy = true;
+    try {
+      await applyDraftOpWithState("rename_template", { template_id: this.renameTplId, name: this.renameName.trim() }, (prev) => {
+        const t = prev.templates.find((x) => x.id === this.renameTplId);
+        if (t) t.name = this.renameName.trim();
+        return prev;
+      }, this.version);
+      this.querySelector<NhDialog>("#studio-rename-tpl-dlg")?.close();
+    } catch (err) {
+      pushToast({ variant: "error", title: "Đổi tên template thất bại", description: err instanceof Error ? err.message : String(err) });
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async _runSim(): Promise<void> {
+    this.busy = true;
+    try {
+      const d = await ensureActiveDraft(this.version);
+      const simTarget = this.simClient || this.clients[0]?.name || "";
+      this.simResult = await apiPost<Record<string, unknown>>(`/api/routing/drafts/${encodeURIComponent(d.draft_id)}/simulate`, {
+        ...(simTarget ? { client: simTarget } : { template_id: this._templates()[0]?.id }),
+        request_type: this.simType,
+      });
+    } catch (err) {
+      pushToast({ variant: "error", title: "Mô phỏng thất bại", description: err instanceof Error ? err.message : String(err) });
+    } finally {
+      this.busy = false;
+    }
   }
 }

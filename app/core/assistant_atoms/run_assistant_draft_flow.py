@@ -33,11 +33,12 @@ def handle_natural_command(
     kind = parsed["kind"]
     if kind == "query_answer":
         tpls = state_info.get("templates") or []
+        ver = state_info.get("current_version") or state_info.get("version") or 1
         return {
             "kind": "query_answer",
-            "message": f"Phiên bản v{state_info.get('current_version')} đang hoạt động với {len(tpls)} mẫu và {len(catalog.get('legs') or [])} leg.",
+            "message": f"Phiên bản v{ver} đang hoạt động với {len(tpls)} mẫu và {len(catalog.get('legs') or [])} leg.",
             "state_summary": {
-                "current_version": state_info.get("current_version"),
+                "current_version": ver,
                 "template_count": len(tpls),
                 "leg_count": len(catalog.get("legs") or []),
                 "client_count": len(state_info.get("clients") or []),

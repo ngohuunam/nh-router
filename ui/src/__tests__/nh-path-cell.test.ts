@@ -1,0 +1,42 @@
+import { afterEach, describe, expect, it } from "vitest";
+import "../components/logs/path-cell";
+import type { NhPathCell } from "../components/logs/path-cell";
+
+describe("<nh-path-cell> (§V)", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("renders compressed chains for >3 hops, gate-blocked text, and error snippet in Light DOM", async () => {
+    const el = document.createElement("nh-path-cell") as NhPathCell;
+    el.hops = [
+      { legId: "A-1", status: "error" },
+      { legId: "B-1", status: "cooldown" },
+      { legId: "C-1", status: "ok" },
+      { legId: "D-1", status: "ok" },
+    ];
+    el.finalError = true;
+    el.errorSnippet = "HTTP 502 upstream timeout after 30s";
+    document.body.appendChild(el);
+    await el.updateComplete;
+
+    expect(el.shadowRoot).toBeNull();
+    expect(el.querySelector(".nh-path-cell--final-error")).not.toBeNull();
+    expect(el.textContent).toContain("A-1");
+    expect(el.textContent).toContain("… (+2)");
+    expect(el.textContent).toContain("D-1");
+    expect(el.querySelector(".nh-path-cell__hop--error")?.textContent).toBe("A-1");
+    expect(el.querySelector(".nh-path-cell__snippet")?.textContent).toContain("HTTP 502");
+  });
+
+  it("renders muted gate-blocked state when no legs ran", async () => {
+    const el = document.createElement("nh-path-cell") as NhPathCell;
+    el.hops = [];
+    el.gateBlocked = true;
+    el.gateReason = "thiếu TOOL";
+    document.body.appendChild(el);
+    await el.updateComplete;
+
+    expect(el.querySelector(".nh-path-cell__gate")?.textContent).toContain("bị cổng chặn");
+  });
+});

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="732" viewBox="0 0 1200 732">
+<rect width="1200" height="732" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">AA · Hộp ghi chú ngữ nghĩa (Note box) — nh-note</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Hộp tĩnh cao tối thiểu 30px · bo 8 · nền tint + viền cùng họ ngữ nghĩa (info / warning) · chữ 11–12 · có icon hoặc chữ dẫn · nội dung chữ đầy đủ, không rút gọn</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">HAI HỌ NGỮ NGHĨA — INFO VÀ WARNING</text>
+<rect x="40" y="132" width="1120" height="44" rx="8" fill="#f1f5f9" stroke="#2563eb"/>
+<circle cx="64" cy="154" r="9" fill="none" stroke="#2563eb" stroke-width="1.8"/><path d="M64 153 v5.5" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round"/><circle cx="64" cy="149.5" r="1.5" fill="#2563eb"/>
+<text x="86" y="158" font-size="12" font-weight="400" fill="#0f172a"><tspan font-weight="600">Token tự sinh khi lưu</tspan><tspan> — sau khi lưu, hệ thống tự sinh token cho client; dán token này vào cấu hình của agent để agent gọi qua router.</tspan></text>
+<text x="40" y="194" font-size="11" font-weight="400" fill="#64748b">info — thông tin cố định người dùng cần biết trước; nền tint và viền cùng họ info.</text>
+<rect x="40" y="208" width="1120" height="44" rx="8" fill="#f1f5f9" stroke="#d97706"/>
+<path d="M64 221 L73 237 L55 237 Z" fill="none" stroke="#d97706" stroke-width="1.8" stroke-linejoin="round"/><path d="M64 228 v4.5" stroke="#d97706" stroke-width="1.8" stroke-linecap="round"/><circle cx="64" cy="235" r="1.3" fill="#d97706"/>
+<text x="86" y="234" font-size="12" font-weight="400" fill="#0f172a"><tspan font-weight="600">Request thuộc loại chưa nối trả lỗi ngay</tspan><tspan> — slot loại nào chưa gán template thì request thuộc loại đó bị từ chối ngay khi vào router, không chờ, không vào hàng đợi.</tspan></text>
+<text x="40" y="270" font-size="11" font-weight="400" fill="#64748b">warning — cảnh báo cố định về hệ quả; nền tint và viền cùng họ warning.</text>
+<text x="40" y="310" font-size="12" font-weight="400" fill="#0f172a">VÍ DỤ TRONG APP</text>
+<rect x="40" y="326" width="540" height="150" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="56" y="350" font-size="13" font-weight="600" fill="#0f172a">Thêm client</text>
+<text x="56" y="376" font-size="12" font-weight="600" fill="#0f172a">Tên client</text>
+<rect x="56" y="384" width="508" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="68" y="407" font-size="13" font-weight="400" fill="#0f172a">Claude Code</text>
+<rect x="56" y="432" width="508" height="32" rx="8" fill="#f1f5f9" stroke="#2563eb"/>
+<circle cx="73" cy="448" r="7" fill="none" stroke="#2563eb" stroke-width="1.6"/><path d="M73 447.5 v4" stroke="#2563eb" stroke-width="1.6" stroke-linecap="round"/><circle cx="73" cy="444.8" r="1.2" fill="#2563eb"/>
+<text x="87" y="452" font-size="11" font-weight="400" fill="#0f172a">Token tự sinh khi lưu — hệ thống tự cấp token sau khi lưu client.</text>
+<rect x="620" y="326" width="540" height="150" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="636" y="348" font-size="11" font-weight="600" fill="#64748b">CLIENT · TEXT_TOOL · VISION · IMAGE</text>
+<path d="M636 358 H1144" stroke="#e2e8f0" stroke-width="1"/>
+<text x="636" y="382" font-size="12" font-weight="400" fill="#0f172a"><tspan>Claude Code</tspan><tspan fill="#64748b"> · Chuẩn · </tspan><tspan fill="#94a3b8">— chưa nối</tspan><tspan fill="#64748b"> · </tspan><tspan fill="#94a3b8">— chưa nối</tspan></text>
+<text x="636" y="406" font-size="12" font-weight="400" fill="#0f172a"><tspan>Cursor</tspan><tspan fill="#64748b"> · Chuẩn · Chuẩn · </tspan><tspan fill="#94a3b8">— chưa nối</tspan></text>
+<rect x="636" y="432" width="508" height="32" rx="8" fill="#f1f5f9" stroke="#d97706"/>
+<path d="M653 441 L659 452 L647 452 Z" fill="none" stroke="#d97706" stroke-width="1.4" stroke-linejoin="round"/><path d="M653 445 v3" stroke="#d97706" stroke-width="1.4" stroke-linecap="round"/><circle cx="653" cy="450" r="0.9" fill="#d97706"/>
+<text x="667" y="452" font-size="11" font-weight="400" fill="#0f172a">Request thuộc loại chưa nối trả lỗi ngay — không vào hàng đợi.</text>
+<text x="40" y="496" font-size="11" font-weight="400" fill="#64748b">Trong dialog Thêm client — đọc trước khi bấm Lưu.</text>
+<text x="620" y="496" font-size="11" font-weight="400" fill="#64748b">Dưới bảng Clients — ghi chú cố định về slot chưa gán template.</text>
+<text x="40" y="536" font-size="12" font-weight="400" fill="#0f172a">PHÂN BIỆT VỚI CÁC THÔNG BÁO KHÁC</text>
+<rect x="40" y="552" width="353" height="58" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="56" y="577" font-size="12" font-weight="600" fill="#0f172a">Note box — mục AA</text>
+<text x="56" y="595" font-size="11" font-weight="400" fill="#64748b">Tĩnh, luôn hiện — đọc TRƯỚC khi hành động.</text>
+<rect x="423" y="552" width="353" height="58" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="439" y="577" font-size="12" font-weight="600" fill="#0f172a">Toast — mục F</text>
+<text x="439" y="595" font-size="11" font-weight="400" fill="#64748b">Xuất hiện SAU hành động — tự biến mất.</text>
+<rect x="807" y="552" width="353" height="58" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="823" y="577" font-size="12" font-weight="600" fill="#0f172a">Thanh trạng thái — mục N</text>
+<text x="823" y="595" font-size="11" font-weight="400" fill="#64748b">Thay đổi theo TIẾN TRÌNH đang chạy.</text>
+<text x="40" y="650" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="674" font-size="12" font-weight="400" fill="#64748b">•  Hộp tĩnh, luôn hiện tại chỗ — cho thông tin cố định cần thấy trước khi hành động; không dùng thay Toast (sau hành động) hay thanh trạng thái (theo tiến trình).</text>
+<text x="40" y="694" font-size="12" font-weight="400" fill="#64748b">•  Nền tint + viền cùng họ ngữ nghĩa với nội dung (info / warning); chữ 11–12, có icon hoặc chữ dẫn ở đầu hộp.</text>
+<text x="40" y="714" font-size="12" font-weight="400" fill="#64748b">•  Nội dung là chữ đầy đủ, không rút gọn — để người dùng và agent đọc được nguyên văn.</text>
+</svg>

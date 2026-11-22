@@ -108,6 +108,40 @@ def toggle_client_direct(
     return {"id": client_id, "enabled": bool(updated["enabled"])}
 
 
+def update_client_direct(
+    storage: StorageManager,
+    snapshot_store: SnapshotStore,
+    ctx: InvocationContext,
+    client_id: str,
+    fields: dict[str, Any],
+) -> dict[str, Any]:
+    """Cập nhật bật/tắt hoặc đổi tên client trực tiếp vào catalog."""
+    require_permission(ctx, "catalog_mutate", require_csrf_for_ui=True)
+    with storage.transaction() as conn:
+        c = get_client(conn, client_id)
+        if not c:
+            raise NotFoundError(f"Không tìm thấy client '{client_id}'")
+        updates: dict[str, Any] = {}
+        if "enabled" in fields:
+            next_enabled = bool(fields["enabled"])
+            if bool(c["is_internal"]) and not next_enabled:
+                raise ConflictError("Không được tắt client nội bộ 'Assistant'")
+            updates["enabled"] = next_enabled
+        if "name" in fields:
+            clean_name = str(fields["name"] or "").strip()
+            if not clean_name:
+                raise BadParamError("Tên client không được để trống")
+            if any(x["id"] != client_id and x["name"].lower() == clean_name.lower() for x in list_clients(conn)):
+                raise ConflictError(f"Tên client '{clean_name}' đã tồn tại")
+            updates["name"] = clean_name
+        updated = update_client_fields(conn, client_id, updates)
+        bump_catalog_revision(conn, ctx.actor_id)
+        snap = build_snapshot_from_conn(conn)
+    snapshot_store.publish_if_newer(snap)
+    row = updated or c
+    return {"id": client_id, "name": row["name"], "enabled": bool(row["enabled"]), "token_masked": row["token_masked"]}
+
+
 def rotate_client_token_direct(
     storage: StorageManager, snapshot_store: SnapshotStore, ctx: InvocationContext, client_id: str
 ) -> dict[str, Any]:

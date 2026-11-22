@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="710" viewBox="0 0 1200 710">
+<rect width="1200" height="710" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">AC · Dropdown chọn (Select) — nh-select</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Dùng thẻ &lt;select&gt; gốc · trạng thái đóng được style đầy đủ theo hệ token · danh sách mở giữ dạng native của hệ điều hành · không tự chế listbox bằng div</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">TRẠNG THÁI ĐÓNG — NHƯ Ô NHẬP (MỤC C)</text>
+<text x="40" y="140" font-size="12" font-weight="600" fill="#0f172a">Template cho TEXT_TOOL</text>
+<rect x="40" y="148" width="333" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="52" y="171" font-size="13" font-weight="400" fill="#0f172a">Chuẩn</text>
+<path d="M344 160 l5.5 5.5 l5.5 -5.5" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="40" y="202" font-size="11" font-weight="400" fill="#94a3b8">Ô đóng style đầy đủ như ô nhập.</text>
+<text x="40" y="224" font-size="11" font-weight="400" fill="#64748b">Cao 36px · bo 8 · viền --border-strong · chữ 13.</text>
+<text x="413" y="140" font-size="12" font-weight="600" fill="#0f172a">Template cho VISION</text>
+<rect x="413" y="148" width="333" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1"/><text x="425" y="171" font-size="13" font-weight="400" fill="#94a3b8">— chưa nối</text>
+<path d="M717 160 l5.5 5.5 l5.5 -5.5" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="413" y="202" font-size="11" font-weight="400" fill="#94a3b8">Chưa gán: giá trị hiện chữ --faint.</text>
+<text x="413" y="224" font-size="11" font-weight="400" fill="#64748b">Chevron 14px ở bên phải, màu --muted.</text>
+<text x="787" y="140" font-size="12" font-weight="600" fill="#0f172a">Nguồn số dư ví</text>
+<rect x="784" y="145" width="339" height="42" rx="11" fill="none" stroke="#2563eb" stroke-opacity="0.2" stroke-width="3"/><rect x="787" y="148" width="333" height="36" rx="8" fill="#ffffff" stroke="#2563eb"/><text x="799" y="171" font-size="13" font-weight="400" fill="#0f172a">Lấy từ API</text>
+<path d="M1092 160 l5.5 5.5 l5.5 -5.5" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="787" y="202" font-size="11" font-weight="400" fill="#94a3b8">Focus: viền accent + vòng mờ 3px.</text>
+<text x="787" y="224" font-size="11" font-weight="400" fill="#64748b">Bản trong ô bảng (mục Z) cao 30px.</text>
+<text x="40" y="268" font-size="12" font-weight="400" fill="#0f172a">DANH SÁCH MỞ</text>
+<text x="40" y="292" font-size="12" font-weight="600" fill="#0f172a">Hiện tại — native của hệ điều hành</text>
+<rect x="40" y="300" width="520" height="112" rx="6" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="56" y="328" font-size="13" font-weight="400" fill="#0f172a">Chuẩn</text>
+<text x="56" y="356" font-size="13" font-weight="400" fill="#0f172a">Tiết kiệm</text>
+<text x="56" y="384" font-size="13" font-weight="400" fill="#0f172a">Mạnh nhất</text>
+<text x="40" y="432" font-size="11" font-weight="400" fill="#64748b">Trình duyệt / hệ điều hành tự vẽ danh sách mở —</text>
+<text x="40" y="450" font-size="11" font-weight="400" fill="#64748b">app không can thiệp vào dạng hiển thị này.</text>
+<text x="40" y="468" font-size="11" font-weight="400" fill="#64748b">Đã thử customizable select ở bản demo 2026-11-19: option vỡ hiển thị trên Chrome hiện hành nên đã gỡ.</text>
+<text x="600" y="292" font-size="12" font-weight="600" fill="#0f172a">Thiết kế đích — khi customizable select ổn định</text>
+<rect x="605" y="305" width="520" height="112" rx="10" fill="#e2e8f0"/>
+<rect x="600" y="300" width="520" height="112" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="606" y="306" width="508" height="32" rx="6" fill="#f1f5f9"/><text x="618" y="327" font-size="13" font-weight="400" fill="#0f172a">Tiết kiệm</text>
+<rect x="606" y="338" width="508" height="32" rx="6" fill="#2563eb" fill-opacity="0.12"/><path d="M617 354 l4 4 l7 -8" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="638" y="359" font-size="13" font-weight="600" fill="#0f172a">Chuẩn</text>
+<text x="618" y="391" font-size="13" font-weight="400" fill="#94a3b8">Mạnh nhất — provider đang tắt</text>
+<text x="600" y="432" font-size="11" font-weight="400" fill="#64748b">Option cao 32px, bo 6, đệm 6px · hover = nền --surface-muted.</text>
+<text x="600" y="450" font-size="11" font-weight="400" fill="#64748b">Đang chọn = nền accent tint + dấu tích trước nhãn + chữ 600 · bị vô hiệu = chữ --faint.</text>
+<text x="40" y="508" font-size="12" font-weight="400" fill="#0f172a">KHÔNG DÙNG SELECT KHI DANH SÁCH DÀI</text>
+<rect x="40" y="524" width="1120" height="44" rx="8" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="60" y="552" font-size="12" font-weight="400" fill="#0f172a">Danh sách dài hơn ~8 mục hoặc cần tìm kiếm → dùng dropdown chọn nhanh có ô tìm của mục J. Ví dụ: chọn template khi danh sách template dài; “Lấy từ API” ở form leg.</text>
+<text x="40" y="608" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="632" font-size="12" font-weight="400" fill="#64748b">•  Trạng thái đóng: cao 36px (bản trong ô bảng của mục Z: 30px), bo 8, chữ 13, chevron 14px ở phải; giá trị “— chưa nối” hiện chữ --faint.</text>
+<text x="40" y="652" font-size="12" font-weight="400" fill="#64748b">•  Danh sách mở giữ dạng native của hệ điều hành; customizable select chỉ áp dụng lại khi ổn định và đã kiểm chứng trên bản dựng thật.</text>
+<text x="40" y="672" font-size="12" font-weight="400" fill="#64748b">•  Không tự chế listbox bằng div — mất ngữ nghĩa và thao tác bàn phím cho agent và người dùng.</text>
+<text x="40" y="692" font-size="12" font-weight="400" fill="#64748b">•  Chiều cao picker tối đa ~280px, cuộn theo mục M; trên mobile picker giữ dạng native của hệ điều hành.</text>
+</svg>

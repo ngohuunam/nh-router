@@ -1,7 +1,7 @@
 # COMPONENT-DEV-GUIDE.md — Quy trình phát triển bộ component UI (Lit + Vite)
 
 **Phiên bản:** `1.2-nh-router`
-**Ngày lập:** `2026-11-21`
+**Ngày lập:** `2026-11-21` · **Cập nhật:** `2026-11-22`
 **Nguồn:** điều chỉnh từ bản guide `1.1` do người dùng cung cấp cùng ngày. **Hai điều chỉnh đã chốt** so với bản 1.1:
 
 1. **File nguồn đặt tên theo tag** (`nh-button.ts` thay vì `button.ts` trong mẫu gốc) — tên file = tên tag = grep 1-hop, khớp pattern `nh-command-palette.ts` sẵn có và triết lý đặt tên `1-Hop Glob` (`A4`) của backend.
@@ -201,26 +201,20 @@ Chỉ component `APPROVED` mới được xem là sẵn sàng để lắp ráp t
 **Quyết định 2026-11-21 (người dùng):** KHÔNG xây guard vitest tự động quét cấu trúc folder
 (kiểu `A8` của backend) — cấu trúc đảm bảo bằng quy trình §6 + review. Đừng đề xuất lại.
 
-## 7. Hiện trạng ban đầu (chốt 2026-11-21)
+## 7. Hiện trạng triển khai (chốt 2026-11-22)
 
-- **Bản chất code UI hiện tại:** Hoàn toàn **chưa triển khai dev UI chính thức**. Toàn bộ mã trong `ui/src/screens/`,
-  `main.ts` và 2 folder component hiện có chỉ là **scaffolding / wireframe tạm thời** nhằm kết nối API và kiểm thử
-  backend. Khi bắt đầu phát triển UI thật, sẽ thay thế dần bằng các component chuẩn theo đúng quy trình folder.
-- **Trang Showcase (`ui/showcase.html` + `ui/src/showcase/`):** đã dựng xong (Light/Dark + Desktop/Mobile 390px, hiển thị `nh-button`, `nh-badge`, `nh-form-field`, `nh-segmented`, `nh-table`, `nh-toast`).
-- **Component chính thức đã triển khai (theo chu trình 6 bước):**
-  - `components/common/button/` (`nh-button.ts`, `nh-button.styles.ts`, `index.ts`) — §A. Trạng thái: `APPROVED` (`nh-button.test.ts` 8/8 PASS + Visual QA trên `showcase.html` PASS).
-  - `components/common/badge/` (`nh-badge.ts`, `nh-badge.styles.ts`, `index.ts`) — §B. Trạng thái: `APPROVED` (`nh-badge.test.ts` 6/6 PASS + Visual QA trên `showcase.html` PASS).
-  - `components/common/form-field/` (`nh-form-field.ts`, `nh-form-field.styles.ts`, `index.ts`) — §C. Trạng thái: `APPROVED` (`nh-form-field.test.ts` 6/6 PASS + Visual QA trên `showcase.html` PASS).
-  - `components/common/segmented/` (`nh-segmented.ts`, `nh-segmented.styles.ts`, `index.ts`) — §D. Trạng thái: `APPROVED` (`nh-segmented.test.ts` 5/5 PASS + Visual QA trên `showcase.html` PASS).
-  - `components/common/table/` (`nh-table.ts`, `nh-table.styles.ts`, `index.ts`) — §E. Trạng thái: `APPROVED` (`nh-table.test.ts` 4/4 PASS + Visual QA trên `showcase.html` PASS).
-  - `components/common/toast/` (`nh-toast.ts`, `nh-toast.styles.ts`, `nh-toast.timer.ts`, `nh-toast.types.ts`, `index.ts`) — §F. Trạng thái: `APPROVED` (`nh-toast.test.ts` 5/5 PASS + Visual QA trên `showcase.html` + tích hợp `<nh-table>` PASS).
-  - `components/common/empty-state/` (`nh-empty-state.ts`, `nh-empty-state.styles.ts`, `index.ts`) — §G. Trạng thái: `APPROVED` (`nh-empty-state.test.ts` 5/5 PASS + Browser QA trên `showcase.html` Light/Dark + Desktop/Mobile 390px + cặp đối lập cùng hàng chênh `top` 0px + ô `<nh-empty-state>` trong `<nh-table>` không bắn nhầm `nh-row-click`).
-- **2 component tạm thời có sẵn** được đưa sang folder theo §2.2, kèm `spec.md` + snapshot `design-light.svg`/`design-dark.svg`:
-  - `components/app/command-palette/nh-command-palette.ts` — §AB · UI-SPEC §16. Trạng thái: `IMPLEMENTED` (bản tối giản, sai lệch §AB — xem spec.md).
-  - `components/studio/error-script-dialog/nh-error-script-dialog.ts` — §P · UI-SPEC §11. Trạng thái: `IMPLEMENTED` (bản tối giản, sai lệch §P — xem spec.md).
-- Cả 2 đang dùng class toàn cục `app.css` (`.nh-dialog*`, `.nh-btn`, `.nh-table`, `.nh-select`...) —
-  chưa tách `*.styles.ts`; điểm này ghi trong từng `spec.md` và được tách dần theo §3.
-- **Chưa làm:** 20 folder component còn lại (chỉ tồn tại trên giấy ở §2.3); tách styles component khỏi `app.css`
-  (`app.css` giữ shell + rule dùng chung mục M).
-- **Chưa verify trên trình duyệt thật:** mọi pattern mới (`@starting-style`, `moveBefore`,
-  `interestfor`, `focusgroup`...) cần kiểm chứng theo `docs/UI-AUDIT-2026-11-20.md`.
+- **Hoàn thành đầy đủ Web UI `nh-router` (`30/30` components `APPROVED` · Showcase `30/30` · `<nh-app>` shell · `5` màn hình chính):**
+  - Toàn bộ scaffolding tạm cũ đã được thay thế hoàn toàn. `app.css` chỉ giữ layout shell, màn hình và utility dùng chung; toàn bộ CSS component nằm trong từng `*.styles.ts` dùng token `tokens.css` + `animation.css` qua `adoptedStyleSheets` (**0 token thiếu**).
+  - **8 component gốc (§A–§H):** `common/button/`, `badge/`, `form-field/`, `segmented/`, `table/`, `toast/`, `empty-state/`, `dialog/` (`APPROVED` — 2026-11-21).
+  - **22 component hoàn thiện tiếp theo (`APPROVED` — 2026-11-22):**
+    - `common/` (§J, §K, §L, §N, §AA, §AC, §AE): `popover/`, `collapsible/`, `loading/`, `process-bar/`, `note-box/`, `select/`, `quick-filter/`.
+    - `studio/` (§O, §P): `leg-card/`, `error-script-dialog/` (nâng cấp lên `<nh-dialog>` + step chips).
+    - `providers/` (§Q–§U): `external-link/`, `masked-secret/` (kèm reveal audit 30s), `danger-zone/`, `quota-bar/` (`<progress>`), `oauth-row/`.
+    - `logs/` (§V–§Y, §AD): `path-cell/`, `turn-row/` (lazy batch 10), `attempt-list/`, `tag-chip/`, `pagination/`.
+    - `clients/` (§Z): `assign-cell/`.
+    - `dashboard/` (§AF): `chart/` (SVG 2 tầng).
+    - `app/` (§AB): `command-palette/` (nâng cấp lên `<nh-dialog>` + `<search>` + AI ⌘K).
+  - **Trang Showcase (`ui/showcase.html` + `ui/src/showcase/`):** module hóa (`showcase-data.ts`, `stages-common.ts`, `stages-studio-providers.ts`, `stages-logs-clients-dashboard.ts`, `main.ts`), `30/30` tabs `APPROVED`, Light/Dark, Desktop/Mobile `390px`, bảng `TỔ HỢP TƯƠNG TÁC` trên `<nh-table>`.
+  - **Kiểm thử:** Vitest **33/33 files, 96/96 tests PASS**, `tsc && vite build` PASS; Playwright Chromium headless QA (`showcase.html` + live 5 màn hình kết nối FastAPI) **0 lỗi console, 0 HTTP error, 0 overflow 390px** (dùng thay thế khi Chrome DevTools MCP lỗi `DevToolsActivePort ENOENT`).
+- **Hạn chế / chưa kiểm thử trên thiết bị vật lý:** `nh-form-field.ts` còn `284` dòng từ đợt trước (`29` component `.ts` còn lại đều `<= 250` dòng); chưa kiểm thử trên màn hình cảm ứng thật (`@media (pointer: coarse)`), screen reader thực tế hoặc chế độ High Contrast (`@media (forced-colors: active)`).
+- **Ghi chú vận hành bảo mật:** Khi chạy nhiều tiến trình chia sẻ chung SQLite DB (vd: seed/CLI + `uvicorn` daemon), bắt buộc đặt cùng `NH_ROUTER_SECRET_KEY` để giải mã AEAD key nhất quán.

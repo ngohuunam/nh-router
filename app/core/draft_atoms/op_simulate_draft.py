@@ -64,7 +64,7 @@ def simulate_route(
     )
 
     tpl_ref = request_profile.get("template_id") or request_profile.get("template")
-    client_ref = request_profile.get("client_id") or request_profile.get("client")
+    client_ref = request_profile.get("client_id") or request_profile.get("client") or request_profile.get("client_name")
     if client_ref:
         c_match = next((c for c in clients.values() if c["id"] == client_ref or c["name"] == client_ref), None)
         if not c_match:

@@ -84,7 +84,7 @@ export class NhTable<T = any> extends LitElement {
   private handleRowClick(event: MouseEvent, row: T, index: number) {
     if (!this.clickable) return;
     const target = event.target as HTMLElement | null;
-    if (target?.closest("button, a, input, select, textarea, label, nh-form-field, nh-segmented, nh-button")) {
+    if (target?.closest("button, a, input, select, textarea, label, nh-form-field, nh-segmented, nh-button, nh-popover, nh-select, nh-assign-cell, nh-tag-chip, nh-masked-secret, nh-external-link, nh-collapsible")) {
       return;
     }
     this.emitRowClick(row, index);

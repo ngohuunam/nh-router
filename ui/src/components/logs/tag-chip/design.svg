@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="812" viewBox="0 0 1200 812">
+<rect width="1200" height="812" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">Y · Nhãn gắn — Tag · cho request / lượt trong Logs</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Chip cao 20–22px, bo tròn: chấm màu (bảng 8 màu cố định) + chữ nhãn · màu chỉ để phân loại nhanh, nghĩa nằm ở chữ</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">CHIP TAG &amp; BẢNG 8 MÀU CHẤM</text>
+<rect x="40" y="132" width="92" height="22" rx="11" fill="#f1f5f9" stroke="#cbd5e1"/><circle cx="54" cy="143" r="4" fill="#2563eb"/><text x="64" y="147" font-size="11" font-weight="600" fill="#0f172a">khách VIP</text>
+<rect x="146" y="132" width="70" height="22" rx="11" fill="#f1f5f9" stroke="#cbd5e1"/><circle cx="160" cy="143" r="4" fill="#dc2626"/><text x="170" y="147" font-size="11" font-weight="600" fill="#0f172a">lỗi lạ</text>
+<rect x="230" y="132" width="104" height="22" rx="11" fill="#f1f5f9" stroke="#cbd5e1"/><circle cx="244" cy="143" r="4" fill="#16a34a"/><text x="254" y="147" font-size="11" font-weight="600" fill="#0f172a">đã đối soát</text>
+<rect x="348" y="132" width="92" height="22" rx="11" fill="#f1f5f9" stroke="#cbd5e1"/><circle cx="362" cy="143" r="4" fill="#d97706"/><text x="372" y="147" font-size="11" font-weight="600" fill="#0f172a">chờ xử lý</text>
+<rect x="454" y="132" width="100" height="22" rx="11" fill="#f1f5f9" stroke="#cbd5e1"/><circle cx="468" cy="143" r="4" fill="#64748b"/><text x="478" y="147" font-size="11" font-weight="600" fill="#0f172a">test nội bộ</text>
+<rect x="568" y="132" width="82" height="22" rx="11" fill="#f1f5f9" stroke="#cbd5e1"/><circle cx="582" cy="143" r="4" fill="#94a3b8"/><text x="592" y="147" font-size="11" font-weight="600" fill="#0f172a">hóa đơn</text>
+<rect x="664" y="132" width="56" height="22" rx="11" fill="#f1f5f9" stroke="#cbd5e1"/><circle cx="678" cy="143" r="4" fill="#0f172a"/><text x="688" y="147" font-size="11" font-weight="600" fill="#0f172a">gấp</text>
+<rect x="734" y="132" width="86" height="22" rx="11" fill="#f1f5f9" stroke="#cbd5e1"/><circle cx="748" cy="143" r="4" fill="#cbd5e1"/><text x="758" y="147" font-size="11" font-weight="600" fill="#0f172a">theo dõi</text>
+<text x="40" y="176" font-size="11" font-weight="400" fill="#64748b">Bảng 8 màu chấm cố định — không tự thêm màu mới.</text>
+<text x="40" y="216" font-size="12" font-weight="400" fill="#0f172a">CHIP TRONG BẢNG vs TRONG KHU VỰC SỬA</text>
+<text x="40" y="242" font-size="12" font-weight="600" fill="#0f172a">Trong bảng Logs (chế độ xem)</text>
+<rect x="40" y="254" width="110" height="22" rx="11" fill="#f1f5f9" stroke="#cbd5e1"/><circle cx="54" cy="265" r="4" fill="#2563eb"/><text x="64" y="269" font-size="11" font-weight="600" fill="#0f172a">khách VIP</text>
+<text x="40" y="298" font-size="11" font-weight="400" fill="#64748b">Không có × — chỉ để hiển thị.</text>
+<text x="620" y="242" font-size="12" font-weight="600" fill="#0f172a">Trong chi tiết log (khu vực sửa)</text>
+<rect x="620" y="254" width="126" height="22" rx="11" fill="#f1f5f9" stroke="#cbd5e1"/><circle cx="634" cy="265" r="4" fill="#2563eb"/><text x="644" y="269" font-size="11" font-weight="600" fill="#0f172a">khách VIP</text>
+<path d="M728 260 l8 10 M736 260 l-8 10" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"/>
+<text x="620" y="298" font-size="11" font-weight="400" fill="#64748b">Có × để gỡ tag khỏi request / lượt.</text>
+<text x="40" y="338" font-size="12" font-weight="400" fill="#0f172a">NÚT "+ TAG" &amp; POPOVER GẮN TAG</text>
+<rect x="40" y="354" width="96" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-dasharray="5 4"/>
+<text x="88" y="375" font-size="12" font-weight="400" fill="#0f172a" text-anchor="middle">+ Tag</text>
+<text x="40" y="410" font-size="11" font-weight="400" fill="#64748b">Nút "+ Tag" viền đứt mở popover gắn tag (mục J).</text>
+<rect x="620" y="354" width="320" height="196" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="638" y="370" width="284" height="32" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="650" y="390" font-size="12" font-weight="400" fill="#0f172a">tag mới</text>
+<rect x="638" y="424" width="14" height="14" rx="3" fill="#2563eb" stroke="#2563eb"/>
+<path d="M641 431 l3 3 l5 -6" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="662" y="435" font-size="12" font-weight="400" fill="#0f172a">khách VIP</text>
+<text x="922" y="435" font-size="11" font-weight="400" fill="#94a3b8" text-anchor="end">đã gắn</text>
+<rect x="638" y="452" width="14" height="14" rx="3" fill="#2563eb" stroke="#2563eb"/>
+<path d="M641 459 l3 3 l5 -6" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="662" y="463" font-size="12" font-weight="400" fill="#0f172a">đã đối soát</text>
+<text x="922" y="463" font-size="11" font-weight="400" fill="#94a3b8" text-anchor="end">đã gắn</text>
+<rect x="638" y="480" width="14" height="14" rx="3" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="662" y="491" font-size="12" font-weight="400" fill="#0f172a">lỗi lạ</text>
+<path d="M638 506 H922" stroke="#e2e8f0" stroke-width="1"/>
+<text x="638" y="530" font-size="12" font-weight="600" fill="#2563eb">+ Tạo tag mới: "tag mới"</text>
+<text x="620" y="574" font-size="11" font-weight="400" fill="#64748b">Ô tìm + danh sách tag sẵn có dạng tick chọn — gắn/gỡ có hiệu lực ngay;</text>
+<text x="620" y="592" font-size="11" font-weight="400" fill="#64748b">dòng cuối tạo tag mới từ chính chữ đang gõ.</text>
+<text x="40" y="614" font-size="12" font-weight="400" fill="#0f172a">HAI CẤP TAG RIÊNG</text>
+<text x="40" y="630" font-size="12" font-weight="600" fill="#0f172a">Của request:</text>
+<rect x="140" y="616" width="92" height="20" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/><circle cx="153" cy="626" r="3.5" fill="#2563eb"/><text x="162" y="630" font-size="11" font-weight="600" fill="#0f172a">khách VIP</text>
+<rect x="246" y="616" width="70" height="20" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/><circle cx="259" cy="626" r="3.5" fill="#dc2626"/><text x="268" y="630" font-size="11" font-weight="600" fill="#0f172a">lỗi lạ</text>
+<text x="560" y="630" font-size="12" font-weight="600" fill="#0f172a">Của lượt:</text>
+<rect x="640" y="616" width="104" height="20" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/><circle cx="653" cy="626" r="3.5" fill="#16a34a"/><text x="662" y="630" font-size="11" font-weight="600" fill="#0f172a">đã đối soát</text>
+<rect x="758" y="616" width="92" height="20" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/><circle cx="771" cy="626" r="3.5" fill="#d97706"/><text x="780" y="630" font-size="11" font-weight="600" fill="#0f172a">chờ xử lý</text>
+<text x="40" y="664" font-size="11" font-weight="400" fill="#64748b">Tag của request và tag của lượt là hai cấp riêng — bộ lọc Tag của Logs lọc được cả hai cấp.</text>
+<text x="40" y="698" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="724" font-size="12" font-weight="400" fill="#64748b">•  Chip cao 20–22px, bo tròn: chấm màu thuộc bảng 8 màu cố định + chữ nhãn; nghĩa nằm ở chữ, màu chỉ để phân loại nhanh.</text>
+<text x="40" y="744" font-size="12" font-weight="400" fill="#64748b">•  Chip trong bảng (chế độ xem) không có ×; chip trong khu vực sửa (chi tiết log) có × để gỡ.</text>
+<text x="40" y="764" font-size="12" font-weight="400" fill="#64748b">•  Nút "+ Tag" viền đứt mở popover: ô tìm + tick chọn gắn/gỡ hiệu lực ngay + tạo tag mới từ chính chữ đang gõ.</text>
+<text x="40" y="784" font-size="12" font-weight="400" fill="#64748b">•  Tag tồn tại ở hai cấp riêng — request và lượt; bộ lọc Tag lọc được cả hai cấp; agent đọc/gắn tag qua cùng bề mặt dữ liệu với người dùng.</text>
+</svg>

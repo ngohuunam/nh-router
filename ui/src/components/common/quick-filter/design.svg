@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="736" viewBox="0 0 1200 736">
+<rect width="1200" height="736" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">AE · Thanh lọc nhanh (Quick filter) — nh-quick-filter</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Một hàng gọn phía trên danh sách · áp dụng ngay khi gõ/bấm — không nút Áp dụng, không dialog · trạng thái hiển thị thuần túy, không thuộc bản nháp, mất khi tải lại trang</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">TRANG CLIENTS — TÌM THEO TÊN + CHIP TRẠNG THÁI</text>
+<rect x="40" y="132" width="360" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<circle cx="61" cy="150" r="6" fill="none" stroke="#94a3b8" stroke-width="1.8"/><path d="M65.4 154.4 L71 160" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round"/>
+<text x="80" y="155" font-size="13" font-weight="400" fill="#0f172a">claude</text>
+<rect x="420" y="140" width="88" height="28" rx="14" fill="#2563eb"/><text x="464" y="158" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">Đang bật</text>
+<rect x="520" y="140" width="74" height="28" rx="14" fill="#ffffff" stroke="#cbd5e1"/><text x="557" y="158" font-size="12" font-weight="400" fill="#0f172a" text-anchor="middle">Đã tắt</text>
+<text x="622" y="159" font-size="12" font-weight="400" fill="#64748b">Đang hiện 3/12 client</text>
+<circle cx="806" cy="150" r="8" fill="#ffffff" stroke="#cbd5e1"/><path d="M803 147 l6 6 M809 147 l-6 6" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"/>
+<text x="822" y="155" font-size="12" font-weight="400" fill="#2563eb">Xóa lọc</text>
+<text x="40" y="192" font-size="11" font-weight="400" fill="#64748b">Ô tìm kiếm cao 36px, có icon kính lúp vẽ bằng nét, placeholder ghi rõ phạm vi tìm · chip lọc cao 28px.</text>
+<text x="40" y="210" font-size="11" font-weight="400" fill="#64748b">Chip đang chọn = nền accent đặc, chữ trắng đậm · bỏ chọn quay về nền surface, viền border · dòng đếm “Đang hiện n/m” và nút xóa lọc chỉ hiện khi đang lọc.</text>
+<text x="40" y="250" font-size="12" font-weight="400" fill="#0f172a">ROUTING STUDIO — TÌM TEMPLATE / LEG / PROVIDER + CHIP CÓ LỖI / CHƯA GÁN</text>
+<rect x="40" y="266" width="360" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<circle cx="61" cy="284" r="6" fill="none" stroke="#94a3b8" stroke-width="1.8"/><path d="M65.4 288.4 L71 294" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round"/>
+<text x="80" y="289" font-size="13" font-weight="400" fill="#94a3b8">Tìm template, leg hoặc provider…</text>
+<rect x="420" y="274" width="72" height="28" rx="14" fill="#2563eb"/><text x="456" y="292" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">Có lỗi</text>
+<rect x="504" y="274" width="88" height="28" rx="14" fill="#ffffff" stroke="#cbd5e1"/><text x="548" y="292" font-size="12" font-weight="400" fill="#0f172a" text-anchor="middle">Chưa gán</text>
+<text x="620" y="293" font-size="12" font-weight="400" fill="#64748b">Đang hiện 2/6 template</text>
+<circle cx="806" cy="284" r="8" fill="#ffffff" stroke="#cbd5e1"/><path d="M803 281 l6 6 M809 281 l-6 6" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"/>
+<text x="822" y="289" font-size="12" font-weight="400" fill="#2563eb">Xóa lọc</text>
+<rect x="40" y="318" width="720" height="76" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="56" y="341" font-size="12" font-weight="600" fill="#0f172a">Template “Chuẩn” · TEXT_TOOL</text>
+<rect x="56" y="350" width="240" height="30" rx="6" fill="#ffffff" stroke="#cbd5e1"/><text x="68" y="369" font-size="12" font-weight="400" fill="#0f172a">APIKEY.FAN · claude-sonnet</text>
+<rect x="309" y="347" width="286" height="36" rx="9" fill="none" stroke="#2563eb" stroke-opacity="0.25" stroke-width="3"/>
+<rect x="312" y="350" width="280" height="30" rx="6" fill="#ffffff" stroke="#2563eb"/><circle cx="328" cy="365" r="3.5" fill="#dc2626"/><text x="338" y="369" font-size="12" font-weight="400" fill="#0f172a">STALI · claude-sonnet · lỗi 5xx</text>
+<text x="40" y="416" font-size="11" font-weight="400" fill="#64748b">Lane khớp theo leg thì tự mở và khoanh sáng leg khớp — chip “Có lỗi” đang chọn nên leg lỗi được khoanh sáng.</text>
+<text x="40" y="456" font-size="12" font-weight="400" fill="#0f172a">KHÔNG KHỚP KẾT QUẢ NÀO — TRẠNG THÁI RỖNG (MỤC G)</text>
+<rect x="40" y="472" width="720" height="100" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="400" y="512" font-size="13" font-weight="400" fill="#64748b" text-anchor="middle">Không có client nào khớp với bộ lọc hiện tại.</text>
+<rect x="345" y="526" width="110" height="30" rx="8" fill="#ffffff" stroke="#cbd5e1"/><path d="M358 536 l8 8 M366 536 l-8 8" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"/><text x="373" y="546" font-size="12" font-weight="400" fill="#0f172a">Xóa lọc</text>
+<text x="40" y="594" font-size="11" font-weight="400" fill="#64748b">Trạng thái rỗng luôn kèm nút xóa lọc để quay lại danh sách đầy đủ.</text>
+<text x="40" y="634" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="658" font-size="12" font-weight="400" fill="#64748b">•  Áp dụng ngay khi gõ hoặc bấm — không có nút “Áp dụng”, không mở dialog.</text>
+<text x="40" y="678" font-size="12" font-weight="400" fill="#64748b">•  Trạng thái hiển thị thuần túy: không thuộc bản nháp, không đổi dữ liệu, mất khi tải lại trang.</text>
+<text x="40" y="698" font-size="12" font-weight="400" fill="#64748b">•  Khác trang Logs (§14): Logs dùng bộ lọc đầy đủ hai hàng + phân trang lazy vì dữ liệu lớn; lọc nhanh chỉ cho danh sách đã có sẵn trong trang.</text>
+<text x="40" y="718" font-size="12" font-weight="400" fill="#64748b">•  Nơi dùng: trang Clients (tìm tên + chip trạng thái) · Routing Studio (tìm template / leg / provider + chip Có lỗi / Chưa gán).</text>
+</svg>

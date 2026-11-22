@@ -8,10 +8,7 @@
 
 - Web UI là **BỀ MẶT PHỤ** của nh-router. Bề mặt chính là CLI `nhctl`. UI không chứa logic nghiệp vụ —
   nó gọi REST API `/api/*` cùng origin (dev: Vite proxy sang `http://127.0.0.1:8000`).
-- **HIỆN TRẠNG PHÁT TRIỂN: HOÀN TOÀN CHƯA TRIỂN KHAI DEV UI CHÍNH THỨC.** Mọi code UI hiện có trong
-  `screens/`, `main.ts`, hay 2 dialog trong `components/` chỉ là **scaffolding / wireframe tạm thời**
-  nhằm kết nối API và kiểm thử backend. Khi bắt đầu triển khai UI chính thức tới đâu, sẽ thay thế/đập bỏ
-  phần code tạm này bằng các component chuẩn chỉ theo đúng quy trình folder (§3, §6).
+- **HIỆN TRẠNG PHÁT TRIỂN (chốt 2026-11-22): ĐÃ HOÀN TẤT 30/30 COMPONENTS `APPROVED` (§A–§AF), TRANG SHOWCASE (`showcase.html`) VÀ ĐẦY ĐỦ 5 MÀN HÌNH CHÍNH + `<nh-app>` SHELL.** Toàn bộ scaffolding tạm đã được thay thế bằng component chuẩn (Light DOM, CSS tokens + `animation.css`, `adoptedStyleSheets`), kết nối REST + SSE (`/api/events`) và kiểm chứng trực quan bằng Playwright Chromium (Chrome DevTools MCP không khả dụng do `DevToolsActivePort ENOENT`).
 - Stack: **Lit 3 + TypeScript + Vite 6**, **Light DOM bắt buộc** (`createRenderRoot() { return this; }` —
   cấm Shadow DOM), tokens thuần CSS (`src/styles/tokens.css` + `src/styles/animation.css`, không Tailwind/framework).
 - Backend FastAPI phục vụ sản phẩm build từ `ui/dist/`; `npm run build` = `tsc && vite build` (type-check
@@ -30,20 +27,20 @@
 
 Mâu thuẫn giữa SVG/mockup và spec → **dừng phần bị ảnh hưởng, hỏi lại** — không tự chọn một nguồn.
 
-## 2. Lệnh copy-paste & Tối ưu thời gian test (đo thật 2026-11-21)
+## 2. Lệnh copy-paste & Tối ưu thời gian test (đo thật 2026-11-22)
 
 ```powershell
 cd d:\Code\nh-router\ui
 npm install                # chỉ lần đầu / khi đổi package.json
 npm run dev                # dev server http://localhost:5173 (showcase tại /showcase.html; proxy /api, /health -> 127.0.0.1:8000)
 npx vitest run src/__tests__/nh-<tên>.test.ts  # chạy nhanh 1 atom lúc dev (B2/B4)
-npx vitest run             # đo 2026-11-21 (singleThread jsdom): 43/43 PASS
-npm run build              # đo 2026-11-21: PASS ~1.2s -> ui/dist/ (tsc + vite)
-python -m pytest tests/test_design_spec.py     # CHẠY TỪ GỐC REPO — quét docs/tokens: 13/13 PASS, ~1.5s
-python -m pytest -v        # Toàn bộ backend + benchmark 300k (~17.3s) — chỉ chạy khi sửa app/ hoặc lúc commit
+npx vitest run             # đo 2026-11-22 (singleThread jsdom): 33 files / 96 tests PASS
+npm run build              # đo 2026-11-22: PASS ~2.1s -> ui/dist/ (tsc + vite)
+python -m pytest tests/test_design_spec.py     # CHẠY TỪ GỐC REPO — quét docs/tokens: 13/13 PASS
+python -m pytest -v        # Toàn bộ backend + benchmark 300k — chỉ chạy khi sửa app/ hoặc lúc commit
 ```
 
-- **Cụm verify nhanh bắt buộc trước khi báo xong mọi thay đổi UI (~7.5s):** `npx vitest run` + `npm run build` + `python -m pytest tests/test_design_spec.py` (không chạy thừa `test_backend_benchmark_300k.py` và CLI subprocess khi chỉ sửa UI).
+- **Cụm verify nhanh bắt buộc trước khi báo xong mọi thay đổi UI:** `npx vitest run` + `npm run build` + `python -m pytest tests/test_design_spec.py` (không chạy thừa `test_backend_benchmark_300k.py` và CLI subprocess khi chỉ sửa UI).
 - Sau build, UI mới nằm ở `ui/dist/` — FastAPI (`nhctl serve`) phục vụ thư mục này; đổi source không
   tự hiện lên server backend chạy sẵn cho tới khi build lại.
 
@@ -72,22 +69,23 @@ python -m pytest -v        # Toàn bộ backend + benchmark 300k (~17.3s) — ch
 6. **CẤM tự ý thêm polyfill/dependency**; CẤM tự ý đưa Shadow DOM vào — thấy cần thì dừng, hỏi.
 7. **Viết test gọn, nhanh (< 10s toàn suite):** Chỉ assert đúng hợp đồng `spec.md` & `modern-web-guidance` (không test lan man/lặp thừa), dọn DOM ở `afterEach`, dùng fake timers thay `setTimeout` chờ thật, và chỉ chạy file test của atom đang làm ở Bước 2 & 4.
 
-## 4. Cái SAI / bẫy đã biết trong code hiện tại (đừng lặp lại, đừng "sửa hộ" khi chưa được giao)
+## 4. Cái SAI / bẫy đã biết (đừng lặp lại)
 
 | Bẫy | Chi tiết | Đúng phải là |
 |---|---|---|
 | **Độ sâu import lệch nhau** | File trong `components/<nhóm>/<tên>/` import API bằng `../../../api/client` (3 nháy); screen dùng `../api/client` (1 nháy). Dời file mà quên sửa là vỡ build. | Đếm lại nháy sau MỌI lần di chuyển file |
-| **2 component còn là "dialog div"** | `nh-command-palette`, `nh-error-script-dialog` dùng backdrop div tự quản + Esc tay, KHÔNG phải `<dialog>` gốc theo mục H | Khi được giao nâng cấp: `<dialog>` + `showModal()`/`commandfor` |
-| **Styles nằm class toàn cục** | Cả 2 component dùng `.nh-dialog*`, `.nh-btn`, `.nh-table`, `.nh-select` từ `app.css` — chưa tách `*.styles.ts` | Tách dần theo guide §3; `app.css` chỉ còn shell + mục M |
-| **Hardcode màu** | `nh-command-palette.ts` render lỗi bằng `color:#dc2626` thay vì `var(--error)` | Dùng token |
-| **Cảnh báo Lit trong vitest (không phải fail)** | stderr: "Lit is in dev mode" và "change-in-update" từ `nh-error-script-dialog` (clone sâu trong `updated()` tự bắn update nữa). Suite vẫn PASS 2/2 ngày 2026-11-21. | Ghi nhận, không "tắt cảnh báo"; xử lý khi được giao sửa component đó |
-| **Chưa verify trên trình duyệt thật** | `@starting-style`, `moveBefore`, `interestfor`, `focusgroup`... chỉ mới nằm trong đặc tả — xem `docs/UI-AUDIT-2026-11-20.md` | Khi dùng pattern mới: test thật trên Chromium trước khi báo xong |
+| **Đã xử lý (2026-11-22): dialog div, styles chung, hardcode màu** | `nh-command-palette` và `nh-error-script-dialog` đã nâng cấp lên `<nh-dialog>` + `*.styles.ts` + CSS tokens; toàn bộ 37 CSS token thiếu đã chuẩn hóa (`0` missing). Chỉ `nh-form-field.ts` còn 284 dòng từ đợt trước. | Luôn tạo `nh-*.styles.ts` dùng token từ `tokens.css` / `animation.css`, không đặt rule component trong `app.css` |
+| **Dynamic SVG bên trong `<svg>` bằng `html\`...\``** | Phần tử con (`<line>`, `<rect>`, `<text>`) tạo qua `html\`...\`` bên trong `<svg>` bị Chromium parse thành `HTMLUnknownElement` `0x0` | Luôn dùng tag `svg\`...\`` của `lit` cho helper dựng phần tử SVG |
+| **Quên `attribute: "kebab-case"` cho prop camelCase** | `@property({ type: String }) legId` không tự map thuộc tính HTML `leg-id="..."` nếu thiếu `attribute: "leg-id"` | Mọi prop camelCase gán qua attribute HTML phải khai `attribute: "kebab-case"` |
+| **`.sr-only` thoát khỏi `.nh-table__scroll` làm tràn mobile** | Phần tử `.sr-only` (`position: absolute` không `top`/`left`) trong cell cuộn ngang lấy initial containing block (`html`), đẩy `scrollWidth` của `Clients` 390px lên `853px` dù `body` chỉ `390px` | Đặt `position: relative;` trên `.nh-table__scroll` và wrapper component chứa `.sr-only` (`.nh-masked-secret`) |
+| **Cảnh báo Lit / Playwright SSE** | `nh-app` mở `/api/events` SSE nên Playwright `wait_until="networkidle"` sẽ timeout | Dùng `wait_until="domcontentloaded"` + `.wait_for()` locator; khi Chrome DevTools MCP lỗi `DevToolsActivePort ENOENT` thì chạy Playwright Chromium headless |
 | **Badge/phụ kiện trong label làm lệch hàng input** | Nhãn `15.6px` + `<nh-badge size="xs">` (`18px`) làm ô có badge cao hơn ô bên cạnh khi xếp ngang | Khóa `min-block-size: 1.25rem` cho hàng nhãn + `display: inline-flex` cho badge; dùng `subgrid` ở lưới cha khi nhãn có thể xuống 2 dòng |
 | **`auto-fit` `minmax(360px, 1fr)` tự rớt 1 cột trên split-screen** | Trong Showcase, đặt ngưỡng rộng (`360px`) khiến cửa sổ chia đôi màn hình (`stage < 736px`) bị xếp dọc thay vì 2 cột ngang để soi lệch hàng | Dùng `.sc-grid-2` (`repeat(2, minmax(0, 1fr))`), chỉ thu về `1fr` ở `.sc-stage--mobile` hoặc `@media (max-width: 640px)` |
 | **`.nh-segmented__group` đặt `flex-wrap: wrap` bị gãy 2 tầng trong `<table>`** | Trong `table-layout: auto`, `min-content` của flex container có `flex-wrap: wrap` chỉ bằng 1 nút (`Allow`), làm `Allow`/`Block` xếp chồng dọc ngay cả trên desktop | Đặt `flex-wrap: nowrap; overflow-x: auto;` cho `.nh-segmented__group`, chỉ chuyển `flex-direction: column` ở `@container nh-table (max-width: 480px)` cho mobile |
 | **`<th scope="row">` thừa hưởng `text-align: center` từ User-Agent** | `.nh-table__td` thiếu `text-align: start;` khiến `<th scope="row">` căn giữa khi text xuống 2 dòng trong khi dòng đơn bám trái | Luôn đặt tường minh `text-align: start;` trên `.nh-table__td` |
 | **Click `<label>`/custom element trong bảng bắn nhầm `nh-row-click`** | `handleRowClick` chỉ lọc `button, a, input, select, textarea` nên bấm vào `switch`/`checkbox` qua `<label>` vẫn kích hoạt click hàng | Lọc cả `label, nh-form-field, nh-segmented, nh-button` (mọi control tương tác đặt trong ô bảng) |
 | **Hardcode chuyển động hoặc thiếu `prefers-reduced-motion: reduce`** | Tự gõ `120ms ease`/`0.2s`, gộp `allow-discrete` vào shorthand `transition`, hoặc quên `reduced-motion` trong `*.styles.ts` | Dùng token `--dur-*`/`--ease-*` từ `ui/src/styles/animation.css`; tách `transition-behavior: allow-discrete;` riêng dòng; luôn kèm `@media (prefers-reduced-motion: reduce)` |
+| **Gate thuộc tính kích thước (`max-inline-size`/`max-block-size`) theo `[open]` trên `<dialog>`** | Khi tắt dialog, attribute `[open]` mất NGAY trong khi transition exit (`allow-discrete` display) vẫn chạy ~120ms → cap kích thước mất trước, khung giãn gần full màn hình (`inline-size: calc(100vw - 2rem)`) rồi mới ẩn — đo 2026-11-21: `nh-dialog` 549px → 1211px lúc tắt | Đặt `max-inline-size`/`max-block-size` tường minh trên selector KHÔNG gate `[open]` (chỉ gate `display`/layout flex theo `dialog[open]`); đo `getBoundingClientRect().width` ngay sau `close()` phải bằng lúc mở |
 
 ## 5. Điều kiện dừng — hỏi lại thay vì đoán
 
@@ -110,13 +108,14 @@ python -m pytest -v        # Toàn bộ backend + benchmark 300k (~17.3s) — ch
 >   1. Nếu có atom chính thức đang dở dang (`SPECIFIED` / `IMPLEMENTED` / `TESTED`, không tính 2 file tạm cũ `app/command-palette/` và `studio/error-script-dialog/` khi chưa tới lượt §P/§AB) → **làm tiếp atom đó lên `APPROVED`**.
 >   2. Ngược lại → lấy **atom đầu tiên trong danh sách trên chưa `APPROVED`** và chạy ngay chu trình 6 bước (§3).
 
-- **Đã xong (`APPROVED`):** `common/button/` (§A), `common/badge/` (§B), `common/form-field/` (§C), `common/segmented/` (§D), `common/table/` (§E), `common/toast/` (§F), `common/empty-state/` (§G).
-- **Kế tiếp mặc định:** `common/dialog/` (§H).
-- **Tạm thời có sẵn (chỉ thay khi tới lượt §P / §AB):** `studio/error-script-dialog/` (`IMPLEMENTED` tạm), `app/command-palette/` (`IMPLEMENTED` tạm).
-- **Trang showcase** (`ui/showcase.html` + `ui/src/showcase/`) đã sẵn sàng; mỗi atom mới phải thêm tab/section preview vào `ui/src/showcase/main.ts`.
-- Chưa tách `*.styles.ts` cho 2 component có sẵn; `app.css` vẫn giữ styles của chúng.
-- Cả 2 component ở trạng thái `IMPLEMENTED` bản tối giản, **sai lệch đặc tả chưa xử lý** —
-  danh sách đầy đủ trong `spec.md` của từng folder.
+- **Đã xong (`30/30` `APPROVED` — `2026-11-22`):**
+  - `common/` (`15`): `button` (§A), `badge` (§B), `form-field` (§C), `segmented` (§D), `table` (§E), `toast` (§F), `empty-state` (§G), `dialog` (§H), `popover` (§J), `collapsible` (§K), `loading` (§L), `process-bar` (§N), `note-box` (§AA), `select` (§AC), `quick-filter` (§AE).
+  - `studio/` (`2`): `leg-card` (§O), `error-script-dialog` (§P).
+  - `providers/` (`5`): `external-link` (§Q), `masked-secret` (§R), `danger-zone` (§S), `quota-bar` (§T), `oauth-row` (§U).
+  - `logs/` (`5`): `path-cell` (§V), `turn-row` (§W), `attempt-list` (§X), `tag-chip` (§Y), `pagination` (§AD).
+  - `clients/` (`1`): `assign-cell` (§Z) · `dashboard/` (`1`): `chart` (§AF) · `app/` (`1`): `command-palette` (§AB).
+- **Kế tiếp mặc định:** Không còn atom pending; mọi màn hình chính (`Dashboard`, `Studio`, `Providers`, `Clients`, `Logs`), `<nh-app>` shell và `ui/showcase.html` (`30/30` tabs) đã hoàn chỉnh.
+- **Chưa kiểm thử trên thiết bị thật:** `pointer: coarse` cảm ứng, screen reader thực tế và `forced-colors: active` High Contrast.
 
 ## 7. Báo cáo khi kết thúc phiên (theo guide §5.8)
 

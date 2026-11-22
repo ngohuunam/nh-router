@@ -1,8 +1,8 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
 **Phiên bản:** `0.2.0`  
-**Cập nhật:** `2026-11-21`  
-**Trạng thái:** Đã hoàn thành triển khai runtime `0.2.0` (Backend `app/` theo Micro-Atom `A1`–`A8`, CLI `nhctl`, REST/SSE API, và scaffolding Web UI `ui/` kết nối API; quy tắc phát triển UI chính thức theo từng atom đã được chốt).
+**Cập nhật:** `2026-11-22`  
+**Trạng thái:** Đã hoàn thành toàn diện runtime `0.2.0` (Backend `app/` theo Micro-Atom `A1`–`A8`, CLI `nhctl`, REST/SSE API, `30/30` UI components `APPROVED`, Showcase `30/30`, `<nh-app>` shell & 5 màn hình chính vượt qua Playwright Chromium E2E QA).
 
 ---
 
@@ -15,7 +15,7 @@
 | **Frontend (Routing Studio UI)** | TypeScript + Lit (Web Components, ưu tiên Light DOM cho DOM-order agent-readable) + Vite + `tokens.css` thuần (không Tailwind/framework CSS) | `docs/DESIGN.md`, `docs/design/UI-SPEC.md`, `docs/design/COMPONENTS.md`, `docs/design/tokens.css` |
 | **Backend Proxy & Control Plane** | Python + FastAPI + SQLite theo **kiến trúc Micro-Atom (≤ 250 dòng/file, Facade ≤ 100 dòng)**; kế thừa `norm_atoms` và streaming B92–B95 từ `smart-ai-router` (đã phân rã); **đã chốt bỏ** 7 `harness_atoms`; làm lại route engine, gate, kịch bản lỗi, template & draft/commit | `docs/BACKEND-AUDIT-2026-11-20.md`, `docs/BACKEND-PLAN.md`, `docs/ATOMIC-ARCHITECTURE-RULES.md` |
 | **Bề mặt cho Agent (Chính: CLI `nhctl`)** | **CLI Agent-First (`nhctl ... --json`)** là bề mặt điều khiển số 1 (Dual-Mode reload Snapshot & Semantic Exit Codes `0/2/3/4/5/6`); Web UI & REST API là lớp phụ dùng chung service layer (`draft` → `validate` → `simulate` → `commit`) + Hộp lệnh ⌘K | `AGENTS.md`, `docs/ATOMIC-ARCHITECTURE-RULES.md`, `docs/DESIGN.md §4`, `skills/routing-studio-agent/SKILL.md` |
-| **Kiểm thử** | `pytest` (28/28 PASS — kiến trúc Micro-Atom, DB/Security, Routing Engine, Control Plane, CLI `nhctl`, Proxy/Streaming, API/SSE, 300k Benchmark, Design Specs) · Vitest (43/43 PASS — `app.test.ts` + `nh-button.test.ts` + `nh-badge.test.ts` + `nh-form-field.test.ts` + `nh-segmented.test.ts` + `nh-table.test.ts` + `nh-toast.test.ts` + `nh-empty-state.test.ts` + `showcase.test.ts`) | `tests/test_*.py`, `ui/src/__tests__/*.test.ts` |
+| **Kiểm thử** | `pytest` (28/28 PASS — kiến trúc Micro-Atom, DB/Security, Routing Engine, Control Plane, CLI `nhctl`, Proxy/Streaming, API/SSE, 300k Benchmark, Design Specs) · Vitest (33 files · 96/96 PASS — đủ 30 components `§A–§AF`, `app.test.ts`, `showcase.test.ts`, `screens.test.ts`) + Playwright Chromium E2E QA (`showcase.html` + live 5 màn hình PASS) | `tests/test_*.py`, `ui/src/__tests__/*.test.ts` |
 
 ---
 
@@ -66,3 +66,6 @@
 | `UA-C3` | `docs/UI-AUDIT-2026-11-20.md` | 13 cặp màu trong `tokens.css` trượt WCAG AA (chữ < 4.5:1 hoặc UI/scrollbar < 3.0:1) | **ĐÃ VÁ** — chỉnh bảng màu Light/Dark, tách `--accent-fill`/`--success-fill`/`--error-fill` và thêm `--border-strong`; kiểm chứng tự động bởi `tests/test_design_spec.py` (9/9 PASS) |
 | `UA-C4` | `docs/UI-AUDIT-2026-11-20.md` | Thiếu token được tham chiếu trong docs; `:root` khóa `color-scheme: light` thay vì `light dark` | **ĐÃ VÁ** — chuyển `:root` sang `color-scheme: light dark` + `light-dark()`, bổ sung toàn bộ token thiếu (`--surface-topbar`, `--text-secondary`, `--border-strong`, `--shadow`, `--target-size`…) |
 | `UA-M1..M6` | `docs/UI-AUDIT-2026-11-20.md` | Thiếu quy chuẩn Popover (`auto`/`hint`/`manual`), `hidden="until-found"`, đơn vị `rem`, `:user-invalid` ↔ `aria-invalid`, IME `isComposing`, touch ≥ 44px, quy tắc Lit & `<progress>` | **ĐÃ VÁ** — cập nhật đầy đủ vào `COMPONENTS.md`, `UI-SPEC.md` và `DESIGN.md` §5/§8 |
+| `BA-04` | Triển khai & QA E2E (`2026-11-22`) | `run_assistant_draft_flow.py` đọc sai khóa trả `"Phiên bản vNone"`; `op_leg_attributes_and_script.py` thiếu `attribute="enabled"`; `op_simulate_draft.py` chưa nhận `client_name`; chia sẻ DB giữa 2 tiến trình Python khi thiếu `NH_ROUTER_SECRET_KEY` sinh khóa tạm khác nhau làm lỗi giải mã AEAD | **ĐÃ VÁ** (`current_version or version or 1`, thêm `enabled` + `client_name`, cập nhật `README.md` bắt buộc đồng bộ `NH_ROUTER_SECRET_KEY` đa tiến trình) |
+| `UA-E2E-1` | Static & Live Playwright QA (`2026-11-22`) | 37 token CSS thiếu trong 12 file `*.styles.ts`; `nh-chart` render HTMLUnknownElement `0x0` bên trong SVG; `nh-note-box` ẩn `message` khi có `content`; `nh-error-script-dialog` thiếu `attribute: "leg-id"` | **ĐÃ VÁ** — 0 token thiếu, dùng Lit `svg\`...\`` trong `nh-chart.ts`, render đồng thời `message` + `content`, thêm `attribute: "leg-id"` (đều có unit test hồi quy) |
+| `UA-E2E-2` | Audit hợp đồng API & Mobile 390px (`2026-11-22`) | Studio/⌘K gửi `client_name` / đọc sai field `simulate` (`steps`/`final_status`) & `validation.valid` & `diff.summary_lines` & `create_template` `res.template.id`; Providers gửi sai CHECK enum; `<span class="sr-only">` (`position: absolute`) trong `nh-masked-secret` thoát khỏi `.nh-table__scroll` làm Clients mobile tràn 463px; Logs chế độ Theo lượt dùng sai khóa `summary` | **ĐÃ VÁ** — đồng bộ hợp đồng API 2 chiều Studio/Providers/Logs/⌘K, khóa capability `supported=false`, thêm `position: relative` trên `.nh-table__scroll` & `.nh-masked-secret` (overflow mobile 390px về **0px** cả 5 màn hình) |

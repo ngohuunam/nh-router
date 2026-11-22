@@ -1,23 +1,55 @@
+import "./styles/tokens.css";
+import "./styles/animation.css";
 import "./styles/app.css";
-import { LitElement, html } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
-import { apiGet, connectSseWithTicket } from "./api/client";
-import "./components/app/command-palette/nh-command-palette";
+import { apiGet, startSseSubscription, type SseConnectionState, type SseSubscription } from "./api/client";
+import "./components/app/command-palette";
+import "./components/common/badge";
+import "./components/common/button";
+import "./components/common/loading";
+import "./components/common/segmented";
+import type { NhSegmentedOption } from "./components/common/segmented";
+import "./components/common/toast";
+import type { NhToast, NhToastInput } from "./components/common/toast";
+import { icons } from "./lib/icons";
+import { applyThemeMode, getThemeMode, subscribeThemeStorage, type ThemeMode } from "./lib/theme";
+import type { NhNavigatePayload } from "./lib/toast-bus";
 import "./screens/screen-dashboard";
 import "./screens/screen-studio";
 import "./screens/screen-providers";
 import "./screens/screen-clients";
 import "./screens/screen-logs";
 
-type NavKey = "dashboard" | "studio" | "providers" | "clients" | "logs";
+export type NavKey = "dashboard" | "studio" | "providers" | "clients" | "logs";
+
+const NAV_ITEMS: Array<{ key: NavKey; label: string; shortLabel: string; icon: () => ReturnType<typeof icons.dashboard> }> = [
+  { key: "dashboard", label: "Tổng quan", shortLabel: "Tổng quan", icon: () => icons.dashboard(16) },
+  { key: "studio", label: "Studio", shortLabel: "Studio", icon: () => icons.gitBranch(16) },
+  { key: "providers", label: "Providers", shortLabel: "Providers", icon: () => icons.keyRound(16) },
+  { key: "clients", label: "Clients", shortLabel: "Clients", icon: () => icons.users(16) },
+  { key: "logs", label: "Nhật ký", shortLabel: "Logs", icon: () => icons.scrollText(16) },
+];
+
+const THEME_OPTIONS: NhSegmentedOption[] = [
+  { value: "light", label: "Sáng" },
+  { value: "auto", label: "Tự động" },
+  { value: "dark", label: "Tối" },
+];
 
 @customElement("nh-app")
 export class NhApp extends LitElement {
   @state() private tab: NavKey = "dashboard";
-  @state() private theme: "light" | "dark" = "light";
+  @state() private themeMode: ThemeMode = getThemeMode();
   @state() private paletteOpen = false;
   @state() private versionText = "v0.2.0";
-  @state() private sseOnline = false;
+  @state() private sseState: SseConnectionState = "reconnecting";
+  @state() private lastSseAt = "";
+  @state() private screenPayload: Partial<NhNavigatePayload> = {};
+  @state() private _refreshTick = 0;
+
+  private _sseSub: SseSubscription | null = null;
+  private _unsubStorage: (() => void) | null = null;
 
   protected createRenderRoot() {
     return this;
@@ -25,29 +57,59 @@ export class NhApp extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
-    window.addEventListener("keydown", this.onGlobalKey);
-    void this.init();
+    applyThemeMode(this.themeMode, false);
+    this._unsubStorage = subscribeThemeStorage((m) => { this.themeMode = m; });
+    window.addEventListener("keydown", this._onGlobalKey);
+    window.addEventListener("nh-toast-push", this._onToastPush as EventListener);
+    window.addEventListener("nh-navigate", this._onNavigate as EventListener);
+    void this._init();
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
-    window.removeEventListener("keydown", this.onGlobalKey);
+    window.removeEventListener("keydown", this._onGlobalKey);
+    window.removeEventListener("nh-toast-push", this._onToastPush as EventListener);
+    window.removeEventListener("nh-navigate", this._onNavigate as EventListener);
+    this._sseSub?.close();
+    this._unsubStorage?.();
   }
 
-  private async init() {
+  private async _init(): Promise<void> {
     try {
       const h = await apiGet<{ version: string; routing_version: number }>("/health");
       this.versionText = `v${h.version} · r${h.routing_version}`;
     } catch {
-      // keep default
+      // keep default badge when offline
     }
-    const es = await connectSseWithTicket((ev) => {
-      if (ev === "connected") this.sseOnline = true;
-    });
-    if (es) this.sseOnline = true;
+    this._connectSse();
   }
 
-  private onGlobalKey = (e: KeyboardEvent) => {
+  private _connectSse(): void {
+    this._sseSub?.close();
+    this._sseSub = startSseSubscription(
+      (ev, data) => {
+        this.lastSseAt = new Date().toLocaleTimeString("vi-VN");
+        window.dispatchEvent(new CustomEvent("nh-sse-event", { detail: { ev, data } }));
+        if (ev === "routing_committed" || ev === "snapshot_reloaded") {
+          void this._refreshVersion();
+        }
+      },
+      (st) => {
+        this.sseState = st;
+      },
+    );
+  }
+
+  private async _refreshVersion(): Promise<void> {
+    try {
+      const h = await apiGet<{ version: string; routing_version: number }>("/health");
+      this.versionText = `v${h.version} · r${h.routing_version}`;
+    } catch {
+      // ignore
+    }
+  }
+
+  private _onGlobalKey = (e: KeyboardEvent): void => {
     if (e.isComposing) return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
       e.preventDefault();
@@ -55,58 +117,151 @@ export class NhApp extends LitElement {
     }
   };
 
-  private toggleTheme() {
-    this.theme = this.theme === "light" ? "dark" : "light";
-    document.documentElement.setAttribute("data-theme", this.theme);
+  private _onToastPush = (e: CustomEvent<NhToastInput>): void => {
+    this.querySelector<NhToast>("#nh-global-toast")?.push(e.detail);
+  };
+
+  private _onNavigate = (e: CustomEvent<NhNavigatePayload>): void => {
+    this._switchTab(e.detail.tab as NavKey, e.detail);
+  };
+
+  private _switchTab(next: NavKey, payload: Partial<NhNavigatePayload> = {}): void {
+    if (!NAV_ITEMS.some((n) => n.key === next)) return;
+    const apply = () => {
+      this.tab = next;
+      this.screenPayload = payload;
+    };
+    const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const docAny = document as Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } };
+    if (typeof docAny.startViewTransition === "function" && !reduce) {
+      const vt = docAny.startViewTransition(() => apply());
+      void vt.finished.then(() => this._focusScreenHeading());
+    } else {
+      apply();
+      void this.updateComplete.then(() => this._focusScreenHeading());
+    }
+  }
+
+  private _focusScreenHeading(): void {
+    queueMicrotask(() => {
+      this.querySelector<HTMLElement>("main h1")?.focus();
+    });
+  }
+
+  private _cycleTheme(): void {
+    const order: ThemeMode[] = ["light", "auto", "dark"];
+    const next = order[(order.indexOf(this.themeMode) + 1) % order.length];
+    this.themeMode = next;
+    applyThemeMode(next, true);
   }
 
   render() {
-    const navItems: Array<{ key: NavKey; label: string }> = [
-      { key: "dashboard", label: "Tổng quan" },
-      { key: "studio", label: "Routing Studio" },
-      { key: "providers", label: "Nhà cung cấp & Keys" },
-      { key: "clients", label: "Clients & Token" },
-      { key: "logs", label: "Nhật ký (Logs)" },
-    ];
-    return html`
-      <div class="nh-shell">
-        <header class="nh-topbar">
-          <div class="nh-brand">
-            <span>NH Router</span>
-            <span class="nh-badge">${this.versionText}</span>
-            <span class="nh-badge ${this.sseOnline ? "nh-badge-ok" : ""}">${this.sseOnline ? "Live SSE" : "Offline"}</span>
-          </div>
-          <div class="nh-row">
-            <button class="nh-btn" @click=${() => (this.paletteOpen = true)}>Hộp lệnh (⌘K)</button>
-            <button class="nh-btn" @click=${() => this.toggleTheme()}>${this.theme === "light" ? "Tối" : "Sáng"}</button>
-          </div>
-        </header>
-        <nav class="nh-sidebar" aria-label="Điều hướng chính">
-          ${navItems.map(
-            (n) => html`
-              <button
-                class="nh-nav-btn"
+    const sseMeta =
+      this.sseState === "connected"
+        ? { variant: "success" as const, label: "LIVE" }
+        : this.sseState === "lost"
+          ? { variant: "error" as const, label: "Mất SSE" }
+          : { variant: "warning" as const, label: "Đang nối SSE" };
+
+    return html`<div class="nh-app">
+      <header class="nh-topbar">
+        <div class="nh-topbar__left">
+          <span class="nh-brand">${icons.zap(18)} NH Router</span>
+          <nh-badge size="sm" variant="info" label=${this.versionText}></nh-badge>
+          <nh-badge size="sm" variant=${sseMeta.variant} dot label=${sseMeta.label}></nh-badge>
+          <nav class="nh-nav-desktop" aria-label="Điều hướng chính">
+            ${NAV_ITEMS.map(
+              (n) => html`<button
+                type="button"
+                class="nh-nav-tab"
+                data-nav-tab=${n.key}
                 aria-current=${this.tab === n.key ? "page" : "false"}
-                @click=${() => (this.tab = n.key)}
+                @click=${() => this._switchTab(n.key)}
               >
                 ${n.label}
-              </button>
-            `
-          )}
-        </nav>
-        <main class="nh-main">
-          ${this.tab === "dashboard" ? html`<nh-screen-dashboard></nh-screen-dashboard>` : ""}
-          ${this.tab === "studio" ? html`<nh-screen-studio></nh-screen-studio>` : ""}
-          ${this.tab === "providers" ? html`<nh-screen-providers></nh-screen-providers>` : ""}
-          ${this.tab === "clients" ? html`<nh-screen-clients></nh-screen-clients>` : ""}
-          ${this.tab === "logs" ? html`<nh-screen-logs></nh-screen-logs>` : ""}
-        </main>
-        <nh-command-palette
-          .open=${this.paletteOpen}
-          @close=${() => (this.paletteOpen = false)}
-          @committed=${() => this.requestUpdate()}
-        ></nh-command-palette>
-      </div>
-    `;
+              </button>`,
+            )}
+          </nav>
+        </div>
+
+        <div class="nh-topbar__right">
+          <nh-button
+            size="sm"
+            variant="secondary"
+            label="Hộp lệnh (⌘K)"
+            .icon=${icons.search(14)}
+            @nh-click=${() => { this.paletteOpen = true; }}
+          ></nh-button>
+          <div class="nh-desktop-only">
+            <nh-segmented
+              size="sm"
+              label="Chế độ giao diện"
+              .options=${THEME_OPTIONS}
+              .value=${this.themeMode}
+              @nh-change=${(e: CustomEvent<{ value: string }>) => {
+                const m = e.detail.value as ThemeMode;
+                this.themeMode = m;
+                applyThemeMode(m, true);
+              }}
+            ></nh-segmented>
+          </div>
+          <div class="nh-mobile-only">
+            <nh-button
+              size="sm"
+              variant="ghost"
+              icon-only
+              aria-label=${`Giao diện (${this.themeMode})`}
+              .icon=${this.themeMode === "dark" ? icons.moon(15) : this.themeMode === "light" ? icons.sun(15) : icons.monitor(15)}
+              @nh-click=${() => this._cycleTheme()}
+            ></nh-button>
+          </div>
+        </div>
+      </header>
+
+      <main class="nh-main">
+        ${this.sseState === "lost"
+          ? html`<nh-loading variant="live-lost" last-updated=${this.lastSseAt} @nh-retry=${() => this._connectSse()}></nh-loading>`
+          : nothing}
+        ${this.tab === "dashboard" ? html`<nh-screen-dashboard .refreshTick=${this._refreshTick}></nh-screen-dashboard>` : nothing}
+        ${this.tab === "studio" ? html`<nh-screen-studio .focusLegId=${this.screenPayload.legId ?? ""} .refreshTick=${this._refreshTick}></nh-screen-studio>` : nothing}
+        ${this.tab === "providers" ? html`<nh-screen-providers .refreshTick=${this._refreshTick}></nh-screen-providers>` : nothing}
+        ${this.tab === "clients" ? html`<nh-screen-clients .refreshTick=${this._refreshTick}></nh-screen-clients>` : nothing}
+        ${this.tab === "logs" ? html`<nh-screen-logs .initialLegId=${this.screenPayload.legId ?? ""} .initialFilter=${this.screenPayload.logFilter?.outcome ?? ""} .refreshTick=${this._refreshTick}></nh-screen-logs>` : nothing}
+      </main>
+
+      <nav class="nh-bottom-nav" aria-label="Điều hướng di động">
+        ${NAV_ITEMS.map(
+          (n) => html`<button
+            type="button"
+            class="nh-bottom-btn"
+            aria-current=${this.tab === n.key ? "page" : "false"}
+            @click=${() => this._switchTab(n.key)}
+          >
+            <span aria-hidden="true">${n.icon()}</span>
+            <span>${n.shortLabel}</span>
+          </button>`,
+        )}
+      </nav>
+
+      <nh-toast id="nh-global-toast"></nh-toast>
+      <nh-command-palette
+        ?open=${this.paletteOpen}
+        @close=${() => { this.paletteOpen = false; }}
+        @nh-palette-navigate=${(e: CustomEvent<{ tab: string }>) => this._switchTab(e.detail.tab as NavKey)}
+        @nh-palette-action=${(e: CustomEvent<{ action: string }>) => {
+          if (e.detail.action === "cycle-theme") this._cycleTheme();
+        }}
+        @committed=${() => {
+          this._refreshTick += 1;
+          void this._refreshVersion();
+        }}
+      ></nh-command-palette>
+    </div>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "nh-app": NhApp;
   }
 }

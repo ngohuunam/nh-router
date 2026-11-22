@@ -1,0 +1,59 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { NhButton } from "../components/common/button";
+import "../components/logs/turn-row";
+import type { NhTurnChildRequest, NhTurnRow } from "../components/logs/turn-row";
+
+function makeChild(i: number): NhTurnChildRequest {
+  return {
+    id: `req-${i}`,
+    timeText: "10:00:01",
+    requestType: "TEXT_TOOL",
+    modelId: "claude-sonnet",
+    pathHops: [{ legId: "A-1", status: "ok" }],
+    latencyMs: 320,
+    totalTokens: 1500,
+    cachePct: 25,
+    status: "ok",
+  };
+}
+
+describe("<nh-turn-row> (§W)", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("expands child requests in inline batches of 10 with no internal scroll container", async () => {
+    const el = document.createElement("nh-turn-row") as NhTurnRow;
+    el.sessionId = "sess-1";
+    el.turnId = "turn-1";
+    el.turnLabel = "#1 · Code review";
+    el.requestCount = 13;
+    el.totalChildCount = 13;
+    el.requests = Array.from({ length: 13 }, (_, i) => makeChild(i + 1));
+    document.body.appendChild(el);
+    await el.updateComplete;
+
+    expect(el.shadowRoot).toBeNull();
+    const toggle = el.querySelector<HTMLButtonElement>(".nh-turn-row__toggle")!;
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(el.querySelectorAll(".nh-turn-row__child-btn").length).toBe(0);
+
+    toggle.click();
+    await el.updateComplete;
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(el.querySelectorAll(".nh-turn-row__child-btn").length).toBe(10);
+
+    const moreBtnHost = el.querySelector<NhButton>(".nh-turn-row__more nh-button")!;
+    await moreBtnHost.updateComplete;
+    expect(moreBtnHost.label).toBe("Hiện thêm 10 (còn 3)");
+
+    const onLoadMore = vi.fn();
+    el.addEventListener("nh-turn-load-more", (e) => onLoadMore((e as CustomEvent).detail));
+    moreBtnHost.querySelector("button")!.click();
+    await el.updateComplete;
+
+    expect(onLoadMore).toHaveBeenCalledWith(expect.objectContaining({ sessionId: "sess-1", turnId: "turn-1", offset: 10 }));
+    expect(el.querySelectorAll(".nh-turn-row__child-btn").length).toBe(13);
+    expect(el.querySelector(".nh-turn-row__more")).toBeNull();
+  });
+});

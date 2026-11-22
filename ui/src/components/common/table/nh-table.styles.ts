@@ -1,4 +1,5 @@
 export const nhTableStyles = `
+nh-table,
 .nh-table {
   display: block;
   min-inline-size: 0;
@@ -8,6 +9,7 @@ export const nhTableStyles = `
 }
 
 .nh-table__scroll {
+  position: relative;
   overflow-x: auto;
   max-inline-size: 100%;
   scrollbar-gutter: stable;
@@ -255,14 +257,6 @@ export const nhTableStyles = `
     flex-direction: column;
     align-items: stretch;
     overflow-x: visible;
-  }
-}
-
-@media (forced-colors: active) {
-  .nh-table__scroll:focus-visible,
-  .nh-table__sort-btn:focus-visible,
-  .nh-table__row-btn:focus-visible {
-    outline: 2px solid Highlight;
   }
 }
 `;

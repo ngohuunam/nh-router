@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif" width="1200" height="600" viewBox="0 0 1200 600">
+<rect width="1200" height="600" fill="#ffffff"/>
+<text x="40" y="52" font-size="20" font-weight="700" fill="#0f172a">V · Ô đường đi — Path cell · bảng Logs</text>
+<text x="40" y="76" font-size="12" font-weight="400" fill="#64748b">Hành trình của 1 request dạng chữ nén: các leg nối bằng →, kết quả của từng leg nằm ngay sau tên leg · chữ thuần, cấu trúc cố định để agent đọc được toàn bộ đường đi</text>
+<text x="40" y="116" font-size="12" font-weight="400" fill="#0f172a">TRONG BẢNG LOGS — CÁC TÌNH HUỐNG</text>
+<rect x="40" y="132" width="880" height="136" fill="#ffffff" stroke="#cbd5e1"/>
+<rect x="40" y="132" width="880" height="28" fill="#f1f5f9"/>
+<path d="M40 160 H920 M40 196 H920 M40 232 H920" stroke="#cbd5e1" stroke-width="1"/>
+<text x="52" y="150" font-size="11" font-weight="600" fill="#64748b">THỜI GIAN</text>
+<text x="210" y="150" font-size="11" font-weight="600" fill="#64748b">CLIENT</text>
+<text x="380" y="150" font-size="11" font-weight="600" fill="#64748b">ĐƯỜNG ĐI</text>
+<text x="52" y="183" font-size="12" font-weight="400" fill="#64748b">14:02:11</text>
+<text x="210" y="183" font-size="12" font-weight="400" fill="#0f172a">Claude Code</text>
+<text x="380" y="183" font-size="12" font-weight="400" fill="#0f172a">A-1</text>
+<text x="52" y="219" font-size="12" font-weight="400" fill="#64748b">14:03:47</text>
+<text x="210" y="219" font-size="12" font-weight="400" fill="#0f172a">Claude Code</text>
+<text x="380" y="219" font-size="12" font-weight="400" fill="#0f172a">A-1</text>
+<text x="406" y="219" font-size="12" font-weight="600" fill="#b91c1c">× 5xx</text>
+<text x="452" y="219" font-size="12" font-weight="400" fill="#0f172a">→ B-1</text>
+<text x="52" y="255" font-size="12" font-weight="400" fill="#64748b">14:05:02</text>
+<text x="210" y="255" font-size="12" font-weight="400" fill="#0f172a">Cursor</text>
+<text x="380" y="255" font-size="12" font-weight="400" fill="#0f172a">A-2</text>
+<polygon points="410,243 418,243 421,246 421,254 418,257 410,257 407,254 407,246" fill="#dc2626"/>
+<rect x="410" y="249" width="8" height="2.4" fill="#ffffff"/>
+<text x="428" y="255" font-size="12" font-weight="400" fill="#64748b">cổng: TEXT Block</text>
+<text x="540" y="255" font-size="12" font-weight="400" fill="#0f172a">→ B-1</text>
+<text x="40" y="292" font-size="11" font-weight="400" fill="#64748b">Hàng 1 đi thẳng nên chỉ ghi tên leg. Hàng 3: cổng chặn hiện chữ xám kèm thuộc tính nào chặn — không tính là lỗi của leg.</text>
+<text x="40" y="332" font-size="12" font-weight="400" fill="#0f172a">RÚT GỌN KHI DÀI · KHI MỌI LEG ĐỀU LỖI</text>
+<rect x="40" y="348" width="540" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="56" y="375" font-size="13" font-weight="400" fill="#0f172a">A-1</text>
+<text x="84" y="375" font-size="13" font-weight="600" fill="#b91c1c">× 5xx</text>
+<text x="128" y="375" font-size="13" font-weight="400" fill="#0f172a">→ B-1</text>
+<text x="176" y="375" font-size="13" font-weight="600" fill="#b91c1c">× Timeout</text>
+<text x="252" y="375" font-size="13" font-weight="400" fill="#0f172a">→ … (+2 leg)</text>
+<rect x="600" y="348" width="560" height="44" rx="8" fill="#ffffff" stroke="#dc2626"/>
+<text x="616" y="375" font-size="13" font-weight="600" fill="#b91c1c">A-1 × 5xx → B-1 × 429 → C-2 × Timeout</text>
+<text x="40" y="414" font-size="11" font-weight="400" fill="#64748b">Dài quá 3 leg thì rút gọn "… (+n leg)" — toàn trình đầy đủ nằm ở hàng mở rộng.</text>
+<text x="600" y="414" font-size="11" font-weight="400" fill="#64748b">Mọi leg đều lỗi (hết dây) — cả ô dùng họ màu error.</text>
+<text x="40" y="458" font-size="12" font-weight="400" fill="#0f172a">QUY TẮC</text>
+<text x="40" y="484" font-size="12" font-weight="400" fill="#64748b">•  Kết quả của từng leg nằm ngay sau tên leg ("A-1 × 5xx"), các leg nối bằng "→"; đi thẳng thì chỉ ghi tên leg.</text>
+<text x="40" y="504" font-size="12" font-weight="400" fill="#64748b">•  Cổng chặn: chữ xám + ghi thuộc tính nào chặn ("cổng: TEXT Block") — không tính là lỗi.</text>
+<text x="40" y="524" font-size="12" font-weight="400" fill="#64748b">•  Dài quá 3 leg thì rút gọn "… (+n leg)"; toàn trình đầy đủ nằm ở hàng mở rộng.</text>
+<text x="40" y="544" font-size="12" font-weight="400" fill="#64748b">•  Mọi leg đều lỗi (hết dây) thì cả ô dùng họ màu error.</text>
+<text x="40" y="564" font-size="12" font-weight="400" fill="#64748b">•  Ô là chữ thuần có cấu trúc cố định — agent đọc được toàn bộ đường đi từ ô này.</text>
+</svg>

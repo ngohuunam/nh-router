@@ -1,19 +1,19 @@
 # BACKEND-SPEC.md — Đặc tả Backend & Control Plane cho AI Agents (`nh-router`)
 
-> **Phiên bản:** `0.2.0` | **Cập nhật:** `2026-11-21`
+> **Phiên bản:** `0.2.0` | **Cập nhật:** `2026-11-22`
 > **Kiến trúc:** Micro-Atom (`A1`–`A8` tại `d:\Code\nh-router\docs\ATOMIC-ARCHITECTURE-RULES.md`) + CLI Agent-First (`nhctl`)
 
 ---
 
 ## 1. Bề mặt vận hành & Lệnh copy-paste
 
-### Chạy kiểm thử toàn bộ Backend + Architecture Guard (28/28 PASS đo 2026-11-20)
+### Chạy kiểm thử toàn bộ Backend + Architecture Guard (28/28 PASS đo 2026-11-22)
 ```powershell
 cd d:\Code\nh-router
 python -m pytest -v
 ```
 
-### Build & kiểm thử Frontend (`2/2 Vitest PASS`, `ui/dist/` built in `1.18s` đo 2026-11-20)
+### Build & kiểm thử Frontend (33 files · `96/96` Vitest PASS, `ui/dist/` built in `2.00s` đo 2026-11-22)
 ```powershell
 cd d:\Code\nh-router\ui
 npx vitest run
@@ -58,10 +58,11 @@ nhctl state show --json
 2. **Không lưu bí mật vào log (`BR-02`):** `request_logs`, `request_attempts`, SSE events và exports không bao giờ chứa raw `client_token` hay `sk-...` (được lọc qua `sanitize_error_message`).
 3. **SSRF Guard (`ssrf_outbound_guard.py`):** `resolve_dns=False` khi lưu URL offline vào catalog; `resolve_dns=True` bắt buộc trước mọi kết nối outbound thật (`up_http_pool_and_headers.py`, `probe_topup_wallet.py`, `probe_remote_models_and_health.py`).
 4. **Dual-Mode CLI → Daemon:** Khi CLI thay đổi SQLite thành công, CLI gửi `POST /api/internal/reload-snapshot` kèm `X-Daemon-Token` để Daemon nạp lại `RoutingSnapshot` read-only và phát SSE `snapshot_reloaded`.
+5. **Khóa AEAD đa tiến trình (`NH_ROUTER_SECRET_KEY`):** Khi nhiều tiến trình Python chia sẻ chung file SQLite DB (CLI/seed và daemon `uvicorn`), bắt buộc đặt cùng `NH_ROUTER_SECRET_KEY` để giải mã credential nhất quán (nếu bỏ trống, mỗi tiến trình sinh khóa tạm `_EPHEMERAL_KEY` riêng).
 
 ---
 
 ## 4. Chưa làm / Chưa verify
 
-- **Playwright E2E trên trình duyệt thật:** Chưa thiết lập/chạy `playwright test` đối với `ui/dist/` phục vụ bởi `uvicorn app.main:app` (mới chỉ verify component DOM bằng Vitest + `jsdom`, và verify HTTP/SSE/CSRF backend bằng FastAPI `TestClient`).
+- **Thiết bị cảm ứng / A11y vật lý & `ui/dist/` qua Playwright:** Đã chạy Playwright Chromium headless kiểm chứng Showcase (`30/30` tabs) và live 5 màn hình kết nối Vite proxy + FastAPI `uvicorn` (`0` console/HTTP/overflow error); **chưa** kiểm thử thực tế trên màn hình cảm ứng (`pointer: coarse`), screen reader thực tế hoặc chế độ High Contrast (`forced-colors: active`).
 - **Probe ví & `/v1/models` tới nhà cung cấp thật qua Internet:** Chưa chạy probe ra mạng thật trong phiên kiểm thử offline; mới kiểm chứng `httpx.MockTransport` và SSRF guard (`tests/test_backend_db_and_security.py`, `tests/test_backend_proxy_and_streaming.py`).

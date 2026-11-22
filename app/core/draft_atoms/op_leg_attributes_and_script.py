@@ -84,6 +84,8 @@ def set_attribute(
                 fields["time_windows"] = windows
             else:
                 raise BadParamError("mode cho time_windows phải là dict hoặc list")
+        elif attr == "enabled":
+            fields["enabled"] = bool(mode)
         else:
             raise BadParamError(f"Thuộc tính không hợp lệ: '{attribute}'")
 

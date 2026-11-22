@@ -1,6 +1,6 @@
 # nh-router
 
-![Tests](https://img.shields.io/badge/Tests-28%2F28%20Passing-047857)
+![Tests](https://img.shields.io/badge/Tests-28%2F28%20Pytest%20%7C%2096%2F96%20Vitest-047857)
 
 Router proxy thế hệ mới cho coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Hermes...),
 thay thế `smart-ai-router`. Nguyên tắc lõi giữ nguyên: **router chỉ route và log,
@@ -32,7 +32,7 @@ không quản lý hay cắt xén context**.
 - [docs/BACKEND-SPEC.md](docs/BACKEND-SPEC.md) — tài liệu vận hành Backend, cấu trúc tầng & bất biến bảo mật cho AI Agents (`0.2.0`).
 - [docs/UI-AUDIT-2026-11-20.md](docs/UI-AUDIT-2026-11-20.md) — báo cáo audit bộ UI theo `modern-web-guidance` (kèm số đo WCAG 2.1 và kế hoạch vá `C1`–`C4`, `M1`–`M6`).
 - [docs/design/UI-SPEC.md](docs/design/UI-SPEC.md) — thông số giao diện chuẩn cho mọi màn hình.
-- [docs/design/COMPONENTS.md](docs/design/COMPONENTS.md) — đặc tả 31 nhóm component dùng chung (`A`–`AE`).
+- [docs/design/COMPONENTS.md](docs/design/COMPONENTS.md) — đặc tả 32 mục component (`§A`–`§AF`, 30 folder `APPROVED`).
 - [docs/design/COMPONENT-DEV-GUIDE.md](docs/design/COMPONENT-DEV-GUIDE.md) — quy trình phát triển component UI: folder-mỗi-component, light DOM, pipeline nghiệm thu.
 - [ui/AGENTS.md](ui/AGENTS.md) — chỉ dẫn bắt đầu mỗi phiên làm việc UI cho AI Agent (thứ tự đọc tài liệu, lệnh verify, bẫy đã biết).
 - [docs/design/tokens.css](docs/design/tokens.css) — bảng design tokens chuẩn Light/Dark.
@@ -54,10 +54,12 @@ nhctl serve
 # Kiểm thử toàn bộ Backend + Architecture Guard (28/28 PASS)
 python -m pytest -v
 
-# Kiểm thử Frontend components (43/43 PASS)
+# Kiểm thử Frontend components & screens (33 files · 96/96 PASS)
 cd ui; npx vitest run; cd ..
 ```
 
 ## Trạng thái
 
-Phiên bản `0.2.0` đã hoàn thành triển khai đầy đủ Backend (`app/`), CLI Agent-First (`nhctl`), REST/SSE API và Web UI (`ui/`). Chưa chạy Playwright E2E trên trình duyệt thật.
+Phiên bản `0.2.0` đã hoàn thành đầy đủ Backend (`app/`), CLI Agent-First (`nhctl`), REST/SSE API, Web UI (`ui/`: 30/30 components `APPROVED`, Showcase 30/30, `<nh-app>` shell + 5 màn hình chính) và kiểm chứng E2E qua Playwright Chromium headless (0 console error, 0 HTTP error, 0 mobile overflow 390px).
+
+> **Lưu ý vận hành AEAD:** Khi chia sẻ cùng SQLite database giữa nhiều tiến trình Python (vd: CLI/seed + daemon `uvicorn`), cần đặt cùng biến môi trường `NH_ROUTER_SECRET_KEY` (nếu bỏ trống, mỗi tiến trình sinh khóa tạm `_EPHEMERAL_KEY` riêng sẽ không giải mã được credential mã hóa bởi tiến trình khác).

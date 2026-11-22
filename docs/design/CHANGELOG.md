@@ -2,9 +2,17 @@
 
 Nhật ký thay đổi của bộ tài liệu trong thư mục `docs/design/` (DESIGN.md, UI-SPEC.md, COMPONENTS.md, PAGE-*.md, mockup và file design theo component). **Quy ước từ 2026-11-21 (theo ý anh): mọi lần cập nhật tài liệu đều ghi một dòng vào đây** — ngày, file, thay đổi gì — để agent và người đọc theo dõi được lịch sử mà không phải dò diff. Ghi theo ngày giảm dần; trong ngày, mục mới nhất lên trên.
 
+## 2026-11-22
+
+- [Thêm] Hoàn tất **22 component còn lại** (`popover` §J, `collapsible` §K, `loading` §L, `process-bar` §N, `leg-card` §O, `error-script-dialog` §P, `external-link` §Q, `masked-secret` §R, `danger-zone` §S, `quota-bar` §T, `oauth-row` §U, `path-cell` §V, `turn-row` §W, `attempt-list` §X, `tag-chip` §Y, `assign-cell` §Z, `note-box` §AA, `command-palette` §AB, `select` §AC, `pagination` §AD, `quick-filter` §AE, `chart` §AF) → tổng **30/30 folder `APPROVED`**.
+- [Sửa] Tái cấu trúc `ui/src/showcase/` (`showcase-data.ts`, `stages-*.ts`, `main.ts`) hiển thị đủ 30/30 tabs + `TỔ HỢP TƯƠNG TÁC` trên `<nh-table>`; xây dựng mới `ui/src/main.ts` (`<nh-app>` shell), `ui/src/styles/app.css` và 5 màn hình chính (`screen-dashboard`, `screen-studio`, `screen-providers`, `screen-clients`, `screen-logs`); chuẩn hóa toàn bộ 37 CSS token về `tokens.css` + `animation.css` (0 biến thiếu).
+- [Sửa] Vá các lỗi trực quan, DOM & hợp đồng API qua static audit + Playwright Chromium E2E QA (0 lỗi console, 0 HTTP error, 0 overflow 390px): `nh-chart` dùng template `svg` từ `lit`, `nh-note-box` render đồng thời `message` + `content`, `nh-error-script-dialog` thêm `attribute: "leg-id"`, `.nh-table__scroll` & `.nh-masked-secret` thêm `position: relative` giữ `.sr-only` không gây tràn ngang mobile 390px, `screen-logs` đồng bộ khóa `avg_cache_pct`/`avg_cost_per_turn_vnd` ở chế độ Theo lượt prompt, và khớp schema `simulate`/`validation.valid`/`diff.summary_lines`/`create_template`/`set_attribute` giữa Studio/⌘K và backend.
+
 ## 2026-11-21
 
-- [Sửa] `COMPONENT-DEV-GUIDE.md` §7 — cập nhật hiện trạng sau khi triển khai `empty-state/` (§G): component chính thức `APPROVED` lên 7 (`button`, `badge`, `form-field`, `segmented`, `table`, `toast`, `empty-state`); mục "Chưa làm" còn 20 folder; atom kế tiếp mặc định `dialog/` (§H).
+- [Sửa] `COMPONENT-DEV-GUIDE.md` §7 — cập nhật hiện trạng sau khi triển khai `dialog/` (§H): component chính thức `APPROVED` lên 8 (`button`, `badge`, `form-field`, `segmented`, `table`, `toast`, `empty-state`, `dialog`); mục "Chưa làm" còn 19 folder; atom kế tiếp mặc định `popover/` (§J).
+
+- [Sửa] `COMPONENT-DEV-GUIDE.md` §7 — cập nhật hiện trạng sau khi triển khai `empty-state/` (§G): component chính thức `APPROVED` lên 7 (`button`, `badge`, `form-field`, `segmented`, `table`, `toast`, `empty-state`); mục "Chưa làm" còn 20 folder; kế tiếp mặc định `dialog/` (§H).
 
 - [Thêm] `docs/MODERN-WEB-AUDIT-2026-11-21.md` — audit Modern Web Guidance cho **toàn dự án** (tài liệu + mockup + code `ui/`): ma trận 13 chủ đề kèm bằng chứng đếm mẫu trong `ui/src`; đã đưa `animation.css` vào `ui/src/styles/` + `@import` trong `app.css`; các việc dev còn lại (meta color-scheme + inline script ở index.html, View Transitions, field-sizing, chốt hệ tên token) liệt kê theo ưu tiên trong báo cáo.
 

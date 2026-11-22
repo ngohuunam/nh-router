@@ -1,49 +1,113 @@
-import { LitElement, html } from "lit";
+import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { apiPost } from "../../../api/client";
+import { apiDelete, apiPost } from "../../../api/client";
+import { icons } from "../../../lib/icons";
+import "../../common/button";
+import "../../common/dialog";
+import type { NhDialog } from "../../common/dialog";
+import "../../common/loading";
+import "../../common/note-box";
+import { ensureCommandPaletteStyles } from "./nh-command-palette.styles";
+import {
+  filterLocalActions,
+  renderAiResultCard,
+  type AskResult,
+  type LocalPaletteAction,
+  type SimResult,
+} from "./nh-command-palette.views";
 
-interface AskResult {
-  kind: "query_answer" | "clarification" | "draft_proposal";
-  message: string;
-  options?: string[];
-  draft_id?: string;
-  base_version?: number;
-  validation?: { ok: boolean; errors: string[]; warnings: string[] };
-  diff?: { summary?: string[] };
-}
+ensureCommandPaletteStyles();
 
 @customElement("nh-command-palette")
 export class NhCommandPalette extends LitElement {
   @property({ type: Boolean }) open = false;
+
   @state() private prompt = "";
   @state() private loading = false;
   @state() private result: AskResult | null = null;
+  @state() private simResult: SimResult | null = null;
   @state() private error = "";
 
   protected createRenderRoot() {
     return this;
   }
 
-  private close() {
-    this.dispatchEvent(new CustomEvent("close", { bubbles: true }));
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const res = await super.getUpdateComplete();
+    const dlg = this.querySelector<NhDialog>("nh-dialog");
+    if (dlg) await dlg.updateComplete;
+    return res;
   }
 
-  private async submit() {
+  protected updated(changed: PropertyValues<this>): void {
+    if (changed.has("open")) {
+      const dlg = this.querySelector<NhDialog>("nh-dialog");
+      if (!dlg) return;
+      const syncOpen = () => {
+        if (this.open) {
+          dlg.show();
+          queueMicrotask(() => this.querySelector<HTMLInputElement>(".nh-cp__input")?.focus());
+        } else {
+          dlg.close();
+        }
+      };
+      if (dlg.hasUpdated) syncOpen();
+      else void dlg.updateComplete.then(syncOpen);
+    }
+  }
+
+  private _close(): void {
+    if (!this.open) return;
+    this.open = false;
+    this.dispatchEvent(new CustomEvent("close", { bubbles: true }));
+    this.dispatchEvent(new CustomEvent("nh-close", { bubbles: true }));
+  }
+
+  private _runLocalAction(act: LocalPaletteAction): void {
+    if (act.type === "navigate") {
+      this.dispatchEvent(new CustomEvent("nh-palette-navigate", { bubbles: true, detail: { tab: act.target } }));
+    } else {
+      this.dispatchEvent(new CustomEvent("nh-palette-action", { bubbles: true, detail: { action: act.target } }));
+    }
+    this._close();
+  }
+
+  private async _submitAi(): Promise<void> {
     if (!this.prompt.trim() || this.loading) return;
     this.loading = true;
     this.error = "";
+    this.simResult = null;
     try {
-      this.result = await apiPost<AskResult>("/api/assistant/ask", { prompt: this.prompt });
+      this.result = await apiPost<AskResult>("/api/assistant/ask", { prompt: this.prompt.trim() });
     } catch (e) {
-      this.error = String(e);
+      this.error = e instanceof Error ? e.message : String(e);
     } finally {
       this.loading = false;
     }
   }
 
-  private async commitDraft() {
-    if (!this.result?.draft_id) return;
+  private async _simulateDraft(): Promise<void> {
+    if (!this.result?.draft_id || this.loading) return;
     this.loading = true;
+    this.error = "";
+    try {
+      const affectedClient = this.result.diff?.affected_clients?.[0];
+      const affectedTpl = this.result.diff?.affected_templates?.[0];
+      this.simResult = await apiPost<SimResult>(`/api/routing/drafts/${this.result.draft_id}/simulate`, {
+        ...(affectedClient ? { client: affectedClient } : { template_id: affectedTpl || "Chuẩn" }),
+        request_type: "TEXT_TOOL",
+      });
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : String(e);
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  private async _commitDraft(): Promise<void> {
+    if (!this.result?.draft_id || this.loading) return;
+    this.loading = true;
+    this.error = "";
     try {
       await apiPost(`/api/routing/drafts/${this.result.draft_id}/commit`, {
         base_version: this.result.base_version,
@@ -51,77 +115,112 @@ export class NhCommandPalette extends LitElement {
       });
       this.dispatchEvent(new CustomEvent("committed", { bubbles: true }));
       this.result = null;
+      this.simResult = null;
       this.prompt = "";
-      this.close();
+      this._close();
     } catch (e) {
-      this.error = String(e);
+      this.error = e instanceof Error ? e.message : String(e);
     } finally {
       this.loading = false;
     }
   }
 
-  private onKeyDown(e: KeyboardEvent) {
+  private async _discardDraft(): Promise<void> {
+    if (!this.result?.draft_id || this.loading) return;
+    this.loading = true;
+    try {
+      await apiDelete(`/api/routing/drafts/${this.result.draft_id}`);
+      this.result = null;
+      this.simResult = null;
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : String(e);
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  private _onKeyDown(e: KeyboardEvent): void {
     if (e.isComposing) return;
-    if (e.key === "Escape") {
+    if (e.key === "Enter") {
       e.preventDefault();
-      this.close();
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      void this.submit();
+      void this._submitAi();
     }
   }
 
   render() {
-    if (!this.open) return html``;
-    return html`
-      <div class="nh-dialog-backdrop" @click=${(e: Event) => e.target === e.currentTarget && this.close()}>
-        <div class="nh-dialog" role="dialog" aria-label="Hộp lệnh nhanh">
-          <div class="nh-between" style="margin-bottom:10px">
-            <strong>Hộp lệnh tiếng Việt (⌘K)</strong>
-            <button class="nh-btn" @click=${() => this.close()}>Đóng (Esc)</button>
-          </div>
-          <div class="nh-row">
-            <input
-              class="nh-input"
-              style="flex:1"
-              placeholder="Ví dụ: Trạng thái hiện tại, hoặc Thêm leg A-1 vào Chuẩn..."
-              .value=${this.prompt}
-              @input=${(e: Event) => (this.prompt = (e.target as HTMLInputElement).value)}
-              @keydown=${(e: KeyboardEvent) => this.onKeyDown(e)}
-            />
-            <button class="nh-btn nh-btn-primary" ?disabled=${this.loading} @click=${() => this.submit()}>
-              ${this.loading ? "Đang xử lý..." : "Chạy"}
-            </button>
-          </div>
-          ${this.error ? html`<p style="color:#dc2626">${this.error}</p>` : ""}
-          ${this.result
-            ? html`
-                <div class="nh-card" style="margin-top:12px">
-                  <div class="nh-between">
-                    <span class="nh-badge">${this.result.kind}</span>
-                  </div>
-                  <p style="margin:8px 0">${this.result.message}</p>
-                  ${this.result.options?.length
-                    ? html`<div class="nh-row">
-                        ${this.result.options.map(
-                          (opt) => html`<button class="nh-btn" @click=${() => { this.prompt = opt; void this.submit(); }}>${opt}</button>`
-                        )}
-                      </div>`
-                    : ""}
-                  ${this.result.kind === "draft_proposal"
-                    ? html`
-                        <div class="nh-row" style="margin-top:10px">
-                          <button class="nh-btn nh-btn-primary" @click=${() => this.commitDraft()}>
-                            Xác nhận áp dụng nháp
-                          </button>
-                        </div>
-                      `
-                    : ""}
-                </div>
-              `
-            : ""}
+    const matched = filterLocalActions(this.prompt);
+    const body = html`<div class="nh-cp">
+      <search class="nh-cp__search">
+        <span class="nh-cp__search-icon" aria-hidden="true">${icons.search(15)}</span>
+        <input
+          type="search"
+          class="nh-cp__input"
+          placeholder="Tìm trang nhanh hoặc gõ lệnh tiếng Việt (vd: Thêm leg A-1 vào Chuẩn)..."
+          aria-label="Tìm lệnh hoặc nhập yêu cầu AI"
+          .value=${this.prompt}
+          autocorrect="off"
+          autocapitalize="none"
+          spellcheck="false"
+          @input=${(e: Event) => { this.prompt = (e.target as HTMLInputElement).value; }}
+          @keydown=${(e: KeyboardEvent) => this._onKeyDown(e)}
+        />
+        <nh-button
+          size="sm"
+          variant="primary"
+          label="Hỏi AI"
+          .icon=${icons.sparkles(13)}
+          ?loading=${this.loading}
+          ?disabled=${!this.prompt.trim()}
+          @nh-click=${() => void this._submitAi()}
+        ></nh-button>
+      </search>
+
+      ${this.loading ? html`<nh-loading variant="skeleton" preset="text" rows="2" delay-ms="0" label="Đang phân tích lệnh…"></nh-loading>` : nothing}
+      ${this.error ? html`<nh-note-box variant="error" message=${this.error}></nh-note-box>` : nothing}
+
+      ${this.result
+        ? renderAiResultCard(this.result, this.simResult, this.loading, {
+            onClarify: (opt) => { this.prompt = opt; void this._submitAi(); },
+            onSimulate: () => void this._simulateDraft(),
+            onCommit: () => void this._commitDraft(),
+            onDiscard: () => void this._discardDraft(),
+          })
+        : nothing}
+
+      <div>
+        <div class="nh-cp__section-label">Điều hướng & Thao tác nhanh</div>
+        <div class="nh-cp__list">
+          ${this.prompt.trim()
+            ? html`<button type="button" class="nh-cp__item nh-cp__item--ai" @click=${() => void this._submitAi()}>
+                <span class="nh-cp__item-left">${icons.sparkles(14)} <span>Xử lý lệnh bằng AI: "${this.prompt.trim()}"</span></span>
+                <span class="nh-cp__item-hint">Enter</span>
+              </button>`
+            : nothing}
+          ${matched.map(
+            (act) => html`<button type="button" class="nh-cp__item" @click=${() => this._runLocalAction(act)}>
+              <span class="nh-cp__item-left">${icons.arrowRight(13)} <span>${act.label}</span></span>
+              <span class="nh-cp__item-hint">${act.hint}</span>
+            </button>`,
+          )}
         </div>
       </div>
-    `;
+    </div>`;
+
+    const footer = html`<nh-button variant="secondary" label="Đóng (Esc)" @nh-click=${() => this._close()}></nh-button>`;
+
+    return html`<nh-dialog
+      size="wide"
+      closedby="any"
+      heading="Hộp lệnh nhanh (⌘K)"
+      .body=${body}
+      .footer=${footer}
+      @nh-dialog-close=${() => this._close()}
+    ></nh-dialog>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "nh-command-palette": NhCommandPalette;
   }
 }

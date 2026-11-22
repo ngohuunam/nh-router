@@ -46,16 +46,21 @@ def test_api_control_plane_csrf_sse_and_logs(tmp_path: Path) -> None:
         assert r_rev.status_code == 200
         assert r_rev.json()["secret"] == "sk-api-test-9999"
 
-        # 4. Clients CRUD & rotate-token
+        # 4. Clients CRUD, PATCH update & rotate-token
         r_cli = client.post("/api/clients", json={"name": "Cursor Local"})
         assert r_cli.status_code == 200
         cid = r_cli.json()["id"]
         assert client.post(f"/api/clients/{cid}/rotate-token").status_code == 200
+        r_patch = client.patch(f"/api/clients/{cid}", json={"name": "Cursor Renamed", "enabled": False})
+        assert r_patch.status_code == 200
+        assert r_patch.json()["name"] == "Cursor Renamed" and r_patch.json()["enabled"] is False
+        assert client.patch("/api/clients/cli-assistant", json={"enabled": False}).status_code == 409
 
         # 5. Assistant ⌘K query & draft proposal (cannot auto-commit)
         r_ask = client.post("/api/assistant/ask", json={"prompt": "Trạng thái hiện tại"})
         assert r_ask.status_code == 200
         assert r_ask.json()["kind"] == "query_answer"
+        assert "None" not in r_ask.json()["message"] and "Phiên bản v" in r_ask.json()["message"]
 
         r_ask_draft = client.post("/api/assistant/ask", json={"prompt": f"Thêm {leg_id} vào Chuẩn"})
         assert r_ask_draft.status_code == 200
@@ -70,8 +75,47 @@ def test_api_control_plane_csrf_sse_and_logs(tmp_path: Path) -> None:
         r_rel = client.post("/api/internal/reload-snapshot", headers={"X-Daemon-Token": "test-daemon-secret"})
         assert r_rel.status_code == 200 and r_rel.json()["ok"] is True
 
-        # 7. Dashboard & Logs endpoints
-        assert client.get("/api/dashboard/metrics").status_code == 200
-        assert client.get("/api/logs/requests").status_code == 200
-        assert client.get("/api/logs/turns").status_code == 200
-        assert client.get("/api/logs/export?format=csv").status_code == 200
+        # 7. Dashboard breakdowns & Logs endpoints (filters, turn children, tags, export)
+        from app.db.db_atoms.repo_sessions_and_attempts import insert_request_with_attempts
+        import time as _time
+        with app.state.storage.transaction() as conn:
+            for idx in range(12):
+                insert_request_with_attempts(
+                    conn,
+                    {
+                        "request_id": f"req-ui-{idx}", "timestamp": _time.time() - idx,
+                        "session_id": "sess-ui", "turn_id": "turn-ui",
+                        "client_id": cid, "client_label": "Cursor Renamed",
+                        "request_type": "TEXT_TOOL", "provider_id": "p-api", "leg_id": leg_id,
+                        "outcome_category": "final_error" if idx == 0 else "success",
+                        "final_error_class": "5xx" if idx == 0 else "",
+                        "status_code": 502 if idx == 0 else 200,
+                        "input_tokens": 100, "cached_tokens": 60, "output_tokens": 20,
+                    },
+                    [{"attempt_no": 1, "leg_id": leg_id, "attempt_kind": "upstream_call", "status_code": 502 if idx == 0 else 200, "cost_vnd": 10.0}],
+                )
+
+        dash = client.get("/api/dashboard/metrics")
+        assert dash.status_code == 200
+        djson = dash.json()
+        for key in ("by_client", "by_type", "by_provider", "top_legs", "chart_series", "recent_versions", "token_summary"):
+            assert key in djson
+        assert len(djson["chart_series"]) == 24
+
+        r_reqs = client.get("/api/logs/requests?outcome=final_error")
+        assert r_reqs.status_code == 200 and r_reqs.json()["total"] == 1
+        assert client.post("/api/logs/requests/req-ui-0/tags", json={"tag": "vip"}).status_code == 200
+        r_det = client.get("/api/logs/requests/req-ui-0")
+        assert r_det.status_code == 200 and len(r_det.json()["tags"]) == 1
+        assert client.delete("/api/logs/requests/req-ui-0/tags/vip").status_code == 200
+
+        assert client.post("/api/logs/turns/sess-ui/turn-ui/tags", json={"tag": "turn-hot"}).status_code == 200
+        assert client.get("/api/logs/tags").status_code == 200
+        r_turns = client.get("/api/logs/turns?tag=turn-hot")
+        assert r_turns.status_code == 200 and r_turns.json()["total"] == 1
+        assert client.delete("/api/logs/turns/sess-ui/turn-ui/tags/turn-hot").status_code == 200
+
+        r_children = client.get("/api/logs/turns/sess-ui/turn-ui/requests?offset=0&limit=10")
+        assert r_children.status_code == 200 and len(r_children.json()["items"]) == 10 and r_children.json()["remaining_count"] == 2
+        assert client.get("/api/logs/export?format=csv&outcome=final_error").status_code == 200
+        assert client.get("/api/logs/export?format=json").status_code == 200

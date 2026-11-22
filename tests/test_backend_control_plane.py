@@ -116,4 +116,11 @@ def test_direct_save_conflict_and_locks() -> None:
     toggle_client_direct(storage, store, ui_ctx, cli["id"])
     with pytest.raises(ConflictError):
         dispatch_agent_tool(storage, store, ui_ctx, "assign_template", {"draft_id": d["draft_id"], "client": cli["id"], "type": "VISION", "template_id": "tpl-chuan"})
+
+    # set_attribute hỗ trợ enabled + simulate hỗ trợ client_name
+    d_en = dispatch_agent_tool(storage, store, ui_ctx, "create_draft", {"base_version": 1})
+    dispatch_agent_tool(storage, store, ui_ctx, "add_leg", {"draft_id": d_en["draft_id"], "template_id": "tpl-chuan", "leg_id": "A-1"})
+    dispatch_agent_tool(storage, store, ui_ctx, "set_attribute", {"draft_id": d_en["draft_id"], "leg_id": "A-1", "attribute": "enabled", "mode": False})
+    sim_cn = dispatch_agent_tool(storage, store, ui_ctx, "simulate", {"draft_id": d_en["draft_id"], "request_profile": {"client_name": "Cursor", "request_type": "TEXT_TOOL"}})
+    assert sim_cn["outcome_category"] == "client_disabled"
     storage.close()
