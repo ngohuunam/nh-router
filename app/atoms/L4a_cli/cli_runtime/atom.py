@@ -40,6 +40,7 @@ _SUBMODULE_MODULES = (
     "app.atoms.L4a_cli.cli_clients",
     "app.atoms.L4a_cli.cli_routing_draft",
     "app.atoms.L4a_cli.cli_logs_ask",
+    "app.atoms.L4a_cli.cli_tray_app",
 )
 _CLI_EXTENSIONS: list[Callable[[Any, argparse.ArgumentParser], None]] = []
 

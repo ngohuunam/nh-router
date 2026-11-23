@@ -1,9 +1,13 @@
+<p align="center">
+  <img src="assets/logo/nh-router-logo.svg" alt="NH Router Logo" width="84" height="84" />
+</p>
+
 # nh-router
 
 ![UI Tests](https://img.shields.io/badge/UI%20Vitest-102%2F102%20PASS-047857)
 ![UI Components](https://img.shields.io/badge/UI%20Components-30%2F30%20APPROVED-047857)
-![Backend Tests](https://img.shields.io/badge/Backend%20Tests-628%2F628%20Baseline%20%7C%20149%20Targeted%20PASS-047857)
-![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-87%2F87%20APPROVED-047857)
+![Backend Tests](https://img.shields.io/badge/Backend%20Tests-628%2F628%20Baseline%20%7C%2048%2F48%20Targeted%20PASS-047857)
+![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-91%2F91%20APPROVED-047857)
 
 **Proxy định tuyến AI đa giao thức 4×4, Agent-First & kiểm soát chi phí minh bạch** cho các coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Gemini CLI, Hermes...).  
 Nguyên tắc cốt lõi: **Router chỉ định tuyến, biên dịch giao thức chuẩn mực và ghi log siêu dữ liệu — không quản lý hay cắt xén context hội thoại của bạn.**
@@ -28,12 +32,12 @@ flowchart LR
 
 ---
 
-## Trạng thái dự án (cập nhật `2026-11-23`)
+## Trạng thái dự án (cập nhật `2026-11-24`)
 
 | Thành phần | Trạng thái hiện tại | Chi tiết |
 |---|---|---|
 | **Web UI (`ui/`)** | **Đã hoàn thiện (`ui/dist/` sẵn sàng)** | `30/30` components `APPROVED`, `34` file · `102/102` Vitest PASS, `tsc && vite build` PASS, đã vá E2E UI & tái kiểm chứng trình duyệt thực Desktop/Mobile (`2026-11-23`; giữ nguyên ranh giới `Rule B10` khi chỉ dev Backend). |
-| **Backend (`v0.3.0`)** | **Hoàn tất `M0–M6` + `M7 R1–R2` + Đồng bộ `protocol-bridge @ 66f168f` + Đấu nối `client_sim` & Omni-Protocol / Chaos (`87/87` Micro-Atoms `APPROVED`)** | Đã triển khai hoàn chỉnh theo `B1–B10` (`87` Micro-Atoms `APPROVED`, tích hợp `protocol-bridge 1.0.0` `38` exports kèm 5 điểm Structured Drift Diagnostics, Opt-In Logging & `AttemptTrace.error_code`); **`628/628`** full-suite baseline (`2026-11-23`) + **`4`** tests mới, đã kiểm chứng thực tế `client_sim` **`23/23` (`252/252` checks, `151` hops)** (`L6-03` 20-turn omni-protocol RAM/SQLite WAL & `iter_live_sse_stream`) và `mock_lab` **`41/41` (`234/234` assertions)** External Live HTTP (`T3-08` 12-turn omni-protocol + `T5-01` `429→502→502→200` chaos failover), `RouterConformanceHarness` **`7/7 + RC11`**, CLI `nhctl` `22/22` parity. **M7 Rounds 3–5 để ngỏ (`DEFERRED / OPTIONAL`).** |
+| **Backend (`v0.3.0`)** | **Hoàn tất `M0–M6` + `M7 R1–R2` + Sync `protocol-bridge @ 66f168f` + `client_sim` + System Tray (`91/91` Micro-Atoms `APPROVED`)** | Đã triển khai hoàn chỉnh theo `B1–B10` (`91` Micro-Atoms `APPROVED`, tích hợp `protocol-bridge 1.0.0` `38` exports, 5 điểm Structured Drift Diagnostics, Opt-In Logging, `AttemptTrace.error_code` và bộ System Tray + Logo SVG/PNG/ICO); **`628/628`** full-suite baseline + **`11`** tests System Tray (`2026-11-24`), `client_sim` **`23/23` (`252/252` checks, `151` hops)** và `mock_lab` **`41/41` (`234/234` assertions)** External Live HTTP, `RouterConformanceHarness` **`7/7 + RC11`**, CLI `nhctl` `22/22` parity + `nhctl tray`. **M7 Rounds 3–5 để ngỏ (`DEFERRED / OPTIONAL`).** |
 
 ---
 
@@ -58,6 +62,22 @@ nhctl doctor --json
 nhctl state show --json
 ```
 
+### Chạy qua Khay hệ thống (System Tray) & Logo
+
+`nh-router` đi kèm ứng dụng System Tray chạy nền không cửa sổ console (logo vector & biểu tượng trạng thái tại [`assets/logo/`](assets/logo/)), tự giữ khóa Fernet bền vững tại `data/.secret_key` và ghi log ra `data/logs/nh-router.log`:
+
+```powershell
+# Cài thêm phụ thuộc đồ họa (nếu chưa có pystray / Pillow)
+pip install -e ".[tray]"
+
+# Chạy System Tray (chỉ cần 1 trong 3 cách):
+nh-router-tray                              # Entrypoint GUI cài qua pip
+nhctl tray --open-browser                   # Qua CLI nhctl và tự mở Web UI khi sẵn sàng
+pythonw scripts/nh-router-tray.pyw          # Double-click trực tiếp trên Windows
+```
+
+Menu khay hệ thống hỗ trợ đầy đủ: **Mở Web UI** (click mặc định), **Khởi động / Dừng / Khởi động lại Server**, **Tải lại Snapshot (Reload)**, **Sao chép URL Proxy (`/v1`)**, **Kiểm tra sức khỏe (Doctor)**, hộp thoại **Cấu hình (`Host` / `Port` / `Bridge Log Level` / `Loopback` / `Auto-start`)**, **Mở `data/`**, **Xem file Log Server**, bật/tắt **Tự khởi động cùng Windows**, và **Thoát sạch** (tự dừng server nền).
+
 ---
 
 ## Danh mục tài liệu
@@ -75,7 +95,7 @@ nhctl state show --json
 | Tài liệu | Nội dung |
 |---|---|
 | [AGENTS.md](AGENTS.md) | Quy chuẩn tổng hợp tự động nạp cho mọi AI Agent (`B1–B10`, đối chiếu `A1–A8`, định tuyến nhanh & rule test). |
-| [app/AGENTS.md](app/AGENTS.md) | **Điểm vào phiên code Backend (`"dev be tiếp"`):** bảng tiến độ **`87/87` Micro-Atoms `APPROVED`**, lệnh quét 1-hop, bẫy `RC01–RC12` & FE. |
+| [app/AGENTS.md](app/AGENTS.md) | **Điểm vào phiên code Backend (`"dev be tiếp"`):** bảng tiến độ **`91/91` Micro-Atoms `APPROVED`**, lệnh quét 1-hop, bẫy `RC01–RC12` & FE. |
 | [docs/BACKEND-REBUILD-PLAN.md](docs/BACKEND-REBUILD-PLAN.md) | Kế hoạch tái thiết Greenfield `v0.3.0`: lộ trình 7 Pha (`L0` → `L4a_cli` → `L3` → `L4b_http`), `22` tools & 9 điểm khóa `ui/dist/`. |
 | [docs/backend/ATOM-DEV-GUIDE.md](docs/backend/ATOM-DEV-GUIDE.md) | Cẩm nang kỹ thuật từng atom: mẫu `ATOM.md`, header `[ATOM]`, DDL 16 bảng, SDK `protocol-bridge 1.0.0` & hợp đồng HTTP/SSE. |
 | [docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md](docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md) | **Báo cáo tổng kết Build M0–M6 + Audit Rounds 1–2 & Kinh nghiệm thực chiến** (kèm phạm vi Rounds 3–5 để ngỏ). |
@@ -85,17 +105,18 @@ nhctl state show --json
 
 ---
 
-## Kiểm thử thực tế (`2026-11-23`)
+## Kiểm thử thực tế (`2026-11-24`)
 
+- **System Tray & Logo NH Router (`2026-11-24`):** Targeted pytest (**`48/48` PASS**, `0` skipped: `11/11` `test_L4a_cli_tray_*.py` + `14/14` `test_L4a_cli_runtime.py` + `10/10` `test_arch_guard.py` gồm `test_b10_ui_untouched PASSED` + `13/13` `test_design_spec.py`), `nhctl --json map` (**`91/91` APPROVED**) và smoke test khởi chạy `uvicorn app.main:app` thật qua `ManagedRouterProcess` (`port=19105`) PASS.
 - **Backend + Integration + E2E (Baseline `protocol-bridge @ 66f168f`, `2026-11-23`):** **`628/628` PASSED** in `366.33s` (`0` skipped: `462` `tests/atoms/`, `9` `tests/integration/`, `13` `test_design_spec.py`, `144` `tests/e2e/` Tiers 1–5).
-- **Đấu nối `client_sim` & Kiểm Chứng Mở Rộng (`2026-11-23`):** thêm `test_attempt_trace_preserves_invalid_payload_error_code_on_failover` và `tests/integration/test_client_sim_external.py` (`3/3` PASS) + mở rộng `test_mock_lab_external.py` (`41/41` External Live HTTP `234/234` assertions, gồm `T3-08` `12/12` `200` SQLite & `T5-01` `chaos_1` `4` attempts `(429, 502, 502, 200)`), `client_sim` **`23/23` PASS (`252/252` checks, `151` hops)** ở RAM (`3070.235 ms`), SQLite WAL 16 threads (`7050.542 ms`, `146` logs, `0` leaks) & `L1-02` + `L6-03` live SSE `iter_live_sse_stream`; suite targeted (`test_design_spec.py` + `test_arch_guard.py` + `test_L3_*.py` + `integration/`) đạt **`149/150` PASS** (duy nhất `test_b10_ui_untouched` phản ánh dirty working tree sẵn có trong `ui/`, giữ nguyên 100% không chạm tới). `tests/e2e/` (`144`) giữ từ baseline trước đợt mở rộng.
+- **Đấu nối `client_sim` & Kiểm Chứng Mở Rộng (`2026-11-23`):** thêm `test_attempt_trace_preserves_invalid_payload_error_code_on_failover` và `tests/integration/test_client_sim_external.py` (`3/3` PASS) + mở rộng `test_mock_lab_external.py` (`41/41` External Live HTTP `234/234` assertions, gồm `T3-08` `12/12` `200` SQLite & `T5-01` `chaos_1` `4` attempts `(429, 502, 502, 200)`), `client_sim` **`23/23` PASS (`252/252` checks, `151` hops)** ở RAM (`3070.235 ms`), SQLite WAL 16 threads (`7050.542 ms`, `146` logs, `0` leaks) & `L1-02` + `L6-03` live SSE `iter_live_sse_stream`. `tests/e2e/` (`144`) giữ từ baseline trước đợt mở rộng.
 - **Web UI (`2026-11-23`):** **`102/102` Vitest PASS** (`34` files) + `npm run build` PASS (`ui/dist/`) + tái kiểm chứng trình duyệt thực Desktop/Mobile (`mock_upstream` + `uvicorn`).
 
 ```powershell
 # Kiểm tra nhanh Guard Kiến trúc B1–B10 & Đặc tả UI/Docs (< 10s, chạy từ d:\Code\nh-router)
 C:\Python314\python.exe -m pytest -v tests/test_design_spec.py tests/atoms/test_arch_guard.py
 
-# Kiểm tra CLI Agent-First (87/87 atoms & 22/22 parity)
+# Kiểm tra CLI Agent-First (91/91 atoms & 22/22 parity)
 C:\Python314\python.exe -m app.cli --json map
 C:\Python314\python.exe -m app.cli --json schema
 C:\Python314\python.exe -m app.cli --json doctor

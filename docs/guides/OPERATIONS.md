@@ -1,7 +1,7 @@
 # Hướng Dẫn Vận Hành & Bảo Mật `nh-router` (Operations Guide)
 
-> **Cập nhật:** `2026-11-23` · **Đối tượng:** Quản trị viên hệ thống, người vận hành local/server.  
-> **Lưu ý trạng thái:** Các quy chuẩn vận hành bên dưới áp dụng cho `nh-router v0.3.0` (đã hoàn tất triển khai `M0–M6` + tăng cường bảo mật `M7 Rounds 1–2`).
+> **Cập nhật:** `2026-11-24` · **Đối tượng:** Quản trị viên hệ thống, người vận hành local/server.  
+> **Lưu ý trạng thái:** Các quy chuẩn vận hành bên dưới áp dụng cho `nh-router v0.3.0` (đã hoàn tất triển khai `M0–M6` + `M7 Rounds 1–2` + System Tray).
 
 ---
 
@@ -9,7 +9,8 @@
 
 | Biến môi trường | Ý nghĩa | Khuyến nghị Production |
 |---|---|---|
-| `NH_ROUTER_SECRET_KEY` | Khóa AEAD (Fernet) dùng để mã hóa/giải mã API key, OAuth refresh token và client token trong SQLite. | **Bắt buộc đặt cố định.** Nếu bỏ trống, mỗi tiến trình Python sẽ sinh khóa tạm riêng — tiến trình CLI và Daemon `nhctl serve` sẽ không giải mã được credential của nhau. |
+| `NH_ROUTER_HOST` / `NH_ROUTER_PORT` | Địa chỉ lắng nghe và cổng HTTP/Proxy của router (mặc định `127.0.0.1:8000`). | Giữ `127.0.0.1` khi dùng cá nhân cục bộ; đổi sang `0.0.0.0` hoặc qua System Tray (`data/tray_config.json`) nếu chia sẻ LAN/Tailscale. |
+| `NH_ROUTER_SECRET_KEY` | Khóa AEAD (Fernet) dùng để mã hóa/giải mã API key, OAuth refresh token và client token trong SQLite. | **Bắt buộc đặt cố định.** Nếu bỏ trống, mỗi tiến trình CLI/uvicorn sẽ sinh khóa tạm riêng — riêng System Tray (`nh-router-tray` / `nhctl tray`) tự sinh và giữ khóa bền vững tại `data/.secret_key`, lưu cấu hình tại `data/tray_config.json` và ghi log xoay vòng ra `data/logs/nh-router.log`. |
 | `NH_ROUTER_DB` | Đường dẫn tới file SQLite cơ sở dữ liệu (mặc định vùng `data/nh_router.db`). | Dùng ổ SSD cục bộ hỗ trợ khóa file (tránh mount SMB/NFS cho SQLite WAL). |
 | `NH_ALLOW_LOOPBACK_UPSTREAM` | Mặc định `0` (tắt). Chỉ khi đặt `=1` mới cho phép gọi upstream ở `127.0.0.1` / `localhost`. | **Luôn giữ `0` ở production.** Chỉ bật `=1` khi chạy kiểm thử tích hợp hoặc `mock_lab` local. |
 | `NH_BRIDGE_LOG_LEVEL` | Mức log opt-in cho logger `"protocol_bridge"` (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`). | **Khuyến nghị `WARNING` (mặc định).** Bật `DEBUG` tạm thời khi cần theo dõi request coercions (`wire_shape=None`) hoặc sidecar TTL/LRU diagnostics; luôn giữ `propagate=False` và chỉ xuất `wire_shape` đã ẩn danh. |

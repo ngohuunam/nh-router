@@ -9,7 +9,7 @@
 
 | Nhóm | Tài liệu | Vai trò & Khi nào đọc | Đường dẫn tuyệt đối |
 |---|---|---|---|
-| **Backend (Bắt đầu phiên)** | **Bắt đầu phiên Backend (`"dev be tiếp"`)** | Bảng tiến độ **`87/87` Atom Folders `APPROVED`** (`2026-11-23`, tách từ `33` gốc + `bridge_diagnostics`), lệnh quét 1-hop `ATOM.md`, bẫy `RC01–RC12` & FE | `d:\Code\nh-router\app\AGENTS.md` |
+| **Backend (Bắt đầu phiên)** | **Bắt đầu phiên Backend (`"dev be tiếp"`)** | Bảng tiến độ **`91/91` Atom Folders `APPROVED`** (`2026-11-24`, `87` lõi + `4` System Tray `L4a_cli`), lệnh quét 1-hop `ATOM.md`, bẫy `RC01–RC12` & FE | `d:\Code\nh-router\app\AGENTS.md` |
 | **Backend (Kế hoạch)** | Kế hoạch tái thiết Greenfield (`v0.3.0`) | Lộ trình 7 Pha (`33` gốc → `86` atoms sạch), `22` tool parity, khóa 9 điểm FE `ui/dist/`, `protocol-bridge 1.0.0` | `d:\Code\nh-router\docs\BACKEND-REBUILD-PLAN.md` |
 | **Backend (Guide)** | Hướng dẫn phát triển Atom (`ATOM-DEV-GUIDE`) | Template `ATOM.md`, header `[ATOM]` 4 dòng, `B1–B10`, DDL 16 bảng, cẩm nang `protocol-bridge` | `d:\Code\nh-router\docs\backend\ATOM-DEV-GUIDE.md` |
 | **Báo cáo tổng kết** | Báo cáo Build `M0–M6` + Audit `R1–R2` & Kinh nghiệm | Chi tiết `M0–M6`, `M7 R1–R2` (`20` bugs + `24` improvements), `R3–R5` để ngỏ & bài học thực chiến | `d:\Code\nh-router\docs\backend\BUILD-AND-5-ROUND-AUDIT-REPORT.md` |
@@ -24,7 +24,7 @@
 
 ## 2. Kiến Trúc `B1–B10` (`v0.3.0-greenfield`) & Đối Chiếu Tiến Hóa Từ `A1`–`A8`
 
-Backend mới (**`87/87` atoms `APPROVED`**, tách sạch zero-`;` từ `33` folder gốc ở M7 Round 1 và bổ sung `L3/bridge_diagnostics`) theo mô hình **Folder-per-Atom** (`d:\Code\nh-router\app\atoms\<layer>\<atom_name>\`), siết chặt và thay thế chuẩn `A1`–`A8` cũ như sau:
+Backend mới (**`91/91` atoms `APPROVED`**, tách sạch zero-`;` từ `33` folder gốc ở M7 Round 1, bổ sung `L3/bridge_diagnostics` và `4` atoms System Tray `L4a_cli/cli_tray_*`) theo mô hình **Folder-per-Atom** (`d:\Code\nh-router\app\atoms\<layer>\<atom_name>\`), siết chặt và thay thế chuẩn `A1`–`A8` cũ như sau:
 
 | Chuẩn cũ (`A1`–`A8`) | Chuẩn Greenfield hiện hành (`B1`–`B10` — `87` Atom Folders sạch) |
 |---|---|
@@ -52,7 +52,7 @@ Tx: <owner|participant|none> | Inputs: <kiểu vào> -> Outputs: <kiểu ra>
 
 ---
 
-## 3. Lệnh Tìm Kiếm 1 Bước & Định Tuyến Nhanh (`87` Atom Folders)
+## 3. Lệnh Tìm Kiếm 1 Bước & Định Tuyến Nhanh (`91` Atom Folders)
 
 ```powershell
 # Quét toàn bộ bản đồ Micro-Atom trong app/ (< 0.5s)
@@ -69,23 +69,24 @@ C:\Python314\python.exe -m app.cli --json map
 | Phân loại, Cổng AND, Error Script, Chọn dây, Cost | `nhctl draft simulate ... --json` | `L2_domain/` (`request_classifier`, `capability_and_gate`, `time_window_schedule`, `error_script_*`, `routing_*`, `billing_*`) |
 | State, Catalog, `22` tools nháp, Commit, Undo, `⌘K` | `nhctl state\|draft\|version undo\|ask --json` | `L2_domain/` (`draft_ops_*`, `draft_validator`, `draft_diff_engine`, `draft_verify_commit`, `assistant_*`) |
 | CLI Agent-First (`nhctl --json`, `map`, `schema`, `serve`) | `nhctl <subcommand> --json` | `L4a_cli/` (`cli_runtime*`, `cli_system_commands`, `cli_catalog*`, `cli_clients`, `cli_routing_draft*`, `cli_logs_ask`) |
+| Desktop System Tray, Logo SVG/PNG/ICO & Windows Autostart | `nhctl tray` · `nh-router-tray` | `L4a_cli/` (`cli_tray_icon`, `cli_tray_daemon`, `cli_tray_platform`, `cli_tray_app`) · `app/cli/tray.py` |
 | Tích hợp `protocol-bridge 1.0.0` (4×4, SSE Tap, `RC01–RC12`, Drift Diagnostics) | — | `L3_protocol_bridge/` (`bridge_*` gồm `bridge_diagnostics`, `inbound_*`, `outbound_*`, `upstream_*`, `stream_*`, `sse_event_hub`) |
 | FastAPI Proxy 4×4, UI REST/SSE & Mount `ui/dist/` | `nhctl serve` | `L4b_http/` (`http_proxy*`, `http_health_sse`, `http_control_support`, `http_agent_*`, `http_routing*`, `http_catalog*`, `http_clients`, `http_logs_*`) |
 
 ---
 
-## 4. Kiểm Thử Dự Án & Trạng Thái Hiện Tại (`2026-11-23`)
+## 4. Kiểm Thử Dự Án & Trạng Thái Hiện Tại (`2026-11-24`)
 
-- **Hiện trạng (`2026-11-23`):**
+- **Hiện trạng (`2026-11-24`):**
   - **Frontend `ui/`:** Đã hoàn chỉnh — `30/30` components `APPROVED`, `34` file · `102/102` Vitest PASS, `npm run build` (`tsc && vite build` → `ui/dist/`) PASS (đã vá E2E UI & tái kiểm chứng trình duyệt thực `2026-11-23`). **Không chỉnh sửa `ui/` khi chỉ dev Backend** (`Rule B10`).
-  - **Backend `v0.3.0-greenfield`:** **Hoàn tất M0–M6 + M7 Rounds 1–2 + Đồng bộ `protocol-bridge @ 66f168f` + Đấu nối `client_sim` & Omni-Protocol / Chaos Suite** (`87/87` Micro-Atoms `APPROVED`, `628/628` full-suite baseline + kiểm chứng targeted `149/150` PASS với `test_b10_ui_untouched` fail do dirty `ui/` sẵn có trước phiên; đã nghiệm thu `client_sim` **`23/23` (`252/252` checks, `151` hops)** gồm `L6-03` RAM/SQLite WAL `20/20`/live SSE và live `mock_lab` **`41/41` External (`234/234` assertions)** gồm `T3-08` `12/12` & `T5-01` `chaos_1` `4` attempts `(429, 502, 502, 200)` trên `uvicorn` + `NH_BRIDGE_LOG_LEVEL=DEBUG`, `0` secret leaks, ngày `2026-11-23`). **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`** (xem `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV).
+  - **Backend `v0.3.0-greenfield`:** **Hoàn tất M0–M6 + M7 Rounds 1–2 + Đồng bộ `protocol-bridge @ 66f168f` + Đấu nối `client_sim` + System Tray & Logo** (`91/91` Micro-Atoms `APPROVED`, `628/628` full-suite baseline + kiểm chứng targeted `48/48` & smoke test tray uvicorn `2026-11-24`). **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`** (xem `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV).
 
 ```powershell
 # Kiểm tra nhanh Guard Kiến trúc B1–B10 & Đặc tả UI/Docs (< 10s)
 cd d:\Code\nh-router
 C:\Python314\python.exe -m pytest -v tests/test_design_spec.py tests/atoms/test_arch_guard.py
 
-# Kiểm tra CLI map (87/87) & schema (22/22)
+# Kiểm tra CLI map (91/91) & schema (22/22)
 C:\Python314\python.exe -m app.cli --json map
 C:\Python314\python.exe -m app.cli --json schema
 

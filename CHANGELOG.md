@@ -2,7 +2,19 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [0.3.0] - 2026-11-23
+## [0.3.0] - 2026-11-24
+
+### Added & Verified — System Tray & Thiết Kế Logo NH Router (`2026-11-24`)
+- **Added & Verified — System Tray & Thiết Kế Logo NH Router (`2026-11-24`):**
+  - **Code & Logo (`assets/logo/`, `L4a_cli/cli_tray_{icon,daemon,platform,app}`, `L4a_cli/cli_runtime`, `app/cli/tray.py`, `scripts/nh-router-tray.pyw`, `pyproject.toml`):**
+    - Thiết kế bộ logo thương hiệu NH Router gồm vector `assets/logo/nh-router-logo.svg` (`512×512`), PNG `nh-router-logo.png`, biểu tượng Windows đa phân giải `nh-router-icon.ico` (`16`–`256px`), và bộ 5 biểu tượng khay hệ thống có chấm trạng thái (`running`, `running_external`, `starting`, `stopped`, `error`) qua Pillow `4×` supersampling + LANCZOS (`L4a_cli/cli_tray_icon`, `195L`, `3/3` PASS).
+    - Triển khai quản lý daemon `ManagedRouterProcess` (`L4a_cli/cli_tray_daemon`, `215L`, `3/3` PASS): chạy nền `uvicorn app.main:app` không cửa sổ console (`CREATE_NO_WINDOW`), tạo và giữ khóa Fernet bền vững tại `data/.secret_key`, lưu cấu hình `data/tray_config.json`, xoay vòng `data/logs/nh-router.log`, phát hiện server ngoài (`running_external`), probe `/health` và `/api/internal/reload-snapshot`.
+    - Triển khai tích hợp OS & hộp thoại cấu hình (`L4a_cli/cli_tray_platform`, `188L`, `3/3` PASS): bật/tắt tự khởi động Windows `HKCU\...\Run` (`NHRouterTray`), khóa chống trùng `SingleInstanceGuard`, clipboard, mở thư mục/log bằng trình mặc định OS, và hộp thoại `tkinter` cấu hình Host / Port / Bridge Log Level / Loopback / Auto-start.
+    - Triển khai menu System Tray đầy đủ tùy chọn (`L4a_cli/cli_tray_app`, `249L`, `2/2` PASS) và đấu nối vào `L4a_cli/cli_runtime` (`138L`, `nhctl tray` kèm `--export-logo-dir`), entrypoint GUI `nh-router-tray` (`[project.gui-scripts]`, optional extra `[project.optional-dependencies].tray`) và launcher `scripts/nh-router-tray.pyw`.
+  - **Tests & Kiểm chứng (`2026-11-24`):**
+    - Targeted pytest (`test_L4a_cli_tray_{icon,daemon,platform,app}.py` + `test_L4a_cli_runtime.py` + `test_arch_guard.py` + `test_design_spec.py`): **`48/48` PASS** (`0` skipped, gồm `11/11` System Tray atom tests & `test_b10_ui_untouched PASSED`); `python -m app.cli --json map`: **`91/91` APPROVED**; smoke test thực tế khởi chạy `uvicorn app.main:app` qua `ManagedRouterProcess` (`port=19105`) xác nhận sinh `.secret_key`, ghi `logs/nh-router.log`, `/health` `200`, `reload_snapshot()` thành công và `stop()` thoát sạch.
+  - **Docs đã đồng bộ:** `README.md`, `SPEC.md`, `CHANGELOG.md`, `AGENTS.md`, `app/AGENTS.md` (`91/91` atoms `APPROVED`), `docs/guides/USER-GUIDE.md`, `docs/guides/CLI-GUIDE.md`, `docs/guides/OPERATIONS.md`, và `ATOM.md` các atom `cli_runtime` + `cli_tray_{icon,daemon,platform,app}`.
+  - **Docs đã rà soát giữ nguyên:** `docs/BACKEND-PLAN.md`, `docs/BACKEND-SPEC.md`, `docs/ATOMIC-ARCHITECTURE-RULES.md`, `docs/BACKEND-REBUILD-PLAN.md`, `docs/backend/*`, `docs/design/*`, `ui/AGENTS.md`, `ui/src/components/**/spec.md`, `skills/routing-studio-agent/SKILL.md`, và các `ATOM.md` không liên quan giữ nguyên vì kiến trúc lõi 87 atoms, hợp đồng UI `ui/dist/` và 22 tool `SKILL.md` không thay đổi.
 
 ### Fixed & Verified — Vá Lỗi UI/Logs Từ Kiểm Thử Thực Tế Trình Duyệt & Tái Xác Minh E2E (`2026-11-23`)
 - **Fixed (`ui/src/components/common/collapsible/`, `ui/src/screens/screen-providers.ts` — `P0`):**

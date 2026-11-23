@@ -1,0 +1,100 @@
+"""Unit tests for L4a_cli/cli_tray_daemon (config, secret key, and subprocess lifecycle)."""
+from __future__ import annotations
+
+import sys
+import time
+from pathlib import Path
+
+import pytest
+from cryptography.fernet import Fernet
+
+from app.atoms.L4a_cli.cli_tray_daemon import (
+    ManagedRouterProcess,
+    TrayConfig,
+    ensure_persistent_secret_key,
+    load_tray_config,
+    save_tray_config,
+)
+
+
+def test_tray_config_load_save_and_validation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ROUTER_HOST", "127.0.0.1")
+    monkeypatch.setenv("NH_ROUTER_PORT", "8123")
+    default_cfg = load_tray_config(tmp_path)
+    assert default_cfg.host == "127.0.0.1"
+    assert default_cfg.port == 8123
+
+    custom = TrayConfig(
+        host="0.0.0.0",
+        port=9090,
+        bridge_log_level="DEBUG",
+        allow_loopback_upstream=True,
+        auto_start=False,
+    )
+    saved = save_tray_config(tmp_path, custom)
+    assert saved.is_file()
+    assert load_tray_config(tmp_path) == custom
+
+    saved.write_text("{broken-json", encoding="utf-8")
+    assert load_tray_config(tmp_path).port == 8123
+
+    with pytest.raises(ValueError):
+        TrayConfig(port=70000)
+    with pytest.raises(ValueError):
+        TrayConfig(host="  ")
+
+
+def test_persistent_secret_key_env_and_file_persistence(tmp_path: Path) -> None:
+    env_key = Fernet.generate_key().decode("ascii")
+    k_env, src_env = ensure_persistent_secret_key(tmp_path, {"NH_ROUTER_SECRET_KEY": env_key})
+    assert k_env == env_key and src_env == "env"
+
+    k1, src1 = ensure_persistent_secret_key(tmp_path, {})
+    assert src1 == "file"
+    Fernet(k1.encode("ascii"))
+    k2, src2 = ensure_persistent_secret_key(tmp_path, {})
+    assert src2 == "file" and k2 == k1
+
+
+def test_managed_process_lifecycle_start_stop_restart_and_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("NH_ROUTER_SECRET_KEY", raising=False)
+    monkeypatch.delenv("NH_MASTER_KEY", raising=False)
+    monkeypatch.delenv("ROUTER_MASTER_KEY", raising=False)
+    cfg = TrayConfig(host="0.0.0.0", port=19231, bridge_log_level="INFO", allow_loopback_upstream=True)
+    proc = ManagedRouterProcess(
+        cfg,
+        tmp_path,
+        command_override=[sys.executable, "-c", "import time; print('tray_child_ready', flush=True); time.sleep(30)"],
+    )
+    assert proc.ui_url == "http://127.0.0.1:19231"
+    assert proc.proxy_url == "http://127.0.0.1:19231/v1"
+    env = proc.build_env()
+    assert env["NH_ROUTER_PORT"] == "19231"
+    assert env["NH_ALLOW_LOOPBACK_UPSTREAM"] == "1"
+    assert env["NH_ROUTER_SECRET_KEY"]
+
+    ok, state = proc.start()
+    assert ok and state in {"starting", "running"}
+    for _ in range(25):
+        if proc.log_file.is_file() and "tray_child_ready" in proc.log_file.read_text(encoding="utf-8"):
+            break
+        time.sleep(0.05)
+    assert "tray_child_ready" in proc.log_file.read_text(encoding="utf-8")
+
+    ok2, state2 = proc.restart()
+    assert ok2 and state2 in {"starting", "running"}
+    assert proc.stop(timeout_s=3.0)
+    assert proc.status_snapshot()["state"] == "stopped"
+
+    crash = ManagedRouterProcess(
+        cfg,
+        tmp_path,
+        command_override=[sys.executable, "-c", "import sys; print('boom', file=sys.stderr); sys.exit(2)"],
+    )
+    crash.start()
+    for _ in range(25):
+        snap = crash.status_snapshot()
+        if snap["state"] == "error":
+            break
+        time.sleep(0.05)
+    assert crash.status_snapshot()["state"] == "error"

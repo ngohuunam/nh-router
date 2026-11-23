@@ -1,7 +1,7 @@
 # Hướng Dẫn Sử Dụng `nh-router` (User Guide)
 
-> **Cập nhật:** `2026-11-23` · **Đối tượng:** Người dùng cuối, kỹ sư dùng coding agents & quản trị viên Web UI.  
-> **Lưu ý trạng thái:** Web UI (`ui/dist/`) và Backend `v0.3.0` (`86/86` Micro-Atoms `APPROVED`, `618/618` tests PASS) đã triển khai hoàn chỉnh theo [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md); M7 Rounds 3–5 đang ở trạng thái tùy chọn/tạm hoãn.
+> **Cập nhật:** `2026-11-24` · **Đối tượng:** Người dùng cuối, kỹ sư dùng coding agents & quản trị viên Web UI.  
+> **Lưu ý trạng thái:** Web UI (`ui/dist/`) và Backend `v0.3.0` (`91/91` Micro-Atoms `APPROVED`, `628/628` baseline + `11` Tray tests PASS) đã triển khai hoàn chỉnh theo [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md); M7 Rounds 3–5 đang ở trạng thái tùy chọn/tạm hoãn.
 
 ---
 
@@ -24,6 +24,8 @@ Thay vì phải chỉnh tay URL/API key trong từng ứng dụng AI mỗi khi m
    ```powershell
    pip install -e D:\Code\protocol-bridge
    pip install -e d:\Code\nh-router
+   # Hoặc kèm giao diện khay hệ thống (pystray + Pillow):
+   pip install -e "d:\Code\nh-router[tray]"
    ```
 3. **Đặt khóa bảo mật AEAD** (dùng để mã hóa API keys và đồng bộ giải mã giữa CLI và Web UI):
    ```powershell
@@ -37,6 +39,11 @@ Thay vì phải chỉnh tay URL/API key trong từng ứng dụng AI mỗi khi m
    ```powershell
    cd d:\Code\nh-router
    nhctl serve
+   ```
+   Hoặc khởi chạy qua **System Tray** (không cần giữ cửa sổ terminal, tự giữ khóa tại `data/.secret_key`):
+   ```powershell
+   nh-router-tray                  # hoặc: nhctl tray --open-browser
+   # Hoặc double-click trực tiếp scripts/nh-router-tray.pyw trên Windows
    ```
    Mở trình duyệt tại **`http://127.0.0.1:8000`** để truy cập Web UI **Routing Studio**.
 

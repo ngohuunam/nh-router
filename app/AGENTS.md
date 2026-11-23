@@ -1,14 +1,14 @@
 # AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.3.0-greenfield`)
 
 > **Đọc file này ĐẦU TIÊN khi mở phiên `"dev be tiếp"` hoặc chạm vào `d:\Code\nh-router\app\`.**  
-> Đây là điểm vào điều phối triển khai Backend greenfield theo kiến trúc **87 Folder-per-Atom**, **Agent-First (`nhctl`)**, **100% tương thích FE đã build (`ui/dist/`)**, và **`protocol-bridge-conformant: 1.0.0`**.
+> Đây là điểm vào điều phối triển khai Backend greenfield theo kiến trúc **91 Folder-per-Atom**, **Agent-First (`nhctl`)**, **100% tương thích FE đã build (`ui/dist/`)**, và **`protocol-bridge-conformant: 1.0.0`**.
 
 ---
 
-## 0. Bạn Đang Ở Đâu (Đọc 30 Giây — Cập Nhật `2026-11-23`)
+## 0. Bạn Đang Ở Đâu (Đọc 30 Giây — Cập Nhật `2026-11-24`)
 
-- **Phiên bản mục tiêu:** `0.3.0` (`v0.3.0-greenfield` — **`87/87` atoms `APPROVED`**, **Pha 0–6 (`M0–M6`) DONE** + **M7 Quality Rounds 1–2 DONE** + **Sync `protocol-bridge @ 66f168f`** + **Đấu nối `client_sim` & Audit `2026-11-23`**, tổng `632` tests: `463` atoms, `12` integration, `13` design spec, `144` E2E baseline; `L0_foundation` `5`, `L1_persistence` `18`, `L2_domain` `21`, `L3_protocol_bridge` `18`, `L4a_cli` `10`, `L4b_http` `15`, cộng `app/main.py`; **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`**).
-- **Trạng thái Frontend (`ui/`):** Web UI (`30/30` component `APPROVED`, `33` file · `96/96` Vitest PASS, `ui/dist/` đã build) đã hoàn chỉnh. **TUYỆT ĐỐI CẤM SỬA `d:\Code\nh-router\ui\`** trong khi tái thiết Backend (`Rule B10`). Backend phải mount `ui/dist/` tại `"/"` ở `app/main.py` và khớp 100% REST/SSE hợp đồng đã khóa.
+- **Phiên bản mục tiêu:** `0.3.0` (`v0.3.0-greenfield` — **`91/91` atoms `APPROVED`**, **Pha 0–6 (`M0–M6`) DONE** + **M7 Quality Rounds 1–2 DONE** + **Sync `protocol-bridge @ 66f168f`** + **Đấu nối `client_sim` & System Tray + Logo (`2026-11-24`)**, `L0_foundation` `5`, `L1_persistence` `18`, `L2_domain` `21`, `L3_protocol_bridge` `18`, `L4a_cli` `14`, `L4b_http` `15`, cộng `app/main.py` & `app/cli/tray.py`; **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`**).
+- **Trạng thái Frontend (`ui/`):** Web UI (`30/30` component `APPROVED`, `34` file · `102/102` Vitest PASS, `ui/dist/` đã build) đã hoàn chỉnh. **TUYỆT ĐỐI CẤM SỬA `d:\Code\nh-router\ui\`** trong khi phát triển Backend (`Rule B10`). Backend phải mount `ui/dist/` tại `"/"` ở `app/main.py` và khớp 100% REST/SSE hợp đồng đã khóa.
 - **Hai bề mặt Backend:**
   1. **Bề mặt chính (Primary — Agent-First):** CLI `nhctl ... --json` (`L4a_cli`, xây ở **Pha 4A** ngay sau `L2_domain`, trước HTTP).
   2. **Bề mặt phụ (Secondary — UI & Proxy):** HTTP Proxy 4×4 + REST/SSE (`L4b_http`, xây ở **Pha 5**) phục vụ `ui/dist/` và coding agents từ xa.
@@ -32,7 +32,7 @@
 
 ---
 
-## 2. Cơ Chế `"dev be tiếp"` & Bảng Tiến Độ `87` Atom Folders (`87/87 APPROVED`)
+## 2. Cơ Chế `"dev be tiếp"` & Bảng Tiến Độ `91` Atom Folders (`91/91 APPROVED`)
 
 Khi người dùng nói **`"dev be tiếp"`** (hoặc bắt đầu phiên mới), chạy ngay 2 lệnh quét 1-hop sau để biết chính xác tiến độ thật trên đĩa:
 
@@ -101,7 +101,7 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **Pha 4A** | `L4a_cli` | 49 | `L4a_cli/cli_logs_ask` | `test_L4a_cli_logs_ask.py` | `APPROVED` (`214L`, `4/4`) |
 | **Pha 4A** | `L4a_cli` | 50 | `L4a_cli/cli_routing_draft` | `test_L4a_cli_routing_draft.py` | `APPROVED` (`203L`, `5/5`) |
 | **Pha 4A** | `L4a_cli` | 51 | `L4a_cli/cli_routing_draft_handlers` | `test_L4a_cli_routing_draft_handlers.py` | `APPROVED` (`242L`, `2/2`) |
-| **Pha 4A** | `L4a_cli` | 52 | `L4a_cli/cli_runtime` | `test_L4a_cli_runtime.py` | `APPROVED` (`137L`, `14/14`) |
+| **Pha 4A** | `L4a_cli` | 52 | `L4a_cli/cli_runtime` | `test_L4a_cli_runtime.py` | `APPROVED` (`138L`, `14/14`) |
 | **Pha 4A** | `L4a_cli` | 53 | `L4a_cli/cli_runtime_core` | `test_L4a_cli_runtime_core.py` | `APPROVED` (`216L`, `2/2`) |
 | **Pha 4A** | `L4a_cli` | 54 | `L4a_cli/cli_system_commands` | `test_L4a_cli_system_commands.py` | `APPROVED` (`204L`, `3/3`) |
 | **Pha 4B** | `L3_protocol_bridge` | 55 | `L3_protocol_bridge/bridge_capability_resolver` | `test_L3_bridge_capability_resolver.py` | `APPROVED` (`216L`, `2/2`) |
@@ -137,6 +137,10 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **Pha 5** | `L4b_http` | 85 | `L4b_http/http_proxy_auth` | `test_L4b_http_proxy_auth.py` | `APPROVED` (`119L`, `3/3`) |
 | **Pha 5** | `L4b_http` | 86 | `L4b_http/http_routing` | `test_L4b_http_routing.py` | `APPROVED` (`55L`, `10/10`) |
 | **Pha 5** | `L4b_http` | 87 | `L4b_http/http_routing_drafts` | `test_L4b_http_routing_drafts.py` | `APPROVED` (`67L`, `2/2`) |
+| **Desktop** | `L4a_cli` | 88 | `L4a_cli/cli_tray_icon` | `test_L4a_cli_tray_icon.py` | `APPROVED` (`195L`, `3/3`) |
+| **Desktop** | `L4a_cli` | 89 | `L4a_cli/cli_tray_daemon` | `test_L4a_cli_tray_daemon.py` | `APPROVED` (`215L`, `3/3`) |
+| **Desktop** | `L4a_cli` | 90 | `L4a_cli/cli_tray_platform` | `test_L4a_cli_tray_platform.py` | `APPROVED` (`188L`, `3/3`) |
+| **Desktop** | `L4a_cli` | 91 | `L4a_cli/cli_tray_app` | `test_L4a_cli_tray_app.py` | `APPROVED` (`249L`, `2/2`) |
 
 ---
 
@@ -218,5 +222,6 @@ cd d:\Code\nh-router\ui; npx vitest run; npm run build; cd d:\Code\nh-router
   - **M7 Round 2 (`2026-11-23`):** Vá `10` bugs Security/Auth/CSRF/SSRF/AEAD/Tx + `12` improvements + surgical fix `_split_lf`/event-level `pending` cho `L3/stream_live_sse` (`test_fa6_rc09`), thêm `38` regression tests → **`618/618` Backend+Integration+E2E PASS** (`690.41s`, `0` skipped) + **`108/108` empirical probes PASS**, `ruff` PASS, Forensic Audit `CLEAN` (`TOTAL MISMATCHES: 0`), `ui/` 100% untouched.
   - **Đồng bộ `protocol-bridge 1.0.0` (`@ 66f168f`, `2026-11-23`):** Bổ sung `L3_protocol_bridge/bridge_diagnostics` (`87/87` `APPROVED`), `Settings.bridge_log_level` (`NH_BRIDGE_LOG_LEVEL`), `nhctl doctor` (8 exports, `exports_count == 38`), đấu nối 5 điểm Structured Drift Diagnostics & Opt-In Logging, vá `any_leg_dispatched` `502` precedence / raw `HTTP >= 400` / non-SSE `Content-Type` / Windows live-server `PIPE` deadlock → **`628/628` PASS (`366.33s`, `0` skipped)** + `mock_lab` `39/39` External (`212/212` assertions PASS).
   - **Đấu nối `client_sim`, Vá `AttemptTrace.error_code` & Mở Rộng Omni-Protocol / Chaos (`2026-11-23`):** Bổ sung `AttemptTrace.error_code` (`upstream_exec_types` `239L`, `upstream_stream_outcome` `222L`), thêm `tests/integration/test_client_sim_external.py` (`NhRouterClientSimAdapter`, `3/3` PASS) và nghiệm thu `client_sim` **`23/23` (`252/252` checks, `151` hops)** (`L6-03` 20-turn omni-protocol RAM/SQLite WAL `20` dòng & `iter_live_sse_stream`) cùng live `mock_lab` **`41/41` External (`234/234` assertions)** (`T3-08` `12/12` `200` & `T5-01` `chaos_1` `recovered` `4` attempts `(429, 502, 502, 200)` trên `uvicorn` + `NH_BRIDGE_LOG_LEVEL=DEBUG`); targeted pytest (`test_design_spec + test_arch_guard + test_L3_* + integration`) đạt **`149/150` PASS** (`test_b10_ui_untouched` fail chỉ vì dirty `ui/` sẵn có trước phiên).
+  - **System Tray & Bộ Logo NH Router (`2026-11-24`):** Bổ sung `4` atoms `L4a_cli/cli_tray_{icon,daemon,platform,app}` (`91/91` `APPROVED`), xuất bộ logo `assets/logo/{nh-router-logo.svg, nh-router-logo.png, nh-router-icon.ico}`, entrypoint GUI `nh-router-tray` / `nhctl tray` / `scripts/nh-router-tray.pyw`, smoke test khởi chạy `uvicorn app.main:app` thật qua `ManagedRouterProcess` PASS.
 - **Chưa làm / Để ngỏ (`DEFERRED / OPTIONAL` theo chỉ thị `2026-11-23`):**
   - **M7 Rounds 3–5** (Round 3: Streaming/SSE/CDN SNI pool coalescing/WAL concurrency/bare `uvicorn --port` `daemon.json`; Round 4: Edge cases/CLI-HTTP `post_test_key` RBAC parity/CSV `\r\r\n`/billing/NL parser; Round 5: Adversarial E2E stress) được **tạm hoãn (DEFERRED / OPTIONAL)** — xem chi tiết phạm vi & lệnh tiếp tục tại `d:\Code\nh-router\docs\backend\BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV.

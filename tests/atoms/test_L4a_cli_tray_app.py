@@ -1,0 +1,176 @@
+"""Unit tests for L4a_cli/cli_tray_app (menu, actions, CLI integration, logo export)."""
+from __future__ import annotations
+
+import json
+import types
+from pathlib import Path
+from typing import Any
+
+from app.atoms.L4a_cli.cli_runtime import EXIT_OK, build_parser, run_cli
+from app.atoms.L4a_cli.cli_tray_app import TrayAppController
+from app.atoms.L4a_cli.cli_tray_daemon import TrayConfig, load_tray_config
+
+
+class _FakeProcess:
+    def __init__(self, cfg: TrayConfig, data_dir: Path) -> None:
+        self.cfg = cfg
+        self.data_dir = data_dir
+        self.log_file = data_dir / "logs" / "nh-router.log"
+        self.state = "stopped"
+        self.calls: list[str] = []
+        self.reload_result = (True, "Đã tải lại cấu hình RAM")
+        self.health_payload: dict[str, Any] | None = {"status": "ok", "version": "0.3.0", "routing_version": 2}
+
+    @property
+    def ui_url(self) -> str:
+        return f"http://127.0.0.1:{self.cfg.port}"
+
+    @property
+    def proxy_url(self) -> str:
+        return f"{self.ui_url}/v1"
+
+    def update_config(self, cfg: TrayConfig) -> None:
+        self.cfg = cfg
+
+    def start(self) -> tuple[bool, str]:
+        self.calls.append("start")
+        self.state = "running"
+        return True, self.state
+
+    def stop(self) -> bool:
+        self.calls.append("stop")
+        self.state = "stopped"
+        return True
+
+    def restart(self) -> tuple[bool, str]:
+        self.calls.append("restart")
+        self.state = "running"
+        return True, self.state
+
+    def reload_snapshot(self) -> tuple[bool, str]:
+        self.calls.append("reload")
+        return self.reload_result
+
+    def probe_health(self) -> dict[str, Any] | None:
+        return self.health_payload if self.state in {"running", "running_external"} else None
+
+    def status_snapshot(self) -> dict[str, Any]:
+        return {
+            "state": self.state,
+            "url": self.ui_url,
+            "proxy_url": self.proxy_url,
+            "pid": 4321 if self.state == "running" else None,
+            "managed": self.state in {"running", "starting"},
+            "health": self.probe_health(),
+            "error": "",
+            "log_path": str(self.log_file),
+        }
+
+
+class _FakeReg:
+    def __init__(self) -> None:
+        self.values: dict[str, str] = {}
+
+    def get(self, name: str) -> str | None:
+        return self.values.get(name)
+
+    def set(self, name: str, value: str) -> None:
+        self.values[name] = value
+
+    def delete(self, name: str) -> None:
+        self.values.pop(name, None)
+
+
+class _FakeMenuItem:
+    SEPARATOR = "---"
+
+    def __init__(self, text: Any, action: Any, **kwargs: Any) -> None:
+        self.text = text
+        self.action = action
+        self.default = kwargs.get("default", False)
+        self.enabled = kwargs.get("enabled", True)
+        self.checked = kwargs.get("checked")
+
+
+def _fake_pystray_mod() -> Any:
+    def _menu(*items: Any) -> list[Any]:
+        return list(items)
+
+    return types.SimpleNamespace(Menu=_menu, MenuItem=_FakeMenuItem)
+
+
+def test_tray_controller_menu_states_and_actions(tmp_path: Path) -> None:
+    cfg = TrayConfig(host="127.0.0.1", port=8899, bridge_log_level="WARNING", allow_loopback_upstream=False)
+    proc = _FakeProcess(cfg, tmp_path)
+    opened_urls: list[str] = []
+    copied: list[str] = []
+    opened_paths: list[Path] = []
+    notices: list[tuple[str, str]] = []
+    reg = _FakeReg()
+    new_cfg = TrayConfig(host="127.0.0.1", port=8999, bridge_log_level="DEBUG", allow_loopback_upstream=True, auto_start=False)
+
+    ctrl = TrayAppController(
+        cfg=cfg,
+        data_dir=tmp_path,
+        process=proc,  # type: ignore[arg-type]
+        browser_opener=lambda u: opened_urls.append(u) or True,
+        clipboard_fn=lambda t: copied.append(t) or True,
+        path_opener=lambda p: opened_paths.append(p) or True,
+        settings_dialog_fn=lambda _c, icon_path=None: new_cfg,
+        reg_backend=reg,
+        show_autostart=True,
+    )
+    icon = types.SimpleNamespace(
+        icon=None,
+        title="",
+        visible=True,
+        notify=lambda msg, title="NH Router": notices.append((title, msg)),
+        update_menu=lambda: None,
+        stop=lambda: opened_urls.append("ICON_STOPPED"),
+    )
+    ctrl.attach_icon(icon)  # type: ignore[arg-type]
+
+    menu = ctrl.build_menu(_fake_pystray_mod())
+    labels = [m.text(icon) if callable(m.text) else m.text for m in menu if m != "---"]
+    assert any("Mở Web UI" in x for x in labels)
+    assert any("Khởi động Server" in x for x in labels)
+    assert any("Cấu hình" in x for x in labels)
+    assert any("Tự khởi động cùng Windows" in x for x in labels)
+    assert any("Thoát NH Router" in x for x in labels)
+
+    ctrl.on_start()
+    assert proc.state == "running"
+    ctrl.on_open_ui()
+    ctrl.on_copy_proxy_url()
+    ctrl.on_reload()
+    ctrl.on_doctor()
+    ctrl.on_open_data_dir()
+    ctrl.on_open_log()
+    ctrl.on_toggle_autostart()
+    assert reg.get("NHRouterTray") is not None
+    ctrl.on_settings()
+    assert load_tray_config(tmp_path).port == 8999
+    assert "restart" in proc.calls
+    assert copied == ["http://127.0.0.1:8899/v1"]
+    assert tmp_path in opened_paths
+    assert proc.log_file in opened_paths
+    assert notices
+
+    ctrl.on_quit()
+    assert "stop" in proc.calls
+    assert "ICON_STOPPED" in opened_urls
+
+
+def test_nhctl_tray_cli_registration_and_logo_export(tmp_path: Path) -> None:
+    parser = build_parser()
+    assert "tray" in parser.format_help()
+
+    out_dir = tmp_path / "exported_logo"
+    code, env = run_cli(["--json", "tray", "--export-logo-dir", str(out_dir)], emit=False)
+    assert code == EXIT_OK
+    assert env["ok"] is True
+    assert (out_dir / "nh-router-logo.svg").is_file()
+    assert (out_dir / "nh-router-logo.png").is_file()
+    assert (out_dir / "nh-router-icon.ico").is_file()
+    raw_json = json.dumps(env)
+    assert "nh-router-icon.ico" in raw_json

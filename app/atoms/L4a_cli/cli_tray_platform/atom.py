@@ -1,0 +1,188 @@
+"""[ATOM] L4a_cli/cli_tray_platform — OS autostart registry, single-instance lock, clipboard, path open, settings UI
+Layer: L4a_cli
+CLI: none | Tool: none
+Tx: none | Inputs: TrayConfig, Path, str -> Outputs: bool | TrayConfig | None
+"""
+from __future__ import annotations
+
+import ctypes
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+from app.atoms.L4a_cli.cli_tray_daemon import TrayConfig
+from app.config import get_settings
+
+AUTOSTART_RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+AUTOSTART_VALUE_NAME = "NHRouterTray"
+
+
+def resolve_gui_python(python_exe: str | None = None) -> str:
+    base = Path(python_exe or sys.executable)
+    if sys.platform == "win32" and base.name.lower() == "python.exe":
+        pyw = base.with_name("pythonw.exe")
+        if pyw.is_file():
+            return str(pyw)
+    return str(base)
+
+
+def build_autostart_command(python_exe: str | None = None) -> str:
+    return f'"{resolve_gui_python(python_exe)}" -m app.cli.tray'
+
+
+def _winreg_op(mode: str, name: str, value: str = "") -> str | None:
+    import winreg
+
+    acc = winreg.KEY_READ if mode == "get" else winreg.KEY_SET_VALUE
+    try:
+        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, AUTOSTART_RUN_KEY, 0, acc) as key:
+            if mode == "get":
+                return str(winreg.QueryValueEx(key, name)[0])
+            if mode == "set":
+                winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
+            else:
+                winreg.DeleteValue(key, name)
+    except OSError:
+        return None
+    return None
+
+
+def is_autostart_enabled(*, reg_backend: Any = None) -> bool:
+    if reg_backend is not None:
+        return bool(reg_backend.get(AUTOSTART_VALUE_NAME))
+    return False if sys.platform != "win32" else bool(_winreg_op("get", AUTOSTART_VALUE_NAME))
+
+
+def set_autostart(enabled: bool, *, python_exe: str | None = None, reg_backend: Any = None) -> bool:
+    if reg_backend is None and sys.platform != "win32":
+        return False
+    cmd = build_autostart_command(python_exe) if enabled else ""
+    if reg_backend is not None:
+        reg_backend.set(AUTOSTART_VALUE_NAME, cmd) if enabled else reg_backend.delete(AUTOSTART_VALUE_NAME)
+    else:
+        _winreg_op("set" if enabled else "delete", AUTOSTART_VALUE_NAME, cmd)
+    return True
+
+
+class SingleInstanceGuard:
+    """Prevent duplicate NH Router tray instances on the same host."""
+
+    def __init__(self, mutex_name: str = "NHRouterTraySingleInstance", *, lock_dir: Path | None = None) -> None:
+        self.mutex_name = mutex_name
+        self.lock_dir = lock_dir
+        self._handle: int | None = None
+        self._fd: int | None = None
+
+    def acquire(self) -> bool:
+        if sys.platform == "win32":
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            handle = k32.CreateMutexW(None, False, self.mutex_name)
+            if not handle or ctypes.get_last_error() == 183:
+                if handle:
+                    k32.CloseHandle(handle)
+                return False
+            self._handle = int(handle)
+            return True
+        lock_base = self.lock_dir or get_settings().data_dir
+        lock_base.mkdir(parents=True, exist_ok=True)
+        try:
+            self._fd = os.open(str(lock_base / f"{self.mutex_name}.lock"), os.O_CREAT | os.O_EXCL | os.O_RDWR)
+            return True
+        except FileExistsError:
+            return False
+
+    def release(self) -> None:
+        if self._handle is not None and sys.platform == "win32":
+            ctypes.WinDLL("kernel32", use_last_error=True).CloseHandle(self._handle)
+            self._handle = None
+        if self._fd is not None:
+            os.close(self._fd)
+            self._fd = None
+            lock_base = self.lock_dir or get_settings().data_dir
+            (lock_base / f"{self.mutex_name}.lock").unlink(missing_ok=True)
+
+
+def copy_to_clipboard(text: str) -> bool:
+    if sys.platform == "win32":
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        res = subprocess.run(["clip"], input=text, text=True, check=False, creationflags=flags)
+        if res.returncode == 0:
+            return True
+    try:
+        import tkinter as tk
+
+        root = tk.Tk()
+        root.withdraw()
+        root.clipboard_clear()
+        root.clipboard_append(text)
+        root.update()
+        root.destroy()
+        return True
+    except Exception:
+        return False
+
+
+def open_path_in_os(target: Path) -> bool:
+    p = Path(target)
+    if not p.exists():
+        return False
+    if sys.platform == "win32":
+        os.startfile(str(p))  # type: ignore[attr-defined]
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", str(p)])
+    else:
+        subprocess.Popen(["xdg-open", str(p)])
+    return True
+
+
+def open_settings_dialog(cfg: TrayConfig, *, icon_path: Path | None = None) -> TrayConfig | None:
+    import tkinter as tk
+    from tkinter import messagebox, ttk
+
+    result: list[TrayConfig] = []
+    root = tk.Tk()
+    root.title("Cấu hình NH Router")
+    root.resizable(False, False)
+    if icon_path is not None and icon_path.is_file() and sys.platform == "win32":
+        try:
+            root.iconbitmap(default=str(icon_path))
+        except Exception:
+            pass
+    frm = ttk.Frame(root, padding=14)
+    frm.grid(sticky="nsew")
+    v_host = tk.StringVar(value=cfg.host)
+    v_port = tk.StringVar(value=str(cfg.port))
+    v_lvl = tk.StringVar(value=cfg.bridge_log_level)
+    v_loop = tk.BooleanVar(value=cfg.allow_loopback_upstream)
+    v_auto = tk.BooleanVar(value=cfg.auto_start)
+    rows = (
+        ("Host:", ttk.Entry(frm, textvariable=v_host, width=26)),
+        ("Port:", ttk.Entry(frm, textvariable=v_port, width=26)),
+        ("Bridge Log:", ttk.Combobox(frm, textvariable=v_lvl, values=("WARNING", "INFO", "DEBUG"), state="readonly", width=23)),
+    )
+    for idx, (lbl, widget) in enumerate(rows):
+        ttk.Label(frm, text=lbl).grid(row=idx, column=0, sticky="w", pady=4)
+        widget.grid(row=idx, column=1, sticky="ew", pady=4, padx=(8, 0))
+    ttk.Checkbutton(frm, text="Cho phép Upstream cục bộ (loopback)", variable=v_loop).grid(
+        row=3, column=0, columnspan=2, sticky="w", pady=4
+    )
+    ttk.Checkbutton(frm, text="Tự chạy Server khi mở Khay hệ thống", variable=v_auto).grid(
+        row=4, column=0, columnspan=2, sticky="w", pady=4
+    )
+
+    def _on_save() -> None:
+        try:
+            parsed = TrayConfig(v_host.get().strip(), int(v_port.get().strip()), v_lvl.get().strip(), v_loop.get(), v_auto.get())
+            result.append(parsed)
+            root.destroy()
+        except ValueError as exc:
+            messagebox.showerror("Cấu hình không hợp lệ", str(exc), parent=root)
+
+    btns = ttk.Frame(frm)
+    btns.grid(row=5, column=0, columnspan=2, sticky="e", pady=(10, 0))
+    ttk.Button(btns, text="Hủy", command=root.destroy).pack(side="right", padx=(6, 0))
+    ttk.Button(btns, text="Lưu & Áp dụng", command=_on_save).pack(side="right")
+    root.mainloop()
+    return result[0] if result else None

@@ -3,9 +3,9 @@
 Status: APPROVED
 Layer: L4a_cli
 Tx: none
-CLI: nhctl map|schema|doctor|serve | Tool: none
+CLI: nhctl map|schema|doctor|serve|tray | Tool: none
 Test File: tests/atoms/test_L4a_cli_runtime.py
-Verified At: 2026-11-23 09:15
+Verified At: 2026-11-24 00:32
 
 ## 1. Trách Nhiệm Nguyên Tử
 Runtime cốt lõi của CLI Agent-First (`nhctl` / `python -m app.cli`):
@@ -13,7 +13,7 @@ Runtime cốt lõi của CLI Agent-First (`nhctl` / `python -m app.cli`):
 - Ánh xạ Semantic Exit Codes (`0, 2, 3, 4, 5, 6, 7`) và lọc bí mật qua `L0_foundation/crypto_aead.redact_secrets`.
 - Khởi tạo `InvocationContext` từ `NH_CLI_DEFAULT_PRINCIPAL` (mặc định `ui_admin` với `csrf_verified=True`).
 - Cung cấp `open_cli_db()` (hỗ trợ cả DB file và `:memory:` qua `L1_persistence/schema_ddl` & `sqlite_tx`) và `notify_daemon_reload()` (Dual-Mode `POST /api/internal/reload-snapshot` kèm `X-Daemon-Token`, timeout `1.5s`, offline không lỗi).
-- Đăng ký các lệnh hệ thống (`map`, `schema`, `doctor`, `serve` via `"app.main:app"`) và nạp lười các module con `L4a_cli` (`cli_catalog`, `cli_clients`, `cli_routing_draft`, `cli_logs_ask`) không gây vòng lặp import và không import `L4b_http`/`app.main`.
+- Đăng ký các lệnh hệ thống (`map`, `schema`, `doctor`, `serve` via `"app.main:app"`) và nạp lười các module con `L4a_cli` (`cli_catalog`, `cli_clients`, `cli_routing_draft`, `cli_logs_ask`, `cli_tray_app`) không gây vòng lặp import và không import `L4b_http`/`app.main`.
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
 - Hằng số exit code: `EXIT_OK=0`, `EXIT_VALIDATION=2`, `EXIT_NOT_FOUND=3`, `EXIT_CONFLICT=4`, `EXIT_AUTH=5`, `EXIT_NETWORK=6`, `EXIT_INTERNAL=7`.
@@ -39,6 +39,6 @@ Runtime cốt lõi của CLI Agent-First (`nhctl` / `python -m app.cli`):
 - `Tx: none`: không gọi `.commit()`/`.rollback()` trực tiếp trong `cli_runtime` (`B6`).
 
 ## 4. Kết Quả Kiểm Chứng (Cập nhật tại Bước 5)
-- Command: `python -m pytest -v tests/atoms/test_L4a_cli_runtime.py tests/atoms/test_arch_guard.py`
-- Passed: `14/14` (`test_L4a_cli_runtime.py`) PASS (`atom.py`: `137` lines)
-- Chưa verify: M3.2 submodules (`cli_routing_draft`, `cli_logs_ask`) và live daemon `L4b_http` chưa tồn tại ở M3.1 (kiểm bằng `httpx.MockTransport`).
+- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_runtime.py tests/atoms/test_arch_guard.py`
+- Passed: `14/14` (`test_L4a_cli_runtime.py`) PASS (`atom.py`: `138` lines)
+- Ghi chú: `cli_tray_app` cung cấp thêm subcommand `nhctl tray`.

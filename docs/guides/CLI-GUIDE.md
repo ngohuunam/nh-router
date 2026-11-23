@@ -1,7 +1,7 @@
 # Sổ Tay CLI `nhctl` (CLI Guide)
 
-> **Cập nhật:** `2026-11-23` · **Đối tượng:** Người dùng kỹ thuật, DevOps automation & AI Coding Agents.  
-> **Lưu ý trạng thái:** CLI `nhctl` (`L4a_cli`, `22/22` tool parity) đã được triển khai và kiểm chứng đầy đủ trong bản Backend `v0.3.0` theo [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md) §3.1.
+> **Cập nhật:** `2026-11-24` · **Đối tượng:** Người dùng kỹ thuật, DevOps automation & AI Coding Agents.  
+> **Lưu ý trạng thái:** CLI `nhctl` (`L4a_cli`, `22/22` tool parity + `nhctl tray`) đã được triển khai và kiểm chứng đầy đủ trong bản Backend `v0.3.0` theo [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md) §3.1.
 
 ---
 
@@ -47,6 +47,10 @@ Mọi lệnh gắn cờ `--json` trả về:
 ```powershell
 # Khởi động Proxy + Web UI tại http://127.0.0.1:8000
 nhctl serve --host 127.0.0.1 --port 8000
+
+# Hoặc chạy qua Desktop System Tray (kèm nh-router-tray / scripts/nh-router-tray.pyw)
+nhctl tray --open-browser
+nhctl tray --export-logo-dir assets/logo
 
 # Kiểm tra môi trường, DB SQLite, protocol-bridge & khóa AEAD
 nhctl doctor --json
