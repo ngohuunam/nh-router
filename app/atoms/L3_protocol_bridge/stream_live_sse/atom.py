@@ -19,12 +19,15 @@ from app.atoms.L0_foundation.crypto_aead import redact_secrets
 from app.atoms.L1_persistence.sqlite_tx import DbPath
 from app.atoms.L2_domain.error_script_engine import sanitize_error_message
 from app.atoms.L2_domain.routing_selector import RouteSelection
+from app.atoms.L3_protocol_bridge.bridge_diagnostics import (
+    build_non_sse_stream_warning,
+    drain_sidecar_warnings,
+    emit_bridge_warnings,
+    has_explicit_non_sse_content_type,
+)
 from app.atoms.L3_protocol_bridge.inbound_adapter import InboundContext
 from app.atoms.L3_protocol_bridge.stream_log_flusher import (
-    ShieldedLogFlusher,
-    StreamPreByteFailure,
-    _build_log_bundle,
-    format_sse_error_event,
+    ShieldedLogFlusher, StreamPreByteFailure, _build_log_bundle, format_sse_error_event,
 )
 from app.atoms.L3_protocol_bridge.upstream_http_executor import OpenUpstreamStream
 
@@ -59,22 +62,26 @@ async def iter_live_sse_stream(
     client: Any = None,
 ) -> AsyncIterator[bytes]:
     rb, tx = open_stream.resolved_bridge, open_stream.effective_tx
-    tr = create_stream_translator(
-        rb.up_proto,
-        inbound.src_proto,
-        model_id=rb.model_id,
-        issuer_id=open_stream.issuer_id,
-        session_id=inbound.session_id,
-        include_usage=True,
-        sidecar=sidecar,
-        unalias_tools=tx.tool_alias_map,
-        capabilities=rb.capabilities,
-        dst_capabilities=client_caps,
-    )
+    tr: Any = None
     bytes_yielded, stream_ok, err_msg, err_cls, pre_byte = 0, False, "", "stream_error", False
     pending: list[str] = []
     err_hit = False
     try:
+        if has_explicit_non_sse_content_type(open_stream.response.headers):
+            raw_b = await open_stream.response.aread()
+            warn, err_ws = build_non_sse_stream_warning(
+                open_stream.response.status_code, open_stream.response.headers.get("content-type", ""),
+                raw_b, dst_proto=rb.up_proto, known_secrets=open_stream.known_secrets,
+            )
+            pre_byte = True
+            raise StreamPreByteFailure(
+                warn.message, error_class="stream_error", status_code=502, warnings=(warn,), error_wire_shape=err_ws
+            )
+        tr = create_stream_translator(
+            rb.up_proto, inbound.src_proto, model_id=rb.model_id, issuer_id=open_stream.issuer_id,
+            session_id=inbound.session_id, include_usage=True, sidecar=sidecar,
+            unalias_tools=tx.tool_alias_map, capabilities=rb.capabilities, dst_capabilities=client_caps,
+        )
         async for raw in open_stream.response.aiter_bytes():
             for seg in _split_lf(raw):
                 frames = tr.feed_sse_bytes(seg)
@@ -170,10 +177,8 @@ async def iter_live_sse_stream(
         if bytes_yielded == 0:
             pre_byte = True
             raise StreamPreByteFailure(
-                err_msg,
-                error_class=err_cls,
-                status_code=504 if err_cls == "timeout" else 502,
-                warnings=tuple(tr.warnings),
+                err_msg, error_class=err_cls, status_code=504 if err_cls == "timeout" else 502,
+                warnings=tuple(tr.warnings) if tr is not None else (),
             ) from exc
         ef = format_sse_error_event(inbound.src_proto, err_msg)
         bytes_yielded += len(ef)
@@ -183,54 +188,41 @@ async def iter_live_sse_stream(
             try:
                 await open_stream.aclose()
             finally:
-                drained = sidecar.drain_warnings() if sidecar is not None and hasattr(sidecar, "drain_warnings") else ()
-                for w in (*tr.warnings, *drained):
-                    LOGGER.warning(
-                        "bridge stream warning request_id=%s code=%s field=%s msg=%s",
-                        inbound.request_id,
-                        getattr(w, "code", ""),
-                        getattr(w, "field", ""),
-                        getattr(w, "message", str(w)),
-                    )
-                if not pre_byte and (db_path is not None or on_request_logged is not None):
-                    ms = (time.perf_counter() - start_mono) * 1000.0 if start_mono else 0.0
-                    cat = ("recovered" if open_stream.has_prior_error else "success") if stream_ok else "final_error"
-                    eff_atts = open_stream.attempts
-                    if not stream_ok and eff_atts:
-                        clean_em = sanitize_error_message(err_msg, known_secrets=open_stream.known_secrets)
-                        eff_atts = (
-                            *eff_atts[:-1],
-                            replace(eff_atts[-1], status_code=502, error_class=err_cls, error_message=clean_em, latency_ms=ms),
+                if not pre_byte:
+                    drained = drain_sidecar_warnings(sidecar)
+                    tr_w = tuple(tr.warnings) if tr is not None else ()
+                    all_w = (*open_stream.warnings, *tr_w, *drained)
+                    if all_w:
+                        emit_bridge_warnings(
+                            LOGGER, all_w, request_id=inbound.request_id,
+                            leg_id=str(getattr(open_stream.leg, "id", "") or ""),
+                            up_proto=rb.up_proto, model_id=rb.model_id,
+                            stage="stream", known_secrets=open_stream.known_secrets,
                         )
-                    ld, ad = _build_log_bundle(
-                        request_id=inbound.request_id,
-                        session_id=inbound.session_id,
-                        turn_id=inbound.turn_id,
-                        client=client or {"id": inbound.client_id},
-                        request_type=inbound.profile.request_type,
-                        selection=selection,
-                        attempts=eff_atts,
-                        ok_leg=open_stream.leg,
-                        ok_prov=open_stream.provider,
-                        ok_gate=open_stream.gate,
-                        ok_proto=rb.up_proto,
-                        usage=tr.get_usage() if stream_ok else None,
-                        outcome_category=cat,
-                        status_code=200 if stream_ok else 502,
-                        error_class="" if stream_ok else err_cls,
-                        error_message=err_msg,
-                        latency_ms=ms,
-                        config_version=config_version,
-                        prefix_hash=inbound.prefix_hash,
-                        user_prompt=inbound.user_prompt,
-                        known_secrets=open_stream.known_secrets,
-                    )
-                    flusher = ShieldedLogFlusher(
-                        db_path=db_path,
-                        log_data=ld,
-                        attempts=ad,
-                        known_secrets=open_stream.known_secrets,
-                        on_request_logged=on_request_logged,
-                        _best_effort=True,
-                    )
-                    await flusher.flush_once()
+                    if db_path is not None or on_request_logged is not None:
+                        ms = (time.perf_counter() - start_mono) * 1000.0 if start_mono else 0.0
+                        cat = ("recovered" if open_stream.has_prior_error else "success") if stream_ok else "final_error"
+                        eff_atts = open_stream.attempts
+                        if not stream_ok and eff_atts:
+                            clean_em = sanitize_error_message(err_msg, known_secrets=open_stream.known_secrets)
+                            eff_atts = (
+                                *eff_atts[:-1],
+                                replace(eff_atts[-1], status_code=502, error_class=err_cls, error_message=clean_em, latency_ms=ms),
+                            )
+                        ld, ad = _build_log_bundle(
+                            request_id=inbound.request_id, session_id=inbound.session_id, turn_id=inbound.turn_id,
+                            client=client or {"id": inbound.client_id}, request_type=inbound.profile.request_type,
+                            selection=selection, attempts=eff_atts, ok_leg=open_stream.leg,
+                            ok_prov=open_stream.provider, ok_gate=open_stream.gate, ok_proto=rb.up_proto,
+                            usage=tr.get_usage() if (stream_ok and tr is not None) else None, outcome_category=cat,
+                            status_code=200 if stream_ok else 502, error_class="" if stream_ok else err_cls,
+                            error_message=err_msg, latency_ms=ms, config_version=config_version,
+                            prefix_hash=inbound.prefix_hash, user_prompt=inbound.user_prompt,
+                            known_secrets=open_stream.known_secrets,
+                        )
+                        flusher = ShieldedLogFlusher(
+                            db_path=db_path, log_data=ld, attempts=ad,
+                            known_secrets=open_stream.known_secrets,
+                            on_request_logged=on_request_logged, _best_effort=True,
+                        )
+                        await flusher.flush_once()

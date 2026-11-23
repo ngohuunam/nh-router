@@ -738,3 +738,125 @@ def test_m7_r1_probe_request_oauth_malformed_caps_and_balance_relative_reject() 
 
     with pytest.raises(ValueError, match="protocol-relative"):
         resolve_balance_probe_target("https://api.example.com", "//evil.example/steal", {"Authorization": "Bearer sec"})
+
+
+def test_b_r6_1_and_b_r6_2_route_stream_and_cross_protocol_include_usage_without_mutation() -> None:
+    import copy
+
+    key = "test-master-key"
+    sidecar = InMemoryLRUSidecar()
+    gem_payload: dict[str, object] = {
+        "contents": [{"role": "user", "parts": [{"text": "hello"}]}],
+        "generationConfig": {"temperature": 0.2},
+    }
+    gem_snapshot = copy.deepcopy(gem_payload)
+    oai_payload: dict[str, object] = {
+        "model": "gpt-5",
+        "messages": [{"role": "user", "content": "hi"}],
+        "stream": True,
+    }
+    oai_snapshot = copy.deepcopy(oai_payload)
+
+    leg_oai = _leg(id="leg-oai", model_id="gpt-5")
+    prov_oai = _prov(id="prov-oai", protocol="openai")
+    cred_oai = _cred(leg_id="leg-oai", cred_id="c-oai", key=key)
+    out_gem_oai = translate_for_attempt(
+        original_payload=gem_payload,
+        src_proto="gemini_v1beta",
+        up_proto="openai",
+        leg=leg_oai,
+        provider=prov_oai,
+        cred=cred_oai,
+        session_id="s-r6",
+        sidecar=sidecar,
+        route_stream_flag=True,
+        aead_key=key,
+    )
+    assert out_gem_oai.tx.payload["stream"] is True
+    assert out_gem_oai.tx.payload["stream_options"] == {"include_usage": True}
+    assert out_gem_oai.tx.zero_copy is False
+    assert out_gem_oai.upstream_stream is True
+
+    leg_ant = _leg(id="leg-ant", model_id="claude-sonnet-4")
+    prov_ant = _prov(id="prov-ant", protocol="anthropic")
+    out_gem_ant = translate_for_attempt(
+        original_payload=gem_payload,
+        src_proto="gemini_v1beta",
+        up_proto="anthropic",
+        leg=leg_ant,
+        provider=prov_ant,
+        cred=_cred(leg_id="leg-ant", cred_id="c-ant", key=key),
+        session_id="s-r6",
+        sidecar=sidecar,
+        route_stream_flag=True,
+        aead_key=key,
+    )
+    assert out_gem_ant.tx.payload["stream"] is True
+
+    leg_rsp = _leg(id="leg-rsp", model_id="gpt-5")
+    prov_rsp = _prov(id="prov-rsp", protocol="openai_responses")
+    out_gem_rsp = translate_for_attempt(
+        original_payload=gem_payload,
+        src_proto="gemini_v1beta",
+        up_proto="openai_responses",
+        leg=leg_rsp,
+        provider=prov_rsp,
+        cred=_cred(leg_id="leg-rsp", cred_id="c-rsp", key=key),
+        session_id="s-r6",
+        sidecar=sidecar,
+        route_stream_flag=True,
+        aead_key=key,
+    )
+    assert out_gem_rsp.tx.payload["stream"] is True
+
+    leg_gem = _leg(id="leg-gem", model_id="gemini-2.5-flash")
+    prov_gem = _prov(id="prov-gem", protocol="gemini_v1beta")
+    cred_gem = _cred(leg_id="leg-gem", cred_id="c-gem", key=key)
+    out_gem_sse = translate_for_attempt(
+        original_payload=gem_payload,
+        src_proto="gemini_v1beta",
+        up_proto="gemini_v1beta",
+        leg=leg_gem,
+        provider=prov_gem,
+        cred=cred_gem,
+        session_id="s-r6",
+        sidecar=sidecar,
+        route_stream_flag=True,
+        aead_key=key,
+    )
+    assert out_gem_sse.tx.zero_copy is True
+    assert "stream" not in out_gem_sse.tx.payload
+    assert out_gem_sse.tx.action_suffix == ":streamGenerateContent?alt=sse"
+
+    out_gem_non_sse = translate_for_attempt(
+        original_payload=gem_payload,
+        src_proto="gemini_v1beta",
+        up_proto="gemini_v1beta",
+        leg=leg_gem,
+        provider=prov_gem,
+        cred=cred_gem,
+        session_id="s-r6",
+        sidecar=sidecar,
+        route_stream_flag=None,
+        aead_key=key,
+    )
+    assert out_gem_non_sse.tx.zero_copy is True
+    assert "stream" not in out_gem_non_sse.tx.payload
+    assert out_gem_non_sse.tx.action_suffix == ":generateContent"
+
+    out_oai_same = translate_for_attempt(
+        original_payload=oai_payload,
+        src_proto="openai",
+        up_proto="openai",
+        leg=leg_oai,
+        provider=prov_oai,
+        cred=cred_oai,
+        session_id="s-r6",
+        sidecar=sidecar,
+        route_stream_flag=True,
+        aead_key=key,
+    )
+    assert out_oai_same.tx.zero_copy is True
+    assert "stream_options" not in out_oai_same.tx.payload
+    assert gem_payload == gem_snapshot
+    assert oai_payload == oai_snapshot

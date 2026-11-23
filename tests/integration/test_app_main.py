@@ -443,3 +443,46 @@ def test_m7_r2_app_main_adds_nosniff_header(tmp_path: Path, monkeypatch: pytest.
     finally:
         reset_bridge_pool()
 
+
+def test_lifespan_configures_opt_in_protocol_bridge_logger_idempotently(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import logging
+    from protocol_bridge import LOGGER_NAME
+    from app.atoms.L3_protocol_bridge.bridge_diagnostics import BridgeManagedLogHandler, teardown_bridge_observability
+
+    monkeypatch.setenv("NH_ROUTER_DB", str(tmp_path / "optin_log.db"))
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "unit-test-secret-optin-012345")
+    monkeypatch.setenv("NH_BRIDGE_LOG_LEVEL", "DEBUG")
+    pb_log = logging.getLogger(LOGGER_NAME)
+    orig_level = pb_log.level
+    orig_prop = pb_log.propagate
+    teardown_bridge_observability()
+    try:
+        app1 = create_app(db_path=tmp_path / "optin_log.db", ui_dist_dir=UI_DIST_DIR, retention_interval_sec=3600.0)
+        app2 = create_app(db_path=tmp_path / "optin_log.db", ui_dist_dir=UI_DIST_DIR, retention_interval_sec=3600.0)
+        with TestClient(app1):
+            managed1 = [h for h in pb_log.handlers if isinstance(h, BridgeManagedLogHandler)]
+            assert len(managed1) == 1
+            assert pb_log.propagate is False
+            assert pb_log.level == logging.DEBUG
+            assert any(isinstance(h, logging.NullHandler) for h in pb_log.handlers)
+
+        assert not any(isinstance(h, BridgeManagedLogHandler) for h in pb_log.handlers)
+        assert pb_log.level == orig_level
+        assert pb_log.propagate == orig_prop
+
+        with TestClient(app2):
+            managed2 = [h for h in pb_log.handlers if isinstance(h, BridgeManagedLogHandler)]
+            assert len(managed2) == 1
+            assert pb_log.level == logging.DEBUG
+            assert pb_log.propagate is False
+
+        assert not any(isinstance(h, BridgeManagedLogHandler) for h in pb_log.handlers)
+        assert any(isinstance(h, logging.NullHandler) for h in pb_log.handlers)
+        assert pb_log.level == orig_level
+        assert pb_log.propagate == orig_prop
+    finally:
+        teardown_bridge_observability()
+        reset_bridge_pool()
+

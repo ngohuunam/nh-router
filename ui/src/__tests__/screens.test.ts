@@ -90,7 +90,7 @@ function mockScreenFetch() {
         json: async () => ({
           total: 1,
           summary: { total_turns: 1, avg_cache_pct: 40, avg_cost_per_turn_vnd: 300 },
-          items: [{ session_id: "s1", turn_id: "t1", started_at: 1700000000, client_id: "c1", client_label: "Cursor", request_count: 1, input_tokens: 600, cached_tokens: 400, output_tokens: 200, cost_vnd: 300, cache_pct: 40, turn_status: "ok", recovered_count: 0, tags: [] }],
+          items: [{ session_id: "s1", turn_id: "t1", started_at: 1700000000, client_id: "c1", client_label: "Cursor", request_count: 1, input_tokens: 600, cached_tokens: 400, output_tokens: 200, total_tokens: 800, latency_ms: 210, cost_vnd: 300, cache_pct: 40, turn_status: "ok", recovered_count: 0, tags: [] }],
         }),
       };
     }

@@ -984,23 +984,29 @@ def live_daemon(isolated_env: IsolatedEnv, monkeypatch: pytest.MonkeyPatch):
     env["NH_ROUTER_HOST"] = "127.0.0.1"
     env["NH_ROUTER_PORT"] = str(port)
 
-    proc = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port), "--log-level", "warning"],
-        cwd=str(ROOT_DIR),
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    )
+    uvicorn_log_path = isolated_env.tmp_path / "live_daemon_uvicorn.log"
+    proc: subprocess.Popen[str] | None = None
+    uvicorn_log_fp: Any = None
     base_url = f"http://127.0.0.1:{port}"
     try:
+        uvicorn_log_fp = uvicorn_log_path.open("w", encoding="utf-8")
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port), "--log-level", "warning"],
+            cwd=str(ROOT_DIR),
+            env=env,
+            stdout=uvicorn_log_fp,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
         deadline = time.monotonic() + 45.0
         healthy = False
         with httpx.Client(trust_env=False, timeout=2.0) as hc:
             while time.monotonic() < deadline:
                 if proc.poll() is not None:
-                    out, err = proc.communicate(timeout=2)
-                    raise RuntimeError(f"uvicorn exited early ({proc.returncode}): stdout={out}\nstderr={err}")
+                    proc.wait(timeout=2)
+                    uvicorn_log_fp.flush()
+                    log_txt = uvicorn_log_path.read_text(encoding="utf-8", errors="replace") if uvicorn_log_path.is_file() else ""
+                    raise RuntimeError(f"uvicorn exited early ({proc.returncode}): log={log_txt}")
                 try:
                     resp = hc.get(f"{base_url}/health")
                     if resp.status_code == 200:
@@ -1013,13 +1019,15 @@ def live_daemon(isolated_env: IsolatedEnv, monkeypatch: pytest.MonkeyPatch):
         if not healthy:
             proc.terminate()
             try:
-                out, err = proc.communicate(timeout=5.0)
+                proc.wait(timeout=5.0)
             except subprocess.TimeoutExpired:
                 proc.kill()
-                out, err = proc.communicate(timeout=2.0)
+                proc.wait(timeout=2.0)
+            uvicorn_log_fp.flush()
+            log_txt = uvicorn_log_path.read_text(encoding="utf-8", errors="replace") if uvicorn_log_path.is_file() else ""
             raise RuntimeError(
                 f"uvicorn failed to become healthy on {base_url} within 45.0s: "
-                f"stdout={out}\nstderr={err}"
+                f"log={log_txt}"
             )
 
         if not isolated_env.daemon_file.exists():
@@ -1030,13 +1038,15 @@ def live_daemon(isolated_env: IsolatedEnv, monkeypatch: pytest.MonkeyPatch):
 
         yield base_url, port
     finally:
-        if proc.poll() is None:
+        if proc is not None and proc.poll() is None:
             proc.terminate()
             try:
                 proc.wait(timeout=5.0)
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait(timeout=2.0)
+        if uvicorn_log_fp is not None:
+            uvicorn_log_fp.close()
 
 
 # ---------------------------------------------------------------------------

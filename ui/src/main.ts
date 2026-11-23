@@ -12,6 +12,7 @@ import "./components/common/segmented";
 import type { NhSegmentedOption } from "./components/common/segmented";
 import "./components/common/toast";
 import type { NhToast, NhToastInput } from "./components/common/toast";
+import { commandShortcutHint } from "./lib/format-vi";
 import { icons } from "./lib/icons";
 import { applyThemeMode, getThemeMode, subscribeThemeStorage, type ThemeMode } from "./lib/theme";
 import type { NhNavigatePayload } from "./lib/toast-bus";
@@ -28,7 +29,7 @@ const NAV_ITEMS: Array<{ key: NavKey; label: string; shortLabel: string; icon: (
   { key: "studio", label: "Studio", shortLabel: "Studio", icon: () => icons.gitBranch(16) },
   { key: "providers", label: "Providers", shortLabel: "Providers", icon: () => icons.keyRound(16) },
   { key: "clients", label: "Clients", shortLabel: "Clients", icon: () => icons.users(16) },
-  { key: "logs", label: "Nhật ký", shortLabel: "Logs", icon: () => icons.scrollText(16) },
+  { key: "logs", label: "Nhật ký", shortLabel: "Nhật ký", icon: () => icons.scrollText(16) },
 ];
 
 const THEME_OPTIONS: NhSegmentedOption[] = [
@@ -134,7 +135,10 @@ export class NhApp extends LitElement {
     const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const docAny = document as Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } };
     if (typeof docAny.startViewTransition === "function" && !reduce) {
-      const vt = docAny.startViewTransition(() => apply());
+      const vt = docAny.startViewTransition(async () => {
+        apply();
+        await this.updateComplete;
+      });
       void vt.finished.then(() => this._focusScreenHeading());
     } else {
       apply();
@@ -185,13 +189,25 @@ export class NhApp extends LitElement {
         </div>
 
         <div class="nh-topbar__right">
-          <nh-button
-            size="sm"
-            variant="secondary"
-            label="Hộp lệnh (⌘K)"
-            .icon=${icons.search(14)}
-            @nh-click=${() => { this.paletteOpen = true; }}
-          ></nh-button>
+          <div class="nh-desktop-only">
+            <nh-button
+              size="sm"
+              variant="secondary"
+              label=${`Hộp lệnh (${commandShortcutHint()})`}
+              .icon=${icons.search(14)}
+              @nh-click=${() => { this.paletteOpen = true; }}
+            ></nh-button>
+          </div>
+          <div class="nh-mobile-only">
+            <nh-button
+              size="sm"
+              variant="secondary"
+              icon-only
+              aria-label=${`Hộp lệnh (${commandShortcutHint()})`}
+              .icon=${icons.search(14)}
+              @nh-click=${() => { this.paletteOpen = true; }}
+            ></nh-button>
+          </div>
           <div class="nh-desktop-only">
             <nh-segmented
               size="sm"

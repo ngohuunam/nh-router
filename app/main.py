@@ -22,7 +22,18 @@ from app.atoms.L1_persistence.repo_logs_metrics import purge_expired_logs
 from app.atoms.L1_persistence.schema_ddl import init_database
 from app.atoms.L1_persistence.snapshot_ram_cache import get_default_store
 from app.atoms.L1_persistence.sqlite_tx import DbPath, resolve_db_path, transaction
-from app.atoms.L3_protocol_bridge.bridge_client_pool import audit_snapshot_capabilities, close_bridge_pool, init_bridge_pool, warmup_bridge_pool
+from app.atoms.L3_protocol_bridge.bridge_client_pool import (
+    audit_snapshot_capabilities,
+    close_bridge_pool,
+    get_protocol_sidecar,
+    init_bridge_pool,
+    warmup_bridge_pool,
+)
+from app.atoms.L3_protocol_bridge.bridge_diagnostics import (
+    configure_bridge_observability,
+    poll_sidecar_diagnostics,
+    teardown_bridge_observability,
+)
 from app.atoms.L4b_http.http_catalog import router as catalog_router
 from app.atoms.L4b_http.http_clients import router as clients_router
 from app.atoms.L4b_http.http_health_sse import SseHub, router as health_sse_router
@@ -76,6 +87,7 @@ async def _retention_loop(db_path: DbPath, log_days: int, audit_days: int, inter
     while True:
         try:
             await asyncio.to_thread(_run_retention_pass, db_path, log_days, audit_days)
+            poll_sidecar_diagnostics(LOGGER, get_protocol_sidecar())
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -98,6 +110,7 @@ def create_app(
         _startup_db_and_cooldowns(eff_db)
         store = get_default_store()
         store.refresh_snapshot_from_db(eff_db, force=True)
+        configure_bridge_observability(level=live_settings.bridge_log_level)
         audit_snapshot_capabilities(store.get_current_snapshot())
         await close_bridge_pool()
         init_bridge_pool()
@@ -138,6 +151,7 @@ def create_app(
             with suppress(asyncio.CancelledError):
                 await retention_task
             await close_bridge_pool()
+            teardown_bridge_observability()
 
     fastapi_app = FastAPI(title=settings.app_name, version=settings.version, lifespan=lifespan)
 

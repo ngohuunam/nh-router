@@ -12,6 +12,7 @@
 | `NH_ROUTER_SECRET_KEY` | Khóa AEAD (Fernet) dùng để mã hóa/giải mã API key, OAuth refresh token và client token trong SQLite. | **Bắt buộc đặt cố định.** Nếu bỏ trống, mỗi tiến trình Python sẽ sinh khóa tạm riêng — tiến trình CLI và Daemon `nhctl serve` sẽ không giải mã được credential của nhau. |
 | `NH_ROUTER_DB` | Đường dẫn tới file SQLite cơ sở dữ liệu (mặc định vùng `data/nh_router.db`). | Dùng ổ SSD cục bộ hỗ trợ khóa file (tránh mount SMB/NFS cho SQLite WAL). |
 | `NH_ALLOW_LOOPBACK_UPSTREAM` | Mặc định `0` (tắt). Chỉ khi đặt `=1` mới cho phép gọi upstream ở `127.0.0.1` / `localhost`. | **Luôn giữ `0` ở production.** Chỉ bật `=1` khi chạy kiểm thử tích hợp hoặc `mock_lab` local. |
+| `NH_BRIDGE_LOG_LEVEL` | Mức log opt-in cho logger `"protocol_bridge"` (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`). | **Khuyến nghị `WARNING` (mặc định).** Bật `DEBUG` tạm thời khi cần theo dõi request coercions (`wire_shape=None`) hoặc sidecar TTL/LRU diagnostics; luôn giữ `propagate=False` và chỉ xuất `wire_shape` đã ẩn danh. |
 
 ---
 
@@ -22,6 +23,7 @@
    - Mọi địa chỉ nội bộ, link-local (`169.254.169.254`), `0.0.0.0`, và loopback mặc định đều bị từ chối. Ngay cả khi bật `NH_ALLOW_LOOPBACK_UPSTREAM=1` để test local, địa chỉ metadata cloud (`169.254.169.254`) vẫn bị chặn tuyệt đối.
 2. **Bảo mật Secret & Nhật ký Audit:**
    - API keys của provider không bao giờ xuất hiện nguyên dạng trong `request_logs`, `request_attempts`, SSE events, hay file export — thông báo lỗi upstream luôn được lọc bỏ `Bearer ...` / `sk-...` trước khi lưu.
+   - Structured Drift Diagnostics (`L3/bridge_diagnostics` + logger `"protocol_bridge"`) dùng `summarize_wire_shape()` và `redact_error_summary()` kèm `redact_secrets()` trước khi xuất log JSON hoặc `error_wire_shape`, bảo đảm **0 rò rỉ** prompt, text, tool arguments, `thinking`, `signatures`, hay opaque secrets.
    - Hành động bấm mở xem API key đầy đủ qua UI (`POST /api/keys/{cred_id}/reveal` yêu cầu `{"confirmed": true}`) hoặc CLI trả kèm header `Cache-Control: no-store` và được ghi dấu thời gian/tác nhân vào bảng `key_reveal_logs`.
 3. **Bảo vệ Client đang hoạt động & Client nội bộ:**
    - Không thể xóa Client khi `enabled = true` hoặc `is_internal = true` (`HTTP 409` / CLI exit `4`). Phải tắt (`enabled = false`) trước rồi mới xóa hoặc stage xóa qua draft.

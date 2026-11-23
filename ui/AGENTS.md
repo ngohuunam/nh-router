@@ -34,8 +34,8 @@ cd d:\Code\nh-router\ui
 npm install                # chỉ lần đầu / khi đổi package.json
 npm run dev                # dev server http://localhost:5173 (showcase tại /showcase.html; proxy /api, /health -> 127.0.0.1:8000)
 npx vitest run src/__tests__/nh-<tên>.test.ts  # chạy nhanh 1 atom lúc dev (B2/B4)
-npx vitest run             # đo 2026-11-22 (singleThread jsdom): 33 files / 96 tests PASS
-npm run build              # đo 2026-11-22: PASS ~2.1s -> ui/dist/ (tsc + vite)
+npx vitest run             # đo 2026-11-23 (singleThread jsdom): 34 files / 102 tests PASS
+npm run build              # đo 2026-11-23: PASS ~4.0s -> ui/dist/ (tsc + vite)
 python -m pytest tests/test_design_spec.py     # CHẠY TỪ GỐC REPO — quét docs/tokens: 13/13 PASS
 python -m pytest -v        # Toàn bộ backend + benchmark 300k — chỉ chạy khi sửa app/ hoặc lúc commit
 ```

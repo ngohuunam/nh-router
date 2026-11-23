@@ -57,9 +57,15 @@ export function formatDateHeader(date = new Date()): string {
 }
 
 export function calcCachePct(inputTokens: number, cachedTokens: number): number | null {
-  const denom = Math.max(0, Number(inputTokens || 0)) + Math.max(0, Number(cachedTokens || 0));
-  if (denom <= 0) return null;
-  return Math.round((Math.max(0, Number(cachedTokens || 0)) * 100) / denom);
+  const inp = Math.max(0, Number(inputTokens || 0));
+  if (inp <= 0) return null;
+  const cached = Math.min(Math.max(0, Number(cachedTokens || 0)), inp);
+  return Math.round((cached * 100) / inp);
+}
+
+export function commandShortcutHint(): string {
+  const plat = typeof navigator !== "undefined" ? `${navigator.platform || ""} ${navigator.userAgent || ""}` : "";
+  return /Mac|iPhone|iPad|iPod/i.test(plat) ? "⌘K" : "Ctrl+K";
 }
 
 export function chainVariantForType(

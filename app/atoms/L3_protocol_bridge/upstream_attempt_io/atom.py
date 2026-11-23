@@ -5,6 +5,7 @@ Tx: none | Inputs: InboundContext, RouteSelection candidate, httpx.Response -> O
 """
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Iterable, Mapping
 from contextlib import suppress
 from typing import Any
@@ -14,6 +15,7 @@ from protocol_bridge import DiagnosticWarning, InvalidProtocolPayloadError, Requ
 
 from app.atoms.L0_foundation.crypto_aead import redact_secrets
 from app.atoms.L3_protocol_bridge.bridge_client_pool import ResolvedLegBridge
+from app.atoms.L3_protocol_bridge.bridge_diagnostics import redact_nested_secrets, summarize_upstream_error
 from app.atoms.L3_protocol_bridge.inbound_adapter import InboundContext
 from app.atoms.L3_protocol_bridge.outbound_translator import (
     OutboundCredentialError,
@@ -23,6 +25,8 @@ from app.atoms.L3_protocol_bridge.outbound_translator import (
     translate_for_attempt,
 )
 from app.atoms.L3_protocol_bridge.upstream_exec_types import ExecutionOptions, StreamConsumerResult
+
+LOGGER = logging.getLogger(__name__)
 
 
 def prepare_attempt_wire(
@@ -77,16 +81,6 @@ def prepare_attempt_wire(
     return None, url, hdrs, pay, False, "openai", {}, eff_iid
 
 
-def _redact_err_val(val: Any, known_secrets: tuple[str, ...]) -> Any:
-    if isinstance(val, str):
-        return redact_secrets(val, known_secrets=known_secrets)
-    if isinstance(val, Mapping):
-        return {k: _redact_err_val(v, known_secrets) for k, v in val.items()}
-    if isinstance(val, (list, tuple)):
-        return [_redact_err_val(v, known_secrets) for v in val]
-    return val
-
-
 def handle_non_stream_response(
     resp: httpx.Response,
     rb: ResolvedLegBridge | None,
@@ -104,18 +98,33 @@ def handle_non_stream_response(
     dict[str, Any] | None,
 ]:
     secs = tuple(known_secrets)
+    dst_p = str(getattr(rb, "up_proto", "") or "")
     try:
         raw_j = resp.json()
     except ValueError as exc:
-        return False, None, None, 502, redact_secrets(f"Invalid JSON from upstream: {exc}", known_secrets=secs), exc, None
+        err_ws = summarize_upstream_error(resp.status_code, resp.text, dst_proto=dst_p, known_secrets=secs)
+        msg = redact_secrets(f"Invalid JSON from upstream: {exc}", known_secrets=secs)
+        LOGGER.warning("Upstream non-stream invalid JSON status=%s", resp.status_code, extra={"pb_wire_shape": err_ws})
+        err_body = {"error": {"message": msg, "code": "invalid_upstream_json"}, "wire_shape": err_ws}
+        return False, None, None, 502, msg, exc, err_body
     if not isinstance(raw_j, Mapping):
-        return False, None, None, 502, "Upstream JSON response must be an object", None, None
+        err_ws = summarize_upstream_error(resp.status_code, raw_j, dst_proto=dst_p, known_secrets=secs)
+        msg = "Upstream JSON response must be an object"
+        LOGGER.warning("Upstream non-stream JSON non-object status=%s", resp.status_code, extra={"pb_wire_shape": err_ws})
+        err_body = {"error": {"message": msg, "code": "invalid_upstream_json"}, "wire_shape": err_ws}
+        return False, None, None, 502, msg, None, err_body
     raw_d = dict(raw_j)
     bs_res: StreamConsumerResult | None = None
     if non_stream_translator is not None and rb is not None and eff_tx is not None:
         try:
             bs_res = non_stream_translator(raw_d, rb, eff_tx)
         except InvalidProtocolPayloadError as exc:
-            err_body = _redact_err_val({**exc.to_error_dict(), "wire_shape": exc.details.get("wire_shape")}, secs)
+            ws = redact_nested_secrets(exc.details.get("wire_shape"), secs)
+            LOGGER.warning(
+                "Upstream response missing container code=%s",
+                exc.code,
+                extra={"pb_code": exc.code, "pb_wire_shape": ws},
+            )
+            err_body = redact_nested_secrets({**exc.to_error_dict(), "wire_shape": ws}, secs)
             return False, None, None, 502, redact_secrets(str(exc), known_secrets=secs), exc, err_body
     return True, raw_d, bs_res, resp.status_code, "", None, None

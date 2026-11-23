@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from typing import Any
 
 import httpx
@@ -25,6 +26,7 @@ from app.atoms.L2_domain.error_script_engine import (
     step_error_script,
 )
 from app.atoms.L3_protocol_bridge.bridge_client_pool import ResolvedLegBridge
+from app.atoms.L3_protocol_bridge.bridge_diagnostics import serialize_warnings, summarize_upstream_error
 from app.atoms.L3_protocol_bridge.upstream_exec_types import (
     AttemptTrace,
     ExecutionOptions,
@@ -62,11 +64,16 @@ def handle_non_stream_success(
     kmask: str,
     ts: float,
     opts: ExecutionOptions,
+    att_warnings: tuple[DiagnosticWarning, ...] = (),
 ) -> UpstreamExecutionOutcome:
     lid = str(_f(cand.leg, "id", ""))
     pid = str(_f(cand.provider, "id", ""))
     mid = str(_f(cand.leg, "model_id", ""))
     persist_credential_success(opts.db_path, cid, ts)
+    bs_warns = bs_res.warnings if bs_res is not None and bs_res.warnings else ()
+    if bs_warns:
+        warnings.extend(bs_warns)
+    att_w = tuple(serialize_warnings((*att_warnings, *bs_warns)))
     sfx = eff_tx.action_suffix if eff_tx else ""
     pw = eff_tx.payload if eff_tx else pay
     prid = _req_id_hdr(rh) or str(raw_d.get("id") or "")
@@ -74,7 +81,7 @@ def handle_non_stream_success(
         AttemptTrace(
             len(attempts) + 1, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask,
             "upstream_call", "", st, "", "", "", rc11, e_url, sfx,
-            dict(e_hdrs), copy.deepcopy(pw), False, prid, ms, ts,
+            dict(e_hdrs), copy.deepcopy(pw), False, prid, ms, ts, warnings=att_w,
         )
     )
     return UpstreamExecutionOutcome(
@@ -111,7 +118,8 @@ async def handle_stream_success(
     opts: ExecutionOptions,
     rel: Callable[[], None],
     stream_consumer: Callable[[OpenUpstreamStream], Awaitable[StreamConsumerResult]] | None,
-) -> tuple[bool, UpstreamExecutionOutcome | None, int, str, BaseException | None]:
+    att_warnings: tuple[DiagnosticWarning, ...] = (),
+) -> tuple[bool, UpstreamExecutionOutcome | None, int, str, BaseException | None, Any]:
     lid, pid, mid = str(_f(cand.leg, "id", "")), str(_f(cand.provider, "id", "")), str(_f(cand.leg, "model_id", ""))
     eff_iid = eff_tx.issuer_id or eff_iid
     os_obj = OpenUpstreamStream(
@@ -125,7 +133,7 @@ async def handle_stream_success(
                 len(attempts) + 1, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask,
                 "upstream_call", "", resp.status_code, "", "", "", rc11, e_url,
                 eff_tx.action_suffix, dict(e_hdrs), copy.deepcopy(eff_tx.payload),
-                True, _req_id_hdr(rh), ms, ts,
+                True, _req_id_hdr(rh), ms, ts, warnings=tuple(serialize_warnings(att_warnings)),
             )
             attempts.append(tr_ok)
             os_obj.attempts = tuple(attempts)
@@ -138,13 +146,13 @@ async def handle_stream_success(
             cred=cred, gate=cand.gate, resolved_bridge=rb, effective_tx=eff_tx,
             attempts=tuple(attempts), known_secrets=tuple(secrets), warnings=tuple(warnings),
         )
-        return True, out, 0, "", None
+        return True, out, 0, "", None, None
 
     prov_t = AttemptTrace(
         len(attempts) + 1, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask,
         "upstream_call", "", 200, "", "", "", rc11, e_url,
         eff_tx.action_suffix, dict(e_hdrs), copy.deepcopy(eff_tx.payload),
-        True, _req_id_hdr(rh), ms, ts,
+        True, _req_id_hdr(rh), ms, ts, warnings=tuple(serialize_warnings(att_warnings)),
     )
     os_obj.attempts = (*attempts, prov_t)
     try:
@@ -158,7 +166,7 @@ async def handle_stream_success(
     if cres.ok:
         try:
             persist_credential_success(opts.db_path, cid, ts)
-            attempts.append(prov_t)
+            attempts.append(replace(prov_t, warnings=tuple(serialize_warnings((*att_warnings, *cres.warnings)))))
         except BaseException:
             await os_obj.aclose()
             raise
@@ -168,11 +176,11 @@ async def handle_stream_success(
             cred=cred, gate=cand.gate, resolved_bridge=rb, effective_tx=eff_tx,
             attempts=tuple(attempts), known_secrets=tuple(secrets), warnings=tuple(warnings),
         )
-        return True, out, 0, "", None
+        return True, out, 0, "", None, None
     st = cres.status_code or 502
     err_txt = cres.error_message or "Upstream stream incomplete"
     net_exc = TimeoutError(cres.error_message) if cres.status_code == 504 else None
-    return False, None, st, err_txt, net_exc
+    return False, None, st, err_txt, net_exc, cres.error_wire_shape
 
 
 def handle_attempt_failure(
@@ -183,8 +191,12 @@ def handle_attempt_failure(
     eff_tx: RequestTranslation | None, e_hdrs: dict[str, str], pay: dict[str, Any],
     up_st: bool, ms: float, dst_p: str, ts: float, secrets: list[str],
     opts: ExecutionOptions, rc11: bool,
+    att_warnings: tuple[DiagnosticWarning, ...] = (), error_wire_shape: Any = None,
 ) -> tuple[ErrorScriptDecision, FailureClassification, str, int, AttemptTrace]:
     lid, pid, mid = str(_f(cand.leg, "id", "")), str(_f(cand.provider, "id", "")), str(_f(cand.leg, "model_id", ""))
+    eff_wire = error_wire_shape
+    if eff_wire is None and st >= 400:
+        eff_wire = summarize_upstream_error(st, err_txt, dst_proto=dst_p, known_secrets=secrets)
     clean_err = sanitize_error_message(err_txt or net_exc, known_secrets=secrets)
     if isinstance(net_exc, SsrfBlockedError):
         cls = FailureClassification("ssrf_blocked", "ssrf_blocked", 502, force_next_leg=True, reason=clean_err)
@@ -203,6 +215,8 @@ def handle_attempt_failure(
         cls.error_class, clean_err, dec.script_action, rc11, e_url,
         eff_tx.action_suffix if eff_tx else "", dict(e_hdrs),
         copy.deepcopy(eff_tx.payload if eff_tx else pay), up_st, _req_id_hdr(rh), ms, ts,
+        warnings=tuple(serialize_warnings(att_warnings)), error_wire_shape=eff_wire,
+        error_code=str(getattr(net_exc, "code", "") or ""),
     )
     last_st = st if cls.is_client_4xx else (504 if cls.error_class == "timeout" else 502)
     return dec, cls, clean_err, last_st, trace

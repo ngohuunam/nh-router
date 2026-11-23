@@ -1,6 +1,7 @@
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { apiDelete, apiPost } from "../../../api/client";
+import { commandShortcutHint } from "../../../lib/format-vi";
 import { icons } from "../../../lib/icons";
 import "../../common/button";
 import "../../common/dialog";
@@ -211,7 +212,7 @@ export class NhCommandPalette extends LitElement {
     return html`<nh-dialog
       size="wide"
       closedby="any"
-      heading="Hộp lệnh nhanh (⌘K)"
+      heading=${`Hộp lệnh nhanh (${commandShortcutHint()})`}
       .body=${body}
       .footer=${footer}
       @nh-dialog-close=${() => this._close()}

@@ -116,3 +116,39 @@ def test_m7_r2_bug8_handle_non_stream_response_redacts_err_body() -> None:
     assert sec not in err_txt
     assert err_body is not None and sec not in str(err_body)
     assert "[REDACTED]" in str(err_body["wire_shape"])
+
+
+def test_handle_non_stream_response_html_text_and_json_array_redacted() -> None:
+    import json
+
+    sec = "opaque-html-canary-999"
+    req = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+    html_resp = httpx.Response(200, content=f"<html>gateway error secret={sec}</html>".encode("utf-8"), request=req)
+    ok_h, _r1, _b1, st_h, err_h, _e1, body_h = handle_non_stream_response(
+        html_resp,
+        None,
+        None,
+        None,
+        known_secrets=(sec,),
+    )
+    assert ok_h is False and st_h == 502
+    assert sec not in err_h
+    assert body_h is not None and body_h["wire_shape"]["body_kind"] == "text"
+    assert sec not in json.dumps(body_h)
+
+    arr_resp = httpx.Response(
+        200,
+        json=[{"error": {"code": 400, "message": f"bad secret {sec}", "status": "INVALID_ARGUMENT"}}],
+        request=req,
+    )
+    ok_a, _r2, _b2, st_a, err_a, _e2, body_a = handle_non_stream_response(
+        arr_resp,
+        None,
+        None,
+        None,
+        known_secrets=(sec,),
+    )
+    assert ok_a is False and st_a == 502
+    assert sec not in err_a
+    assert body_a is not None and body_a["wire_shape"]["body_kind"] == "json_array"
+    assert sec not in json.dumps(body_a)

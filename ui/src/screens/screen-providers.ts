@@ -192,7 +192,7 @@ export class NhScreenProviders extends LitElement {
         placeholder="Tìm theo tên provider hoặc model..."
         .query=${this.query}
         .activeChip=${this.billingFilter}
-        .chips=${[{ id: "all", label: "Tất cả", count: this.providers.length }, { id: "topup", label: "Top-up" }, { id: "subscription", label: "Subscription" }]}
+        .chips=${[{ value: "all", label: "Tất cả", count: this.providers.length }, { value: "topup", label: "Top-up" }, { value: "subscription", label: "Subscription" }]}
         shown-count=${filtered.length}
         total-count=${this.providers.length}
         unit="provider"
@@ -230,7 +230,7 @@ export class NhScreenProviders extends LitElement {
               ${p.billing_mode === "subscription" ? html`<nh-quota-bar label=${p.plan_name || "Hạn mức gói"} used=${p.quota_used_api ?? 0} limit=${p.quota_limit ?? 0} unit=${p.quota_unit || ""} ?unknown=${!p.quota_limit} reset-text=${p.reset_day ? `Làm mới ngày ${p.reset_day} hàng tháng` : ""}></nh-quota-bar>` : nothing}
               <div class="nh-stack">
                 ${pLegs.map((l) => html`<nh-collapsible
-                  variant="details"
+                  variant="lane"
                   heading=${`${l.id} · ${l.model_id}`}
                   badge-text=${l.enabled ? "Bật" : "Tắt"}
                   badge-variant=${l.enabled ? "success" : "neutral"}

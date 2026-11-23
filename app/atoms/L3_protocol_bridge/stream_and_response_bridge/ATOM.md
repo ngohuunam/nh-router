@@ -6,7 +6,7 @@ Tx: owner
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_stream_and_response_bridge.py
-Verified At: 2026-11-23 11:05
+Verified At: 2026-11-23 21:08
 
 ## 1. Trách Nhiệm Nguyên Tử
 Cầu nối phản hồi non-stream & SSE streaming (`RC07` unalias, `RC08` stream-to-non-stream, `RC09` Tap Mode + chặn failover sau byte đầu tiên + chặn frame giả `[DONE]`/`message_stop` khi stream đứt, `RC12` inclusive token billing), đồng thời cung cấp `ShieldedLogFlusher` (`asyncio.shield`, `Tx: owner`) ghi `request_logs`/`request_attempts`/`sessions` đúng 1 lần trước khi phát hook SSE `"request_logged"`, và facade thống nhất `bridge_proxy_request(...)` cho `L4b_http/http_proxy` (giữ `http_proxy <= 120` dòng).
@@ -28,11 +28,11 @@ Cầu nối phản hồi non-stream & SSE streaming (`RC07` unalias, `RC08` stre
 - Luôn kiểm `tr.is_complete and tr.terminal_error is None` sau `tail = tr.finalize()`; khi stream bị cắt ngang (`not tr.is_complete and tr.terminal_error is None`), TUYỆT ĐỐI không yield `tail` (tránh phát frame `[DONE]`/`message_stop`/`response.completed` giả của `BaseStreamTranslator.finalize()`).
 - Khi `bytes_yielded == 0`, `iter_live_sse_stream` ném `StreamPreByteFailure`; `bridge_proxy_request(..., buffer_stream=False)` nạp trước chunk đầu qua `_prime_live` / `_PrimedStreamIter` trong vòng lặp failover để chuyển leg nếu lỗi trước byte đầu và luôn ghi DB log (`502`/`504`) khi mọi leg đều thất bại. Khi `bytes_yielded > 0`, cấm failover; phát `format_sse_error_event(src_proto, ...)` và ghi log `cost_vnd=0.0`, `total_tokens=0`, `outcome_category="final_error"`.
 - HTTP 200 thiếu container JSON (`InvalidProtocolPayloadError`) chạy qua `non_stream_translator` bên trong `(leg x cred)` loop trước `_persist_2xx`, failover sang leg kế nếu còn và bảo toàn `wire_shape` + trả `502` (`outcome_category="final_error"`) nếu mọi leg đều lỗi.
-- `bridge_proxy_request` gộp `db_path` và `headers -> inbound_headers` vào `ExecutionOptions` kể cả khi `options` được truyền vào, truyền `requested_model` (`inbound.model` hoặc `payload["model"]`) vào `select_candidate_legs(...)` để ưu tiên leg khớp model trước khi failover, lọc trùng `Content-Type` / `Cache-Control` không phân biệt hoa thường, và chỉ gắn nhãn `(gate)` cho `attempt_kind == "gate_blocked"`.
+- `bridge_proxy_request` gộp `db_path` và `headers -> inbound_headers` vào `ExecutionOptions` kể cả khi `options` được truyền vào, truyền `requested_model` (`inbound.model` hoặc `payload["model"]`) vào `select_candidate_legs(...)` để ưu tiên leg khớp model trước khi failover, lọc trùng `Content-Type` / `Cache-Control` không phân biệt hoa thường, chỉ gắn nhãn `(gate)` cho `attempt_kind == "gate_blocked"`, khử trùng lặp `buffered_stream.warnings`, drain `sidecar.drain_warnings()` + phát `emit_bridge_warnings` across non-stream / buffered-stream / error outcomes, và truyền tiếp `exc.error_wire_shape` trong `_prime_live`.
 - `ShieldedLogFlusher.flush_once()` khóa `flushed = True`, ghi SQLite trong `sqlite_tx.transaction(db_path)` đồng bộ trước mọi `await`, rồi mới gọi `on_request_logged` dưới `asyncio.shield`, nuốt lỗi callback để không làm hỏng tính bền vững DB. `iter_live_sse_stream` và `consume_upstream_stream` bọc `open_stream.aclose()` + `ShieldedLogFlusher.flush_once()` trong `anyio.CancelScope(shield=True)` với `try ... finally:` tách biệt để lỗi `aclose()` hay hủy bất đồng bộ không làm rò kết nối hoặc mất log/SSE `"request_logged"`.
 - `path_summary` dùng `L2/routing_selector.format_path_summary` (ASCII `" -> "`), bảo toàn `cached_tokens == 0` qua `L2/billing_and_cost` (`RC12`).
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_stream_and_response_bridge.py tests/atoms/test_arch_guard.py`
-- Passed: `15/15` (`test_L3_stream_and_response_bridge.py`) PASS (`2026-11-23 11:05`), `atom.py` `238` dòng (`<= 250`).
-- Chưa verify: Live HTTP SSE với `L4b_http/http_proxy` + `http_health_sse` (Pha 5/6).
+- Passed: `16/16` (`test_L3_stream_and_response_bridge.py`) PASS (`2026-11-23 21:08`), `atom.py` `237` dòng (`<= 250`).
+- Đã verify: Live HTTP SSE với `L4b_http/http_proxy` + `mock_lab` External (`39/39`) + `tests/integration/test_app_main.py`.

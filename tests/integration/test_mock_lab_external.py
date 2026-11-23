@@ -23,7 +23,7 @@ from app.atoms.L1_persistence.repo_catalog_clients import (
     rotate_client_token,
 )
 from app.atoms.L1_persistence.schema_ddl import init_database
-from app.atoms.L1_persistence.sqlite_tx import transaction
+from app.atoms.L1_persistence.sqlite_tx import read_transaction, transaction
 from app.atoms.L2_domain.draft_ops_engine import add_leg, assign_template, create_draft, create_template
 from app.atoms.L2_domain.draft_verify_commit import commit_draft
 from app.atoms.L3_protocol_bridge.bridge_client_pool import make_catalog_caps_validator
@@ -60,7 +60,8 @@ def _seed_mock_lab_db(db_path: Path, mock_url: str, monkeypatch: pytest.MonkeyPa
     profiles = json.loads(MOCK_LAB_PROFILES.read_text(encoding="utf-8"))["profiles"]
     router_cfg = json.loads(MOCK_LAB_ROUTER_CFG.read_text(encoding="utf-8"))
     unique_models = list(dict.fromkeys(router_cfg["model_map"].values()))
-    assert len(unique_models) == 15
+    profile_models = [m for m in unique_models if m in profiles]
+    assert len(profile_models) == 15
 
     init_database(db_path)
     ctx = build_ui_admin_context({"origin": "http://127.0.0.1", "host": "127.0.0.1"}, method="POST", client_host="127.0.0.1")
@@ -94,7 +95,9 @@ def _seed_mock_lab_db(db_path: Path, mock_url: str, monkeypatch: pytest.MonkeyPa
             "VIDEO": {"supported": False, "mode": "block"},
         }
         leg_ids: list[str] = []
-        for model_id in unique_models:
+        chaos_priority = ("mock-resp-nonstream", "mock-claude-adaptive", "mock-gemini-v4")
+        ordered_models = [*chaos_priority, *(m for m in profile_models if m not in chaos_priority)]
+        for model_id in ordered_models:
             prof = profiles[model_id]
             proto = prof["protocol"]
             lid = f"leg-{model_id}"
@@ -135,14 +138,25 @@ def _seed_mock_lab_db(db_path: Path, mock_url: str, monkeypatch: pytest.MonkeyPa
         commit_draft(conn, ctx, d2["draft_id"], base_version=d2["base_version"], summary="Assign VISION slot")
 
 
+def _read_log(path: Path, fp: Any) -> str:
+    if fp is not None and not fp.closed:
+        fp.flush()
+    return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+
+
 def test_mock_lab_external_39_of_39_passes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert MOCK_LAB_PROFILES.is_file() and MOCK_LAB_ROUTER_CFG.is_file()
     mock_env = {**os.environ, "PYTHONPATH": str(PB_ROOT)}
     ready_file = tmp_path / "mock_ready.json"
+    mock_log_path = tmp_path / "mock_serve.log"
+    router_log_path = tmp_path / "uvicorn.log"
     mock_proc: subprocess.Popen[str] | None = None
     router_proc: subprocess.Popen[str] | None = None
+    mock_log_fp: Any = None
+    router_log_fp: Any = None
 
     try:
+        mock_log_fp = mock_log_path.open("w", encoding="utf-8")
         mock_proc = subprocess.Popen(
             [
                 sys.executable, "-m", "mock_lab", "serve",
@@ -151,24 +165,26 @@ def test_mock_lab_external_39_of_39_passes(tmp_path: Path, monkeypatch: pytest.M
             ],
             cwd=str(PB_ROOT),
             env=mock_env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stdout=mock_log_fp,
+            stderr=subprocess.STDOUT,
             text=True,
         )
         deadline = time.monotonic() + 10.0
         while time.monotonic() < deadline and not ready_file.is_file():
             if mock_proc.poll() is not None:
-                out, err = mock_proc.communicate(timeout=2)
-                raise AssertionError(f"mock_lab serve exited early ({mock_proc.returncode}): {out}\n{err}")
+                mock_proc.wait(timeout=2)
+                log_txt = _read_log(mock_log_path, mock_log_fp)
+                raise AssertionError(f"mock_lab serve exited early ({mock_proc.returncode}): {log_txt}")
             time.sleep(0.05)
         if not ready_file.is_file():
             mock_proc.terminate()
             try:
-                out, err = mock_proc.communicate(timeout=3.0)
+                mock_proc.wait(timeout=3.0)
             except subprocess.TimeoutExpired:
                 mock_proc.kill()
-                out, err = mock_proc.communicate(timeout=2.0)
-            raise AssertionError(f"mock_lab serve ready_file timed out: stdout={out}\nstderr={err}")
+                mock_proc.wait(timeout=2.0)
+            log_txt = _read_log(mock_log_path, mock_log_fp)
+            raise AssertionError(f"mock_lab serve ready_file timed out: log={log_txt}")
         mock_url = json.loads(ready_file.read_text(encoding="utf-8"))["url"].rstrip("/")
         health_mock = httpx.get(f"{mock_url}/mock/health", trust_env=False, timeout=3.0)
         assert health_mock.status_code == 200 and health_mock.json().get("status") == "ok"
@@ -188,6 +204,7 @@ def test_mock_lab_external_39_of_39_passes(tmp_path: Path, monkeypatch: pytest.M
             "NH_ALLOW_LOOPBACK_UPSTREAM": "1",
             "NH_PASSTHROUGH_MOCK_HEADERS": "1",
         }
+        router_log_fp = router_log_path.open("w", encoding="utf-8")
         router_proc = subprocess.Popen(
             [
                 sys.executable, "-m", "uvicorn", "app.main:app",
@@ -195,8 +212,8 @@ def test_mock_lab_external_39_of_39_passes(tmp_path: Path, monkeypatch: pytest.M
             ],
             cwd=str(ROOT_DIR),
             env=router_env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stdout=router_log_fp,
+            stderr=subprocess.STDOUT,
             text=True,
         )
         r_deadline = time.monotonic() + 45.0
@@ -204,8 +221,9 @@ def test_mock_lab_external_39_of_39_passes(tmp_path: Path, monkeypatch: pytest.M
         with httpx.Client(trust_env=False, timeout=2.0) as hc:
             while time.monotonic() < r_deadline:
                 if router_proc.poll() is not None:
-                    out, err = router_proc.communicate(timeout=2)
-                    raise AssertionError(f"uvicorn exited early ({router_proc.returncode}): {out}\n{err}")
+                    router_proc.wait(timeout=2)
+                    log_txt = _read_log(router_log_path, router_log_fp)
+                    raise AssertionError(f"uvicorn exited early ({router_proc.returncode}): {log_txt}")
                 try:
                     hr = hc.get(f"{router_url}/health")
                     if hr.status_code == 200 and hr.json().get("routing_version", 0) >= 3:
@@ -217,13 +235,14 @@ def test_mock_lab_external_39_of_39_passes(tmp_path: Path, monkeypatch: pytest.M
         if not healthy:
             router_proc.terminate()
             try:
-                out, err = router_proc.communicate(timeout=5.0)
+                router_proc.wait(timeout=5.0)
             except subprocess.TimeoutExpired:
                 router_proc.kill()
-                out, err = router_proc.communicate(timeout=2.0)
+                router_proc.wait(timeout=2.0)
+            log_txt = _read_log(router_log_path, router_log_fp)
             raise AssertionError(
                 f"nh-router failed health check at {router_url} within 45.0s\n"
-                f"stdout={out}\nstderr={err}"
+                f"log={log_txt}"
             )
 
         cfg = json.loads(MOCK_LAB_ROUTER_CFG.read_text(encoding="utf-8"))
@@ -257,8 +276,8 @@ def test_mock_lab_external_39_of_39_passes(tmp_path: Path, monkeypatch: pytest.M
         summary: dict[str, Any] = json.loads(ver_proc.stdout)
         assert summary["verdict"] == "PASS", summary
         assert summary["mode"] == "external_router"
-        assert summary["summary"]["total_scenarios"] == 39
-        assert summary["summary"]["passed_scenarios"] == 39
+        assert summary["summary"]["total_scenarios"] == 41
+        assert summary["summary"]["passed_scenarios"] == 41
         assert summary["summary"]["failed_scenarios"] == 0
         assert summary["summary"]["failed_assertions"] == 0
         assert summary["coverage_summary"]["s_rules_passed"] == 20
@@ -267,8 +286,44 @@ def test_mock_lab_external_39_of_39_passes(tmp_path: Path, monkeypatch: pytest.M
         assert summary["coverage_summary"]["responses_59_covered"] == 59
 
         report_json = json.loads((report_dir / "report.json").read_text(encoding="utf-8"))
-        assert len(report_json["scenarios"]) == 39
+        assert len(report_json["scenarios"]) == 41
         assert all(s["status"] == "PASS" for s in report_json["scenarios"])
+
+        with read_transaction(db_path) as conn:
+            omni_rows = conn.execute(
+                "SELECT protocol, outcome_category, status_code "
+                "FROM request_logs WHERE session_id = ?",
+                ("t3_08_omni_chain",),
+            ).fetchall()
+            assert len(omni_rows) == 12
+            assert all(int(r["status_code"]) == 200 and str(r["outcome_category"]) == "success" for r in omni_rows)
+            expected_protos = {"openai", "anthropic", "openai_responses", "gemini_v1beta"}
+            assert {str(r["protocol"]) for r in omni_rows} == expected_protos
+
+            chaos_log = conn.execute(
+                "SELECT id, outcome_category, status_code, protocol "
+                "FROM request_logs WHERE session_id = ?",
+                ("chaos_1",),
+            ).fetchone()
+            assert chaos_log is not None
+            assert str(chaos_log["outcome_category"]) == "recovered"
+            assert int(chaos_log["status_code"]) == 200
+            assert str(chaos_log["protocol"]) == "gemini_v1beta"
+            chaos_attempts = conn.execute(
+                "SELECT attempt_no, status_code, script_action "
+                "FROM request_attempts WHERE request_log_id = ? ORDER BY attempt_no ASC",
+                (chaos_log["id"],),
+            ).fetchall()
+            assert [(int(a["status_code"]), str(a["script_action"])) for a in chaos_attempts] == [
+                (429, "next_leg"),
+                (502, "retry"),
+                (502, "next_leg"),
+                (200, ""),
+            ]
     finally:
         _stop_proc(router_proc)
         _stop_proc(mock_proc)
+        if router_log_fp is not None:
+            router_log_fp.close()
+        if mock_log_fp is not None:
+            mock_log_fp.close()

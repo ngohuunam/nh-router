@@ -139,6 +139,9 @@ def _cmd_doctor(_ns: argparse.Namespace, _ctx: InvocationContext) -> CliResult:
         "InMemoryLRUSidecar",
         "translate_request",
         "create_stream_translator",
+        "LOGGER_NAME",
+        "summarize_wire_shape",
+        "redact_error_summary",
     )
     pb_exports = [n for n in pb_names if hasattr(protocol_bridge, n)]
     key_src = get_aead_key_source()
@@ -160,7 +163,8 @@ def _cmd_doctor(_ns: argparse.Namespace, _ctx: InvocationContext) -> CliResult:
         "database": db_info,
         "protocol_bridge": {
             "version": getattr(protocol_bridge, "__version__", "unknown"),
-            "exports_ok": len(pb_exports) == 5,
+            "exports_ok": len(pb_exports) == len(pb_names),
+            "exports_count": len(getattr(protocol_bridge, "__all__", ())),
         },
         "aead": {"key_source": key_src, "ephemeral_warning": key_src != "env"},
         "ui_dist": {"dir": str(s.ui_dist_dir), "exists": (s.ui_dist_dir / "index.html").is_file()},

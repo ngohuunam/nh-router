@@ -26,9 +26,12 @@ export const nhSelectStyles = /* css */ `
   align-items: center;
 }
 
+select.nh-select__control,
 .nh-select__control {
-  appearance: none;
-  -webkit-appearance: none;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  background-image: none;
   inline-size: 100%;
   min-block-size: 2.25rem;
   padding-inline: 0.625rem 2rem;
@@ -43,6 +46,14 @@ export const nhSelectStyles = /* css */ `
   line-height: 1.35;
   cursor: pointer;
   transition: border-color var(--dur-fast, 120ms) var(--ease-standard, ease);
+}
+
+select.nh-select__control::picker-icon {
+  display: none !important;
+}
+
+select.nh-select__control::-ms-expand {
+  display: none;
 }
 
 .nh-select--sm .nh-select__control {

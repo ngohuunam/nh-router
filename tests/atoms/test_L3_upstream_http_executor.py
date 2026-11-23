@@ -965,3 +965,202 @@ def test_m7_r1_cap_violation_failover_media_model_rewrite_and_rc11_warnings(monk
 
     res_w = asyncio.run(_run_rc11_w())
     assert res_w.ok is True and any(w.code == "rc11_custom_warn" for w in res_w.warnings)
+
+
+def test_502_precedence_and_unmatched_400_redacted_wire_shape_in_executor(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key = Fernet.generate_key()
+
+    # Part A: Leg 1 rejected by CapabilityViolationError (native_tools_policy="reject_400"),
+    # Leg 2 dispatched and returns HTTP 200 missing container -> 502 must NOT be masked by Leg 1's 400.
+    snap_prec, cli_prec = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[
+            {
+                "leg_id": "leg-reject",
+                "base_url": "http://127.0.0.1:9150",
+                "protocol": "openai_responses",
+                "model_id": "gpt-5",
+                "provider_pcaps": {"origin_protocol": "openai_responses", "native_tools_policy": "reject_400"},
+            },
+            {
+                "leg_id": "leg-missing-container",
+                "base_url": "http://127.0.0.1:9151",
+                "protocol": "openai",
+                "model_id": "gpt-4o",
+                "error_script": {
+                    "5xx": [{"action": "next_leg"}],
+                    "429": [{"action": "next_leg"}],
+                    "4xx": [{"action": "stop"}],
+                    "timeout": [{"action": "next_leg"}],
+                    "stream_error": [{"action": "stop"}],
+                    "key_exhausted": [{"action": "next_leg"}],
+                },
+            },
+        ],
+    )
+    inb_prec = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions",
+        headers={},
+        payload={
+            "model": "router",
+            "messages": [{"role": "user", "content": "search"}],
+            "tools": [{"type": "web_search"}],
+        },
+        client_id=cli_prec.id,
+        request_id="req-502-prec",
+    )
+    sel_prec = select_candidate_legs(snap_prec, inb_prec.profile, client_id=cli_prec.id)
+
+    def _missing_container(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"unexpected_envelope": True})
+
+    def _boom_missing(raw_d: dict[str, Any], rb: Any, eff_tx: Any) -> StreamConsumerResult:
+        from protocol_bridge import translate_response
+
+        translate_response(raw_d, rb.up_proto, inb_prec.src_proto, model_id=rb.model_id, capabilities=rb.capabilities)
+        return StreamConsumerResult(True, 200, body=raw_d)
+
+    async def _run_prec():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_missing_container), follow_redirects=False) as client:
+            return await execute_upstream_request(
+                inb_prec,
+                sel_prec,
+                http_client=client,
+                sidecar=InMemoryLRUSidecar(),
+                options=ExecutionOptions(aead_key=key),
+                non_stream_translator=_boom_missing,
+            )
+
+    out_prec = asyncio.run(_run_prec())
+    assert out_prec.ok is False
+    assert out_prec.status_code == 502
+    assert out_prec.outcome_category == "final_error"
+    assert out_prec.error_wire_shape is not None
+    assert out_prec.error_body is not None and "wire_shape" in out_prec.error_body
+
+    # Part B: Unmatched HTTP 400 with plain-text HTML and Gemini JSON array preserves body_kind and leaks 0 secrets.
+    sec_400 = "sk-unmatched-canary-secret-400"
+    prompt_400 = "TOP-SECRET-USER-PROMPT-CANARY"
+    snap_400, cli_400 = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[
+            {
+                "leg_id": "leg-html-400",
+                "base_url": "http://127.0.0.1:9152",
+                "protocol": "openai",
+                "model_id": "gpt-4o",
+                "secrets": [sec_400],
+            }
+        ],
+    )
+    inb_400 = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions",
+        headers={},
+        payload={"model": "gpt-4o", "messages": [{"role": "user", "content": prompt_400}]},
+        client_id=cli_400.id,
+        request_id="req-unmatched-400",
+    )
+    sel_400 = select_candidate_legs(snap_400, inb_400.profile, client_id=cli_400.id)
+
+    async def _run_400(handler_fn):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler_fn), follow_redirects=False) as client:
+            return await execute_upstream_request(
+                inb_400, sel_400, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(aead_key=key)
+            )
+
+    out_txt = asyncio.run(
+        _run_400(lambda _r: httpx.Response(400, content=f"<html>proxy err {sec_400} {prompt_400}</html>".encode("utf-8")))
+    )
+    assert out_txt.ok is False and out_txt.status_code == 400
+    assert any(w.code == "recovery_unmatched_400" for w in out_txt.warnings)
+    att_txt = out_txt.attempts[-1]
+    assert att_txt.error_wire_shape is not None and att_txt.error_wire_shape["body_kind"] == "text"
+    assert att_txt.warnings and all("wire_shape" in w and "spec_ref" in w for w in att_txt.warnings)
+    dumped_txt = json.dumps([att_txt.error_wire_shape, list(att_txt.warnings)])
+    assert sec_400 not in dumped_txt and prompt_400 not in dumped_txt
+
+    out_arr = asyncio.run(
+        _run_400(
+            lambda _r: httpx.Response(
+                400,
+                json=[{"error": {"code": 400, "message": f"bad {sec_400} {prompt_400}", "status": "INVALID_ARGUMENT"}}],
+            )
+        )
+    )
+    assert out_arr.ok is False and out_arr.status_code == 400
+    att_arr = out_arr.attempts[-1]
+    assert att_arr.error_wire_shape is not None and att_arr.error_wire_shape["body_kind"] == "json_array"
+    assert att_arr.error_wire_shape.get("error_status") == "INVALID_ARGUMENT"
+    dumped_arr = json.dumps([att_arr.error_wire_shape, list(att_arr.warnings)])
+    assert sec_400 not in dumped_arr and prompt_400 not in dumped_arr
+
+
+def test_attempt_trace_preserves_invalid_payload_error_code_on_failover(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key = Fernet.generate_key()
+    failover_script = {
+        c: [{"action": "next_leg"}] for c in ("5xx", "429", "timeout", "stream_error", "key_exhausted", "4xx")
+    }
+    snap, cli = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[
+            {
+                "leg_id": "leg-bad-envelope",
+                "base_url": "http://127.0.0.1:9161",
+                "protocol": "openai",
+                "model_id": "gpt-4o",
+                "error_script": failover_script,
+            },
+            {
+                "leg_id": "leg-good-backup",
+                "base_url": "http://127.0.0.1:9162",
+                "protocol": "openai",
+                "model_id": "gpt-4o",
+                "error_script": failover_script,
+            },
+        ],
+    )
+    inb = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions",
+        headers={},
+        payload={"model": "gpt-4o", "messages": [{"role": "user", "content": "hi"}]},
+        client_id=cli.id,
+        request_id="req-err-code-fo",
+    )
+    sel = select_candidate_legs(snap, inb.profile, client_id=cli.id)
+
+    def _handler(req: httpx.Request) -> httpx.Response:
+        if req.url.port == 9161:
+            return httpx.Response(200, json={"unexpected_envelope": True})
+        return httpx.Response(
+            200,
+            json={
+                "id": "ok-1",
+                "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "ok"}}],
+                "usage": {"prompt_tokens": 5, "completion_tokens": 2, "total_tokens": 7},
+            },
+        )
+
+    def _translate(raw_d: dict[str, Any], rb: Any, _eff_tx: Any) -> StreamConsumerResult:
+        from protocol_bridge import translate_response
+
+        out = translate_response(raw_d, rb.up_proto, inb.src_proto, model_id=rb.model_id, capabilities=rb.capabilities)
+        return StreamConsumerResult(True, 200, body=out)
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_handler), follow_redirects=False) as client:
+            return await execute_upstream_request(
+                inb,
+                sel,
+                http_client=client,
+                sidecar=InMemoryLRUSidecar(),
+                options=ExecutionOptions(aead_key=key),
+                non_stream_translator=_translate,
+            )
+
+    out = asyncio.run(_run())
+    assert out.ok is True and len(out.attempts) == 2
+    assert out.attempts[0].error_code == "missing_choices"
+    assert out.attempts[0].error_wire_shape is not None
+    assert out.attempts[1].error_code == ""

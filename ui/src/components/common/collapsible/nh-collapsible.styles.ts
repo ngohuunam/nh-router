@@ -80,8 +80,17 @@ export const nhCollapsibleStyles = /* css */ `
   border-top: 1px solid var(--border);
 }
 
+.nh-collapsible__details-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin-bottom: 0.5rem;
+}
+
 .nh-collapsible__lane-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   min-block-size: 2.5rem;
@@ -168,6 +177,7 @@ export const nhCollapsibleStyles = /* css */ `
 
 .nh-collapsible__actions {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.375rem;
   flex-shrink: 0;

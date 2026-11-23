@@ -47,6 +47,7 @@ def test_query_request_and_turn_logs_and_gate_blocked_alias(tmp_path: Path) -> N
         assert detail is not None and len(detail["attempts"]) == 1
         turn_reqs = get_turn_requests(conn, "s1", "t1")
         assert turn_reqs["turn_totals"]["cnt"] == 1
+        assert turn_reqs["items"][0]["cache_pct"] == 50.0
 
 
 def test_export_logs_formats_and_validation(tmp_path: Path) -> None:

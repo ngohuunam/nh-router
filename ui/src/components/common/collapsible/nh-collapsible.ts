@@ -77,7 +77,12 @@ export class NhCollapsible extends LitElement {
               : nothing}
             ${this.summaryMeta ? html`<span class="nh-collapsible__meta">${this.summaryMeta}</span>` : nothing}
           </summary>
-          ${this.body ? html`<div class="nh-collapsible__details-body">${this.body}</div>` : nothing}
+          ${this.body || this.actions
+            ? html`<div class="nh-collapsible__details-body">
+                ${this.actions ? html`<div class="nh-collapsible__details-actions">${this.actions}</div>` : nothing}
+                ${this.body ?? nothing}
+              </div>`
+            : nothing}
         </details>
       </div>`;
     }

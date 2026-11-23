@@ -883,3 +883,192 @@ def test_coalesced_single_chunk_midstream_error_no_retry_or_failover_rc09(
     assert det["final_error_class"] == "stream_error"
     assert det["path_summary"] == "L1 (stream_error)"
     assert det["total_tokens"] == 0 and det["cost_vnd"] == 0.0
+
+
+def test_bridge_proxy_drift_diagnostics_rc08_sidecar_eviction_and_non_sse_failover(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key_str = Fernet.generate_key().decode()
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", key_str)
+    db_path = tmp_path / "drift_bridge.db"
+    init_database(db_path)
+
+    from app.atoms.L0_foundation.principal_auth import build_ui_admin_context
+    from app.atoms.L1_persistence.snapshot_ram_cache import refresh_snapshot_from_db
+    from app.atoms.L2_domain.draft_ops_engine import add_leg, assign_template, create_draft, create_template
+    from app.atoms.L2_domain.draft_verify_commit import commit_draft
+
+    with transaction(db_path) as conn:
+        create_provider(
+            conn,
+            {
+                "id": "p-gem", "name": "PGem", "prefix": "PG", "base_url": "http://127.0.0.1:9410",
+                "protocol": "gemini_v1beta", "auth_mode": "api_key", "billing_mode": "topup",
+                "protocol_capabilities": {"origin_protocol": "gemini_v1beta"},
+            },
+        )
+        create_leg(conn, {"id": "L-GEM", "provider_id": "p-gem", "name": "LGem", "model_id": "gemini-3-pro"})
+        add_leg_credential(conn, "L-GEM", {"id": "cg1", "cred_type": "api_key", "label": "k1", "secret": "sk-gem-canary-1111"})
+
+        create_provider(
+            conn,
+            {
+                "id": "p-rsp", "name": "PRsp", "prefix": "PR", "base_url": "http://127.0.0.1:9411",
+                "protocol": "openai_responses", "auth_mode": "api_key", "billing_mode": "topup",
+                "protocol_capabilities": {"origin_protocol": "openai_responses", "require_stream_for_responses": True},
+            },
+        )
+        create_leg(conn, {"id": "L-RSP", "provider_id": "p-rsp", "name": "LRsp", "model_id": "gpt-5"})
+        add_leg_credential(conn, "L-RSP", {"id": "cr1", "cred_type": "api_key", "label": "k1", "secret": "sk-rsp-canary-2222"})
+
+        create_provider(
+            conn,
+            {
+                "id": "p-oai", "name": "POai", "prefix": "PO", "base_url": "http://127.0.0.1:9412",
+                "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+                "protocol_capabilities": {"origin_protocol": "openai"},
+            },
+        )
+        create_leg(conn, {"id": "L-OAI", "provider_id": "p-oai", "name": "LOai", "model_id": "gpt-4o"})
+        add_leg_credential(conn, "L-OAI", {"id": "co1", "cred_type": "api_key", "label": "k1", "secret": "sk-oai-canary-3333"})
+
+        ctx = build_ui_admin_context({"origin": "http://127.0.0.1", "host": "127.0.0.1"}, method="POST", client_host="127.0.0.1")
+        d = create_draft(conn, ctx)
+        create_template(conn, ctx, d["draft_id"], name="TGem", id="tpl-gem")
+        add_leg(conn, ctx, d["draft_id"], template_id="tpl-gem", leg_id="L-GEM")
+        create_template(conn, ctx, d["draft_id"], name="TRsp", id="tpl-rsp")
+        add_leg(conn, ctx, d["draft_id"], template_id="tpl-rsp", leg_id="L-RSP")
+        create_template(conn, ctx, d["draft_id"], name="TFail", id="tpl-failover")
+        add_leg(conn, ctx, d["draft_id"], template_id="tpl-failover", leg_id="L-GEM")
+        add_leg(conn, ctx, d["draft_id"], template_id="tpl-failover", leg_id="L-OAI")
+        assign_template(conn, ctx, d["draft_id"], client_id="cli-assistant", request_type="TEXT_TOOL", template_id="tpl-gem")
+        commit_draft(conn, ctx, d["draft_id"], base_version=d["base_version"])
+
+    snap_gem = refresh_snapshot_from_db(db_path, force=True)
+    cli = snap_gem.clients_by_id["cli-assistant"]
+    prompt_canary = "BRIDGE-CANARY-PROMPT-TEXT"
+    sig_canary = "sig_bridge_secret_xyz"
+    sidecar = InMemoryLRUSidecar(max_entries=1, max_total_bytes=4096)
+    sidecar.set_bytes("pb:sc:evict1", b'{"a":1}')
+    sidecar.set_bytes("pb:sc:evict2", b'{"b":2}')
+
+    def _handler(req: httpx.Request) -> httpx.Response:
+        if req.url.port == 9410:
+            if "streamGenerateContent" in req.url.path:
+                return httpx.Response(200, headers={"content-type": "application/json"}, json=[{"error": {"code": 400, "message": f"bad {prompt_canary}", "status": "INVALID_ARGUMENT"}}])
+            return httpx.Response(
+                200,
+                json={
+                    "responseId": "r_g_drift",
+                    "candidates": [
+                        {
+                            "index": 0,
+                            "finishReason": "CUSTOM_GATEWAY_STOP",
+                            "content": {"role": "model", "parts": [{"text": prompt_canary, "thought_signature": sig_canary}]},
+                        }
+                    ],
+                    "usageMetadata": {"promptTokenCount": 5, "candidatesTokenCount": 2, "totalTokenCount": 7},
+                },
+            )
+        if req.url.port == 9411:
+            sse_rsp = [
+                b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r_rc08","model":"gpt-5","status":"in_progress"}}\n\n',
+                b'event: response.custom_vendor_step\ndata: {"type":"response.custom_vendor_step","secret_field":"CANARY_HIDDEN"}\n\n',
+                b'event: response.output_item.added\ndata: {"type":"response.output_item.added","sequence_number":1,"output_index":0,"item":{"id":"m1","type":"message","role":"assistant","content":[]}}\n\n',
+                b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","sequence_number":2,"output_index":0,"content_index":0,"delta":"rc08 ok"}\n\n',
+                b'event: response.output_item.done\ndata: {"type":"response.output_item.done","sequence_number":3,"output_index":0,"item":{"id":"m1","type":"message","role":"assistant","content":[{"type":"output_text","text":"rc08 ok"}]}}\n\n',
+                b'event: response.completed\ndata: {"type":"response.completed","sequence_number":4,"response":{"id":"r_rc08","model":"gpt-5","status":"completed","usage":{"input_tokens":5,"output_tokens":2,"total_tokens":7}}}\n\n',
+            ]
+            return httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=_AsyncChunkStream(sse_rsp))
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            stream=_AsyncChunkStream([b'data: {"id":"c2","choices":[{"index":0,"delta":{"content":"recovered stream"},"finish_reason":"stop"}]}\n\n', b"data: [DONE]\n\n"]),
+        )
+
+    async def _run_gem() -> BridgedResponse:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_handler), follow_redirects=False) as client:
+            return await bridge_proxy_request(
+                endpoint_path="/v1/chat/completions",
+                headers={},
+                payload={"model": "router", "messages": [{"role": "user", "content": prompt_canary}]},
+                client=cli,
+                snapshot=snap_gem,
+                request_id="req-drift-gem",
+                db_path=db_path,
+                http_client=client,
+                sidecar=sidecar,
+            )
+
+    with caplog.at_level("WARNING", logger="app.atoms.L3_protocol_bridge.stream_and_response_bridge.atom"):
+        res_gem = asyncio.run(_run_gem())
+    assert res_gem.ok is True and res_gem.status_code == 200
+    gem_codes = [w.code for w in res_gem.warnings]
+    assert "response_unknown_part_shape" in gem_codes
+    assert "response_unmapped_finish_reason" in gem_codes
+    assert "sidecar_lru_evicted" in gem_codes
+    ser_gem = res_gem.serialized_warnings()
+    assert all("wire_shape" in item and "spec_ref" in item for item in ser_gem)
+    dumped_gem = json.dumps(ser_gem)
+    assert prompt_canary not in dumped_gem and sig_canary not in dumped_gem
+    assert any(hasattr(r, "pb_drift") for r in caplog.records)
+
+    # Subcase 2: RC08 non-stream client -> stream-only Responses with unknown SSE event (no duplicate warnings)
+    with transaction(db_path) as conn:
+        ctx = build_ui_admin_context({"origin": "http://127.0.0.1", "host": "127.0.0.1"}, method="POST", client_host="127.0.0.1")
+        d2 = create_draft(conn, ctx)
+        assign_template(conn, ctx, d2["draft_id"], client_id="cli-assistant", request_type="TEXT_TOOL", template_id="tpl-rsp")
+        commit_draft(conn, ctx, d2["draft_id"], base_version=d2["base_version"])
+    snap_rsp = refresh_snapshot_from_db(db_path, force=True)
+
+    async def _run_rsp() -> BridgedResponse:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_handler), follow_redirects=False) as client:
+            return await bridge_proxy_request(
+                endpoint_path="/v1/chat/completions",
+                headers={},
+                payload={"model": "router", "messages": [{"role": "user", "content": prompt_canary}]},
+                client=cli,
+                snapshot=snap_rsp,
+                request_id="req-drift-rc08",
+                db_path=db_path,
+                http_client=client,
+                sidecar=InMemoryLRUSidecar(),
+            )
+
+    res_rsp = asyncio.run(_run_rsp())
+    assert res_rsp.ok is True
+    rc08_unknown = [w for w in res_rsp.warnings if w.code == "sse_unknown_event_type"]
+    assert len(rc08_unknown) == 1
+    assert rc08_unknown[0].wire_shape is not None
+    assert "CANARY_HIDDEN" not in json.dumps(res_rsp.serialized_warnings())
+
+    # Subcase 3: Live streaming non-SSE HTTP 200 JSON array on Leg 1 -> pre-byte failover -> Leg 2 stream
+    with transaction(db_path) as conn:
+        ctx = build_ui_admin_context({"origin": "http://127.0.0.1", "host": "127.0.0.1"}, method="POST", client_host="127.0.0.1")
+        d3 = create_draft(conn, ctx)
+        assign_template(conn, ctx, d3["draft_id"], client_id="cli-assistant", request_type="TEXT_TOOL", template_id="tpl-failover")
+        commit_draft(conn, ctx, d3["draft_id"], base_version=d3["base_version"])
+    snap_fo = refresh_snapshot_from_db(db_path, force=True)
+
+    async def _run_fo() -> tuple[BridgedResponse, bytes]:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_handler), follow_redirects=False) as client:
+            res = await bridge_proxy_request(
+                endpoint_path="/v1/chat/completions",
+                headers={},
+                payload={"model": "router", "stream": True, "messages": [{"role": "user", "content": prompt_canary}]},
+                client=cli,
+                snapshot=snap_fo,
+                request_id="req-non-sse-fo",
+                db_path=db_path,
+                http_client=client,
+                buffer_stream=False,
+            )
+            assert res.ok is True and res.stream_iter is not None
+            data = b"".join([ch async for ch in res.stream_iter])
+            return res, data
+
+    res_fo, raw_fo = asyncio.run(_run_fo())
+    assert res_fo.outcome_category == "recovered"
+    assert b"recovered stream" in raw_fo
+    assert any(w.code == "sse_non_sse_content_type" for w in res_fo.warnings)

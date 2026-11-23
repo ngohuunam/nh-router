@@ -5,6 +5,7 @@ Tx: owner | Inputs: endpoint_path, headers, payload, client, RoutingSnapshot -> 
 """
 from __future__ import annotations
 
+import logging
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import replace
@@ -19,41 +20,25 @@ from app.atoms.L1_persistence.sqlite_tx import DbPath
 from app.atoms.L2_domain.request_classifier import classify_request
 from app.atoms.L2_domain.routing_selector import RouteSelection, SelectorNotFoundError, select_candidate_legs
 from app.atoms.L3_protocol_bridge.bridge_client_pool import get_protocol_sidecar, resolve_client_capabilities
+from app.atoms.L3_protocol_bridge.bridge_diagnostics import drain_sidecar_warnings, emit_bridge_warnings
 from app.atoms.L3_protocol_bridge.inbound_adapter import (
-    adapt_inbound_request,
-    extract_user_prompt_preview,
-    resolve_session_id,
-    resolve_turn_id,
+    adapt_inbound_request, extract_user_prompt_preview, resolve_session_id, resolve_turn_id,
 )
 from app.atoms.L3_protocol_bridge.stream_live_sse import iter_live_sse_stream
 from app.atoms.L3_protocol_bridge.stream_log_flusher import (
-    _JSON_HDRS,
-    _SSE_HDRS,
-    BridgedResponse,
-    ShieldedLogFlusher,
-    StreamBridgeError,
-    StreamPreByteFailure,
-    _build_log_bundle,
-    _f,
-    _merge_hdrs,
-    build_request_logged_sse_event,
-    flush_proxy_log_sync,
-    format_sse_error_event,
+    _JSON_HDRS, _SSE_HDRS, BridgedResponse, ShieldedLogFlusher, StreamBridgeError,
+    StreamPreByteFailure, _build_log_bundle, _f, _merge_hdrs,
+    build_request_logged_sse_event, flush_proxy_log_sync, format_sse_error_event,
 )
 from app.atoms.L3_protocol_bridge.stream_sse_consumer import (
-    _PrimedStreamIter,
-    consume_upstream_stream,
-    translate_non_stream_response,
+    _PrimedStreamIter, consume_upstream_stream, translate_non_stream_response,
 )
 from app.atoms.L3_protocol_bridge.upstream_http_executor import (
-    AttemptTrace,
-    ExecutionOptions,
-    OpenUpstreamStream,
-    StreamConcurrencyError,
-    StreamConsumerResult,
-    execute_media_passthrough,
-    execute_upstream_request,
+    AttemptTrace, ExecutionOptions, OpenUpstreamStream, StreamConcurrencyError,
+    StreamConsumerResult, execute_media_passthrough, execute_upstream_request,
 )
+
+LOGGER = logging.getLogger(__name__)
 
 
 async def _log_bridge_error(
@@ -65,6 +50,8 @@ async def _log_bridge_error(
     atts: tuple[AttemptTrace, ...] = (), pfx: str = "", up: str = "",
     secs: tuple[str, ...] = (), rh: Mapping[str, str] | None = None, warns: tuple[DiagnosticWarning, ...] = (),
 ) -> BridgedResponse:
+    if warns:
+        emit_bridge_warnings(LOGGER, warns, request_id=request_id, stage="error", known_secrets=secs)
     ld, ad = _build_log_bundle(
         request_id=request_id, session_id=sid, turn_id=tid, client=client, request_type=rt,
         selection=sel, attempts=atts, outcome_category=cat, status_code=st, error_class=ec,
@@ -158,7 +145,10 @@ async def bridge_proxy_request(
         except StopAsyncIteration:
             return StreamConsumerResult(True, 200, live_iter=_PrimedStreamIter(None, None))
         except StreamPreByteFailure as exc:
-            return StreamConsumerResult(False, exc.status_code, error_message=str(exc), warnings=exc.warnings)
+            return StreamConsumerResult(
+                False, exc.status_code, error_message=str(exc),
+                warnings=exc.warnings, error_wire_shape=exc.error_wire_shape,
+            )
         return StreamConsumerResult(True, 200, live_iter=_PrimedStreamIter(first, gen))
 
     def _non_stream(raw_d: dict[str, Any], rb: Any, eff_tx: Any) -> StreamConsumerResult:
@@ -188,25 +178,27 @@ async def bridge_proxy_request(
         )
 
     if not out.ok:
+        warns = (*out.warnings, *drain_sidecar_warnings(sc))
         return await _log_bridge_error(
             request_id=request_id, client=client, snapshot=snapshot, eff_db=eff_db,
             on_request_logged=on_request_logged, t0=t0, st=out.status_code, cat=out.outcome_category,
             ec=out.final_error_class, em=out.final_error_message, body=out.error_body,
             sid=sid, tid=tid, rt=prof.request_type, sel=sel, atts=out.attempts,
-            pfx=pfx, up=uprompt, secs=out.known_secrets, rh=out.response_headers, warns=out.warnings,
+            pfx=pfx, up=uprompt, secs=out.known_secrets, rh=out.response_headers, warns=warns,
         )
     if out.buffered_stream is not None and out.buffered_stream.live_iter is not None:
         return BridgedResponse(
             True, 200, True, _merge_hdrs(out.response_headers, _SSE_HDRS),
             stream_iter=out.buffered_stream.live_iter, outcome_category=out.outcome_category,
-            attempts=out.attempts, warnings=(*out.warnings, *out.buffered_stream.warnings),
+            attempts=out.attempts, warnings=out.warnings,
             request_id=request_id, session_id=sid, turn_id=tid,
         )
+    drained = drain_sidecar_warnings(sc)
     if out.buffered_stream is not None:
         usage, body, chunks = out.buffered_stream.usage, out.buffered_stream.body, out.buffered_stream.chunks
-        warns = (*out.warnings, *out.buffered_stream.warnings)
+        warns = (*out.warnings, *drained)
     elif is_media:
-        usage, body, chunks, warns = None, out.raw_json, (), out.warnings
+        usage, body, chunks, warns = None, out.raw_json, (), (*out.warnings, *drained)
     else:
         assert out.resolved_bridge is not None and out.effective_tx is not None and out.raw_json is not None
         body, usage, tw = translate_non_stream_response(
@@ -215,7 +207,14 @@ async def bridge_proxy_request(
             session_id=sid, sidecar=sc, unalias_tools=out.effective_tx.tool_alias_map,
             dst_caps=out.resolved_bridge.capabilities, client_caps=ccaps,
         )
-        chunks, warns = (), (*out.warnings, *tw)
+        chunks, warns = (), (*out.warnings, *tw, *drained)
+    if warns:
+        emit_bridge_warnings(
+            LOGGER, warns, request_id=request_id, leg_id=str(_f(out.leg, "id", "")),
+            up_proto=out.resolved_bridge.up_proto if out.resolved_bridge else "openai",
+            model_id=out.resolved_bridge.model_id if out.resolved_bridge else "",
+            stage="stream" if c_stream else "response", known_secrets=out.known_secrets,
+        )
     ld, ad = _build_log_bundle(
         request_id=request_id, session_id=sid, turn_id=tid, client=client, request_type=prof.request_type,
         selection=sel, attempts=out.attempts, ok_leg=out.leg, ok_prov=out.provider, ok_gate=out.gate,

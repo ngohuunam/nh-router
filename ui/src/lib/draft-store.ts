@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost } from "../api/client";
+import { ApiError, apiDelete, apiGet, apiPost } from "../api/client";
 
 export interface DraftTemplate {
   id: string;
@@ -83,14 +83,40 @@ export async function ensureActiveDraft(baseVersion?: number): Promise<ActiveDra
   return next;
 }
 
+function isStaleDraftError(err: unknown): boolean {
+  if (err instanceof ApiError && err.status === 404) return true;
+  const msg = err instanceof Error ? err.message : String(err);
+  const low = msg.toLowerCase();
+  return (
+    msg.includes("404") ||
+    low.includes("draft not found") ||
+    msg.includes("không tìm thấy bản nháp") ||
+    msg.includes("trạng thái")
+  );
+}
+
 export async function refreshDraftDiff(draftId: string): Promise<ActiveDraftSession | null> {
   if (!cachedSession || cachedSession.draft_id !== draftId) return cachedSession;
-  const diff = await apiGet<{
+  let diff: {
     draft_revision: number;
     changes_count: number;
     summary_lines: string[];
     is_destructive: boolean;
-  }>(`/api/routing/drafts/${encodeURIComponent(draftId)}/diff`);
+  };
+  try {
+    diff = await apiGet<{
+      draft_revision: number;
+      changes_count: number;
+      summary_lines: string[];
+      is_destructive: boolean;
+    }>(`/api/routing/drafts/${encodeURIComponent(draftId)}/diff`);
+  } catch (err) {
+    if (isStaleDraftError(err)) {
+      setActiveDraft(null);
+      return null;
+    }
+    throw err;
+  }
   const next: ActiveDraftSession = {
     ...cachedSession,
     draft_revision: diff.draft_revision,
@@ -107,6 +133,7 @@ export async function applyDraftOpWithState(
   args: Record<string, unknown>,
   mutateState: (prev: DraftStatePayload, res: Record<string, unknown>) => DraftStatePayload,
   baseVersion?: number,
+  allowRetry = true,
 ): Promise<{ session: ActiveDraftSession; result: Record<string, unknown> }> {
   const session = await ensureActiveDraft(baseVersion);
   try {
@@ -123,9 +150,11 @@ export async function applyDraftOpWithState(
     const refreshed = (await refreshDraftDiff(session.draft_id)) ?? cachedSession!;
     return { session: refreshed, result: res };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (msg.includes("404") || msg.includes("không tìm thấy bản nháp") || msg.includes("trạng thái")) {
+    if (isStaleDraftError(err)) {
       setActiveDraft(null);
+      if (allowRetry && session.changes_count === 0) {
+        return applyDraftOpWithState(tool, args, mutateState, baseVersion, false);
+      }
     }
     throw err;
   }

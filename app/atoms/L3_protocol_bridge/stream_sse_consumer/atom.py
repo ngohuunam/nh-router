@@ -24,6 +24,7 @@ from protocol_bridge import (
 from protocol_bridge.types import ProtocolName
 
 from app.atoms.L2_domain.error_script_engine import sanitize_error_message
+from app.atoms.L3_protocol_bridge.bridge_diagnostics import build_non_sse_stream_warning, has_explicit_non_sse_content_type
 from app.atoms.L3_protocol_bridge.upstream_http_executor import OpenUpstreamStream, StreamConsumerResult
 
 
@@ -102,20 +103,33 @@ async def consume_upstream_stream(
     bridge_to_json: bool,
 ) -> StreamConsumerResult:
     rb, tx = open_stream.resolved_bridge, open_stream.effective_tx
-    tr = create_stream_translator(
-        rb.up_proto,
-        src_proto,
-        model_id=rb.model_id,
-        issuer_id=open_stream.issuer_id,
-        session_id=session_id,
-        include_usage=True,
-        sidecar=sidecar,
-        unalias_tools=tx.tool_alias_map,
-        capabilities=rb.capabilities,
-        dst_capabilities=client_caps,
-    )
+    tr: Any = None
     out_chunks: list[bytes] = []
     try:
+        if has_explicit_non_sse_content_type(open_stream.response.headers):
+            raw_b = await open_stream.response.aread()
+            warn, err_ws = build_non_sse_stream_warning(
+                open_stream.response.status_code,
+                open_stream.response.headers.get("content-type", ""),
+                raw_b,
+                dst_proto=rb.up_proto,
+                known_secrets=open_stream.known_secrets,
+            )
+            return StreamConsumerResult(
+                False, 502, error_message=warn.message, warnings=(warn,), error_wire_shape=err_ws
+            )
+        tr = create_stream_translator(
+            rb.up_proto,
+            src_proto,
+            model_id=rb.model_id,
+            issuer_id=open_stream.issuer_id,
+            session_id=session_id,
+            include_usage=True,
+            sidecar=sidecar,
+            unalias_tools=tx.tool_alias_map,
+            capabilities=rb.capabilities,
+            dst_capabilities=client_caps,
+        )
         async for raw in open_stream.response.aiter_bytes():
             out_chunks.extend(ln.encode("utf-8") for ln in tr.feed_sse_bytes(raw))
         tail = tr.finalize()
@@ -151,14 +165,14 @@ async def consume_upstream_stream(
             False,
             504,
             error_message=sanitize_error_message(exc, known_secrets=open_stream.known_secrets),
-            warnings=tuple(tr.warnings),
+            warnings=tuple(tr.warnings) if tr is not None else (),
         )
     except (httpx.HTTPError, OSError, ValueError, ProtocolBridgeError) as exc:
         return StreamConsumerResult(
             False,
             502,
             error_message=sanitize_error_message(exc, known_secrets=open_stream.known_secrets),
-            warnings=tuple(tr.warnings),
+            warnings=tuple(tr.warnings) if tr is not None else (),
         )
     finally:
         with anyio.CancelScope(shield=True):

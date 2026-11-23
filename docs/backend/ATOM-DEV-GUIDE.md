@@ -1,7 +1,7 @@
 # ATOM-DEV-GUIDE.md — Hướng Dẫn Kỹ Thuật Phát Triển Backend Micro-Atom (`v0.3.0-greenfield`)
 
 > **Phiên bản:** `1.1-greenfield` | **Cập nhật:** `2026-11-23`  
-> **Đối tượng:** AI Coding Agent & Reviewer làm việc trên **`86` Atom Folders (`86/86 APPROVED`)** trong `d:\Code\nh-router\app\atoms\` (tách sạch từ `33` folder gốc ở M7 Round 1).  
+> **Đối tượng:** AI Coding Agent & Reviewer làm việc trên **`87` Atom Folders (`87/87 APPROVED`)** trong `d:\Code\nh-router\app\atoms\` (tách sạch từ `33` folder gốc ở M7 Round 1 + bổ sung `L3_protocol_bridge/bridge_diagnostics`).  
 > **Điểm vào phiên làm việc:** [`app/AGENTS.md`](../../app/AGENTS.md) · **Kế hoạch tổng:** [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md).
 
 ---
@@ -144,7 +144,14 @@ Kế thừa khung `16` bảng cốt lõi đã thiết kế cho UI tại `L1_pers
   - **SSE Tap Mode & Bridge (`RC08`, `RC09`):** Dùng `create_stream_translator(up_proto, src_proto, model_id=target_model, issuer_id=issuer_id, session_id=session_id, sidecar=sidecar, unalias_tools=effective_tx.tool_alias_map, capabilities=caps, dst_capabilities=client_caps)`. Đẩy bytes qua `.feed_sse_bytes(chunk)` và kết thúc bằng `.finalize()`.
   - Kiểm tra `if not tr.is_complete or tr.terminal_error is not None:`: nếu chưa gửi byte HTTP 200 nào cho client → chuyển error script/failover; nếu đã stream ra socket client → đóng stream có lỗi, không failover ngầm sang leg khác và không ghi billing bẩn.
   - Khi caller `stream=False` nhưng `effective_tx.upstream_stream_required == True` (`RC08`): tiêu thụ SSE upstream qua `tr`, rồi đóng gói JSON bằng `ir_to_response(tr.get_canonical_response(), src_proto, usage=tr.get_usage(), model_id=target_model, issuer_id=issuer_id, session_id=session_id, sidecar=sidecar, capabilities=client_caps)`.
-  - Usage non-stream: `translate_response(..., unalias_tools=effective_tx.tool_alias_map, capabilities=caps, dst_capabilities=client_caps)` + `extract_canonical_usage(raw_body, up_proto)`.
+  - **Usage, Recovery, Stream & Structured Drift Diagnostics (`upstream_*`, `stream_*`, `bridge_diagnostics`):**
+  - Usage non-stream: `translate_response(..., unalias_tools=effective_tx.tool_alias_map, capabilities=caps, dst_capabilities=client_caps, warnings=resp_warnings)` + `extract_canonical_usage(raw_body, up_proto)`.
+  - **`5` điểm Structured Drift Diagnostics & Opt-In Logging (`L3/bridge_diagnostics`):**
+    1. Opt-in `BridgeManagedLogHandler` + `BridgeJsonFormatter` gắn idempotent lên `logging.getLogger(LOGGER_NAME)` trong `app/main.py` lifespan (mức `NH_BRIDGE_LOG_LEVEL`, mặc định `WARNING`, giữ `NullHandler`, `propagate=False`; `_REQUEST_COERCION_CODES` không kèm `wire_shape` log ở `DEBUG`).
+    2. Tuần tự hóa đầy đủ `DiagnosticWarning.to_dict()` (giữ `wire_shape`, `field`, `spec_ref`) qua `serialize_warnings` / `BridgedResponse.serialized_warnings()`.
+    3. HTTP 200 thiếu container / non-JSON / JSON array hoặc `HTTP >= 400`: giữ raw `str`/`bytes` cho `redact_error_summary(status, raw_body, dst_proto=...)` và `summarize_wire_shape()`, theo dõi `any_leg_dispatched` để lỗi `502`/upstream không bị `CapabilityViolationError` từ leg skip che mất.
+    4. SSE stream (`consume_upstream_stream`, `iter_live_sse_stream`): kiểm tra `has_explicit_non_sse_content_type` trước `create_stream_translator(...)` (trả `502` + `sse_non_sse_content_type`), thu thập `tr.warnings` trên mọi nhánh kết thúc không đếm trùng.
+    5. Recovery & Sidecar: truyền `warnings=rec_warnings` vào `build_recovery_request(...)` và gọi `sidecar.drain_warnings()` cả ở cuối request/stream lẫn định kỳ trong `_retention_loop`.
 
 ### 5.2. Lệnh kiểm chứng `RouterConformanceHarness` & `mock_lab` (Pha 6)
 
@@ -186,5 +193,5 @@ python -m mock_lab inspect --report reports/protocol-verification/report.json --
 
 ## 7. Trạng Thái Thực Thi & Kiểm Chứng (`2026-11-23`)
 
-- **Đã hoàn tất & verify runtime (`M0–M6` + `M7 R1–R2`):** Đã cài `D:\Code\protocol-bridge` (`1.0.0`), triển khai đủ **`86/86` Atom Folders `APPROVED`** (`B1–B10` siết chặt cấm `;` packing, IIFE lambda, inline suite, dòng `> 140` cột và cycle nội tầng), `tests/atoms/test_arch_guard.py` + `tests/integration/test_mock_lab_external.py` (`39/39` External PASS) + `RouterConformanceHarness` (`7/7 + RC11` PASS) + `tests/e2e/` (`144/144` PASS) → tổng **`618/618` PASS** (`2026-11-23`).
+- **Đã hoàn tất & verify runtime (`M0–M6` + `M7 R1–R2` + Đồng bộ `protocol-bridge @ 66f168f`):** Đã cài `D:\Code\protocol-bridge` (`1.0.0`, `38` exports), triển khai đủ **`87/87` Atom Folders `APPROVED`** (`B1–B10` siết chặt cấm `;` packing, IIFE lambda, inline suite, dòng `> 140` cột và cycle nội tầng), `tests/atoms/test_arch_guard.py` + `tests/integration/test_mock_lab_external.py` (`39/39` External PASS) + `RouterConformanceHarness` (`7/7 + RC11` PASS) + `tests/e2e/` (`144/144` PASS) → tổng **`628/628` PASS** (`366.33s`, `2026-11-23`).
 - **Tạm hoãn (`DEFERRED / OPTIONAL`):** M7 Quality Rounds 3–5 (xem `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV).

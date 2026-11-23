@@ -59,6 +59,8 @@ interface LogTurnItem {
   input_tokens: number;
   cached_tokens: number;
   output_tokens: number;
+  total_tokens?: number;
+  latency_ms?: number;
   cost_vnd: number;
   cache_pct: number | null;
   turn_status: "ok" | "error";
@@ -234,7 +236,7 @@ export class NhScreenLogs extends LitElement {
         placeholder="Tìm request_id, session, prompt hoặc leg..."
         .query=${this.q}
         .activeChip=${this.outcome || "all"}
-        .chips=${[{ id: "all", label: "Tất cả" }, { id: "200", label: "Thành công" }, { id: "recovered", label: "Đã cứu" }, { id: "final_error", label: "Lỗi cuối" }, { id: "gate_blocked_only", label: "Cổng chặn" }]}
+        .chips=${[{ value: "all", label: "Tất cả" }, { value: "200", label: "Thành công" }, { value: "recovered", label: "Đã cứu" }, { value: "final_error", label: "Lỗi cuối" }, { value: "gate_blocked_only", label: "Cổng chặn" }]}
         shown-count=${this.viewMode === "requests" ? this.requests.length : this.turns.length}
         total-count=${this.total}
         unit="dòng"
@@ -296,7 +298,8 @@ export class NhScreenLogs extends LitElement {
                     turn-label=${`${t.turn_id} (${formatTime(t.started_at)})`}
                     client-name=${t.client_label || t.client_id}
                     request-count=${t.request_count}
-                    total-tokens=${t.input_tokens + t.cached_tokens + t.output_tokens}
+                    total-tokens=${t.total_tokens ?? (t.input_tokens + t.output_tokens)}
+                    latency-ms=${Math.round(t.latency_ms ?? 0)}
                     cache-pct=${t.cache_pct ?? 0}
                     status=${t.turn_status === "error" ? "error" : t.recovered_count > 0 ? "recovered" : "ok"}
                     .tags=${(t.tags ?? []).map((x) => x.tag)}

@@ -315,7 +315,7 @@ function renderQuickFilter(ctx: ShowcaseCtx) {
         placeholder="Lọc nhanh provider hoặc model..."
         .query=${ctx.filterQuery}
         .activeChip=${ctx.filterChip}
-        .chips=${[{ id: "all", label: "Tất cả", count: 8 }, { id: "active", label: "Đang chạy", count: 5 }, { id: "error", label: "Có lỗi", count: 2 }, { id: "warn", label: "Cooldown", count: 1 }]}
+        .chips=${[{ value: "all", label: "Tất cả", count: 8 }, { value: "active", label: "Đang chạy", count: 5 }, { value: "error", label: "Có lỗi", count: 2 }, { value: "warn", label: "Cooldown", count: 1 }]}
         shown-count="5"
         total-count="8"
         unit="leg"

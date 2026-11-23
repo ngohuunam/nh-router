@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+_VALID_LOG_LEVELS = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
 
 
 def _env_first(*names: str, default: str = "") -> str:
@@ -97,6 +98,7 @@ class Settings:
     max_body_size_bytes: int = field(default_factory=lambda: _env_int("NH_ROUTER_MAX_BODY_BYTES", default=10 * 1024 * 1024))
     stream_max_concurrency: int = field(default_factory=lambda: _env_int("NH_ROUTER_STREAM_MAX_CONCURRENCY", default=100))
     stream_slot_wait_sec: float = field(default_factory=lambda: _env_float("NH_ROUTER_STREAM_SLOT_WAIT_SEC", default=1.0))
+    bridge_log_level: str = field(default_factory=lambda: _env_first("NH_BRIDGE_LOG_LEVEL", default="WARNING").upper())
 
     def __post_init__(self) -> None:
         if isinstance(self.port, bool) or not (1 <= self.port <= 65535):
@@ -109,6 +111,8 @@ class Settings:
             raise ValueError(f"default_usd_to_vnd must be > 0, got {self.default_usd_to_vnd!r}")
         if not math.isfinite(self.stream_slot_wait_sec) or self.stream_slot_wait_sec < 0:
             raise ValueError(f"stream_slot_wait_sec must be >= 0, got {self.stream_slot_wait_sec!r}")
+        if self.bridge_log_level not in _VALID_LOG_LEVELS:
+            raise ValueError(f"bridge_log_level must be one of {sorted(_VALID_LOG_LEVELS)}, got {self.bridge_log_level!r}")
         try:
             re.compile(self.local_origin_regex)
         except re.error as exc:

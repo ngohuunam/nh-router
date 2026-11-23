@@ -193,6 +193,8 @@ def get_turn_requests(
             (session_id, turn_id, lim, off),
         )
     )
+    for it in items:
+        it["cache_pct"] = _cache_pct(it["cached_tokens"], it["input_tokens"])
     return {"items": items, "turn_totals": tot}
 
 

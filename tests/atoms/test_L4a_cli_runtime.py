@@ -232,6 +232,8 @@ def test_schema_doctor_and_serve_string_target(monkeypatch: pytest.MonkeyPatch, 
     c_doc, env_doc = run_cli(["doctor", "--json"], emit=False)
     assert c_doc == EXIT_OK
     assert env_doc["data"]["protocol_bridge"]["version"] == "1.0.0"
+    assert env_doc["data"]["protocol_bridge"]["exports_ok"] is True
+    assert env_doc["data"]["protocol_bridge"]["exports_count"] == 38
     assert env_doc["data"]["aead"]["key_source"] == "env"
     assert env_doc["data"]["ui_dist"]["exists"] is True
     assert env_doc["data"]["daemon"]["status"] == "offline"

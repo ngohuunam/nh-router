@@ -22,6 +22,7 @@ from app.atoms.L1_persistence.sqlite_tx import DbPath, SqliteTxError, transactio
 from app.atoms.L2_domain.billing_and_cost import aggregate_request_cost, compute_attempt_cost
 from app.atoms.L2_domain.error_script_engine import sanitize_error_message
 from app.atoms.L2_domain.routing_selector import RouteSelection, format_path_summary
+from app.atoms.L3_protocol_bridge.bridge_diagnostics import serialize_warnings
 from app.atoms.L3_protocol_bridge.upstream_http_executor import AttemptTrace
 
 LOGGER = logging.getLogger(__name__)
@@ -42,12 +43,14 @@ class StreamPreByteFailure(StreamBridgeError):
         status_code: int = 502,
         terminal_error: dict[str, Any] | None = None,
         warnings: tuple[DiagnosticWarning, ...] = (),
+        error_wire_shape: Any = None,
     ) -> None:
         super().__init__(message)
         self.error_class = error_class
         self.status_code = status_code
         self.terminal_error = terminal_error
         self.warnings = warnings
+        self.error_wire_shape = error_wire_shape
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +69,9 @@ class BridgedResponse:
     request_id: str = ""
     session_id: str = ""
     turn_id: str = ""
+
+    def serialized_warnings(self) -> list[dict[str, Any]]:
+        return serialize_warnings(self.warnings)
 
 
 def _f(obj: Any, name: str, default: Any = None) -> Any:

@@ -5,10 +5,10 @@ Layer: L4a_cli
 Tx: none
 CLI: nhctl map|schema|doctor|serve | Tool: none
 Test File: tests/atoms/test_L4a_cli_system_commands.py
-Verified At: 2026-11-23 09:15
+Verified At: 2026-11-23 21:08
 
 ## 1. Trách Nhiệm Nguyên Tử
-Các handler lệnh hệ thống cho `nhctl`: `map` (quét `app/atoms/*`), `schema` (xuất JSON schema & `skill_tools_22`), `doctor` (kiểm tra DB, `protocol_bridge`, AEAD, `ui/dist`, daemon health), và `serve` (khởi chạy `uvicorn.run("app.main:app", ...)` bằng chuỗi).
+Các handler lệnh hệ thống cho `nhctl`: `map` (quét `app/atoms/*`), `schema` (xuất JSON schema & `skill_tools_22`), `doctor` (kiểm tra DB, `protocol_bridge` với 8 exports `LOGGER_NAME`/`summarize_wire_shape`/`redact_error_summary` + `exports_count`, AEAD, `ui/dist`, daemon health), và `serve` (khởi chạy `uvicorn.run("app.main:app", ...)` bằng chuỗi).
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
 - `_cmd_map(ns, ctx) -> CliResult`
@@ -23,4 +23,4 @@ Các handler lệnh hệ thống cho `nhctl`: `map` (quét `app/atoms/*`), `sche
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_system_commands.py`
-- Passed: `3/3` PASS (`atom.py`: `200` lines)
+- Passed: `3/3` PASS (`2026-11-23 21:08`, `atom.py`: `204` lines)

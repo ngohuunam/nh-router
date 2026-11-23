@@ -78,6 +78,9 @@ class AttemptTrace:
     provider_request_id: str = ""
     latency_ms: float = 0.0
     timestamp: float = 0.0
+    warnings: tuple[dict[str, Any], ...] = ()
+    error_wire_shape: Any = None
+    error_code: str = ""
 
     def to_attempt_dict(self) -> dict[str, Any]:
         return {
@@ -136,6 +139,7 @@ class StreamConsumerResult:
     error_message: str = ""
     warnings: tuple[DiagnosticWarning, ...] = ()
     live_iter: AsyncIterator[bytes] | None = None
+    error_wire_shape: Any = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,6 +163,7 @@ class UpstreamExecutionOutcome:
     attempts: tuple[AttemptTrace, ...] = ()
     known_secrets: tuple[str, ...] = field(default=(), repr=False)
     warnings: tuple[DiagnosticWarning, ...] = ()
+    error_wire_shape: Any = None
 
 
 def _f(obj: Any, name: str, default: Any = None) -> Any:
