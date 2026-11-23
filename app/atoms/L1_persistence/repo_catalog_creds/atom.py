@@ -1,0 +1,182 @@
+"""[ATOM] L1_persistence/repo_catalog_creds — Leg credentials CRUD, AEAD sealing, reveal audit, and cooldown reset
+Layer: L1_persistence
+CLI: none | Tool: none
+Tx: participant | Inputs: sqlite3.Connection, leg_id, cred_id, InvocationContext -> Outputs: dict, str, bool, int
+"""
+from __future__ import annotations
+
+import secrets
+import sqlite3
+from collections.abc import Mapping
+from typing import Any
+
+from app.atoms.L0_foundation.crypto_aead import (
+    decrypt_secret,
+    encrypt_secret,
+    fingerprint_secret,
+    mask_secret,
+    redact_secrets,
+)
+from app.atoms.L0_foundation.principal_auth import InvocationContext, Permission, require_permission
+from app.atoms.L1_persistence.repo_catalog_legs import _CRED_COLS, get_leg
+from app.atoms.L1_persistence.repo_catalog_providers import _enum, _ts
+from app.atoms.L1_persistence.repo_row_codec import (
+    CatalogNotFoundError,
+    CatalogValidationError,
+    bump_catalog_revision,
+    insert_catalog_row,
+    one_row,
+    parse_catalog_float,
+    parse_catalog_int,
+    req_str_field,
+    rows_to_dicts,
+    validate_entity_id,
+)
+
+
+def add_leg_credential(
+    conn: sqlite3.Connection,
+    leg_id: str,
+    data: Mapping[str, Any],
+    *,
+    now: float | None = None,
+) -> dict[str, Any]:
+    leg, ts = get_leg(conn, leg_id, include_credentials=False), _ts(now)
+    ctype = _enum(data.get("cred_type", "api_key"), "cred_type")
+    label = req_str_field(data.get("label"), "label")
+    secret = req_str_field(data.get("secret"), "secret")
+    cid = validate_entity_id(data.get("id"), "id") or f"cred-{secrets.token_hex(6)}"
+    new_gen = int(leg["key_generation"]) + 1
+    refresh = str(data.get("oauth_refresh_token") or "")
+    row = {
+        "id": cid,
+        "leg_id": leg_id,
+        "cred_type": ctype,
+        "label": label,
+        "secret_ciphertext": encrypt_secret(secret),
+        "masked_value": mask_secret(secret) if ctype == "api_key" else "",
+        "key_fingerprint": fingerprint_secret(secret),
+        "key_generation": new_gen,
+        "oauth_email": str(data.get("oauth_email", "")),
+        "oauth_refresh_ciphertext": encrypt_secret(refresh) if refresh else "",
+        "oauth_expires_at": parse_catalog_float(data.get("oauth_expires_at", 0.0), "oauth_expires_at"),
+        "status": _enum(data.get("status", "active"), "status", "cred_status"),
+        "cooldown_until": parse_catalog_float(data.get("cooldown_until", 0.0), "cooldown_until"),
+        "sort_order": parse_catalog_int(data.get("sort_order", 0), "sort_order"),
+        "created_at": ts,
+    }
+    insert_catalog_row(conn, "leg_credentials", row, "Credential")
+    conn.execute(
+        "UPDATE legs SET key_generation = ?, entity_revision = entity_revision + 1, updated_at = ? WHERE id = ?",
+        (new_gen, ts, leg_id),
+    )
+    bump_catalog_revision(conn, ts)
+    return rows_to_dicts(conn.execute(f"SELECT {_CRED_COLS} FROM leg_credentials WHERE id = ?", (cid,)))[0]
+
+
+def get_credential_secret_for_runtime(conn: sqlite3.Connection, cred_id: str) -> tuple[dict[str, Any], str]:
+    row = one_row(
+        conn,
+        f"SELECT {_CRED_COLS}, secret_ciphertext FROM leg_credentials WHERE id = ?",
+        (cred_id,),
+        f"Credential not found: {cred_id}",
+    )
+    return row, decrypt_secret(row.pop("secret_ciphertext"))
+
+
+def update_credential_status(
+    conn: sqlite3.Connection,
+    cred_id: str,
+    *,
+    status: str | None = None,
+    cooldown_until: float | None = None,
+    last_error: str | None = None,
+    expected_key_generation: int | None = None,
+    last_used_at: float | None = None,
+    inc_requests: int = 0,
+    now: float | None = None,
+) -> bool:
+    r = conn.execute("SELECT key_generation FROM leg_credentials WHERE id = ?", (cred_id,)).fetchone()
+    if r is None:
+        raise CatalogNotFoundError(f"Credential not found: {cred_id}")
+    if expected_key_generation is not None and int(r[0]) != int(expected_key_generation):
+        return False
+    sets: list[str] = []
+    args: list[Any] = []
+    updates = (
+        ("status", _enum(status, "status", "cred_status") if status is not None else None),
+        ("cooldown_until", float(cooldown_until) if cooldown_until is not None else None),
+        ("last_error", redact_secrets(str(last_error)) if last_error is not None else None),
+        ("last_used_at", float(last_used_at) if last_used_at is not None else None),
+    )
+    for col, val in updates:
+        if val is not None:
+            sets.append(f"{col} = ?")
+            args.append(val)
+    if inc_requests:
+        sets.append("total_requests = total_requests + ?")
+        args.append(int(inc_requests))
+    if sets:
+        conn.execute(f"UPDATE leg_credentials SET {', '.join(sets)} WHERE id = ?", [*args, cred_id])
+        if status is not None or cooldown_until is not None:
+            bump_catalog_revision(conn, _ts(now))
+    return True
+
+
+def delete_leg_credential(conn: sqlite3.Connection, cred_id: str, *, now: float | None = None) -> None:
+    r = conn.execute("SELECT leg_id FROM leg_credentials WHERE id = ?", (cred_id,)).fetchone()
+    if r is None:
+        raise CatalogNotFoundError(f"Credential not found: {cred_id}")
+    ts = _ts(now)
+    conn.execute("DELETE FROM leg_credentials WHERE id = ?", (cred_id,))
+    conn.execute(
+        "UPDATE legs SET key_generation = key_generation + 1, entity_revision = entity_revision + 1, updated_at = ? "
+        "WHERE id = ?",
+        (ts, r[0]),
+    )
+    bump_catalog_revision(conn, ts)
+
+
+def reveal_api_key(
+    conn: sqlite3.Connection,
+    ctx: InvocationContext,
+    cred_id: str,
+    *,
+    confirmed: bool = False,
+    now: float | None = None,
+) -> str:
+    require_permission(ctx, Permission.KEY_REVEAL)
+    if confirmed is not True:
+        raise CatalogValidationError("Reveal confirmation required")
+    r = conn.execute(
+        "SELECT leg_id, cred_type, secret_ciphertext FROM leg_credentials WHERE id = ?",
+        (cred_id,),
+    ).fetchone()
+    if r is None:
+        raise CatalogNotFoundError(f"Credential not found: {cred_id}")
+    if r[1] != "api_key":
+        raise CatalogValidationError("Only api_key credentials can be revealed")
+    secret = decrypt_secret(r[2])
+    conn.execute(
+        "INSERT INTO key_reveal_logs (cred_id, leg_id, actor, confirmed, revealed_at) VALUES (?, ?, ?, 1, ?)",
+        (cred_id, r[0], ctx.actor_id, _ts(now)),
+    )
+    return secret
+
+
+def clean_expired_cooldowns(conn: sqlite3.Connection, now: float | None = None) -> int:
+    ts = _ts(now)
+    c1 = conn.execute(
+        "UPDATE leg_credentials SET status = 'active', cooldown_until = 0.0 "
+        "WHERE status = 'cooldown' AND cooldown_until > 0 AND cooldown_until <= ?",
+        (ts,),
+    ).rowcount
+    c2 = conn.execute(
+        "UPDATE providers SET quota_exhausted_until = 0.0, updated_at = ? "
+        "WHERE quota_exhausted_until > 0 AND quota_exhausted_until <= ?",
+        (ts, ts),
+    ).rowcount
+    total = int(c1 or 0) + int(c2 or 0)
+    if total > 0:
+        bump_catalog_revision(conn, ts)
+    return total

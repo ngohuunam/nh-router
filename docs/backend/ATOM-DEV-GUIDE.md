@@ -1,7 +1,7 @@
 # ATOM-DEV-GUIDE.md — Hướng Dẫn Kỹ Thuật Phát Triển Backend Micro-Atom (`v0.3.0-greenfield`)
 
-> **Phiên bản:** `1.0-greenfield` | **Cập nhật:** `2026-11-22`  
-> **Đối tượng:** AI Coding Agent & Reviewer triển khai `33` Atom Folders trong `d:\Code\nh-router\app\atoms\`.  
+> **Phiên bản:** `1.1-greenfield` | **Cập nhật:** `2026-11-23`  
+> **Đối tượng:** AI Coding Agent & Reviewer làm việc trên **`86` Atom Folders (`86/86 APPROVED`)** trong `d:\Code\nh-router\app\atoms\` (tách sạch từ `33` folder gốc ở M7 Round 1).  
 > **Điểm vào phiên làm việc:** [`app/AGENTS.md`](../../app/AGENTS.md) · **Kế hoạch tổng:** [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md).
 
 ---
@@ -184,7 +184,7 @@ python -m mock_lab inspect --report reports/protocol-verification/report.json --
 
 ---
 
-## 7. Chưa Làm / Chưa Verify (`2026-11-22`)
+## 7. Trạng Thái Thực Thi & Kiểm Chứng (`2026-11-23`)
 
-- **Chưa chạy Pha 0:** Chưa tạo `tests/atoms/test_arch_guard.py`, chưa cài `D:\Code\protocol-bridge`, và chưa viết atom nào trong `app/atoms/`.
-- **Chưa verify thực tế trên code mới:** Tất cả mẫu lệnh và hợp đồng ở §4–§6 đối chiếu từ đặc tả `protocol-bridge v1.0.0`, `docs/BACKEND-PLAN.md` và mã nguồn `ui/src/`; sẽ được kiểm chứng runtime từng bước ở Pha 0–6.
+- **Đã hoàn tất & verify runtime (`M0–M6` + `M7 R1–R2`):** Đã cài `D:\Code\protocol-bridge` (`1.0.0`), triển khai đủ **`86/86` Atom Folders `APPROVED`** (`B1–B10` siết chặt cấm `;` packing, IIFE lambda, inline suite, dòng `> 140` cột và cycle nội tầng), `tests/atoms/test_arch_guard.py` + `tests/integration/test_mock_lab_external.py` (`39/39` External PASS) + `RouterConformanceHarness` (`7/7 + RC11` PASS) + `tests/e2e/` (`144/144` PASS) → tổng **`618/618` PASS** (`2026-11-23`).
+- **Tạm hoãn (`DEFERRED / OPTIONAL`):** M7 Quality Rounds 3–5 (xem `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV).

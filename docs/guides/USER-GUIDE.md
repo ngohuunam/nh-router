@@ -1,7 +1,7 @@
 # Hướng Dẫn Sử Dụng `nh-router` (User Guide)
 
-> **Cập nhật:** `2026-11-22` · **Đối tượng:** Người dùng cuối, kỹ sư dùng coding agents & quản trị viên Web UI.  
-> **Lưu ý trạng thái:** Web UI (`ui/dist/`) đã hoàn thiện đầy đủ; Backend `v0.3.0-greenfield` đang chuẩn bị triển khai từ Pha 0 → Pha 6 theo [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md). Các URL, màn hình và luồng thao tác dưới đây phản ánh đúng hợp đồng đã khóa của hệ thống.
+> **Cập nhật:** `2026-11-23` · **Đối tượng:** Người dùng cuối, kỹ sư dùng coding agents & quản trị viên Web UI.  
+> **Lưu ý trạng thái:** Web UI (`ui/dist/`) và Backend `v0.3.0` (`86/86` Micro-Atoms `APPROVED`, `618/618` tests PASS) đã triển khai hoàn chỉnh theo [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md); M7 Rounds 3–5 đang ở trạng thái tùy chọn/tạm hoãn.
 
 ---
 

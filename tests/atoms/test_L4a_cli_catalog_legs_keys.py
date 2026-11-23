@@ -1,0 +1,172 @@
+"""Unit tests for L4a_cli/cli_catalog_legs_keys."""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+import httpx
+import pytest
+
+from app.atoms.L4a_cli.cli_catalog_legs_keys import (
+    _cmd_key_add,
+    _cmd_key_delete,
+    _cmd_key_reveal,
+    _cmd_key_test,
+    _cmd_leg_add,
+    _cmd_leg_delete,
+    _cmd_leg_list,
+    _cmd_leg_stats,
+    _cmd_leg_update,
+)
+from app.atoms.L4a_cli.cli_catalog_providers import _cmd_provider_add
+from app.atoms.L4a_cli.cli_runtime_core import CLI_ADMIN_CONTEXT, CliCommandError
+
+
+def _seed_provider(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("NH_ROUTER_DB", str(tmp_path / "cat_lk.db"))
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-secret-cat-lk")
+    real_client = httpx.Client
+
+    def _mock(*args: object, **kwargs: object) -> httpx.Client:
+        def _h(req: httpx.Request) -> httpx.Response:
+            if req.url.path.endswith("/models"):
+                return httpx.Response(200, json={"data": [{"id": "gpt-5"}]})
+            raise httpx.ConnectError("off", request=req)
+
+        kwargs["transport"] = httpx.MockTransport(_h)
+        return real_client(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(httpx, "Client", _mock)
+    _cmd_provider_add(
+        argparse.Namespace(
+            id="prov-lk",
+            name="Prov LK",
+            prefix="LK",
+            base_url="https://api.openai.com/v1",
+            protocol="openai",
+            auth_mode="api_key",
+            billing_mode="topup",
+            status=None,
+            balance_api_path=None,
+            poll_interval_sec=None,
+            topup_url=None,
+            manage_url=None,
+            plan_name=None,
+            quota_unit=None,
+            quota_limit=None,
+            reset_day=None,
+            protocol_capabilities_json=None,
+            extra_json=None,
+        ),
+        CLI_ADMIN_CONTEXT,
+    )
+
+
+def test_catalog_legs_crud_and_stats(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    _seed_provider(monkeypatch, tmp_path)
+    leg_res = _cmd_leg_add(
+        argparse.Namespace(
+            id="leg-lk1",
+            provider_id="prov-lk",
+            name="Leg LK1",
+            model_id="gpt-5",
+            max_context=128000,
+            allow_context_up_to=128000,
+            max_output=16000,
+            allow_output_up_to=16000,
+            error_script_preset=None,
+            capabilities_json=None,
+            catalog_capabilities_json=None,
+            protocol_capabilities_json=None,
+            time_windows_json=None,
+            error_script_json=None,
+            pricing_json=None,
+            enabled="true",
+        ),
+        CLI_ADMIN_CONTEXT,
+    )
+    assert leg_res.data["leg"]["id"] == "leg-lk1"
+
+    listed = _cmd_leg_list(argparse.Namespace(provider_id="prov-lk"), CLI_ADMIN_CONTEXT)
+    assert [x["id"] for x in listed.data["legs"]] == ["leg-lk1"]
+
+    upd = _cmd_leg_update(
+        argparse.Namespace(
+            leg_id="leg-lk1",
+            name="Leg LK1 v2",
+            model_id=None,
+            max_context=None,
+            allow_context_up_to=None,
+            max_output=None,
+            allow_output_up_to=None,
+            error_script_preset=None,
+            capabilities_json=None,
+            catalog_capabilities_json=None,
+            protocol_capabilities_json=None,
+            time_windows_json=None,
+            error_script_json=None,
+            pricing_json=None,
+            enabled=None,
+        ),
+        CLI_ADMIN_CONTEXT,
+    )
+    assert upd.data["leg"]["name"] == "Leg LK1 v2"
+
+    stats = _cmd_leg_stats(argparse.Namespace(leg_id="leg-lk1", window="86400"), CLI_ADMIN_CONTEXT)
+    assert stats.data["leg_id"] == "leg-lk1"
+
+    deleted = _cmd_leg_delete(argparse.Namespace(leg_id="leg-lk1"), CLI_ADMIN_CONTEXT)
+    assert deleted.data["deleted"] is True
+
+
+def test_catalog_keys_add_test_reveal_delete(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    _seed_provider(monkeypatch, tmp_path)
+    _cmd_leg_add(
+        argparse.Namespace(
+            id="leg-k1",
+            provider_id="prov-lk",
+            name="Leg K1",
+            model_id="gpt-5",
+            max_context=128000,
+            allow_context_up_to=128000,
+            max_output=16000,
+            allow_output_up_to=16000,
+            error_script_preset=None,
+            capabilities_json=None,
+            catalog_capabilities_json=None,
+            protocol_capabilities_json=None,
+            time_windows_json=None,
+            error_script_json=None,
+            pricing_json=None,
+            enabled="true",
+        ),
+        CLI_ADMIN_CONTEXT,
+    )
+    added = _cmd_key_add(
+        argparse.Namespace(
+            id="cred-k1",
+            leg_id="leg-k1",
+            cred_type="api_key",
+            label="Primary",
+            secret="sk-lk-secret-9999",
+            oauth_email=None,
+            oauth_refresh_token=None,
+            oauth_expires_at=None,
+            status=None,
+            sort_order=None,
+        ),
+        CLI_ADMIN_CONTEXT,
+    )
+    assert added.data["credential"]["id"] == "cred-k1"
+
+    with pytest.raises(CliCommandError):
+        _cmd_key_test(argparse.Namespace(cred_id="cred-k1", timeout=0.0), CLI_ADMIN_CONTEXT)
+
+    tested = _cmd_key_test(argparse.Namespace(cred_id="cred-k1", timeout=5.0), CLI_ADMIN_CONTEXT)
+    assert tested.data["models"] == ["gpt-5"]
+
+    revealed = _cmd_key_reveal(argparse.Namespace(cred_id="cred-k1", confirmed=True), CLI_ADMIN_CONTEXT)
+    assert revealed.data["secret"] == "sk-lk-secret-9999"
+
+    deleted = _cmd_key_delete(argparse.Namespace(cred_id="cred-k1"), CLI_ADMIN_CONTEXT)
+    assert deleted.data["deleted"] is True

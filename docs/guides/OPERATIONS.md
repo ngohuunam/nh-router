@@ -1,7 +1,7 @@
 # Hướng Dẫn Vận Hành & Bảo Mật `nh-router` (Operations Guide)
 
-> **Cập nhật:** `2026-11-22` · **Đối tượng:** Quản trị viên hệ thống, người vận hành local/server.  
-> **Lưu ý trạng thái:** Các quy chuẩn vận hành bên dưới áp dụng cho kiến trúc `nh-router v0.3.0-greenfield` (bắt đầu triển khai từ Pha 0).
+> **Cập nhật:** `2026-11-23` · **Đối tượng:** Quản trị viên hệ thống, người vận hành local/server.  
+> **Lưu ý trạng thái:** Các quy chuẩn vận hành bên dưới áp dụng cho `nh-router v0.3.0` (đã hoàn tất triển khai `M0–M6` + tăng cường bảo mật `M7 Rounds 1–2`).
 
 ---
 

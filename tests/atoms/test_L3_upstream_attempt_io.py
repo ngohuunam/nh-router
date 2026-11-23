@@ -1,0 +1,118 @@
+"""Unit tests for L3_protocol_bridge/upstream_attempt_io."""
+from __future__ import annotations
+
+import httpx
+import pytest
+
+from app.atoms.L0_foundation.crypto_aead import encrypt_secret
+from app.atoms.L3_protocol_bridge.bridge_capability_resolver import resolve_leg_capabilities
+from app.atoms.L3_protocol_bridge.inbound_adapter import adapt_inbound_request
+from app.atoms.L3_protocol_bridge.upstream_attempt_io import handle_non_stream_response, prepare_attempt_wire
+from app.atoms.L3_protocol_bridge.upstream_exec_types import ExecutionOptions, StreamConsumerResult
+
+
+def test_prepare_attempt_wire_chat_and_media() -> None:
+    key = "test-secret-attempt-io"
+    ct = encrypt_secret("sk-attempt-secret", key=key)
+    prov = {"id": "p1", "protocol": "openai", "base_url": "https://api.openai.com/v1", "auth_mode": "api_key"}
+    leg = {"id": "l1", "provider_id": "p1", "model_id": "gpt-5"}
+    cred = {"id": "c1", "secret_ciphertext": ct, "cred_type": "api_key"}
+    cand = type("Cand", (), {"leg": leg, "provider": prov})()
+    rb = resolve_leg_capabilities(prov, leg)
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions",
+        headers={},
+        payload={"model": "gpt-5", "messages": [{"role": "user", "content": "hi"}]},
+        client_id="cli-1",
+        request_id="req-1",
+    )
+    secrets: list[str] = []
+    warnings: list[object] = []
+    tr, url, hdrs, pay, up_st, dst_p, _bh, iid = prepare_attempt_wire(
+        inbound=inbound,
+        rb=rb,
+        cand=cand,
+        cred=cred,
+        endpoint_path="/v1/chat/completions",
+        media_payload=None,
+        sc=None,
+        opts=ExecutionOptions(aead_key=key),
+        secrets=secrets,
+        warnings=warnings,  # type: ignore[arg-type]
+        eff_iid="l1:c1",
+    )
+    assert tr is not None
+    assert url == "https://api.openai.com/v1/chat/completions"
+    assert hdrs["Authorization"] == "Bearer sk-attempt-secret"
+    assert up_st is False
+    assert dst_p == "openai"
+    assert iid == "l1:c1"
+    assert "sk-attempt-secret" in secrets
+
+    tr_m, url_m, _hm, pay_m, up_m, _dp_m, _bh_m, _iid_m = prepare_attempt_wire(
+        inbound=None,
+        rb=None,
+        cand=cand,
+        cred=cred,
+        endpoint_path="/v1/images/generations",
+        media_payload={"model": "alias", "prompt": "cat"},
+        sc=None,
+        opts=ExecutionOptions(aead_key=key),
+        secrets=secrets,
+        warnings=warnings,  # type: ignore[arg-type]
+        eff_iid="l1:c1",
+    )
+    assert tr_m is None
+    assert url_m.endswith("/images/generations")
+    assert pay_m["model"] == "gpt-5"
+    assert up_m is False
+
+
+def test_handle_non_stream_response_valid_and_invalid_json() -> None:
+    req = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+    ok_resp = httpx.Response(200, json={"id": "cmpl-1", "choices": []}, request=req)
+    ok, raw_d, bs, st, err, _exc, _eb = handle_non_stream_response(
+        ok_resp,
+        None,
+        None,
+        lambda d, _rb, _tx: StreamConsumerResult(True, 200, body=d),
+    )
+    assert ok is True
+    assert st == 200
+    assert raw_d == {"id": "cmpl-1", "choices": []}
+    assert bs is None
+    assert err == ""
+
+    bad_resp = httpx.Response(200, content=b"not-json", request=req)
+    ok2, raw2, _bs2, st2, err2, _exc2, _eb2 = handle_non_stream_response(bad_resp, None, None, None)
+    assert ok2 is False
+    assert raw2 is None
+    assert st2 == 502
+    assert "Invalid JSON" in err2
+    assert isinstance(pytest.raises(Exception), object)
+
+
+def test_m7_r2_bug8_handle_non_stream_response_redacts_err_body() -> None:
+    from protocol_bridge import InvalidProtocolPayloadError
+
+    req = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+    ok_resp = httpx.Response(200, json={"id": "bad"}, request=req)
+    sec = "opaque-upstream-secret-42"
+
+    def _boom(_d, _rb, _tx):
+        raise InvalidProtocolPayloadError(
+            f"bad shape using {sec}",
+            details={"wire_shape": f"Authorization: Bearer {sec}"},
+        )
+
+    ok, _raw, _bs, st, err_txt, _exc, err_body = handle_non_stream_response(
+        ok_resp,
+        object(),  # type: ignore[arg-type]
+        object(),  # type: ignore[arg-type]
+        _boom,
+        known_secrets=(sec,),
+    )
+    assert ok is False and st == 502
+    assert sec not in err_txt
+    assert err_body is not None and sec not in str(err_body)
+    assert "[REDACTED]" in str(err_body["wire_shape"])

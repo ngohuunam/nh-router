@@ -1,8 +1,8 @@
 # SKILL.md — Agent CLI `nhctl` & Routing Studio Skill (`v1.0.0`)
 
-> **Phiên bản:** `1.0.0` | **Cập nhật:** `2026-11-22`  
+> **Phiên bản:** `1.0.0` | **Cập nhật:** `2026-11-23`  
 > **Mục tiêu:** Quy chuẩn thao tác cấu hình định tuyến, catalog, client và nhật ký của `nh-router` bằng **CLI `nhctl ... --json` (ưu tiên số 1)** hoặc HTTP JSON (`/api/agent/tool`), thay cho thao tác click giao diện.  
-> **Trạng thái triển khai (`2026-11-22`):** Đặc tả hợp đồng chuẩn cho `L2_domain` + `L4a_cli` (`v0.3.0-greenfield`, chuẩn bị dựng ở Pha 3 & Pha 4A; hiện tại `0/33` atoms đã code).
+> **Trạng thái triển khai (`2026-11-23`):** Đã triển khai hoàn tất trong `L2_domain` + `L4a_cli` + `L4b_http` (`v0.3.0`, **`86/86` atoms `APPROVED`**, **`22/22` tool parity** đã kiểm chứng bằng `nhctl schema --json` và `tests/e2e/`).
 
 ---
 

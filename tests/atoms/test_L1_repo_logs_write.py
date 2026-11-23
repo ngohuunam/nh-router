@@ -1,0 +1,79 @@
+"""Unit tests for L1_persistence/repo_logs_write."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from app.atoms.L1_persistence.repo_logs_write import record_request_log, upsert_session
+from app.atoms.L1_persistence.schema_ddl import init_database
+from app.atoms.L1_persistence.sqlite_tx import transaction
+
+
+def test_upsert_session_and_record_request_log_redacts_secrets(tmp_path: Path) -> None:
+    db = tmp_path / "logs_w.db"
+    init_database(db)
+    with transaction(db) as conn:
+        pk = record_request_log(
+            conn,
+            {
+                "request_id": "req-1",
+                "timestamp": 1000.0,
+                "input_tokens": 100,
+                "output_tokens": 25,
+                "path_summary": "A → B",
+                "outcome_category": "final_error",
+                "final_error_message": "Bearer sk-secret-token-123456 failed",
+            },
+            attempts=[{"leg_id": "A", "error_message": "x-api-key=secret_abc_999"}],
+            known_secrets=("secret_abc_999",),
+        )
+        assert pk > 0
+        row = conn.execute(
+            "SELECT session_id, turn_id, path_summary, total_tokens, final_error_message FROM request_logs WHERE id = ?",
+            (pk,),
+        ).fetchone()
+        assert row[0] == "sess_req-1"
+        assert row[1] == "single_req-1"
+        assert row[2] == "A -> B"
+        assert row[3] == 125
+        assert "sk-secret-token-123456" not in row[4]
+
+        upsert_session(conn, session_id="sess_req-1", turn_counter=3, last_active_ts=1010.0)
+        srow = conn.execute(
+            "SELECT total_requests, consecutive_errors, turn_counter FROM sessions WHERE session_id = 'sess_req-1'"
+        ).fetchone()
+        assert srow[0] == 2
+        assert srow[1] == 0
+        assert srow[2] == 3
+
+
+def test_record_request_log_requires_request_id(tmp_path: Path) -> None:
+    db = tmp_path / "logs_w2.db"
+    init_database(db)
+    with transaction(db) as conn:
+        with pytest.raises(ValueError):
+            record_request_log(conn, {"request_id": "  "})
+
+
+def test_m7_r2_imp8_none_coercion_and_user_prompt_redaction(tmp_path: Path) -> None:
+    db = tmp_path / "logs_w_r2.db"
+    init_database(db)
+    with transaction(db) as conn:
+        pk = record_request_log(
+            conn,
+            {
+                "request_id": "req-none",
+                "timestamp": 1000.0,
+                "client_id": None,
+                "cached_tokens": None,
+                "input_tokens": None,
+                "output_tokens": None,
+                "user_prompt": "Use Bearer sk-ant-api03-secretprompt9999 and myopaque-99",
+            },
+            known_secrets=("myopaque-99",),
+        )
+        row = conn.execute("SELECT client_id, cached_tokens, user_prompt FROM request_logs WHERE id = ?", (pk,)).fetchone()
+        assert row[0] == "" and row[1] == 0
+        assert "sk-ant-api03-secretprompt9999" not in row[2]
+        assert "myopaque-99" not in row[2]

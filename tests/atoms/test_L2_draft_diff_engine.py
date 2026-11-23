@@ -1,0 +1,56 @@
+"""Unit tests for L2_domain/draft_diff_engine."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from app.atoms.L0_foundation.principal_auth import InvocationContext
+from app.atoms.L1_persistence.repo_catalog_legs import create_leg
+from app.atoms.L1_persistence.repo_catalog_providers import create_provider
+from app.atoms.L1_persistence.schema_ddl import ASSISTANT_CLIENT_ID, init_database
+from app.atoms.L1_persistence.sqlite_tx import transaction
+from app.atoms.L2_domain.draft_diff_engine import diff_draft
+from app.atoms.L2_domain.draft_ops_engine import add_leg, assign_template, create_draft, create_template
+
+
+def test_diff_draft_detects_new_template_and_assignment(tmp_path: Path) -> None:
+    db = tmp_path / "ddiff.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {
+                "id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com",
+                "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+            },
+        )
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "m1"})
+    ctx = InvocationContext("ui_admin", "ui:local", csrf_verified=True)
+    did = create_draft(db, ctx)["draft_id"]
+    tid = create_template(db, ctx, did, name="Main")["template_id"]
+    add_leg(db, ctx, did, template_id=tid, leg_id="P-1")
+    assign_template(db, ctx, did, client=ASSISTANT_CLIENT_ID, type="TEXT_TOOL", template=tid)
+    diff = diff_draft(db, did, ctx=ctx)
+    assert diff.changes_count >= 2
+    assert diff.is_destructive is False
+    assert tid in diff.affected_templates
+
+
+def test_diff_draft_marks_destructive_on_disabling_leg(tmp_path: Path) -> None:
+    db = tmp_path / "ddiff2.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {
+                "id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com",
+                "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+            },
+        )
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "m1"})
+    ctx = InvocationContext("ui_admin", "ui:local", csrf_verified=True)
+    did = create_draft(db, ctx)["draft_id"]
+    from app.atoms.L2_domain.draft_ops_engine import set_attribute
+
+    set_attribute(db, ctx, did, leg_id="P-1", attr="enabled", value=False)
+    diff = diff_draft(db, did, ctx=ctx)
+    assert diff.is_destructive is True

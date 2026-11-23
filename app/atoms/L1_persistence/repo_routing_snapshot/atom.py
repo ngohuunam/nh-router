@@ -1,0 +1,245 @@
+"""[ATOM] L1_persistence/repo_routing_snapshot — Live routing queries, versions, and snapshot mutation helpers
+Layer: L1_persistence
+CLI: none | Tool: none
+Tx: participant | Inputs: sqlite3.Connection, snapshot dict -> Outputs: RoutingStateMeta, LiveRoutingState, RoutingVersionRecord
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+from typing import Any
+
+from app.atoms.L1_persistence.repo_routing_records import (
+    _VER_COLS,
+    REQUEST_TYPES,
+    LiveRoutingState,
+    RoutingConflictError,
+    RoutingNotFoundError,
+    RoutingRepoError,
+    RoutingStateMeta,
+    RoutingVersionRecord,
+    TemplateRecord,
+    _jloads,
+    _to_version,
+    opt_bool,
+    opt_int,
+    req_str,
+)
+
+
+def get_routing_state_meta(conn: sqlite3.Connection) -> RoutingStateMeta:
+    r = conn.execute(
+        "SELECT current_version, catalog_revision, updated_at, updated_by, summary "
+        "FROM routing_state_meta WHERE id = 1"
+    ).fetchone()
+    if r is None:
+        raise RoutingNotFoundError("routing_state_meta row id=1 missing")
+    return RoutingStateMeta(int(r[0]), int(r[1]), float(r[2]), r[3], r[4])
+
+
+def list_templates(conn: sqlite3.Connection) -> tuple[TemplateRecord, ...]:
+    tlegs: dict[str, list[str]] = {}
+    for tid, lid in conn.execute(
+        "SELECT template_id, leg_id FROM template_legs ORDER BY template_id ASC, position ASC"
+    ).fetchall():
+        tlegs.setdefault(tid, []).append(lid)
+    rows = conn.execute(
+        "SELECT id, name, sort_order, created_at, updated_at FROM templates ORDER BY sort_order ASC, id ASC"
+    ).fetchall()
+    return tuple(TemplateRecord(r[0], r[1], int(r[2]), tuple(tlegs.get(r[0], ())), float(r[3]), float(r[4])) for r in rows)
+
+
+def get_live_routing_state(conn: sqlite3.Connection) -> LiveRoutingState:
+    meta, tpls = get_routing_state_meta(conn), list_templates(conn)
+    crows = conn.execute(
+        "SELECT id, name, enabled, is_internal FROM clients ORDER BY is_internal DESC, name ASC, id ASC"
+    ).fetchall()
+    clients = tuple({"id": r[0], "name": r[1], "enabled": bool(r[2]), "is_internal": bool(r[3])} for r in crows)
+    assigns: dict[str, dict[str, str | None]] = {c["id"]: {rt: None for rt in REQUEST_TYPES} for c in clients}
+    for cid, rt, tid in conn.execute("SELECT client_id, request_type, template_id FROM client_assignments").fetchall():
+        if cid in assigns and rt in assigns[cid]:
+            assigns[cid][rt] = tid
+    return LiveRoutingState(meta, tpls, clients, assigns)
+
+
+def build_initial_draft_state(conn: sqlite3.Connection) -> tuple[int, dict[str, Any]]:
+    live = get_live_routing_state(conn)
+    return live.meta.current_version, live.to_draft_state()
+
+
+def get_version(conn: sqlite3.Connection, version: int) -> RoutingVersionRecord:
+    r = conn.execute(f"SELECT {_VER_COLS} FROM routing_versions WHERE version = ?", (int(version),)).fetchone()
+    if r is None:
+        raise RoutingNotFoundError(f"Routing version not found: {version}")
+    return _to_version(r)
+
+
+def get_previous_version(conn: sqlite3.Connection, current_version: int) -> RoutingVersionRecord:
+    r = conn.execute(
+        f"SELECT {_VER_COLS} FROM routing_versions WHERE version < ? ORDER BY version DESC LIMIT 1",
+        (int(current_version),),
+    ).fetchone()
+    if r is None:
+        raise RoutingNotFoundError(f"No previous routing version before {current_version}")
+    return _to_version(r)
+
+
+def list_recent_versions(conn: sqlite3.Connection, *, limit: int = 10) -> tuple[RoutingVersionRecord, ...]:
+    rows = conn.execute(
+        f"SELECT {_VER_COLS} FROM routing_versions ORDER BY version DESC LIMIT ?",
+        (max(1, int(limit)),),
+    ).fetchall()
+    return tuple(_to_version(r) for r in rows)
+
+
+def list_versions_after(
+    conn: sqlite3.Connection,
+    after_version: int,
+    up_to_version: int | None = None,
+) -> tuple[RoutingVersionRecord, ...]:
+    sql = f"SELECT {_VER_COLS} FROM routing_versions WHERE version > ?"
+    args: list[Any] = [int(after_version)]
+    if up_to_version is not None:
+        sql += " AND version <= ?"
+        args.append(int(up_to_version))
+    rows = conn.execute(f"{sql} ORDER BY version DESC", args).fetchall()
+    return tuple(_to_version(r) for r in rows)
+
+
+def _apply_client_mutations(conn: sqlite3.Connection, snapshot: dict[str, Any], ts: float) -> set[str]:
+    for cid in snapshot.get("deleted_client_ids") or ():
+        row = conn.execute("SELECT enabled, is_internal FROM clients WHERE id = ?", (cid,)).fetchone()
+        if row is None:
+            continue
+        if row[0] or row[1]:
+            raise RoutingConflictError(f"Cannot delete active or internal client {cid}")
+        conn.execute("DELETE FROM clients WHERE id = ?", (cid,))
+    for cid, new_name in (snapshot.get("client_renames") or {}).items():
+        clean = req_str(new_name, "name")
+        if any(ord(c) < 0x20 or ord(c) == 0x7F for c in clean):
+            raise RoutingRepoError("Client name contains invalid control characters")
+        row = conn.execute("SELECT is_internal FROM clients WHERE id = ?", (cid,)).fetchone()
+        if row is None:
+            raise RoutingNotFoundError(f"Client not found for rename: {cid}")
+        if row[0]:
+            raise RoutingConflictError(f"Cannot rename internal client {cid}")
+        try:
+            conn.execute("UPDATE clients SET name = ?, updated_at = ? WHERE id = ?", (clean, ts, cid))
+        except sqlite3.IntegrityError as exc:
+            raise RoutingConflictError(f"Client rename conflict: {exc}") from exc
+    return {r[0] for r in conn.execute("SELECT id FROM clients").fetchall()}
+
+
+def _replace_templates_and_assignments(
+    conn: sqlite3.Connection,
+    snapshot: dict[str, Any],
+    live_cids: set[str],
+    ts: float,
+) -> None:
+    prev_created = {r[0]: float(r[1]) for r in conn.execute("SELECT id, created_at FROM templates").fetchall()}
+    conn.execute("DELETE FROM client_assignments")
+    conn.execute("DELETE FROM template_legs")
+    conn.execute("DELETE FROM templates")
+    for idx, tpl in enumerate(snapshot.get("templates") or ()):
+        tid, name, sorder = str(tpl["id"]), str(tpl["name"]), int(tpl.get("sort_order", idx))
+        try:
+            conn.execute(
+                "INSERT INTO templates (id, name, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+                (tid, name, sorder, prev_created.get(tid, ts), ts),
+            )
+            for pos, lid in enumerate(tpl.get("leg_ids") or ()):
+                conn.execute(
+                    "INSERT INTO template_legs (template_id, leg_id, position) VALUES (?, ?, ?)",
+                    (tid, str(lid), pos),
+                )
+        except sqlite3.IntegrityError as exc:
+            raise RoutingConflictError(f"Template/leg reference conflict: {exc}") from exc
+    for cid, slots in (snapshot.get("client_assignments") or {}).items():
+        if cid not in live_cids or not isinstance(slots, dict):
+            continue
+        for rt, tid in slots.items():
+            if rt in REQUEST_TYPES and tid:
+                try:
+                    conn.execute(
+                        "INSERT INTO client_assignments (client_id, request_type, template_id) VALUES (?, ?, ?)",
+                        (cid, rt, str(tid)),
+                    )
+                except sqlite3.IntegrityError as exc:
+                    raise RoutingConflictError(f"Client assignment conflict: {exc}") from exc
+
+
+def _apply_leg_overrides(
+    conn: sqlite3.Connection,
+    overrides: dict[str, Any],
+    *,
+    check_rev: bool,
+    ignore_missing: bool,
+    ts: float,
+) -> None:
+    for lid, ov in overrides.items():
+        fields = ov.get("fields", ov) if isinstance(ov, dict) else {}
+        if not isinstance(fields, dict) or not fields:
+            continue
+        row = conn.execute("SELECT entity_revision, capabilities_json FROM legs WHERE id = ?", (lid,)).fetchone()
+        if row is None:
+            if ignore_missing:
+                continue
+            raise RoutingNotFoundError(f"Leg not found for override: {lid}")
+        if check_rev and isinstance(ov, dict) and ov.get("base_entity_revision") is not None:
+            if int(row[0]) != int(ov["base_entity_revision"]):
+                raise RoutingConflictError(
+                    f"Stale entity_revision for leg {lid}: expected {ov['base_entity_revision']}, live {row[0]}"
+                )
+        sets: list[str] = []
+        args: list[Any] = []
+        if "enabled" in fields:
+            sets.append("enabled = ?")
+            args.append(1 if opt_bool(fields["enabled"], "enabled") else 0)
+        if "capabilities" in fields and isinstance(fields["capabilities"], dict):
+            merged = {**_jloads(row[1], {}), **fields["capabilities"]}
+            sets.append("capabilities_json = ?")
+            args.append(json.dumps(merged))
+        for col in ("allow_context_up_to", "allow_output_up_to"):
+            if col in fields:
+                iv = opt_int(fields[col], col)
+                if iv is None:
+                    raise RoutingRepoError(f"{col} is required")
+                sets.append(f"{col} = ?")
+                args.append(iv)
+        if "time_windows" in fields:
+            sets.append("time_windows_json = ?")
+            args.append(json.dumps(fields["time_windows"]))
+        if "error_script_preset" in fields:
+            preset = req_str(fields["error_script_preset"], "error_script_preset")
+            if preset not in ("standard", "persistent", "fail_fast", "custom"):
+                raise RoutingRepoError(f"Invalid error_script_preset: {preset!r}")
+            sets.append("error_script_preset = ?")
+            args.append(preset)
+        if "error_script" in fields:
+            sets.append("error_script_json = ?")
+            args.append(json.dumps(fields["error_script"]))
+        if sets:
+            sets.extend(["entity_revision = entity_revision + 1", "updated_at = ?"])
+            args.extend([ts, lid])
+            conn.execute(f"UPDATE legs SET {', '.join(sets)} WHERE id = ?", args)
+
+
+def backfill_v1_leg_states(conn: sqlite3.Connection, prev_states_seq: list[dict[str, Any]]) -> None:
+    if not prev_states_seq:
+        return
+    r = conn.execute("SELECT snapshot_json FROM routing_versions WHERE version = 1").fetchone()
+    if r is None:
+        return
+    v1_snap = _jloads(r[0], {})
+    v1_ls = v1_snap.setdefault("leg_states", {})
+    changed = False
+    for prev_map in prev_states_seq:
+        if not isinstance(prev_map, dict):
+            continue
+        for lid, attrs in prev_map.items():
+            slid = str(lid)
+            if slid not in v1_ls:
+                v1_ls[slid] = attrs
+                changed = True
+    if changed:
+        conn.execute("UPDATE routing_versions SET snapshot_json = ? WHERE version = 1", (json.dumps(v1_snap),))

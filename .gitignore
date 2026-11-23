@@ -11,4 +11,5 @@ dist/
 *.db-shm
 *.sqlite*
 data/
+*.egg-info/
 

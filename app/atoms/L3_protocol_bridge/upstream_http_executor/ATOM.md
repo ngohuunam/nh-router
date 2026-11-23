@@ -1,0 +1,43 @@
+# ATOM: L3_protocol_bridge/upstream_http_executor
+
+Status: APPROVED
+Layer: L3_protocol_bridge
+Tx: owner
+CLI: none
+Tool: none
+Test File: tests/atoms/test_L3_upstream_http_executor.py
+Verified At: 2026-11-23 06:32
+
+## 1. Trách Nhiệm Nguyên Tử
+Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x credential)` (`RC04`) cùng `L2/error_script_engine`, bảo vệ SSRF & DNS-TOCTOU IP pinning (`L0/ssrf_net_guard`, `follow_redirects=False`), phục hồi đơn-lần HTTP 400 (`RC11`) cho cả non-stream lẫn stream pre-byte (`await resp.aread()` + đóng stream cũ trước khi retry), điều phối semaphore đồng thời cho SSE stream (`stream_max_concurrency` / `stream_slot_wait_sec` -> `503 StreamConcurrencyError`) với `OpenUpstreamStream.aclose()` giải phóng idempotent, đồng bộ SQLite credential/provider quota (`Tx: owner`) + `refresh_snapshot_from_db`, và passthrough JSON cho `/v1/images/generations`, `/v1/videos/generations`.
+
+## 2. Hợp Đồng Đầu Vào / Đầu Ra
+- Export trong `__init__.py` (`__all__`):
+  - `StreamConcurrencyError(RuntimeError)` (`http_status = 503`, `code = "stream_concurrency_exceeded"`)
+  - `PinnedOutboundTarget(target, canonical_url, pinned_url, host_header, sni_hostname)`
+  - `ExecutionOptions(db_path, aead_key, inbound_headers, passthrough_mock_headers, include_stream_usage, ssrf_resolve_dns, pin_dns_ip, stream_slot_limit, stream_slot_wait_sec, now_ts, refresh_snapshot)`
+  - `AttemptTrace(...)` (bảo toàn casing `headers`, deep-copy `payload_wire`, `recovered`, `action_suffix`, `to_attempt_dict()`)
+  - `OpenUpstreamStream(...)` với `async def aclose()` idempotent
+  - `StreamConsumerResult(ok, status_code, body, chunks, usage, error_message, warnings, live_iter)`
+  - `UpstreamExecutionOutcome(...)` (`known_secrets` có `repr=False` trên cả `OpenUpstreamStream` và `UpstreamExecutionOutcome`)
+  - `get_active_stream_count() -> int`
+  - `reset_stream_semaphores() -> None`
+  - `async def acquire_stream_slot(limit: int | None = None, wait_sec: float | None = None) -> Callable[[], None]`
+  - `prepare_pinned_target(url: str, *, resolve_dns: bool = True, allow_loopback: bool | None = None, allowed_hosts: Iterable[str] | None = None) -> PinnedOutboundTarget`
+  - `build_pinned_request_args(pinned: PinnedOutboundTarget, headers: Mapping[str, str], *, http_client: httpx.AsyncClient | None = None, pin_dns_ip: bool | None = None) -> tuple[str, dict[str, str], dict[str, Any] | None]`
+  - `async def execute_upstream_request(inbound: InboundContext, selection: RouteSelection, *, http_client: httpx.AsyncClient | None = None, sidecar: SidecarStore | None = None, options: ExecutionOptions | None = None, stream_consumer: Callable[[OpenUpstreamStream], Awaitable[StreamConsumerResult]] | None = None, non_stream_translator: Callable[[dict[str, Any], ResolvedLegBridge, RequestTranslation], StreamConsumerResult] | None = None) -> UpstreamExecutionOutcome`
+  - `async def execute_media_passthrough(endpoint_path: str, payload: Mapping[str, Any], selection: RouteSelection, *, http_client: httpx.AsyncClient | None = None, options: ExecutionOptions | None = None) -> UpstreamExecutionOutcome`
+
+## 3. Bất Biến & Các Trường Hợp Lỗi
+- Mọi URL outbound (bao gồm retry `RC11` và `execute_media_passthrough`) đi qua `inspect_outbound_url(..., resolve_dns=opts.ssrf_resolve_dns)` và `follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS` (`False`). `SsrfBlockedError` chuyển thẳng `next_leg` (không retry trên cùng leg).
+- Khi `http_client._transport` là `httpx.AsyncHTTPTransport` (không có `_mounts`) hoặc `pin_dns_ip=True`, URL được ghim về IP đã kiểm tra (`pinned_url`) kèm `Host: host_header` và `extensions={"sni_hostname": ...}` để triệt tiêu DNS rebinding TOCTOU.
+- `OutboundClientError` dừng ngay (`400`, `outcome_category="client_4xx"`, không failover); `OutboundLegPolicyError` chuyển sang leg tiếp theo (nếu mọi leg đều từ chối bởi policy thì trả `last_cap_err.http_status` + `to_error_dict()`, không trả `503 gate_blocked_all`); `OutboundCredentialError` kích hoạt `ErrorScriptCursor`.
+- Khi `non_stream_translator` ném `InvalidProtocolPayloadError` trên HTTP 200 thiếu container, không gọi `_persist_2xx` mà phân loại `502`/`5xx` để failover và giữ `wire_shape` nếu mọi leg thất bại.
+- `ErrorScriptCursor` luôn được seed `tried_key_ids=(c0_id,)`, kiểm tra `key_generation` từ DB (nếu có `db_path`) để bỏ qua mutation cũ (`skipped_stale_generation`), ghi mutation/quota trong `sqlite_tx.transaction(db_path)` rồi gọi ngay `refresh_snapshot_from_db(db_path)`.
+- Khi 2xx và có `db_path`, cập nhật `last_used_at` + `inc_requests=1` trong `sqlite_tx.transaction(db_path)`; mọi lỗi quanh `_persist_2xx` hoặc `resp.aread()` đều đóng stream (`aclose()`) an toàn.
+- Không bao giờ làm rò rỉ slot semaphore khi timeout/lỗi/hủy; giữ nguyên casing `AttemptTrace.headers` cho `RouterConformanceHarness`.
+
+## 4. Kết Quả Kiểm Chứng
+- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_upstream_http_executor.py tests/atoms/test_arch_guard.py`
+- Passed: `14/14` (`test_L3_upstream_http_executor.py`) PASS (`2026-11-23 06:32`), `atom.py` `239` dòng (`<= 250`).
+- Chưa verify: Live TCP `AsyncHTTPTransport` với `mock_lab` / `uvicorn` (Pha 6).

@@ -1,6 +1,6 @@
 # Kế Hoạch Tái Thiết Greenfield Backend `nh-router` (`v0.3.0-greenfield`)
 
-> **Tài liệu chuẩn cho AI Coding Agent & Reviewer** (`Cập nhật: 2026-11-22`).  
+> **Tài liệu chuẩn cho AI Coding Agent & Reviewer** (`Cập nhật: 2026-11-23` — **ĐÃ TRIỂN KHAI HOÀN TẤT M0–M6 + M7 R1–R2**; bản đồ thực tế `86` atoms nằm tại `app/AGENTS.md` và báo cáo tại `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md`).  
 > **Mục tiêu cốt lõi:** Xóa bỏ toàn bộ code Backend cũ/mock trong `d:\Code\nh-router`, giữ nguyên 100% Web UI đã build xong tại `d:\Code\nh-router\ui\`, và xây dựng mới hoàn toàn Backend theo 4 trụ cột:
 > 1. **Agent-First / CLI-First (`nhctl`):** CLI là bề mặt điều khiển hạng nhất — mọi thao tác đọc/ghi, `22/22` công cụ trong `d:\Code\nh-router\skills\routing-studio-agent\SKILL.md`, quản trị provider/client/logs đều chạy qua `nhctl ... --json` với Semantic Exit Codes và Dual-Mode reload.
 > 2. **Tương thích tuyệt đối với FE đã build (`ui/src/` & `ui/dist/`):** Khớp từng route, query param, JSON field, tên sự kiện SSE và format lỗi để `ui/dist/` chạy ngay không cần sửa 1 dòng UI.
@@ -380,8 +380,9 @@ Dừng ngay và báo cho người dùng nếu gặp 1 trong các dấu hiệu sa
 
 ---
 
-## 7. Chưa làm / Chưa verify (tính đến `2026-11-22`)
+## 7. Trạng thái thực thi & Phần để ngỏ (cập nhật `2026-11-23`)
 
-- **Chưa thực thi Pha 0–6:** Code backend cũ/mock trong `d:\Code\nh-router\app\` (`110` file `.py`), `tests/test_backend_*.py`, `data/nh_router.db` **chưa bị xóa** — đang chờ người dùng phê duyệt kế hoạch này trước khi bắt đầu Pha 0.
-- **Chưa cài đặt `protocol-bridge`:** Chưa chạy `pip install -e D:\Code\protocol-bridge` vào `C:\Python314\python.exe`.
-- **Chưa verify runtime trên bản build mới:** Tất cả các số mục tiêu (`33/33` atoms `APPROVED`, `7/7` `RouterConformanceHarness`, `39/39` External + `44/44` Internal `mock_lab`, live `ui/dist/` E2E) đều là **tiêu chí nghiệm thu sẽ chạy ở Pha 0–6**, chưa phải kết quả đã chạy.
+- **Đã hoàn tất (`M0–M6` + `M7 Quality Rounds 1–2`):**
+  - Toàn bộ Pha 0–6 đã hoàn tất: xóa sạch `110` file `.py` legacy, cài editable `protocol-bridge 1.0.0`, dựng `33` atom folders gốc rồi tách sạch zero-`;` thành **`86/86` Micro-Atoms `APPROVED`** (theo `app/AGENTS.md` & `tests/atoms/test_arch_guard.py`), `app/main.py` mount `ui/dist/` giữ nguyên `100%` (`96/96` UI Vitest PASS).
+  - Kiểm chứng thực tế tại `M7 Round 2` (`2026-11-23`): **`618/618` Backend + Integration + E2E PASS** (`690.41s`, `0` skipped), **`mock_lab` `39/39` External PASS**, **`RouterConformanceHarness` `7/7 + RC11` PASS**, **`nhctl` `22/22` parity**, **`108/108` empirical probes PASS**, Forensic Auditor **`CLEAN`**.
+- **Chưa làm / Để ngỏ (`DEFERRED / OPTIONAL`):** **M7 Quality Rounds 3–5** (Streaming/SSE/WAL concurrency, Edge cases & RBAC parity, Adversarial E2E stress) tạm hoãn theo chỉ thị `2026-11-23` — xem chi tiết tại `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV. *(Lưu ý: `44/44` `mock_lab` Internal suite chạy bên trong repo `D:\Code\protocol-bridge`, không thuộc scope black-box External `39/39` của `nh-router`.)*

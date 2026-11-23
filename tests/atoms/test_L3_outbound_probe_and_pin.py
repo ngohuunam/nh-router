@@ -1,0 +1,92 @@
+"""Unit tests for L3_protocol_bridge/outbound_probe_and_pin."""
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from app.atoms.L3_protocol_bridge.outbound_probe_and_pin import (
+    build_pinned_request_args,
+    build_probe_request,
+    extract_balance_vnd,
+    extract_probe_models,
+    prepare_pinned_target,
+    resolve_balance_probe_target,
+)
+
+
+def test_probe_builders_and_finite_balance() -> None:
+    url, hdrs = build_probe_request(
+        {
+            "base_url": "https://api.anthropic.com",
+            "protocol": "anthropic",
+            "protocol_capabilities": {"anthropic_api_version": "2024-01-01"},
+        },
+        "sk-ant-1",
+    )
+    assert url == "https://api.anthropic.com/v1/models"
+    assert hdrs["anthropic-version"] == "2024-01-01"
+    assert extract_probe_models({"data": [{"id": "claude-sonnet-4"}, {"id": "claude-sonnet-4"}]}) == ["claude-sonnet-4"]
+
+    same_url, same_hdrs = resolve_balance_probe_target("https://api.example.com/v1", "/credits", hdrs)
+    assert same_url == "https://api.example.com/credits"
+    assert same_hdrs == hdrs
+    cross_url, cross_hdrs = resolve_balance_probe_target("https://api.example.com/v1", "https://evil.example/bal", hdrs)
+    assert cross_url == "https://evil.example/bal"
+    assert cross_hdrs == {}
+
+    assert extract_balance_vnd({"balance_vnd": 1234.5}) == 1234.5
+    assert extract_balance_vnd({"balance": True}) is None
+    assert extract_balance_vnd({"balance": math.nan}) is None
+    assert extract_balance_vnd({"balance": math.inf}) is None
+
+
+def test_prepare_pinned_target_and_args(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    pinned = prepare_pinned_target("http://127.0.0.1:8080/v1/chat/completions", resolve_dns=False)
+    url, hdrs, ext = build_pinned_request_args(pinned, {"Authorization": "Bearer k"}, pin_dns_ip=True)
+    assert url == "http://127.0.0.1:8080/v1/chat/completions"
+    assert hdrs["Authorization"] == "Bearer k"
+    assert ext is None
+
+
+def test_m7_r2_bug9_and_imp6_sync_pinning_timeout_and_byte_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    import socket
+
+    import httpx
+
+    from app.atoms.L3_protocol_bridge.outbound_probe_and_pin import probe_target_sync, validate_probe_timeout
+
+    for bad_t in (0, -1.0, float("inf"), float("nan"), 300.1, True, "10"):
+        with pytest.raises(ValueError):
+            validate_probe_timeout(bad_t)
+
+    # Sync httpx.Client with default HTTPTransport gets DNS-pinned URL + Host + sni_hostname
+    monkeypatch.setattr(socket, "getaddrinfo", lambda host, port, *a, **kw: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))])
+    pinned_ext = prepare_pinned_target("https://api.example.com/v1/models", resolve_dns=True)
+    with httpx.Client(transport=httpx.HTTPTransport()) as real_sync_client:
+        p_url, p_hdrs, p_ext = build_pinned_request_args(pinned_ext, {}, http_client=real_sync_client)
+        assert p_url == "https://93.184.216.34/v1/models"
+        assert p_hdrs["Host"] == "api.example.com"
+        assert p_ext == {"sni_hostname": "api.example.com"}
+
+    # probe_target_sync enforces max_bytes cap and redacts before slicing
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        httpx,
+        "Client",
+        lambda *a, **kw: real_client(**{**kw, "transport": httpx.MockTransport(lambda _r: httpx.Response(200, content=b"x" * 100))}),
+    )
+    with pytest.raises(ValueError, match="byte limit"):
+        probe_target_sync("https://api.example.com/v1/models", {}, 5.0, "sec", max_bytes=10)
+
+    boundary_secret = "opaque-boundary-secret-xyz"
+    err_text = ("a" * 290) + boundary_secret + ("b" * 20)
+    monkeypatch.setattr(
+        httpx,
+        "Client",
+        lambda *a, **kw: real_client(**{**kw, "transport": httpx.MockTransport(lambda _r: httpx.Response(401, text=err_text))}),
+    )
+    with pytest.raises(httpx.HTTPStatusError) as exc_info:
+        probe_target_sync("https://api.example.com/v1/models", {}, 5.0, boundary_secret)
+    assert boundary_secret not in str(exc_info.value)

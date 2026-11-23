@@ -1,0 +1,37 @@
+# ATOM: L2_domain/error_script_engine
+
+Status: APPROVED
+Layer: L2_domain
+Tx: none
+CLI: none
+Tool: set_error_script
+Test File: tests/atoms/test_L2_error_script_engine.py
+Verified At: 2026-11-23 05:42
+
+## 1. Trách Nhiệm Nguyên Tử
+Chuẩn hóa và hợp lệ hóa Error Script đa định dạng (`standard`, `persistent`, `fail_fast`, `custom`; UI dict `NhErrorScriptMap`, CLI list `[{on, action, times?, seconds?, then?}]`, và bước dạng chuỗi `"retry(1)"` / `"cooldown_key(15s)"`), phân loại lỗi upstream có thứ tự (bảo vệ key subscription qua `provider_quota_exhausted`), vận hành máy trạng thái con trỏ `ErrorScriptCursor` với giới hạn `6`/`24` và kiểm tra `key_generation`, đồng thời lọc bí mật khỏi thông điệp lỗi qua `L0/crypto_aead.redact_secrets`. Được gọi bởi `L2/routing_selector`, `L2/draft_ops_engine`, `L2/draft_verify_commit`, và `L3/upstream_http_executor`.
+
+## 2. Hợp Đồng Đầu Vào / Đầu Ra
+- Export trong `__init__.py` (`__all__`):
+  - Constants: `MAX_ATTEMPTS_PER_LEG = 6`, `MAX_TOTAL_ATTEMPTS = 24`, `ERROR_CLASSES`, `STEP_ACTIONS`, `VALID_PRESETS`, `PRESET_SCRIPTS`
+  - Exception: `ErrorScriptValidationError(ValueError)` (`http_status=400`, `cli_exit_code=2`, `code="INVALID_ERROR_SCRIPT"`)
+  - Dataclasses (`frozen=True, slots=True`): `FailureClassification`, `KeyMutation`, `ErrorScriptCursor`, `ErrorScriptDecision`
+  - `normalize_error_script(rules: Any, *, preset: str = "standard", base_script: Mapping[str, Any] | None = None, fill_missing: bool = True) -> dict[str, list[dict[str, Any]]]`
+  - `validate_error_script(script: Mapping[str, Any]) -> tuple[list[str], list[str]]`
+  - `is_insufficient_funds(body_text: str) -> bool`
+  - `next_reset_ts(reset_day: int, *, now: float | None = None) -> float`
+  - `classify_upstream_failure(*, status_code: int | None = None, body_text: str = "", exc: BaseException | None = None, stream_started: bool = False, is_timeout: bool = False, billing_mode: str = "topup", reset_day: int = 1, is_oauth: bool = False, now: float | None = None) -> FailureClassification`
+  - `step_error_script(cursor: ErrorScriptCursor, classification: FailureClassification, script: Mapping[str, Sequence[Mapping[str, Any]]] | None, available_keys: Sequence[Any] = (), *, current_key_generation: int | None = None, now: float | None = None) -> ErrorScriptDecision`
+  - `sanitize_error_message(message: str | BaseException | None, *, known_secrets: Iterable[str] = (), max_length: int = 2000) -> str`
+
+## 3. Bất Biến & Các Trường Hợp Lỗi
+- `normalize_error_script`: giữ nguyên lớp rỗng tường minh (ví dụ `{"5xx": []}`) để `validate_error_script` bắt lỗi; từ chối tên lớp lỗi, action hoặc JSON không hợp lệ bằng `ErrorScriptValidationError`.
+- `validate_error_script(script) -> (errors, warnings)`: bắt buộc đủ 6 lớp không rỗng; bước cuối phải là `next_leg` hoặc `stop`; `mark_key_dead` không được đứng cuối và phải theo sau bởi `next_key`/`next_leg`/`stop`; `stream_error` chứa `retry` phát sinh warning.
+- `classify_upstream_failure`: thứ tự ưu tiên `stream_started` (`stream_error`, `force_stop=True`) -> timeout (`timeout`) -> `402`/`401`/`403` (subscription + `402`/hết tiền -> `provider_quota_exhausted` kèm `next_reset_ts(reset_day)` và `force_next_leg=True`, không đánh dấu key dead; topup + `402`/hết tiền -> `key_exhausted`; `401`/`403` khác -> `credential_failure`) -> `429` -> `4xx` (`is_client_4xx=True`) -> `5xx`/lỗi mạng.
+- `step_error_script`: kiểm tra `current_key_generation != cursor.attempt_key_generation` trước mọi đột biến trạng thái key (`skipped_stale_generation=True`); reset `key_retry_count = 0` khi `next_key`; cưỡng chế trần `MAX_ATTEMPTS_PER_LEG = 6` (`next_leg`) và `MAX_TOTAL_ATTEMPTS = 24` (`stop`).
+- `sanitize_error_message`: chuyển đổi an toàn `None`/`BaseException`/giá trị bất kỳ thành `str`, ủy quyền `redact_secrets` xóa toàn bộ token/key, cắt độ dài an toàn nếu `max_length > 0`.
+
+## 4. Kết Quả Kiểm Chứng
+- Command: `python -m pytest -v tests/atoms/test_L2_error_script_engine.py tests/atoms/test_arch_guard.py`
+- Passed: 6/6 (`test_L2_error_script_engine.py`) + 10/10 (`test_arch_guard.py`) = 16/16 PASS (`atom.py` = 152 dòng)
+- Chưa verify: Tích hợp runtime với `L2/routing_selector`, `L2/draft_ops_engine`, `L2/draft_verify_commit`, `L3/upstream_http_executor` (kiểm chứng ở các pha sau).

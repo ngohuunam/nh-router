@@ -1,0 +1,198 @@
+"""[ATOM] L1_persistence/repo_routing_records — Routing dataclasses, errors, scalar coercion, and row decoders
+Layer: L1_persistence
+CLI: none | Tool: none
+Tx: participant | Inputs: raw SQLite rows / scalars -> Outputs: Routing records & typed values
+"""
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import dataclass
+from typing import Any
+
+REQUEST_TYPES: tuple[str, ...] = ("TEXT_TOOL", "VISION", "IMAGE", "VIDEO")
+DRAFT_STATUSES: tuple[str, ...] = ("open", "committed", "discarded", "invalidated")
+_DRAFT_COLS = (
+    "draft_id, base_version, draft_revision, owner_principal, "
+    "state_json, ops_json, status, created_by, created_at, updated_at"
+)
+_VER_COLS = "version, snapshot_json, diff_summary, diff_lines_json, committed_by, committed_at"
+
+
+class RoutingRepoError(ValueError):
+    http_status = 400
+    cli_exit_code = 2
+    code = "ROUTING_VALIDATION_ERROR"
+
+
+class RoutingNotFoundError(RoutingRepoError):
+    http_status = 404
+    cli_exit_code = 3
+    code = "ROUTING_NOT_FOUND"
+
+
+class RoutingConflictError(RoutingRepoError):
+    http_status = 409
+    cli_exit_code = 4
+    code = "ROUTING_CONFLICT"
+
+
+@dataclass(frozen=True, slots=True)
+class RoutingStateMeta:
+    current_version: int
+    catalog_revision: int
+    updated_at: float
+    updated_by: str
+    summary: str
+
+
+@dataclass(frozen=True, slots=True)
+class TemplateRecord:
+    id: str
+    name: str
+    sort_order: int
+    leg_ids: tuple[str, ...]
+    created_at: float
+    updated_at: float
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "sort_order": self.sort_order,
+            "leg_ids": list(self.leg_ids),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class RoutingDraftRecord:
+    draft_id: str
+    base_version: int
+    draft_revision: int
+    owner_principal: str
+    state: dict[str, Any]
+    ops: list[dict[str, Any]]
+    status: str
+    created_by: str
+    created_at: float
+    updated_at: float
+
+
+@dataclass(frozen=True, slots=True)
+class RoutingVersionRecord:
+    version: int
+    snapshot: dict[str, Any]
+    diff_summary: str
+    diff_lines: list[str]
+    committed_by: str
+    committed_at: float
+
+    def to_summary_dict(self) -> dict[str, Any]:
+        return {
+            "version": self.version,
+            "diff_summary": self.diff_summary,
+            "committed_by": self.committed_by,
+            "committed_at": self.committed_at,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class LiveRoutingState:
+    meta: RoutingStateMeta
+    templates: tuple[TemplateRecord, ...]
+    clients: tuple[dict[str, Any], ...]
+    client_assignments: dict[str, dict[str, str | None]]
+
+    def to_api_dict(self) -> dict[str, Any]:
+        return {
+            "version": self.meta.current_version,
+            "templates": [t.to_dict() for t in self.templates],
+            "clients": [{"id": c["id"], "name": c["name"]} for c in self.clients],
+        }
+
+    def to_draft_state(self) -> dict[str, Any]:
+        return {
+            "templates": [{**t.to_dict(), "new_leg_ids": []} for t in self.templates],
+            "leg_overrides": {},
+            "client_assignments": {cid: dict(slots) for cid, slots in self.client_assignments.items()},
+            "client_renames": {},
+            "deleted_client_ids": [],
+        }
+
+
+def _ts(now: float | None) -> float:
+    return time.time() if now is None else float(now)
+
+
+def opt_int(v: Any, name: str) -> int | None:
+    if v is None:
+        return None
+    if isinstance(v, (bool, float)):
+        raise RoutingRepoError(f"{name} must be an integer")
+    try:
+        return v if isinstance(v, int) else int(str(v).strip())
+    except (TypeError, ValueError) as exc:
+        raise RoutingRepoError(f"{name} must be an integer") from exc
+
+
+def req_int(v: Any, name: str) -> int:
+    n = opt_int(v, name)
+    if n is None:
+        raise RoutingRepoError(f"{name} is required")
+    return n
+
+
+def req_str(v: Any, name: str) -> str:
+    if not isinstance(v, str) or not (s := v.strip()):
+        raise RoutingRepoError(f"{name} is required")
+    return s
+
+
+def opt_str(v: Any, name: str) -> str | None:
+    if v is None:
+        return None
+    if not isinstance(v, str):
+        raise RoutingRepoError(f"{name} must be a string")
+    return v.strip()
+
+
+def opt_bool(v: Any, name: str, *, default: bool = False) -> bool:
+    if v is None:
+        return default
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, int) and v in (0, 1):
+        return bool(v)
+    if isinstance(v, str):
+        s = v.strip().lower()
+        if s in {"true", "1", "yes", "on"}:
+            return True
+        if s in {"false", "0", "no", "off"}:
+            return False
+    raise RoutingRepoError(f"{name} must be a boolean")
+
+
+def _jloads(raw: str, default: Any) -> Any:
+    try:
+        return json.loads(raw) if raw else default
+    except json.JSONDecodeError:
+        return default
+
+
+def _to_draft(r: Any) -> RoutingDraftRecord:
+    return RoutingDraftRecord(
+        r[0],
+        int(r[1]),
+        int(r[2]),
+        r[3],
+        _jloads(r[4], {}),
+        _jloads(r[5], []),
+        r[6],
+        r[7],
+        float(r[8]),
+        float(r[9]),
+    )
+
+
+def _to_version(r: Any) -> RoutingVersionRecord:
+    return RoutingVersionRecord(int(r[0]), _jloads(r[1], {}), r[2], _jloads(r[3], []), r[4], float(r[5]))

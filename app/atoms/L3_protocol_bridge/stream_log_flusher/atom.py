@@ -1,0 +1,219 @@
+"""[ATOM] L3_protocol_bridge/stream_log_flusher — BridgedResponse, SSE error frames, log bundle, and ShieldedLogFlusher
+Layer: L3_protocol_bridge
+CLI: none | Tool: none
+Tx: owner | Inputs: AttemptTrace sequence, CanonicalUsage, DbPath -> Outputs: BridgedResponse, log_pk
+"""
+from __future__ import annotations
+
+import asyncio
+import inspect
+import json
+import logging
+import sqlite3
+import time
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from protocol_bridge import CanonicalUsage, DiagnosticWarning
+
+from app.atoms.L1_persistence.repo_logs_metrics import record_request_log
+from app.atoms.L1_persistence.sqlite_tx import DbPath, SqliteTxError, transaction
+from app.atoms.L2_domain.billing_and_cost import aggregate_request_cost, compute_attempt_cost
+from app.atoms.L2_domain.error_script_engine import sanitize_error_message
+from app.atoms.L2_domain.routing_selector import RouteSelection, format_path_summary
+from app.atoms.L3_protocol_bridge.upstream_http_executor import AttemptTrace
+
+LOGGER = logging.getLogger(__name__)
+_JSON_HDRS = {"content-type": "application/json"}
+_SSE_HDRS = {"content-type": "text/event-stream", "cache-control": "no-cache"}
+
+
+class StreamBridgeError(RuntimeError):
+    pass
+
+
+class StreamPreByteFailure(StreamBridgeError):
+    def __init__(
+        self,
+        message: str,
+        *,
+        error_class: str = "stream_error",
+        status_code: int = 502,
+        terminal_error: dict[str, Any] | None = None,
+        warnings: tuple[DiagnosticWarning, ...] = (),
+    ) -> None:
+        super().__init__(message)
+        self.error_class = error_class
+        self.status_code = status_code
+        self.terminal_error = terminal_error
+        self.warnings = warnings
+
+
+@dataclass(frozen=True, slots=True)
+class BridgedResponse:
+    ok: bool
+    status_code: int
+    is_stream: bool
+    headers: dict[str, str]
+    body: dict[str, Any] | None = None
+    stream_iter: Any = None
+    chunks: tuple[bytes, ...] = ()
+    usage: CanonicalUsage | None = None
+    outcome_category: str = "success"
+    attempts: tuple[AttemptTrace, ...] = ()
+    warnings: tuple[DiagnosticWarning, ...] = ()
+    request_id: str = ""
+    session_id: str = ""
+    turn_id: str = ""
+
+
+def _f(obj: Any, name: str, default: Any = None) -> Any:
+    if obj is None:
+        return default
+    return obj.get(name, default) if isinstance(obj, Mapping) else getattr(obj, name, default)
+
+
+def _merge_hdrs(rh: Mapping[str, str] | None, extra: Mapping[str, str]) -> dict[str, str]:
+    drop = {k.lower() for k in extra}
+    return {**{k: v for k, v in (rh or {}).items() if k.lower() not in drop}, **extra}
+
+
+def format_sse_error_event(src_proto: str, message: str, *, code: str = "stream_error") -> bytes:
+    if src_proto == "anthropic":
+        payload = {"type": "error", "error": {"type": code, "message": message}}
+        return f"event: error\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n".encode("utf-8")
+    if src_proto == "openai_responses":
+        payload = {"type": "error", "code": code, "message": message}
+        return f"event: error\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n".encode("utf-8")
+    payload = {"error": {"code": code, "message": message}}
+    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n".encode("utf-8")
+
+
+def build_request_logged_sse_event(log_data: Mapping[str, Any], *, log_pk: int | None = None) -> dict[str, Any]:
+    return {
+        "event": "request_logged",
+        "data": {
+            "id": log_pk,
+            "request_id": log_data.get("request_id", ""),
+            "session_id": log_data.get("session_id", ""),
+            "turn_id": log_data.get("turn_id", ""),
+            "client_id": log_data.get("client_id", ""),
+            "outcome_category": log_data.get("outcome_category", ""),
+            "status_code": log_data.get("status_code", 200),
+            "cost_vnd": log_data.get("cost_vnd", 0.0),
+        },
+    }
+
+
+def flush_proxy_log_sync(
+    db_path: DbPath | sqlite3.Connection,
+    log_data: Mapping[str, Any],
+    attempts: Sequence[Mapping[str, Any]],
+    *,
+    known_secrets: Iterable[str] = (),
+) -> int:
+    data = dict(log_data)
+    if not data.get("path_summary") and "summary_hops" in data:
+        data["path_summary"], data["path_full"] = format_path_summary(
+            data.pop("summary_hops") or (), data.pop("full_hops", None)
+        )
+    with transaction(db_path) as conn:
+        return record_request_log(conn, data, attempts, known_secrets=known_secrets)
+
+
+@dataclass(slots=True)
+class ShieldedLogFlusher:
+    db_path: DbPath | sqlite3.Connection | None
+    log_data: dict[str, Any]
+    attempts: list[dict[str, Any]] = field(default_factory=list)
+    known_secrets: tuple[str, ...] = field(default=(), repr=False)
+    on_request_logged: Callable[[dict[str, Any]], Any] | None = None
+    _best_effort: bool = False
+    flushed: bool = False
+    log_pk: int | None = None
+    _task: asyncio.Task[int | None] | None = field(default=None, repr=False)
+
+    async def _persist_and_notify(self) -> int | None:
+        if self.db_path is not None:
+            try:
+                self.log_pk = flush_proxy_log_sync(
+                    self.db_path, self.log_data, self.attempts, known_secrets=self.known_secrets
+                )
+            except (sqlite3.Error, SqliteTxError):
+                if not self._best_effort:
+                    raise
+                LOGGER.exception(
+                    "Best-effort proxy log flush failed for request_id=%s", self.log_data.get("request_id")
+                )
+        if self.on_request_logged is not None:
+            try:
+                res = self.on_request_logged(build_request_logged_sse_event(self.log_data, log_pk=self.log_pk))
+                if inspect.isawaitable(res):
+                    await res
+            except Exception as exc:
+                LOGGER.warning("on_request_logged hook failed: %s", exc)
+        return self.log_pk
+
+    async def flush_once(self) -> int | None:
+        if self.flushed:
+            if self._task is not None and not self._task.done():
+                return await asyncio.shield(self._task)
+            return self.log_pk
+        self.flushed = True
+        self._task = asyncio.ensure_future(self._persist_and_notify())
+        return await asyncio.shield(self._task)
+
+
+def _build_log_bundle(
+    *,
+    request_id: str, session_id: str, turn_id: str, client: Any, request_type: str,
+    selection: RouteSelection | None, attempts: Sequence[AttemptTrace],
+    ok_leg: Any = None, ok_prov: Any = None, ok_gate: Any = None, ok_proto: str = "",
+    usage: CanonicalUsage | None = None, outcome_category: str = "success", status_code: int = 200,
+    error_class: str = "", error_message: str = "", latency_ms: float = 0.0, config_version: int = 1,
+    prefix_hash: str = "", user_prompt: str = "", known_secrets: Iterable[str] = (), now_ts: float | None = None,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    ts = time.time() if now_ts is None else float(now_ts)
+    att_dicts, cost_items, hops = [], [], []
+    for idx, a in enumerate(attempts):
+        is_ok = (
+            (idx == len(attempts) - 1) and (outcome_category in ("success", "recovered"))
+            and (a.attempt_kind == "upstream_call") and (200 <= a.status_code < 300)
+        )
+        ac = compute_attempt_cost(
+            usage if is_ok else None, leg=ok_leg if is_ok else None, provider=ok_prov if is_ok else None,
+            gate_result=ok_gate if is_ok else None, at_utc=ts, attempt_kind=a.attempt_kind,
+            status_code=a.status_code if is_ok else (a.status_code or 502),
+        )
+        cost_items.append(ac)
+        d = a.to_attempt_dict()
+        d.update(ac.to_attempt_fields())
+        att_dicts.append(d)
+        if a.leg_id:
+            tag = a.error_class or ("gate" if a.attempt_kind == "gate_blocked" else (error_class or "error"))
+            hops.append(a.leg_id if is_ok else f"{a.leg_id} ({tag})")
+    roll = aggregate_request_cost(cost_items)
+    ps, pf = format_path_summary(hops)
+    last_a = attempts[-1] if attempts else None
+    tpl = selection.template if selection else None
+    log_data = {
+        "request_id": request_id, "timestamp": ts, "session_id": session_id, "turn_id": turn_id,
+        "client_id": str(_f(client, "id", "")), "client_label": str(_f(client, "name", "")),
+        "request_type": request_type, "template_id": str(_f(tpl, "id", "")), "template_name": str(_f(tpl, "name", "")),
+        "provider_id": str(_f(ok_prov, "id", "") or (last_a.provider_id if last_a else "")),
+        "leg_id": str(_f(ok_leg, "id", "") or (last_a.leg_id if last_a else "")),
+        "model_id": str(_f(ok_leg, "model_id", "") or (last_a.model_id if last_a else "")),
+        "protocol": ok_proto or (last_a.dst_proto if last_a else ""),
+        "config_version": config_version, "path_summary": ps, "path_full": pf,
+        "outcome_category": outcome_category, "status_code": status_code,
+        "final_error_class": error_class,
+        "final_error_message": sanitize_error_message(error_message, known_secrets=known_secrets),
+        **roll.to_log_fields(), "latency_ms": latency_ms,
+        "key_fingerprint": last_a.key_fingerprint if last_a else "",
+        "key_masked": last_a.key_masked if last_a else "",
+        "provider_request_id": last_a.provider_request_id if last_a else "",
+        "prefix_hash": prefix_hash, "user_prompt": user_prompt,
+        "route_reason": selection.reason if selection else "",
+    }
+    return log_data, att_dicts

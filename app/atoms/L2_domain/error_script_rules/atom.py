@@ -1,0 +1,213 @@
+"""[ATOM] L2_domain/error_script_rules — Error script constants, dataclasses, normalization, and validation
+Layer: L2_domain
+CLI: none | Tool: none
+Tx: none | Inputs: raw rules, preset, script mapping -> Outputs: normalized script, (errors, warnings)
+"""
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any, Literal
+
+MAX_ATTEMPTS_PER_LEG = 6
+MAX_TOTAL_ATTEMPTS = 24
+ERROR_CLASSES: tuple[str, ...] = ("5xx", "429", "4xx", "timeout", "stream_error", "key_exhausted")
+STEP_ACTIONS: tuple[str, ...] = ("retry", "cooldown_key", "mark_key_dead", "next_key", "next_leg", "stop")
+VALID_PRESETS: tuple[str, ...] = ("standard", "persistent", "fail_fast", "custom")
+_STEP_RE = re.compile(r"^([a-z_]+)(?:\((\d+(?:\.\d+)?)s?\))?$")
+
+PRESET_SCRIPTS: dict[str, dict[str, list[dict[str, Any]]]] = {
+    "standard": {
+        "5xx": [{"action": "retry", "times": 1}, {"action": "next_leg"}],
+        "429": [{"action": "cooldown_key", "seconds": 15}, {"action": "next_key"}, {"action": "next_leg"}],
+        "timeout": [{"action": "next_leg"}],
+        "stream_error": [{"action": "stop"}],
+        "key_exhausted": [{"action": "mark_key_dead"}, {"action": "next_key"}, {"action": "next_leg"}],
+        "4xx": [{"action": "stop"}],
+    },
+    "persistent": {
+        "5xx": [{"action": "retry", "times": 2}, {"action": "next_key"}, {"action": "next_leg"}],
+        "429": [
+            {"action": "cooldown_key", "seconds": 15},
+            {"action": "next_key"},
+            {"action": "retry", "times": 1},
+            {"action": "next_leg"},
+        ],
+        "timeout": [{"action": "retry", "times": 1}, {"action": "next_leg"}],
+        "stream_error": [{"action": "stop"}],
+        "key_exhausted": [{"action": "mark_key_dead"}, {"action": "next_key"}, {"action": "next_leg"}],
+        "4xx": [{"action": "stop"}],
+    },
+    "fail_fast": {c: [{"action": "stop"}] for c in ("5xx", "429", "timeout", "stream_error", "key_exhausted", "4xx")},
+}
+
+
+class ErrorScriptValidationError(ValueError):
+    http_status = 400
+    cli_exit_code = 2
+    code = "INVALID_ERROR_SCRIPT"
+
+
+@dataclass(frozen=True, slots=True)
+class FailureClassification:
+    error_class: str
+    failure_kind: str
+    status_code: int
+    is_client_4xx: bool = False
+    is_oauth: bool = False
+    quota_exhausted_until: float | None = None
+    force_next_leg: bool = False
+    force_stop: bool = False
+    reason: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class KeyMutation:
+    cred_id: str
+    target_status: Literal["cooldown", "dead", "reauth_required"]
+    cooldown_until: float
+    expected_key_generation: int
+    applied: bool
+    skipped_stale_generation: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class ErrorScriptCursor:
+    leg_id: str
+    current_cred_id: str
+    attempt_key_generation: int
+    tried_key_ids: tuple[str, ...]
+    key_retry_count: int = 0
+    leg_attempts: int = 0
+    total_attempts: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class ErrorScriptDecision:
+    directive: Literal["retry", "next_key", "next_leg", "stop"]
+    cursor: ErrorScriptCursor
+    next_cred_id: str | None = None
+    mutations: tuple[KeyMutation, ...] = ()
+    provider_quota_until: float | None = None
+    cap_reached: str | None = None
+    script_action: str = ""
+
+
+def _is_seq(v: Any) -> bool:
+    return isinstance(v, Sequence) and not isinstance(v, (str, bytes))
+
+
+def _norm_step(raw: Any) -> dict[str, Any]:
+    if isinstance(raw, str):
+        m = _STEP_RE.match(raw.strip().lower())
+        if not m or m.group(1) not in STEP_ACTIONS:
+            raise ErrorScriptValidationError(f"Invalid step string: {raw!r}")
+        act, num = m.group(1), m.group(2)
+        if act == "retry":
+            return {"action": act, "times": max(1, int(float(num))) if num else 1}
+        if act == "cooldown_key":
+            return {"action": act, "seconds": float(num) if num else 15}
+        return {"action": act}
+    if not isinstance(raw, Mapping):
+        raise ErrorScriptValidationError("Error script step must be a mapping or string")
+    act = str(raw.get("action") or "").strip()
+    if act not in STEP_ACTIONS:
+        raise ErrorScriptValidationError(f"Unknown error script action: {act!r}")
+    if act == "retry":
+        t = raw.get("times", 1)
+        if isinstance(t, bool) or not isinstance(t, int) or t < 1:
+            raise ErrorScriptValidationError(f"retry.times must be int >= 1, got {t!r}")
+        return {"action": "retry", "times": t}
+    if act == "cooldown_key":
+        s = raw.get("seconds", 15)
+        if isinstance(s, bool) or not isinstance(s, (int, float)) or float(s) <= 0:
+            raise ErrorScriptValidationError(f"cooldown_key.seconds must be > 0, got {s!r}")
+        return {"action": "cooldown_key", "seconds": int(s) if isinstance(s, int) else float(s)}
+    return {"action": act}
+
+
+def normalize_error_script(
+    rules: Any,
+    *,
+    preset: str = "standard",
+    base_script: Mapping[str, Any] | None = None,
+    fill_missing: bool = True,
+) -> dict[str, list[dict[str, Any]]]:
+    if preset not in VALID_PRESETS:
+        raise ErrorScriptValidationError(f"Invalid error_script_preset: {preset!r}")
+    if isinstance(rules, str):
+        try:
+            rules = json.loads(rules) if rules.strip() else None
+        except json.JSONDecodeError as exc:
+            raise ErrorScriptValidationError(f"Invalid JSON rules: {exc}") from exc
+    fallback = base_script or PRESET_SCRIPTS.get(preset)
+    if rules is None:
+        if fallback is None:
+            raise ErrorScriptValidationError("custom preset requires explicit rules or base_script")
+        return {k: [_norm_step(s) for s in fallback[k]] for k in ERROR_CLASSES if k in fallback}
+    if fill_missing and fallback:
+        out: dict[str, list[dict[str, Any]]] = {
+            k: [_norm_step(s) for s in fallback[k]] for k in ERROR_CLASSES if k in fallback
+        }
+    else:
+        out = {}
+    if isinstance(rules, Mapping):
+        if unknown := set(rules.keys()) - set(ERROR_CLASSES):
+            raise ErrorScriptValidationError(f"Unknown error classes: {sorted(unknown)}")
+        for cls_key, steps in rules.items():
+            if not _is_seq(steps):
+                raise ErrorScriptValidationError(f"Steps for {cls_key!r} must be a sequence")
+            out[str(cls_key)] = [_norm_step(s) for s in steps]
+        return out
+    if _is_seq(rules):
+        if len(rules) == 0 and preset == "custom" and base_script is None:
+            raise ErrorScriptValidationError("Empty rules list invalid for custom preset")
+        if fill_missing and not out:
+            out = {k: [dict(s) for s in v] for k, v in PRESET_SCRIPTS["standard"].items()}
+        for item in rules:
+            if not isinstance(item, Mapping):
+                raise ErrorScriptValidationError("List rule item must be an object")
+            on_cls = str(item.get("on") or "").strip()
+            if on_cls not in ERROR_CLASSES:
+                raise ErrorScriptValidationError(f"Invalid error class in 'on': {on_cls!r}")
+            if "steps" in item:
+                if not _is_seq(item["steps"]):
+                    raise ErrorScriptValidationError(f"steps for {on_cls!r} must be a sequence")
+                out[on_cls] = [_norm_step(s) for s in item["steps"]]
+            else:
+                built = [_norm_step({k: v for k, v in item.items() if k not in ("on", "then")})]
+                if (then_v := item.get("then")) is not None:
+                    built.extend([_norm_step(t) for t in then_v] if _is_seq(then_v) else [_norm_step(then_v)])
+                out[on_cls] = built
+        return out
+    raise ErrorScriptValidationError(f"Unsupported rules type: {type(rules).__name__}")
+
+
+def validate_error_script(script: Mapping[str, Any]) -> tuple[list[str], list[str]]:
+    if not isinstance(script, Mapping):
+        return (["Error script phải là object"], [])
+    errors = [f"Lớp lỗi không hợp lệ: {k}" for k in sorted(set(script.keys()) - set(ERROR_CLASSES))]
+    warnings: list[str] = []
+    for cls_key in ERROR_CLASSES:
+        steps = script.get(cls_key)
+        if not _is_seq(steps) or len(steps) == 0:
+            errors.append(f"Lớp {cls_key} chưa có bước nào.")
+            continue
+        try:
+            norm_steps = [_norm_step(s) for s in steps]
+        except ErrorScriptValidationError as exc:
+            errors.append(f"Lớp {cls_key}: {exc}")
+            continue
+        for idx, step in enumerate(norm_steps):
+            if step["action"] == "mark_key_dead":
+                if idx == len(norm_steps) - 1:
+                    errors.append(f"Lớp {cls_key}: mark_key_dead không thể đứng cuối chuỗi.")
+                elif norm_steps[idx + 1]["action"] not in {"next_key", "next_leg", "stop"}:
+                    errors.append(f"Lớp {cls_key}: sau mark_key_dead phải là next_key/next_leg/stop.")
+        if norm_steps[-1]["action"] not in {"next_leg", "stop"}:
+            errors.append(f"Lớp {cls_key} phải kết thúc bằng next_leg hoặc stop.")
+        if cls_key == "stream_error" and any(s["action"] == "retry" for s in norm_steps):
+            warnings.append("stream_error có bước retry: có nguy cơ trả trùng nội dung.")
+    return errors, warnings

@@ -1,0 +1,967 @@
+"""Tests for L3_protocol_bridge/upstream_http_executor (Atom #26)."""
+from __future__ import annotations
+
+import asyncio
+import json
+import socket
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from cryptography.fernet import Fernet
+
+from app.atoms.L0_foundation.crypto_aead import encrypt_secret, fingerprint_secret, mask_secret
+from app.atoms.L0_foundation.principal_auth import build_ui_admin_context
+from app.atoms.L1_persistence.repo_catalog_clients import (
+    add_leg_credential,
+    create_leg,
+    create_provider,
+)
+from app.atoms.L1_persistence.schema_ddl import init_database
+from app.atoms.L1_persistence.snapshot_ram_cache import (
+    SnapshotClient,
+    SnapshotCredential,
+    SnapshotLeg,
+    SnapshotProvider,
+    SnapshotTemplate,
+    RoutingSnapshot,
+    get_current_snapshot,
+    refresh_snapshot_from_db,
+    reset_snapshot_store,
+)
+from app.atoms.L1_persistence.sqlite_tx import transaction
+from app.atoms.L2_domain.draft_ops_engine import add_leg, assign_template, create_draft, create_template
+from app.atoms.L2_domain.draft_verify_commit import commit_draft
+from app.atoms.L2_domain.capability_and_gate import GateResult
+from app.atoms.L2_domain.error_script_engine import MAX_ATTEMPTS_PER_LEG, MAX_TOTAL_ATTEMPTS, PRESET_SCRIPTS
+from app.atoms.L2_domain.routing_selector import CandidateLegDecision, RouteSelection, select_candidate_legs
+from app.atoms.L3_protocol_bridge.bridge_client_pool import init_bridge_pool, reset_bridge_pool
+from app.atoms.L3_protocol_bridge.inbound_adapter import adapt_inbound_request
+from app.atoms.L3_protocol_bridge.upstream_http_executor import (
+    ExecutionOptions,
+    OpenUpstreamStream,
+    StreamConcurrencyError,
+    StreamConsumerResult,
+    build_pinned_request_args,
+    execute_media_passthrough,
+    execute_upstream_request,
+    get_active_stream_count,
+    prepare_pinned_target,
+    reset_stream_semaphores,
+)
+from protocol_bridge import InMemoryLRUSidecar
+
+
+def _make_snapshot_route(
+    *,
+    aead_key: bytes,
+    legs_spec: list[dict[str, Any]],
+    client_id: str = "cli-1",
+    request_type: str = "TEXT_TOOL",
+) -> tuple[RoutingSnapshot, Any]:
+    provs: dict[str, SnapshotProvider] = {}
+    legs: dict[str, SnapshotLeg] = {}
+    creds_by_id: dict[str, SnapshotCredential] = {}
+    leg_ids: list[str] = []
+    for idx, spec in enumerate(legs_spec):
+        pid = spec.get("provider_id", f"prov-{idx}")
+        lid = spec.get("leg_id", f"leg-{idx}")
+        proto = spec.get("protocol", "openai")
+        if pid not in provs:
+            provs[pid] = SnapshotProvider(
+                id=pid,
+                name=pid,
+                prefix=f"P{idx}",
+                base_url=spec.get("base_url", "https://api.example.com"),
+                protocol=proto,
+                auth_mode=spec.get("auth_mode", "api_key"),
+                billing_mode=spec.get("billing_mode", "topup"),
+                status="active",
+                balance_api_path="",
+                poll_interval_sec=300,
+                last_balance_vnd=None,
+                quota_unit="tokens",
+                quota_limit=0.0,
+                reset_day=spec.get("reset_day", 1),
+                quota_exhausted_until=0.0,
+                protocol_capabilities=spec.get("provider_pcaps", {}),
+                extra=spec.get("provider_extra", {}),
+            )
+        cred_objs: list[SnapshotCredential] = []
+        for c_idx, c_raw in enumerate(spec.get("secrets", ["sk-test-secret-12345"])):
+            cid = f"{lid}-c{c_idx}"
+            secret = c_raw["secret"] if isinstance(c_raw, dict) else str(c_raw)
+            ctype = c_raw.get("cred_type", "api_key") if isinstance(c_raw, dict) else "api_key"
+            gen = c_raw.get("key_generation", 1) if isinstance(c_raw, dict) else 1
+            ct = encrypt_secret(secret, key=aead_key)
+            sc = SnapshotCredential(
+                cred_id=cid,
+                leg_id=lid,
+                cred_type=ctype,
+                label=f"k{c_idx}",
+                secret_ciphertext=ct,
+                masked_value=mask_secret(secret),
+                key_fingerprint=fingerprint_secret(secret),
+                key_generation=gen,
+                oauth_email="",
+                oauth_refresh_ciphertext="",
+                oauth_expires_at=0.0,
+                status="active",
+                cooldown_until=0.0,
+                sort_order=c_idx,
+            )
+            cred_objs.append(sc)
+            creds_by_id[cid] = sc
+        legs[lid] = SnapshotLeg(
+            id=lid,
+            provider_id=pid,
+            name=lid,
+            model_id=spec.get("model_id", "gpt-4o"),
+            enabled=True,
+            entity_revision=1,
+            key_generation=1,
+            capabilities=spec.get("ui_caps", {"TEXT": {"supported": True, "mode": "allow"}, "TOOL": {"supported": True, "mode": "allow"}, "IMAGE": {"supported": True, "mode": "allow"}, "VIDEO": {"supported": True, "mode": "allow"}}),
+            catalog_capabilities={},
+            protocol_capabilities=spec.get("leg_pcaps", {}),
+            max_context=128000,
+            allow_context_up_to=128000,
+            max_output=16384,
+            allow_output_up_to=16384,
+            time_windows=(),
+            error_script_preset=spec.get("preset", "standard"),
+            error_script=spec.get("error_script", PRESET_SCRIPTS[spec.get("preset", "standard")]),
+            pricing={},
+            credentials=tuple(cred_objs),
+        )
+        leg_ids.append(lid)
+    tpl = SnapshotTemplate(id="tpl-1", name="Main", sort_order=0, leg_ids=tuple(leg_ids))
+    cli = SnapshotClient(
+        id=client_id,
+        name="TestClient",
+        token_hash="h",
+        token_ciphertext="c",
+        token_masked="m",
+        enabled=True,
+        is_internal=False,
+        assignments={request_type: "tpl-1"},
+    )
+    snap = RoutingSnapshot(
+        version=1,
+        catalog_rev=1,
+        built_at=1000.0,
+        providers_by_id=provs,
+        legs_by_id=legs,
+        credentials_by_id=creds_by_id,
+        templates=(tpl,),
+        templates_by_id={"tpl-1": tpl},
+        template_legs={"tpl-1": tuple(leg_ids)},
+        clients_by_id={client_id: cli},
+        token_hash_map={"h": client_id},
+        assignments={(client_id, request_type): "tpl-1"},
+    )
+    return snap, cli
+
+
+class _RawStream(httpx.AsyncByteStream):
+    def __init__(self, chunks: list[bytes]) -> None:
+        self._chunks = chunks
+
+    async def __aiter__(self):
+        for c in self._chunks:
+            yield c
+
+
+def test_ssrf_blocks_private_metadata_rebinding_and_disables_redirects(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "0")
+    key = Fernet.generate_key()
+    snap, cli = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[
+            {"leg_id": "leg-priv", "base_url": "http://169.254.169.254", "model_id": "gpt-4o"},
+            {"leg_id": "leg-ok", "base_url": "https://93.184.216.34", "model_id": "gpt-4o"},
+        ],
+    )
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions",
+        headers={},
+        payload={"model": "router", "messages": [{"role": "user", "content": "hi"}]},
+        client_id=cli.id,
+        request_id="req-ssrf-1",
+    )
+    sel = select_candidate_legs(snap, inbound.profile, client_id=cli.id)
+
+    seen_urls: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen_urls.append(str(req.url))
+        if len(seen_urls) == 1:
+            return httpx.Response(302, headers={"location": "http://169.254.169.254/latest/meta-data"})
+        return httpx.Response(200, json={"id": "c1", "model": "gpt-4o", "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "ok"}}], "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}})
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False) as client:
+            return await execute_upstream_request(
+                inbound,
+                sel,
+                http_client=client,
+                sidecar=InMemoryLRUSidecar(),
+                options=ExecutionOptions(aead_key=key, ssrf_resolve_dns=False),
+            )
+
+    outcome = asyncio.run(_run())
+    # leg-priv blocked by SSRF before HTTP call; leg-ok gets 302 (not followed) -> retries once -> 200
+    assert outcome.ok is True
+    assert all("169.254.169.254" not in u for u in seen_urls)
+    assert len(seen_urls) == 2
+
+
+def test_dns_toctou_pinning_rewrites_url_host_and_sni(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "0")
+    calls = {"count": 0}
+
+    def fake_getaddrinfo(host: str, port: int, *_a: Any, **_kw: Any):
+        calls["count"] += 1
+        ip = "93.184.216.34" if calls["count"] == 1 else "127.0.0.1"
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, port))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
+    pinned = prepare_pinned_target("https://api.example.com:8443/v1/chat/completions", resolve_dns=True)
+    assert pinned.pinned_url == "https://93.184.216.34:8443/v1/chat/completions"
+    assert pinned.host_header == "api.example.com:8443"
+    assert pinned.sni_hostname == "api.example.com"
+
+    send_url, send_hdrs, ext = build_pinned_request_args(
+        pinned, {"Authorization": "Bearer sk-1", "host": "stale.local"}, pin_dns_ip=True
+    )
+    assert send_url == "https://93.184.216.34:8443/v1/chat/completions"
+    assert send_hdrs["Host"] == "api.example.com:8443"
+    assert "host" not in send_hdrs
+    assert ext == {"sni_hostname": "api.example.com"}
+
+    # Verify MockTransport receives the pinned IP URL, Host header, and sni_hostname extension
+    key = Fernet.generate_key()
+    snap, cli = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[{"leg_id": "leg-pin", "base_url": "https://api.example.com", "model_id": "gpt-4o"}],
+    )
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions",
+        headers={},
+        payload={"model": "router", "messages": [{"role": "user", "content": "pin"}]},
+        client_id=cli.id,
+        request_id="req-pin-1",
+    )
+    sel = select_candidate_legs(snap, inbound.profile, client_id=cli.id)
+    captured: list[tuple[str, str, Any]] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        captured.append((str(req.url), req.headers.get("Host", ""), req.extensions.get("sni_hostname")))
+        return httpx.Response(200, json={"id": "c1", "model": "gpt-4o", "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "pinned"}}], "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}})
+
+    calls["count"] = 0
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False) as client:
+            return await execute_upstream_request(
+                inbound,
+                sel,
+                http_client=client,
+                sidecar=InMemoryLRUSidecar(),
+                options=ExecutionOptions(aead_key=key, ssrf_resolve_dns=True, pin_dns_ip=True),
+            )
+
+    res = asyncio.run(_run())
+    assert res.ok is True
+    assert captured == [("https://93.184.216.34/v1/chat/completions", "api.example.com", "api.example.com")]
+
+
+def test_rc11_non_stream_http_400_single_retry_and_unmatched_400(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key = Fernet.generate_key()
+    snap, cli = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[
+            {
+                "leg_id": "leg-anth",
+                "base_url": "http://127.0.0.1:9101",
+                "protocol": "anthropic",
+                "model_id": "claude-sonnet-4",
+                "provider_pcaps": {"origin_protocol": "anthropic", "thinking_api_style": "anthropic_adaptive", "anthropic_api_version": "2026-10-21"},
+            }
+        ],
+    )
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/messages",
+        headers={"anthropic-beta": "custom-beta-1"},
+        payload={
+            "model": "claude-sonnet-4",
+            "max_tokens": 1024,
+            "thinking": {"type": "adaptive"},
+            "messages": [
+                {"role": "user", "content": "Go."},
+                {"role": "assistant", "content": [{"type": "thinking", "thinking": "t", "signature": "bad"}, {"type": "text", "text": "x"}]},
+                {"role": "user", "content": "Continue."},
+            ],
+        },
+        client_id=cli.id,
+        request_id="req-rc11-1",
+    )
+    sel = select_candidate_legs(snap, inbound.profile, client_id=cli.id)
+    seen_hdrs: list[dict[str, str]] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen_hdrs.append({k.decode(): v.decode() for k, v in req.headers.raw})
+        if len(seen_hdrs) == 1:
+            return httpx.Response(400, json={"type": "error", "error": {"type": "invalid_request_error", "message": "thinking or redacted_thinking blocks cannot be modified"}})
+        return httpx.Response(200, json={"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-4", "content": [{"type": "text", "text": "ok"}], "stop_reason": "end_turn", "usage": {"input_tokens": 5, "output_tokens": 2}})
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False) as client:
+            return await execute_upstream_request(
+                inbound,
+                sel,
+                http_client=client,
+                sidecar=InMemoryLRUSidecar(),
+                options=ExecutionOptions(aead_key=key, inbound_headers={"anthropic-beta": "custom-beta-1"}),
+            )
+
+    res = asyncio.run(_run())
+    assert res.ok is True and res.outcome_category == "recovered"
+    assert len(res.attempts) == 2
+    assert res.attempts[0].recovered is False and res.attempts[1].recovered is True
+    assert "thinking-binding-controls-2026-08-01" in seen_hdrs[1].get("anthropic-beta", "")
+    assert "custom-beta-1" in seen_hdrs[1].get("anthropic-beta", "")
+
+    # Unmatched 400 emits recovery_unmatched_400 warning and stops without retry
+    def handler_unmatched(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, json={"error": {"message": "completely unrelated invalid field"}})
+
+    async def _run_unmatched():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler_unmatched), follow_redirects=False) as client:
+            return await execute_upstream_request(
+                inbound, sel, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(aead_key=key)
+            )
+
+    res2 = asyncio.run(_run_unmatched())
+    assert res2.ok is False and res2.status_code == 400
+    assert any(w.code == "recovery_unmatched_400" for w in res2.warnings)
+    assert len(res2.attempts) == 1
+
+
+def test_rc11_stream_http_400_pre_byte_single_retry_and_cleanup(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    reset_stream_semaphores()
+    key = Fernet.generate_key()
+    snap, cli = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[
+            {
+                "leg_id": "leg-anth-st",
+                "base_url": "http://127.0.0.1:9102",
+                "protocol": "anthropic",
+                "model_id": "claude-sonnet-4",
+                "provider_pcaps": {"origin_protocol": "anthropic", "thinking_api_style": "anthropic_between_tools", "anthropic_api_version": "2026-10-21"},
+            }
+        ],
+    )
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/messages",
+        headers={},
+        payload={
+            "model": "claude-sonnet-4",
+            "max_tokens": 1024,
+            "stream": True,
+            "thinking": {"type": "enabled", "budget_tokens": 512},
+            "messages": [
+                {"role": "user", "content": "Go."},
+                {"role": "assistant", "content": [{"type": "thinking", "thinking": "t", "signature": "sig_bad"}, {"type": "text", "text": "x"}]},
+                {"role": "user", "content": "Next."},
+            ],
+        },
+        client_id=cli.id,
+        request_id="req-rc11-st",
+    )
+    sel = select_candidate_legs(snap, inbound.profile, client_id=cli.id)
+    calls = {"n": 0}
+
+    def handler(_req: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            err = json.dumps({"type": "error", "error": {"type": "invalid_request_error", "message": "thinking or redacted_thinking blocks cannot be modified"}}).encode()
+            return httpx.Response(400, headers={"content-type": "application/json"}, stream=_RawStream([err]))
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=_RawStream([b"event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"]))
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False) as client:
+            res = await execute_upstream_request(
+                inbound, sel, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(aead_key=key)
+            )
+            assert res.ok is True and res.open_stream is not None
+            assert get_active_stream_count() == 1
+            await res.open_stream.aclose()
+            await res.open_stream.aclose()  # idempotent
+            assert get_active_stream_count() == 0
+            return res
+
+    res = asyncio.run(_run())
+    assert calls["n"] == 2
+    assert res.attempts[-1].recovered is True
+
+
+def test_rc04_client_error_stops_immediately_and_leg_policy_error_fails_over(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key = Fernet.generate_key()
+    # Unsupported MCP tool on leg-1 (anthropic -> UnsupportedFeatureError) fails over to leg-2 (openai_responses)
+    snap, cli = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[
+            {"leg_id": "leg-1", "base_url": "http://127.0.0.1:9103", "protocol": "openai", "model_id": "gpt-4o", "provider_pcaps": {"origin_protocol": "openai", "native_tools_policy": "reject_400"}},
+            {"leg_id": "leg-2", "base_url": "http://127.0.0.1:9104", "protocol": "openai_responses", "model_id": "gpt-5", "provider_pcaps": {"origin_protocol": "openai_responses", "native_tools_policy": "passthrough", "require_stream_for_responses": False}},
+        ],
+    )
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/responses",
+        headers={},
+        payload={
+            "model": "router",
+            "store": False,
+            "tools": [{"type": "mcp", "server_label": "docs", "server_url": "https://example.com/mcp"}],
+            "input": [{"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Use mcp"}]}],
+        },
+        client_id=cli.id,
+        request_id="req-rc04-1",
+    )
+    sel = select_candidate_legs(snap, inbound.profile, client_id=cli.id)
+    calls: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        calls.append(str(req.url))
+        return httpx.Response(200, json={"id": "resp_1", "model": "gpt-5", "status": "completed", "output": [{"id": "m1", "type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "leg2"}]}], "usage": {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2}})
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False) as client:
+            return await execute_upstream_request(inbound, sel, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(aead_key=key))
+
+    res = asyncio.run(_run())
+    assert res.ok is True and res.leg.id == "leg-2"
+    assert len(calls) == 1 and "9104" in calls[0]
+
+    # OutboundClientError (invalid payload for translation) stops immediately with 0 HTTP calls
+    bad_inbound = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions",
+        headers={},
+        payload={"model": "router", "messages": "not-a-list"},
+        client_id=cli.id,
+        request_id="req-rc04-bad",
+    )
+    calls.clear()
+
+    async def _run_bad():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False) as client:
+            return await execute_upstream_request(bad_inbound, sel, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(aead_key=key))
+
+    bad_res = asyncio.run(_run_bad())
+    assert bad_res.ok is False and bad_res.status_code == 400 and bad_res.outcome_category == "client_4xx"
+    assert calls == []
+
+
+def test_error_script_key_rotation_db_persistence_quota_and_key_gen_drift(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    aead_key = Fernet.generate_key().decode()
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", aead_key)
+    db_path = tmp_path / "router.db"
+    reset_snapshot_store()
+    init_database(db_path)
+    with transaction(db_path) as conn:
+        create_provider(conn, {"id": "p-top", "name": "Topup", "prefix": "PT", "base_url": "http://127.0.0.1:9110", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"})
+        create_leg(conn, {"id": "PT-1", "provider_id": "p-top", "name": "L1", "model_id": "gpt-4o"})
+        add_leg_credential(conn, "PT-1", {"id": "c1", "cred_type": "api_key", "label": "k1", "secret": "sk-secret-key-one-9999"})
+        add_leg_credential(conn, "PT-1", {"id": "c2", "cred_type": "api_key", "label": "k2", "secret": "sk-secret-key-two-8888"})
+        create_provider(conn, {"id": "p-sub", "name": "Sub", "prefix": "PS", "base_url": "http://127.0.0.1:9111", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "subscription", "reset_day": 15})
+        create_leg(conn, {"id": "PS-1", "provider_id": "p-sub", "name": "L2", "model_id": "gpt-4o"})
+        add_leg_credential(conn, "PS-1", {"id": "cs1", "cred_type": "api_key", "label": "ks1", "secret": "sk-secret-sub-one-7777"})
+        ctx = build_ui_admin_context({"origin": "http://127.0.0.1", "host": "127.0.0.1"}, method="POST", client_host="127.0.0.1")
+        d = create_draft(conn, ctx)
+        create_template(conn, ctx, d["draft_id"], name="T1", id="tpl-1")
+        add_leg(conn, ctx, d["draft_id"], template_id="tpl-1", leg_id="PT-1")
+        add_leg(conn, ctx, d["draft_id"], template_id="tpl-1", leg_id="PS-1")
+        assign_template(conn, ctx, d["draft_id"], client_id="cli-assistant", request_type="TEXT_TOOL", template_id="tpl-1")
+        commit_draft(conn, ctx, d["draft_id"], base_version=d["base_version"])
+
+    snap = refresh_snapshot_from_db(db_path, force=True)
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions", headers={}, payload={"model": "router", "messages": [{"role": "user", "content": "hi"}]}, client_id="cli-assistant", request_id="req-db-1"
+    )
+    sel = select_candidate_legs(snap, inbound.profile, client_id="cli-assistant")
+
+    seq = {"n": 0}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seq["n"] += 1
+        auth = req.headers.get("Authorization", "")
+        if "9999" in auth:
+            return httpx.Response(429, text="rate limit with sk-secret-key-one-9999")
+        if "8888" in auth:
+            return httpx.Response(402, text="insufficient_balance")
+        return httpx.Response(200, json={"id": "c_ok", "model": "gpt-4o", "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "sub_ok"}}], "usage": {"prompt_tokens": 2, "completion_tokens": 2, "total_tokens": 4}})
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False) as client:
+            return await execute_upstream_request(inbound, sel, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(db_path=db_path))
+
+    res = asyncio.run(_run())
+    assert res.ok is True and res.leg.id == "PS-1" and res.outcome_category == "recovered"
+    assert "sk-secret-key-one-9999" not in repr(res.attempts)
+    with sqlite3.connect(db_path) as rconn:
+        st_c1 = rconn.execute("SELECT status, cooldown_until FROM leg_credentials WHERE id = 'c1'").fetchone()
+        st_c2 = rconn.execute("SELECT status FROM leg_credentials WHERE id = 'c2'").fetchone()
+        st_cs1 = rconn.execute("SELECT total_requests, last_used_at FROM leg_credentials WHERE id = 'cs1'").fetchone()
+    assert st_c1[0] == "cooldown" and st_c1[1] > 0
+    assert st_c2[0] == "dead"
+    assert st_cs1[0] == 1 and st_cs1[1] is not None
+    assert get_current_snapshot().credentials_by_id["c2"].status == "dead"
+
+    # Key-generation drift protection + subscription 402 quota_exhausted_until
+    with transaction(db_path) as conn:
+        conn.execute("UPDATE leg_credentials SET status = 'active', cooldown_until = 0.0 WHERE id = 'c1'")
+        conn.execute("UPDATE leg_credentials SET key_generation = 99 WHERE id = 'cs1'")
+    snap2 = refresh_snapshot_from_db(db_path, force=True)
+    # Build stale selection before key_gen bump on c1
+    sel_stale = select_candidate_legs(snap2, inbound.profile, client_id="cli-assistant")
+    with transaction(db_path) as conn:
+        conn.execute("UPDATE leg_credentials SET key_generation = 55 WHERE id = 'c1'")
+
+    def handler_drift(req: httpx.Request) -> httpx.Response:
+        auth = req.headers.get("Authorization", "")
+        if "9999" in auth:
+            return httpx.Response(402, text="insufficient_balance")
+        return httpx.Response(402, text="insufficient_balance")
+
+    async def _run_drift():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler_drift), follow_redirects=False) as client:
+            return await execute_upstream_request(inbound, sel_stale, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(db_path=db_path))
+
+    res_drift = asyncio.run(_run_drift())
+    assert res_drift.ok is False
+    with sqlite3.connect(db_path) as rconn:
+        c1_after = rconn.execute("SELECT status FROM leg_credentials WHERE id = 'c1'").fetchone()
+        sub_after = rconn.execute("SELECT quota_exhausted_until FROM providers WHERE id = 'p-sub'").fetchone()
+    assert c1_after[0] == "active"  # skipped stale mutation due to key_generation drift!
+    assert sub_after[0] > 0.0  # subscription quota persisted
+    assert get_current_snapshot().providers_by_id["p-sub"].quota_exhausted_until > 0.0
+
+
+def test_error_script_caps_max_attempts_per_leg_and_max_total(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key = Fernet.generate_key()
+    many_retry_script = {
+        "5xx": [{"action": "retry", "times": 20}, {"action": "next_leg"}],
+        "429": [{"action": "next_leg"}],
+        "timeout": [{"action": "next_leg"}],
+        "stream_error": [{"action": "stop"}],
+        "key_exhausted": [{"action": "next_leg"}],
+        "4xx": [{"action": "stop"}],
+    }
+    legs_spec = [{"leg_id": f"leg-{i}", "base_url": f"http://127.0.0.1:{9200 + i}", "error_script": many_retry_script} for i in range(6)]
+    snap, cli = _make_snapshot_route(aead_key=key, legs_spec=legs_spec)
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions", headers={}, payload={"model": "router", "messages": [{"role": "user", "content": "hi"}]}, client_id=cli.id, request_id="req-cap-1"
+    )
+    sel = select_candidate_legs(snap, inbound.profile, client_id=cli.id)
+
+    def handler(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, text="server error")
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False) as client:
+            return await execute_upstream_request(inbound, sel, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(aead_key=key))
+
+    res = asyncio.run(_run())
+    assert res.ok is False and res.outcome_category == "final_error"
+    per_leg = {}
+    for a in res.attempts:
+        per_leg[a.leg_id] = per_leg.get(a.leg_id, 0) + 1
+    assert max(per_leg.values()) <= MAX_ATTEMPTS_PER_LEG
+    assert len(res.attempts) == MAX_TOTAL_ATTEMPTS
+
+
+def test_stream_semaphore_timeout_and_guaranteed_release_on_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    reset_stream_semaphores()
+    key = Fernet.generate_key()
+    snap, cli = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[{"leg_id": "leg-st", "base_url": "http://127.0.0.1:9120", "model_id": "gpt-4o"}],
+    )
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions", headers={}, payload={"model": "router", "stream": True, "messages": [{"role": "user", "content": "hi"}]}, client_id=cli.id, request_id="req-sem-1"
+    )
+    sel = select_candidate_legs(snap, inbound.profile, client_id=cli.id)
+
+    mode = {"val": "ok"}
+
+    def handler(_req: httpx.Request) -> httpx.Response:
+        if mode["val"] == "timeout":
+            raise httpx.ReadTimeout("timed out")
+        if mode["val"] == "500":
+            return httpx.Response(500, stream=_RawStream([b"err"]))
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=_RawStream([b"data: [DONE]\n\n"]))
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False) as client:
+            opts = ExecutionOptions(aead_key=key, stream_slot_limit=1, stream_slot_wait_sec=0.05)
+            res1 = await execute_upstream_request(inbound, sel, http_client=client, sidecar=InMemoryLRUSidecar(), options=opts)
+            assert res1.ok and res1.open_stream is not None
+            assert get_active_stream_count() == 1
+            with pytest.raises(StreamConcurrencyError) as exc_info:
+                await execute_upstream_request(inbound, sel, http_client=client, sidecar=InMemoryLRUSidecar(), options=opts)
+            assert exc_info.value.http_status == 503
+            await res1.open_stream.aclose()
+            assert get_active_stream_count() == 0
+
+            mode["val"] = "500"
+            res_err = await execute_upstream_request(inbound, sel, http_client=client, sidecar=InMemoryLRUSidecar(), options=opts)
+            assert not res_err.ok and get_active_stream_count() == 0
+
+            mode["val"] = "timeout"
+            res_to = await execute_upstream_request(inbound, sel, http_client=client, sidecar=InMemoryLRUSidecar(), options=opts)
+            assert not res_to.ok and get_active_stream_count() == 0
+
+            mode["val"] = "ok"
+            async def _bad_consumer(os: OpenUpstreamStream) -> StreamConsumerResult:
+                return StreamConsumerResult(ok=False, status_code=502, error_message="truncated")
+            res_cons = await execute_upstream_request(inbound, sel, http_client=client, sidecar=InMemoryLRUSidecar(), options=opts, stream_consumer=_bad_consumer)
+            assert not res_cons.ok and get_active_stream_count() == 0
+
+    asyncio.run(_run())
+
+
+def test_media_passthrough_images_and_videos(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key = Fernet.generate_key()
+    snap, cli = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[{"leg_id": "leg-img", "base_url": "http://127.0.0.1:9130", "protocol": "openai", "model_id": "gpt-image-1"}],
+        request_type="IMAGE",
+    )
+    from app.atoms.L2_domain.request_classifier import classify_request
+    prof = classify_request("/v1/images/generations", {"model": "gpt-image-1", "prompt": "cat"})
+    sel = select_candidate_legs(snap, prof, client_id=cli.id)
+
+    seen: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(str(req.url))
+        return httpx.Response(200, json={"data": [{"url": "https://example.com/cat.png"}]})
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False) as client:
+            return await execute_media_passthrough("/v1/images/generations", {"model": "gpt-image-1", "prompt": "cat"}, sel, http_client=client, options=ExecutionOptions(aead_key=key))
+
+    res = asyncio.run(_run())
+    assert res.ok and res.raw_json == {"data": [{"url": "https://example.com/cat.png"}]}
+    assert seen == ["http://127.0.0.1:9130/v1/images/generations"]
+
+
+def test_all_legs_policy_error_returns_400_and_ssrf_short_circuits_without_retry(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key = Fernet.generate_key()
+    # 1) All legs reject via OutboundLegPolicyError -> 400 (NOT 503 gate_blocked_all)
+    snap_pol, cli_pol = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[
+            {"leg_id": "leg-p1", "base_url": "http://127.0.0.1:9140", "protocol": "openai", "model_id": "gpt-4o", "provider_pcaps": {"origin_protocol": "openai", "native_tools_policy": "reject_400"}},
+            {"leg_id": "leg-p2", "base_url": "http://127.0.0.1:9141", "protocol": "openai", "model_id": "gpt-4o-mini", "provider_pcaps": {"origin_protocol": "openai", "native_tools_policy": "reject_400"}},
+        ],
+    )
+    inbound_pol = adapt_inbound_request(
+        endpoint_path="/v1/responses",
+        headers={},
+        payload={"model": "router", "store": False, "tools": [{"type": "mcp", "server_label": "docs", "server_url": "https://example.com/mcp"}], "input": [{"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Use mcp"}]}]},
+        client_id=cli_pol.id,
+        request_id="req-all-pol",
+    )
+    sel_pol = select_candidate_legs(snap_pol, inbound_pol.profile, client_id=cli_pol.id)
+
+    async def _run_pol():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _r: httpx.Response(200)), follow_redirects=False) as client:
+            return await execute_upstream_request(inbound_pol, sel_pol, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(aead_key=key))
+
+    res_pol = asyncio.run(_run_pol())
+    assert res_pol.ok is False and res_pol.status_code == 400 and res_pol.outcome_category == "client_4xx"
+    assert res_pol.error_body is not None and "error" in res_pol.error_body
+
+    # 2) SsrfBlockedError short-circuits directly to next_leg with 0 retries even under "persistent" script
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "0")
+    snap_ssrf, cli_ssrf = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[
+            {"leg_id": "leg-priv", "base_url": "http://169.254.169.254", "model_id": "gpt-4o", "preset": "persistent", "secrets": ["sk-s1", "sk-s2"]},
+            {"leg_id": "leg-pub", "base_url": "https://93.184.216.34", "model_id": "gpt-4o", "preset": "standard"},
+        ],
+    )
+    inbound_ssrf = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions", headers={}, payload={"model": "router", "messages": [{"role": "user", "content": "hi"}]}, client_id=cli_ssrf.id, request_id="req-ssrf-nr"
+    )
+    sel_ssrf = select_candidate_legs(snap_ssrf, inbound_ssrf.profile, client_id=cli_ssrf.id)
+
+    async def _run_ssrf():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _r: httpx.Response(200, json={"id": "c1", "model": "gpt-4o", "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "ok"}}], "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}})), follow_redirects=False) as client:
+            return await execute_upstream_request(inbound_ssrf, sel_ssrf, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(aead_key=key, ssrf_resolve_dns=False))
+
+    res_ssrf = asyncio.run(_run_ssrf())
+    assert res_ssrf.ok is True and res_ssrf.leg.id == "leg-pub"
+    leg_priv_attempts = [a for a in res_ssrf.attempts if a.leg_id == "leg-priv"]
+    assert len(leg_priv_attempts) == 1 and leg_priv_attempts[0].error_class == "ssrf_blocked" and leg_priv_attempts[0].script_action == "next_leg"
+
+
+def test_known_secrets_hidden_from_repr_and_cancelled_aread_closes_stream(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    reset_stream_semaphores()
+    key = Fernet.generate_key()
+    sk_secret = "sk-very-secret-token-alpha-9876"
+    opaque_secret = "opaque_bearer_secret_zeta_54321"
+    snap, cli = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[{"leg_id": "leg-sec", "base_url": "http://127.0.0.1:9150", "model_id": "gpt-4o", "secrets": [sk_secret, opaque_secret]}],
+    )
+    inbound_ns = adapt_inbound_request(endpoint_path="/v1/chat/completions", headers={}, payload={"model": "router", "messages": [{"role": "user", "content": "hi"}]}, client_id=cli.id, request_id="req-rep-1")
+    inbound_st = adapt_inbound_request(endpoint_path="/v1/chat/completions", headers={}, payload={"model": "router", "stream": True, "messages": [{"role": "user", "content": "hi"}]}, client_id=cli.id, request_id="req-rep-2")
+    sel = select_candidate_legs(snap, inbound_ns.profile, client_id=cli.id)
+
+    class _SlowCloseStream(httpx.AsyncByteStream):
+        def __init__(self) -> None:
+            self.closed = False
+        async def __aiter__(self):
+            yield b'{"error":'
+            await asyncio.sleep(5)
+        async def aclose(self) -> None:
+            self.closed = True
+
+    slow_400 = _SlowCloseStream()
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if json.loads(req.content).get("stream"):
+            return httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=_RawStream([b"data: [DONE]\n\n"]))
+        return httpx.Response(200, json={"id": "c1", "model": "gpt-4o", "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "ok"}}], "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}})
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False) as client:
+            r_ns = await execute_upstream_request(inbound_ns, sel, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(aead_key=key))
+            assert sk_secret not in repr(r_ns) and opaque_secret not in repr(r_ns)
+            r_st = await execute_upstream_request(inbound_st, sel, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(aead_key=key))
+            assert r_st.open_stream is not None
+            assert sk_secret not in repr(r_st) and sk_secret not in repr(r_st.open_stream)
+            assert opaque_secret not in repr(r_st) and opaque_secret not in repr(r_st.open_stream)
+            await r_st.open_stream.aclose()
+
+        # CancelledError during streaming resp.aread() closes slow_400 and releases semaphore
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _r: httpx.Response(400, stream=slow_400)), follow_redirects=False) as client2:
+            task = asyncio.create_task(execute_upstream_request(inbound_st, sel, http_client=client2, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(aead_key=key)))
+            await asyncio.sleep(0.02)
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+
+    asyncio.run(_run())
+    assert slow_400.closed is True
+    assert get_active_stream_count() == 0
+
+
+def test_open_upstream_stream_and_trace_use_effective_issuer_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    reset_stream_semaphores()
+    key = Fernet.generate_key()
+    snap, cli = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[{
+            "provider_id": "prov-resp",
+            "leg_id": "leg-r1",
+            "base_url": "http://127.0.0.1:9160",
+            "protocol": "openai_responses",
+            "model_id": "mock-resp-frontier",
+            "provider_extra": {"issuer_scope": "provider"},
+        }],
+    )
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/responses",
+        headers={"X-Mock-Org": "org-a"},
+        payload={"model": "mock-resp-frontier", "store": False, "stream": True, "input": [{"role": "user", "content": "hi"}]},
+        client_id=cli.id,
+        request_id="req-issuer-stream",
+    )
+    sel = select_candidate_legs(snap, inbound.profile, client_id=cli.id)
+
+    def handler(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=_RawStream([b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r1","status":"completed"}}\n\n']))
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False) as client:
+            res = await execute_upstream_request(
+                inbound,
+                sel,
+                http_client=client,
+                sidecar=InMemoryLRUSidecar(),
+                options=ExecutionOptions(aead_key=key, inbound_headers={"X-Mock-Org": "org-a"}, passthrough_mock_headers=True),
+            )
+            assert res.ok and res.open_stream is not None
+            issuer_open = res.open_stream.issuer_id
+            issuer_trace = res.attempts[-1].issuer_id
+            await res.open_stream.aclose()
+            return issuer_open, issuer_trace
+
+    issuer_open, issuer_trace = asyncio.run(_run())
+    assert issuer_open == "prov-resp:shared@org-a"
+    assert issuer_trace == "prov-resp:shared@org-a"
+
+
+def test_media_passthrough_strips_provider_extra_auth_headers(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key = Fernet.generate_key()
+    snap, cli = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[{
+            "leg_id": "leg-img",
+            "base_url": "http://127.0.0.1:9131",
+            "protocol": "openai",
+            "model_id": "gpt-image-1",
+            "provider_extra": {
+                "extra_headers": {"x-api-key": "rogue-ant", "Authorization": "Bearer rogue"},
+                "headers": {"x-goog-api-key": "rogue-goog", "X-Media-Keep": "yes"},
+            },
+        }],
+        request_type="IMAGE",
+    )
+    from app.atoms.L2_domain.request_classifier import classify_request
+    prof = classify_request("/v1/images/generations", {"model": "gpt-image-1", "prompt": "cat"})
+    sel = select_candidate_legs(snap, prof, client_id=cli.id)
+    seen_hdrs: list[dict[str, str]] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen_hdrs.append({k.lower(): v for k, v in req.headers.items()})
+        return httpx.Response(200, json={"data": [{"url": "https://example.com/cat.png"}]})
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False) as client:
+            return await execute_media_passthrough("/v1/images/generations", {"model": "gpt-image-1", "prompt": "cat"}, sel, http_client=client, options=ExecutionOptions(aead_key=key))
+
+    res = asyncio.run(_run())
+    assert res.ok is True and len(seen_hdrs) == 1
+    assert seen_hdrs[0]["x-media-keep"] == "yes"
+    assert seen_hdrs[0]["authorization"].startswith("Bearer sk-")
+    assert "x-api-key" not in seen_hdrs[0] and "x-goog-api-key" not in seen_hdrs[0]
+
+
+def test_m7_r1_cap_violation_failover_media_model_rewrite_and_rc11_warnings(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key = Fernet.generate_key()
+
+    # Bug 6: CapabilityViolationError on candidate 1 triggers AttemptTrace + failover to candidate 2
+    snap, cli = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[
+            {
+                "leg_id": "leg-bad-cap",
+                "base_url": "http://127.0.0.1:9141",
+                "protocol": "other",
+                "model_id": "gpt-4o",
+                "provider_pcaps": {"origin_protocol": "bogus_proto"},
+            },
+            {
+                "leg_id": "leg-good",
+                "base_url": "http://127.0.0.1:9142",
+                "protocol": "openai",
+                "model_id": "gpt-4o",
+            },
+        ],
+    )
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions",
+        headers={},
+        payload={"model": "gpt-4o", "messages": [{"role": "user", "content": "hi"}]},
+        client_id=cli.id,
+        request_id="req-cap-fo",
+    )
+    sel = select_candidate_legs(snap, inbound.profile, client_id=cli.id)
+
+    def _ok_handler(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"id": "c1", "model": "gpt-4o-mini", "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 3, "completion_tokens": 1, "total_tokens": 4}})
+
+    async def _run_fo():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_ok_handler), follow_redirects=False) as client:
+            return await execute_upstream_request(inbound, sel, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(aead_key=key))
+
+    res_fo = asyncio.run(_run_fo())
+    assert res_fo.ok is True and res_fo.outcome_category == "recovered"
+    assert res_fo.leg.id == "leg-good"
+    assert res_fo.attempts[0].leg_id == "leg-bad-cap"
+    assert res_fo.attempts[0].script_action == "next_leg"
+
+    # Bug 9: execute_media_passthrough rewrites "model" to leg.model_id without mutating caller payload
+    from app.atoms.L2_domain.request_classifier import classify_request
+
+    snap_img, cli_img = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[{"leg_id": "leg-img-rw", "base_url": "http://127.0.0.1:9143", "protocol": "openai", "model_id": "dall-e-3"}],
+        request_type="IMAGE",
+    )
+    caller_payload = {"model": "client-alias", "prompt": "draw a sunset"}
+    seen_bodies: list[dict[str, Any]] = []
+
+    def _img_handler(req: httpx.Request) -> httpx.Response:
+        import json as _json
+        seen_bodies.append(_json.loads(req.content.decode("utf-8")))
+        return httpx.Response(200, json={"data": [{"url": "https://example.com/sun.png"}]})
+
+    async def _run_img():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_img_handler), follow_redirects=False) as client:
+            return await execute_media_passthrough("/v1/images/generations", caller_payload, select_candidate_legs(snap_img, classify_request("/v1/images/generations", caller_payload), client_id=cli_img.id), http_client=client, options=ExecutionOptions(aead_key=key))
+
+    res_img = asyncio.run(_run_img())
+    assert res_img.ok is True
+    assert seen_bodies[0]["model"] == "dall-e-3"
+    assert caller_payload["model"] == "client-alias"
+
+    # Imp #5: rec.warnings propagated from build_recovery_request
+    from protocol_bridge import DiagnosticWarning
+    import app.atoms.L3_protocol_bridge.upstream_http_executor.atom as uhe_atom
+
+    orig_recovery = uhe_atom.build_recovery_request
+
+    def _warn_recovery(tx: Any, status: int, body: str, **kw: Any) -> Any:
+        import dataclasses as _dc
+        rec = orig_recovery(tx, status, body, **kw)
+        if rec is not None:
+            return _dc.replace(rec, warnings=(*rec.warnings, DiagnosticWarning(code="rc11_custom_warn", message="rec warning propagated")))
+        return None
+
+    monkeypatch.setattr(uhe_atom, "build_recovery_request", _warn_recovery)
+    snap_rc11, cli_rc11 = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[{"leg_id": "leg-rc11", "base_url": "http://127.0.0.1:9144", "protocol": "anthropic", "model_id": "claude-sonnet-4", "provider_pcaps": {"origin_protocol": "anthropic", "thinking_api_style": "anthropic_adaptive", "anthropic_api_version": "2026-10-21"}}],
+    )
+    inb_rc11 = adapt_inbound_request(
+        endpoint_path="/v1/messages",
+        headers={},
+        payload={
+            "model": "claude-sonnet-4", "max_tokens": 256, "thinking": {"type": "adaptive"},
+            "messages": [{"role": "user", "content": "Go."}, {"role": "assistant", "content": [{"type": "thinking", "thinking": "t", "signature": "bad"}, {"type": "text", "text": "x"}]}, {"role": "user", "content": "Next."}],
+        },
+        client_id=cli_rc11.id, request_id="req-rc11-w",
+    )
+    calls = {"n": 0}
+
+    def _rc11_h(_req: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return httpx.Response(400, json={"type": "error", "error": {"type": "invalid_request_error", "message": "thinking or redacted_thinking blocks cannot be modified"}})
+        return httpx.Response(200, json={"id": "m1", "type": "message", "role": "assistant", "model": "claude-sonnet-4", "content": [{"type": "text", "text": "ok"}], "stop_reason": "end_turn", "usage": {"input_tokens": 5, "output_tokens": 2}})
+
+    async def _run_rc11_w():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_rc11_h), follow_redirects=False) as client:
+            return await execute_upstream_request(inb_rc11, select_candidate_legs(snap_rc11, inb_rc11.profile, client_id=cli_rc11.id), http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(aead_key=key))
+
+    res_w = asyncio.run(_run_rc11_w())
+    assert res_w.ok is True and any(w.code == "rc11_custom_warn" for w in res_w.warnings)

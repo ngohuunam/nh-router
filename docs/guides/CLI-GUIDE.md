@@ -1,7 +1,7 @@
 # Sổ Tay CLI `nhctl` (CLI Guide)
 
-> **Cập nhật:** `2026-11-22` · **Đối tượng:** Người dùng kỹ thuật, DevOps automation & AI Coding Agents.  
-> **Lưu ý trạng thái:** Hợp đồng CLI `nhctl` đã được chốt tại [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md) §3.1 và sẽ được cài đặt ở **Pha 4A (`L4a_cli`)** trước lớp HTTP.
+> **Cập nhật:** `2026-11-23` · **Đối tượng:** Người dùng kỹ thuật, DevOps automation & AI Coding Agents.  
+> **Lưu ý trạng thái:** CLI `nhctl` (`L4a_cli`, `22/22` tool parity) đã được triển khai và kiểm chứng đầy đủ trong bản Backend `v0.3.0` theo [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md) §3.1.
 
 ---
 

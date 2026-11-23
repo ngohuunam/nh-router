@@ -9,9 +9,10 @@
 
 | Nhóm | Tài liệu | Vai trò & Khi nào đọc | Đường dẫn tuyệt đối |
 |---|---|---|---|
-| **Backend (Bắt đầu phiên)** | **Bắt đầu phiên Backend (`"dev be tiếp"`)** | Bảng tiến độ `33` Atom Folders (`0/33` tính đến `2026-11-22`), lệnh quét 1-hop `ATOM.md`, bẫy `RC01–RC12` & FE | `d:\Code\nh-router\app\AGENTS.md` |
-| **Backend (Kế hoạch)** | Kế hoạch tái thiết Greenfield (`v0.3.0`) | Lộ trình 7 Pha (`33` atoms), `22` tool parity, khóa 9 điểm FE `ui/dist/`, `protocol-bridge 1.0.0` | `d:\Code\nh-router\docs\BACKEND-REBUILD-PLAN.md` |
+| **Backend (Bắt đầu phiên)** | **Bắt đầu phiên Backend (`"dev be tiếp"`)** | Bảng tiến độ **`86/86` Atom Folders `APPROVED`** (`2026-11-23`, tách từ `33` gốc), lệnh quét 1-hop `ATOM.md`, bẫy `RC01–RC12` & FE | `d:\Code\nh-router\app\AGENTS.md` |
+| **Backend (Kế hoạch)** | Kế hoạch tái thiết Greenfield (`v0.3.0`) | Lộ trình 7 Pha (`33` gốc → `86` atoms sạch), `22` tool parity, khóa 9 điểm FE `ui/dist/`, `protocol-bridge 1.0.0` | `d:\Code\nh-router\docs\BACKEND-REBUILD-PLAN.md` |
 | **Backend (Guide)** | Hướng dẫn phát triển Atom (`ATOM-DEV-GUIDE`) | Template `ATOM.md`, header `[ATOM]` 4 dòng, `B1–B10`, DDL 16 bảng, cẩm nang `protocol-bridge` | `d:\Code\nh-router\docs\backend\ATOM-DEV-GUIDE.md` |
+| **Báo cáo tổng kết** | Báo cáo Build `M0–M6` + Audit `R1–R2` & Kinh nghiệm | Chi tiết `M0–M6`, `M7 R1–R2` (`20` bugs + `24` improvements), `R3–R5` để ngỏ & bài học thực chiến | `d:\Code\nh-router\docs\backend\BUILD-AND-5-ROUND-AUDIT-REPORT.md` |
 | **Skill Agent** | Skill `nhctl` & Routing Studio (`v1.0.0`) | Quy trình 9 bước, đủ `22` tools + quản trị catalog/client/logs qua `nhctl ... --json` | `d:\Code\nh-router\skills\routing-studio-agent\SKILL.md` |
 | **Tổng thể** | Đặc tả tổng thể & Bug Fix Matrix | Tổng quan kiến trúc `v0.3.0-greenfield`, danh mục docs Agent & Human | `d:\Code\nh-router\SPEC.md` |
 | **Frontend (Hoàn thiện)** | **Bắt đầu phiên UI (`"dev ui tiếp"`)** | **Web UI đã hoàn chỉnh (`30/30 APPROVED` · `96/96` Vitest PASS · `ui/dist/` đã build — CẤM sửa khi dev Backend)** | `d:\Code\nh-router\ui\AGENTS.md` |
@@ -23,14 +24,14 @@
 
 ## 2. Kiến Trúc `B1–B10` (`v0.3.0-greenfield`) & Đối Chiếu Tiến Hóa Từ `A1`–`A8`
 
-Backend mới (`0/33` atoms) tái thiết hoàn toàn theo mô hình **Folder-per-Atom** (`d:\Code\nh-router\app\atoms\<layer>\<atom_name>\`), siết chặt và thay thế chuẩn `A1`–`A8` cũ như sau:
+Backend mới (**`86/86` atoms `APPROVED`**, tách sạch zero-`;` từ `33` folder gốc ở M7 Round 1) theo mô hình **Folder-per-Atom** (`d:\Code\nh-router\app\atoms\<layer>\<atom_name>\`), siết chặt và thay thế chuẩn `A1`–`A8` cũ như sau:
 
-| Chuẩn cũ (`A1`–`A8`) | Chuẩn Greenfield hiện hành (`B1`–`B10` — `33` Atom Folders) |
+| Chuẩn cũ (`A1`–`A8`) | Chuẩn Greenfield hiện hành (`B1`–`B10` — `86` Atom Folders sạch) |
 |---|---|
-| `A1` Trần file `≤ 250` dòng (`*_atoms/*.py`) | **`B1` Trần kích thước:** `atom.py ≤ 250` dòng (`L0–L3`, `L4a_cli`) · `≤ 120` dòng (`L4b_http`) |
+| `A1` Trần file `≤ 250` dòng (`*_atoms/*.py`) | **`B1` Trần kích thước & Anti-Packing:** `atom.py ≤ 250` dòng (`L0–L3`, `L4a_cli`) · `≤ 120` dòng (`L4b_http`); **cấm `;` packing, IIFE lambda, inline suite, và dòng `> 140` cột** |
 | `A2` Facade `≤ 100` dòng, API adapter `≤ 120` dòng | **`B2` Cấu trúc 3 file/atom:** mỗi folder chỉ có `ATOM.md`, `__init__.py`, `atom.py`; không đẻ file phụ ẩn |
 | `A6` Header `[ATOM]` 3 dòng (`"""[ATOM]`, `CLI:`, `Tool:`, `Tx:`) | **`B3` Header `[ATOM]` 4 dòng đầu `atom.py`** chuẩn AST guard (xem mẫu bên dưới) |
-| `A5` Cây 2 cấp & DAG một chiều | **`B4` DAG 1 chiều 6 lớp con:** `L0_foundation` ← `L1_persistence` ← `L2_domain` ← (`L4a_cli`, `L3_protocol_bridge`) ← `L4b_http` ← `app/main.py` |
+| `A5` Cây 2 cấp & DAG một chiều | **`B4` DAG 1 chiều 6 lớp con:** `L0_foundation` ← `L1_persistence` ← `L2_domain` ← (`L4a_cli`, `L3_protocol_bridge`) ← `L4b_http` ← `app/main.py` (cấm cycle nội tầng) |
 | `A4` Đặt tên `1-Hop Glob` (cấm `utils.py`, `helpers.py`, ...) | **`B5` Cấm tên file mơ hồ** (`utils.py`, `helpers.py`, `common.py`, `misc.py`, `base.py`, `service.py`, `manager.py`, `handlers.py`, `models.py`, `schemas.py`, `tools.py`, `core.py`) |
 | `A3` Typed Pure Functions & ranh giới `Tx:` | **`B6` Explicit Transaction:** chỉ `L1/sqlite_tx` và hàm `Tx: owner` mở transaction; `L1/repo_*` (`Tx: participant`) cấm tự `.commit()`/`.rollback()` |
 | `A7` CLI Agent-First `nhctl --json` + Dual-Mode | **`B7` CLI Parity (`22/22`):** xây `L4a_cli` ở **Pha 4A trước HTTP**, Semantic Exit Codes (`0,2,3,4,5,6,7`), Dual-Mode `reload-snapshot` (bắn SSE **`routing_committed`**) |
@@ -51,42 +52,51 @@ Tx: <owner|participant|none> | Inputs: <kiểu vào> -> Outputs: <kiểu ra>
 
 ---
 
-## 3. Lệnh Tìm Kiếm 1 Bước & Định Tuyến Nhanh (`33` Atom Folders)
+## 3. Lệnh Tìm Kiếm 1 Bước & Định Tuyến Nhanh (`86` Atom Folders)
 
 ```powershell
-# Quét toàn bộ bản đồ Micro-Atom trong app/ (< 0.5s sau khi khởi tạo app/atoms/)
+# Quét toàn bộ bản đồ Micro-Atom trong app/ (< 0.5s)
 Get-ChildItem app -Recurse -Filter *.py | Select-String -Pattern '^"""\[ATOM\]|CLI:|Tool:|Tx:'
-```
-*(Hoặc chạy `nhctl map --json` khi hoàn tất Pha 4A.)*
 
-| Nhiệm vụ | Lệnh CLI `nhctl` (Pha 4A+) | Thư mục Atom đích (`app/atoms/...`) |
+# Hoặc dùng CLI chuẩn Agent-First
+C:\Python314\python.exe -m app.cli --json map
+```
+
+| Nhiệm vụ | Lệnh CLI `nhctl` | Thư mục Atom chính (`app/atoms/...`) |
 |---|---|---|
-| Mã hóa AEAD, SSRF guard, 4 Principals | — | `L0_foundation/` (`crypto_aead`, `ssrf_net_guard`, `principal_auth`) |
-| SQLite WAL, DDL 16 bảng, RAM Snapshot, Repos | — | `L1_persistence/` (`sqlite_tx`, `schema_ddl`, `snapshot_ram_cache`, `repo_*`) |
-| Phân loại, Cổng AND, Error Script, Chọn dây, Cost | `nhctl draft simulate ... --json` | `L2_domain/` (`request_classifier`, `capability_and_gate`, `error_script_engine`, `routing_selector`, `billing_and_cost`) |
-| State, Catalog, `22` tools nháp, Commit, Undo, `⌘K` | `nhctl state\|draft\|version undo\|ask --json` | `L2_domain/` (`draft_ops_engine`, `draft_verify_commit`, `assistant_ask_nl`) |
-| CLI Agent-First (`nhctl --json`, `map`, `schema`, `serve`) | `nhctl <subcommand> --json` | `L4a_cli/` (`cli_runtime`, `cli_catalog`, `cli_clients`, `cli_routing_draft`, `cli_logs_ask`) |
-| Tích hợp `protocol-bridge 1.0.0` (4×4, SSE Tap, `RC01–RC12`) | — | `L3_protocol_bridge/` (`bridge_client_pool`, `inbound_adapter`, `outbound_translator`, `upstream_http_executor`, `stream_and_response_bridge`) |
-| FastAPI Proxy 4×4, UI REST/SSE & Mount `ui/dist/` | `nhctl serve` | `L4b_http/` (`http_proxy`, `http_health_sse`, `http_routing`, `http_catalog`, `http_clients`, `http_logs_dashboard`) |
+| Mã hóa AEAD, SSRF guard, 4 Principals | — | `L0_foundation/` (`crypto_aead`, `ssrf_net_guard`, `ssrf_ip_policy`, `principal_auth`, `principal_rbac`) |
+| SQLite WAL, DDL 16 bảng, RAM Snapshot, Repos | — | `L1_persistence/` (`sqlite_tx`, `sqlite_lock_registry`, `schema_ddl`, `schema_statements`, `snapshot_ram_cache`, `snapshot_records`, `repo_*`) |
+| Phân loại, Cổng AND, Error Script, Chọn dây, Cost | `nhctl draft simulate ... --json` | `L2_domain/` (`request_classifier`, `capability_and_gate`, `time_window_schedule`, `error_script_*`, `routing_*`, `billing_*`) |
+| State, Catalog, `22` tools nháp, Commit, Undo, `⌘K` | `nhctl state\|draft\|version undo\|ask --json` | `L2_domain/` (`draft_ops_*`, `draft_validator`, `draft_diff_engine`, `draft_verify_commit`, `assistant_*`) |
+| CLI Agent-First (`nhctl --json`, `map`, `schema`, `serve`) | `nhctl <subcommand> --json` | `L4a_cli/` (`cli_runtime*`, `cli_system_commands`, `cli_catalog*`, `cli_clients`, `cli_routing_draft*`, `cli_logs_ask`) |
+| Tích hợp `protocol-bridge 1.0.0` (4×4, SSE Tap, `RC01–RC12`) | — | `L3_protocol_bridge/` (`bridge_*`, `inbound_*`, `outbound_*`, `upstream_*`, `stream_*`, `sse_event_hub`) |
+| FastAPI Proxy 4×4, UI REST/SSE & Mount `ui/dist/` | `nhctl serve` | `L4b_http/` (`http_proxy*`, `http_health_sse`, `http_control_support`, `http_agent_*`, `http_routing*`, `http_catalog*`, `http_clients`, `http_logs_*`) |
 
 ---
 
-## 4. Kiểm Thử Dự Án & Trạng Thái Hiện Tại (`2026-11-22`)
+## 4. Kiểm Thử Dự Án & Trạng Thái Hiện Tại (`2026-11-23`)
 
-- **Hiện trạng (`2026-11-22`):**
-  - **Frontend `ui/`:** Đã hoàn chỉnh — `30/30` components `APPROVED`, `33` file · `96/96` Vitest PASS, `npm run build` (`tsc && vite build` → `ui/dist/`) PASS. **Không chỉnh sửa `ui/`** trong các pha dựng lại Backend.
-  - **Backend `v0.3.0-greenfield`:** Bộ tài liệu & kế hoạch đã sẵn sàng (`0/33` atoms); **chưa chạy Pha 0** (code mock cũ trong `app/` chưa xóa, `D:\Code\protocol-bridge` chưa cài vào `C:\Python314\python.exe`).
+- **Hiện trạng (`2026-11-23`):**
+  - **Frontend `ui/`:** Đã hoàn chỉnh — `30/30` components `APPROVED`, `33` file · `96/96` Vitest PASS, `npm run build` (`tsc && vite build` → `ui/dist/`) PASS (kiểm chứng `2026-11-22`, giữ nguyên 100%). **Không chỉnh sửa `ui/`** (`Rule B10`).
+  - **Backend `v0.3.0-greenfield`:** **Hoàn tất M0–M6 + M7 Rounds 1–2** (`86/86` Micro-Atoms `APPROVED`, `618/618` Backend+Integration+E2E PASS ngày `2026-11-23`, `108/108` empirical probes PASS, Forensic Audit `CLEAN`). **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`** (xem `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV).
 
 ```powershell
-# Kiểm tra UI & Docs Spec Guard hiện hữu (luôn PASS ở mọi pha)
+# Kiểm tra nhanh Guard Kiến trúc B1–B10 & Đặc tả UI/Docs (< 10s)
 cd d:\Code\nh-router
-python -m pytest -v tests/test_design_spec.py
+C:\Python314\python.exe -m pytest -v tests/test_design_spec.py tests/atoms/test_arch_guard.py
 
-# Kiểm tra Frontend đã build (chỉ chạy để xác nhận ui/ vẫn nguyên vẹn ở Pha 6 hoặc khi cần)
+# Kiểm tra CLI map (86/86) & schema (22/22)
+C:\Python314\python.exe -m app.cli --json map
+C:\Python314\python.exe -m app.cli --json schema
+
+# Kiểm tra Frontend đã build (nếu cần xác nhận lại ui/ vẫn nguyên vẹn)
 cd d:\Code\nh-router\ui; npx vitest run; npm run build; cd d:\Code\nh-router
 
-# Pha 1–6 (khi phát triển từng atom): chạy riêng file test của atom + arch guard (< 5s)
-python -m pytest -v tests/atoms/test_<layer>_<atom>.py tests/atoms/test_arch_guard.py
+# Chạy khi sửa 1 atom cụ thể (< 5s)
+C:\Python314\python.exe -m pytest -v tests/atoms/test_<layer>_<atom>.py tests/atoms/test_arch_guard.py
+
+# Chạy toàn bộ 618 tests (Atoms + Integration + Design Spec + E2E Tiers 1–5)
+C:\Python314\python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/
 ```
 
 ### Quy tắc viết test tối ưu (< 20s / giai đoạn)

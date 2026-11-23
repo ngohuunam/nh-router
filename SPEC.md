@@ -1,8 +1,8 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.3.0-greenfield (Docs & Planning Ready)`  
-**Cập nhật:** `2026-11-22`  
-**Trạng thái:** Web UI (`ui/`, `ui/dist/`) đã hoàn thiện `30/30` components `APPROVED` · `96/96` Vitest PASS và giữ nguyên 100%; Backend chuyển sang tái thiết greenfield `33` Folder-per-Atom (`B1–B10`) tích hợp `protocol-bridge 1.0.0` (đã chốt plan + trọn bộ tài liệu Agent/Human, `0/33` atoms, chưa chạy Pha 0).
+**Phiên bản:** `0.3.0` (`v0.3.0-greenfield`)  
+**Cập nhật:** `2026-11-23`  
+**Trạng thái:** Web UI (`ui/`, `ui/dist/`) đã hoàn thiện `30/30` components `APPROVED` · `96/96` Vitest PASS (kiểm chứng lần cuối `2026-11-22`, giữ nguyên 100%); Backend `0.3.0-greenfield` đã hoàn tất **Pha 0–6 (`M0–M6`)** + **M7 Quality Rounds 1–2**: **`86/86` Micro-Atoms `APPROVED`** (tách sạch zero-`;` từ `33` folder gốc qua `6` tầng DAG `B1–B10`), **`618/618` Backend + Integration + E2E PASS** (`0` skipped), `mock_lab` `39/39` External, `RouterConformanceHarness` `7/7 + RC11`, `nhctl` `22/22` CLI parity. **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`**.
 
 ---
 
@@ -10,12 +10,12 @@
 
 `nh-router` là router proxy thế hệ mới cho các coding agent (Claude Code, Cursor, Cline, Roo Code, Codex, Gemini CLI, Hermes…), hoạt động theo nguyên tắc lõi: **chỉ định tuyến, biên dịch giao thức chuẩn mực và ghi log siêu dữ liệu — không quản lý hay cắt xén context**.
 
-| Thành phần | Trạng thái (`2026-11-22`) | Stack & Thiết kế đã chốt | Nguồn sự thật chi tiết |
+| Thành phần | Trạng thái (`2026-11-23`) | Stack & Thiết kế hiện hành | Nguồn sự thật chi tiết |
 |---|---|---|---|
-| **Frontend (`ui/`)** | **HOÀN THIỆN — CẤM SỬA** (`30/30 APPROVED`, `ui/dist/` đã build) | TypeScript + Lit 3 (Light DOM bắt buộc) + Vite 6 + `tokens.css` / `animation.css` thuần | `ui/AGENTS.md`, `docs/DESIGN.md`, `docs/design/UI-SPEC.md`, `COMPONENTS.md`, `COMPONENT-DEV-GUIDE.md` |
-| **Backend (`app/`)** | **CHUẨN BỊ PHA 0** (`0/33` Folder-per-Atom) | Python `>= 3.11` + FastAPI + SQLite WAL (`16` bảng) theo kiến trúc **33 Folder-per-Atom (`B1–B10`)**; xóa sạch code mock `0.2.0` cũ và dựng mới tích hợp **`protocol-bridge 1.0.0`** (`RC01–RC12`, 4×4 `openai ↔ anthropic ↔ openai_responses ↔ gemini_v1beta`) | `app/AGENTS.md`, `docs/BACKEND-REBUILD-PLAN.md`, `docs/backend/ATOM-DEV-GUIDE.md` |
-| **Bề mặt Agent (Chính)** | Hợp đồng sẵn sàng (xây ở Pha 4A) | **CLI Agent-First (`nhctl ... --json`)** phủ `22/22` tool `SKILL.md` + quản trị catalog/client/logs + Semantic Exit Codes (`0/2/3/4/5/6/7`) + Dual-Mode reload | `AGENTS.md`, `skills/routing-studio-agent/SKILL.md`, `docs/guides/CLI-GUIDE.md` |
-| **Kiểm thử** | `test_design_spec.py` & `96/96` Vitest PASS; Backend E2E chờ Pha 0–6 | `tests/test_design_spec.py` (UI/Docs guard) · `tests/atoms/` (`test_arch_guard.py` + `33` atom tests) · `RouterConformanceHarness` (`7/7`) · `mock_lab` (`39/39` External + `44/44` Internal) | `tests/test_design_spec.py`, `docs/BACKEND-REBUILD-PLAN.md §5` |
+| **Frontend (`ui/`)** | **HOÀN THIỆN — CẤM SỬA** (`30/30 APPROVED`, `ui/dist/` đã build, `96/96` Vitest PASS) | TypeScript + Lit 3 (Light DOM bắt buộc) + Vite 6 + `tokens.css` / `animation.css` thuần | `ui/AGENTS.md`, `docs/DESIGN.md`, `docs/design/UI-SPEC.md`, `COMPONENTS.md`, `COMPONENT-DEV-GUIDE.md` |
+| **Backend (`app/`)** | **HOÀN TẤT `M0–M6` + `M7 R1–R2`** (`86/86` Micro-Atoms `APPROVED`; `M7 R3–R5` Deferred/Optional) | Python `>= 3.11` + FastAPI + SQLite WAL (`16` bảng) theo kiến trúc **86 zero-`;` Micro-Atoms (`B1–B10` siết chặt)** across `6` lớp DAG (`L0: 5`, `L1: 18`, `L2: 21`, `L3: 17`, `L4a: 10`, `L4b: 15`) + `app/main.py` + **`protocol-bridge 1.0.0`** (`RC01–RC12`, 4×4) | `app/AGENTS.md`, `docs/BACKEND-REBUILD-PLAN.md`, `docs/backend/ATOM-DEV-GUIDE.md`, `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` |
+| **Bề mặt Agent (Chính)** | **HOÀN TẤT (`22/22` parity)** | **CLI Agent-First (`nhctl ... --json`)** phủ `22/22` tool `SKILL.md` + quản trị catalog/client/logs + Semantic Exit Codes (`0/2/3/4/5/6/7`) + Dual-Mode reload (`data/daemon.json`) | `AGENTS.md`, `skills/routing-studio-agent/SKILL.md`, `docs/guides/CLI-GUIDE.md` |
+| **Kiểm thử** | **`618/618` Backend/E2E PASS (`2026-11-23`)** · **`96/96` UI Vitest PASS (`2026-11-22`)** | `tests/test_design_spec.py` (`13/13`) · `tests/atoms/` (`453/453`, gồm `test_arch_guard.py` chống `;`/IIFE/`>140` col/cycle) · `tests/integration/` (`8/8`: `RouterConformanceHarness` `7/7+RC11`, `mock_lab` `39/39` External, `test_app_main`) · `tests/e2e/` (`144/144` Tiers 1–5) | `tests/test_design_spec.py`, `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` |
 
 ---
 
@@ -42,9 +42,10 @@
 | Tài liệu | Vai trò |
 |---|---|
 | `AGENTS.md` | Quy chuẩn tổng hợp tự động nạp cho mọi AI Agent (`B1–B10`, đối chiếu tiến hóa từ `A1–A8`, định tuyến nhanh) |
-| `app/AGENTS.md` | Điểm vào phiên làm việc Backend (`"dev be tiếp"`), bảng tiến độ `33` atoms, lệnh copy-paste & bẫy `RC01–RC12`/FE |
-| `docs/BACKEND-REBUILD-PLAN.md` | Kế hoạch tái thiết Greenfield `v0.3.0`: `33` atoms, lộ trình 7 Pha, 22 tools, khóa cứng 9 điểm FE `ui/dist/` |
+| `app/AGENTS.md` | Điểm vào phiên làm việc Backend (`"dev be tiếp"`), bảng tiến độ `86/86` atoms `APPROVED`, lệnh copy-paste & bẫy `RC01–RC12`/FE |
+| `docs/BACKEND-REBUILD-PLAN.md` | Kế hoạch tái thiết Greenfield `v0.3.0`: lộ trình 7 Pha (`33` gốc → `86` atoms sạch), `22` tools, khóa cứng 9 điểm FE `ui/dist/` |
 | `docs/backend/ATOM-DEV-GUIDE.md` | Cẩm nang code từng atom: mẫu `ATOM.md`, header `[ATOM]`, DDL 16 bảng, tích hợp `protocol-bridge 1.0.0`, hợp đồng HTTP/SSE |
+| `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` | Báo cáo tổng hợp xây dựng `M0–M6` + 2 vòng Audit (`M7 R1–R2`), phạm vi để ngỏ Rounds 3–5 & kinh nghiệm thực chiến |
 | `skills/routing-studio-agent/SKILL.md` | Skill chuẩn `v1.0.0`: mô hình miền, `22` tools + quản trị `nhctl ... --json`, quy trình 9 bước, hàng rào an toàn |
 | `ui/AGENTS.md` | Điểm vào phiên UI (`"dev ui tiếp"`) — hiện UI đã hoàn chỉnh `30/30 APPROVED` (cấm sửa trong quá trình rebuild BE) |
 | `docs/DESIGN.md`, `docs/design/UI-SPEC.md`, `COMPONENTS.md`, `COMPONENT-DEV-GUIDE.md`, `tokens.css`, `animation.css`, `mockups/INDEX.md` | Bộ đặc tả thiết kế & kiểm thử giao diện Light/Dark WCAG AA |
@@ -69,3 +70,6 @@
 | `GR-01` (`RC01`) | Thiết kế tích hợp `protocol-bridge` (`2026-11-22`) | Code cũ băm `endpoint` trong `compute_session_fingerprint` → gãy session khi failover đổi protocol | Cấm băm endpoint; dùng `protocol_bridge.compute_prefix_fingerprint(client_id, original_payload)` ở `L3/inbound_adapter` |
 | `GR-02` (`RC12`) | Kiểm toán billing `CanonicalUsage` (`2026-11-22`) | Cộng `cached_tokens` chồng lên `input_tokens` (vốn đã inclusive) làm sai `total_tokens` | Bắt buộc `total_tokens = input_tokens + output_tokens`; tách `uncached_input = max(0, input_tokens - (cached_tokens or 0) - cache_write_tokens)` ở `L2/billing_and_cost` |
 | `GR-03` | Rà soát `schema_ddl` vs `ui/dist/` (`2026-11-22`) | Dùng chung cột `capabilities_json` giữa Routing Gate UI (`TEXT/TOOL/VISION`) và `ProtocolCapabilities` gây `unknown_capability_key` khi `strict_config=True` | Tách cột **`protocol_capabilities_json`** riêng trên `providers` & `legs`; khóa `providers.protocol` CHECK mở rộng (`openai`, `anthropic`, `openai_responses`, `gemini`, `gemini_v1beta`, `other`) |
+| `M6-01`..`M6-16` + `M6-I2` | M6.2 Tier 5 Adversarial Challengers (`2026-11-23`) | Lỗ hổng `crypto_aead` quote/OAuth prose, `requested_model` ở `simulate`, `NaN`/`Infinity` proxy JSON, incremental stream body limit, `urlsplit` query-URL parity ở `http_catalog` & `cli_catalog`, SPA `405`/`404`, `BridgeClientPool.reset()` & `warmup()` | **ĐÃ VÁ XONG** + `24/24` tests `test_tier5_adversarial.py` (`454/454` Backend PASS) |
+| `M7-R1-01`..`10` + `;`-Split | M7 Quality Round 1 & Forensic Auditor (`2026-11-23`) | `535` `;` packing lách `B1` (`28/33` atoms); `post_reveal_key` truthy `"false"`; `ProtocolBridgeError`/`CapabilityViolationError` crash `500`; probe bỏ qua OAuth; `parse_catalog_bool`; `stream_live_sse` đứt stream giữ `200`; `build_media_wire` không ghi `leg.model_id`; snapshot swap trước `COMMIT` | **TÁCH SẠCH `33 → 86` ATOMS** + siết `test_arch_guard.py` (`_check_anti_packing`, DFS cycle) + vá đủ 10 bugs & 12 improvements (`579/579` PASS, Forensic Audit `CLEAN`) |
+| `M7-R2-01`..`10` + `RC09`-SSE | M7 Quality Round 2 Security/Auth/Tx & E2E Investigator (`2026-11-23`) | `Basic` prose redaction; header CTL/non-ASCII `502`/`500`; `X-Agent-Id` CRLF; thiếu eager `time_windows`/`error_script` check; `undo_version(1)` mất attrs sau purge (`backfill_v1_leg_states`); `OperationalError` → `500` thay `503`; `Host: testserver` & `Sec-Fetch-Site: none` & `post_test_key` RBAC; rò rỉ secret ở `last_error`/`terminal_error`/`wire_shape`; `--secret` argv & default daemon token non-loopback; `stream_live_sse` TCP-coalescing `test_fa6_rc09` | **ĐÃ VÁ ĐỦ 10 BUGS + 12 IMPROVEMENTS + `_split_lf`/event-level `pending` ở `stream_live_sse`** (`618/618` PASS, `108/108` probes PASS, Forensic Audit `CLEAN`) |

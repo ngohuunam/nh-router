@@ -1,0 +1,239 @@
+"""[ATOM] L2_domain/routing_overlay_view — Routing types, draft state overlay, credential iterator & path formatter
+Layer: L2_domain
+CLI: none | Tool: none
+Tx: none | Inputs: RoutingSnapshot | draft_state, catalog, clients -> Outputs: view dict, credentials, path str
+"""
+from __future__ import annotations
+
+import copy
+import sqlite3
+import time
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any
+
+from app.atoms.L1_persistence.repo_catalog_clients import list_catalog, list_clients
+from app.atoms.L1_persistence.repo_routing_drafts import (
+    RoutingNotFoundError,
+    RoutingRepoError,
+    get_draft,
+    get_live_routing_state,
+    opt_bool,
+    opt_int,
+)
+from app.atoms.L1_persistence.snapshot_ram_cache import RoutingSnapshot
+from app.atoms.L2_domain.capability_and_gate import DEFAULT_SHORT_COOLDOWN_WAIT_S, GateResult
+from app.atoms.L2_domain.error_script_engine import ErrorScriptValidationError, normalize_error_script
+
+class RoutingSelectorError(ValueError):
+    http_status, cli_exit_code, code = 400, 2, "ROUTING_SELECTOR_ERROR"
+class SelectorValidationError(RoutingSelectorError):
+    http_status, cli_exit_code, code = 400, 2, "VALIDATION_ERROR"
+class SelectorNotFoundError(RoutingSelectorError, LookupError):
+    http_status, cli_exit_code, code = 404, 3, "NOT_FOUND"
+SimulationTargetNotFoundError = SelectorNotFoundError
+
+@dataclass(frozen=True, slots=True)
+class CandidateLegDecision:
+    leg: Any
+    provider: Any | None
+    gate: GateResult
+    initial_cred: Any | None
+    credentials: tuple[Any, ...] = ()
+
+@dataclass(frozen=True, slots=True)
+class RouteSelection:
+    template: Any | None
+    client: Any | None
+    candidates: tuple[CandidateLegDecision, ...]
+    blocked_status: int | None = None
+    outcome_category: str = ""
+    reason: str = ""
+    @property
+    def usable_legs(self) -> tuple[CandidateLegDecision, ...]:
+        return tuple(c for c in self.candidates if c.gate.allowed)
+    @property
+    def selected_legs(self) -> tuple[CandidateLegDecision, ...]:
+        return self.usable_legs
+    @property
+    def status_code(self) -> int:
+        return self.blocked_status if self.blocked_status is not None else (200 if self.usable_legs else 503)
+
+
+@dataclass(frozen=True, slots=True)
+class SimResult:
+    final_status: int
+    outcome_category: str
+    path_summary: str
+    path_full: str
+    steps: list[dict[str, str]]
+    leg_id: str | None = None
+    route_reason: str = ""
+    gate_blocked: bool = False
+    error_reason: str = ""
+    template_id: str | None = None
+    client_id: str | None = None
+    request_type: str = "TEXT_TOOL"
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "final_status": self.final_status, "outcome_category": self.outcome_category,
+            "path_summary": self.path_summary, "path_full": self.path_full,
+            "steps": [dict(s) for s in self.steps], "leg_id": self.leg_id,
+            "route_reason": self.route_reason, "gate_blocked": self.gate_blocked,
+            "error_reason": self.error_reason, "template_id": self.template_id,
+            "client_id": self.client_id, "request_type": self.request_type,
+        }
+
+
+def _v(obj: Any, key: str, default: Any = None) -> Any:
+    return obj.get(key, default) if isinstance(obj, Mapping) else getattr(obj, key, default)
+
+
+def _cid(cred: Any) -> str:
+    if isinstance(cred, Mapping):
+        return str(cred.get("id") or cred.get("cred_id") or "")
+    return str(getattr(cred, "cred_id", "") or getattr(cred, "id", ""))
+
+
+def _ts(at_utc: datetime | float | int | None) -> tuple[datetime, float]:
+    if at_utc is None:
+        dt = datetime.now(timezone.utc)
+    elif isinstance(at_utc, datetime):
+        dt = at_utc.replace(tzinfo=timezone.utc) if at_utc.tzinfo is None else at_utc.astimezone(timezone.utc)
+    else:
+        dt = datetime.fromtimestamp(float(at_utc), tz=timezone.utc)
+    return dt, dt.timestamp()
+
+
+def _src_maps(
+    source: RoutingSnapshot | Mapping[str, Any],
+) -> tuple[Mapping[str, Any], Mapping[str, Any], Mapping[tuple[str, str], str]]:
+    if isinstance(source, RoutingSnapshot):
+        return source.providers_by_id, source.legs_by_id, source.assignments
+    return source.get("providers_by_id", {}), source.get("legs_by_id", {}), source.get("assignments", {})
+
+
+def resolve_client(source: RoutingSnapshot | Mapping[str, Any], id_or_name: str) -> Any | None:
+    if not (key := str(id_or_name or "").strip()):
+        return None
+    cmap = source.clients_by_id if isinstance(source, RoutingSnapshot) else source.get("clients_by_id", {})
+    return cmap[key] if key in cmap else next((c for c in cmap.values() if _v(c, "name") == key), None)
+
+
+def resolve_template(source: RoutingSnapshot | Mapping[str, Any], id_or_name: str) -> Any | None:
+    if not (key := str(id_or_name or "").strip()):
+        return None
+    tmap = source.templates_by_id if isinstance(source, RoutingSnapshot) else source.get("templates_by_id", {})
+    if key in tmap:
+        return tmap[key]
+    tpls = source.templates if isinstance(source, RoutingSnapshot) else source.get("templates", ())
+    return next((t for t in tpls if _v(t, "name") == key), None)
+
+
+def overlay_draft_state(
+    draft_state: Mapping[str, Any], catalog: Mapping[str, Any], clients: Sequence[Mapping[str, Any]] = (),
+) -> dict[str, Any]:
+    provs = {str(p["id"]): copy.deepcopy(dict(p)) for p in (catalog.get("providers") or ())}
+    legs = {str(lg["id"]): copy.deepcopy(dict(lg)) for lg in (catalog.get("legs") or ())}
+    for lid, ov in (draft_state.get("leg_overrides") or {}).items():
+        if lid not in legs or not isinstance(ov, Mapping) or not isinstance((fields := ov.get("fields", ov)), Mapping):
+            continue
+        lg = legs[lid]
+        if "enabled" in fields:
+            try:
+                lg["enabled"] = opt_bool(fields["enabled"], "enabled")
+            except RoutingRepoError as exc:
+                raise SelectorValidationError(str(exc)) from exc
+        if isinstance(fields.get("capabilities"), Mapping):
+            caps = copy.deepcopy(dict(lg.get("capabilities") or {}))
+            for ck, cv in fields["capabilities"].items():
+                caps[ck] = {**caps[ck], **cv} if isinstance(cv, Mapping) and isinstance(caps.get(ck), Mapping) else copy.deepcopy(cv)
+            lg["capabilities"] = caps
+        for col in ("allow_context_up_to", "allow_output_up_to"):
+            if col in fields:
+                try:
+                    iv = opt_int(fields[col], col)
+                except RoutingRepoError as exc:
+                    raise SelectorValidationError(str(exc)) from exc
+                if iv is None:
+                    raise SelectorValidationError(f"{col} is required")
+                lg[col] = iv
+        if "time_windows" in fields:
+            lg["time_windows"] = copy.deepcopy(list(fields["time_windows"] or ()))
+        if "error_script_preset" in fields or "error_script" in fields:
+            prev_preset = str(lg.get("error_script_preset") or "")
+            preset = str(fields.get("error_script_preset") or prev_preset or "standard")
+            lg["error_script_preset"] = preset
+            reset_base = preset != "custom" and "error_script_preset" in fields and ("error_script" not in fields or preset != prev_preset)
+            base = None if reset_base else lg.get("error_script")
+            try:
+                lg["error_script"] = normalize_error_script(fields.get("error_script"), preset=preset, base_script=base)
+            except ErrorScriptValidationError as exc:
+                raise SelectorValidationError(str(exc)) from exc
+    deleted = {str(x) for x in (draft_state.get("deleted_client_ids") or ())}
+    renames = {str(k): str(v) for k, v in (draft_state.get("client_renames") or {}).items()}
+    d_assigns, c_by_id, assigns = (draft_state.get("client_assignments") or {}), {}, {}
+    for c in clients:
+        if (cid := str(c["id"])) in deleted:
+            continue
+        slots = dict(d_assigns[cid] if cid in d_assigns else (c.get("assignments") or {}))
+        c_by_id[cid] = {**copy.deepcopy(dict(c)), "name": renames.get(cid, str(c["name"])), "assignments": slots}
+        for rt, tid in slots.items():
+            if tid:
+                assigns[(cid, str(rt))] = str(tid)
+    for cid, raw_slots in d_assigns.items():
+        if (scid := str(cid)) in deleted or scid in c_by_id or not isinstance(raw_slots, Mapping):
+            continue
+        slots = dict(raw_slots)
+        c_by_id[scid] = {"id": scid, "name": renames.get(scid, scid), "enabled": True, "is_internal": False, "assignments": slots}
+        for rt, tid in slots.items():
+            if tid:
+                assigns[(scid, str(rt))] = str(tid)
+    tpls = [copy.deepcopy(dict(t)) for t in (draft_state.get("templates") or ())]
+    return {
+        "providers_by_id": provs, "legs_by_id": legs, "templates": tpls,
+        "templates_by_id": {str(t["id"]): t for t in tpls}, "clients_by_id": c_by_id, "assignments": assigns,
+    }
+
+
+def build_live_routing_view(conn: sqlite3.Connection, *, draft_id: str | None = None) -> dict[str, Any]:
+    cat, clients = list_catalog(conn), list_clients(conn)
+    if draft_id is not None:
+        try:
+            state = get_draft(conn, draft_id).state
+        except RoutingNotFoundError as exc:
+            raise SelectorNotFoundError(str(exc)) from exc
+    else:
+        state = get_live_routing_state(conn).to_draft_state()
+    return overlay_draft_state(state, cat, clients)
+
+
+def iter_usable_credentials(
+    leg: Any, *, now_ts: float | None = None, short_cooldown_wait_s: float = DEFAULT_SHORT_COOLDOWN_WAIT_S,
+) -> tuple[Any, ...]:
+    ts = time.time() if now_ts is None else float(now_ts)
+    active, expired, short = [], [], []
+    for cred in _v(leg, "credentials", ()) or ():
+        st = str(_v(cred, "status", "")).lower()
+        if st == "active":
+            active.append(cred)
+        elif st == "cooldown":
+            cd = float(_v(cred, "cooldown_until", 0.0) or 0.0)
+            if cd <= ts:
+                expired.append(cred)
+            elif (cd - ts) <= short_cooldown_wait_s:
+                short.append((cd, cred))
+    short.sort(key=lambda item: item[0])
+    return (*active, *expired, *(c for _, c in short))
+
+
+def format_path_summary(
+    summary_hops: Sequence[str], full_hops: Sequence[str] | None = None, *, max_hops: int = 3,
+) -> tuple[str, str]:
+    s_list = [str(h) for h in summary_hops]
+    p_full = " -> ".join(str(h) for h in (full_hops if full_hops is not None else s_list))
+    if len(s_list) <= max_hops:
+        return " -> ".join(s_list), p_full
+    return f"{s_list[0]} -> ... (+{len(s_list) - 2} leg) -> {s_list[-1]}", p_full

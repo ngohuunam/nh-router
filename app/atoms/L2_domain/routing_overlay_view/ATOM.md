@@ -1,0 +1,24 @@
+# ATOM: L2_domain/routing_overlay_view
+
+Status: APPROVED
+Layer: L2_domain
+Tx: none
+CLI: none
+Tool: none
+Test File: tests/atoms/test_L2_routing_overlay_view.py
+Verified At: 2026-11-23 09:15
+
+## 1. Trách Nhiệm Nguyên Tử
+Cung cấp các kiểu kết quả định tuyến (`CandidateLegDecision`, `RouteSelection`, `SimResult`), giải mã ID/tên (`resolve_client`, `resolve_template`), phủ trạng thái bản nháp lên catalog (`overlay_draft_state`, `build_live_routing_view`), lọc credential khả dụng (`iter_usable_credentials`), và định dạng chuỗi đường đi ASCII (`format_path_summary`).
+
+## 2. Hợp Đồng Đầu Vào / Đầu Ra
+- Export trong `__init__.py` (`__all__`): `RoutingSelectorError`, `SelectorValidationError`, `SelectorNotFoundError`, `SimulationTargetNotFoundError`, `CandidateLegDecision`, `RouteSelection`, `SimResult`, `_v`, `_cid`, `_ts`, `_src_maps`, `resolve_client`, `resolve_template`, `overlay_draft_state`, `build_live_routing_view`, `iter_usable_credentials`, `format_path_summary`.
+
+## 3. Bất Biến & Các Trường Hợp Lỗi
+- `overlay_draft_state` không ghi DB, giữ client mới thêm trong `client_assignments`, và chuẩn hóa `error_script` khi đổi preset.
+- `format_path_summary` dùng `" -> "` (ASCII) và rút gọn chuỗi > 3 hops thành `"{first} -> ... (+N leg) -> {last}"`.
+
+## 4. Kết Quả Kiểm Chứng
+- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_routing_overlay_view.py`
+- Passed: `3/3` (`test_L2_routing_overlay_view.py`) (`atom.py` 239` lines)
+- Chưa verify: Chạy kèm `test_arch_guard.py` sau khi Worker 2B/2C hoàn tất.

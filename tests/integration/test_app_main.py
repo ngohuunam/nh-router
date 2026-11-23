@@ -1,0 +1,445 @@
+"""Integration tests for app.main FastAPI assembly, lifespan, UI mount, and end-to-end flows."""
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app.atoms.L1_persistence.repo_catalog_clients import (
+    add_leg_credential,
+    create_leg,
+    create_provider,
+    get_provider,
+    list_catalog,
+)
+from app.atoms.L1_persistence.repo_logs_metrics import query_request_logs, record_request_log
+from app.atoms.L1_persistence.schema_ddl import init_database
+from app.atoms.L1_persistence.snapshot_ram_cache import get_default_store
+from app.atoms.L1_persistence.sqlite_tx import read_transaction, transaction
+from app.atoms.L3_protocol_bridge.bridge_client_pool import (
+    atom as pool_atom,
+    get_async_http_client,
+    get_default_bridge_pool,
+    init_bridge_pool,
+    reset_bridge_pool,
+)
+from app.main import create_app
+
+ROOT_DIR = Path(__file__).resolve().parent.parent.parent
+UI_DIST_DIR = ROOT_DIR / "ui" / "dist"
+HDR = {"Origin": "http://127.0.0.1:8000"}
+
+
+def test_lifespan_startup_db_cooldown_reset_retention_ui_mount_and_shutdown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "integration-test-secret-0123456789abcd")
+    monkeypatch.delenv("NH_ADMIN_TOKEN", raising=False)
+    db_path = tmp_path / "nested" / "app_main.db"
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    init_database(db_path)
+
+    now = time.time()
+    with transaction(db_path) as tx:
+        p = create_provider(
+            tx,
+            {
+                "id": "prov-1",
+                "name": "OpenAI",
+                "protocol": "openai",
+                "base_url": "https://api.openai.com/v1",
+                "prefix": "OA",
+                "auth_mode": "api_key",
+                "billing_mode": "topup",
+            },
+        )
+        tx.execute("UPDATE providers SET quota_exhausted_until = ? WHERE id = ?", (now - 60.0, p["id"]))
+        lg = create_leg(
+            tx,
+            {
+                "id": "leg-1",
+                "provider_id": p["id"],
+                "name": "OA-4o",
+                "model_id": "gpt-4o",
+                "max_context": 128000,
+                "allow_context_up_to": 128000,
+                "max_output": 16384,
+                "allow_output_up_to": 16384,
+            },
+        )
+        add_leg_credential(
+            tx,
+            lg["id"],
+            {
+                "id": "cred-cd",
+                "label": "cd-key",
+                "secret": "sk-test-cd-1234567890",
+                "status": "cooldown",
+                "cooldown_until": now - 60.0,
+            },
+        )
+        record_request_log(
+            tx,
+            {
+                "request_id": "req-old-70d",
+                "timestamp": now - 70.0 * 86400.0,
+                "session_id": "sess-old",
+                "turn_id": "turn-old",
+                "outcome_category": "success",
+                "status_code": 200,
+            },
+        )
+        record_request_log(
+            tx,
+            {
+                "request_id": "req-recent",
+                "timestamp": now - 60.0,
+                "session_id": "sess-new",
+                "turn_id": "turn-new",
+                "outcome_category": "success",
+                "status_code": 200,
+            },
+        )
+
+    monkeypatch.setattr(pool_atom, "_SHARED_SSL_CTX", None)
+    reset_bridge_pool(reset_sidecar=True)
+    app = create_app(db_path=db_path, ui_dist_dir=UI_DIST_DIR, retention_interval_sec=60.0)
+    http_client_ref = None
+    warmed_clients: list[httpx.AsyncClient] = []
+    try:
+        with TestClient(app) as client:
+            assert app.state.db_path == db_path
+            assert app.state.snapshot_cache is get_default_store()
+            assert app.state.sse_hub is not None
+            assert app.state.sse_tickets is not None
+            assert not app.state.retention_task.done()
+
+            # Verify lifespan pre-warmed SSL context, sidecar, and HTTP client before any proxy call
+            pool = get_default_bridge_pool()
+            assert pool_atom._SHARED_SSL_CTX is not None
+            assert pool._sidecar is not None
+            warmed_clients = [cl for _, cl in pool._http_clients.values()]
+            assert len(warmed_clients) >= 1 and all(not cl.is_closed for cl in warmed_clients)
+
+            # Expired cooldown & quota reset reflected in DB and RAM snapshot
+            snap = app.state.snapshot_cache.get_current_snapshot()
+            cred_snap = next(c for c in snap.legs_by_id["leg-1"].credentials if c.cred_id == "cred-cd")
+            assert cred_snap.status == "active"
+            assert cred_snap.cooldown_until == 0.0
+            with read_transaction(db_path) as rx:
+                assert get_provider(rx, "prov-1")["quota_exhausted_until"] == 0.0
+                assert list_catalog(rx)["legs"][0]["credentials"][0]["status"] == "active"
+
+            # Wait briefly for initial retention pass to purge >60d log
+            for _ in range(40):
+                with read_transaction(db_path) as rx:
+                    ids = [it["request_id"] for it in query_request_logs(rx)["items"]]
+                if "req-old-70d" not in ids:
+                    break
+                time.sleep(0.05)
+            assert ids == ["req-recent"]
+
+            # /health
+            h = client.get("/health")
+            assert h.status_code == 200
+            hb = h.json()
+            assert hb["status"] == "ok" and hb["routing_version"] >= 1
+
+            # ui/dist/ static mount & route precedence
+            root_resp = client.get("/")
+            assert root_resp.status_code == 200
+            assert "text/html" in root_resp.headers["content-type"]
+            assert "<html" in root_resp.text.lower()
+
+            asset_js = next((UI_DIST_DIR / "assets").glob("*.js"))
+            a_resp = client.get(f"/assets/{asset_js.name}")
+            assert a_resp.status_code == 200
+
+            # /v1/* and /api/* MUST NOT be shadowed by StaticFiles
+            unauth_proxy = client.post("/v1/chat/completions", json={"model": "gpt-4o", "messages": []})
+            assert unauth_proxy.status_code == 401
+            assert client.get("/api/routing/state").status_code == 200
+
+            # ui_admin same-origin CSRF enforcement
+            assert client.post("/api/routing/drafts", json={}).status_code == 403
+            dr = client.post("/api/routing/drafts", headers=HDR, json={})
+            assert dr.status_code == 200
+            client.delete(f"/api/routing/drafts/{dr.json()['draft_id']}", headers=HDR)
+
+            # Ensure bridge http client created on active loop is closed on lifespan exit
+            http_client_ref = get_async_http_client()
+            assert not http_client_ref.is_closed
+
+        assert app.state.retention_task.done()
+        assert all(cl.is_closed for cl in warmed_clients)
+        assert http_client_ref is not None and http_client_ref.is_closed
+    finally:
+        reset_bridge_pool()
+
+
+def test_end_to_end_control_plane_sse_and_proxy_flow(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "integration-test-secret-0123456789abcd")
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    monkeypatch.delenv("NH_ADMIN_TOKEN", raising=False)
+    db_path = tmp_path / "e2e_main.db"
+
+    def _mock_upstream(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "id": "cmpl-main-1",
+                "object": "chat.completion",
+                "model": "gpt-4o",
+                "choices": [{"index": 0, "message": {"role": "assistant", "content": "hello from main"}, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 12, "completion_tokens": 4, "total_tokens": 16},
+            },
+        )
+
+    app = create_app(db_path=db_path, ui_dist_dir=UI_DIST_DIR, retention_interval_sec=3600.0)
+    try:
+        with TestClient(app) as client:
+            init_bridge_pool(transport=httpx.MockTransport(_mock_upstream), reset_sidecar=True)
+
+            # 1. Provision catalog + template + client via HTTP control plane
+            assert client.post(
+                "/api/providers",
+                headers=HDR,
+                json={"id": "prov-e2e", "name": "LocalMock", "prefix": "LM", "base_url": "http://127.0.0.1:9350/v1", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+            ).status_code == 200
+            assert client.post(
+                "/api/legs",
+                headers=HDR,
+                json={"id": "leg-e2e", "provider_id": "prov-e2e", "name": "LM-4o", "model_id": "gpt-4o", "max_context": 128000, "allow_context_up_to": 128000, "max_output": 16384, "allow_output_up_to": 16384},
+            ).status_code == 200
+            assert client.post(
+                "/api/legs/leg-e2e/keys",
+                headers=HDR,
+                json={"id": "cred-e2e", "label": "k1", "secret": "sk-up-e2e-999999"},
+            ).status_code == 200
+
+            did = client.post("/api/routing/drafts", headers=HDR, json={}).json()["draft_id"]
+            assert client.post(f"/api/routing/drafts/{did}/ops", headers=HDR, json={"tool": "create_template", "args": {"id": "tpl-e2e", "name": "E2E Chain"}}).status_code == 200
+            assert client.post(f"/api/routing/drafts/{did}/ops", headers=HDR, json={"tool": "add_leg", "args": {"template_id": "tpl-e2e", "leg_id": "leg-e2e"}}).status_code == 200
+            assert client.post(f"/api/routing/drafts/{did}/commit", headers=HDR, json={"base_version": 1, "summary": "Setup E2E"}).status_code == 200
+
+            cli_resp = client.post("/api/clients", headers=HDR, json={"id": "cli-e2e", "name": "E2E Client", "text_tool_template": "tpl-e2e"})
+            assert cli_resp.status_code == 200
+            cli_token = cli_resp.json()["token"]
+
+            # 2. Issue single-use SSE ticket and verify /api/events + request_logged broadcast
+            ticket_resp = client.post("/api/sse/ticket", headers=HDR, json={})
+            assert ticket_resp.status_code == 200
+            ticket = ticket_resp.json()["ticket"]
+
+            async def _sse_and_proxy() -> list[tuple[str, dict[str, Any]]]:
+                received: list[tuple[str, dict[str, Any]]] = []
+                disconnect = asyncio.Event()
+                raw_chunks: list[str] = []
+
+                scope = {
+                    "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "GET", "scheme": "http",
+                    "path": "/api/events", "raw_path": b"/api/events", "query_string": f"ticket={ticket}".encode("utf-8"),
+                    "headers": [], "client": ("127.0.0.1", 50002), "server": ("127.0.0.1", 8000), "app": app,
+                }
+
+                async def receive() -> dict[str, Any]:
+                    await disconnect.wait()
+                    return {"type": "http.disconnect"}
+
+                async def send(msg: dict[str, Any]) -> None:
+                    if msg["type"] == "http.response.body" and (b := msg.get("body")):
+                        raw_chunks.append(b.decode("utf-8"))
+                        if "event: request_logged" in "".join(raw_chunks):
+                            disconnect.set()
+
+                sse_task = asyncio.create_task(app(scope, receive, send))
+                for _ in range(40):
+                    if "event: connected" in "".join(raw_chunks):
+                        break
+                    await asyncio.sleep(0.02)
+
+                proxy_r = await asyncio.to_thread(
+                    client.post,
+                    "/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {cli_token}"},
+                    json={"model": "gpt-4o", "messages": [{"role": "user", "content": "hi"}]},
+                )
+                assert proxy_r.status_code == 200
+                assert proxy_r.json()["choices"][0]["message"]["content"] == "hello from main"
+
+                await asyncio.wait_for(sse_task, timeout=3.0)
+                for block in "".join(raw_chunks).split("\n\n"):
+                    lines = [ln for ln in block.splitlines() if ln.startswith(("event:", "data:"))]
+                    if len(lines) >= 2:
+                        received.append((lines[0].removeprefix("event: ").strip(), json.loads(lines[1].removeprefix("data: "))))
+                return received
+
+            events = asyncio.run(_sse_and_proxy())
+            assert [e[0] for e in events] == ["connected", "request_logged"]
+            assert events[1][1]["status_code"] == 200
+            assert events[1][1]["client_id"] == "cli-e2e"
+    finally:
+        reset_bridge_pool()
+
+
+def test_live_uvicorn_all_8_routes_and_all_index_assets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    secret_key = "integration-test-secret-0123456789abcd"
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", secret_key)
+    monkeypatch.delenv("NH_ADMIN_TOKEN", raising=False)
+    db_path = tmp_path / "live_8_routes.db"
+    init_database(db_path)
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        port = int(s.getsockname()[1])
+    base_url = f"http://127.0.0.1:{port}"
+
+    env = {
+        **os.environ,
+        "NH_ROUTER_DB": str(db_path),
+        "NH_ROUTER_DB_PATH": str(db_path),
+        "NH_ROUTER_DATA_DIR": str(tmp_path),
+        "NH_ROUTER_DAEMON_FILE": str(tmp_path / "daemon.json"),
+        "NH_ROUTER_SECRET_KEY": secret_key,
+    }
+    env.pop("NH_ADMIN_TOKEN", None)
+
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port), "--log-level", "warning"],
+        cwd=str(ROOT_DIR),
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        deadline = time.monotonic() + 45.0
+        healthy = False
+        with httpx.Client(trust_env=False, timeout=2.0) as hc:
+            while time.monotonic() < deadline:
+                if proc.poll() is not None:
+                    out, err = proc.communicate(timeout=2)
+                    raise AssertionError(f"uvicorn exited early ({proc.returncode}): {out}\n{err}")
+                try:
+                    if hc.get(f"{base_url}/health").status_code == 200:
+                        healthy = True
+                        break
+                except Exception:
+                    pass
+                time.sleep(0.1)
+        if not healthy:
+            proc.terminate()
+            try:
+                out, err = proc.communicate(timeout=5.0)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                out, err = proc.communicate(timeout=2.0)
+            raise AssertionError(
+                f"uvicorn failed health check at {base_url} within 45.0s\n"
+                f"stdout={out}\nstderr={err}"
+            )
+
+        with httpx.Client(base_url=base_url, trust_env=False, timeout=10.0) as client:
+            r_root = client.get("/")
+            assert r_root.status_code == 200
+            assert "text/html" in r_root.headers.get("content-type", "")
+            assert "<nh-app" in r_root.text
+
+            index_html = (UI_DIST_DIR / "index.html").read_text(encoding="utf-8")
+            asset_paths = sorted(set(re.findall(r"""(?:src|href)=["'](/assets/[^"']+)["']""", index_html)))
+            assert len(asset_paths) >= 2, f"Expected JS + CSS assets in index.html, got {asset_paths}"
+            for ap in asset_paths:
+                r_asset = client.get(ap)
+                assert r_asset.status_code == 200, f"Asset {ap} failed: {r_asset.status_code}"
+
+            r_health = client.get("/health")
+            assert r_health.status_code == 200 and r_health.json()["status"] == "ok"
+
+            r_ticket = client.post("/api/sse/ticket", headers={"Origin": base_url}, json={})
+            assert r_ticket.status_code == 200 and r_ticket.json().get("ticket")
+
+            r_cat = client.get("/api/routing/catalog")
+            assert r_cat.status_code == 200 and {"providers", "legs"} <= set(r_cat.json().keys())
+
+            r_state = client.get("/api/routing/state")
+            assert r_state.status_code == 200 and {"version", "templates", "clients"} <= set(r_state.json().keys())
+
+            r_cli = client.get("/api/clients")
+            assert r_cli.status_code == 200 and "clients" in r_cli.json()
+
+            r_dash = client.get("/api/dashboard/metrics")
+            assert r_dash.status_code == 200 and {"kpis", "token_summary"} <= set(r_dash.json().keys())
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5.0)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=2.0)
+
+
+def test_m7_r1_lifespan_startup_audit_daemon_json_and_sse_hub_close(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    import json
+    from app.atoms.L1_persistence.repo_catalog_clients import create_leg, create_provider
+    from app.atoms.L1_persistence.schema_ddl import init_database
+    from app.atoms.L1_persistence.sqlite_tx import transaction
+
+    data_dir = tmp_path / "daemon-rt"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    db_path = data_dir / "nh_router.db"
+    monkeypatch.setenv("NH_ROUTER_DATA_DIR", str(data_dir))
+    monkeypatch.setenv("NH_ROUTER_PORT", "19455")
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "integration-test-secret-0123456789abcd")
+
+    init_database(db_path)
+    with transaction(db_path) as conn:
+        create_provider(conn, {"id": "p-aud", "name": "Aud", "prefix": "AU", "base_url": "https://api.example.com", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"})
+        create_leg(conn, {"id": "AU-1", "provider_id": "p-aud", "name": "L1", "model_id": "gpt-4o", "protocol_capabilities": {"unknown_startup_key": True}})
+
+    daemon_file = data_dir / "daemon.json"
+    caplog.set_level("WARNING")
+    app = create_app(db_path=db_path, ui_dist_dir=UI_DIST_DIR, retention_interval_sec=3600.0)
+    try:
+        with TestClient(app):
+            assert daemon_file.is_file()
+            d_info = json.loads(daemon_file.read_text(encoding="utf-8"))
+            assert d_info["port"] == 19455 and isinstance(d_info["pid"], int)
+            assert app.state.sse_hub._closed is False
+            assert any("Startup RC05" in rec.message and "AU-1" in rec.message for rec in caplog.records)
+        assert app.state.sse_hub._closed is True
+        assert not daemon_file.exists()
+    finally:
+        reset_bridge_pool()
+
+
+def test_m7_r2_app_main_adds_nosniff_header(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.main import create_app
+
+    monkeypatch.setenv("NH_ROUTER_DB", str(tmp_path / "nosniff.db"))
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "unit-test-secret-nosniff-012345")
+    try:
+        app = create_app()
+        with TestClient(app) as client:
+            r = client.get("/health")
+            assert r.status_code == 200
+            assert r.headers.get("x-content-type-options") == "nosniff"
+    finally:
+        reset_bridge_pool()
+

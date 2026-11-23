@@ -1,0 +1,38 @@
+# ATOM: L3_protocol_bridge/outbound_translator
+
+Status: APPROVED
+Layer: L3_protocol_bridge
+Tx: none
+CLI: none
+Tool: none
+Test File: tests/atoms/test_L3_outbound_translator.py
+Verified At: 2026-11-23 06:32
+
+## 1. Trách Nhiệm Nguyên Tử
+Dịch request theo từng cặp `(leg x credential)` bên trong vòng lặp failover (`RC04`), dựng `issuer_id` (`RC02`: mặc định `f"{leg_id}:{cred_id}"`, hoặc `f"{provider_id}:shared"` khi `provider.extra.issuer_scope == "provider"` kèm `@<X-Mock-Org>` khi `NH_PASSTHROUGH_MOCK_HEADERS=1`), phân loại lỗi dịch giao thức (`OutboundClientError` 400 dừng ngay vs `OutboundLegPolicyError` chuyển leg), giải mã AEAD secret credential và dựng auth headers, dựng URL đích (`RC07` tương thích cả root URL lẫn `/v1` và Gemini `action_suffix`), hợp nhất headers không phân biệt hoa thường (`Anthropic-Version` ghi đè, `anthropic-beta` union không trùng, `X-Mock-Org`/`X-Mock-Scenario` theo `NH_PASSTHROUGH_MOCK_HEADERS`), và hỗ trợ dựng lại wire cho retry `RC11`. Được gọi bởi `L3/upstream_http_executor` (M4.2).
+
+## 2. Hợp Đồng Đầu Vào / Đầu Ra
+- Export trong `__init__.py` (`__all__`):
+  - `OutboundClientError` (`http_status`, `code`, `spec_ref`, `details`, `bridge_err`, `to_error_dict()`)
+  - `OutboundLegPolicyError` (`http_status`, `code`, `spec_ref`, `details`, `bridge_err`, `to_error_dict()`)
+  - `OutboundCredentialError(ValueError)`
+  - `@dataclass(frozen=True, slots=True) class OutboundTranslation(tx, issuer_id, dst_proto, target_model, leg_id, cred_id, url, headers, base_headers, upstream_stream, warnings)`
+  - `build_issuer_id(leg_id: str, cred_id: str) -> str`
+  - `decrypt_credential_secret(cred: SnapshotCredential | Mapping[str, Any], *, aead_key: str | bytes | None = None) -> str`
+  - `build_auth_headers(dst_proto: str, secret: str, *, auth_mode: str = "api_key", cred_type: str = "api_key") -> dict[str, str]`
+  - `build_upstream_url(base_url: str, dst_proto: str, target_model: str, action_suffix: str = "") -> str`
+  - `merge_upstream_headers(base_headers, extra_headers, *, inbound_headers=None, passthrough_mock_headers=None, include_anthropic_inbound=True) -> dict[str, str]`
+  - `translate_for_attempt(...) -> OutboundTranslation`
+  - `rebuild_translation_wire(tx: RequestTranslation, *, base_url: str, target_model: str, base_headers: Mapping[str, str], inbound_headers: Mapping[str, str] | None = None, passthrough_mock_headers: bool | None = None) -> tuple[str, dict[str, str]]`
+
+## 3. Bất Biến & Các Trường Hợp Lỗi
+- `(StatelessGuardError, InvalidProtocolPayloadError)` -> `OutboundClientError` (dừng ngay, HTTP 400, cấm failover).
+- `(CapabilityViolationError, UnsupportedFeatureError)` -> `OutboundLegPolicyError` (thoát vòng credential, failover sang leg khác).
+- `decrypt_credential_secret` thiếu/rỗng hoặc lỗi `CryptoError` -> `OutboundCredentialError` (không lộ ciphertext/secret trong thông báo lỗi hay `repr`).
+- `merge_upstream_headers` duyệt `inbound_headers.multi_items()` khi có (hoặc `.items()`) để giữ nguyên toàn bộ `Anthropic-Beta` / `anthropic-version` lặp lại từ `httpx.Headers` / Starlette `Headers`, chỉ cho phép allowlist (`anthropic-version`, `anthropic-beta` khi `include_anthropic_inbound=True`; `X-Mock-Org`, `X-Mock-Scenario` khi `allow_mock=True`); lọc bỏ header xác thực cạnh tranh (`authorization`, `x-api-key`, `x-goog-api-key`) từ `provider.extra` trước khi áp `auth_hdrs`, và chặn rò rỉ `Host`, `Content-Length`, `X-Admin-Token`.
+- `issuer_scope="provider"` chỉ hợp lệ khi toàn bộ leg/credential của provider dùng chung 1 ranh giới org/issuer upstream (như `mock_lab`); mặc định luôn dùng `f"{leg_id}:{cred_id}"`. Khi `allow_mock=True`, `_resolve_mock_headers` chỉ strip khoảng trắng ngang `" \t"` (`str(rv).strip(" \t")`) rồi chuẩn hóa đồng nhất `X-Mock-Org`/`X-Mock-Scenario` cho cả `issuer_id` và `headers`, từ chối ký tự điều khiển ASCII (`ord(c) < 32` hoặc `127`, kể cả `\r`/`\n`/`\x1f` ở đầu/cuối hoặc đứng một mình) và header lặp khác giá trị bằng `OutboundClientError` (`400`); khi `NH_PASSTHROUGH_MOCK_HEADERS=0` (`allow_mock=False`), `X-Mock-Org` và `X-Mock-Scenario` bị bỏ qua/tước hoàn toàn khỏi cả `issuer_id` và `headers`.
+
+## 4. Kết Quả Kiểm Chứng
+- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_outbound_translator.py tests/atoms/test_arch_guard.py`
+- Passed: `21/21` (`test_L3_outbound_translator.py`, 14 test functions incl. 8 parametrized cases) PASS (`2026-11-23 06:32`, `atom.py` `213` dòng)
+- Đã verify tích hợp runtime với `L3/upstream_http_executor`, `RouterConformanceHarness`, và `mock_lab` external (`39/39`).

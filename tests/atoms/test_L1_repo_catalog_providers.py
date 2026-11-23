@@ -1,0 +1,103 @@
+"""Unit tests for L1_persistence/repo_catalog_providers."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from app.atoms.L1_persistence.repo_catalog_providers import (
+    create_provider,
+    delete_provider,
+    get_provider,
+    update_provider,
+)
+from app.atoms.L1_persistence.repo_row_codec import CatalogConflictError, CatalogValidationError
+from app.atoms.L1_persistence.schema_ddl import init_database
+from app.atoms.L1_persistence.sqlite_tx import transaction
+
+
+def test_provider_create_update_ssrf_and_protocol_cleanup(tmp_path: Path) -> None:
+    db = tmp_path / "prov.db"
+    init_database(db)
+    with transaction(db) as conn:
+        with pytest.raises(CatalogValidationError):
+            create_provider(
+                conn,
+                {
+                    "name": "Bad",
+                    "prefix": "B",
+                    "base_url": "http://169.254.169.254",
+                    "protocol": "openai",
+                    "auth_mode": "api_key",
+                    "billing_mode": "topup",
+                },
+            )
+        p = create_provider(
+            conn,
+            {
+                "name": "OpenAI Main",
+                "prefix": "O",
+                "base_url": "https://api.openai.com",
+                "protocol": "openai",
+                "auth_mode": "api_key",
+                "billing_mode": "topup",
+                "protocol_capabilities": {"origin_protocol": "openai"},
+            },
+        )
+        assert p["id"] == "prov-openai-main"
+        updated = update_provider(conn, p["id"], {"protocol": "anthropic"})
+        assert "origin_protocol" not in updated["protocol_capabilities"]
+        assert get_provider(conn, p["id"])["protocol"] == "anthropic"
+
+
+def test_delete_provider_blocked_when_leg_exists(tmp_path: Path) -> None:
+    db = tmp_path / "prov2.db"
+    init_database(db)
+    with transaction(db) as conn:
+        p = create_provider(
+            conn,
+            {
+                "id": "p1",
+                "name": "P1",
+                "prefix": "P",
+                "base_url": "https://api.example.com",
+                "protocol": "openai",
+                "auth_mode": "api_key",
+                "billing_mode": "topup",
+            },
+        )
+        conn.execute(
+            "INSERT INTO legs (id, provider_id, name, model_id, catalog_capabilities_json, capabilities_json, "
+            "error_script_json, created_at, updated_at) VALUES ('P-1', 'p1', 'L1', 'm1', '{}', '{}', '{}', 1.0, 1.0)"
+        )
+        with pytest.raises(CatalogConflictError):
+            delete_provider(conn, "p1")
+        conn.execute("DELETE FROM legs WHERE id = 'P-1'")
+        delete_provider(conn, p["id"])
+
+
+def test_m7_r2_provider_url_float_and_int_bounds(tmp_path: Path) -> None:
+    db = tmp_path / "prov_r2.db"
+    init_database(db)
+    base = {
+        "name": "Base", "prefix": "B", "base_url": "https://api.example.com",
+        "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+    }
+    with transaction(db) as conn:
+        for bad in (
+            {**base, "topup_url": "javascript:alert(1)"},
+            {**base, "manage_url": "data:text/html,x"},
+            {**base, "balance_api_path": "//evil.com/steal"},
+            {**base, "last_balance_vnd": float("nan")},
+            {**base, "last_ping_ms": "bad"},
+            {**base, "poll_interval_sec": 0},
+            {**base, "reset_day": 99},
+            {**base, "id": "bad/id"},
+        ):
+            with pytest.raises(CatalogValidationError):
+                create_provider(conn, bad)
+        p = create_provider(conn, {**base, "topup_url": "https://pay.example.com", "reset_day": 15})
+        with pytest.raises(CatalogValidationError):
+            update_provider(conn, p["id"], {"balance_api_path": "//evil.com"})
+        with pytest.raises(CatalogValidationError):
+            update_provider(conn, p["id"], {"poll_interval_sec": -1})

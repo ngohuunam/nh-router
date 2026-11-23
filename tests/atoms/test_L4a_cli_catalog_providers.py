@@ -1,0 +1,142 @@
+"""Unit tests for L4a_cli/cli_catalog_providers."""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+import httpx
+import pytest
+
+from app.atoms.L4a_cli.cli_catalog_providers import (
+    _cmd_catalog_list,
+    _cmd_provider_add,
+    _cmd_provider_delete,
+    _cmd_provider_list,
+    _cmd_provider_probe,
+    _cmd_provider_update,
+    _parse_bool,
+    _parse_json,
+)
+from app.atoms.L4a_cli.cli_runtime_core import CLI_ADMIN_CONTEXT, CliCommandError
+
+
+def test_catalog_providers_parse_helpers_and_crud(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("NH_ROUTER_DB", str(tmp_path / "cat_prov.db"))
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-secret-cat-prov")
+    real_client = httpx.Client
+
+    def _offline(*args: object, **kwargs: object) -> httpx.Client:
+        kwargs["transport"] = httpx.MockTransport(
+            lambda req: (_ for _ in ()).throw(httpx.ConnectError("off", request=req))
+        )
+        return real_client(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(httpx, "Client", _offline)
+
+    assert _parse_bool("true") is True
+    assert _parse_json("", "time_windows_json") == []
+    with pytest.raises(CliCommandError):
+        _parse_json("{bad", "extra_json")
+
+    ns_add = argparse.Namespace(
+        id="prov-p1",
+        name="Prov P1",
+        prefix="P1",
+        base_url="https://api.openai.com/v1",
+        protocol="openai",
+        auth_mode="api_key",
+        billing_mode="topup",
+        status=None,
+        balance_api_path=None,
+        poll_interval_sec=None,
+        topup_url=None,
+        manage_url=None,
+        plan_name=None,
+        quota_unit=None,
+        quota_limit=None,
+        reset_day=None,
+        protocol_capabilities_json=None,
+        extra_json=None,
+    )
+    added = _cmd_provider_add(ns_add, CLI_ADMIN_CONTEXT)
+    assert added.data["provider"]["id"] == "prov-p1"
+
+    listed = _cmd_provider_list(argparse.Namespace(), CLI_ADMIN_CONTEXT)
+    assert [p["id"] for p in listed.data["providers"]] == ["prov-p1"]
+
+    ns_upd = argparse.Namespace(
+        provider_id="prov-p1",
+        name="Prov P1 Updated",
+        prefix=None,
+        base_url=None,
+        protocol=None,
+        auth_mode=None,
+        billing_mode=None,
+        status=None,
+        balance_api_path=None,
+        poll_interval_sec=None,
+        topup_url=None,
+        manage_url=None,
+        plan_name=None,
+        quota_unit=None,
+        quota_limit=None,
+        reset_day=None,
+        protocol_capabilities_json=None,
+        extra_json=None,
+    )
+    updated = _cmd_provider_update(ns_upd, CLI_ADMIN_CONTEXT)
+    assert updated.data["provider"]["name"] == "Prov P1 Updated"
+
+    cat = _cmd_catalog_list(argparse.Namespace(), CLI_ADMIN_CONTEXT)
+    assert len(cat.data["providers"]) == 1
+
+    deleted = _cmd_provider_delete(argparse.Namespace(provider_id="prov-p1"), CLI_ADMIN_CONTEXT)
+    assert deleted.data["deleted"] is True
+
+
+def test_catalog_providers_probe_success_and_validation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("NH_ROUTER_DB", str(tmp_path / "cat_probe.db"))
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-secret-cat-probe")
+    real_client = httpx.Client
+
+    def _mock_probe(*args: object, **kwargs: object) -> httpx.Client:
+        def _h(req: httpx.Request) -> httpx.Response:
+            if req.url.path.endswith("/models"):
+                return httpx.Response(200, json={"data": [{"id": "gpt-5"}]})
+            raise httpx.ConnectError("off", request=req)
+
+        kwargs["transport"] = httpx.MockTransport(_h)
+        return real_client(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(httpx, "Client", _mock_probe)
+
+    ns_add = argparse.Namespace(
+        id="prov-prb",
+        name="Prov Probe",
+        prefix="PR",
+        base_url="https://api.openai.com/v1",
+        protocol="openai",
+        auth_mode="api_key",
+        billing_mode="topup",
+        status=None,
+        balance_api_path=None,
+        poll_interval_sec=None,
+        topup_url=None,
+        manage_url=None,
+        plan_name=None,
+        quota_unit=None,
+        quota_limit=None,
+        reset_day=None,
+        protocol_capabilities_json=None,
+        extra_json=None,
+    )
+    _cmd_provider_add(ns_add, CLI_ADMIN_CONTEXT)
+
+    with pytest.raises(CliCommandError):
+        _cmd_provider_probe(argparse.Namespace(provider_id="prov-prb", cred_id=None, timeout=0.0), CLI_ADMIN_CONTEXT)
+
+    res = _cmd_provider_probe(argparse.Namespace(provider_id="prov-prb", cred_id=None, timeout=5.0), CLI_ADMIN_CONTEXT)
+    assert res.data["ok"] is True
+    assert res.data["models"] == ["gpt-5"]

@@ -1,0 +1,208 @@
+"""[ATOM] L3_protocol_bridge/upstream_stream_outcome — Stream/non-stream 2xx handoff and failure error-script persistence
+Layer: L3_protocol_bridge
+CLI: none | Tool: none
+Tx: owner | Inputs: OpenUpstreamStream / raw_d, failure metadata -> Outputs: UpstreamExecutionOutcome | failure tuple
+"""
+from __future__ import annotations
+
+import copy
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+import httpx
+from protocol_bridge import DiagnosticWarning, RequestTranslation
+
+from app.atoms.L0_foundation.ssrf_net_guard import SsrfBlockedError
+from app.atoms.L2_domain.error_script_engine import (
+    ErrorScriptCursor,
+    ErrorScriptDecision,
+    FailureClassification,
+    classify_upstream_failure,
+    persist_credential_success,
+    persist_script_mutations,
+    read_live_key_generation,
+    sanitize_error_message,
+    step_error_script,
+)
+from app.atoms.L3_protocol_bridge.bridge_client_pool import ResolvedLegBridge
+from app.atoms.L3_protocol_bridge.upstream_exec_types import (
+    AttemptTrace,
+    ExecutionOptions,
+    OpenUpstreamStream,
+    StreamConsumerResult,
+    UpstreamExecutionOutcome,
+    _f,
+    _req_id_hdr,
+)
+
+
+def handle_non_stream_success(
+    *,
+    st: int,
+    raw_d: dict[str, Any],
+    bs_res: StreamConsumerResult | None,
+    cand: Any,
+    cred: Any,
+    rb: ResolvedLegBridge | None,
+    eff_tx: RequestTranslation | None,
+    eff_iid: str,
+    attempts: list[AttemptTrace],
+    secrets: list[str],
+    warnings: list[DiagnosticWarning],
+    had_err: bool,
+    rc11: bool,
+    e_url: str,
+    e_hdrs: dict[str, str],
+    pay: dict[str, Any],
+    rh: dict[str, str],
+    ms: float,
+    dst_p: str,
+    cid: str,
+    kfp: str,
+    kmask: str,
+    ts: float,
+    opts: ExecutionOptions,
+) -> UpstreamExecutionOutcome:
+    lid = str(_f(cand.leg, "id", ""))
+    pid = str(_f(cand.provider, "id", ""))
+    mid = str(_f(cand.leg, "model_id", ""))
+    persist_credential_success(opts.db_path, cid, ts)
+    sfx = eff_tx.action_suffix if eff_tx else ""
+    pw = eff_tx.payload if eff_tx else pay
+    prid = _req_id_hdr(rh) or str(raw_d.get("id") or "")
+    attempts.append(
+        AttemptTrace(
+            len(attempts) + 1, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask,
+            "upstream_call", "", st, "", "", "", rc11, e_url, sfx,
+            dict(e_hdrs), copy.deepcopy(pw), False, prid, ms, ts,
+        )
+    )
+    return UpstreamExecutionOutcome(
+        True, st, "recovered" if (had_err or rc11) else "success",
+        response_headers=rh, raw_json=raw_d, buffered_stream=bs_res,
+        leg=cand.leg, provider=cand.provider, cred=cred, gate=cand.gate,
+        resolved_bridge=rb, effective_tx=eff_tx, attempts=tuple(attempts),
+        known_secrets=tuple(secrets), warnings=tuple(warnings),
+    )
+
+
+async def handle_stream_success(
+    *,
+    resp: httpx.Response,
+    cand: Any,
+    cred: Any,
+    rb: ResolvedLegBridge,
+    eff_tx: RequestTranslation,
+    eff_iid: str,
+    attempts: list[AttemptTrace],
+    secrets: list[str],
+    warnings: list[DiagnosticWarning],
+    had_err: bool,
+    rc11: bool,
+    e_url: str,
+    e_hdrs: dict[str, str],
+    rh: dict[str, str],
+    ms: float,
+    dst_p: str,
+    cid: str,
+    kfp: str,
+    kmask: str,
+    ts: float,
+    opts: ExecutionOptions,
+    rel: Callable[[], None],
+    stream_consumer: Callable[[OpenUpstreamStream], Awaitable[StreamConsumerResult]] | None,
+) -> tuple[bool, UpstreamExecutionOutcome | None, int, str, BaseException | None]:
+    lid, pid, mid = str(_f(cand.leg, "id", "")), str(_f(cand.provider, "id", "")), str(_f(cand.leg, "model_id", ""))
+    eff_iid = eff_tx.issuer_id or eff_iid
+    os_obj = OpenUpstreamStream(
+        resp, cand.leg, cand.provider, cred, cand.gate, rb, eff_tx, eff_iid,
+        tuple(attempts), tuple(secrets), had_err or rc11, tuple(warnings), rel,
+    )
+    if stream_consumer is None:
+        try:
+            persist_credential_success(opts.db_path, cid, ts)
+            tr_ok = AttemptTrace(
+                len(attempts) + 1, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask,
+                "upstream_call", "", resp.status_code, "", "", "", rc11, e_url,
+                eff_tx.action_suffix, dict(e_hdrs), copy.deepcopy(eff_tx.payload),
+                True, _req_id_hdr(rh), ms, ts,
+            )
+            attempts.append(tr_ok)
+            os_obj.attempts = tuple(attempts)
+        except BaseException:
+            await os_obj.aclose()
+            raise
+        out = UpstreamExecutionOutcome(
+            True, resp.status_code, "recovered" if (had_err or rc11) else "success",
+            response_headers=rh, open_stream=os_obj, leg=cand.leg, provider=cand.provider,
+            cred=cred, gate=cand.gate, resolved_bridge=rb, effective_tx=eff_tx,
+            attempts=tuple(attempts), known_secrets=tuple(secrets), warnings=tuple(warnings),
+        )
+        return True, out, 0, "", None
+
+    prov_t = AttemptTrace(
+        len(attempts) + 1, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask,
+        "upstream_call", "", 200, "", "", "", rc11, e_url,
+        eff_tx.action_suffix, dict(e_hdrs), copy.deepcopy(eff_tx.payload),
+        True, _req_id_hdr(rh), ms, ts,
+    )
+    os_obj.attempts = (*attempts, prov_t)
+    try:
+        cres = await stream_consumer(os_obj)
+    except BaseException:
+        await os_obj.aclose()
+        raise
+    if cres.live_iter is None or not cres.ok:
+        await os_obj.aclose()
+    warnings.extend(cres.warnings)
+    if cres.ok:
+        try:
+            persist_credential_success(opts.db_path, cid, ts)
+            attempts.append(prov_t)
+        except BaseException:
+            await os_obj.aclose()
+            raise
+        out = UpstreamExecutionOutcome(
+            True, 200, "recovered" if (had_err or rc11) else "success",
+            response_headers=rh, buffered_stream=cres, leg=cand.leg, provider=cand.provider,
+            cred=cred, gate=cand.gate, resolved_bridge=rb, effective_tx=eff_tx,
+            attempts=tuple(attempts), known_secrets=tuple(secrets), warnings=tuple(warnings),
+        )
+        return True, out, 0, "", None
+    st = cres.status_code or 502
+    err_txt = cres.error_message or "Upstream stream incomplete"
+    net_exc = TimeoutError(cres.error_message) if cres.status_code == 504 else None
+    return False, None, st, err_txt, net_exc
+
+
+def handle_attempt_failure(
+    *,
+    attempt_no: int, cand: Any, cid: str, eff_iid: str, kfp: str, kmask: str, ctype: str,
+    gen0: int, cur: ErrorScriptCursor, script: Any, st: int, err_txt: str,
+    net_exc: BaseException | None, rh: dict[str, str], e_url: str,
+    eff_tx: RequestTranslation | None, e_hdrs: dict[str, str], pay: dict[str, Any],
+    up_st: bool, ms: float, dst_p: str, ts: float, secrets: list[str],
+    opts: ExecutionOptions, rc11: bool,
+) -> tuple[ErrorScriptDecision, FailureClassification, str, int, AttemptTrace]:
+    lid, pid, mid = str(_f(cand.leg, "id", "")), str(_f(cand.provider, "id", "")), str(_f(cand.leg, "model_id", ""))
+    clean_err = sanitize_error_message(err_txt or net_exc, known_secrets=secrets)
+    if isinstance(net_exc, SsrfBlockedError):
+        cls = FailureClassification("ssrf_blocked", "ssrf_blocked", 502, force_next_leg=True, reason=clean_err)
+    else:
+        cls = classify_upstream_failure(
+            status_code=st or None, body_text=clean_err, exc=net_exc, stream_started=False,
+            billing_mode=str(_f(cand.provider, "billing_mode", "topup")),
+            reset_day=int(_f(cand.provider, "reset_day", 1)), is_oauth=(ctype == "oauth"), now=ts,
+        )
+    live_gen = read_live_key_generation(opts.db_path, cid, gen0)
+    dec = step_error_script(cur, cls, script, available_keys=cand.credentials, current_key_generation=live_gen, now=ts)
+    persist_script_mutations(opts.db_path, dec, pid, clean_err, ts, opts.refresh_snapshot)
+    trace = AttemptTrace(
+        attempt_no, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask,
+        "upstream_call", "", st or (504 if cls.error_class == "timeout" else 502),
+        cls.error_class, clean_err, dec.script_action, rc11, e_url,
+        eff_tx.action_suffix if eff_tx else "", dict(e_hdrs),
+        copy.deepcopy(eff_tx.payload if eff_tx else pay), up_st, _req_id_hdr(rh), ms, ts,
+    )
+    last_st = st if cls.is_client_4xx else (504 if cls.error_class == "timeout" else 502)
+    return dec, cls, clean_err, last_st, trace

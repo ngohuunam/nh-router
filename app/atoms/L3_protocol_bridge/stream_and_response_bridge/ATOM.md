@@ -1,0 +1,38 @@
+# ATOM: L3_protocol_bridge/stream_and_response_bridge
+
+Status: APPROVED
+Layer: L3_protocol_bridge
+Tx: owner
+CLI: none
+Tool: none
+Test File: tests/atoms/test_L3_stream_and_response_bridge.py
+Verified At: 2026-11-23 11:05
+
+## 1. Trách Nhiệm Nguyên Tử
+Cầu nối phản hồi non-stream & SSE streaming (`RC07` unalias, `RC08` stream-to-non-stream, `RC09` Tap Mode + chặn failover sau byte đầu tiên + chặn frame giả `[DONE]`/`message_stop` khi stream đứt, `RC12` inclusive token billing), đồng thời cung cấp `ShieldedLogFlusher` (`asyncio.shield`, `Tx: owner`) ghi `request_logs`/`request_attempts`/`sessions` đúng 1 lần trước khi phát hook SSE `"request_logged"`, và facade thống nhất `bridge_proxy_request(...)` cho `L4b_http/http_proxy` (giữ `http_proxy <= 120` dòng).
+
+## 2. Hợp Đồng Đầu Vào / Đầu Ra
+- Export trong `__init__.py` (`__all__`):
+  - `StreamBridgeError(RuntimeError)` & `StreamPreByteFailure(StreamBridgeError)`
+  - `@dataclass(frozen=True, slots=True) class BridgedResponse(ok, status_code, is_stream, headers, body, stream_iter, chunks, usage, outcome_category, attempts, warnings, request_id, session_id, turn_id)`
+  - `@dataclass(slots=True) class ShieldedLogFlusher(...)` với `async def flush_once(self) -> int | None`
+  - `format_sse_error_event(src_proto: str, message: str, *, code: str = "stream_error") -> bytes`
+  - `build_request_logged_sse_event(log_data: Mapping[str, Any], *, log_pk: int | None = None) -> dict[str, Any]`
+  - `flush_proxy_log_sync(db_path: DbPath, log_data: Mapping[str, Any], attempts: Sequence[Mapping[str, Any]], *, known_secrets: Iterable[str] = ()) -> int`
+  - `translate_non_stream_response(raw_body, *, up_proto, src_proto, target_model, issuer_id, session_id, sidecar, unalias_tools, dst_caps, client_caps) -> tuple[dict[str, Any], CanonicalUsage, list[DiagnosticWarning]]`
+  - `async def consume_upstream_stream(open_stream, *, src_proto, session_id, sidecar, client_caps, bridge_to_json) -> StreamConsumerResult`
+  - `async def iter_live_sse_stream(open_stream, *, inbound, selection, client_caps, sidecar, db_path=None, on_request_logged=None, start_mono=0.0, config_version=1, client=None) -> AsyncIterator[bytes]`
+  - `async def bridge_proxy_request(*, endpoint_path, headers, payload, client, snapshot, request_id, db_path=None, http_client=None, sidecar=None, on_request_logged=None, buffer_stream=False, options=None) -> BridgedResponse`
+
+## 3. Bất Biến & Các Trường Hợp Lỗi
+- Luôn kiểm `tr.is_complete and tr.terminal_error is None` sau `tail = tr.finalize()`; khi stream bị cắt ngang (`not tr.is_complete and tr.terminal_error is None`), TUYỆT ĐỐI không yield `tail` (tránh phát frame `[DONE]`/`message_stop`/`response.completed` giả của `BaseStreamTranslator.finalize()`).
+- Khi `bytes_yielded == 0`, `iter_live_sse_stream` ném `StreamPreByteFailure`; `bridge_proxy_request(..., buffer_stream=False)` nạp trước chunk đầu qua `_prime_live` / `_PrimedStreamIter` trong vòng lặp failover để chuyển leg nếu lỗi trước byte đầu và luôn ghi DB log (`502`/`504`) khi mọi leg đều thất bại. Khi `bytes_yielded > 0`, cấm failover; phát `format_sse_error_event(src_proto, ...)` và ghi log `cost_vnd=0.0`, `total_tokens=0`, `outcome_category="final_error"`.
+- HTTP 200 thiếu container JSON (`InvalidProtocolPayloadError`) chạy qua `non_stream_translator` bên trong `(leg x cred)` loop trước `_persist_2xx`, failover sang leg kế nếu còn và bảo toàn `wire_shape` + trả `502` (`outcome_category="final_error"`) nếu mọi leg đều lỗi.
+- `bridge_proxy_request` gộp `db_path` và `headers -> inbound_headers` vào `ExecutionOptions` kể cả khi `options` được truyền vào, truyền `requested_model` (`inbound.model` hoặc `payload["model"]`) vào `select_candidate_legs(...)` để ưu tiên leg khớp model trước khi failover, lọc trùng `Content-Type` / `Cache-Control` không phân biệt hoa thường, và chỉ gắn nhãn `(gate)` cho `attempt_kind == "gate_blocked"`.
+- `ShieldedLogFlusher.flush_once()` khóa `flushed = True`, ghi SQLite trong `sqlite_tx.transaction(db_path)` đồng bộ trước mọi `await`, rồi mới gọi `on_request_logged` dưới `asyncio.shield`, nuốt lỗi callback để không làm hỏng tính bền vững DB. `iter_live_sse_stream` và `consume_upstream_stream` bọc `open_stream.aclose()` + `ShieldedLogFlusher.flush_once()` trong `anyio.CancelScope(shield=True)` với `try ... finally:` tách biệt để lỗi `aclose()` hay hủy bất đồng bộ không làm rò kết nối hoặc mất log/SSE `"request_logged"`.
+- `path_summary` dùng `L2/routing_selector.format_path_summary` (ASCII `" -> "`), bảo toàn `cached_tokens == 0` qua `L2/billing_and_cost` (`RC12`).
+
+## 4. Kết Quả Kiểm Chứng
+- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_stream_and_response_bridge.py tests/atoms/test_arch_guard.py`
+- Passed: `15/15` (`test_L3_stream_and_response_bridge.py`) PASS (`2026-11-23 11:05`), `atom.py` `238` dòng (`<= 250`).
+- Chưa verify: Live HTTP SSE với `L4b_http/http_proxy` + `http_health_sse` (Pha 5/6).

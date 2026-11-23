@@ -1,0 +1,69 @@
+"""Unit tests for L2_domain/draft_ops_legs."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from app.atoms.L0_foundation.principal_auth import InvocationContext
+from app.atoms.L1_persistence.repo_catalog_legs import create_leg
+from app.atoms.L1_persistence.repo_catalog_providers import create_provider
+from app.atoms.L1_persistence.repo_routing_drafts import RoutingRepoError
+from app.atoms.L1_persistence.schema_ddl import init_database
+from app.atoms.L1_persistence.sqlite_tx import transaction
+from app.atoms.L2_domain.draft_ops_legs import (
+    add_leg,
+    discard_draft,
+    move_leg,
+    remove_leg,
+    set_attribute,
+    set_error_script,
+)
+from app.atoms.L2_domain.draft_ops_read import create_draft
+from app.atoms.L2_domain.draft_ops_templates import create_template
+
+
+def test_leg_chain_ops_set_attribute_and_error_script(tmp_path: Path) -> None:
+    db = tmp_path / "dops_l.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {
+                "id": "p1",
+                "name": "P1",
+                "prefix": "P",
+                "base_url": "https://api.example.com",
+                "protocol": "openai",
+                "auth_mode": "api_key",
+                "billing_mode": "topup",
+            },
+        )
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "m1"})
+        create_leg(conn, {"id": "P-2", "provider_id": "p1", "name": "L2", "model_id": "m2"})
+
+    ctx = InvocationContext("ui_admin", "ui:local", csrf_verified=True)
+    did = create_draft(db, ctx)["draft_id"]
+    tid = create_template(db, ctx, did, name="Chain")["template_id"]
+    add_leg(db, ctx, did, template_id=tid, leg_id="P-1")
+    add_leg(db, ctx, did, template_id=tid, leg_id="P-2")
+    moved = move_leg(db, ctx, did, template_id=tid, leg_id="P-2", to_index=0)
+    assert moved["leg_ids"] == ["P-2", "P-1"]
+    rem = remove_leg(db, ctx, did, template_id=tid, leg_id="P-1")
+    assert rem["is_empty"] is False
+
+    ov = set_attribute(db, ctx, did, leg_id="P-2", attr="VISION", value="block")
+    assert ov["leg_override"]["fields"]["capabilities"]["VISION"]["mode"] == "block"
+    es = set_error_script(db, ctx, did, leg_id="P-2", preset="persistent")
+    assert es["error_script_preset"] == "persistent"
+
+
+def test_discard_draft_and_invalid_attribute_rejected(tmp_path: Path) -> None:
+    db = tmp_path / "dops_l2.db"
+    init_database(db)
+    ctx = InvocationContext("ui_admin", "ui:local", csrf_verified=True)
+    did = create_draft(db, ctx)["draft_id"]
+    with pytest.raises(RoutingRepoError):
+        set_attribute(db, ctx, did, leg_id="P-1", attr="", value="x")
+    disc = discard_draft(db, ctx, did)
+    assert disc["status"] == "discarded"

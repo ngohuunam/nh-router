@@ -1,66 +1,166 @@
-"""FastAPI Application Entrypoint (<= 100 lines): lifespan, B92 shutdown, routers & static UI."""
-
+"""FastAPI application assembly and lifespan management for NH Router (v0.3.0)."""
 from __future__ import annotations
 
 import asyncio
-from contextlib import asynccontextmanager
+import json
+import logging
+import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
-from typing import AsyncIterator
+from typing import Any
 
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.routing import BaseRoute, Match
+from starlette.types import Receive, Scope, Send
 
-from app import __version__
-from app.adapters.upstream import close_shared_client
-from app.api import (
-    api_catalog_providers_legs,
-    api_clients,
-    api_dashboard_and_logs,
-    api_health_and_sse,
-    api_proxy,
-    api_studio_and_agent,
-)
-from app.config import Settings, get_settings
-from app.core.auth_atoms.csrf_and_ticket_guard import SseTicketStore
-from app.db.db_atoms.schema_ddl import seed_default_state
-from app.db.db_atoms.snapshot_store import SnapshotStore
-from app.db.storage import StorageManager
+from app.atoms.L0_foundation.principal_auth import SseTicketStore
+from app.atoms.L1_persistence.repo_catalog_clients import clean_expired_cooldowns
+from app.atoms.L1_persistence.repo_logs_metrics import purge_expired_logs
+from app.atoms.L1_persistence.schema_ddl import init_database
+from app.atoms.L1_persistence.snapshot_ram_cache import get_default_store
+from app.atoms.L1_persistence.sqlite_tx import DbPath, resolve_db_path, transaction
+from app.atoms.L3_protocol_bridge.bridge_client_pool import audit_snapshot_capabilities, close_bridge_pool, init_bridge_pool, warmup_bridge_pool
+from app.atoms.L4b_http.http_catalog import router as catalog_router
+from app.atoms.L4b_http.http_clients import router as clients_router
+from app.atoms.L4b_http.http_health_sse import SseHub, router as health_sse_router
+from app.atoms.L4b_http.http_logs_dashboard import router as logs_dashboard_router
+from app.atoms.L4b_http.http_proxy import router as proxy_router
+from app.atoms.L4b_http.http_routing import router as routing_router
+from app.config import get_settings
+
+LOGGER = logging.getLogger(__name__)
+DEFAULT_RETENTION_INTERVAL_SEC = 3600.0
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    cfg = settings or get_settings()
+class _SpaStaticFiles(StaticFiles):
+    def __init__(self, *args: object, api_routes: list[BaseRoute], **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)  # type: ignore[arg-type]
+        self._api_routes = api_routes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            path = scope.get("path", "")
+            if path in ("/api", "/v1", "/v1beta") or path.startswith(("/api/", "/v1/", "/v1beta/")):
+                partial_methods: set[str] = set()
+                for route in self._api_routes:
+                    match, _ = route.matches(scope)
+                    if match == Match.PARTIAL and getattr(route, "methods", None):
+                        partial_methods.update(route.methods)  # type: ignore[arg-type]
+                if partial_methods:
+                    resp = JSONResponse({"detail": "Method Not Allowed"}, status_code=405, headers={"Allow": ", ".join(sorted(partial_methods))})
+                else:
+                    resp = JSONResponse({"detail": "Not Found"}, status_code=404)
+                await resp(scope, receive, send)
+                return
+        await super().__call__(scope, receive, send)
+
+
+def _startup_db_and_cooldowns(db_path: DbPath) -> None:
+    resolved = resolve_db_path(db_path)
+    if isinstance(resolved, Path):
+        resolved.parent.mkdir(parents=True, exist_ok=True)
+    init_database(resolved)
+    with transaction(resolved) as conn:
+        clean_expired_cooldowns(conn)
+
+
+def _run_retention_pass(db_path: DbPath, log_days: int, audit_days: int) -> dict[str, int]:
+    with transaction(db_path) as conn:
+        return purge_expired_logs(conn, log_retention_days=log_days, audit_retention_days=audit_days, max_batches=10)
+
+
+async def _retention_loop(db_path: DbPath, log_days: int, audit_days: int, interval_sec: float) -> None:
+    while True:
+        try:
+            await asyncio.to_thread(_run_retention_pass, db_path, log_days, audit_days)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            LOGGER.warning("Periodic log retention pass failed: %s", exc)
+        await asyncio.sleep(interval_sec)
+
+
+def create_app(
+    *,
+    db_path: DbPath | None = None,
+    ui_dist_dir: Path | None = None,
+    retention_interval_sec: float = DEFAULT_RETENTION_INTERVAL_SEC,
+) -> FastAPI:
+    settings = get_settings()
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        st = StorageManager(cfg.db_path)
-        with st.transaction() as conn:
-            seed_default_state(conn)
-        ss = SnapshotStore()
-        ss.rebuild_from_storage(st)
-        app.state.settings = cfg
-        app.state.storage = st
-        app.state.snapshot_store = ss
-        app.state.sse_tickets = SseTicketStore()
-        app.state.sse_subscribers = set()
-        app.state.version = __version__
+    async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
+        live_settings = get_settings()
+        eff_db: DbPath = resolve_db_path(db_path if db_path is not None else live_settings.db_path)
+        _startup_db_and_cooldowns(eff_db)
+        store = get_default_store()
+        store.refresh_snapshot_from_db(eff_db, force=True)
+        audit_snapshot_capabilities(store.get_current_snapshot())
+        await close_bridge_pool()
+        init_bridge_pool()
+        await warmup_bridge_pool()
+        fastapi_app.state.db_path = eff_db
+        fastapi_app.state.snapshot_cache = store
+        fastapi_app.state.sse_hub = SseHub()
+        fastapi_app.state.sse_tickets = SseTicketStore()
+        daemon_path = live_settings.daemon_state_path
+        wrote_daemon = False
+        try:
+            daemon_path.parent.mkdir(parents=True, exist_ok=True)
+            daemon_path.write_text(json.dumps({"host": live_settings.host, "port": live_settings.port, "pid": os.getpid()}), encoding="utf-8")
+            wrote_daemon = True
+        except OSError as exc:
+            LOGGER.warning("Could not write daemon state %s: %s", daemon_path, exc)
+        retention_task = asyncio.create_task(
+            _retention_loop(
+                eff_db,
+                live_settings.log_retention_days,
+                live_settings.audit_retention_days,
+                max(1.0, float(retention_interval_sec)),
+            )
+        )
+        fastapi_app.state.retention_task = retention_task
         try:
             yield
         finally:
-            await close_shared_client()
-            st.close()
+            fastapi_app.state.sse_hub.close()
+            if wrote_daemon:
+                try:
+                    raw = json.loads(daemon_path.read_text(encoding="utf-8"))
+                    if isinstance(raw, dict) and raw.get("pid") == os.getpid():
+                        daemon_path.unlink(missing_ok=True)
+                except (OSError, ValueError, json.JSONDecodeError):
+                    pass
+            retention_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await retention_task
+            await close_bridge_pool()
 
-    app = FastAPI(title="nh-router", version=__version__, lifespan=lifespan)
-    app.include_router(api_health_and_sse.router)
-    app.include_router(api_proxy.router)
-    app.include_router(api_studio_and_agent.router)
-    app.include_router(api_catalog_providers_legs.router)
-    app.include_router(api_clients.router)
-    app.include_router(api_dashboard_and_logs.router)
+    fastapi_app = FastAPI(title=settings.app_name, version=settings.version, lifespan=lifespan)
 
-    ui_dist = Path(__file__).resolve().parent.parent / "ui" / "dist"
-    if ui_dist.is_dir():
-        app.mount("/", StaticFiles(directory=str(ui_dist), html=True), name="ui")
-    return app
+    @fastapi_app.middleware("http")
+    async def _security_headers(request: Any, call_next: Any) -> Any:
+        resp = await call_next(request)
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        return resp
+
+    for r in (
+        health_sse_router,
+        catalog_router,
+        clients_router,
+        routing_router,
+        logs_dashboard_router,
+        proxy_router,
+    ):
+        fastapi_app.include_router(r)
+    eff_ui = ui_dist_dir if ui_dist_dir is not None else settings.ui_dist_dir
+    if eff_ui.is_dir():
+        api_routes = list(fastapi_app.routes)
+        fastapi_app.mount("/", _SpaStaticFiles(directory=str(eff_ui), html=True, api_routes=api_routes), name="ui")
+    return fastapi_app
 
 
 app = create_app()

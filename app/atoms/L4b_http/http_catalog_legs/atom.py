@@ -1,0 +1,86 @@
+"""[ATOM] L4b_http/http_catalog_legs — HTTP endpoints for leg create, patch, and delete
+Layer: L4b_http
+CLI: none | Tool: none
+Tx: none | Inputs: FastAPI Request, leg_id, JSON payload -> Outputs: dict
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Body, Request
+
+from app.atoms.L0_foundation.principal_auth import Permission
+from app.atoms.L1_persistence import repo_catalog_clients as _repo
+from app.atoms.L2_domain.capability_and_gate import validate_time_windows
+from app.atoms.L2_domain.error_script_engine import validate_error_script
+from app.atoms.L3_protocol_bridge.bridge_client_pool import make_catalog_caps_validator
+from app.atoms.L4b_http.http_health_sse import require_control_ctx, run_rw, to_http_error
+
+router = APIRouter()
+
+
+def _chk_es(es: Any) -> None:
+    if errs := validate_error_script(es)[0]:
+        raise _repo.CatalogValidationError("; ".join(errs))
+
+
+def non_empty_patch(body: dict[str, Any]) -> dict[str, Any]:
+    if not body:
+        raise to_http_error(_repo.CatalogValidationError("Patch body cannot be empty"))
+    return body
+
+
+@router.post("/api/legs")
+def post_leg(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    require_control_ctx(request, Permission.CATALOG_MUTATE)
+    if not str(body.get("name") or "").strip():
+        body["name"] = body.get("model_id")
+
+    def _create(tx: Any) -> dict[str, Any]:
+        if "enabled" in body:
+            body["enabled"] = _repo.parse_catalog_bool(body["enabled"], "enabled")
+        if not (pid := str(body.get("provider_id") or "").strip()):
+            raise _repo.CatalogValidationError("provider_id is required")
+        prov = _repo.get_provider(tx, pid)
+        caps_val = make_catalog_caps_validator(
+            str(body.get("model_id") or ""),
+            base_layers=(prov["protocol_capabilities"],),
+        )
+        return _repo.create_leg(
+            tx, body, caps_validator=caps_val,
+            time_windows_validator=validate_time_windows, error_script_validator=_chk_es,
+        )
+
+    return run_rw(request, _create, sse_event="snapshot_reloaded")
+
+
+@router.patch("/api/legs/{leg_id}")
+def patch_leg(request: Request, leg_id: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    require_control_ctx(request, Permission.CATALOG_MUTATE)
+    non_empty_patch(body)
+
+    def _upd(tx: Any) -> dict[str, Any]:
+        if "enabled" in body:
+            body["enabled"] = _repo.parse_catalog_bool(body["enabled"], "enabled")
+        cur = _repo.get_leg(tx, leg_id, include_credentials=False)
+        prov = _repo.get_provider(tx, cur["provider_id"])
+        for mx, al in (("max_context", "allow_context_up_to"), ("max_output", "allow_output_up_to")):
+            if mx in body and al not in body:
+                body[al] = min(int(cur[al]), _repo.parse_catalog_int(body[mx], mx))
+        caps_val = make_catalog_caps_validator(
+            str(body.get("model_id") or cur["model_id"]),
+            base_layers=(prov["protocol_capabilities"],),
+        )
+        return _repo.update_leg(
+            tx, leg_id, body, caps_validator=caps_val,
+            time_windows_validator=validate_time_windows, error_script_validator=_chk_es,
+        )
+
+    return run_rw(request, _upd, sse_event="snapshot_reloaded")
+
+
+@router.delete("/api/legs/{leg_id}")
+def remove_leg(request: Request, leg_id: str) -> dict[str, Any]:
+    require_control_ctx(request, Permission.CATALOG_MUTATE)
+    run_rw(request, lambda tx: _repo.delete_leg(tx, leg_id), sse_event="snapshot_reloaded")
+    return {"ok": True, "deleted": True, "leg_id": leg_id}

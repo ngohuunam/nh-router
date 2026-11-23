@@ -1,0 +1,97 @@
+"""Unit tests for L1_persistence/repo_catalog_legs."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from app.atoms.L1_persistence.repo_catalog_legs import (
+    create_leg,
+    delete_leg,
+    get_leg,
+    list_catalog,
+    update_leg,
+)
+from app.atoms.L1_persistence.repo_catalog_providers import create_provider
+from app.atoms.L1_persistence.repo_row_codec import CatalogValidationError
+from app.atoms.L1_persistence.schema_ddl import init_database
+from app.atoms.L1_persistence.sqlite_tx import transaction
+
+
+def test_leg_crud_bounds_and_revision_bump(tmp_path: Path) -> None:
+    db = tmp_path / "legs.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {
+                "id": "p1",
+                "name": "P1",
+                "prefix": "P",
+                "base_url": "https://api.example.com",
+                "protocol": "openai",
+                "auth_mode": "api_key",
+                "billing_mode": "topup",
+            },
+        )
+        with pytest.raises(CatalogValidationError):
+            create_leg(
+                conn,
+                {
+                    "provider_id": "p1",
+                    "name": "Bad Bounds",
+                    "model_id": "gpt-4o",
+                    "max_context": 1000,
+                    "allow_context_up_to": 2000,
+                },
+            )
+        leg = create_leg(conn, {"provider_id": "p1", "name": "Fast", "model_id": "gpt-4o"})
+        assert leg["id"] == "P-1"
+        assert leg["entity_revision"] == 1
+        upd = update_leg(conn, "P-1", {"allow_output_up_to": 4096})
+        assert upd["entity_revision"] == 2
+        assert upd["allow_output_up_to"] == 4096
+
+
+def test_list_catalog_and_delete_leg(tmp_path: Path) -> None:
+    db = tmp_path / "legs2.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {
+                "id": "p1",
+                "name": "P1",
+                "prefix": "P",
+                "base_url": "https://api.example.com",
+                "protocol": "openai",
+                "auth_mode": "api_key",
+                "billing_mode": "topup",
+            },
+        )
+        create_leg(conn, {"provider_id": "p1", "name": "Fast", "model_id": "gpt-4o"})
+        cat = list_catalog(conn)
+        assert len(cat["providers"]) == 1
+        assert len(cat["legs"]) == 1
+        assert get_leg(conn, "P-1")["credentials"] == []
+        delete_leg(conn, "P-1")
+        assert list_catalog(conn)["legs"] == []
+
+
+def test_m7_r2_leg_validates_time_windows_and_error_script(tmp_path: Path) -> None:
+    db = tmp_path / "legs_r2.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        with pytest.raises(CatalogValidationError):
+            create_leg(conn, {"provider_id": "p1", "name": "BadTW", "model_id": "m1", "time_windows": [{"start_hour": 25, "end_hour": -1}]})
+        with pytest.raises(CatalogValidationError):
+            create_leg(conn, {"provider_id": "p1", "name": "BadES", "model_id": "m1", "error_script": {"bogus": []}})
+        lg = create_leg(conn, {"provider_id": "p1", "name": "Good", "model_id": "m1"})
+        with pytest.raises(CatalogValidationError):
+            update_leg(conn, lg["id"], {"time_windows": ["bad"]})
+        with pytest.raises(CatalogValidationError):
+            update_leg(conn, lg["id"], {"error_script": {"bogus": []}})

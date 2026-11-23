@@ -1,0 +1,46 @@
+"""L1_persistence/repo_row_codec public exports."""
+from __future__ import annotations
+
+from .atom import (
+    CatalogConflictError,
+    CatalogNotFoundError,
+    CatalogRepoError,
+    CatalogValidationError,
+    apply_catalog_patch,
+    bump_catalog_revision,
+    insert_catalog_row,
+    jdec_field,
+    next_leg_id,
+    next_slug,
+    one_row,
+    opt_http_url,
+    parse_catalog_bool,
+    parse_catalog_float,
+    parse_catalog_int,
+    pick_json_field,
+    req_str_field,
+    rows_to_dicts,
+    validate_entity_id,
+)
+
+__all__ = [
+    "CatalogRepoError",
+    "CatalogValidationError",
+    "CatalogNotFoundError",
+    "CatalogConflictError",
+    "parse_catalog_int",
+    "parse_catalog_bool",
+    "parse_catalog_float",
+    "req_str_field",
+    "opt_http_url",
+    "validate_entity_id",
+    "pick_json_field",
+    "jdec_field",
+    "rows_to_dicts",
+    "one_row",
+    "bump_catalog_revision",
+    "next_slug",
+    "next_leg_id",
+    "insert_catalog_row",
+    "apply_catalog_patch",
+]

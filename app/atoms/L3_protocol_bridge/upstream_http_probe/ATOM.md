@@ -1,0 +1,22 @@
+# ATOM: L3_protocol_bridge/upstream_http_probe
+
+Status: APPROVED
+Layer: L3_protocol_bridge
+Tx: none
+CLI: none | Tool: none
+Test File: tests/atoms/test_L3_upstream_http_probe.py
+Verified At: 2026-11-23 09:15
+
+## 1. Trách Nhiệm Nguyên Tử
+Thực thi HTTP GET probe `/models` & `balance_api_path` an toàn SSRF (`probe_http_get_json`, `probe_target_http`), và gửi từng attempt HTTP upstream (`send_upstream_attempt`) kèm IP pinning, slot semaphore SSE, và callback phục hồi đơn-lần `RC11` (`recovery_fn`).
+
+## 2. Hợp Đồng Đầu Vào / Đầu Ra
+- `probe_http_get_json`, `probe_target_http`, `send_upstream_attempt`
+
+## 3. Bất Biến & Các Trường Hợp Lỗi
+- `follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS` (`False`) và SSRF pinning luôn được áp dụng trước khi gửi request.
+- Luôn giải phóng stream slot trong `finally` nếu không chuyển quyền sở hữu `OpenUpstreamStream`.
+
+## 4. Kết Quả Kiểm Chứng
+- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_upstream_http_probe.py`
+- Passed: `3/3` PASS (`atom.py`: `190` lines)
