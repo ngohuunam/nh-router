@@ -182,7 +182,7 @@ def test_validate_and_simulate_aliases_failures_and_ascii_arrow(tmp_path: Path, 
 
 
 def test_commit_cmdk_optional_revision_strict_mismatch_and_undo_sse(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    app, _, store, hub, _ = _seed_app(tmp_path, monkeypatch)
+    app, db_path, store, hub, _ = _seed_app(tmp_path, monkeypatch)
 
     async def _listen_commit() -> list[tuple[str, dict[str, Any]]]:
         agen = hub.stream_events({})
@@ -225,6 +225,14 @@ def test_commit_cmdk_optional_revision_strict_mismatch_and_undo_sse(tmp_path: Pa
     assert [e[0] for e in events] == ["routing_committed", "routing_committed"]
     assert events[0][1]["routing_version"] == 2
     assert events[1][1]["routing_version"] == 3
+
+    from app.atoms.L1_persistence.repo_logs_diagnostics import query_system_events
+    from app.atoms.L1_persistence.sqlite_tx import read_transaction
+
+    with read_transaction(db_path) as rx:
+        aud = query_system_events(rx, event_code="NH_CTRL_MUTATION")
+    actions = {it["details"]["action"] for it in aud["items"]}
+    assert {"create_draft", "draft_op:create_template", "commit_draft", "undo_version"} <= actions
 
     # Undo at v1 (fresh DB) -> 404
     app2, _, _, _, _ = _seed_app(tmp_path / "fresh", monkeypatch)

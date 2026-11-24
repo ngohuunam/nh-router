@@ -29,6 +29,7 @@ def test_open_connection_creates_parents_and_wal_pragmas(tmp_path: Path) -> None
         assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         assert conn.execute("PRAGMA busy_timeout").fetchone()[0] == DEFAULT_BUSY_TIMEOUT_MS
         assert conn.execute("PRAGMA synchronous").fetchone()[0] == 1
+        assert conn.execute("PRAGMA temp_store").fetchone()[0] == 2
         assert conn.execute("PRAGMA query_only").fetchone()[0] == 0
 
         conn.execute("CREATE TABLE items (id INTEGER PRIMARY KEY, label TEXT NOT NULL)")

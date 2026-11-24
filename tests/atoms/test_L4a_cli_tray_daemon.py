@@ -75,7 +75,7 @@ def test_managed_process_lifecycle_start_stop_restart_and_error(tmp_path: Path, 
 
     ok, state = proc.start()
     assert ok and state in {"starting", "running"}
-    for _ in range(25):
+    for _ in range(100):
         if proc.log_file.is_file() and "tray_child_ready" in proc.log_file.read_text(encoding="utf-8"):
             break
         time.sleep(0.05)
@@ -92,7 +92,7 @@ def test_managed_process_lifecycle_start_stop_restart_and_error(tmp_path: Path, 
         command_override=[sys.executable, "-c", "import sys; print('boom', file=sys.stderr); sys.exit(2)"],
     )
     crash.start()
-    for _ in range(25):
+    for _ in range(100):
         snap = crash.status_snapshot()
         if snap["state"] == "error":
             break

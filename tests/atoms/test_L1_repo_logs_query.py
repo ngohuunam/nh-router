@@ -86,3 +86,39 @@ def test_m7_r2_imp9_csv_formula_injection_neutralized(tmp_path: Path) -> None:
             assert r["user_prompt"].startswith("'")
             assert r["final_error_message"].startswith("'")
             assert r["predicted_cached_tokens"] == "-1"
+
+
+def test_extended_log_filters_on_requests_turns_and_export(tmp_path: Path) -> None:
+    from app.atoms.L1_persistence.repo_logs_diagnostics import insert_diagnostic_events
+
+    db = tmp_path / "lquery_ext.db"
+    init_database(db)
+    with transaction(db) as conn:
+        pk1 = record_request_log(
+            conn,
+            {
+                "request_id": "rx1", "trace_id": "trc-x1", "session_id": "s1", "turn_id": "t1",
+                "timestamp": 100.0, "outcome_category": "recovered", "final_error_class": "429",
+            },
+            attempts=[{"attempt_no": 1, "leg_id": "L1", "error_class": "429"}],
+        )
+        record_request_log(
+            conn,
+            {
+                "request_id": "rx2", "trace_id": "trc-x2", "session_id": "s1", "turn_id": "t2",
+                "timestamp": 50.0, "outcome_category": "success",
+            },
+        )
+        insert_diagnostic_events(
+            conn,
+            [{"severity": "WARNING", "category": "stream_drift", "event_code": "sse_malformed_json",
+              "source": "pb", "request_id": "rx1", "trace_id": "trc-x1"}],
+            request_log_id=pk1,
+        )
+        assert query_request_logs(conn, trace_id="trc-x1")["total"] == 1
+        assert query_request_logs(conn, error_class="429")["total"] == 1
+        assert query_request_logs(conn, warning_code="sse_malformed_json")["total"] == 1
+        assert query_request_logs(conn, since_ts=80.0)["total"] == 1
+        assert query_turn_logs(conn, trace_id="trc-x1", error_class="429", warning_code="sse_malformed_json",
+                               since_ts=80.0)["total"] == 1
+        assert "rx1" in export_logs(conn, fmt="jsonl", view="requests", trace_id="trc-x1")

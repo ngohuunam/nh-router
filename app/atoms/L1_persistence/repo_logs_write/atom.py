@@ -32,6 +32,9 @@ _EMPTY_STR_COLS = (
     "prefix_hash",
     "user_prompt",
     "route_reason",
+    "trace_id",
+    "session_source",
+    "turn_source",
 )
 _ZERO_INT_COLS = (
     "input_tokens",
@@ -40,6 +43,8 @@ _ZERO_INT_COLS = (
     "reasoning_tokens",
     "output_tokens",
     "is_off_peak",
+    "warning_count",
+    "drift_count",
 )
 _ZERO_FLOAT_COLS = ("cost_vnd", "official_cost_vnd", "saved_vnd", "latency_ms")
 _LOG_DEFAULTS: dict[str, Any] = {
@@ -51,6 +56,7 @@ _LOG_DEFAULTS: dict[str, Any] = {
     "predicted_cached_tokens": -1,
     "peak_multiplier": 1.0,
     "verification_status": "unverified",
+    "billing_certainty": "exact",
     "since_prev_request_s": -1.0,
 }
 
@@ -77,8 +83,10 @@ _INSERT_ATTEMPT_SQL = (
     "key_fingerprint, key_masked, attempt_kind, gate_reason, status_code, error_class, "
     "error_message, script_action, input_tokens, cached_tokens, cache_write_tokens, "
     "reasoning_tokens, output_tokens, cost_vnd, official_cost_vnd, saved_vnd, "
-    "applied_pricing_json, provider_request_id, billing_certainty, latency_ms, timestamp) "
-    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    "applied_pricing_json, provider_request_id, billing_certainty, latency_ms, timestamp, "
+    "attempt_uid, dst_proto, error_code, error_wire_shape_json, warnings_count, cap_reached, "
+    "matched_window_id, recovered) "
+    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
 )
 
 
@@ -178,36 +186,27 @@ def record_request_log(
     for idx, att in enumerate(attempts, 1):
         ap = att.get("applied_pricing_json", "{}")
         ap_str = json.dumps(dict(ap)) if isinstance(ap, Mapping) else str(ap or "{}")
+        ews = att.get("error_wire_shape_json", "")
+        ews_str = json.dumps(ews, ensure_ascii=False) if isinstance(ews, (Mapping, list)) else str(ews or "")
         err_msg = redact_secrets(str(att.get("error_message") or ""), known_secrets=secrets_t)
         conn.execute(
             _INSERT_ATTEMPT_SQL,
             (
-                log_pk,
-                int(att.get("attempt_no", idx)),
-                str(att.get("leg_id", "")),
-                str(att.get("provider_id", "")),
-                str(att.get("model_id", "")),
-                str(att.get("key_fingerprint", "")),
-                str(att.get("key_masked", "")),
-                str(att.get("attempt_kind", "upstream_call")),
-                str(att.get("gate_reason", "")),
-                int(att.get("status_code", 0)),
-                str(att.get("error_class", "")),
-                err_msg,
-                str(att.get("script_action", "")),
-                int(att.get("input_tokens", 0)),
-                int(att.get("cached_tokens", 0)),
-                int(att.get("cache_write_tokens", 0)),
-                int(att.get("reasoning_tokens", 0)),
-                int(att.get("output_tokens", 0)),
-                float(att.get("cost_vnd", 0.0)),
-                float(att.get("official_cost_vnd", 0.0)),
-                float(att.get("saved_vnd", 0.0)),
-                ap_str,
-                str(att.get("provider_request_id", "")),
-                str(att.get("billing_certainty", "exact")),
-                float(att.get("latency_ms", 0.0)),
-                float(att.get("timestamp", ts)),
+                log_pk, int(att.get("attempt_no", idx)), str(att.get("leg_id", "")),
+                str(att.get("provider_id", "")), str(att.get("model_id", "")),
+                str(att.get("key_fingerprint", "")), str(att.get("key_masked", "")),
+                str(att.get("attempt_kind", "upstream_call")), str(att.get("gate_reason", "")),
+                int(att.get("status_code", 0)), str(att.get("error_class", "")), err_msg,
+                str(att.get("script_action", "")), int(att.get("input_tokens", 0)),
+                int(att.get("cached_tokens", 0)), int(att.get("cache_write_tokens", 0)),
+                int(att.get("reasoning_tokens", 0)), int(att.get("output_tokens", 0)),
+                float(att.get("cost_vnd", 0.0)), float(att.get("official_cost_vnd", 0.0)),
+                float(att.get("saved_vnd", 0.0)), ap_str, str(att.get("provider_request_id", "")),
+                str(att.get("billing_certainty", "exact")), float(att.get("latency_ms", 0.0)),
+                float(att.get("timestamp", ts)), str(att.get("attempt_uid", "")),
+                str(att.get("dst_proto", "")), str(att.get("error_code", "")), ews_str,
+                int(att.get("warnings_count", 0)), 1 if att.get("cap_reached") else 0,
+                str(att.get("matched_window_id", "")), 1 if att.get("recovered") else 0,
             ),
         )
     prev_err = conn.execute("SELECT consecutive_errors FROM sessions WHERE session_id = ?", (sid,)).fetchone()

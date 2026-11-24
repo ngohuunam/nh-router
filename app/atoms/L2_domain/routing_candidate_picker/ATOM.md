@@ -6,7 +6,7 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L2_routing_candidate_picker.py
-Verified At: 2026-11-23 06:40
+Verified At: 2026-11-24 11:12
 
 ## 1. Trách Nhiệm Nguyên Tử
 Chọn chuỗi leg ứng viên (`select_candidate_legs`, `select_client_route`) theo `(client, request_type)` hoặc `template`, ưu tiên ổn định `requested_model`, và đánh giá cổng AND 7 bước trên từng leg.
@@ -20,5 +20,5 @@ Chọn chuỗi leg ứng viên (`select_candidate_legs`, `select_client_route`) 
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_routing_candidate_picker.py`
-- Passed: `2/2` (`test_L2_routing_candidate_picker.py`) (`atom.py` 109` lines)
+- Passed: `3/3` (`test_L2_routing_candidate_picker.py`) (`atom.py` `139` lines)
 - Chưa verify: Chạy kèm `test_arch_guard.py` sau khi Worker 2B/2C hoàn tất.

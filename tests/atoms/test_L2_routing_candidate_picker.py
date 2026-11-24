@@ -1,6 +1,12 @@
 """Unit tests for L2_domain/routing_candidate_picker."""
 from __future__ import annotations
 
+from app.atoms.L0_foundation.log_correlation import (
+    LogCorrelationContext,
+    RequestEventCollector,
+    bind_log_context,
+    get_event_collector,
+)
 from app.atoms.L2_domain.request_classifier import profile_for_request_type
 from app.atoms.L2_domain.routing_candidate_picker import select_candidate_legs, select_client_route
 
@@ -41,3 +47,18 @@ def test_select_candidate_legs_disabled_and_unassigned() -> None:
     view = _view()
     assert select_candidate_legs(view, profile_for_request_type("TEXT_TOOL"), client="cli-off").blocked_status == 403
     assert select_candidate_legs(view, profile_for_request_type("IMAGE"), client="cli-1").blocked_status == 422
+
+
+def test_select_candidate_legs_records_gate_diagnostics() -> None:
+    view = _view()
+    view["legs_by_id"]["L-1"]["enabled"] = False
+    view["legs_by_id"]["L-2"]["enabled"] = False
+    with bind_log_context(LogCorrelationContext(request_id="req-gate-1"), collector=RequestEventCollector()):
+        sel = select_client_route(view, "Claude", profile_for_request_type("TEXT_TOOL"))
+        assert sel.blocked_status == 503
+        collector = get_event_collector()
+        assert collector is not None
+        events = collector.snapshot()
+        codes = [e["event_code"] for e in events]
+        assert "NH_GATE_BLOCKED_LEG" in codes
+        assert "NH_GATE_BLOCKED_ALL" in codes

@@ -69,6 +69,15 @@ def test_catalog_keys_add_reveal_and_delete(monkeypatch: pytest.MonkeyPatch, tmp
     assert r_del.status_code == 200
     assert r_del.json()["deleted"] is True
 
+    from app.atoms.L1_persistence.repo_logs_diagnostics import query_system_events
+    from app.atoms.L1_persistence.sqlite_tx import read_connection
+
+    with read_connection(db_file) as rx:
+        aud = query_system_events(rx, event_code="NH_CTRL_MUTATION", component="http.key")
+    actions = {it["details"]["action"] for it in aud["items"]}
+    assert {"add_key", "reveal_key", "delete_key"} <= actions
+    assert "sk-key-secret-1234" not in str(aud)
+
 
 def test_catalog_keys_test_endpoint(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     db_file = tmp_path / "keys_test_ep.db"

@@ -18,9 +18,15 @@ from starlette.types import Receive, Scope, Send
 
 from app.atoms.L0_foundation.principal_auth import SseTicketStore
 from app.atoms.L1_persistence.repo_catalog_clients import clean_expired_cooldowns
-from app.atoms.L1_persistence.repo_logs_metrics import purge_expired_logs
+from app.atoms.L1_persistence.repo_logs_diagnostics import get_db_file_sizes, purge_diagnostic_and_system_logs
+from app.atoms.L1_persistence.repo_logs_metrics import purge_expired_logs, purge_oldest_logs_for_size_cap
 from app.atoms.L1_persistence.schema_ddl import init_database
 from app.atoms.L1_persistence.snapshot_ram_cache import get_default_store
+from app.atoms.L1_persistence.sqlite_log_writer import (
+    AsyncSqliteLogWriter,
+    register_loop_writer,
+    run_wal_checkpoint_autocommit,
+)
 from app.atoms.L1_persistence.sqlite_tx import DbPath, resolve_db_path, transaction
 from app.atoms.L3_protocol_bridge.bridge_client_pool import (
     audit_snapshot_capabilities,
@@ -33,6 +39,11 @@ from app.atoms.L3_protocol_bridge.bridge_diagnostics import (
     configure_bridge_observability,
     poll_sidecar_diagnostics,
     teardown_bridge_observability,
+)
+from app.atoms.L3_protocol_bridge.log_event_pipeline import (
+    attach_runtime_file_handlers,
+    detach_runtime_file_handlers,
+    emit_system_event,
 )
 from app.atoms.L4b_http.http_catalog import router as catalog_router
 from app.atoms.L4b_http.http_clients import router as clients_router
@@ -78,16 +89,61 @@ def _startup_db_and_cooldowns(db_path: DbPath) -> None:
         clean_expired_cooldowns(conn)
 
 
-def _run_retention_pass(db_path: DbPath, log_days: int, audit_days: int) -> dict[str, int]:
+def _run_retention_pass(
+    db_path: DbPath,
+    log_days: int,
+    audit_days: int,
+    *,
+    diag_debug_days: int = 7,
+    max_db_mb: int = 512,
+) -> dict[str, int]:
+    out: dict[str, int] = {}
+    max_bytes = max(1, int(max_db_mb)) * 1024 * 1024
     with transaction(db_path) as conn:
-        return purge_expired_logs(conn, log_retention_days=log_days, audit_retention_days=audit_days, max_batches=10)
+        out.update(purge_expired_logs(conn, log_retention_days=log_days, audit_retention_days=audit_days, max_batches=10))
+        out.update(
+            purge_diagnostic_and_system_logs(
+                conn,
+                debug_retention_days=diag_debug_days,
+                log_retention_days=log_days,
+                audit_retention_days=audit_days,
+                max_batches=10,
+            )
+        )
+        for _ in range(10):
+            if sum(get_db_file_sizes(db_path)) <= max_bytes:
+                break
+            cap_res = purge_oldest_logs_for_size_cap(conn, batch_size=1000)
+            out["size_cap_deleted"] = out.get("size_cap_deleted", 0) + sum(cap_res.values())
+            if not any(cap_res.values()):
+                break
+    if sum(out.values()) > 0 or sum(get_db_file_sizes(db_path)) > max_bytes:
+        mode = "TRUNCATE" if sum(get_db_file_sizes(db_path)) > max_bytes else "PASSIVE"
+        run_wal_checkpoint_autocommit(db_path, mode=mode)
+    return out
 
 
-async def _retention_loop(db_path: DbPath, log_days: int, audit_days: int, interval_sec: float) -> None:
+async def _retention_loop(
+    db_path: DbPath,
+    log_days: int,
+    audit_days: int,
+    interval_sec: float,
+    *,
+    diag_debug_days: int = 7,
+    max_db_mb: int = 512,
+) -> None:
+    await asyncio.sleep(0.05)
     while True:
         try:
-            await asyncio.to_thread(_run_retention_pass, db_path, log_days, audit_days)
-            poll_sidecar_diagnostics(LOGGER, get_protocol_sidecar())
+            await asyncio.to_thread(
+                _run_retention_pass,
+                db_path,
+                log_days,
+                audit_days,
+                diag_debug_days=diag_debug_days,
+                max_db_mb=max_db_mb,
+            )
+            poll_sidecar_diagnostics(LOGGER, get_protocol_sidecar(), db_path=db_path)
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -110,8 +166,44 @@ def create_app(
         _startup_db_and_cooldowns(eff_db)
         store = get_default_store()
         store.refresh_snapshot_from_db(eff_db, force=True)
+        attach_runtime_file_handlers(
+            live_settings.data_dir,
+            level=live_settings.bridge_log_level,
+            max_bytes=live_settings.log_file_max_bytes,
+            backup_count=live_settings.log_file_backups,
+        )
         configure_bridge_observability(level=live_settings.bridge_log_level)
-        audit_snapshot_capabilities(store.get_current_snapshot())
+        loop = asyncio.get_running_loop()
+        log_writer = AsyncSqliteLogWriter(eff_db, maxsize=live_settings.log_queue_maxsize)
+        await log_writer.start()
+        register_loop_writer(loop, log_writer)
+        snap0 = store.get_current_snapshot()
+        emit_system_event(
+            eff_db,
+            severity="INFO",
+            category="lifecycle",
+            event_code="NH_SYS_STARTUP",
+            component="app.main",
+            message=f"NH Router {live_settings.version} started",
+            details={
+                "host": live_settings.host,
+                "port": live_settings.port,
+                "routing_version": snap0.version,
+                "catalog_revision": snap0.catalog_rev,
+                "bridge_log_level": live_settings.bridge_log_level,
+            },
+        )
+        cap_issues = audit_snapshot_capabilities(snap0)
+        if cap_issues:
+            emit_system_event(
+                eff_db,
+                severity="WARNING",
+                category="capability_audit",
+                event_code="NH_SYS_CAPABILITY_AUDIT",
+                component="app.main",
+                message=f"Detected {len(cap_issues)} capability mismatch(es) on startup",
+                details={"count": len(cap_issues), "issues": cap_issues[:50]},
+            )
         await close_bridge_pool()
         init_bridge_pool()
         await warmup_bridge_pool()
@@ -119,6 +211,7 @@ def create_app(
         fastapi_app.state.snapshot_cache = store
         fastapi_app.state.sse_hub = SseHub()
         fastapi_app.state.sse_tickets = SseTicketStore()
+        fastapi_app.state.log_writer = log_writer
         daemon_path = live_settings.daemon_state_path
         wrote_daemon = False
         try:
@@ -133,6 +226,8 @@ def create_app(
                 live_settings.log_retention_days,
                 live_settings.audit_retention_days,
                 max(1.0, float(retention_interval_sec)),
+                diag_debug_days=live_settings.diag_debug_retention_days,
+                max_db_mb=live_settings.max_db_mb,
             )
         )
         fastapi_app.state.retention_task = retention_task
@@ -150,8 +245,20 @@ def create_app(
             retention_task.cancel()
             with suppress(asyncio.CancelledError):
                 await retention_task
+            emit_system_event(
+                eff_db,
+                severity="INFO",
+                category="lifecycle",
+                event_code="NH_SYS_SHUTDOWN",
+                component="app.main",
+                message=f"NH Router {live_settings.version} shutting down",
+                details={"dropped": log_writer.dropped_count},
+            )
+            register_loop_writer(loop, None)
+            await log_writer.flush_and_close(timeout_s=5.0)
             await close_bridge_pool()
             teardown_bridge_observability()
+            detach_runtime_file_handlers()
 
     fastapi_app = FastAPI(title=settings.app_name, version=settings.version, lifespan=lifespan)
 

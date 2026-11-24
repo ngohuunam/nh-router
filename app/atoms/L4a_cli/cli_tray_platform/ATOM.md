@@ -6,7 +6,7 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L4a_cli_tray_platform.py
-Verified At: 2026-11-24 00:32
+Verified At: 2026-11-24 11:52
 
 ## 1. Trách Nhiệm Nguyên Tử
 Cung cấp các tích hợp hệ điều hành và giao diện bản địa cho System Tray: bật/tắt tự khởi động Windows (`HKCU\...\Run`), khóa chống mở trùng (`SingleInstanceGuard`), sao chép clipboard, mở thư mục/tệp tin bằng trình mặc định OS, và hộp thoại `tkinter` cấu hình Host/Port/Log Level/Loopback/Auto-start gắn biểu tượng `.ico`.
@@ -25,5 +25,5 @@ Cung cấp các tích hợp hệ điều hành và giao diện bản địa cho 
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_tray_platform.py`
-- Passed: `3/3` (`test_L4a_cli_tray_platform.py`, `atom.py` `188` lines)
+- Passed: `4/4` (`test_L4a_cli_tray_platform.py`, `atom.py` `236` lines)
 - Chưa verify: Tương tác click thực trên hộp thoại `tkinter` `open_settings_dialog` và key Registry Windows thật (đã kiểm qua mock `reg_backend` và cấu trúc `tkinter`).

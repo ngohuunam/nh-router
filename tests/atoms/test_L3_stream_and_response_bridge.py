@@ -590,11 +590,12 @@ def test_iter_live_sse_stream_flushes_log_even_if_aclose_raises_under_cancellati
     asyncio.run(_run())
     assert released["n"] == 1
     assert len(events) == 1 and events[0]["event"] == "request_logged"
-    assert events[0]["data"]["outcome_category"] == "final_error" and events[0]["data"]["status_code"] == 502
+    assert events[0]["data"]["outcome_category"] == "final_error" and events[0]["data"]["status_code"] == 499
     with sqlite3.connect(db_path) as rconn:
         rconn.row_factory = sqlite3.Row
         det = get_request_detail(rconn, "req-aclose-err")
-    assert det is not None and det["outcome_category"] == "final_error" and det["status_code"] == 502
+    assert det is not None and det["outcome_category"] == "final_error" and det["status_code"] == 499
+    assert det["final_error_class"] == "client_disconnected"
 
 
 def test_bridge_proxy_request_prioritizes_requested_model_leg(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -704,6 +705,7 @@ def test_m7_r1_sse_midstream_attempt_502_protocol_bridge_error_media_prompt_and_
 
     os_obj, released, _ = _make_open_stream(chunks=[first_chunk], up_proto="openai", src_proto="openai", payload=payload)
     os_obj.attempts = (AttemptTrace(attempt_no=1, leg_id="L-1", provider_id="prov-1", model_id="gpt-5", status_code=200),)
+    os_obj.warnings = (DiagnosticWarning(code="drift_warn_rc12", message="drift_warn_rc12"),)
     os_obj.response = httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=_RaisePBStream())
     inbound = adapt_inbound_request(endpoint_path="/v1/chat/completions", headers={}, payload=payload, client_id="cli-1", request_id="req-m7-bug7")
 
@@ -806,7 +808,7 @@ def test_m7_r1_sse_midstream_attempt_502_protocol_bridge_error_media_prompt_and_
     assert res_m.ok is True
     with sqlite3.connect(db_media) as rconn:
         up_row = rconn.execute("SELECT user_prompt FROM request_logs WHERE request_id = 'req-m7-media'").fetchone()
-    assert up_row is not None and "blue whale" in up_row[0]
+    assert up_row is not None and up_row[0] == ""
 
 
 def test_m7_r2_imp10_media_rejects_non_string_model(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1007,7 +1009,8 @@ def test_bridge_proxy_drift_diagnostics_rc08_sidecar_eviction_and_non_sse_failov
     gem_codes = [w.code for w in res_gem.warnings]
     assert "response_unknown_part_shape" in gem_codes
     assert "response_unmapped_finish_reason" in gem_codes
-    assert "sidecar_lru_evicted" in gem_codes
+    assert "sidecar_lru_evicted" not in gem_codes
+    assert "sidecar_lru_evicted" in {w.code for w in sidecar.drain_warnings()}
     ser_gem = res_gem.serialized_warnings()
     assert all("wire_shape" in item and "spec_ref" in item for item in ser_gem)
     dumped_gem = json.dumps(ser_gem)

@@ -14,7 +14,7 @@ from app.atoms.L0_foundation.principal_auth import Permission
 from app.atoms.L1_persistence import repo_catalog_clients as _repo
 from app.atoms.L3_protocol_bridge.upstream_http_executor import probe_target_http
 from app.atoms.L4b_http.http_catalog_probe import parse_probe_timeout
-from app.atoms.L4b_http.http_health_sse import require_control_ctx, run_ro, run_rw
+from app.atoms.L4b_http.http_health_sse import audit_mutation, require_control_ctx, run_ro, run_rw
 
 router = APIRouter()
 
@@ -28,14 +28,17 @@ def _load_key_probe_ctx(rx: Any, cred_id: str) -> tuple[dict[str, Any], str, dic
 
 @router.post("/api/legs/{leg_id}/keys")
 def post_leg_key(request: Request, leg_id: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
-    require_control_ctx(request, Permission.CATALOG_MUTATE)
-    return run_rw(request, lambda tx: _repo.add_leg_credential(tx, leg_id, body), sse_event="snapshot_reloaded")
+    ctx = require_control_ctx(request, Permission.CATALOG_MUTATE)
+    res = run_rw(request, lambda tx: _repo.add_leg_credential(tx, leg_id, body), sse_event="snapshot_reloaded")
+    audit_mutation(request, ctx, "add_key", "key", str(res.get("cred_id") or res.get("id") or ""), {"leg_id": leg_id})
+    return res
 
 
 @router.delete("/api/keys/{cred_id}")
 def remove_key(request: Request, cred_id: str) -> dict[str, Any]:
-    require_control_ctx(request, Permission.CATALOG_MUTATE)
+    ctx = require_control_ctx(request, Permission.CATALOG_MUTATE)
     run_rw(request, lambda tx: _repo.delete_leg_credential(tx, cred_id), sse_event="snapshot_reloaded")
+    audit_mutation(request, ctx, "delete_key", "key", cred_id)
     return {"ok": True, "deleted": True, "cred_id": cred_id}
 
 
@@ -51,6 +54,7 @@ def post_reveal_key(
         lambda tx: _repo.reveal_api_key(tx, ctx, cred_id, confirmed=(body.get("confirmed") is True)),
         refresh=False,
     )
+    audit_mutation(request, ctx, "reveal_key", "key", cred_id, {"confirmed": True})
     return JSONResponse({"cred_id": cred_id, "secret": secret}, headers={"Cache-Control": "no-store"})
 
 

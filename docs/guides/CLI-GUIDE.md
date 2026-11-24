@@ -1,7 +1,7 @@
 # Sổ Tay CLI `nhctl` (CLI Guide)
 
 > **Cập nhật:** `2026-11-24` · **Đối tượng:** Người dùng kỹ thuật, DevOps automation & AI Coding Agents.  
-> **Lưu ý trạng thái:** CLI `nhctl` (`L4a_cli`, `22/22` tool parity + `nhctl tray`) đã được triển khai và kiểm chứng đầy đủ trong bản Backend `v0.3.0` theo [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md) §3.1.
+> **Lưu ý trạng thái:** CLI `nhctl` (`L4a_cli`, `22/22` tool parity + `nhctl tray` + chẩn đoán logging `trace` / `diagnostics` / `system`) đã được triển khai và kiểm chứng đầy đủ trong bản Backend `v0.3.0` + `v0.4.0` logging theo [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md) và [`docs/backend/LOGGING-SPEC.md`](../backend/LOGGING-SPEC.md).
 
 ---
 
@@ -131,18 +131,22 @@ Phù hợp cho automation CI hoặc agent muốn gom nhiều thay đổi vào m�
 nhctl draft apply -f routing-plan.json --commit --json
 ```
 
-### Tình huống 6 — Tra cứu Logs, KPI Dashboard & Hỏi bằng tiếng Việt (`ask`)
+### Tình huống 6 — Tra cứu Logs, Chẩn Đoán Trace, KPI Dashboard & Hỏi bằng tiếng Việt (`ask`)
 ```powershell
-# Xem 50 request gần nhất hoặc 20 lượt hội thoại gần nhất
+# Xem 50 request gần nhất hoặc 20 lượt hội thoại gần nhất (hỗ trợ lọc lỗi/cảnh báo/trace/mốc thời gian)
 nhctl logs requests --limit 50 --json
+nhctl logs requests --error-class 429 --warning-code sse_malformed_json --since 24h --json
 nhctl logs turns --limit 20 --json
 
-# Xem chi tiết attempts của 1 request & gắn nhãn theo dõi
+# Xem chi tiết attempts, dựng trace toàn chặng (request + attempts + diagnostic_events) & gắn nhãn
 nhctl logs show <request_id> --json
+nhctl logs trace <request_id_or_trace_id> --min-severity WARNING --json
+nhctl logs diagnostics --min-severity WARNING --since 24h --limit 50 --json
+nhctl logs system --min-severity INFO --category control_audit --since 7d --json
 nhctl logs tag <request_id> --tag "bug-429" --json
 
-# Xuất báo cáo logs ra JSONL / CSV
-nhctl logs export --format jsonl --view requests > requests-export.jsonl
+# Xuất báo cáo logs ra JSONL / CSV (hỗ trợ lọc trace_id / error_class / warning_code / since)
+nhctl logs export --format jsonl --view requests --since 24h > requests-export.jsonl
 
 # Đọc KPI 24h & gửi câu lệnh tiếng Việt giống hộp lệnh ⌘K
 nhctl dashboard metrics --window 86400 --json

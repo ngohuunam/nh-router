@@ -22,6 +22,9 @@ from protocol_bridge import (
     translate_request,
 )
 
+from app.atoms.L0_foundation.crypto_aead import redact_secrets
+from app.atoms.L0_foundation.log_correlation import record_context_event
+
 from app.atoms.L3_protocol_bridge.outbound_probe_and_pin import (
     PinnedOutboundTarget,
     build_pinned_request_args,
@@ -113,8 +116,24 @@ def translate_for_attempt(
             include_stream_usage=include_stream_usage,
         )
     except (StatelessGuardError, InvalidProtocolPayloadError) as err:
+        record_context_event(
+            {
+                "severity": "WARNING", "category": "bridge_validation",
+                "event_code": "NH_BRIDGE_CLIENT_400", "source": "outbound_translator",
+                "field": str(getattr(err, "code", "") or ""), "spec_ref": str(getattr(err, "spec_ref", "") or ""),
+                "message_redacted": redact_secrets(str(err)),
+            }
+        )
         raise OutboundClientError(err) from err
     except (CapabilityViolationError, UnsupportedFeatureError) as err:
+        record_context_event(
+            {
+                "severity": "INFO", "category": "capability",
+                "event_code": "NH_BRIDGE_LEG_CAPABILITY_SKIP", "source": "outbound_translator",
+                "field": str(getattr(err, "code", "") or ""), "spec_ref": str(getattr(err, "spec_ref", "") or ""),
+                "message_redacted": redact_secrets(str(err)),
+            }
+        )
         raise OutboundLegPolicyError(err) from err
     secret = decrypt_credential_secret(cred, aead_key=aead_key)
     auth_hdrs = build_auth_headers(tx.dst_proto, secret, auth_mode=auth_mode, cred_type=cred_type)

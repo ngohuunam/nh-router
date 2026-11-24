@@ -337,6 +337,14 @@ def test_m7_r1_catalog_security_oauth_probe_caps_bool_and_balance_isolation(
             assert pr_bad.status_code == 200 and pr_bad.json()["ok"] is False
             kt_bad = client.post(f"/api/keys/{oa_k['id']}/test", headers=HDR, json={})
             assert kt_bad.status_code == 200 and kt_bad.json()["ok"] is False
+
+        from app.atoms.L1_persistence.repo_logs_diagnostics import query_system_events
+
+        with read_transaction(db_path) as rx:
+            aud = query_system_events(rx, event_code="NH_CTRL_MUTATION")
+        actions = {it["details"]["action"] for it in aud["items"]}
+        assert {"create_provider", "create_leg", "update_leg", "add_key", "delete_key"} <= actions
+        assert "oa-tok-live-1" not in str(aud) and "sk-ant-reveal-test" not in str(aud)
     finally:
         reset_bridge_pool()
 

@@ -77,3 +77,48 @@ def test_m7_r2_imp8_none_coercion_and_user_prompt_redaction(tmp_path: Path) -> N
         assert row[0] == "" and row[1] == 0
         assert "sk-ant-api03-secretprompt9999" not in row[2]
         assert "myopaque-99" not in row[2]
+
+
+def test_record_request_log_persists_v040_metadata_columns(tmp_path: Path) -> None:
+    db = tmp_path / "logs_v040.db"
+    init_database(db)
+    with transaction(db) as conn:
+        pk = record_request_log(
+            conn,
+            {
+                "request_id": "req-v040",
+                "trace_id": "trc-v040",
+                "timestamp": 1000.0,
+                "session_source": "header:x-session-id",
+                "turn_source": "fallback",
+                "billing_certainty": "estimated",
+                "warning_count": 3,
+                "drift_count": 1,
+            },
+            attempts=[
+                {
+                    "attempt_no": 1,
+                    "leg_id": "L1",
+                    "attempt_uid": "req-v040:a1",
+                    "dst_proto": "anthropic",
+                    "error_code": "rate_limit",
+                    "error_wire_shape_json": {"http_status": 429},
+                    "warnings_count": 2,
+                    "cap_reached": True,
+                    "matched_window_id": "win_peak",
+                    "recovered": True,
+                }
+            ],
+        )
+        r = conn.execute(
+            "SELECT trace_id, session_source, turn_source, billing_certainty, warning_count, drift_count "
+            "FROM request_logs WHERE id = ?",
+            (pk,),
+        ).fetchone()
+        assert tuple(r) == ("trc-v040", "header:x-session-id", "fallback", "estimated", 3, 1)
+        a = conn.execute(
+            "SELECT attempt_uid, dst_proto, error_code, error_wire_shape_json, warnings_count, cap_reached, "
+            "matched_window_id, recovered FROM request_attempts WHERE request_log_id = ?",
+            (pk,),
+        ).fetchone()
+        assert tuple(a) == ("req-v040:a1", "anthropic", "rate_limit", '{"http_status": 429}', 2, 1, "win_peak", 1)

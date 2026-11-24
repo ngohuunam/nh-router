@@ -22,6 +22,7 @@ from .atom import (
     map_exception_to_exit,
     notify_daemon_reload,
     open_cli_db,
+    open_cli_ro_db,
 )
 
 __all__ = [
@@ -45,4 +46,5 @@ __all__ = [
     "map_exception_to_exit",
     "notify_daemon_reload",
     "open_cli_db",
+    "open_cli_ro_db",
 ]

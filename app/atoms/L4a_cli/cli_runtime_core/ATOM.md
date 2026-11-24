@@ -5,7 +5,7 @@ Layer: L4a_cli
 Tx: owner
 CLI: none | Tool: none
 Test File: tests/atoms/test_L4a_cli_runtime_core.py
-Verified At: 2026-11-23 09:15
+Verified At: 2026-11-24 11:52
 
 ## 1. Trách Nhiệm Nguyên Tử
 Thành phần lõi của CLI runtime: định nghĩa hằng số Semantic Exit Codes (`0,2,3,4,5,6,7`), `CliCommandError`, `CliResult`, `_NhArgumentParser`, chuẩn hóa JSON envelope (`make_envelope`), `is_json_mode`, `get_cli_context`, `map_exception_to_exit`, `open_cli_db` (`Tx: owner`), `_discover_daemon_port`, và Dual-Mode `notify_daemon_reload`.
@@ -22,4 +22,4 @@ Thành phần lõi của CLI runtime: định nghĩa hằng số Semantic Exit C
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_runtime_core.py`
-- Passed: `2/2` PASS (`atom.py`: `216` lines)
+- Passed: `3/3` PASS (`atom.py`: `229` lines)

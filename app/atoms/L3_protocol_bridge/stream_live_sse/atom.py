@@ -5,6 +5,7 @@ Tx: owner | Inputs: OpenUpstreamStream, InboundContext -> Outputs: AsyncIterator
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from collections.abc import AsyncIterator, Callable
@@ -21,7 +22,6 @@ from app.atoms.L2_domain.error_script_engine import sanitize_error_message
 from app.atoms.L2_domain.routing_selector import RouteSelection
 from app.atoms.L3_protocol_bridge.bridge_diagnostics import (
     build_non_sse_stream_warning,
-    drain_sidecar_warnings,
     emit_bridge_warnings,
     has_explicit_non_sse_content_type,
 )
@@ -63,7 +63,7 @@ async def iter_live_sse_stream(
 ) -> AsyncIterator[bytes]:
     rb, tx = open_stream.resolved_bridge, open_stream.effective_tx
     tr: Any = None
-    bytes_yielded, stream_ok, err_msg, err_cls, pre_byte = 0, False, "", "stream_error", False
+    bytes_yielded, stream_ok, err_msg, err_cls, pre_byte, aborted = 0, False, "", "stream_error", False, False
     pending: list[str] = []
     err_hit = False
     try:
@@ -183,15 +183,19 @@ async def iter_live_sse_stream(
         ef = format_sse_error_event(inbound.src_proto, err_msg)
         bytes_yielded += len(ef)
         yield ef
+    except (asyncio.CancelledError, GeneratorExit):
+        if bytes_yielded > 0:
+            aborted, stream_ok, err_cls, err_msg = True, False, "client_disconnected", "Client disconnected"
+        else:
+            pre_byte = True
+        raise
     finally:
         with anyio.CancelScope(shield=True):
             try:
                 await open_stream.aclose()
             finally:
                 if not pre_byte:
-                    drained = drain_sidecar_warnings(sidecar)
-                    tr_w = tuple(tr.warnings) if tr is not None else ()
-                    all_w = (*open_stream.warnings, *tr_w, *drained)
+                    all_w = (*open_stream.warnings, *(tuple(tr.warnings) if tr is not None else ()))
                     if all_w:
                         emit_bridge_warnings(
                             LOGGER, all_w, request_id=inbound.request_id,
@@ -202,12 +206,13 @@ async def iter_live_sse_stream(
                     if db_path is not None or on_request_logged is not None:
                         ms = (time.perf_counter() - start_mono) * 1000.0 if start_mono else 0.0
                         cat = ("recovered" if open_stream.has_prior_error else "success") if stream_ok else "final_error"
+                        final_st = 499 if aborted else (200 if stream_ok else 502)
                         eff_atts = open_stream.attempts
                         if not stream_ok and eff_atts:
                             clean_em = sanitize_error_message(err_msg, known_secrets=open_stream.known_secrets)
                             eff_atts = (
                                 *eff_atts[:-1],
-                                replace(eff_atts[-1], status_code=502, error_class=err_cls, error_message=clean_em, latency_ms=ms),
+                                replace(eff_atts[-1], status_code=final_st, error_class=err_cls, error_message=clean_em, latency_ms=ms),
                             )
                         ld, ad = _build_log_bundle(
                             request_id=inbound.request_id, session_id=inbound.session_id, turn_id=inbound.turn_id,
@@ -215,9 +220,10 @@ async def iter_live_sse_stream(
                             selection=selection, attempts=eff_atts, ok_leg=open_stream.leg,
                             ok_prov=open_stream.provider, ok_gate=open_stream.gate, ok_proto=rb.up_proto,
                             usage=tr.get_usage() if (stream_ok and tr is not None) else None, outcome_category=cat,
-                            status_code=200 if stream_ok else 502, error_class="" if stream_ok else err_cls,
+                            status_code=final_st, error_class="" if stream_ok else err_cls,
                             error_message=err_msg, latency_ms=ms, config_version=config_version,
                             prefix_hash=inbound.prefix_hash, user_prompt=inbound.user_prompt,
+                            session_source=inbound.session_source, turn_source=inbound.turn_source,
                             known_secrets=open_stream.known_secrets,
                         )
                         flusher = ShieldedLogFlusher(

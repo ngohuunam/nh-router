@@ -48,4 +48,4 @@ def test_resolve_session_turn_and_prompt_preview() -> None:
     tid, tsrc = resolve_turn_id(None, payload, request_id="req-1")
     assert tid == "turn-42"
     assert tsrc == "payload:metadata.turn_id"
-    assert extract_user_prompt_preview(payload) == "hello world"
+    assert extract_user_prompt_preview(payload) == ""

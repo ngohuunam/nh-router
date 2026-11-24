@@ -89,3 +89,19 @@ def test_cli_runtime_core_open_db_and_notify_daemon_reload(
     assert off == {"daemon_synced": False, "daemon_status": "offline"}
     assert map_exception_to_exit(httpx.ConnectError("fail"))[0] == EXIT_NETWORK
     assert EXIT_OK == 0
+
+
+def test_open_cli_ro_db_missing_and_existing(tmp_path: Path) -> None:
+    from contextlib import closing
+    from app.atoms.L4a_cli.cli_runtime_core import open_cli_db, open_cli_ro_db
+
+    missing = tmp_path / "missing_ro.db"
+    with closing(open_cli_ro_db(missing)) as rconn:
+        assert rconn.execute("SELECT COUNT(*) FROM request_logs").fetchone()[0] == 0
+    assert not missing.exists()
+
+    existing = tmp_path / "real_ro.db"
+    with closing(open_cli_db(existing)):
+        pass
+    with closing(open_cli_ro_db(existing)) as rconn2:
+        assert rconn2.execute("PRAGMA query_only").fetchone()[0] == 1

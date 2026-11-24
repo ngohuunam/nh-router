@@ -13,37 +13,23 @@ from typing import Any
 
 from protocol_bridge import LOGGER_NAME, DiagnosticWarning, SidecarStore, redact_error_summary, summarize_wire_shape
 
-from app.atoms.L0_foundation.crypto_aead import redact_secrets
+from app.atoms.L0_foundation.log_correlation import get_log_context, record_context_event
+from app.atoms.L1_persistence.sqlite_tx import DbPath
+from app.atoms.L3_protocol_bridge.log_event_pipeline import (
+    SIDECAR_LIFECYCLE_CODES,
+    SIDECAR_SECURITY_CODES,
+    BridgeJsonFormatter,
+    BridgeRecordCaptureHandler,
+    classify_bridge_code,
+    emit_system_event,
+    redact_nested_secrets,
+)
 from app.config import get_settings
 
 _LOG_LOCK = threading.RLock()
 _MANAGED_HANDLERS: list[logging.Handler] = []
 _BASE_LEVEL: int | None = None
 _BASE_PROPAGATE: bool | None = None
-_REQUEST_COERCION_CODES = frozenset({
-    "mid_conversation_system_dropped", "assistant_prefill_stripped",
-    "user_citations_stripped_2026_10_21", "assistant_document_stripped_2026_10_21",
-    "tool_choice_downgraded", "sampling_params_dropped", "sampling_top_p_dropped",
-    "thinking_disabled_unsupported", "effort_clamped", "dummy_thought_signature_injected",
-    "chat_tools_with_reasoning_unsupported", "responses_stream_options_filtered",
-    "native_tool_stripped", "unbroken_run_trimmed_prefix",
-})
-
-
-class BridgeJsonFormatter(logging.Formatter):
-    """Structured JSON formatter for opt-in protocol_bridge diagnostic records."""
-
-    def format(self, record: logging.LogRecord) -> str:
-        payload = {
-            "ts": self.formatTime(record, "%Y-%m-%dT%H:%M:%S"),
-            "level": record.levelname,
-            "logger": record.name,
-            "code": getattr(record, "pb_code", ""),
-            "field": getattr(record, "pb_field", ""),
-            "spec_ref": getattr(record, "pb_spec_ref", ""),
-            "wire_shape": getattr(record, "pb_wire_shape", None),
-        }
-        return json.dumps(payload, ensure_ascii=False, default=str)
 
 
 class BridgeManagedLogHandler(logging.StreamHandler[Any]):
@@ -91,6 +77,10 @@ def configure_bridge_observability(
             pb_log.addHandler(eff_handler)
         if eff_handler not in _MANAGED_HANDLERS:
             _MANAGED_HANDLERS.append(eff_handler)
+        if not any(isinstance(h, BridgeRecordCaptureHandler) for h in pb_log.handlers):
+            cap_h = BridgeRecordCaptureHandler()
+            pb_log.addHandler(cap_h)
+            _MANAGED_HANDLERS.append(cap_h)
         pb_log.setLevel(eff_level)
         pb_log.propagate = False
         return eff_handler
@@ -101,7 +91,7 @@ def teardown_bridge_observability() -> None:
     pb_log = logging.getLogger(LOGGER_NAME)
     with _LOG_LOCK:
         for h in list(pb_log.handlers):
-            if isinstance(h, BridgeManagedLogHandler) or h in _MANAGED_HANDLERS:
+            if isinstance(h, (BridgeManagedLogHandler, BridgeRecordCaptureHandler)) or h in _MANAGED_HANDLERS:
                 pb_log.removeHandler(h)
         _MANAGED_HANDLERS.clear()
         if _BASE_LEVEL is not None:
@@ -110,24 +100,6 @@ def teardown_bridge_observability() -> None:
         if _BASE_PROPAGATE is not None:
             pb_log.propagate = _BASE_PROPAGATE
             _BASE_PROPAGATE = None
-
-
-def _redact_val(val: Any, secs: tuple[str, ...]) -> Any:
-    if isinstance(val, str):
-        return redact_secrets(val, known_secrets=secs)
-    if isinstance(val, Mapping):
-        return {
-            (redact_secrets(k, known_secrets=secs) if isinstance(k, str) else k): _redact_val(v, secs)
-            for k, v in val.items()
-        }
-    if isinstance(val, (list, tuple)):
-        return [_redact_val(v, secs) for v in val]
-    return val
-
-
-def redact_nested_secrets(val: Any, known_secrets: Iterable[str] = ()) -> Any:
-    secs = tuple(s for s in known_secrets if s)
-    return _redact_val(val, secs)
 
 
 def serialize_warning(warning: DiagnosticWarning | Mapping[str, Any]) -> dict[str, Any]:
@@ -158,17 +130,32 @@ def emit_bridge_warnings(
 ) -> list[dict[str, Any]]:
     secs = tuple(s for s in known_secrets if s)
     emitted: list[dict[str, Any]] = []
+    ctx = get_log_context()
     for w in warnings:
-        rec = _redact_val(serialize_warning(w), secs)
+        rec = redact_nested_secrets(serialize_warning(w), secs)
         emitted.append(rec)
-        is_coercion = rec.get("wire_shape") is None and str(rec.get("code") or "") in _REQUEST_COERCION_CODES
-        lvl = logging.DEBUG if is_coercion else logging.WARNING
+        code = str(rec.get("code") or "")
+        sev, cat = classify_bridge_code(code, has_wire_shape=rec.get("wire_shape") is not None, stage=stage)
+        lvl = logging.DEBUG if sev == "DEBUG" else logging.WARNING
         router_log.log(
             lvl,
             "protocol_bridge_drift request_id=%s stage=%s leg=%s proto=%s model=%s code=%s",
-            request_id, stage, leg_id, up_proto, model_id, rec.get("code", ""),
+            request_id, stage, leg_id, up_proto, model_id, code,
             extra={"pb_drift": rec},
         )
+        if code not in SIDECAR_LIFECYCLE_CODES:
+            record_context_event(
+                {
+                    "severity": sev, "category": cat, "event_code": code or "protocol_bridge_warning",
+                    "source": f"protocol_bridge.{up_proto or stage}",
+                    "request_id": request_id or (ctx.request_id if ctx else ""),
+                    "leg_id": leg_id or (ctx.leg_id if ctx else ""),
+                    "field": str(rec.get("field") or ""), "spec_ref": str(rec.get("spec_ref") or ""),
+                    "message_redacted": str(rec.get("message") or ""), "wire_shape": rec.get("wire_shape"),
+                    "context": {"up_proto": up_proto, "model_id": model_id, "stage": stage},
+                },
+                dedupe_key=(code, str(rec.get("field") or ""), ctx.attempt_no if ctx else None),
+            )
     return emitted
 
 
@@ -178,11 +165,20 @@ def drain_sidecar_warnings(sidecar: SidecarStore | None) -> tuple[DiagnosticWarn
     return ()
 
 
-def poll_sidecar_diagnostics(router_log: logging.Logger, sidecar: SidecarStore | None) -> list[dict[str, Any]]:
+def poll_sidecar_diagnostics(
+    router_log: logging.Logger, sidecar: SidecarStore | None, *, db_path: DbPath | None = None,
+) -> list[dict[str, Any]]:
     drained = drain_sidecar_warnings(sidecar)
     if not drained:
         return []
-    return emit_bridge_warnings(router_log, drained, leg_id="shared", up_proto="sidecar", model_id="-", stage="sidecar")
+    emitted = emit_bridge_warnings(router_log, drained, leg_id="shared", up_proto="sidecar", model_id="-", stage="sidecar")
+    anomalies = [w for w in emitted if str(w.get("code") or "") in SIDECAR_SECURITY_CODES]
+    if anomalies:
+        emit_system_event(
+            db_path, severity="WARNING", category="sidecar_security", event_code="NH_SIDECAR_ANOMALY",
+            component="sidecar", message=f"Sidecar anomalies detected ({len(anomalies)})", details={"warnings": anomalies},
+        )
+    return emitted
 
 
 def summarize_upstream_error(

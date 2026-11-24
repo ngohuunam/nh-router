@@ -348,7 +348,9 @@ def test_iter_live_sse_stream_non_sse_content_type_and_tap_mode_drift_logging(
     assert prompt_canary.encode("utf-8") in out_tap
     drifts = [getattr(r, "pb_drift") for r in caplog.records if hasattr(r, "pb_drift")]
     codes = {d["code"] for d in drifts}
-    assert {"req_custom_warn", "sse_unknown_delta_keys", "sidecar_lru_evicted"} <= codes
+    assert {"req_custom_warn", "sse_unknown_delta_keys"} <= codes
+    assert "sidecar_lru_evicted" not in codes
+    assert "sidecar_lru_evicted" in {w.code for w in sidecar.drain_warnings()}
     delta_rec = next(d for d in drifts if d["code"] == "sse_unknown_delta_keys")
     assert delta_rec.get("wire_shape") is not None
     dumped = json.dumps(drifts)

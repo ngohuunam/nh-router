@@ -5,7 +5,7 @@ Layer: L3_protocol_bridge
 Tx: none
 CLI: none | Tool: none
 Test File: tests/atoms/test_L3_bridge_diagnostics.py
-Verified At: 2026-11-23 21:08
+Verified At: 2026-11-24 11:38
 
 ## 1. Trách Nhiệm Nguyên Tử
 Cung cấp hạ tầng quan sát chuẩn `protocol-bridge` (`19dd339`/`66f168f`): gắn/tháo opt-in handler JSON cấu trúc lên `logging.getLogger(LOGGER_NAME)` (không đụng `NullHandler`, không nhân bản handler, khôi phục `level`/`propagate` khi teardown), tuần tự hóa đầy đủ `DiagnosticWarning.to_dict()`, định tuyến `_REQUEST_COERCION_CODES` (khi `wire_shape is None`) ở mức `DEBUG` còn drift/sidecar/recovery ở mức `WARNING`, thu thập `sidecar.drain_warnings()`, tạo tóm tắt lỗi & payload ẩn danh bằng `redact_error_summary()` / `summarize_wire_shape()` (decode UTF-8 `bytes`/`bytearray` trước khi gọi `summarize_upstream_error` trong `build_non_sse_stream_warning`, kèm `redact_secrets` cho opaque secrets), và kiểm tra `Content-Type` không phải SSE trước khi đưa vào `StreamParser`.
@@ -36,4 +36,4 @@ Cung cấp hạ tầng quan sát chuẩn `protocol-bridge` (`19dd339`/`66f168f`)
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_bridge_diagnostics.py tests/atoms/test_arch_guard.py`
-- Passed: `3/3` (`test_L3_bridge_diagnostics.py`) PASS (`2026-11-23 21:08`, `atom.py` = `243` lines)
+- Passed: `3/3` (`test_L3_bridge_diagnostics.py`) PASS (`2026-11-24 11:38`, `atom.py` = `239` lines)

@@ -6,7 +6,7 @@ Tx: owner
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_stream_and_response_bridge.py
-Verified At: 2026-11-23 21:08
+Verified At: 2026-11-24 11:34
 
 ## 1. Trách Nhiệm Nguyên Tử
 Cầu nối phản hồi non-stream & SSE streaming (`RC07` unalias, `RC08` stream-to-non-stream, `RC09` Tap Mode + chặn failover sau byte đầu tiên + chặn frame giả `[DONE]`/`message_stop` khi stream đứt, `RC12` inclusive token billing), đồng thời cung cấp `ShieldedLogFlusher` (`asyncio.shield`, `Tx: owner`) ghi `request_logs`/`request_attempts`/`sessions` đúng 1 lần trước khi phát hook SSE `"request_logged"`, và facade thống nhất `bridge_proxy_request(...)` cho `L4b_http/http_proxy` (giữ `http_proxy <= 120` dòng).
@@ -34,5 +34,5 @@ Cầu nối phản hồi non-stream & SSE streaming (`RC07` unalias, `RC08` stre
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_stream_and_response_bridge.py tests/atoms/test_arch_guard.py`
-- Passed: `16/16` (`test_L3_stream_and_response_bridge.py`) PASS (`2026-11-23 21:08`), `atom.py` `237` dòng (`<= 250`).
+- Passed: `16/16` (`test_L3_stream_and_response_bridge.py`) PASS (`2026-11-24 11:34`), `atom.py` `245` dòng (`<= 250`).
 - Đã verify: Live HTTP SSE với `L4b_http/http_proxy` + `mock_lab` External (`39/39`) + `tests/integration/test_app_main.py`.

@@ -199,3 +199,34 @@ def list_wallet_snapshots(
         sql = f"{q} ORDER BY timestamp DESC, id DESC LIMIT ?"
         args = (lim,)
     return rows_to_dicts(conn.execute(sql, args), bools=("is_anomaly",))
+
+
+def run_wal_checkpoint(conn: sqlite3.Connection, mode: str = "TRUNCATE") -> tuple[int, int, int]:
+    """Execute PRAGMA wal_checkpoint on an autocommit connection outside transaction()."""
+    if conn.in_transaction:
+        raise sqlite3.OperationalError("run_wal_checkpoint must be called outside an active transaction")
+    eff_mode = mode.upper() if mode.upper() in ("PASSIVE", "FULL", "RESTART", "TRUNCATE") else "TRUNCATE"
+    row = conn.execute(f"PRAGMA wal_checkpoint({eff_mode})").fetchone()
+    return (int(row[0]), int(row[1]), int(row[2])) if row else (0, 0, 0)
+
+
+def purge_oldest_logs_for_size_cap(conn: sqlite3.Connection, *, batch_size: int = 500) -> dict[str, int]:
+    """Delete oldest DEBUG diagnostics and oldest request_logs batch when DB exceeds size cap."""
+    bs = max(1, int(batch_size))
+    diag_del = _del_batch(
+        conn, "diagnostic_events", "id",
+        "id IN (SELECT id FROM diagnostic_events WHERE severity = 'DEBUG' ORDER BY ts_utc ASC, id ASC LIMIT ?)",
+        (bs,), bs, 1,
+    )
+    req_del = _del_batch(
+        conn, "request_logs", "id",
+        "id IN (SELECT id FROM request_logs ORDER BY timestamp ASC, id ASC LIMIT ?)",
+        (bs,), bs, 1,
+    )
+    orphan_where = (
+        "(target_type='request' AND NOT EXISTS (SELECT 1 FROM request_logs r WHERE r.request_id = log_tags.target_id)) "
+        "OR (target_type='turn' AND NOT EXISTS "
+        "(SELECT 1 FROM request_logs r WHERE (r.session_id || '::' || r.turn_id) = log_tags.target_id))"
+    )
+    tag_del = _del_batch(conn, "log_tags", "id", orphan_where, (), bs, 1)
+    return {"diagnostic_events": diag_del, "request_logs": req_del, "log_tags": tag_del}

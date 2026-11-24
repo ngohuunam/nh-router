@@ -97,6 +97,7 @@ class RequestCostSummary:
             "cache_write_tokens": self.cache_write_tokens, "reasoning_tokens": self.reasoning_tokens,
             "output_tokens": self.output_tokens, "total_tokens": self.total_tokens,
             "cost_vnd": self.cost_vnd, "official_cost_vnd": self.official_cost_vnd, "saved_vnd": self.saved_vnd,
+            "billing_certainty": self.billing_certainty,
             "is_off_peak": 1 if self.is_off_peak else 0, "peak_multiplier": self.peak_multiplier,
         }
 

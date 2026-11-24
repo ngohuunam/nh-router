@@ -6,7 +6,7 @@ Tx: participant
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_repo_logs_tags_wallet.py
-Verified At: 2026-11-23 09:15
+Verified At: 2026-11-24 11:05
 
 ## 1. Trách Nhiệm Nguyên Tử
 Quản lý gắn nhãn log (`list_tags`, `add_log_tag`, `remove_log_tag`), dọn dữ liệu hết hạn theo lô (`purge_expired_logs`), và lưu/truy vấn ảnh chụp số dư ví (`record_wallet_snapshot`, `list_wallet_snapshots`) theo ranh giới `Tx: participant`.
@@ -20,5 +20,4 @@ Quản lý gắn nhãn log (`list_tags`, `add_log_tag`, `remove_log_tag`), dọn
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_logs_tags_wallet.py`
-- Passed: `3/3` (`test_L1_repo_logs_tags_wallet.py`) (`atom.py` 201` lines)
-- Chưa verify: Chạy kèm `test_arch_guard.py` sau khi Worker 2B/2C hoàn tất.
+- Passed: `4/4` (`test_L1_repo_logs_tags_wallet.py`)

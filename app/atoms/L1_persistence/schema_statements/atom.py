@@ -1,4 +1,4 @@
-"""[ATOM] L1_persistence/schema_statements — 16-table SQLite DDL statements, indexes, and column migrations
+"""[ATOM] L1_persistence/schema_statements — 19-table SQLite DDL statements, indexes, and column migrations
 Layer: L1_persistence
 CLI: none | Tool: none
 Tx: none | Inputs: none -> Outputs: DDL tuples and migration specs
@@ -6,6 +6,14 @@ Tx: none | Inputs: none -> Outputs: DDL tuples and migration specs
 from __future__ import annotations
 
 import json
+
+from app.atoms.L1_persistence.schema_logging_ddl import (
+    LOGGING_COLUMN_MIGRATIONS,
+    LOGGING_DDL_STATEMENTS,
+    LOGGING_INDEXES,
+    LOGGING_POST_MIGRATION_INDEXES,
+    LOGGING_TABLES,
+)
 
 ASSISTANT_CLIENT_ID = "cli-assistant"
 ASSISTANT_CLIENT_NAME = "Assistant"
@@ -31,6 +39,7 @@ EXPECTED_TABLES: tuple[str, ...] = (
     "request_logs",
     "request_attempts",
     "log_tags",
+    *LOGGING_TABLES,
 )
 EXPECTED_INDEXES: tuple[str, ...] = (
     "idx_legs_provider",
@@ -47,6 +56,8 @@ EXPECTED_INDEXES: tuple[str, ...] = (
     "idx_attempts_log",
     "idx_tags_target",
     "idx_tags_tag",
+    *LOGGING_INDEXES,
+    *(idx_name for idx_name, _ in LOGGING_POST_MIGRATION_INDEXES),
 )
 
 DDL_STATEMENTS: tuple[str, ...] = (
@@ -167,7 +178,11 @@ DDL_STATEMENTS: tuple[str, ...] = (
     verification_note TEXT NOT NULL DEFAULT '', provider_request_id TEXT NOT NULL DEFAULT '',
     client_request_id TEXT NOT NULL DEFAULT '', prefix_hash TEXT NOT NULL DEFAULT '',
     since_prev_request_s REAL NOT NULL DEFAULT -1.0, user_prompt TEXT NOT NULL DEFAULT '',
-    route_reason TEXT NOT NULL DEFAULT '')""",
+    route_reason TEXT NOT NULL DEFAULT '',
+    trace_id TEXT NOT NULL DEFAULT '', session_source TEXT NOT NULL DEFAULT '',
+    turn_source TEXT NOT NULL DEFAULT '',
+    billing_certainty TEXT NOT NULL DEFAULT 'exact' CHECK (billing_certainty IN ('exact', 'estimated', 'unbilled')),
+    warning_count INTEGER NOT NULL DEFAULT 0, drift_count INTEGER NOT NULL DEFAULT 0)""",
     "CREATE INDEX IF NOT EXISTS idx_logs_ts ON request_logs(timestamp DESC)",
     "CREATE INDEX IF NOT EXISTS idx_logs_turn ON request_logs(session_id, turn_id, timestamp DESC)",
     "CREATE INDEX IF NOT EXISTS idx_logs_client_ts ON request_logs(client_id, timestamp DESC)",
@@ -191,7 +206,11 @@ DDL_STATEMENTS: tuple[str, ...] = (
     provider_request_id TEXT NOT NULL DEFAULT '',
     billing_certainty TEXT NOT NULL DEFAULT 'exact'
         CHECK (billing_certainty IN ('exact', 'estimated', 'unbilled')),
-    latency_ms REAL NOT NULL DEFAULT 0.0, timestamp REAL NOT NULL)""",
+    latency_ms REAL NOT NULL DEFAULT 0.0, timestamp REAL NOT NULL,
+    attempt_uid TEXT NOT NULL DEFAULT '', dst_proto TEXT NOT NULL DEFAULT '',
+    error_code TEXT NOT NULL DEFAULT '', error_wire_shape_json TEXT NOT NULL DEFAULT '',
+    warnings_count INTEGER NOT NULL DEFAULT 0, cap_reached INTEGER NOT NULL DEFAULT 0,
+    matched_window_id TEXT NOT NULL DEFAULT '', recovered INTEGER NOT NULL DEFAULT 0)""",
     "CREATE INDEX IF NOT EXISTS idx_attempts_log ON request_attempts(request_log_id, attempt_no)",
     """CREATE TABLE IF NOT EXISTS log_tags (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -200,6 +219,7 @@ DDL_STATEMENTS: tuple[str, ...] = (
     created_at REAL NOT NULL, UNIQUE(target_type, target_id, tag))""",
     "CREATE INDEX IF NOT EXISTS idx_tags_target ON log_tags(target_type, target_id)",
     "CREATE INDEX IF NOT EXISTS idx_tags_tag ON log_tags(tag)",
+    *LOGGING_DDL_STATEMENTS,
 )
 
 _GREENFIELD_COLUMN_MIGRATIONS: tuple[tuple[str, str, str], ...] = (
@@ -209,4 +229,5 @@ _GREENFIELD_COLUMN_MIGRATIONS: tuple[tuple[str, str, str], ...] = (
     ("request_logs", "reasoning_tokens", "INTEGER NOT NULL DEFAULT 0"),
     ("request_attempts", "cache_write_tokens", "INTEGER NOT NULL DEFAULT 0"),
     ("request_attempts", "reasoning_tokens", "INTEGER NOT NULL DEFAULT 0"),
+    *LOGGING_COLUMN_MIGRATIONS,
 )

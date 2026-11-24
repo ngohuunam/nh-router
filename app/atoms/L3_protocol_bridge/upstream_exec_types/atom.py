@@ -14,9 +14,11 @@ from typing import Any, Literal
 import httpx
 from protocol_bridge import CanonicalUsage, DiagnosticWarning, RequestTranslation
 
+from app.atoms.L0_foundation.log_correlation import get_log_context
 from app.atoms.L1_persistence.sqlite_tx import DbPath
 from app.atoms.L2_domain.capability_and_gate import GateResult
 from app.atoms.L3_protocol_bridge.bridge_client_pool import ResolvedLegBridge
+from app.atoms.L3_protocol_bridge.log_event_pipeline import serialize_attempt_for_db
 from app.config import get_settings
 
 _HOP_BY_HOP = frozenset(
@@ -81,25 +83,29 @@ class AttemptTrace:
     warnings: tuple[dict[str, Any], ...] = ()
     error_wire_shape: Any = None
     error_code: str = ""
+    attempt_uid: str = ""
+    cap_reached: bool = False
+    matched_window_id: str = ""
 
     def to_attempt_dict(self) -> dict[str, Any]:
-        return {
-            "attempt_no": self.attempt_no,
-            "leg_id": self.leg_id,
-            "provider_id": self.provider_id,
-            "model_id": self.model_id,
-            "key_fingerprint": self.key_fingerprint,
-            "key_masked": self.key_masked,
-            "attempt_kind": self.attempt_kind,
-            "gate_reason": self.gate_reason,
-            "status_code": self.status_code,
-            "error_class": self.error_class,
-            "error_message": self.error_message,
-            "script_action": self.script_action,
-            "provider_request_id": self.provider_request_id,
-            "latency_ms": self.latency_ms,
-            "timestamp": self.timestamp,
-        }
+        uid = self.attempt_uid
+        if not uid and (ctx := get_log_context()) is not None and ctx.request_id:
+            uid = f"{ctx.request_id}:a{self.attempt_no}"
+        return serialize_attempt_for_db(
+            {
+                "attempt_no": self.attempt_no, "attempt_uid": uid, "leg_id": self.leg_id,
+                "provider_id": self.provider_id, "model_id": self.model_id, "cred_id": self.cred_id,
+                "credential_id": self.cred_id or None, "issuer_id": self.issuer_id, "dst_proto": self.dst_proto,
+                "key_fingerprint": self.key_fingerprint, "key_masked": self.key_masked,
+                "attempt_kind": self.attempt_kind, "gate_reason": self.gate_reason, "status_code": self.status_code,
+                "error_class": self.error_class, "error_code": self.error_code, "error_message": self.error_message,
+                "script_action": self.script_action, "cap_reached": self.cap_reached,
+                "matched_window_id": self.matched_window_id, "recovered": self.recovered,
+                "upstream_url": self.url, "action_suffix": self.action_suffix,
+                "provider_request_id": self.provider_request_id, "latency_ms": self.latency_ms,
+                "timestamp": self.timestamp, "warnings": self.warnings, "error_wire_shape": self.error_wire_shape,
+            }
+        )
 
 
 @dataclass(slots=True)

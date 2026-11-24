@@ -5,6 +5,7 @@ import pytest
 
 from app.atoms.L2_domain.billing_pricing_resolver import (
     CNY_TO_USD_RATE,
+    RequestCostSummary,
     _resolve_multiplier,
     extract_billable_tokens,
     resolve_leg_pricing,
@@ -30,3 +31,13 @@ def test_resolve_leg_pricing_cny_and_multiplier_precedence() -> None:
     assert rp.cached_per_1m_vnd == pytest.approx(rp.input_per_1m_vnd)
     assert _resolve_multiplier(0.25, GateResult(True, price_modifier=0.5), None, None) == 0.25
     assert _resolve_multiplier(None, GateResult(True, price_modifier=0.5), None, None) == 0.5
+
+
+def test_request_cost_summary_to_log_fields_includes_billing_certainty() -> None:
+    fields = RequestCostSummary(
+        input_tokens=100, cached_tokens=20, cache_write_tokens=0, reasoning_tokens=0,
+        output_tokens=50, total_tokens=150, cost_vnd=12.5, official_cost_vnd=15.0,
+        saved_vnd=2.5, is_off_peak=True, peak_multiplier=0.5, billing_certainty="estimated",
+    ).to_log_fields()
+    assert fields["billing_certainty"] == "estimated"
+    assert fields["is_off_peak"] == 1

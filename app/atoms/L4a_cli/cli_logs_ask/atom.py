@@ -6,7 +6,9 @@ Tx: owner | Inputs: Namespace, InvocationContext, DbPath -> Outputs: CliResult
 from __future__ import annotations
 
 import argparse
+import math
 from contextlib import closing
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +24,10 @@ from app.atoms.L1_persistence.repo_logs_metrics import (
 )
 from app.atoms.L1_persistence.sqlite_tx import read_transaction, transaction
 from app.atoms.L2_domain.assistant_ask_nl import ask_natural_language
-from app.atoms.L4a_cli.cli_runtime import EXIT_NOT_FOUND, EXIT_VALIDATION, CliCommandError, CliResult, open_cli_db
+from app.atoms.L4a_cli.cli_logs_diagnostics import register_diag_commands
+from app.atoms.L4a_cli.cli_runtime import (
+    EXIT_NOT_FOUND, EXIT_VALIDATION, CliCommandError, CliResult, open_cli_db, open_cli_ro_db,
+)
 
 
 def _pos_int(val: int, flag: str) -> int:
@@ -31,7 +36,24 @@ def _pos_int(val: int, flag: str) -> int:
     return int(val)
 
 
-def _filters(ns: argparse.Namespace) -> dict[str, str]:
+def _parse_since_ts(raw: Any) -> float | None:
+    s = str(raw or "").strip()
+    if not s:
+        return None
+    try:
+        v = float(s)
+        if math.isfinite(v):
+            return v
+    except ValueError:
+        pass
+    try:
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        return (dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt).timestamp()
+    except ValueError as exc:
+        raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", f"Invalid --since timestamp: {raw!r}") from exc
+
+
+def _filters(ns: argparse.Namespace) -> dict[str, Any]:
     cs = str(ns.cache_status or "").strip().lower()
     if cs not in {"", "hit", "miss"}:
         raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", f"Invalid --cache-status: {ns.cache_status!r}")
@@ -43,6 +65,10 @@ def _filters(ns: argparse.Namespace) -> dict[str, str]:
         "request_type": str(ns.request_type or ""),
         "client_id": str(ns.client_id or ""),
         "tag": str(ns.tag or ""),
+        "error_class": str(getattr(ns, "error_class", "") or ""),
+        "warning_code": str(getattr(ns, "warning_code", "") or ""),
+        "trace_id": str(getattr(ns, "trace_id", "") or ""),
+        "since_ts": _parse_since_ts(getattr(ns, "since", "")),
     }
 
 
@@ -54,6 +80,10 @@ def _add_filter_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument("--request-type", "--type", dest="request_type", default="")
     p.add_argument("--client", "--client-id", dest="client_id", default="")
     p.add_argument("--tag", default="")
+    p.add_argument("--error-class", default="")
+    p.add_argument("--warning-code", default="")
+    p.add_argument("--trace-id", default="")
+    p.add_argument("--since", default="")
 
 
 def _cmd_logs_requests(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
@@ -61,7 +91,7 @@ def _cmd_logs_requests(ns: argparse.Namespace, ctx: InvocationContext) -> CliRes
     pg = _pos_int(ns.page, "--page")
     lim = _pos_int(ns.limit, "--limit")
     flt = _filters(ns)
-    with closing(open_cli_db()) as conn:
+    with closing(open_cli_ro_db()) as conn:
         with read_transaction(conn) as rx:
             data = query_request_logs(rx, page=pg, page_size=lim, **flt)
     return CliResult(
@@ -76,7 +106,7 @@ def _cmd_logs_turns(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult
     pg = _pos_int(ns.page, "--page")
     lim = _pos_int(ns.limit, "--limit")
     flt = _filters(ns)
-    with closing(open_cli_db()) as conn:
+    with closing(open_cli_ro_db()) as conn:
         with read_transaction(conn) as rx:
             data = query_turn_logs(rx, page=pg, page_size=lim, **flt)
     return CliResult(data=data, command="logs turns")
@@ -84,7 +114,7 @@ def _cmd_logs_turns(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult
 
 def _cmd_logs_show(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
     require_permission(ctx, Permission.LOGS_READ)
-    with closing(open_cli_db()) as conn:
+    with closing(open_cli_ro_db()) as conn:
         with read_transaction(conn) as rx:
             detail = get_request_detail(rx, ns.request_id)
     if detail is None:
@@ -123,7 +153,7 @@ def _cmd_logs_export(ns: argparse.Namespace, ctx: InvocationContext) -> CliResul
     require_permission(ctx, Permission.LOGS_EXPORT)
     max_rows = _pos_int(ns.max_rows, "--max-rows")
     flt = _filters(ns)
-    with closing(open_cli_db()) as conn:
+    with closing(open_cli_ro_db()) as conn:
         with read_transaction(conn) as rx:
             raw = export_logs(rx, fmt=ns.format, view=ns.view, max_rows=max_rows, **flt)
     nbytes = len(raw.encode("utf-8"))
@@ -144,7 +174,7 @@ def _cmd_logs_export(ns: argparse.Namespace, ctx: InvocationContext) -> CliResul
 def _cmd_dashboard_metrics(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
     require_permission(ctx, Permission.DASHBOARD_READ)
     win = _pos_int(ns.window, "--window")
-    with closing(open_cli_db()) as conn:
+    with closing(open_cli_ro_db()) as conn:
         with read_transaction(conn) as rx:
             data = query_dashboard_metrics(rx, window_seconds=win)
     return CliResult(data=data, command="dashboard metrics")
@@ -200,6 +230,7 @@ def register_commands(subparsers: Any, common: argparse.ArgumentParser) -> None:
     lex.add_argument("--out", default=None)
     _add_filter_flags(lex)
     lex.set_defaults(handler=_cmd_logs_export, command_name="logs export")
+    register_diag_commands(lg, common)
 
     db = subparsers.add_parser("dashboard", parents=[common], help="Dashboard metrics").add_subparsers(
         dest="dash_cmd",

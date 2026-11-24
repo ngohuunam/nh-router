@@ -465,3 +465,25 @@ def test_m7_r1_turn_totals_include_cache_write_and_reasoning_tokens(
         res = get_turn_requests(conn, "sess-m7", "turn-m7")
         assert res["turn_totals"]["cache_write_tokens"] == 50
         assert res["turn_totals"]["reasoning_tokens"] == 100
+
+
+def test_client_disconnected_excluded_from_router_error_kpis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    db_file = _setup_db(tmp_path, monkeypatch)
+    now_ts = 100_000.0
+    with transaction(db_file) as conn:
+        create_provider(
+            conn,
+            {"id": "prov-cd", "name": "CD Prov", "prefix": "C", "base_url": "https://api.example.com",
+             "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+            now=100.0,
+        )
+        create_leg(conn, {"id": "C-1", "provider_id": "prov-cd", "name": "C1", "model_id": "gpt-4o"}, now=100.0)
+        record_request_log(
+            conn,
+            {"request_id": "req-cd-1", "timestamp": now_ts - 10, "provider_id": "prov-cd", "leg_id": "C-1",
+             "outcome_category": "final_error", "status_code": 499, "final_error_class": "client_disconnected"},
+        )
+        dash = query_dashboard_metrics(conn, window_seconds=86400, now=now_ts)
+        assert dash["kpis"]["errors_24h"]["total_router_errors"] == 0
+        leg_s = get_leg_stats(conn, "C-1", window_seconds=86400, now=now_ts)
+        assert leg_s is not None and leg_s["error_rate"] == 0.0

@@ -6,7 +6,7 @@ Tx: owner
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_upstream_http_executor.py
-Verified At: 2026-11-23 21:52
+Verified At: 2026-11-24 11:38
 
 ## 1. Trách Nhiệm Nguyên Tử
 Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x credential)` (`RC04`) cùng `L2/error_script_engine`, bảo vệ SSRF & DNS-TOCTOU IP pinning (`L0/ssrf_net_guard`, `follow_redirects=False`), phục hồi đơn-lần HTTP 400 (`RC11`) cho cả non-stream lẫn stream pre-byte (`await resp.aread()` + đóng stream cũ trước khi retry), điều phối semaphore đồng thời cho SSE stream (`stream_max_concurrency` / `stream_slot_wait_sec` -> `503 StreamConcurrencyError`) với `OpenUpstreamStream.aclose()` giải phóng idempotent, đồng bộ SQLite credential/provider quota (`Tx: owner`) + `refresh_snapshot_from_db`, và passthrough JSON cho `/v1/images/generations`, `/v1/videos/generations`.
@@ -40,5 +40,5 @@ Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x crede
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_upstream_http_executor.py tests/atoms/test_arch_guard.py`
-- Passed: `16/16` (`test_L3_upstream_http_executor.py`) PASS (`2026-11-23 21:52`), `atom.py` `226` dòng (`<= 250`).
+- Passed: `16/16` (`test_L3_upstream_http_executor.py`) PASS (`2026-11-24 11:38`), `atom.py` `250` dòng (`<= 250`).
 - Đã verify: Live TCP `AsyncHTTPTransport` với `mock_lab` External (`39/39`) và `RouterConformanceHarness` (`7/7 + RC11`).

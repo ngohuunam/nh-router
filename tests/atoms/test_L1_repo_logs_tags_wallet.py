@@ -104,3 +104,27 @@ def test_m7_r2_bug5_and_imp9_purge_folds_v1_and_tag_wallet_bounds(tmp_path: Path
             add_log_tag(conn, "req-tg", "bad\ntag")
         record_wallet_snapshot(conn, "p1", 500.0, now=1.0)
         assert len(list_wallet_snapshots(conn, "p1", limit=-5)) == 1
+
+
+def test_wal_checkpoint_outside_tx_and_size_cap_purge(tmp_path: Path) -> None:
+    from app.atoms.L1_persistence.repo_logs_tags_wallet import purge_oldest_logs_for_size_cap, run_wal_checkpoint
+    from app.atoms.L1_persistence.sqlite_tx import open_connection
+
+    db = tmp_path / "wal_cap.db"
+    init_database(db)
+    with transaction(db) as conn:
+        for i in range(4):
+            record_request_log(conn, {"request_id": f"r-cap-{i}", "timestamp": 100.0 + i})
+        with pytest.raises(Exception, match="outside an active transaction"):
+            run_wal_checkpoint(conn, "TRUNCATE")
+        purged = purge_oldest_logs_for_size_cap(conn, batch_size=2)
+        assert purged["request_logs"] == 2
+        left = [r[0] for r in conn.execute("SELECT request_id FROM request_logs ORDER BY timestamp ASC").fetchall()]
+        assert left == ["r-cap-2", "r-cap-3"]
+
+    auto_conn = open_connection(db, readonly=False)
+    try:
+        res = run_wal_checkpoint(auto_conn, "TRUNCATE")
+        assert len(res) == 3 and res[0] == 0
+    finally:
+        auto_conn.close()

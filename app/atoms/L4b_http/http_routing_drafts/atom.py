@@ -19,7 +19,7 @@ from app.atoms.L4b_http.http_agent_auth import (
     run_sim_ro,
     wrap_routing_repo_call,
 )
-from app.atoms.L4b_http.http_health_sse import require_control_ctx, run_ro, run_rw
+from app.atoms.L4b_http.http_health_sse import audit_mutation, require_control_ctx, run_ro, run_rw
 
 router = APIRouter()
 
@@ -28,7 +28,10 @@ router = APIRouter()
 def api_post_create_draft(request: Request, body: dict[str, Any] = Body(default_factory=dict)) -> dict[str, Any]:
     ctx = require_control_ctx(request, Permission.DRAFT_WRITE)
     bv = wrap_routing_repo_call(opt_int, body.get("base_version"), "base_version")
-    return run_rw(request, lambda tx: create_draft(tx, ctx, base_version=bv), refresh=False)
+    res = run_rw(request, lambda tx: create_draft(tx, ctx, base_version=bv), refresh=False)
+    did = str(res.get("draft_id") or res.get("id") or "")
+    audit_mutation(request, ctx, "create_draft", "draft", did, {"base_version": bv})
+    return res
 
 
 @router.get("/api/routing/drafts/{draft_id}/diff")
@@ -42,7 +45,9 @@ def api_post_draft_op(request: Request, draft_id: str, body: dict[str, Any] = Bo
     ctx = require_control_ctx(request, Permission.DRAFT_WRITE)
     tool = wrap_routing_repo_call(req_str, body.get("tool"), "tool")
     args = parse_opt_args(body.get("args"))
-    return run_rw(request, lambda tx: apply_draft_op(tx, ctx, draft_id, tool, args), refresh=False)
+    res = run_rw(request, lambda tx: apply_draft_op(tx, ctx, draft_id, tool, args), refresh=False)
+    audit_mutation(request, ctx, f"draft_op:{tool}", "draft", draft_id)
+    return res
 
 
 @router.post("/api/routing/drafts/{draft_id}/validate")
@@ -64,4 +69,6 @@ def api_post_draft_commit(request: Request, draft_id: str, body: dict[str, Any] 
 @router.delete("/api/routing/drafts/{draft_id}")
 def api_delete_draft(request: Request, draft_id: str) -> dict[str, Any]:
     ctx = require_control_ctx(request, Permission.DRAFT_WRITE)
-    return run_rw(request, lambda tx: discard_draft(tx, ctx, draft_id), refresh=False)
+    res = run_rw(request, lambda tx: discard_draft(tx, ctx, draft_id), refresh=False)
+    audit_mutation(request, ctx, "discard_draft", "draft", draft_id)
+    return res

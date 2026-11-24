@@ -5,6 +5,7 @@ Tx: none | Inputs: FastAPI Request, query/JSON params -> Outputs: dict, Response
 """
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from fastapi import APIRouter, Body, Query, Request, Response
@@ -21,26 +22,31 @@ _EXPORT_MEDIA = {
 }
 
 
+def _norm_since(since_ts: float | str | None) -> float | None:
+    if since_ts is None or since_ts == "":
+        return None
+    if isinstance(since_ts, bool):
+        raise to_http_error(ValueError("Invalid since_ts: bool not allowed"))
+    try:
+        val = float(since_ts)
+    except (TypeError, ValueError) as exc:
+        raise to_http_error(ValueError(f"Invalid since_ts: {since_ts!r}")) from exc
+    if not math.isfinite(val) or val < 0:
+        raise to_http_error(ValueError(f"Invalid since_ts: {since_ts!r}"))
+    return val
+
+
 def build_log_filters(
-    q: str,
-    outcome: str,
-    leg_id: str,
-    cache_status: str,
-    request_type: str,
-    client_id: str,
-    tag: str,
-) -> dict[str, str]:
+    q: str, outcome: str, leg_id: str, cache_status: str, request_type: str, client_id: str, tag: str,
+    error_class: str = "", warning_code: str = "", trace_id: str = "", since_ts: float | str | None = None,
+) -> dict[str, Any]:
     cs = cache_status.strip().lower()
     if cs not in {"", "hit", "miss"}:
         raise to_http_error(ValueError(f"Invalid cache_status: {cache_status!r}"))
     return {
-        "q": q,
-        "outcome": outcome,
-        "leg_id": leg_id,
-        "cache_status": cs,
-        "request_type": request_type,
-        "client_id": client_id,
-        "tag": tag,
+        "q": q, "outcome": outcome, "leg_id": leg_id, "cache_status": cs, "request_type": request_type,
+        "client_id": client_id, "tag": tag, "error_class": error_class, "warning_code": warning_code,
+        "trace_id": trace_id, "since_ts": _norm_since(since_ts),
     }
 
 
@@ -96,9 +102,16 @@ def api_get_logs_export(
     request_type: str = "",
     client_id: str = "",
     tag: str = "",
+    error_class: str = "",
+    warning_code: str = "",
+    trace_id: str = "",
+    since_ts: float | None = Query(default=None),
 ) -> Response:
     require_control_ctx(request, Permission.LOGS_EXPORT)
-    flt = build_log_filters(q, outcome, leg_id, cache_status, request_type, client_id, tag)
+    flt = build_log_filters(
+        q, outcome, leg_id, cache_status, request_type, client_id, tag,
+        error_class=error_class, warning_code=warning_code, trace_id=trace_id, since_ts=since_ts,
+    )
     text = run_ro(request, lambda rx: _repo.export_logs(rx, fmt=fmt, view=view, max_rows=max_rows, **flt))
     disp = f'attachment; filename="nh-router-logs-{view}.{fmt}"'
     return Response(content=text, media_type=_EXPORT_MEDIA[fmt], headers={"Content-Disposition": disp})

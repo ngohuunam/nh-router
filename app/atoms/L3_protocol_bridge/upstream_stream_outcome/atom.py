@@ -13,6 +13,7 @@ from typing import Any
 import httpx
 from protocol_bridge import DiagnosticWarning, RequestTranslation
 
+from app.atoms.L0_foundation.log_correlation import get_log_context, record_context_event
 from app.atoms.L0_foundation.ssrf_net_guard import SsrfBlockedError
 from app.atoms.L2_domain.error_script_engine import (
     ErrorScriptCursor,
@@ -36,6 +37,13 @@ from app.atoms.L3_protocol_bridge.upstream_exec_types import (
     _f,
     _req_id_hdr,
 )
+
+
+def _att_meta(cand: Any, ano: int) -> tuple[str, str]:
+    ctx = get_log_context()
+    uid = f"{ctx.request_id}:a{ano}" if ctx is not None and ctx.request_id else ""
+    wid = str(getattr(getattr(cand, "gate", None), "matched_window_id", "") or "")
+    return uid, wid
 
 
 def handle_non_stream_success(
@@ -77,11 +85,14 @@ def handle_non_stream_success(
     sfx = eff_tx.action_suffix if eff_tx else ""
     pw = eff_tx.payload if eff_tx else pay
     prid = _req_id_hdr(rh) or str(raw_d.get("id") or "")
+    ano = len(attempts) + 1
+    uid, wid = _att_meta(cand, ano)
     attempts.append(
         AttemptTrace(
-            len(attempts) + 1, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask,
+            ano, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask,
             "upstream_call", "", st, "", "", "", rc11, e_url, sfx,
             dict(e_hdrs), copy.deepcopy(pw), False, prid, ms, ts, warnings=att_w,
+            attempt_uid=uid, matched_window_id=wid,
         )
     )
     return UpstreamExecutionOutcome(
@@ -129,11 +140,14 @@ async def handle_stream_success(
     if stream_consumer is None:
         try:
             persist_credential_success(opts.db_path, cid, ts)
+            ano = len(attempts) + 1
+            uid, wid = _att_meta(cand, ano)
             tr_ok = AttemptTrace(
-                len(attempts) + 1, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask,
+                ano, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask,
                 "upstream_call", "", resp.status_code, "", "", "", rc11, e_url,
                 eff_tx.action_suffix, dict(e_hdrs), copy.deepcopy(eff_tx.payload),
                 True, _req_id_hdr(rh), ms, ts, warnings=tuple(serialize_warnings(att_warnings)),
+                attempt_uid=uid, matched_window_id=wid,
             )
             attempts.append(tr_ok)
             os_obj.attempts = tuple(attempts)
@@ -148,11 +162,14 @@ async def handle_stream_success(
         )
         return True, out, 0, "", None, None
 
+    ano = len(attempts) + 1
+    uid, wid = _att_meta(cand, ano)
     prov_t = AttemptTrace(
-        len(attempts) + 1, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask,
+        ano, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask,
         "upstream_call", "", 200, "", "", "", rc11, e_url,
         eff_tx.action_suffix, dict(e_hdrs), copy.deepcopy(eff_tx.payload),
         True, _req_id_hdr(rh), ms, ts, warnings=tuple(serialize_warnings(att_warnings)),
+        attempt_uid=uid, matched_window_id=wid,
     )
     os_obj.attempts = (*attempts, prov_t)
     try:
@@ -209,6 +226,14 @@ def handle_attempt_failure(
     live_gen = read_live_key_generation(opts.db_path, cid, gen0)
     dec = step_error_script(cur, cls, script, available_keys=cand.credentials, current_key_generation=live_gen, now=ts)
     persist_script_mutations(opts.db_path, dec, pid, clean_err, ts, opts.refresh_snapshot)
+    if dec.cap_reached:
+        record_context_event({
+            "severity": "WARNING", "category": "error_script", "event_code": "NH_ES_CAP_REACHED",
+            "source": "upstream_stream_outcome", "leg_id": lid, "provider_id": pid,
+            "message_redacted": f"Error script cap reached: {dec.cap_reached}",
+            "context": {"cap_reached": dec.cap_reached, "directive": dec.directive},
+        })
+    uid, wid = _att_meta(cand, attempt_no)
     trace = AttemptTrace(
         attempt_no, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask,
         "upstream_call", "", st or (504 if cls.error_class == "timeout" else 502),
@@ -217,6 +242,7 @@ def handle_attempt_failure(
         copy.deepcopy(eff_tx.payload if eff_tx else pay), up_st, _req_id_hdr(rh), ms, ts,
         warnings=tuple(serialize_warnings(att_warnings)), error_wire_shape=eff_wire,
         error_code=str(getattr(net_exc, "code", "") or ""),
+        attempt_uid=uid, cap_reached=bool(dec.cap_reached), matched_window_id=wid,
     )
     last_st = st if cls.is_client_4xx else (504 if cls.error_class == "timeout" else 502)
     return dec, cls, clean_err, last_st, trace

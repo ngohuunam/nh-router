@@ -76,6 +76,7 @@ class Settings:
     app_name: str = "NH Router"
     version: str = "0.3.0"
     frontend_version: str = "0.1.0"
+    data_dir: Path = field(default_factory=_default_data_dir)
     db_path: Path = field(default_factory=_default_db_path)
     daemon_state_path: Path = field(default_factory=_default_daemon_state_path)
     ui_dist_dir: Path = field(default_factory=_default_ui_dist_dir)
@@ -99,6 +100,11 @@ class Settings:
     stream_max_concurrency: int = field(default_factory=lambda: _env_int("NH_ROUTER_STREAM_MAX_CONCURRENCY", default=100))
     stream_slot_wait_sec: float = field(default_factory=lambda: _env_float("NH_ROUTER_STREAM_SLOT_WAIT_SEC", default=1.0))
     bridge_log_level: str = field(default_factory=lambda: _env_first("NH_BRIDGE_LOG_LEVEL", default="WARNING").upper())
+    max_db_mb: int = field(default_factory=lambda: _env_int("NH_ROUTER_MAX_DB_MB", default=512))
+    diag_debug_retention_days: int = field(default_factory=lambda: _env_int("NH_DIAG_DEBUG_RETENTION_DAYS", default=7))
+    log_queue_maxsize: int = field(default_factory=lambda: _env_int("NH_LOG_QUEUE_MAXSIZE", default=2048))
+    log_file_max_bytes: int = field(default_factory=lambda: _env_int("NH_LOG_FILE_MAX_BYTES", default=10 * 1024 * 1024))
+    log_file_backups: int = field(default_factory=lambda: _env_int("NH_LOG_FILE_BACKUPS", default=5))
 
     def __post_init__(self) -> None:
         if isinstance(self.port, bool) or not (1 <= self.port <= 65535):
@@ -107,6 +113,16 @@ class Settings:
             val = getattr(self, name)
             if isinstance(val, bool) or val <= 0:
                 raise ValueError(f"{name} must be > 0, got {val!r}")
+        for name, minimum in (
+            ("max_db_mb", 32),
+            ("diag_debug_retention_days", 1),
+            ("log_queue_maxsize", 128),
+            ("log_file_max_bytes", 1024 * 1024),
+            ("log_file_backups", 1),
+        ):
+            val = getattr(self, name)
+            if isinstance(val, bool) or val < minimum:
+                raise ValueError(f"{name} must be >= {minimum}, got {val!r}")
         if not math.isfinite(self.default_usd_to_vnd) or self.default_usd_to_vnd <= 0:
             raise ValueError(f"default_usd_to_vnd must be > 0, got {self.default_usd_to_vnd!r}")
         if not math.isfinite(self.stream_slot_wait_sec) or self.stream_slot_wait_sec < 0:

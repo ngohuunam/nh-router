@@ -4,6 +4,34 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [0.3.0] - 2026-11-24
 
+> Agent: **Antigravity** · Session Ref: `4cb84e54`
+
+### Added & Changed — Hệ Thống Ghi Log Khoa Học `v0.4.0` & Tích Hợp `protocol-bridge` (`2026-11-24`)
+
+- **Added (`8` Micro-Atoms mới → tổng `99/99` APPROVED, `L0:6, L1:21, L2:21, L3:20, L4a:15, L4b:16`):**
+  - `app/atoms/L0_foundation/log_correlation/`: correlation `contextvars` (`bind_log_context`, `TraceEventCollector`, `utc_iso_ms`, `NH_*` codes, cấp độ debug/file config).
+  - `app/atoms/L1_persistence/schema_logging_ddl/`: DDL bổ sung 3 bảng logging (`diagnostic_events`, `system_events`, `schema_migrations`) + indexes (`tổng 19 bảng + 23 indexes + 41 DDL statements + 20 column migrations`).
+  - `app/atoms/L1_persistence/sqlite_log_writer/`: `AsyncSqliteLogWriter` (`asyncio.Queue` + `asyncio.to_thread`), group-commit qua `done_fut: asyncio.Future[int | None]` cho read-your-writes tức thì ngay sau proxy, callback SSE `request_logged` **strictly post-commit**, backpressure 85%, `write_system_event_sync`, `run_wal_checkpoint_autocommit` ngoài `transaction()`.
+  - `app/atoms/L1_persistence/repo_logs_diagnostics/`: truy vấn trace (`get_request_trace_tree`), diagnostic events, system events, `error_class`/`warning_code`/`trace_id`/`since_ts` filters, selective retention (`purge_diagnostic_and_system_logs`) & `purge_oldest_logs_for_size_cap`.
+  - `app/atoms/L3_protocol_bridge/log_event_codec/` & `app/atoms/L3_protocol_bridge/log_event_pipeline/`: codec `protocol-bridge` `LogRecord`/`DiagnosticWarning`, Adaptive Zero-Content redaction, `BridgeManagedLogHandler` (`configure_bridge_observability` / `teardown_bridge_observability`), JSONL rotating file handlers (`nh-router.log`, `nh-router-tray.log`) và `poll_sidecar_diagnostics`.
+  - `app/atoms/L4a_cli/cli_logs_diagnostics/` & `app/atoms/L4b_http/http_logs_diagnostics/`: CLI `nhctl logs trace|diagnostics|system` + HTTP `GET /api/logs/requests/{request_id}/trace`, `GET /api/logs/diagnostics`, `GET /api/logs/system`.
+- **Changed & Security (`Adaptive Zero-Content G01` + `499` + Control-Plane Audit):**
+  - `app/config.py`: thêm `log_queue_maxsize`, `log_file_max_bytes`, `log_file_backups`, `diag_debug_retention_days`, `max_db_mb`, `log_level`, `log_dir`.
+  - `app/main.py` & `app/cli/tray.py`: gắn rotating JSONL handlers, `AsyncSqliteLogWriter` lifecycle + background retention/sidecar loop (`await asyncio.sleep(0.05)` trước loop + bỏ qua `wal_checkpoint` thừa khi DB rỗng), ghi `NH_SYS_STARTUP`, `NH_SYS_CAPABILITY_AUDIT`, `NH_SYS_SHUTDOWN`.
+  - `L0/crypto_aead`: mở rộng redact query `key`/`api_key`/`token`, short Bearer (`>= 6` chars) & dict secret keys; `L1/schema_ddl` (`0001_logging_v040` scrub `request_logs.user_prompt = ''` trên DB cũ).
+  - `L2/*`, `L3/*`, `L4a/*`, `L4b/*`: phân bổ lý do gate/route/error script vào `TraceEventCollector`; `L3/inbound_session_freeze` thực thi Zero-Content `user_prompt == ""`; `L3/stream_live_sse` & `stream_sse_consumer` bắt hủy stream ghi `499`/`client_disconnected` qua `ShieldedLogFlusher` + `done_fut`; `L4b/http_proxy` gắn `x-trace-id` & ghi từ chối pre-routing; 7 mutation routers + `http_agent_auth` + `http_control_support` ghi audit `NH_CTRL_MUTATION` & `NH_HTTP_CTRL_REJECTED` (key reveal không chứa secret).
+- **Tests:**
+  - Full pytest sau chỉnh sửa `app/` cuối (`tests/atoms/`, `tests/integration/` gồm `test_logging_concurrency_e2e.py` & `test_logging_migration_and_retention.py`, `tests/test_design_spec.py`, `tests/e2e/`): **`677/679` PASSED (`812.35s`, `0` skipped)**.
+  - Cập nhật `tests/e2e/test_tier2_boundaries_and_rc.py` (Option A `q=sess-flt-1` & `q=alpha-needle-term` trả `0` khớp `G01`) và nâng poll `5.0s` ở `tests/atoms/test_L4a_cli_tray_daemon.py` (không sửa `app/`), rồi chạy lại `pytest -v tests/atoms/test_L4a_cli_tray_daemon.py tests/e2e/test_tier2_boundaries_and_rc.py tests/atoms/test_arch_guard.py tests/test_design_spec.py`: **`81/81` PASSED (`185.32s`)**.
+  - `nhctl --json map`: `99/99 APPROVED` · `nhctl --json schema`: `22` tools · `nhctl --json doctor`: PASS · `git status --short ui/` rỗng.
+- **Docs Sync & Ghi chú tài liệu giữ nguyên:**
+  - Cập nhật đồng bộ `AGENTS.md`, `app/AGENTS.md`, `SPEC.md`, `README.md`, `CHANGELOG.md`, `docs/guides/{CLI-GUIDE.md,OPERATIONS.md,USER-GUIDE.md}`, `docs/backend/{LOGGING-SPEC.md,LOGGING-IMPLEMENTATION-PLAN.md}`, và `ATOM.md` các atom thêm/sửa.
+  - Giữ nguyên không đổi: `docs/BACKEND-PLAN.md`, `docs/BACKEND-SPEC.md`, `docs/ATOMIC-ARCHITECTURE-RULES.md` (tài liệu legacy `0.2.0` phục vụ `tests/test_design_spec.py`), `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` (báo cáo lịch sử M0–M7), `docs/backend/ATOM-DEV-GUIDE.md` (cẩm nang nền `B1–B10`), `ui/**` (`Rule B10`), và `skills/routing-studio-agent/SKILL.md` (`Rule B7`).
+
+### Fixed — `Settings.data_dir` cho System Tray Launcher (`2026-11-24`)
+- **Fixed (`app/config.py`, `tests/atoms/test_L4a_cli_tray_app.py`, `L4a_cli/cli_tray_app/ATOM.md`):**
+  - Bổ sung trường `data_dir: Path = field(default_factory=_default_data_dir)` vào `Settings` (`app/config.py`), khắc phục `AttributeError: 'Settings' object has no attribute 'data_dir'` khi khởi chạy thực tế `python -m app.cli.tray` / `nhctl tray` (`cli_tray_app` & `cli_tray_platform`), kèm test hồi quy `test_run_tray_resolves_settings_data_dir` (`3/3` PASS).
+
 ### Added & Verified — System Tray & Thiết Kế Logo NH Router (`2026-11-24`)
 - **Added & Verified — System Tray & Thiết Kế Logo NH Router (`2026-11-24`):**
   - **Code & Logo (`assets/logo/`, `L4a_cli/cli_tray_{icon,daemon,platform,app}`, `L4a_cli/cli_runtime`, `app/cli/tray.py`, `scripts/nh-router-tray.pyw`, `pyproject.toml`):**

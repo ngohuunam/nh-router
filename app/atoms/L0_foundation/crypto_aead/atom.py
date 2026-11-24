@@ -30,14 +30,20 @@ _RE_BEARER_SECRET = re.compile(
 )
 _RE_CRED_CHAR = re.compile(r"[0-9._~+/=-]")
 _RE_TITLE_WORD = re.compile(r"^[A-Z]?[a-z]+$")
+_BEARER_PROSE_WORDS = frozenset({
+    "authentication", "authorization", "missing", "tokens", "validation", "expired", "failed",
+    "required", "invalid", "header", "headers", "scheme", "format", "credentials", "request",
+    "supported", "rejected", "allowed", "provided", "expected",
+})
 _RE_QUERY_SECRET = re.compile(
-    r"(?i)([?&](?:key|api[-_]key|x-api-key|x-goog-api-key|access_token|"
-    r"refresh_token|client_secret|secret_key|token|secret)=)([^&\s\"'#]+)"
+    r"(?i)([?&](?:key|api[-_]?key|x-api-key|x-goog-api-key|access_token|"
+    r"refresh_token|client_secret|secret_key|token|secret|auth)=)([^&\s\"'#]+)"
 )
 _DICT_KEYS = (
     r"x-api-key|x-goog-api-key|x-auth-token|anthropic-api-key|openai-api-key|"
-    r"authorization|proxy-authorization|api[-_]?key|secret(?:_key)?|"
-    r"access_token|refresh_token|client_secret|token|password"
+    r"authorization|proxy-authorization|api[-_]?key|api_secret|private_key|"
+    r"credential|secret(?:_key)?|access_token|refresh_token|client_secret|"
+    r"token_value|token|password"
 )
 _RE_JSON_SECRET = re.compile(rf'(?i)"(?:{_DICT_KEYS})"\s*:\s*"([^"\r\n]+)"')
 _RE_PYDICT_SECRET = re.compile(rf"(?i)'(?:{_DICT_KEYS})'\s*:\s*'([^'\r\n]+)'")
@@ -158,11 +164,13 @@ def mask_secret(secret: str) -> str:
 
 
 def _is_cred_like(val: str) -> bool:
+    if val.lower() in _BEARER_PROSE_WORDS:
+        return False
     if _RE_CRED_CHAR.search(val):
         return True
-    has_lower = any(c.islower() for c in val)
-    has_upper = any(c.isupper() for c in val)
-    return has_lower and has_upper and not _RE_TITLE_WORD.match(val)
+    if len(val) >= 6 and val.isalpha() and not _RE_TITLE_WORD.match(val):
+        return True
+    return len(val) >= 8 and val.islower()
 
 
 def _collect_redaction_spans(text: str, candidates: list[str]) -> list[tuple[int, int]]:

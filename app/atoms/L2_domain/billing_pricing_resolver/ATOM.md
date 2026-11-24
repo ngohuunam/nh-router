@@ -6,7 +6,7 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L2_billing_pricing_resolver.py
-Verified At: 2026-11-23 06:36
+Verified At: 2026-11-24 11:12
 
 ## 1. Trách Nhiệm Nguyên Tử
 Định nghĩa kiểu dữ liệu chi phí (`BillableTokens`, `ResolvedPricing`, `AttemptCost`, `RequestCostSummary`), trích xuất token inclusive `RC12` (`extract_billable_tokens`), quy đổi tỷ giá ngoại tệ/VND (`resolve_leg_pricing`), và chọn hệ số nhân khung giờ (`_resolve_multiplier`).
@@ -20,5 +20,5 @@ Verified At: 2026-11-23 06:36
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_billing_pricing_resolver.py`
-- Passed: `2/2` (`test_L2_billing_pricing_resolver.py`) (`atom.py` 228` lines)
+- Passed: `3/3` (`test_L2_billing_pricing_resolver.py`) (`atom.py` `229` lines)
 - Chưa verify: Chạy kèm `test_arch_guard.py` sau khi Worker 2B/2C hoàn tất.

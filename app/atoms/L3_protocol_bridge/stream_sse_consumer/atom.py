@@ -23,6 +23,13 @@ from protocol_bridge import (
 )
 from protocol_bridge.types import ProtocolName
 
+from app.atoms.L0_foundation.crypto_aead import redact_secrets
+from app.atoms.L0_foundation.log_correlation import (
+    bind_log_context,
+    get_active_secrets,
+    get_event_collector,
+    get_log_context,
+)
 from app.atoms.L2_domain.error_script_engine import sanitize_error_message
 from app.atoms.L3_protocol_bridge.bridge_diagnostics import build_non_sse_stream_warning, has_explicit_non_sse_content_type
 from app.atoms.L3_protocol_bridge.upstream_http_executor import OpenUpstreamStream, StreamConsumerResult
@@ -34,6 +41,9 @@ class _PrimedStreamIter:
         self._inner = inner
         self._has_first = first is not None
         self._closed = inner is None
+        self._ctx = get_log_context()
+        self._collector = get_event_collector()
+        self._secrets = get_active_secrets()
 
     def __aiter__(self) -> _PrimedStreamIter:
         return self
@@ -46,7 +56,8 @@ class _PrimedStreamIter:
             assert self._first is not None
             return self._first
         try:
-            return await self._inner.__anext__()
+            with bind_log_context(self._ctx, collector=self._collector, active_secrets=self._secrets):
+                return await self._inner.__anext__()
         except StopAsyncIteration:
             self._closed = True
             raise
@@ -134,7 +145,8 @@ async def consume_upstream_stream(
             out_chunks.extend(ln.encode("utf-8") for ln in tr.feed_sse_bytes(raw))
         tail = tr.finalize()
         if not tr.is_complete or tr.terminal_error is not None:
-            msg = str((tr.terminal_error or {}).get("message") or "Upstream stream incomplete")
+            raw_msg = str((tr.terminal_error or {}).get("message") or "Upstream stream incomplete")
+            msg = redact_secrets(raw_msg, known_secrets=open_stream.known_secrets)
             return StreamConsumerResult(False, 502, error_message=msg, warnings=tuple(tr.warnings))
         out_chunks.extend(ln.encode("utf-8") for ln in tail)
         usage = tr.get_usage()

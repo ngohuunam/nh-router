@@ -13,16 +13,21 @@ import sqlite3
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from protocol_bridge import CanonicalUsage, DiagnosticWarning
 
+from app.atoms.L0_foundation.log_correlation import get_event_collector, get_log_context
+from app.atoms.L1_persistence.repo_logs_diagnostics import fetch_attempt_id_map, insert_diagnostic_events
 from app.atoms.L1_persistence.repo_logs_metrics import record_request_log
-from app.atoms.L1_persistence.sqlite_tx import DbPath, SqliteTxError, transaction
+from app.atoms.L1_persistence.sqlite_log_writer import get_active_log_writer
+from app.atoms.L1_persistence.sqlite_tx import DbPath, SqliteTxError, resolve_db_path, transaction
 from app.atoms.L2_domain.billing_and_cost import aggregate_request_cost, compute_attempt_cost
 from app.atoms.L2_domain.error_script_engine import sanitize_error_message
 from app.atoms.L2_domain.routing_selector import RouteSelection, format_path_summary
 from app.atoms.L3_protocol_bridge.bridge_diagnostics import serialize_warnings
+from app.atoms.L3_protocol_bridge.log_event_pipeline import classify_bridge_code
 from app.atoms.L3_protocol_bridge.upstream_http_executor import AttemptTrace
 
 LOGGER = logging.getLogger(__name__)
@@ -36,21 +41,13 @@ class StreamBridgeError(RuntimeError):
 
 class StreamPreByteFailure(StreamBridgeError):
     def __init__(
-        self,
-        message: str,
-        *,
-        error_class: str = "stream_error",
-        status_code: int = 502,
-        terminal_error: dict[str, Any] | None = None,
-        warnings: tuple[DiagnosticWarning, ...] = (),
+        self, message: str, *, error_class: str = "stream_error", status_code: int = 502,
+        terminal_error: dict[str, Any] | None = None, warnings: tuple[DiagnosticWarning, ...] = (),
         error_wire_shape: Any = None,
     ) -> None:
         super().__init__(message)
-        self.error_class = error_class
-        self.status_code = status_code
-        self.terminal_error = terminal_error
-        self.warnings = warnings
-        self.error_wire_shape = error_wire_shape
+        self.error_class, self.status_code = error_class, status_code
+        self.terminal_error, self.warnings, self.error_wire_shape = terminal_error, warnings, error_wire_shape
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +66,7 @@ class BridgedResponse:
     request_id: str = ""
     session_id: str = ""
     turn_id: str = ""
+    trace_id: str = ""
 
     def serialized_warnings(self) -> list[dict[str, Any]]:
         return serialize_warnings(self.warnings)
@@ -100,24 +98,17 @@ def build_request_logged_sse_event(log_data: Mapping[str, Any], *, log_pk: int |
     return {
         "event": "request_logged",
         "data": {
-            "id": log_pk,
-            "request_id": log_data.get("request_id", ""),
-            "session_id": log_data.get("session_id", ""),
-            "turn_id": log_data.get("turn_id", ""),
-            "client_id": log_data.get("client_id", ""),
-            "outcome_category": log_data.get("outcome_category", ""),
-            "status_code": log_data.get("status_code", 200),
-            "cost_vnd": log_data.get("cost_vnd", 0.0),
+            "id": log_pk, "request_id": log_data.get("request_id", ""),
+            "session_id": log_data.get("session_id", ""), "turn_id": log_data.get("turn_id", ""),
+            "client_id": log_data.get("client_id", ""), "outcome_category": log_data.get("outcome_category", ""),
+            "status_code": log_data.get("status_code", 200), "cost_vnd": log_data.get("cost_vnd", 0.0),
         },
     }
 
 
 def flush_proxy_log_sync(
-    db_path: DbPath | sqlite3.Connection,
-    log_data: Mapping[str, Any],
-    attempts: Sequence[Mapping[str, Any]],
-    *,
-    known_secrets: Iterable[str] = (),
+    db_path: DbPath | sqlite3.Connection, log_data: Mapping[str, Any], attempts: Sequence[Mapping[str, Any]],
+    *, diagnostic_events: Sequence[Mapping[str, Any]] = (), known_secrets: Iterable[str] = (),
 ) -> int:
     data = dict(log_data)
     if not data.get("path_summary") and "summary_hops" in data:
@@ -125,7 +116,11 @@ def flush_proxy_log_sync(
             data.pop("summary_hops") or (), data.pop("full_hops", None)
         )
     with transaction(db_path) as conn:
-        return record_request_log(conn, data, attempts, known_secrets=known_secrets)
+        pk = record_request_log(conn, data, attempts, known_secrets=known_secrets)
+        if diagnostic_events:
+            att_map = fetch_attempt_id_map(conn, pk)
+            insert_diagnostic_events(conn, diagnostic_events, request_log_id=pk, attempt_id_map=att_map, known_secrets=known_secrets)
+        return pk
 
 
 @dataclass(slots=True)
@@ -136,22 +131,39 @@ class ShieldedLogFlusher:
     known_secrets: tuple[str, ...] = field(default=(), repr=False)
     on_request_logged: Callable[[dict[str, Any]], Any] | None = None
     _best_effort: bool = False
+    diagnostic_events: list[dict[str, Any]] = field(default_factory=list)
     flushed: bool = False
     log_pk: int | None = None
     _task: asyncio.Task[int | None] | None = field(default=None, repr=False)
 
+    def __post_init__(self) -> None:
+        if not self.diagnostic_events and (col := get_event_collector()) is not None:
+            self.diagnostic_events = col.drain_with_cap_summary(get_log_context())
+
     async def _persist_and_notify(self) -> int | None:
         if self.db_path is not None:
+            writer = get_active_log_writer()
+            if (
+                not isinstance(self.db_path, sqlite3.Connection)
+                and writer is not None
+                and resolve_db_path(writer.db_path) == resolve_db_path(self.db_path)
+            ):
+                fut = asyncio.get_running_loop().create_future()
+                if writer.enqueue_request_bundle(
+                    self.log_data, self.attempts, self.diagnostic_events,
+                    known_secrets=self.known_secrets, on_request_logged=self.on_request_logged, done_fut=fut,
+                ):
+                    self.log_pk = await fut
+                    return self.log_pk
             try:
                 self.log_pk = flush_proxy_log_sync(
-                    self.db_path, self.log_data, self.attempts, known_secrets=self.known_secrets
+                    self.db_path, self.log_data, self.attempts,
+                    diagnostic_events=self.diagnostic_events, known_secrets=self.known_secrets,
                 )
-            except (sqlite3.Error, SqliteTxError):
-                if not self._best_effort:
+            except (sqlite3.Error, SqliteTxError, OSError):
+                if not self._best_effort and int(self.log_data.get("status_code") or 0) != 200:
                     raise
-                LOGGER.exception(
-                    "Best-effort proxy log flush failed for request_id=%s", self.log_data.get("request_id")
-                )
+                LOGGER.exception("Best-effort proxy log flush failed for request_id=%s", self.log_data.get("request_id"))
         if self.on_request_logged is not None:
             try:
                 res = self.on_request_logged(build_request_logged_sse_event(self.log_data, log_pk=self.log_pk))
@@ -179,6 +191,7 @@ def _build_log_bundle(
     usage: CanonicalUsage | None = None, outcome_category: str = "success", status_code: int = 200,
     error_class: str = "", error_message: str = "", latency_ms: float = 0.0, config_version: int = 1,
     prefix_hash: str = "", user_prompt: str = "", known_secrets: Iterable[str] = (), now_ts: float | None = None,
+    trace_id: str = "", session_source: str = "", turn_source: str = "",
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     ts = time.time() if now_ts is None else float(now_ts)
     att_dicts, cost_items, hops = [], [], []
@@ -201,10 +214,21 @@ def _build_log_bundle(
             hops.append(a.leg_id if is_ok else f"{a.leg_id} ({tag})")
     roll = aggregate_request_cost(cost_items)
     ps, pf = format_path_summary(hops)
-    last_a = attempts[-1] if attempts else None
-    tpl = selection.template if selection else None
+    last_a, tpl = (attempts[-1] if attempts else None), (selection.template if selection else None)
+    ctx, col = get_log_context(), get_event_collector()
+    ev_snap = col.snapshot() if col is not None else []
+    w_cnt = sum(1 for e in ev_snap if str(e.get("severity") or "").upper() in ("WARNING", "ERROR"))
+    d_cnt = sum(1 for e in ev_snap if str(e.get("category") or "") in ("stream_drift", "response_drift"))
+    if not ev_snap:
+        for a in attempts:
+            for w in a.warnings:
+                sev, cat = classify_bridge_code(str(w.get("code") or ""), has_wire_shape=w.get("wire_shape") is not None)
+                w_cnt += 1 if sev in ("WARNING", "ERROR") else 0
+                d_cnt += 1 if cat in ("stream_drift", "response_drift") else 0
     log_data = {
-        "request_id": request_id, "timestamp": ts, "session_id": session_id, "turn_id": turn_id,
+        "request_id": request_id, "trace_id": trace_id or (ctx.trace_id if ctx else ""),
+        "timestamp": ts, "session_id": session_id, "session_source": session_source,
+        "turn_id": turn_id, "turn_source": turn_source,
         "client_id": str(_f(client, "id", "")), "client_label": str(_f(client, "name", "")),
         "request_type": request_type, "template_id": str(_f(tpl, "id", "")), "template_name": str(_f(tpl, "name", "")),
         "provider_id": str(_f(ok_prov, "id", "") or (last_a.provider_id if last_a else "")),
@@ -212,14 +236,11 @@ def _build_log_bundle(
         "model_id": str(_f(ok_leg, "model_id", "") or (last_a.model_id if last_a else "")),
         "protocol": ok_proto or (last_a.dst_proto if last_a else ""),
         "config_version": config_version, "path_summary": ps, "path_full": pf,
-        "outcome_category": outcome_category, "status_code": status_code,
-        "final_error_class": error_class,
+        "outcome_category": outcome_category, "status_code": status_code, "final_error_class": error_class,
         "final_error_message": sanitize_error_message(error_message, known_secrets=known_secrets),
-        **roll.to_log_fields(), "latency_ms": latency_ms,
-        "key_fingerprint": last_a.key_fingerprint if last_a else "",
-        "key_masked": last_a.key_masked if last_a else "",
+        **roll.to_log_fields(), "latency_ms": latency_ms, "warning_count": w_cnt, "drift_count": d_cnt,
+        "key_fingerprint": last_a.key_fingerprint if last_a else "", "key_masked": last_a.key_masked if last_a else "",
         "provider_request_id": last_a.provider_request_id if last_a else "",
-        "prefix_hash": prefix_hash, "user_prompt": user_prompt,
-        "route_reason": selection.reason if selection else "",
+        "prefix_hash": prefix_hash, "user_prompt": user_prompt, "route_reason": selection.reason if selection else "",
     }
     return log_data, att_dicts

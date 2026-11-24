@@ -21,7 +21,7 @@ from app.atoms.L1_persistence.repo_routing_drafts import (
 )
 from app.atoms.L2_domain.draft_verify_commit import commit_draft
 from app.atoms.L2_domain.routing_selector import simulate
-from app.atoms.L4b_http.http_health_sse import run_ro, run_rw, to_http_error
+from app.atoms.L4b_http.http_health_sse import audit_mutation, run_ro, run_rw, to_http_error
 
 _AGENT_BLOCKED_HDRS = ("x-api-key", "x-goog-api-key")
 
@@ -103,8 +103,10 @@ def run_commit_rw(request: Request, ctx: InvocationContext, draft_id: str, src: 
     raw_rev = src.get("draft_revision") if "draft_revision" in src else src.get("revision")
     rev = wrap_routing_repo_call(opt_int, raw_rev, "draft_revision")
     summary = wrap_routing_repo_call(opt_str, src.get("summary"), "summary") or ""
-    return run_rw(
+    res = run_rw(
         request,
         lambda tx: commit_draft(tx, ctx, draft_id, base_version=bv, draft_revision=rev, summary=summary, publish_ram=False).to_dict(),
         sse_event="routing_committed",
     )
+    audit_mutation(request, ctx, "commit_draft", "routing", draft_id, {"version": res.get("version"), "summary": summary})
+    return res

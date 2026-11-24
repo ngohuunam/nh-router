@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from .atom import (
+    audit_mutation,
+    diag_db_path,
     emit_sse_event,
     get_db_path,
     get_snapshot_store,
@@ -15,6 +17,8 @@ from .atom import (
 )
 
 __all__ = [
+    "audit_mutation",
+    "diag_db_path",
     "emit_sse_event",
     "get_db_path",
     "get_snapshot_store",

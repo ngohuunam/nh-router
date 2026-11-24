@@ -1,7 +1,7 @@
 # Hướng Dẫn Sử Dụng `nh-router` (User Guide)
 
 > **Cập nhật:** `2026-11-24` · **Đối tượng:** Người dùng cuối, kỹ sư dùng coding agents & quản trị viên Web UI.  
-> **Lưu ý trạng thái:** Web UI (`ui/dist/`) và Backend `v0.3.0` (`91/91` Micro-Atoms `APPROVED`, `628/628` baseline + `11` Tray tests PASS) đã triển khai hoàn chỉnh theo [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md); M7 Rounds 3–5 đang ở trạng thái tùy chọn/tạm hoãn.
+> **Lưu ý trạng thái:** Web UI (`ui/dist/`) và Backend `v0.3.0` (`99/99` Micro-Atoms `APPROVED`, tích hợp Hệ thống Ghi Log Khoa học `v0.4.0`, `677/679` Full Suite + `81/81` Re-Verify PASS `2026-11-24`) đã triển khai hoàn chỉnh theo [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md) và [`docs/backend/LOGGING-SPEC.md`](../backend/LOGGING-SPEC.md); M7 Rounds 3–5 đang ở trạng thái tùy chọn/tạm hoãn.
 
 ---
 

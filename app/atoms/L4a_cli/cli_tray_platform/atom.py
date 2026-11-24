@@ -6,12 +6,19 @@ Tx: none | Inputs: TrayConfig, Path, str -> Outputs: bool | TrayConfig | None
 from __future__ import annotations
 
 import ctypes
+import logging
 import os
 import subprocess
 import sys
+import traceback
+from contextlib import suppress
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
 
+from app.atoms.L0_foundation.crypto_aead import redact_secrets
+from app.atoms.L1_persistence.sqlite_log_writer import write_system_event_sync
+from app.atoms.L1_persistence.sqlite_tx import DbPath
 from app.atoms.L4a_cli.cli_tray_daemon import TrayConfig
 from app.config import get_settings
 
@@ -186,3 +193,44 @@ def open_settings_dialog(cfg: TrayConfig, *, icon_path: Path | None = None) -> T
     ttk.Button(btns, text="Lưu & Áp dụng", command=_on_save).pack(side="right")
     root.mainloop()
     return result[0] if result else None
+
+
+class _NhTrayFileHandler(RotatingFileHandler):
+    pass
+
+
+def configure_tray_logging(
+    data_dir: Path | str, *, db_path: DbPath | None = None, logger_name: str = "app.tray",
+) -> Path:
+    log_dir = Path(data_dir) / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_path = log_dir / "nh-router-tray.log"
+    lgr = logging.getLogger(logger_name)
+    for old_h in list(lgr.handlers):
+        if isinstance(old_h, _NhTrayFileHandler):
+            lgr.removeHandler(old_h)
+            with suppress(Exception):
+                old_h.close()
+    s = get_settings()
+    fh = _NhTrayFileHandler(log_path, maxBytes=s.log_file_max_bytes, backupCount=s.log_file_backups, encoding="utf-8")
+    fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    lgr.addHandler(fh)
+    lgr.setLevel(logging.INFO)
+    prev_hook = sys.excepthook
+
+    def _tray_excepthook(exc_type: type[BaseException], exc_val: BaseException, exc_tb: Any) -> None:
+        raw = "".join(traceback.format_exception(exc_type, exc_val, exc_tb))
+        clean = redact_secrets(raw)[:1024]
+        lgr.error("NH_TRAY_CRASH %s", clean)
+        if db_path is not None:
+            write_system_event_sync(
+                db_path,
+                {
+                    "severity": "ERROR", "category": "lifecycle", "event_code": "NH_TRAY_CRASH",
+                    "component": "tray", "message_redacted": clean,
+                },
+            )
+        prev_hook(exc_type, exc_val, exc_tb)
+
+    sys.excepthook = _tray_excepthook
+    return log_path

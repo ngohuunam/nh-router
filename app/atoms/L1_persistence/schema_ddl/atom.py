@@ -11,6 +11,8 @@ import time
 from dataclasses import dataclass
 
 from app.atoms.L0_foundation.crypto_aead import encrypt_secret, hash_token, mask_secret
+from app.atoms.L0_foundation.log_correlation import utc_iso_ms
+from app.atoms.L1_persistence.schema_logging_ddl import LOGGING_MIGRATION_VERSION, LOGGING_POST_MIGRATION_INDEXES
 from app.atoms.L1_persistence.schema_statements import (
     _BASELINE_SNAPSHOT_JSON,
     _GREENFIELD_COLUMN_MIGRATIONS,
@@ -33,14 +35,14 @@ class SchemaInitResult:
 
 
 def apply_schema(conn: sqlite3.Connection) -> int:
-    """Create all 16 tables and 14 indexes on an active connection without committing."""
+    """Create all 19 tables and 22 non-migrated indexes on an active connection without committing."""
     for stmt in DDL_STATEMENTS:
         conn.execute(stmt)
     return len(EXPECTED_TABLES)
 
 
 def migrate_schema(conn: sqlite3.Connection) -> tuple[str, ...]:
-    """Idempotently add missing Greenfield columns onto existing tables."""
+    """Idempotently add missing columns, post-migration indexes, scrub prompts, and record schema_migrations."""
     applied: list[str] = []
     cols_cache: dict[str, set[str]] = {}
     for table, col, definition in _GREENFIELD_COLUMN_MIGRATIONS:
@@ -52,6 +54,25 @@ def migrate_schema(conn: sqlite3.Connection) -> tuple[str, ...]:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {definition}")
             cols.add(col)
             applied.append(f"{table}.{col}")
+    req_cols = cols_cache.get("request_logs", set())
+    if "trace_id" in req_cols:
+        for _, idx_sql in LOGGING_POST_MIGRATION_INDEXES:
+            conn.execute(idx_sql)
+    has_mig_tbl = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_migrations'"
+    ).fetchone()
+    if has_mig_tbl:
+        already = conn.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = ?",
+            (LOGGING_MIGRATION_VERSION,),
+        ).fetchone()
+        if already is None:
+            if "user_prompt" in req_cols:
+                conn.execute("UPDATE request_logs SET user_prompt = '' WHERE user_prompt != ''")
+            conn.execute(
+                "INSERT OR IGNORE INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
+                (LOGGING_MIGRATION_VERSION, "logging_v040_schema", utc_iso_ms()),
+            )
     return tuple(applied)
 
 

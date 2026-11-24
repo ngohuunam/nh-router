@@ -11,6 +11,7 @@ import os
 import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, NoReturn
 
 import httpx
@@ -178,6 +179,18 @@ def open_cli_db(db_path: DbPath | None = None) -> sqlite3.Connection:
         return conn
     init_database(target)
     return open_connection(target)
+
+
+def open_cli_ro_db(db_path: DbPath | None = None) -> sqlite3.Connection:
+    target = resolve_db_path(db_path)
+    if target == ":memory:" or (isinstance(target, str) and "mode=memory" in target):
+        return open_cli_db(target)
+    if not Path(target).is_file():
+        return open_cli_db(":memory:")
+    try:
+        return open_connection(target, readonly=True)
+    except (sqlite3.Error, SqliteTxError, OSError):
+        return open_cli_db(":memory:")
 
 
 def _discover_daemon_port(s: Any, explicit_port: int | None = None) -> int:

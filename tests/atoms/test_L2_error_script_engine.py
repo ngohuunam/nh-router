@@ -215,3 +215,11 @@ def test_sanitize_error_message_redacts_secrets() -> None:
     assert "[REDACTED]" in cleaned
     assert cleaned.startswith("RuntimeError:")
     assert len(sanitize_error_message("x" * 100, max_length=20)) == 20
+
+
+def test_step_error_script_records_cap_reached_on_final_next_leg_step() -> None:
+    keys = [_cred("k1", gen=1)]
+    cur = ErrorScriptCursor("leg-1", "k1", 1, ("k1",), key_retry_count=1, leg_attempts=5, total_attempts=5)
+    dec = step_error_script(cur, classify_upstream_failure(status_code=500), PRESET_SCRIPTS["standard"], keys)
+    assert dec.directive == "next_leg"
+    assert dec.cap_reached == "max_attempts_per_leg"

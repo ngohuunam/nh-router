@@ -14,6 +14,7 @@ import httpx
 from protocol_bridge import DiagnosticWarning, InvalidProtocolPayloadError, RequestTranslation, SidecarStore
 
 from app.atoms.L0_foundation.crypto_aead import redact_secrets
+from app.atoms.L0_foundation.log_correlation import record_context_event
 from app.atoms.L3_protocol_bridge.bridge_client_pool import ResolvedLegBridge
 from app.atoms.L3_protocol_bridge.bridge_diagnostics import redact_nested_secrets, summarize_upstream_error
 from app.atoms.L3_protocol_bridge.inbound_adapter import InboundContext
@@ -105,12 +106,20 @@ def handle_non_stream_response(
         err_ws = summarize_upstream_error(resp.status_code, resp.text, dst_proto=dst_p, known_secrets=secs)
         msg = redact_secrets(f"Invalid JSON from upstream: {exc}", known_secrets=secs)
         LOGGER.warning("Upstream non-stream invalid JSON status=%s", resp.status_code, extra={"pb_wire_shape": err_ws})
+        record_context_event({
+            "severity": "WARNING", "category": "response_drift", "event_code": "NH_UPSTREAM_INVALID_PAYLOAD",
+            "source": "upstream_attempt_io", "message_redacted": msg, "wire_shape": err_ws,
+        })
         err_body = {"error": {"message": msg, "code": "invalid_upstream_json"}, "wire_shape": err_ws}
         return False, None, None, 502, msg, exc, err_body
     if not isinstance(raw_j, Mapping):
         err_ws = summarize_upstream_error(resp.status_code, raw_j, dst_proto=dst_p, known_secrets=secs)
         msg = "Upstream JSON response must be an object"
         LOGGER.warning("Upstream non-stream JSON non-object status=%s", resp.status_code, extra={"pb_wire_shape": err_ws})
+        record_context_event({
+            "severity": "WARNING", "category": "response_drift", "event_code": "NH_UPSTREAM_INVALID_PAYLOAD",
+            "source": "upstream_attempt_io", "message_redacted": msg, "wire_shape": err_ws,
+        })
         err_body = {"error": {"message": msg, "code": "invalid_upstream_json"}, "wire_shape": err_ws}
         return False, None, None, 502, msg, None, err_body
     raw_d = dict(raw_j)
@@ -125,6 +134,12 @@ def handle_non_stream_response(
                 exc.code,
                 extra={"pb_code": exc.code, "pb_wire_shape": ws},
             )
+            msg = redact_secrets(str(exc), known_secrets=secs)
+            record_context_event({
+                "severity": "WARNING", "category": "response_drift", "event_code": "NH_UPSTREAM_INVALID_PAYLOAD",
+                "source": "upstream_attempt_io", "field": str(getattr(exc, "code", "") or ""),
+                "spec_ref": str(getattr(exc, "spec_ref", "") or ""), "message_redacted": msg, "wire_shape": ws,
+            })
             err_body = redact_nested_secrets({**exc.to_error_dict(), "wire_shape": ws}, secs)
-            return False, None, None, 502, redact_secrets(str(exc), known_secrets=secs), exc, err_body
+            return False, None, None, 502, msg, exc, err_body
     return True, raw_d, bs_res, resp.status_code, "", None, None

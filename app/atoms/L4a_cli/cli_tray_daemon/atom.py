@@ -170,6 +170,7 @@ class ManagedRouterProcess:
         base_cmd = [
             self.python_exe, "-m", "uvicorn", "app.main:app",
             "--host", self.cfg.host, "--port", str(self.cfg.port),
+            "--log-level", os.environ.get("NH_TRAY_LOG_LEVEL", "warning").strip().lower() or "warning",
         ]
         cmd = list(self.command_override or base_cmd)
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0

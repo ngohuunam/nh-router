@@ -12,10 +12,12 @@ from fastapi import APIRouter, Query, Request
 from app.atoms.L0_foundation.principal_auth import Permission
 from app.atoms.L1_persistence import repo_logs_metrics as _repo
 from app.atoms.L4b_http.http_health_sse import require_control_ctx, run_ro
+from app.atoms.L4b_http.http_logs_diagnostics import router as diag_router
 from app.atoms.L4b_http.http_logs_tags_export import build_log_filters, router as tags_router
 
 router = APIRouter()
 router.include_router(tags_router)
+router.include_router(diag_router)
 
 
 @router.get("/api/dashboard/metrics")
@@ -39,9 +41,16 @@ def api_get_log_requests(
     request_type: str = "",
     client_id: str = "",
     tag: str = "",
+    error_class: str = "",
+    warning_code: str = "",
+    trace_id: str = "",
+    since_ts: float | None = Query(default=None),
 ) -> dict[str, Any]:
     require_control_ctx(request, Permission.LOGS_READ)
-    flt = build_log_filters(q, outcome, leg_id, cache_status, request_type, client_id, tag)
+    flt = build_log_filters(
+        q, outcome, leg_id, cache_status, request_type, client_id, tag,
+        error_class=error_class, warning_code=warning_code, trace_id=trace_id, since_ts=since_ts,
+    )
     return run_ro(request, lambda rx: _repo.query_request_logs(rx, page=page, page_size=page_size, **flt))
 
 
@@ -57,9 +66,16 @@ def api_get_log_turns(
     request_type: str = "",
     client_id: str = "",
     tag: str = "",
+    error_class: str = "",
+    warning_code: str = "",
+    trace_id: str = "",
+    since_ts: float | None = Query(default=None),
 ) -> dict[str, Any]:
     require_control_ctx(request, Permission.LOGS_READ)
-    flt = build_log_filters(q, outcome, leg_id, cache_status, request_type, client_id, tag)
+    flt = build_log_filters(
+        q, outcome, leg_id, cache_status, request_type, client_id, tag,
+        error_class=error_class, warning_code=warning_code, trace_id=trace_id, since_ts=since_ts,
+    )
     return run_ro(request, lambda rx: _repo.query_turn_logs(rx, page=page, page_size=page_size, **flt))
 
 

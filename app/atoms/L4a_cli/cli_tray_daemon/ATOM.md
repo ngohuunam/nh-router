@@ -6,7 +6,7 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L4a_cli_tray_daemon.py
-Verified At: 2026-11-24 00:32
+Verified At: 2026-11-24 11:52
 
 ## 1. Trách Nhiệm Nguyên Tử
 Quản lý vòng đời tiến trình con `uvicorn app.main:app` chạy nền không cửa sổ console (`CREATE_NO_WINDOW`), nạp/lưu `tray_config.json`, tạo và giữ nguyên khóa Fernet `.secret_key` trên đĩa, probe `/health` & `/api/internal/reload-snapshot`, và xoay vòng file log (`logs/nh-router.log`).
@@ -26,5 +26,5 @@ Quản lý vòng đời tiến trình con `uvicorn app.main:app` chạy nền kh
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_tray_daemon.py`
-- Passed: `3/3` (`test_L4a_cli_tray_daemon.py`, `atom.py` `215` lines)
+- Passed: `3/3` (`test_L4a_cli_tray_daemon.py`, `atom.py` `216` lines)
 - Live Smoke: Khởi chạy `uvicorn app.main:app` qua `ManagedRouterProcess` trên port `19105` -> `/health` `200`, `reload_snapshot()` `True`, `.secret_key` & `logs/nh-router.log` hợp lệ, `stop()` thoát sạch.

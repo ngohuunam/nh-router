@@ -27,7 +27,8 @@ def query_dashboard_metrics(
             "COALESCE(SUM(cached_tokens),0) AS cached, COALESCE(SUM(output_tokens),0) AS out, "
             "COALESCE(SUM(total_tokens),0) AS tot, COALESCE(SUM(cost_vnd),0.0) AS cost, "
             "COALESCE(SUM(saved_vnd),0.0) AS saved, "
-            "COALESCE(SUM(CASE WHEN outcome_category IN ('final_error','gate_blocked_all') THEN 1 ELSE 0 END),0) AS r_err, "
+            "COALESCE(SUM(CASE WHEN outcome_category='gate_blocked_all' OR "
+            "(outcome_category='final_error' AND final_error_class!='client_disconnected') THEN 1 ELSE 0 END),0) AS r_err, "
             "COALESCE(SUM(CASE WHEN final_error_class='5xx' THEN 1 ELSE 0 END),0) AS e5, "
             "COALESCE(SUM(CASE WHEN final_error_class='timeout' THEN 1 ELSE 0 END),0) AS eto, "
             "COALESCE(SUM(CASE WHEN outcome_category='client_4xx' THEN 1 ELSE 0 END),0) AS c4, "
@@ -83,7 +84,8 @@ def query_dashboard_metrics(
     top_legs = _rows(
         conn.execute(
             "SELECT leg_id, COUNT(*) AS requests, "
-            "SUM(CASE WHEN outcome_category IN ('final_error','gate_blocked_all') THEN 1 ELSE 0 END) AS errs, "
+            "SUM(CASE WHEN outcome_category='gate_blocked_all' OR "
+            "(outcome_category='final_error' AND final_error_class!='client_disconnected') THEN 1 ELSE 0 END) AS errs, "
             "COALESCE(SUM(cached_tokens),0) AS cached, COALESCE(SUM(input_tokens),0) AS inp, "
             "COALESCE(SUM(cost_vnd),0.0) AS cost_vnd FROM request_logs "
             "WHERE timestamp >= ? AND leg_id != '' GROUP BY leg_id ORDER BY requests DESC LIMIT 10",
@@ -100,7 +102,8 @@ def query_dashboard_metrics(
             conn.execute(
                 "SELECT MIN(23, MAX(0, CAST((timestamp - ?) / ? AS INTEGER))) AS b, "
                 "COUNT(*) AS cnt, SUM(CASE WHEN final_error_class='5xx' THEN 1 ELSE 0 END) AS e5, "
-                "SUM(CASE WHEN outcome_category IN ('final_error','gate_blocked_all') THEN 1 ELSE 0 END) AS errs, "
+                "SUM(CASE WHEN outcome_category='gate_blocked_all' OR "
+                "(outcome_category='final_error' AND final_error_class!='client_disconnected') THEN 1 ELSE 0 END) AS errs, "
                 "COALESCE(SUM(input_tokens),0) AS inp, COALESCE(SUM(cached_tokens),0) AS cached, "
                 "COALESCE(SUM(output_tokens),0) AS out FROM request_logs WHERE timestamp >= ? GROUP BY b",
                 (cut, step, cut),
@@ -187,7 +190,8 @@ def get_leg_stats(
     ts, win = _ts(now), max(60, int(window_seconds))
     r = conn.execute(
         "SELECT COUNT(*), SUM(CASE WHEN outcome_category IN ('success','recovered') THEN 1 ELSE 0 END), "
-        "SUM(CASE WHEN outcome_category IN ('final_error','gate_blocked_all') THEN 1 ELSE 0 END), "
+        "SUM(CASE WHEN outcome_category='gate_blocked_all' OR "
+        "(outcome_category='final_error' AND final_error_class!='client_disconnected') THEN 1 ELSE 0 END), "
         "COALESCE(SUM(cached_tokens),0), COALESCE(SUM(input_tokens),0), COALESCE(SUM(cost_vnd),0.0) "
         "FROM request_logs WHERE leg_id = ? AND timestamp >= ?",
         (leg_id, ts - win),
@@ -211,7 +215,8 @@ def get_leg_stats(
         ).fetchone()[0]
     )
     r15 = conn.execute(
-        "SELECT COUNT(*), SUM(CASE WHEN outcome_category IN ('final_error','gate_blocked_all') THEN 1 ELSE 0 END) "
+        "SELECT COUNT(*), SUM(CASE WHEN outcome_category='gate_blocked_all' OR "
+        "(outcome_category='final_error' AND final_error_class!='client_disconnected') THEN 1 ELSE 0 END) "
         "FROM request_logs WHERE leg_id = ? AND timestamp >= ?",
         (leg_id, ts - 900.0),
     ).fetchone()

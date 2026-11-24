@@ -138,15 +138,27 @@ def step_error_script(
                     "next_key", next_cur, next_cred_id=nid, mutations=tuple(muts), script_action="next_key"
                 )
         elif act in ("next_leg", "stop"):
-            cap = "max_total_attempts" if new_tot >= MAX_TOTAL_ATTEMPTS else None
+            cap = (
+                "max_total_attempts"
+                if new_tot >= MAX_TOTAL_ATTEMPTS
+                else ("max_attempts_per_leg" if new_leg >= MAX_ATTEMPTS_PER_LEG else None)
+            )
             return ErrorScriptDecision(
-                "stop" if (act == "stop" or cap) else "next_leg",
+                "stop" if (act == "stop" or cap == "max_total_attempts") else "next_leg",
                 base_cur,
                 mutations=tuple(muts),
                 cap_reached=cap,
                 script_action=str(act),
             )
-    cap = "max_total_attempts" if new_tot >= MAX_TOTAL_ATTEMPTS else None
+    cap = (
+        "max_total_attempts"
+        if new_tot >= MAX_TOTAL_ATTEMPTS
+        else ("max_attempts_per_leg" if new_leg >= MAX_ATTEMPTS_PER_LEG else None)
+    )
     return ErrorScriptDecision(
-        "stop" if cap else "next_leg", base_cur, mutations=tuple(muts), cap_reached=cap, script_action="next_leg"
+        "stop" if cap == "max_total_attempts" else "next_leg",
+        base_cur,
+        mutations=tuple(muts),
+        cap_reached=cap,
+        script_action="next_leg",
     )

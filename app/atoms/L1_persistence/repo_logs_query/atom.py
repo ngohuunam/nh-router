@@ -26,19 +26,19 @@ def _cache_pct(cached: int, inp: int) -> float | None:
 
 def _build_where(
     *, q: str = "", outcome: str = "", leg_id: str = "", cache_status: str = "",
-    request_type: str = "", client_id: str = "", tag: str = "", turn_view: bool = False,
+    request_type: str = "", client_id: str = "", tag: str = "", error_class: str = "",
+    trace_id: str = "", since_ts: float | None = None, warning_code: str = "", turn_view: bool = False,
 ) -> tuple[str, list[Any]]:
     clauses: list[str] = []
     args: list[Any] = []
     if q_clean := q.strip():
         pat = _like_pat(q_clean)
         clauses.append(
-            "(r.request_id LIKE ? ESCAPE '\\' OR r.session_id LIKE ? ESCAPE '\\' "
-            "OR r.turn_id LIKE ? ESCAPE '\\' OR r.client_label LIKE ? ESCAPE '\\' "
-            "OR r.leg_id LIKE ? ESCAPE '\\' OR r.user_prompt LIKE ? ESCAPE '\\' "
-            "OR r.final_error_message LIKE ? ESCAPE '\\')"
+            "(r.request_id LIKE ? ESCAPE '\\' OR r.trace_id LIKE ? ESCAPE '\\' OR r.session_id LIKE ? ESCAPE '\\' "
+            "OR r.turn_id LIKE ? ESCAPE '\\' OR r.client_label LIKE ? ESCAPE '\\' OR r.leg_id LIKE ? ESCAPE '\\' "
+            "OR r.user_prompt LIKE ? ESCAPE '\\' OR r.final_error_message LIKE ? ESCAPE '\\')"
         )
-        args.extend([pat] * 7)
+        args.extend([pat] * 8)
     if outcome and outcome != "all":
         if outcome == "200":
             clauses.append("r.status_code = 200")
@@ -48,21 +48,26 @@ def _build_where(
             clauses.append("r.outcome_category = ?")
             args.append(outcome)
     if leg_id:
-        clauses.append(
-            "(r.leg_id = ? OR EXISTS (SELECT 1 FROM request_attempts a "
-            "WHERE a.request_log_id = r.id AND a.leg_id = ?))"
-        )
+        clauses.append("(r.leg_id = ? OR EXISTS (SELECT 1 FROM request_attempts a WHERE a.request_log_id = r.id AND a.leg_id = ?))")
         args.extend([leg_id, leg_id])
-    if cache_status == "hit":
-        clauses.append("r.cached_tokens > 0")
-    elif cache_status == "miss":
-        clauses.append("r.cached_tokens = 0")
-    if request_type:
-        clauses.append("r.request_type = ?")
-        args.append(request_type)
-    if client_id:
-        clauses.append("r.client_id = ?")
-        args.append(client_id)
+    if cache_status in ("hit", "miss"):
+        clauses.append("r.cached_tokens > 0" if cache_status == "hit" else "r.cached_tokens = 0")
+    for col, val in (("request_type", request_type), ("client_id", client_id), ("trace_id", trace_id)):
+        if val:
+            clauses.append(f"r.{col} = ?")
+            args.append(val)
+    if error_class:
+        clauses.append(
+            "(r.final_error_class = ? OR EXISTS "
+            "(SELECT 1 FROM request_attempts a WHERE a.request_log_id = r.id AND a.error_class = ?))"
+        )
+        args.extend([error_class, error_class])
+    if since_ts is not None:
+        clauses.append("r.timestamp >= ?")
+        args.append(float(since_ts))
+    if warning_code:
+        clauses.append("EXISTS (SELECT 1 FROM diagnostic_events d WHERE d.request_log_id = r.id AND d.event_code = ?)")
+        args.append(warning_code)
     if tag:
         sub = "(r.session_id || '::' || r.turn_id)" if turn_view else "r.request_id"
         clauses.append(f"EXISTS (SELECT 1 FROM log_tags t WHERE t.target_type = ? AND t.target_id = {sub} AND t.tag = ?)")
@@ -83,17 +88,19 @@ def _tags_map(conn: sqlite3.Connection, target_type: str, ids: Sequence[str]) ->
 
 def query_request_logs(
     conn: sqlite3.Connection, *, page: int = 1, page_size: int = 50, q: str = "",
-    outcome: str = "", leg_id: str = "", cache_status: str = "",
-    request_type: str = "", client_id: str = "", tag: str = "",
+    outcome: str = "", leg_id: str = "", cache_status: str = "", request_type: str = "",
+    client_id: str = "", tag: str = "", error_class: str = "", trace_id: str = "",
+    since_ts: float | None = None, warning_code: str = "",
 ) -> dict[str, Any]:
     pg, ps = max(1, int(page)), min(200, max(1, int(page_size)))
     where, args = _build_where(
-        q=q, outcome=outcome, leg_id=leg_id, cache_status=cache_status,
-        request_type=request_type, client_id=client_id, tag=tag,
+        q=q, outcome=outcome, leg_id=leg_id, cache_status=cache_status, request_type=request_type,
+        client_id=client_id, tag=tag, error_class=error_class, trace_id=trace_id,
+        since_ts=since_ts, warning_code=warning_code,
     )
     agg = conn.execute(
-        "SELECT COUNT(*), "
-        "COALESCE(SUM(CASE WHEN outcome_category IN ('final_error','gate_blocked_all') THEN 1 ELSE 0 END), 0), "
+        "SELECT COUNT(*), COALESCE(SUM(CASE WHEN outcome_category='gate_blocked_all' OR "
+        "(outcome_category='final_error' AND final_error_class!='client_disconnected') THEN 1 ELSE 0 END), 0), "
         f"COALESCE(SUM(cost_vnd), 0.0), COALESCE(SUM(cached_tokens), 0), COALESCE(SUM(input_tokens), 0) FROM request_logs r{where}",
         args,
     ).fetchone()
@@ -120,13 +127,15 @@ def query_request_logs(
 
 def query_turn_logs(
     conn: sqlite3.Connection, *, page: int = 1, page_size: int = 50, q: str = "",
-    outcome: str = "", leg_id: str = "", cache_status: str = "",
-    request_type: str = "", client_id: str = "", tag: str = "",
+    outcome: str = "", leg_id: str = "", cache_status: str = "", request_type: str = "",
+    client_id: str = "", tag: str = "", error_class: str = "", trace_id: str = "",
+    since_ts: float | None = None, warning_code: str = "",
 ) -> dict[str, Any]:
     pg, ps = max(1, int(page)), min(200, max(1, int(page_size)))
     where, args = _build_where(
-        q=q, outcome=outcome, leg_id=leg_id, cache_status=cache_status,
-        request_type=request_type, client_id=client_id, tag=tag, turn_view=True,
+        q=q, outcome=outcome, leg_id=leg_id, cache_status=cache_status, request_type=request_type,
+        client_id=client_id, tag=tag, error_class=error_class, trace_id=trace_id,
+        since_ts=since_ts, warning_code=warning_code, turn_view=True,
     )
     base = (
         "SELECT r.session_id, r.turn_id, MIN(r.timestamp) AS started_at, MAX(r.timestamp) AS last_ts, "

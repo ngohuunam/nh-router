@@ -6,7 +6,7 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L0_crypto_aead.py
-Verified At: 2026-11-23 09:15
+Verified At: 2026-11-24 10:55
 
 ## 1. Trách Nhiệm Nguyên Tử
 Cung cấp mã hóa/giải mã AEAD bằng Fernet (`NH_ROUTER_SECRET_KEY` / `NH_MASTER_KEY` / `ROUTER_MASTER_KEY` từ `app.config.get_settings()`, fallback ephemeral trong RAM), băm token SHA-256 (`hash_token`, `fingerprint_secret`), che bí mật chuẩn UI (`mask_secret` với `••••••••`), và xóa bí mật khỏi chuỗi log/lỗi (`redact_secrets`). Được gọi bởi `L0/principal_auth`, `L1/schema_ddl`, `L1/repo_catalog_clients`, `L1/repo_logs_metrics`, `L3`, `L4a_cli`, `L4b_http`.
@@ -32,6 +32,6 @@ Cung cấp mã hóa/giải mã AEAD bằng Fernet (`NH_ROUTER_SECRET_KEY` / `NH_
 - `redact_secrets` thu thập và gộp các khoảng khớp (`interval merge`) cho `known_secrets` (`len >= 4`), header/Bearer (dừng tại `&` hoặc `#`), query string (`key`, `api_key`, `api-key`, `x-api-key`, `x-goog-api-key`, `access_token`, `refresh_token`, `client_secret`, `secret_key`, `token`, `secret`; dừng tại `&` hoặc `#`), JSON/Python dict (`x-api-key`, `x-goog-api-key`, `x-auth-token`, `anthropic-api-key`, `openai-api-key`, `authorization`, `proxy-authorization`, `api_key`, ...) và token prefix; giữ nguyên chuỗi đã che chứa `\u2022` (`sk-••••••••1234`, `Bearer sk-client-••••••••9f3a`).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `python -m pytest -v tests/atoms/test_L0_crypto_aead.py tests/atoms/test_arch_guard.py`
-- Passed: 14/14 (`test_L0_crypto_aead.py`) + 10/10 (`test_arch_guard.py`) = 23/23 PASS (`atom.py` 236` lines)
-- Chưa verify: Tích hợp runtime với `L1_persistence`, `L3_protocol_bridge`, `L4a_cli`, `L4b_http` (sẽ kiểm chứng ở các pha sau).
+- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L0_crypto_aead.py tests/atoms/test_arch_guard.py`
+- Passed: 15/15 (`test_L0_crypto_aead.py`) + 10/10 (`test_arch_guard.py`) = 25/25 PASS (`atom.py` <= 250 lines)
+- Ghi chú: Đã mở rộng `_RE_QUERY_SECRET` (`api[-_]?key`, `auth`), `_DICT_KEYS`, và `_is_cred_like` cho bearer token ngắn.

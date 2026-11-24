@@ -13,8 +13,10 @@ from app.atoms.L1_persistence.repo_logs_tags_wallet import (
     list_tags,
     list_wallet_snapshots,
     purge_expired_logs,
+    purge_oldest_logs_for_size_cap,
     record_wallet_snapshot,
     remove_log_tag,
+    run_wal_checkpoint,
 )
 from app.atoms.L1_persistence.repo_logs_write import (
     record_request_log,
@@ -39,6 +41,8 @@ __all__ = [
     "query_dashboard_metrics",
     "get_leg_stats",
     "purge_expired_logs",
+    "purge_oldest_logs_for_size_cap",
+    "run_wal_checkpoint",
     "export_logs",
     "record_wallet_snapshot",
     "list_wallet_snapshots",

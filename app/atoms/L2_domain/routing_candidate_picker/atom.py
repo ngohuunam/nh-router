@@ -5,6 +5,8 @@ Tx: none | Inputs: RoutingSnapshot | Mapping, RequestProfile, client/template ->
 """
 from __future__ import annotations
 
+from app.atoms.L0_foundation.log_correlation import record_context_event
+
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
@@ -77,9 +79,37 @@ def select_candidate_legs(
             continue
         prov = provs.get(str(_v(lg, "provider_id", "")))
         gate = evaluate_leg_gate(lg, prov, profile, at_utc=now_dt, short_cooldown_wait_s=short_cooldown_wait_s)
+        if not gate.allowed:
+            lid = str(lg["id"] if isinstance(lg, Mapping) else getattr(lg, "id", ""))
+            pid = str(lg.get("provider_id", "") if isinstance(lg, Mapping) else getattr(lg, "provider_id", ""))
+            ctx = {"matched_window_id": gate.matched_window_id} if gate.matched_window_id else None
+            record_context_event(
+                {
+                    "severity": "DEBUG",
+                    "category": "routing_gate",
+                    "event_code": "NH_GATE_BLOCKED_LEG",
+                    "source": "routing_candidate_picker",
+                    "leg_id": lid,
+                    "provider_id": pid,
+                    "message_redacted": gate.reason,
+                    "context": ctx,
+                }
+            )
         creds = iter_usable_credentials(lg, now_ts=now_ts, short_cooldown_wait_s=short_cooldown_wait_s) if gate.allowed else ()
         cands.append(CandidateLegDecision(lg, prov, gate, creds[0] if creds else None, creds))
     usable = any(c.gate.allowed for c in cands)
+    if not usable:
+        tid = str(tpl["id"] if isinstance(tpl, Mapping) else getattr(tpl, "id", ""))
+        record_context_event(
+            {
+                "severity": "WARNING",
+                "category": "routing_gate",
+                "event_code": "NH_GATE_BLOCKED_ALL",
+                "source": "routing_candidate_picker",
+                "message_redacted": "All candidate legs blocked by gate",
+                "context": {"template_id": tid, "candidate_count": len(cands)},
+            }
+        )
     return RouteSelection(
         tpl,
         cli,

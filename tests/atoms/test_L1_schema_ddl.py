@@ -23,7 +23,7 @@ from app.atoms.L1_persistence.schema_ddl import (
 from app.atoms.L1_persistence.sqlite_tx import read_connection, transaction
 
 
-def test_init_database_creates_all_16_tables_and_14_indexes(
+def test_init_database_creates_all_19_tables_and_23_indexes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     db_file = tmp_path / "init.db"
@@ -32,10 +32,10 @@ def test_init_database_creates_all_16_tables_and_14_indexes(
 
     result = init_database()
     assert isinstance(result, SchemaInitResult)
-    assert result.tables_count == 16
-    assert len(EXPECTED_TABLES) == 16
-    assert len(EXPECTED_INDEXES) == 14
-    assert len(DDL_STATEMENTS) == 30
+    assert result.tables_count == 19
+    assert len(EXPECTED_TABLES) == 19
+    assert len(EXPECTED_INDEXES) == 23
+    assert len(DDL_STATEMENTS) == 41
     assert result.seeded_meta is True
     assert result.seeded_baseline_version is True
     assert result.seeded_assistant is True
@@ -223,14 +223,18 @@ def test_migrate_schema_adds_missing_greenfield_columns_idempotently(tmp_path: P
         conn.commit()
 
         applied = migrate_schema(conn)
-        assert set(applied) == {
+        assert len(applied) == 20
+        assert {
             "providers.protocol_capabilities_json",
             "legs.protocol_capabilities_json",
             "request_logs.cache_write_tokens",
             "request_logs.reasoning_tokens",
+            "request_logs.trace_id",
+            "request_logs.billing_certainty",
             "request_attempts.cache_write_tokens",
-            "request_attempts.reasoning_tokens",
-        }
+            "request_attempts.attempt_uid",
+            "request_attempts.error_wire_shape_json",
+        } <= set(applied)
         assert migrate_schema(conn) == ()
     finally:
         conn.close()
@@ -244,7 +248,7 @@ def test_apply_and_seed_work_inside_caller_transaction_without_implicit_commit(
 
     with pytest.raises(RuntimeError):
         with transaction(db_file) as conn:
-            assert apply_schema(conn) == 16
+            assert apply_schema(conn) == 19
             assert migrate_schema(conn) == ()
             seeded = seed_defaults(conn, now=1234.5)
             assert seeded == (True, True, True)
@@ -271,3 +275,45 @@ def test_init_database_works_with_ephemeral_secret_key_fallback(
         cli = rconn.execute("SELECT * FROM clients WHERE id = ?", (ASSISTANT_CLIENT_ID,)).fetchone()
         raw = decrypt_secret(cli["token_ciphertext"])
         assert raw.startswith("sk-client-")
+
+
+def test_legacy_16_table_migration_creates_idx_logs_trace_and_scrubs_user_prompt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-legacy-migration-key")
+    legacy_db = tmp_path / "legacy_16.db"
+    conn = sqlite3.connect(str(legacy_db))
+    try:
+        conn.execute(
+            "CREATE TABLE request_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, request_id TEXT UNIQUE NOT NULL, "
+            "timestamp REAL NOT NULL, session_id TEXT NOT NULL, turn_id TEXT NOT NULL, "
+            "client_id TEXT NOT NULL DEFAULT '', leg_id TEXT NOT NULL DEFAULT '', "
+            "verification_status TEXT NOT NULL DEFAULT 'unverified', "
+            "request_type TEXT NOT NULL, outcome_category TEXT NOT NULL, user_prompt TEXT NOT NULL DEFAULT '')"
+        )
+        conn.execute(
+            "CREATE TABLE request_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "request_log_id INTEGER NOT NULL, attempt_no INTEGER NOT NULL, leg_id TEXT NOT NULL, "
+            "attempt_kind TEXT NOT NULL, timestamp REAL NOT NULL)"
+        )
+        conn.execute(
+            "INSERT INTO request_logs (request_id, timestamp, session_id, turn_id, request_type, outcome_category, user_prompt) "
+            "VALUES ('req-old-1', 100.0, 's1', 't1', 'TEXT_TOOL', 'success', 'CANARY_OLD_PROMPT')"
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    res = init_database(legacy_db)
+    assert res.tables_count == 19
+    assert "request_logs.trace_id" in res.applied_migrations
+    res2 = init_database(legacy_db)
+    assert res2.applied_migrations == ()
+
+    with read_connection(legacy_db) as rconn:
+        up = rconn.execute("SELECT user_prompt FROM request_logs WHERE request_id = 'req-old-1'").fetchone()[0]
+        assert up == ""
+        migs = [r[0] for r in rconn.execute("SELECT version FROM schema_migrations").fetchall()]
+        assert "0001_logging_v040" in migs
+        idxs = {r[0] for r in rconn.execute("SELECT name FROM sqlite_master WHERE type='index'").fetchall()}
+        assert "idx_logs_trace" in idxs

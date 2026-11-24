@@ -1128,9 +1128,10 @@ def test_fa5_logs_requests_and_turns_pagination_search_leg_and_type_filters(app_
     assert tp1["total"] >= 3 and len(tp1["items"]) == 2
     assert len(tp2["items"]) >= 1
 
-    # Search `q`, `leg_id`, and `request_type` filters
-    q_res = app_client.get("/api/logs/requests?q=alpha-needle-term").json()
-    assert q_res["total"] == 1
+    # Search `q` (matches metadata like session_id; v0.4.0 G01 Zero-Content never indexes user_prompt)
+    q_res = app_client.get("/api/logs/requests?q=sess-flt-1").json()
+    assert q_res["total"] == 1 and q_res["items"][0]["session_id"] == "sess-flt-1"
+    assert app_client.get("/api/logs/requests?q=alpha-needle-term").json()["total"] == 0
     assert app_client.get(f"/api/logs/requests?leg_id={s1['leg_id']}").json()["total"] >= 3
     img_res = app_client.get("/api/logs/requests?request_type=IMAGE").json()
     assert img_res["total"] >= 1 and all(x["request_type"] == "IMAGE" for x in img_res["items"])

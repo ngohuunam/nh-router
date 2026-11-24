@@ -25,7 +25,7 @@ from app.atoms.L4b_http.http_agent_auth import (
     run_sim_ro,
     wrap_routing_repo_call,
 )
-from app.atoms.L4b_http.http_health_sse import run_ro, run_rw
+from app.atoms.L4b_http.http_health_sse import audit_mutation, run_ro, run_rw
 
 router = APIRouter()
 
@@ -50,18 +50,18 @@ def api_post_agent_tool(request: Request, body: dict[str, Any] = Body(...)) -> d
     if tool == "create_draft":
         bv = wrap_routing_repo_call(opt_int, args.get("base_version"), "base_version")
         did_opt = wrap_routing_repo_call(opt_str, args.get("draft_id"), "draft_id")
-        return run_rw(
-            request,
-            lambda tx: create_draft(tx, ctx, base_version=bv, draft_id=did_opt),
-            refresh=False,
-        )
+        res = run_rw(request, lambda tx: create_draft(tx, ctx, base_version=bv, draft_id=did_opt), refresh=False)
+        audit_mutation(request, ctx, "create_draft", "draft", str(res.get("draft_id") or res.get("id") or ""), {"base_version": bv})
+        return res
     if tool in ("undo_version", "undo"):
         tv = wrap_routing_repo_call(opt_int, args.get("target_version"), "target_version")
-        return run_rw(
+        res = run_rw(
             request,
             lambda tx: undo_version(tx, ctx, target_version=tv, publish_ram=False).to_dict(),
             sse_event="routing_committed",
         )
+        audit_mutation(request, ctx, "undo_version", "routing", str(res.get("version", "")), {"target_version": tv})
+        return res
     did = wrap_routing_repo_call(req_str, args.get("draft_id"), "draft_id")
     if tool == "validate":
         return run_ro(request, lambda rx: validate_draft(rx, did, ctx=ctx).to_dict())
@@ -71,4 +71,6 @@ def api_post_agent_tool(request: Request, body: dict[str, Any] = Body(...)) -> d
         return run_sim_ro(request, ctx, did, args)
     if tool == "commit":
         return run_commit_rw(request, ctx, did, args)
-    return run_rw(request, lambda tx: apply_draft_op(tx, ctx, did, tool, args), refresh=False)
+    res = run_rw(request, lambda tx: apply_draft_op(tx, ctx, did, tool, args), refresh=False)
+    audit_mutation(request, ctx, f"draft_op:{tool}", "draft", did)
+    return res

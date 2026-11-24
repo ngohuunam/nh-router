@@ -1,0 +1,173 @@
+"""[ATOM] L3_protocol_bridge/log_event_pipeline — Runtime JSONL logging handlers, PB record capture, and audit helpers
+Layer: L3_protocol_bridge
+CLI: none | Tool: none
+Tx: none | Inputs: logging.LogRecord, DataDir, runtime events -> Outputs: rotating JSONL handlers, redacted DB events
+"""
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import Iterable, Mapping
+from contextlib import suppress
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
+from typing import Any
+
+from protocol_bridge import LOGGER_NAME
+
+from app.atoms.L0_foundation.crypto_aead import redact_secrets
+from app.atoms.L0_foundation.log_correlation import (
+    MAX_ERROR_MSG_CHARS,
+    get_active_secrets,
+    get_log_context,
+    record_context_event,
+    utc_iso_ms,
+)
+from app.atoms.L1_persistence.repo_logs_diagnostics import insert_diagnostic_events
+from app.atoms.L1_persistence.sqlite_log_writer import get_active_log_writer, write_system_event_sync
+from app.atoms.L1_persistence.sqlite_tx import DbPath, transaction
+from app.atoms.L3_protocol_bridge.log_event_codec import (
+    REQUEST_COERCION_CODES,
+    SIDECAR_LIFECYCLE_CODES,
+    SIDECAR_SECURITY_CODES,
+    cap_json_bytes,
+    classify_bridge_code,
+    redact_nested_secrets,
+    serialize_attempt_for_db,
+    serialize_warning_dict,
+)
+
+
+class BridgeJsonFormatter(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        secrets = get_active_secrets()
+        ctx = get_log_context()
+        payload: dict[str, Any] = {
+            "ts_utc": utc_iso_ms(record.created), "level": record.levelname, "logger": record.name,
+            "message": redact_secrets(record.getMessage(), known_secrets=secrets)[:MAX_ERROR_MSG_CHARS],
+        }
+        if ctx is not None:
+            for k in ("request_id", "trace_id", "attempt_no", "attempt_uid", "leg_id", "provider_id"):
+                if (val := getattr(ctx, k, None)) not in (None, ""):
+                    payload[k] = val
+        if isinstance((drift := getattr(record, "pb_drift", None)), Mapping):
+            payload.update(redact_nested_secrets(drift, secrets))
+        else:
+            for k in ("code", "field", "spec_ref", "wire_shape"):
+                val = getattr(record, f"pb_{k}", None)
+                if val in (None, ""):
+                    val = getattr(record, k, None)
+                if val not in (None, ""):
+                    payload[k] = redact_nested_secrets(val, secrets)
+        return json.dumps(payload, ensure_ascii=False, default=str)
+
+
+class BridgeRecordCaptureHandler(logging.Handler):
+    def emit(self, record: logging.LogRecord) -> None:
+        if getattr(record, "pb_drift", None) is not None:
+            return
+        code = str(getattr(record, "pb_code", None) or getattr(record, "code", "") or "")
+        if code in SIDECAR_LIFECYCLE_CODES:
+            return
+        ctx = get_log_context()
+        if ctx is None and code not in SIDECAR_SECURITY_CODES:
+            return
+        wire_shape = getattr(record, "pb_wire_shape", None)
+        if wire_shape is None:
+            wire_shape = getattr(record, "wire_shape", None)
+        sev, cat = classify_bridge_code(code, has_wire_shape=wire_shape is not None, stage=ctx.stage if ctx else "response")
+        fld = str(getattr(record, "pb_field", None) or getattr(record, "field", "") or "")
+        sref = str(getattr(record, "pb_spec_ref", None) or getattr(record, "spec_ref", "") or "")
+        msg = redact_secrets(record.getMessage(), known_secrets=get_active_secrets())[:MAX_ERROR_MSG_CHARS]
+        ev = {
+            "ts_utc": utc_iso_ms(record.created), "severity": sev if record.levelno < logging.ERROR else "ERROR",
+            "category": cat, "event_code": code or "protocol_bridge_log", "source": record.name, "field": fld,
+            "spec_ref": sref, "message_redacted": msg,
+            "wire_shape": redact_nested_secrets(wire_shape) if wire_shape is not None else None,
+        }
+        record_context_event(ev, dedupe_key=(ev["event_code"], fld, ctx.attempt_no if ctx else None))
+
+
+class _NhManagedFileHandler(RotatingFileHandler):
+    pass
+
+
+def detach_runtime_file_handlers() -> None:
+    for lname in ("app", LOGGER_NAME):
+        lgr = logging.getLogger(lname)
+        for h in list(lgr.handlers):
+            if isinstance(h, _NhManagedFileHandler):
+                lgr.removeHandler(h)
+                with suppress(Exception):
+                    h.close()
+
+
+def attach_runtime_file_handlers(
+    data_dir: Path | str, *, level: str = "INFO", max_bytes: int = 10 * 1024 * 1024, backup_count: int = 5,
+) -> tuple[Path, Path]:
+    detach_runtime_file_handlers()
+    log_dir = Path(data_dir) / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    main_p, err_p = log_dir / "nh-router.jsonl", log_dir / "nh-router-error.jsonl"
+    fmt = BridgeJsonFormatter()
+    mb, bc = max(1024, int(max_bytes)), max(1, int(backup_count))
+    h_main = _NhManagedFileHandler(main_p, maxBytes=mb, backupCount=bc, encoding="utf-8")
+    h_main.setLevel(getattr(logging, str(level or "INFO").upper(), logging.INFO))
+    h_main.setFormatter(fmt)
+    h_err = _NhManagedFileHandler(err_p, maxBytes=mb, backupCount=bc, encoding="utf-8")
+    h_err.setLevel(logging.WARNING)
+    h_err.setFormatter(fmt)
+    for lname in ("app", LOGGER_NAME):
+        lgr = logging.getLogger(lname)
+        lgr.addHandler(h_main)
+        lgr.addHandler(h_err)
+    return main_p, err_p
+
+
+def emit_system_event(
+    db_path: DbPath | None, *, severity: str = "INFO", category: str = "lifecycle", event_code: str,
+    component: str, message: str = "", details: Mapping[str, Any] | None = None, known_secrets: Iterable[str] = (),
+) -> bool:
+    ev = {
+        "ts_utc": utc_iso_ms(), "severity": str(severity or "INFO").upper(), "category": category,
+        "event_code": event_code, "component": component, "message_redacted": message,
+        "details": redact_nested_secrets(details, known_secrets) if details is not None else None,
+    }
+    if (writer := get_active_log_writer()) is not None:
+        return writer.enqueue_system_event(redact_nested_secrets(ev, known_secrets))
+    return False if db_path is None else write_system_event_sync(db_path, ev, known_secrets=known_secrets)
+
+
+def record_http_rejection(
+    *, db_path: DbPath | None, status_code: int, event_code: str, source: str, message: str = "",
+    request_id: str = "", trace_id: str = "", client_id: str = "", path: str = "", method: str = "",
+    known_secrets: Iterable[str] = (),
+) -> bool:
+    ev = {
+        "ts_utc": utc_iso_ms(), "severity": "WARNING" if int(status_code) < 500 else "ERROR",
+        "category": "http_security", "event_code": event_code, "source": source, "request_id": request_id,
+        "trace_id": trace_id, "client_id": client_id, "message_redacted": message,
+        "context": {"status_code": int(status_code), "method": method, "path": path},
+    }
+    if (writer := get_active_log_writer()) is not None:
+        return writer.enqueue_diagnostic_event(redact_nested_secrets(ev, known_secrets))
+    if db_path is None:
+        return False
+    try:
+        with transaction(db_path) as conn:
+            insert_diagnostic_events(conn, [ev], known_secrets=known_secrets)
+        return True
+    except Exception:
+        return False
+
+
+def audit_control_mutation(
+    *, db_path: DbPath | None, actor: str, action: str, target_type: str, target_id: str = "",
+    summary: Any = None, known_secrets: Iterable[str] = (),
+) -> bool:
+    return emit_system_event(
+        db_path, severity="INFO", category="control_audit", event_code="NH_CTRL_MUTATION",
+        component=f"http.{target_type}", message=f"{actor} {action} {target_type} {target_id}".strip(),
+        details={"actor": actor, "action": action, "target_type": target_type, "target_id": target_id, "summary": summary},
+        known_secrets=known_secrets,
+    )

@@ -88,6 +88,7 @@ def open_connection(
         conn.execute("PRAGMA query_only = ON" if readonly else "PRAGMA journal_mode = WAL")
         if not readonly:
             conn.execute("PRAGMA synchronous = NORMAL")
+            conn.execute("PRAGMA temp_store = MEMORY")
     except sqlite3.OperationalError as exc:
         conn.close()
         raise exc if isinstance(exc, SqliteTxError) else SqliteTxError(str(exc)) from exc

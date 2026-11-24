@@ -16,6 +16,7 @@ import protocol_bridge
 
 from app.atoms.L0_foundation.crypto_aead import get_aead_key_source
 from app.atoms.L0_foundation.principal_auth import InvocationContext
+from app.atoms.L1_persistence.repo_logs_diagnostics import get_logging_doctor_stats
 from app.atoms.L1_persistence.sqlite_tx import read_transaction
 from app.atoms.L4a_cli.cli_runtime_core import (
     CliResult,
@@ -121,6 +122,7 @@ def _cmd_doctor(_ns: argparse.Namespace, _ctx: InvocationContext) -> CliResult:
         "tables_count": 0,
         "current_version": None,
     }
+    log_stats = get_logging_doctor_stats(None, s.db_path)
     if db_info["exists"]:
         try:
             with read_transaction(s.db_path) as tx:
@@ -130,9 +132,15 @@ def _cmd_doctor(_ns: argparse.Namespace, _ctx: InvocationContext) -> CliResult:
                 row = tx.execute("SELECT current_version FROM routing_state_meta WHERE id = 1").fetchone()
                 db_info["current_version"] = int(row[0]) if row else None
                 db_info["initialized"] = True
+                log_stats = get_logging_doctor_stats(tx, s.db_path)
         except sqlite3.Error as exc:
             db_info["initialized"] = False
             db_info["error"] = str(exc)
+    log_dir = s.data_dir / "logs"
+    log_stats["log_files"] = {
+        fn: ((log_dir / fn).stat().st_size if (log_dir / fn).is_file() else 0)
+        for fn in ("nh-router.jsonl", "nh-router-error.jsonl", "nh-router-tray.log")
+    }
     pb_names = (
         "validate_capability_layers",
         "resolve_capabilities",
@@ -161,6 +169,7 @@ def _cmd_doctor(_ns: argparse.Namespace, _ctx: InvocationContext) -> CliResult:
             "allow_loopback_upstream": s.allow_loopback_upstream,
         },
         "database": db_info,
+        "logging": log_stats,
         "protocol_bridge": {
             "version": getattr(protocol_bridge, "__version__", "unknown"),
             "exports_ok": len(pb_exports) == len(pb_names),

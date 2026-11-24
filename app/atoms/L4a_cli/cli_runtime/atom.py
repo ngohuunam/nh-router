@@ -32,6 +32,7 @@ from app.atoms.L4a_cli.cli_runtime_core import (
     map_exception_to_exit,
     notify_daemon_reload,
     open_cli_db,
+    open_cli_ro_db,
 )
 from app.atoms.L4a_cli.cli_system_commands import _cmd_doctor, _cmd_map, _cmd_schema, _cmd_serve
 

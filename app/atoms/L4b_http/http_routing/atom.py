@@ -16,7 +16,7 @@ from app.atoms.L2_domain.draft_ops_engine import get_route_state
 from app.atoms.L2_domain.draft_verify_commit import undo_version
 from app.atoms.L4b_http.http_agent_auth import wrap_routing_repo_call
 from app.atoms.L4b_http.http_agent_gateway import router as agent_router
-from app.atoms.L4b_http.http_health_sse import get_db_path, require_control_ctx, run_ro, run_rw, to_http_error
+from app.atoms.L4b_http.http_health_sse import audit_mutation, get_db_path, require_control_ctx, run_ro, run_rw, to_http_error
 from app.atoms.L4b_http.http_routing_drafts import router as drafts_router
 
 router = APIRouter()
@@ -38,11 +38,13 @@ def api_get_routing_state(
 def api_post_routing_undo(request: Request, body: dict[str, Any] = Body(default_factory=dict)) -> dict[str, Any]:
     ctx = require_control_ctx(request, Permission.VERSION_UNDO)
     tv = wrap_routing_repo_call(opt_int, body.get("target_version"), "target_version")
-    return run_rw(
+    res = run_rw(
         request,
         lambda tx: undo_version(tx, ctx, target_version=tv, publish_ram=False).to_dict(),
         sse_event="routing_committed",
     )
+    audit_mutation(request, ctx, "undo_version", "routing", str(res.get("version", "")), {"target_version": tv})
+    return res
 
 
 @router.post("/api/assistant/ask")

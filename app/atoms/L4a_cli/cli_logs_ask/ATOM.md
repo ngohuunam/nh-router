@@ -5,7 +5,7 @@ Layer: L4a_cli
 Tx: owner
 CLI: nhctl logs|dashboard|ask | Tool: none
 Test File: tests/atoms/test_L4a_cli_logs_ask.py
-Verified At: 2026-11-23 06:17
+Verified At: 2026-11-24 11:52
 
 ## 1. Trách Nhiệm Nguyên Tử
 Nhóm lệnh CLI tra cứu nhật ký request/turn, gắn/gỡ nhãn log, xuất báo cáo (`jsonl`/`csv`/`json`), đọc chỉ số Dashboard và hỏi trợ lý ngôn ngữ tự nhiên (`nhctl ask`):
@@ -42,5 +42,5 @@ Nhóm lệnh CLI tra cứu nhật ký request/turn, gắn/gỡ nhãn log, xuất
 
 ## 4. Kết Quả Kiểm Chứng (Cập nhật tại Bước 5)
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_logs_ask.py tests/atoms/test_arch_guard.py`
-- Passed: `4/4` (`test_L4a_cli_logs_ask.py`) PASS (`atom.py`: `214` lines)
+- Passed: `5/5` (`test_L4a_cli_logs_ask.py`) PASS (`atom.py`: `245` lines)
 - Chưa verify: Tương tác với Daemon live `L4b_http` và live LLM/proxy traffic logs.

@@ -19,6 +19,8 @@ from app.atoms.L0_foundation.principal_auth import (
 from app.atoms.L3_protocol_bridge.bridge_client_pool import ALLOWED_SSE_EVENTS, SSE_KEEPALIVE_SEC, SseHub
 from app.atoms.L3_protocol_bridge.upstream_http_executor import get_active_stream_count
 from app.atoms.L4b_http.http_control_support import (
+    audit_mutation,
+    diag_db_path,
     emit_sse_event,
     get_db_path,
     get_snapshot_store,

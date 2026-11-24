@@ -12,19 +12,12 @@ from fastapi.responses import JSONResponse
 
 from app.atoms.L0_foundation.principal_auth import Permission
 from app.atoms.L1_persistence.repo_catalog_clients import (
-    CatalogNotFoundError,
-    CatalogValidationError,
-    create_client,
-    delete_client,
-    get_client,
-    list_clients,
-    parse_catalog_bool,
-    rotate_client_token,
-    update_client,
+    CatalogNotFoundError, CatalogValidationError, create_client, delete_client,
+    get_client, list_clients, parse_catalog_bool, rotate_client_token, update_client,
 )
 from app.atoms.L1_persistence.repo_logs_metrics import query_dashboard_metrics
 from app.atoms.L1_persistence.repo_routing_drafts import list_templates
-from app.atoms.L4b_http.http_health_sse import no_store_json, require_control_ctx, run_ro, run_rw, to_http_error
+from app.atoms.L4b_http.http_health_sse import audit_mutation, no_store_json, require_control_ctx, run_ro, run_rw, to_http_error
 
 router = APIRouter()
 
@@ -61,14 +54,17 @@ def get_clients(request: Request) -> JSONResponse:
 
 @router.post("/api/clients")
 def post_client(request: Request, body: dict[str, Any] = Body(...)) -> JSONResponse:
-    require_control_ctx(request, Permission.CLIENT_MUTATE)
+    ctx = require_control_ctx(request, Permission.CLIENT_MUTATE)
 
     def _create(tx: Any) -> dict[str, Any]:
         raw_tpl = body.get("text_tool_template") or body.get("template_id") or body.get("template")
         tpl_id = _resolve_tpl_id(tx, raw_tpl)
         return create_client(tx, {**body, "text_tool_template": tpl_id})
 
-    return no_store_json(run_rw(request, _create, sse_event="snapshot_reloaded"))
+    res = run_rw(request, _create, sse_event="snapshot_reloaded")
+    cid = str((res.get("client") or {}).get("id") or res.get("id") or "")
+    audit_mutation(request, ctx, "create_client", "client", cid, {"name": body.get("name")})
+    return no_store_json(res)
 
 
 @router.patch("/api/clients/{client_id}")
@@ -87,27 +83,22 @@ def patch_client(request: Request, client_id: str, body: dict[str, Any] = Body(.
         update_client(tx, client_id, patch)
         return get_client(tx, client_id, ctx)
 
-    return no_store_json(run_rw(request, _upd, sse_event="snapshot_reloaded"))
+    res = run_rw(request, _upd, sse_event="snapshot_reloaded")
+    audit_mutation(request, ctx, "update_client", "client", client_id, {"fields": sorted(patch)})
+    return no_store_json(res)
 
 
 @router.post("/api/clients/{client_id}/rotate-token")
-def post_rotate_client_token(
-    request: Request,
-    client_id: str,
-    body: dict[str, Any] = Body(default_factory=dict),
-) -> JSONResponse:
-    require_control_ctx(request, Permission.CLIENT_MUTATE)
-    return no_store_json(
-        run_rw(
-            request,
-            lambda tx: rotate_client_token(tx, client_id, new_token=body.get("new_token")),
-            sse_event="snapshot_reloaded",
-        )
-    )
+def post_rotate_client_token(request: Request, client_id: str, body: dict[str, Any] = Body(default_factory=dict)) -> JSONResponse:
+    ctx = require_control_ctx(request, Permission.CLIENT_MUTATE)
+    res = run_rw(request, lambda tx: rotate_client_token(tx, client_id, new_token=body.get("new_token")), sse_event="snapshot_reloaded")
+    audit_mutation(request, ctx, "rotate_client_token", "client", client_id)
+    return no_store_json(res)
 
 
 @router.delete("/api/clients/{client_id}")
 def remove_client(request: Request, client_id: str) -> dict[str, Any]:
-    require_control_ctx(request, Permission.CLIENT_MUTATE)
+    ctx = require_control_ctx(request, Permission.CLIENT_MUTATE)
     run_rw(request, lambda tx: delete_client(tx, client_id), sse_event="snapshot_reloaded")
+    audit_mutation(request, ctx, "delete_client", "client", client_id)
     return {"ok": True, "deleted": True, "client_id": client_id}

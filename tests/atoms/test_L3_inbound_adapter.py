@@ -216,7 +216,7 @@ def test_adapt_inbound_request_profile_model_and_user_prompt() -> None:
     assert ctx_vision.profile.request_type == "VISION"
     assert ctx_vision.profile.has_tool is True
     assert ctx_vision.model == "claude-sonnet-4-5"
-    assert ctx_vision.user_prompt == "Describe this image"
+    assert ctx_vision.user_prompt == ""
 
     ctx_gem = adapt_inbound_request(
         endpoint_path="/v1beta/models/gemini-2.5-pro:generateContent",
@@ -227,7 +227,7 @@ def test_adapt_inbound_request_profile_model_and_user_prompt() -> None:
     )
     assert ctx_gem.model == "gemini-2.5-pro"
     assert ctx_gem.profile.request_type == "TEXT_TOOL"
-    assert extract_user_prompt_preview(ctx_gem.original_payload) == "Explain Gemini"
+    assert extract_user_prompt_preview(ctx_gem.original_payload) == ""
 
     with pytest.raises(InvalidProtocolPayloadError):
         freeze_payload(["not", "a", "dict"])  # type: ignore[arg-type]

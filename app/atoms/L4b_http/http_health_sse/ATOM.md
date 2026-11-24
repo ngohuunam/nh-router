@@ -22,6 +22,8 @@ Xuất khẩu trong `__init__.py` (`__all__`):
   - `.close() -> None`
   - `.stream_events(initial_data: Mapping[str, Any] | None = None) -> AsyncIterator[bytes]`
 - `get_db_path(request: Request) -> Path | str`
+- `diag_db_path(request: Request) -> Path | str | None`
+- `audit_mutation(request: Request, ctx: InvocationContext, action: str, target_type: str, target_id: str = "", summary: Any = None) -> None`
 - `get_snapshot_store(request: Request) -> SnapshotStore`
 - `get_sse_hub(request: Request) -> SseHub`
 - `get_sse_tickets(request: Request) -> SseTicketStore`

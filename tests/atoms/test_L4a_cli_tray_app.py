@@ -6,9 +6,13 @@ import types
 from pathlib import Path
 from typing import Any
 
+import pytest
+
+import app.atoms.L4a_cli.cli_tray_app.atom as tray_app_mod
 from app.atoms.L4a_cli.cli_runtime import EXIT_OK, build_parser, run_cli
-from app.atoms.L4a_cli.cli_tray_app import TrayAppController
+from app.atoms.L4a_cli.cli_tray_app import TrayAppController, run_tray
 from app.atoms.L4a_cli.cli_tray_daemon import TrayConfig, load_tray_config
+from app.config import get_settings
 
 
 class _FakeProcess:
@@ -174,3 +178,27 @@ def test_nhctl_tray_cli_registration_and_logo_export(tmp_path: Path) -> None:
     assert (out_dir / "nh-router-icon.ico").is_file()
     raw_json = json.dumps(env)
     assert "nh-router-icon.ico" in raw_json
+
+
+def test_run_tray_resolves_settings_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ROUTER_DATA_DIR", str(tmp_path))
+    assert get_settings().data_dir == tmp_path
+    captured: dict[str, Any] = {}
+
+    class _CaptureCtrl:
+        def __init__(self, *, cfg: TrayConfig, data_dir: Path, process: Any) -> None:
+            captured["cfg"] = cfg
+            captured["data_dir"] = data_dir
+            captured["proc_dir"] = process.data_dir
+
+        def run(self, *, open_browser: bool = False) -> int:
+            captured["open_browser"] = open_browser
+            return 0
+
+    monkeypatch.setattr(tray_app_mod, "TrayAppController", _CaptureCtrl)
+    rc = run_tray(host="127.0.0.1", port=8899, open_browser=True)
+    assert rc == 0
+    assert captured["data_dir"] == tmp_path
+    assert captured["proc_dir"] == tmp_path
+    assert captured["cfg"].port == 8899
+    assert captured["open_browser"] is True

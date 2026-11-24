@@ -281,3 +281,19 @@ def test_m7_r2_bug1_prose_after_auth_schemes_not_corrupted() -> None:
     assert redact_secrets("Token tok_live_123456") == "Token [REDACTED]"
     assert redact_secrets("Authorization: Basic secretword") == "Authorization: Basic [REDACTED]"
 
+
+def test_v040_redacts_query_apikey_auth_short_bearer_and_extended_dict_keys() -> None:
+    assert (
+        redact_secrets("https://generativelanguage.googleapis.com/v1beta/models?apikey=AIza99&auth=tok99&alt=sse")
+        == "https://generativelanguage.googleapis.com/v1beta/models?apikey=[REDACTED]&auth=[REDACTED]&alt=sse"
+    )
+    assert redact_secrets("Bearer mysecretkey") == "Bearer [REDACTED]"
+    payload = (
+        '{"token_value": "tv_123", "api_secret": "as_456", '
+        '"private_key": "pk_789", "credential": "cred_000"}'
+    )
+    scrubbed = redact_secrets(payload)
+    for raw in ("tv_123", "as_456", "pk_789", "cred_000"):
+        assert raw not in scrubbed
+    assert scrubbed.count("[REDACTED]") == 4
+

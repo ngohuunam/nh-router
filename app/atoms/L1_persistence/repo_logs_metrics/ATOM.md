@@ -6,7 +6,7 @@ Tx: participant
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_repo_logs_metrics.py
-Verified At: 2026-11-23 05:42
+Verified At: 2026-11-24 11:05
 
 ## 1. Trách Nhiệm Nguyên Tử
 Ghi nhận nhật ký siêu dữ liệu request/attempt/session (`sessions`, `request_logs`, `request_attempts`), thẻ gắn nhãn (`log_tags`), truy vấn phân trang cho Logs Requests & Turns, tổng hợp KPI/biểu đồ Dashboard, thống kê theo leg (`get_leg_stats`), dọn dữ liệu theo chu kỳ 60/180 ngày theo lô `1000` (`purge_expired_logs`), và xuất CSV/JSONL/JSON theo ranh giới `Tx: participant`.
@@ -38,5 +38,4 @@ Ghi nhận nhật ký siêu dữ liệu request/attempt/session (`sessions`, `re
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_logs_metrics.py tests/atoms/test_arch_guard.py`
-- Passed: 4/4 (`test_L1_repo_logs_metrics.py`) + 10/10 (`test_arch_guard.py`) = 14/14 PASS (`atom.py` 229` dòng)
-- Chưa verify: Tương tác thời gian thực với `L3/stream_and_response_bridge`, `L4a_cli/cli_logs_ask`, và `L4b_http/http_logs_dashboard`.
+- Passed: 5/5 (`test_L1_repo_logs_metrics.py`) + 10/10 (`test_arch_guard.py`) = 15/15 PASS

@@ -280,3 +280,23 @@ def test_internal_assistant_ask_owns_created_draft(monkeypatch: pytest.MonkeyPat
     did = e_ask["data"]["draft_id"]
     assert run_cli(["draft", "validate", did, "--json"], emit=False)[0] == EXIT_OK
     assert run_cli(["draft", "discard", did, "--json"], emit=False)[0] == EXIT_OK
+
+
+def test_logs_extended_filters_ro_db(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    db_file = _seed_env(monkeypatch, tmp_path)
+    from contextlib import closing
+    from app.atoms.L1_persistence.repo_logs_write import record_request_log
+    from app.atoms.L1_persistence.sqlite_tx import transaction
+    from app.atoms.L4a_cli.cli_runtime import EXIT_VALIDATION, open_cli_db
+
+    with closing(open_cli_db(db_file)) as conn:
+        with transaction(conn) as tx:
+            record_request_log(
+                tx,
+                {"request_id": "req-ext-1", "trace_id": "trc-ext-1", "timestamp": 2000.0,
+                 "outcome_category": "final_error", "status_code": 504, "final_error_class": "timeout"},
+            )
+    rc, env = run_cli(["logs", "requests", "--error-class", "timeout", "--trace-id", "trc-ext-1", "--since", "1900", "--json"], emit=False)
+    assert rc == EXIT_OK and env["data"]["total"] == 1
+    rc_bad, _ = run_cli(["logs", "requests", "--since", "not-a-timestamp", "--json"], emit=False)
+    assert rc_bad == EXIT_VALIDATION

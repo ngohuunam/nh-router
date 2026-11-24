@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Mapping
+from contextlib import ExitStack
 from typing import Any
 
 import httpx
 from protocol_bridge import DiagnosticWarning, ProtocolBridgeError, RequestTranslation, SidecarStore
 
 from app.atoms.L0_foundation.crypto_aead import redact_secrets
+from app.atoms.L0_foundation.log_correlation import bind_log_context, get_log_context
 from app.atoms.L0_foundation.ssrf_net_guard import SAFE_HTTP_FOLLOW_REDIRECTS, SsrfBlockedError
 from app.atoms.L3_protocol_bridge.bridge_client_pool import get_async_http_client
 from app.atoms.L3_protocol_bridge.outbound_probe_and_pin import MAX_PROBE_BYTES, validate_probe_timeout
@@ -132,54 +134,57 @@ async def send_upstream_attempt(
     rel = await acquire_stream_slot(opts.stream_slot_limit, opts.stream_slot_wait_sec) if upstream_stream else None
     eff_tx, cur_url, cur_hdrs, rc11_done, transfer, ms = tx, url, dict(headers), False, False, 0.0
     try:
-        for r_idx in range(2):
-            if r_idx == 1 and eff_tx is not None:
-                cur_url, cur_hdrs = rebuild_translation_wire(
-                    eff_tx,
-                    base_url=base_url,
-                    target_model=target_model,
-                    base_headers=base_headers,
-                    inbound_headers=opts.inbound_headers,
-                    passthrough_mock_headers=opts.passthrough_mock_headers,
+        with ExitStack() as stack:
+            for r_idx in range(2):
+                if r_idx == 1 and eff_tx is not None:
+                    if (cur_ctx := get_log_context()) is not None and cur_ctx.attempt_no is not None:
+                        stack.enter_context(bind_log_context(attempt_no=cur_ctx.attempt_no + 1))
+                    cur_url, cur_hdrs = rebuild_translation_wire(
+                        eff_tx,
+                        base_url=base_url,
+                        target_model=target_model,
+                        base_headers=base_headers,
+                        inbound_headers=opts.inbound_headers,
+                        passthrough_mock_headers=opts.passthrough_mock_headers,
+                    )
+                pinned = prepare_pinned_target(cur_url, resolve_dns=opts.ssrf_resolve_dns)
+                s_url, s_hdrs, ext = build_pinned_request_args(
+                    pinned, cur_hdrs, http_client=client, pin_dns_ip=opts.pin_dns_ip
                 )
-            pinned = prepare_pinned_target(cur_url, resolve_dns=opts.ssrf_resolve_dns)
-            s_url, s_hdrs, ext = build_pinned_request_args(
-                pinned, cur_hdrs, http_client=client, pin_dns_ip=opts.pin_dns_ip
-            )
-            eff_payload = eff_tx.payload if eff_tx is not None else payload
-            t0 = time.perf_counter()
-            req = client.build_request("POST", s_url, headers=s_hdrs, json=eff_payload, extensions=ext)
-            resp = await client.send(req, stream=upstream_stream, follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS)
-            ms = (time.perf_counter() - t0) * 1000.0
-            if 200 <= resp.status_code < 300:
-                transfer = upstream_stream
-                return resp, resp.status_code, "", _safe_hdrs(resp.headers), None, eff_tx, cur_url, cur_hdrs, rc11_done, rel, ms
-            try:
-                raw_err = (await resp.aread()).decode("utf-8", errors="replace") if upstream_stream else resp.text
-            finally:
-                if upstream_stream:
-                    await resp.aclose()
-            if resp.status_code == 400 and r_idx == 0 and eff_tx is not None and recovery_fn is not None:
-                rw: list[DiagnosticWarning] = []
-                rec = recovery_fn(
-                    eff_tx,
-                    400,
-                    raw_err,
-                    session_id=session_id,
-                    sidecar=sidecar,
-                    capabilities=caps,
-                    warnings=rw,
-                )
-                if warnings_out is not None:
-                    warnings_out.extend(rw)
-                    if rec is not None and rec.warnings:
-                        warnings_out.extend(rec.warnings)
-                if rec is not None:
-                    if on_rc11 is not None:
-                        on_rc11(400, raw_err, cur_hdrs, eff_payload, ms)
-                    eff_tx, rc11_done = rec, True
-                    continue
-            return None, resp.status_code, raw_err, _safe_hdrs(resp.headers), None, eff_tx, cur_url, cur_hdrs, rc11_done, None, ms
+                eff_payload = eff_tx.payload if eff_tx is not None else payload
+                t0 = time.perf_counter()
+                req = client.build_request("POST", s_url, headers=s_hdrs, json=eff_payload, extensions=ext)
+                resp = await client.send(req, stream=upstream_stream, follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS)
+                ms = (time.perf_counter() - t0) * 1000.0
+                if 200 <= resp.status_code < 300:
+                    transfer = upstream_stream
+                    return resp, resp.status_code, "", _safe_hdrs(resp.headers), None, eff_tx, cur_url, cur_hdrs, rc11_done, rel, ms
+                try:
+                    raw_err = (await resp.aread()).decode("utf-8", errors="replace") if upstream_stream else resp.text
+                finally:
+                    if upstream_stream:
+                        await resp.aclose()
+                if resp.status_code == 400 and r_idx == 0 and eff_tx is not None and recovery_fn is not None:
+                    rw: list[DiagnosticWarning] = []
+                    rec = recovery_fn(
+                        eff_tx,
+                        400,
+                        raw_err,
+                        session_id=session_id,
+                        sidecar=sidecar,
+                        capabilities=caps,
+                        warnings=rw,
+                    )
+                    if warnings_out is not None:
+                        warnings_out.extend(rw)
+                        if rec is not None and rec.warnings:
+                            warnings_out.extend(rec.warnings)
+                    if rec is not None:
+                        if on_rc11 is not None:
+                            on_rc11(400, raw_err, cur_hdrs, eff_payload, ms)
+                        eff_tx, rc11_done = rec, True
+                        continue
+                return None, resp.status_code, raw_err, _safe_hdrs(resp.headers), None, eff_tx, cur_url, cur_hdrs, rc11_done, None, ms
     except StreamConcurrencyError:
         raise
     except (SsrfBlockedError, httpx.HTTPError, TimeoutError, OSError) as exc:

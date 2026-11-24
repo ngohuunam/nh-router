@@ -23,6 +23,7 @@ from app.atoms.L2_domain.routing_selector import RouteSelection
 from app.atoms.L3_protocol_bridge.bridge_client_pool import (
     ResolvedLegBridge, get_async_http_client, get_protocol_sidecar, resolve_leg_capabilities,
 )
+from app.atoms.L0_foundation.log_correlation import bind_log_context, get_log_context, record_context_event
 from app.atoms.L3_protocol_bridge.inbound_adapter import InboundContext
 from app.atoms.L3_protocol_bridge.outbound_translator import (
     OutboundClientError, OutboundCredentialError, OutboundLegPolicyError,
@@ -75,12 +76,19 @@ async def _run_route(
             attempts=tuple(attempts), known_secrets=tuple(secrets), warnings=tuple(warnings), error_wire_shape=err_ws,
         )
 
+    ctx = get_log_context()
     for cand in selection.candidates:
         lid, pid, mid = str(_f(cand.leg, "id", "")), str(_f(cand.provider, "id", "")), str(_f(cand.leg, "model_id", ""))
+        wid = str(cand.gate.matched_window_id or "")
         if not cand.gate.allowed or cand.provider is None or not cand.credentials:
             reason = cand.gate.reason if not cand.gate.allowed else "No usable credentials"
+            ano = len(attempts) + 1
+            uid = f"{ctx.request_id}:a{ano}" if ctx is not None and ctx.request_id else ""
             attempts.append(
-                AttemptTrace(len(attempts) + 1, lid, pid, mid, attempt_kind="gate_blocked", gate_reason=reason, timestamp=ts)
+                AttemptTrace(
+                    ano, lid, pid, mid, attempt_kind="gate_blocked", gate_reason=reason,
+                    timestamp=ts, attempt_uid=uid, matched_window_id=wid,
+                )
             )
             continue
         if total_att >= MAX_TOTAL_ATTEMPTS:
@@ -90,10 +98,13 @@ async def _run_route(
         except CapabilityViolationError as exc:
             last_cap_err, had_err = OutboundLegPolicyError(exc), True
             em = sanitize_error_message(last_cap_err, known_secrets=secrets)
+            ano = len(attempts) + 1
+            uid = f"{ctx.request_id}:a{ano}" if ctx is not None and ctx.request_id else ""
             attempts.append(
                 AttemptTrace(
-                    len(attempts) + 1, lid, pid, mid, dst_proto=str(_f(cand.provider, "protocol", "")),
-                    attempt_kind="upstream_call", error_class="4xx", error_message=em, script_action="next_leg", timestamp=ts,
+                    ano, lid, pid, mid, dst_proto=str(_f(cand.provider, "protocol", "")),
+                    attempt_kind="upstream_call", error_class="4xx", error_message=em, script_action="next_leg",
+                    timestamp=ts, attempt_uid=uid, matched_window_id=wid,
                 )
             )
             continue
@@ -112,77 +123,90 @@ async def _run_route(
                 st: int, ec: str, em: str, sa: str, rec: bool, u: str, sfx: str,
                 hd: dict[str, str], pw: dict[str, Any], stm: bool, prid: str, ms_v: float, dst_p: str = "",
             ) -> None:
+                ano = len(attempts) + 1
+                uid = f"{ctx.request_id}:a{ano}" if ctx is not None and ctx.request_id else ""
                 attempts.append(
                     AttemptTrace(
-                        len(attempts) + 1, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask, "upstream_call", "",
+                        ano, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask, "upstream_call", "",
                         st, ec, em, sa, rec, u, sfx, dict(hd), copy.deepcopy(pw), stm, prid, ms_v, ts,
+                        attempt_uid=uid, matched_window_id=wid,
                     )
                 )
 
-            try:
-                tr, url, hdrs, pay, up_st, dst_p, bh, eff_iid = prepare_attempt_wire(
-                    inbound=inbound, rb=rb, cand=cand, cred=cred, endpoint_path=endpoint_path,
-                    media_payload=media_payload, sc=sc, opts=opts, secrets=secrets, warnings=warnings, eff_iid=eff_iid,
-                )
-            except OutboundClientError as exc:
-                return _fail(exc.http_status, "client_4xx", "4xx", sanitize_error_message(exc, known_secrets=secrets), exc.to_error_dict())
-            except OutboundLegPolicyError as exc:
-                em = sanitize_error_message(exc, known_secrets=secrets)
-                _trace(0, "4xx", em, "next_leg", False, "", "", {}, {}, False, "", 0.0, str(_f(cand.provider, "protocol")))
-                had_err, last_cap_err = True, exc
-                break
-            except OutboundCredentialError as exc:
-                resp, st, err_txt, rh, net_exc, eff_tx = None, 401, str(exc), {}, exc, None
-                e_url, e_hdrs, rc11, rel, ms, up_st, dst_p, pay = "", {}, False, None, 0.0, False, str(_f(cand.provider, "protocol")), {}
-            else:
-                def _rec_400(s4: int, eb: str, hd: dict[str, str], pw: dict[str, Any], ms4: float) -> None:
-                    em4 = sanitize_error_message(eb, known_secrets=secrets)
-                    _trace(s4, "4xx", em4, "rc11_retry", False, url, tr.tx.action_suffix if tr else "", hd, pw, up_st, "", ms4, dst_p)
-
-                any_leg_dispatched = True
-                resp, st, err_txt, rh, net_exc, eff_tx, e_url, e_hdrs, rc11, rel, ms = await send_upstream_attempt(
-                    client, url, hdrs, pay, up_st, opts, tx=tr.tx if tr else None,
-                    base_url=str(_f(cand.provider, "base_url", "")), target_model=mid, base_headers=bh,
-                    session_id=inbound.session_id if inbound else "", sidecar=sc,
-                    caps=rb.capabilities if rb else None, warnings_out=warnings,
-                    on_rc11=_rec_400, recovery_fn=build_recovery_request,
-                )
-            att_w = tuple(warnings[att_w0:])
-            if resp is not None and 200 <= st < 300:
-                if up_st:
-                    assert rel is not None and eff_tx is not None and rb is not None
-                    ok_s, out_s, st, err_txt, net_exc, err_wire = await handle_stream_success(
-                        resp=resp, cand=cand, cred=cred, rb=rb, eff_tx=eff_tx, eff_iid=eff_iid,
-                        attempts=attempts, secrets=secrets, warnings=warnings, had_err=had_err, rc11=rc11,
-                        e_url=e_url, e_hdrs=e_hdrs, rh=rh, ms=ms, dst_p=dst_p, cid=cid, kfp=kfp,
-                        kmask=kmask, ts=ts, opts=opts, rel=rel, stream_consumer=stream_consumer, att_warnings=att_w,
+            with bind_log_context(attempt_no=len(attempts) + 1, leg_id=lid, provider_id=pid, stage="upstream"):
+                try:
+                    tr, url, hdrs, pay, up_st, dst_p, bh, eff_iid = prepare_attempt_wire(
+                        inbound=inbound, rb=rb, cand=cand, cred=cred, endpoint_path=endpoint_path,
+                        media_payload=media_payload, sc=sc, opts=opts, secrets=secrets, warnings=warnings, eff_iid=eff_iid,
                     )
-                    if ok_s and out_s is not None:
-                        return out_s
-                    if err_wire is not None:
-                        err_body = {"error": {"message": err_txt, "code": "upstream_non_sse"}, "wire_shape": err_wire}
+                except OutboundClientError as exc:
+                    return _fail(
+                        exc.http_status, "client_4xx", "4xx",
+                        sanitize_error_message(exc, known_secrets=secrets), exc.to_error_dict(),
+                    )
+                except OutboundLegPolicyError as exc:
+                    em = sanitize_error_message(exc, known_secrets=secrets)
+                    _trace(0, "4xx", em, "next_leg", False, "", "", {}, {}, False, "", 0.0, str(_f(cand.provider, "protocol")))
+                    had_err, last_cap_err = True, exc
+                    break
+                except OutboundCredentialError as exc:
+                    resp, st, err_txt, rh, net_exc, eff_tx = None, 401, str(exc), {}, exc, None
+                    e_url, e_hdrs, rc11, rel, ms = "", {}, False, None, 0.0
+                    up_st, dst_p, pay = False, str(_f(cand.provider, "protocol")), {}
                 else:
-                    ok_ns, raw_d, bs_res, st, err_txt, net_exc, err_body = handle_non_stream_response(
-                        resp, rb, eff_tx, non_stream_translator, known_secrets=secrets
+                    def _rec_400(s4: int, eb: str, hd: dict[str, str], pw: dict[str, Any], ms4: float) -> None:
+                        em4 = sanitize_error_message(eb, known_secrets=secrets)
+                        _trace(s4, "4xx", em4, "rc11_retry", False, url, tr.tx.action_suffix if tr else "", hd, pw, up_st, "", ms4, dst_p)
+                        record_context_event({
+                            "severity": "INFO", "category": "recovery", "event_code": "NH_RC11_RECOVERY_APPLIED",
+                            "source": "upstream_http_executor", "leg_id": lid, "provider_id": pid,
+                            "message_redacted": "RC11 400 recovery retry triggered",
+                        })
+
+                    any_leg_dispatched = True
+                    resp, st, err_txt, rh, net_exc, eff_tx, e_url, e_hdrs, rc11, rel, ms = await send_upstream_attempt(
+                        client, url, hdrs, pay, up_st, opts, tx=tr.tx if tr else None,
+                        base_url=str(_f(cand.provider, "base_url", "")), target_model=mid, base_headers=bh,
+                        session_id=inbound.session_id if inbound else "", sidecar=sc,
+                        caps=rb.capabilities if rb else None, warnings_out=warnings,
+                        on_rc11=_rec_400, recovery_fn=build_recovery_request,
                     )
-                    if ok_ns and raw_d is not None:
-                        return handle_non_stream_success(
-                            st=st, raw_d=raw_d, bs_res=bs_res, cand=cand, cred=cred, rb=rb, eff_tx=eff_tx,
-                            eff_iid=eff_iid, attempts=attempts, secrets=secrets, warnings=warnings,
-                            had_err=had_err, rc11=rc11, e_url=e_url, e_hdrs=e_hdrs, pay=pay, rh=rh,
-                            ms=ms, dst_p=dst_p, cid=cid, kfp=kfp, kmask=kmask, ts=ts, opts=opts, att_warnings=att_w,
+                att_w = tuple(warnings[att_w0:])
+                if resp is not None and 200 <= st < 300:
+                    if up_st:
+                        assert rel is not None and eff_tx is not None and rb is not None
+                        ok_s, out_s, st, err_txt, net_exc, err_wire = await handle_stream_success(
+                            resp=resp, cand=cand, cred=cred, rb=rb, eff_tx=eff_tx, eff_iid=eff_iid,
+                            attempts=attempts, secrets=secrets, warnings=warnings, had_err=had_err, rc11=rc11,
+                            e_url=e_url, e_hdrs=e_hdrs, rh=rh, ms=ms, dst_p=dst_p, cid=cid, kfp=kfp,
+                            kmask=kmask, ts=ts, opts=opts, rel=rel, stream_consumer=stream_consumer, att_warnings=att_w,
                         )
-                    if err_body is not None:
-                        err_wire = err_body.get("wire_shape")
-                        if isinstance(net_exc, InvalidProtocolPayloadError):
-                            last_resp_err_body = err_body
-            dec, cls, clean_err, last_st, fail_trace = handle_attempt_failure(
-                attempt_no=len(attempts) + 1, cand=cand, cid=cid, eff_iid=eff_iid, kfp=kfp, kmask=kmask,
-                ctype=ctype, gen0=gen0, cur=cur, script=script, st=st, err_txt=err_txt, net_exc=net_exc,
-                rh=rh, e_url=e_url, eff_tx=eff_tx, e_hdrs=e_hdrs, pay=pay, up_st=up_st, ms=ms, dst_p=dst_p,
-                ts=ts, secrets=secrets, opts=opts, rc11=rc11, att_warnings=att_w, error_wire_shape=err_wire,
-            )
-            attempts.append(fail_trace)
+                        if ok_s and out_s is not None:
+                            return out_s
+                        if err_wire is not None:
+                            err_body = {"error": {"message": err_txt, "code": "upstream_non_sse"}, "wire_shape": err_wire}
+                    else:
+                        ok_ns, raw_d, bs_res, st, err_txt, net_exc, err_body = handle_non_stream_response(
+                            resp, rb, eff_tx, non_stream_translator, known_secrets=secrets
+                        )
+                        if ok_ns and raw_d is not None:
+                            return handle_non_stream_success(
+                                st=st, raw_d=raw_d, bs_res=bs_res, cand=cand, cred=cred, rb=rb, eff_tx=eff_tx,
+                                eff_iid=eff_iid, attempts=attempts, secrets=secrets, warnings=warnings,
+                                had_err=had_err, rc11=rc11, e_url=e_url, e_hdrs=e_hdrs, pay=pay, rh=rh,
+                                ms=ms, dst_p=dst_p, cid=cid, kfp=kfp, kmask=kmask, ts=ts, opts=opts, att_warnings=att_w,
+                            )
+                        if err_body is not None:
+                            err_wire = err_body.get("wire_shape")
+                            if isinstance(net_exc, InvalidProtocolPayloadError):
+                                last_resp_err_body = err_body
+                dec, cls, clean_err, last_st, fail_trace = handle_attempt_failure(
+                    attempt_no=len(attempts) + 1, cand=cand, cid=cid, eff_iid=eff_iid, kfp=kfp, kmask=kmask,
+                    ctype=ctype, gen0=gen0, cur=cur, script=script, st=st, err_txt=err_txt, net_exc=net_exc,
+                    rh=rh, e_url=e_url, eff_tx=eff_tx, e_hdrs=e_hdrs, pay=pay, up_st=up_st, ms=ms, dst_p=dst_p,
+                    ts=ts, secrets=secrets, opts=opts, rc11=rc11, att_warnings=att_w, error_wire_shape=err_wire,
+                )
+                attempts.append(fail_trace)
             total_att, had_err, last_cls, last_err, last_body = dec.cursor.total_attempts, True, cls, clean_err, err_body
             if dec.directive in ("retry", "next_key"):
                 cur = dec.cursor

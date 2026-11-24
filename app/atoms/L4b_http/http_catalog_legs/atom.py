@@ -14,7 +14,7 @@ from app.atoms.L1_persistence import repo_catalog_clients as _repo
 from app.atoms.L2_domain.capability_and_gate import validate_time_windows
 from app.atoms.L2_domain.error_script_engine import validate_error_script
 from app.atoms.L3_protocol_bridge.bridge_client_pool import make_catalog_caps_validator
-from app.atoms.L4b_http.http_health_sse import require_control_ctx, run_rw, to_http_error
+from app.atoms.L4b_http.http_health_sse import audit_mutation, require_control_ctx, run_rw, to_http_error
 
 router = APIRouter()
 
@@ -32,7 +32,7 @@ def non_empty_patch(body: dict[str, Any]) -> dict[str, Any]:
 
 @router.post("/api/legs")
 def post_leg(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
-    require_control_ctx(request, Permission.CATALOG_MUTATE)
+    ctx = require_control_ctx(request, Permission.CATALOG_MUTATE)
     if not str(body.get("name") or "").strip():
         body["name"] = body.get("model_id")
 
@@ -51,12 +51,14 @@ def post_leg(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, An
             time_windows_validator=validate_time_windows, error_script_validator=_chk_es,
         )
 
-    return run_rw(request, _create, sse_event="snapshot_reloaded")
+    res = run_rw(request, _create, sse_event="snapshot_reloaded")
+    audit_mutation(request, ctx, "create_leg", "leg", str(res.get("id") or ""), {"provider_id": body.get("provider_id")})
+    return res
 
 
 @router.patch("/api/legs/{leg_id}")
 def patch_leg(request: Request, leg_id: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
-    require_control_ctx(request, Permission.CATALOG_MUTATE)
+    ctx = require_control_ctx(request, Permission.CATALOG_MUTATE)
     non_empty_patch(body)
 
     def _upd(tx: Any) -> dict[str, Any]:
@@ -76,11 +78,14 @@ def patch_leg(request: Request, leg_id: str, body: dict[str, Any] = Body(...)) -
             time_windows_validator=validate_time_windows, error_script_validator=_chk_es,
         )
 
-    return run_rw(request, _upd, sse_event="snapshot_reloaded")
+    res = run_rw(request, _upd, sse_event="snapshot_reloaded")
+    audit_mutation(request, ctx, "update_leg", "leg", leg_id, {"fields": sorted(body)})
+    return res
 
 
 @router.delete("/api/legs/{leg_id}")
 def remove_leg(request: Request, leg_id: str) -> dict[str, Any]:
-    require_control_ctx(request, Permission.CATALOG_MUTATE)
+    ctx = require_control_ctx(request, Permission.CATALOG_MUTATE)
     run_rw(request, lambda tx: _repo.delete_leg(tx, leg_id), sse_event="snapshot_reloaded")
+    audit_mutation(request, ctx, "delete_leg", "leg", leg_id)
     return {"ok": True, "deleted": True, "leg_id": leg_id}

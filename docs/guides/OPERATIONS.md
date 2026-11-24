@@ -1,7 +1,7 @@
 # Hướng Dẫn Vận Hành & Bảo Mật `nh-router` (Operations Guide)
 
 > **Cập nhật:** `2026-11-24` · **Đối tượng:** Quản trị viên hệ thống, người vận hành local/server.  
-> **Lưu ý trạng thái:** Các quy chuẩn vận hành bên dưới áp dụng cho `nh-router v0.3.0` (đã hoàn tất triển khai `M0–M6` + `M7 Rounds 1–2` + System Tray).
+> **Lưu ý trạng thái:** Các quy chuẩn vận hành bên dưới áp dụng cho `nh-router v0.3.0` + Hệ thống Ghi Log Khoa Học `v0.4.0` (`99/91+8` Micro-Atoms `APPROVED`, gồm `AsyncSqliteLogWriter`, JSONL file logs, Adaptive Zero-Content & System Tray).
 
 ---
 
@@ -13,7 +13,9 @@
 | `NH_ROUTER_SECRET_KEY` | Khóa AEAD (Fernet) dùng để mã hóa/giải mã API key, OAuth refresh token và client token trong SQLite. | **Bắt buộc đặt cố định.** Nếu bỏ trống, mỗi tiến trình CLI/uvicorn sẽ sinh khóa tạm riêng — riêng System Tray (`nh-router-tray` / `nhctl tray`) tự sinh và giữ khóa bền vững tại `data/.secret_key`, lưu cấu hình tại `data/tray_config.json` và ghi log xoay vòng ra `data/logs/nh-router.log`. |
 | `NH_ROUTER_DB` | Đường dẫn tới file SQLite cơ sở dữ liệu (mặc định vùng `data/nh_router.db`). | Dùng ổ SSD cục bộ hỗ trợ khóa file (tránh mount SMB/NFS cho SQLite WAL). |
 | `NH_ALLOW_LOOPBACK_UPSTREAM` | Mặc định `0` (tắt). Chỉ khi đặt `=1` mới cho phép gọi upstream ở `127.0.0.1` / `localhost`. | **Luôn giữ `0` ở production.** Chỉ bật `=1` khi chạy kiểm thử tích hợp hoặc `mock_lab` local. |
-| `NH_BRIDGE_LOG_LEVEL` | Mức log opt-in cho logger `"protocol_bridge"` (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`). | **Khuyến nghị `WARNING` (mặc định).** Bật `DEBUG` tạm thời khi cần theo dõi request coercions (`wire_shape=None`) hoặc sidecar TTL/LRU diagnostics; luôn giữ `propagate=False` và chỉ xuất `wire_shape` đã ẩn danh. |
+| `NH_BRIDGE_LOG_LEVEL` | Mức log opt-in cho logger `"protocol_bridge"` và `app` (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`). | **Khuyến nghị `WARNING` (mặc định).** Bật `DEBUG` tạm thời khi cần theo dõi request coercions (`wire_shape=None`) hoặc sidecar TTL/LRU diagnostics; luôn giữ `propagate=False` và chỉ xuất `wire_shape` đã ẩn danh. |
+| `NH_ROUTER_MAX_DB_MB` / `NH_DIAG_DEBUG_RETENTION_DAYS` | Trần dung lượng DB+WAL (`512` MB, tối thiểu `32` MB) và hạn lưu `diagnostic_events` mức `DEBUG` (`7` ngày). | Giữ mặc định để tự động purge FIFO khi vượt dung lượng và giữ bảng SQLite gọn nhẹ. |
+| `NH_LOG_QUEUE_MAXSIZE` / `NH_LOG_FILE_MAX_BYTES` / `NH_LOG_FILE_BACKUPS` | Hàng đợi `AsyncSqliteLogWriter` (`2048`) và kích thước/số file xoay vòng `data/logs/nh-router.jsonl` (`10 MiB` × `5`). | Không đặt `maxsize < 128`; giữ JSONL log tách riêng khỏi DB để điều tra sự cố kể cả khi SQLite bận. |
 
 ---
 
@@ -42,7 +44,7 @@
   ```powershell
   sqlite3 data/nh_router.db ".backup 'backups/nh_router-backup.db'"
   ```
-- **Chính sách giữ log:** Nhật ký `request_logs` và `request_attempts` được thiết kế cho vòng đời **60 ngày** (xóa theo lô nhỏ để tránh khóa ghi Proxy). Trước khi dọn log cũ, hãy export báo cáo định kỳ bằng `nhctl logs export --format jsonl`.
+- **Chính sách giữ log & File Logs JSONL:** `request_logs`, `request_attempts` và `diagnostic_events` (`!= DEBUG`) được lưu **60 ngày** (`NH_ROUTER_LOG_RETENTION_DAYS`), sự kiện mức `DEBUG` lưu **7 ngày** (`NH_DIAG_DEBUG_RETENTION_DAYS`), và `system_events` / audit (`NH_CTRL_MUTATION`, `routing_versions`, `key_reveal_logs`) lưu **180 ngày** (`NH_ROUTER_AUDIT_RETENTION_DAYS`); tiến trình `_retention_loop` tự kiểm tra trần `NH_ROUTER_MAX_DB_MB` và chạy `run_wal_checkpoint_autocommit`. Log JSONL runtime được ghi tại `data/logs/nh-router.jsonl` và `data/logs/nh-router-error.jsonl` (cùng `data/logs/nh-router-tray.log` khi chạy Tray). Trước khi dọn log cũ, hãy export định kỳ bằng `nhctl logs export --format jsonl`.
 
 ---
 

@@ -365,13 +365,17 @@ def test_mid_stream_asgi_disconnect_with_async_aclose_shields_cleanup_and_logs(
         assert get_active_stream_count() == 0
         assert res["ev_name"] == "request_logged"
         assert res["ev_data"]["outcome_category"] == "final_error"
-        assert res["ev_data"]["status_code"] == 502
+        assert res["ev_data"]["status_code"] == 499
+
+        from app.atoms.L1_persistence.repo_logs_diagnostics import get_request_diagnostics_bundle
 
         with read_transaction(db_path) as rx:
             items = query_request_logs(rx, page=1, page_size=10)["items"]
+            bnd = get_request_diagnostics_bundle(rx, items[0]["request_id"])
         assert len(items) == 1
         assert items[0]["outcome_category"] == "final_error"
-        assert items[0]["status_code"] == 502
+        assert items[0]["status_code"] == 499
+        assert bnd is not None and bnd["request"]["final_error_class"] == "client_disconnected"
     finally:
         reset_bridge_pool()
 
@@ -481,7 +485,7 @@ def test_proxy_rejects_nan_infinity_and_normalizes_upstream_x_request_id(
         resp.headers["X-Request-Id"] = "up-foreign-id"
         return resp
 
-    app, _, _, _, info = _seed_proxy_app(tmp_path, monkeypatch, _up_with_req_id)
+    app, db_path, _, _, info = _seed_proxy_app(tmp_path, monkeypatch, _up_with_req_id)
     tok = info["client_token"]
     try:
         with TestClient(app) as client:
@@ -504,6 +508,20 @@ def test_proxy_rejects_nan_infinity_and_normalizes_upstream_x_request_id(
             assert r_ok.status_code == 200
             x_req_ids = [v for k, v in r_ok.headers.raw if k.lower() == b"x-request-id"]
             assert len(x_req_ids) == 1 and x_req_ids[0].startswith(b"req-")
+            assert r_ok.headers.get("x-trace-id", "").startswith("trc-")
+
+            r_trc = client.post(
+                "/v1/chat/completions",
+                headers={"Authorization": f"Bearer {tok}", "X-Trace-Id": "trace-client-xyz1"},
+                json={"model": "gpt-4o", "messages": [{"role": "user", "content": "hi"}]},
+            )
+            assert r_trc.status_code == 200 and r_trc.headers.get("x-trace-id") == "trace-client-xyz1"
+
+        from app.atoms.L1_persistence.repo_logs_diagnostics import query_diagnostic_events
+
+        with read_transaction(db_path) as rx:
+            rejs = query_diagnostic_events(rx, event_code="NH_HTTP_INVALID_JSON")
+        assert rejs["total"] == 2 and all(tok not in str(it) for it in rejs["items"])
     finally:
         reset_bridge_pool()
 

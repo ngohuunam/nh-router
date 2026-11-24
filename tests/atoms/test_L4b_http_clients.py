@@ -82,7 +82,7 @@ def test_clients_auth_and_24h_stats_enrichment(tmp_path: Path, monkeypatch: pyte
 
 
 def test_clients_patch_rotate_and_delete_constraints(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    app, _, _ = _setup(tmp_path, monkeypatch)
+    app, db_path, _ = _setup(tmp_path, monkeypatch)
     with TestClient(app) as client:
         cli = client.post("/api/clients", headers=HDR, json={"name": "App1", "text_tool_template": "tpl-main"}).json()
         cid, tok0 = cli["id"], cli["token"]
@@ -114,6 +114,15 @@ def test_clients_patch_rotate_and_delete_constraints(tmp_path: Path, monkeypatch
         assert client.post(f"/api/clients/{cid}/rotate-token", headers=HDR, json={}).status_code == 409
         d_res = client.delete(f"/api/clients/{cid}", headers=HDR)
         assert d_res.status_code == 200 and d_res.json()["deleted"] is True
+
+    from app.atoms.L1_persistence.repo_logs_diagnostics import query_system_events
+    from app.atoms.L1_persistence.sqlite_tx import read_connection
+
+    with read_connection(db_path) as rx:
+        aud = query_system_events(rx, event_code="NH_CTRL_MUTATION", component="http.client")
+    actions = {it["details"]["action"] for it in aud["items"]}
+    assert {"create_client", "rotate_client_token", "update_client", "delete_client"} <= actions
+    assert rot.json()["token"] not in str(aud)
 
 
 def test_m7_r1_patch_client_strict_bool_parsing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

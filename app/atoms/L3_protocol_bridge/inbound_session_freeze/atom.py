@@ -181,26 +181,6 @@ def _text_from_content(content: Any) -> str:
 
 
 def extract_user_prompt_preview(payload: Mapping[str, Any], *, max_chars: int = 500) -> str:
-    raw = ""
-    if isinstance((msgs := payload.get("messages")), list) and msgs:
-        chosen = next((m for m in reversed(msgs) if isinstance(m, Mapping) and m.get("role") == "user"), msgs[-1])
-        if isinstance(chosen, Mapping):
-            raw = _text_from_content(chosen.get("content"))
-    elif isinstance((inp := payload.get("input")), str):
-        raw = inp
-    elif isinstance(inp, list) and inp:
-        chosen = next((m for m in reversed(inp) if isinstance(m, Mapping) and m.get("role") == "user"), inp[-1])
-        if isinstance(chosen, Mapping):
-            raw = _text_from_content(chosen.get("content")) or (
-                str(chosen.get("text")) if isinstance(chosen.get("text"), str) else ""
-            )
-    elif isinstance((contents := payload.get("contents")), list) and contents:
-        chosen = next(
-            (c for c in reversed(contents) if isinstance(c, Mapping) and c.get("role") in ("user", None, "")),
-            contents[-1],
-        )
-        if isinstance(chosen, Mapping) and isinstance((parts := chosen.get("parts")), list):
-            raw = " ".join(str(p.get("text")) for p in parts if isinstance(p, Mapping) and isinstance(p.get("text"), str))
-    elif isinstance((prompt := payload.get("prompt")), str):
-        raw = prompt
-    return " ".join(raw.split())[: max(0, max_chars)]
+    # Adaptive Zero-Content policy (v0.4.0 G01): never persist user prompts to logs.
+    del payload, max_chars
+    return ""

@@ -80,4 +80,5 @@ def test_m7_r2_doctor_reports_default_daemon_token_warning(monkeypatch: pytest.M
     monkeypatch.setenv("NH_ROUTER_DAEMON_TOKEN", "custom-daemon-secret")
     res_ok = _cmd_doctor(argparse.Namespace(), CLI_ADMIN_CONTEXT)
     assert res_ok.data["daemon"]["default_daemon_token_warning"] is False
+    assert "logging" in res_ok.data and "log_files" in res_ok.data["logging"]
 

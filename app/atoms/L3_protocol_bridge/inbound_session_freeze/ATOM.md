@@ -5,7 +5,7 @@ Layer: L3_protocol_bridge
 Tx: none
 CLI: none | Tool: none
 Test File: tests/atoms/test_L3_inbound_session_freeze.py
-Verified At: 2026-11-23 06:32
+Verified At: 2026-11-24 11:38
 
 ## 1. Trách Nhiệm Nguyên Tử
 Đóng băng sâu `original_payload` chỉ đọc (`_ReadOnlyDict` / `_ReadOnlyList`, `RC03` tương thích `copy.deepcopy`), phân giải `session_id` + `prefix_hash` (`RC01`), `turn_id`, và trích xuất `user_prompt` preview.
@@ -19,4 +19,4 @@ Verified At: 2026-11-23 06:32
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_inbound_session_freeze.py`
-- Passed: `2/2` PASS (`atom.py`: `206` lines)
+- Passed: `2/2` PASS (`atom.py`: `186` lines)
