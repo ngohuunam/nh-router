@@ -367,6 +367,8 @@ def test_dashboard_metrics_leg_stats_and_batch_retention(
         assert dash["kpis"]["cost_today"]["actual_cost_vnd"] == 30000.0
         assert dash["kpis"]["cost_today"]["no_cache_cost_vnd"] == 42000.0
         assert dash["token_summary"] == {"input": 1500, "output": 300, "cache_read": 500}
+        assert dash["live_activity"]["requests"][0]["input_tokens"] == 500
+        assert "errors" in dash["top_legs"][0]
         assert len(dash["chart_series"]) == 24
         assert len(dash["recent_versions"]) >= 1
         assert dash["by_provider"][0]["id"] == "prov-m"
@@ -481,9 +483,13 @@ def test_client_disconnected_excluded_from_router_error_kpis(tmp_path: Path, mon
         record_request_log(
             conn,
             {"request_id": "req-cd-1", "timestamp": now_ts - 10, "provider_id": "prov-cd", "leg_id": "C-1",
+             "src_proto": "openai", "protocol": "gemini_v1beta",
              "outcome_category": "final_error", "status_code": 499, "final_error_class": "client_disconnected"},
         )
         dash = query_dashboard_metrics(conn, window_seconds=86400, now=now_ts)
         assert dash["kpis"]["errors_24h"]["total_router_errors"] == 0
+        live_req = dash["live_activity"]["requests"][0]
+        assert live_req["src_proto"] == "openai"
+        assert live_req["protocol"] == "gemini_v1beta"
         leg_s = get_leg_stats(conn, "C-1", window_seconds=86400, now=now_ts)
         assert leg_s is not None and leg_s["error_rate"] == 0.0

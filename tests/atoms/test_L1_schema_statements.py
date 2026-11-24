@@ -30,4 +30,5 @@ def test_greenfield_migrations_and_ddl_clauses_present() -> None:
     assert "diagnostic_events" in joined
     assert "system_events" in joined
     assert "schema_migrations" in joined
-    assert len(_GREENFIELD_COLUMN_MIGRATIONS) == 20
+    assert "src_proto" in joined
+    assert len(_GREENFIELD_COLUMN_MIGRATIONS) == 21

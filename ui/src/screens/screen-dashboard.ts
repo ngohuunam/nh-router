@@ -1,4 +1,4 @@
-import { LitElement, html, nothing, type PropertyValues } from "lit";
+import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { apiGet, apiPost } from "../api/client";
 import "../components/common/badge";
@@ -7,13 +7,56 @@ import "../components/common/empty-state";
 import "../components/common/loading";
 import "../components/common/note-box";
 import "../components/common/segmented";
-import "../components/common/table";
 import "../components/dashboard/chart";
 import type { NhChartPoint } from "../components/dashboard/chart";
 import "../components/providers/quota-bar";
-import { formatNumber, formatPct, formatShortTime, formatTokens, formatVnd } from "../lib/format-vi";
+import {
+  calcCachePct,
+  chainLabelForType,
+  chainVariantForType,
+  formatBridgeBadge,
+  formatDateHeader,
+  formatNumber,
+  formatPct,
+  formatShortTime,
+  formatTime,
+  formatTokens,
+  formatVnd,
+  truncateMiddle,
+} from "../lib/format-vi";
 import { icons } from "../lib/icons";
 import { navigateTo, pushToast } from "../lib/toast-bus";
+
+interface LiveRequestRow {
+  request_id?: string;
+  timestamp?: number;
+  client_id?: string;
+  client_label?: string;
+  path_summary?: string;
+  request_type?: string;
+  src_proto?: string;
+  protocol?: string;
+  outcome_category?: string;
+  status_code?: number;
+  cost_vnd?: number;
+  latency_ms?: number;
+  input_tokens?: number;
+  cached_tokens?: number;
+  output_tokens?: number;
+}
+
+interface LiveTurnRow {
+  session_id?: string;
+  turn_id?: string;
+  started_at?: number;
+  client_id?: string;
+  client_label?: string;
+  request_count?: number;
+  total_tokens?: number;
+  cost_vnd?: number;
+  turn_status?: string;
+  recovered_count?: number;
+}
 
 interface DashboardMetrics {
   kpis: {
@@ -23,13 +66,19 @@ interface DashboardMetrics {
     cost_per_turn: { avg_cost_per_turn_vnd: number; total_turns: number; max_turn_cost_vnd: number };
   };
   token_summary?: { input: number; output: number; cache_read: number };
-  live_activity?: { requests: Array<Record<string, unknown>>; turns: Array<Record<string, unknown>> };
+  live_activity?: { requests: LiveRequestRow[]; turns: LiveTurnRow[] };
   by_client?: Array<{ client_id: string; client_label: string; requests: number; cost_vnd: number; share_pct: number }>;
   by_type?: Array<{ request_type: string; requests: number; share_pct: number; success_rate_pct: number; cache_hit_pct: number | null }>;
   by_provider?: Array<{ id: string; name: string; status: string; billing_mode: string; cost_vnd: number; last_balance_vnd?: number | null; quota_limit?: number; quota_used_api?: number | null; plan_name?: string }>;
-  top_legs?: Array<{ leg_id: string; requests: number; error_rate_pct: number; cache_hit_pct: number; cost_vnd: number }>;
+  top_legs?: Array<{ leg_id: string; requests: number; errors?: number; error_rate_pct: number; cache_hit_pct: number; cost_vnd: number }>;
   chart_series?: Array<{ bucket_ts: number; rpm: number; error_pct: number; errors_5xx: number; cache_hit_pct: number; input_tokens: number; cached_tokens: number; output_tokens: number }>;
   recent_versions?: Array<{ version: number; diff_summary: string; committed_by: string; committed_at: number }>;
+}
+
+interface AttentionItem {
+  tone: "warning" | "error" | "info";
+  text: string;
+  content?: TemplateResult | null;
 }
 
 const WIN_OPTIONS = [
@@ -48,6 +97,8 @@ export class NhScreenDashboard extends LitElement {
   @state() private loading = true;
   @state() private error = "";
   @state() private chartMode: "requests" | "tokens" = "requests";
+  @state() private livePaused = false;
+  @state() private pausedPending = 0;
 
   protected createRenderRoot() {
     return this;
@@ -72,7 +123,13 @@ export class NhScreenDashboard extends LitElement {
 
   private _onSse = (e: Event) => {
     const det = (e as CustomEvent<{ ev: string }>).detail;
-    if (det?.ev === "request_logged" || det?.ev === "routing_committed" || det?.ev === "snapshot_reloaded") {
+    if (det?.ev === "request_logged") {
+      if (this.livePaused) {
+        this.pausedPending += 1;
+        return;
+      }
+      void this._load(false);
+    } else if (det?.ev === "routing_committed" || det?.ev === "snapshot_reloaded") {
       void this._load(false);
     }
   };
@@ -87,6 +144,25 @@ export class NhScreenDashboard extends LitElement {
     } finally {
       this.loading = false;
     }
+  }
+
+  private _formatLatency(ms: number): string {
+    const n = Number(ms || 0);
+    if (!Number.isFinite(n) || n <= 0) return "0ms";
+    return n >= 1000
+      ? `${(n / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}s`
+      : `${Math.round(n)}ms`;
+  }
+
+  private _formatTurnLabel(turnId: unknown): string {
+    const raw = String(turnId || "").trim();
+    if (!raw) return "Lượt —";
+    if (raw.startsWith("single_req-")) {
+      const suffix = raw.slice("single_req-".length);
+      return `Lượt đơn #${suffix.slice(-6)}`;
+    }
+    if (raw.length > 14) return `Lượt ${raw.slice(0, 8)}…`;
+    return `Lượt ${raw}`;
   }
 
   private _toChartSeries(): NhChartPoint[] {
@@ -106,23 +182,319 @@ export class NhScreenDashboard extends LitElement {
     }));
   }
 
-  private _renderAttention(d: DashboardMetrics) {
-    const alerts: Array<{ tone: "warning" | "error" | "info"; text: string; action?: () => void; actionLabel?: string }> = [];
-    for (const p of d.by_provider ?? []) {
-      if (p.billing_mode === "topup" && typeof p.last_balance_vnd === "number" && p.last_balance_vnd < 100000) {
-        alerts.push({ tone: "warning", text: `Ví "${p.name}" còn ${formatVnd(p.last_balance_vnd)}`, actionLabel: "Mở Providers", action: () => navigateTo({ tab: "providers" }) });
-      }
-      if (p.quota_limit && p.quota_used_api && p.quota_used_api / p.quota_limit >= 0.85) {
-        alerts.push({ tone: "warning", text: `Quota "${p.name}" đạt ${formatPct((p.quota_used_api / p.quota_limit) * 100, 0)}`, actionLabel: "Kiểm tra", action: () => navigateTo({ tab: "providers" }) });
-      }
+  private _renderAttention(d: DashboardMetrics): AttentionItem[] {
+    const alerts: AttentionItem[] = [];
+    if ((d.kpis.errors_24h.gate_blocked ?? 0) > 0) {
+      alerts.push({
+        tone: "warning",
+        text: `${formatNumber(d.kpis.errors_24h.gate_blocked ?? 0)} request bị cổng năng lực chặn`,
+        content: html`<div class="nh-row-wrap">
+          <nh-button size="sm" variant="ghost" label="Xem log cổng chặn →" @nh-click=${() => navigateTo({ tab: "logs", logFilter: { outcome: "gate_blocked_only" } })}></nh-button>
+          <nh-button size="sm" variant="ghost" label="Mở Studio" @nh-click=${() => navigateTo({ tab: "studio" })}></nh-button>
+        </div>`,
+      });
     }
     if ((d.kpis.errors_24h.total_router_errors ?? 0) > 0) {
-      alerts.push({ tone: "error", text: `${formatNumber(d.kpis.errors_24h.total_router_errors)} lỗi router (${formatPct(d.kpis.errors_24h.error_rate_pct)})`, actionLabel: "Xem Logs lỗi", action: () => navigateTo({ tab: "logs", logFilter: { outcome: "final_error" } }) });
+      alerts.push({
+        tone: "error",
+        text: `${formatNumber(d.kpis.errors_24h.total_router_errors)} lỗi router (${formatPct(d.kpis.errors_24h.error_rate_pct)})`,
+        content: html`<nh-button size="sm" variant="ghost" label="Xem log →" @nh-click=${() => navigateTo({ tab: "logs", logFilter: { outcome: "final_error" } })}></nh-button>`,
+      });
     }
-    if ((d.kpis.errors_24h.gate_blocked ?? 0) > 0) {
-      alerts.push({ tone: "info", text: `${formatNumber(d.kpis.errors_24h.gate_blocked ?? 0)} request bị cổng năng lực chặn`, actionLabel: "Mở Studio", action: () => navigateTo({ tab: "studio" }) });
+    const lowCacheLeg = (d.top_legs ?? []).find((lg) => lg.requests >= 5 && lg.cache_hit_pct < 40);
+    if (lowCacheLeg) {
+      alerts.push({
+        tone: "info",
+        text: `Cache hit leg ${lowCacheLeg.leg_id} thấp (${formatPct(lowCacheLeg.cache_hit_pct, 0)})`,
+        content: html`<nh-button size="sm" variant="ghost" label="Xem log →" @nh-click=${() => navigateTo({ tab: "logs", legId: lowCacheLeg.leg_id })}></nh-button>`,
+      });
+    }
+    for (const p of d.by_provider ?? []) {
+      if (p.billing_mode === "topup" && typeof p.last_balance_vnd === "number" && p.last_balance_vnd < 100000) {
+        alerts.push({
+          tone: "warning",
+          text: `Ví "${p.name}" sắp cạn (còn ${formatVnd(p.last_balance_vnd)})`,
+          content: html`<nh-button size="sm" variant="ghost" label="Mở Providers →" @nh-click=${() => navigateTo({ tab: "providers" })}></nh-button>`,
+        });
+      }
+      if (p.quota_limit && p.quota_used_api && p.quota_used_api / p.quota_limit >= 0.85) {
+        alerts.push({
+          tone: "warning",
+          text: `Quota "${p.name}" đạt ${formatPct((p.quota_used_api / p.quota_limit) * 100, 0)}`,
+          content: html`<nh-button size="sm" variant="ghost" label="Mở Providers →" @nh-click=${() => navigateTo({ tab: "providers" })}></nh-button>`,
+        });
+      }
+    }
+    const ver = d.recent_versions?.[0];
+    if (ver) {
+      alerts.push({
+        tone: "info",
+        text: `Cấu hình v${ver.version}: ${ver.diff_summary || "Đã cập nhật"}`,
+        content: html`<div class="nh-row-wrap">
+          <nh-button size="sm" variant="ghost" label="Mở Studio" @nh-click=${() => navigateTo({ tab: "studio" })}></nh-button>
+          <nh-button size="sm" variant="ghost" label="Hoàn tác" @nh-click=${() => void this._undoLast()}></nh-button>
+        </div>`,
+      });
     }
     return alerts;
+  }
+
+  private _renderKpiRow(d: DashboardMetrics) {
+    const k = d.kpis;
+    const avgReqPerTurn = k.cost_per_turn.total_turns > 0
+      ? formatNumber(k.cache_hit.total_requests / k.cost_per_turn.total_turns, 1)
+      : "0";
+    const err4xx = k.errors_24h.client_4xx ?? k.errors_24h.errors_4xx ?? 0;
+
+    return html`<section class="nh-grid-4" aria-label="4 chỉ số chính">
+      <div class="nh-card nh-kpi-card--cache">
+        <span class="nh-kpi-label">CACHE HIT 24H</span>
+        <span class="nh-kpi-value" style="color:var(--cache);">${formatPct(k.cache_hit.hit_rate_pct)}</span>
+        <span class="nh-kpi-sub">cache đọc ${formatTokens(k.cache_hit.cached_tokens)} · tiết kiệm ${formatVnd(k.cache_hit.saved_vnd)}</span>
+        <span class="nh-kpi-sub">${formatNumber(k.cache_hit.total_requests)} req · tokens ${formatTokens(k.cache_hit.total_tokens)} · live ${formatTokens(k.cache_hit.live_tpm)} TPM</span>
+      </div>
+      <div class="nh-card">
+        <span class="nh-kpi-label">CHI PHÍ HÔM NAY (THỰC TRẢ)</span>
+        <span class="nh-kpi-value">${formatVnd(k.cost_today.actual_cost_vnd)}</span>
+        <span class="nh-kpi-sub">không cache: ${formatVnd(k.cost_today.no_cache_cost_vnd)}</span>
+        <span class="nh-kpi-sub">≈${formatVnd(k.cost_today.cost_per_1m_tokens_vnd)}/1M tokens · ≈${formatVnd(k.cost_today.cost_per_req_vnd)}/req</span>
+      </div>
+      <div class="nh-card nh-kpi-card--error">
+        <span class="nh-kpi-label">LỖI 24H</span>
+        <span class="nh-kpi-value" style="color:var(--error-strong);">${formatNumber(k.errors_24h.total_router_errors)}</span>
+        <span class="nh-kpi-sub">5xx ${formatNumber(k.errors_24h.errors_5xx)} · 4xx ${formatNumber(err4xx)} · timeout ${formatNumber(k.errors_24h.errors_timeout)}</span>
+        <span class="nh-kpi-sub">cổng chặn ${formatNumber(k.errors_24h.gate_blocked ?? 0)} (không tính lỗi)</span>
+      </div>
+      <div class="nh-card">
+        <span class="nh-kpi-label">CHI PHÍ / LƯỢT PROMPT</span>
+        <span class="nh-kpi-value">${formatVnd(k.cost_per_turn.avg_cost_per_turn_vnd)}</span>
+        <span class="nh-kpi-sub">${formatNumber(k.cost_per_turn.total_turns)} lượt · TB ${avgReqPerTurn} req/lượt</span>
+        <span class="nh-kpi-sub">lượt đắt nhất ${formatVnd(k.cost_per_turn.max_turn_cost_vnd)}</span>
+      </div>
+    </section>`;
+  }
+
+  private _renderLiveActivity(d: DashboardMetrics) {
+    const reqs = (d.live_activity?.requests ?? []).slice(0, 8);
+    const turns = (d.live_activity?.turns ?? []).slice(0, 5);
+    const liveBadgeLabel = this.livePaused
+      ? (this.pausedPending > 0 ? `Đang tạm dừng — ${this.pausedPending} request mới` : "Đang tạm dừng")
+      : "LIVE";
+
+    return html`<section class="nh-card" aria-label="Hoạt động trực tiếp">
+      <div class="nh-card__header">
+        <div class="nh-row-wrap">
+          <h2 class="nh-card__title">Hoạt động trực tiếp</h2>
+          <nh-badge size="sm" variant=${this.livePaused ? "warning" : "success"} dot label=${liveBadgeLabel}></nh-badge>
+        </div>
+        <div class="nh-toolbar">
+          <nh-button
+            size="sm"
+            variant="secondary"
+            label=${this.livePaused ? "Dõi tiếp" : "Tạm dừng"}
+            .icon=${this.livePaused ? icons.play(13) : icons.pause(13)}
+            @nh-click=${() => {
+              if (this.livePaused) {
+                this.livePaused = false;
+                this.pausedPending = 0;
+                void this._load(false);
+              } else {
+                this.livePaused = true;
+              }
+            }}
+          ></nh-button>
+          <button type="button" class="nh-link-btn" @click=${() => navigateTo({ tab: "logs" })}>Mở Logs →</button>
+        </div>
+      </div>
+
+      <div class="nh-grid-live-split">
+        <div class="nh-live-col-reqs">
+          <div class="nh-kpi-label" style="margin-bottom:0.375rem;">REQUEST MỚI NHẤT</div>
+          ${reqs.length === 0
+            ? html`<nh-empty-state heading="Chưa có request gần đây" description="Request đi qua proxy sẽ xuất hiện trực tiếp tại đây."></nh-empty-state>`
+            : html`<div class="nh-live-req-scroll">
+                <div class="nh-live-req-head nh-live-req-grid" aria-hidden="true">
+                  <span>Giờ</span>
+                  <span>Loại</span>
+                  <span>Client</span>
+                  <span>Đường đi</span>
+                  <span class="nh-live-cell--center">Giao thức</span>
+                  <span class="nh-live-cell--center">Mã</span>
+                  <span class="nh-live-cell--num">Trễ</span>
+                  <span class="nh-live-cell--num">Vào</span>
+                  <span class="nh-live-cell--num">Cache</span>
+                  <span class="nh-live-cell--num">Ra</span>
+                  <span class="nh-live-cell--num">Cache %</span>
+                  <span class="nh-live-cell--num">Chi phí</span>
+                </div>
+                ${reqs.map((r) => {
+                  const isFinalErr = r.outcome_category === "final_error";
+                  const isClient4xx = r.outcome_category === "client_4xx";
+                  const isGateBlocked =
+                    r.outcome_category === "gate_blocked_all"
+                    || r.outcome_category === "unassigned_type"
+                    || r.outcome_category === "client_disabled";
+                  const badgeVar = isFinalErr ? "error" : isGateBlocked ? "warning" : isClient4xx ? "neutral" : "success";
+                  const rt = String(r.request_type || "TEXT_TOOL");
+                  const inp = Number(r.input_tokens || 0);
+                  const cached = Number(r.cached_tokens || 0);
+                  const out = Number(r.output_tokens || 0);
+                  const cachePct = calcCachePct(inp, cached);
+                  const clientText = String(r.client_label || r.client_id || "—");
+                  const pathText = String(r.path_summary || "—");
+                  const pb = formatBridgeBadge(r.src_proto, r.protocol);
+
+                  return html`<div
+                    class=${`nh-live-row nh-live-req-grid ${isFinalErr ? "nh-live-row--error" : ""}`}
+                    @click=${() => navigateTo({ tab: "logs", logView: "requests", openRequestId: String(r.request_id || "") })}
+                  >
+                    <span class="nh-kpi-sub nh-live-cell--nowrap">${formatTime(Number(r.timestamp || 0))}</span>
+                    <span class="nh-live-cell--nowrap"><nh-badge size="xs" variant=${chainVariantForType(rt)} label=${chainLabelForType(rt)}></nh-badge></span>
+                    <strong class="nh-live-cell--ellipsis" title=${clientText}>${truncateMiddle(clientText, 16, 7, 5)}</strong>
+                    <span class="nh-kpi-sub nh-live-cell--ellipsis" title=${pathText}>${pathText}</span>
+                    <span class="nh-live-cell--center">${pb ? html`<span title=${pb.title}><nh-badge size="xs" variant=${pb.bridged ? "info" : "neutral"} label=${pb.label}></nh-badge></span>` : html`<span class="nh-kpi-sub">—</span>`}</span>
+                    <span class="nh-live-cell--center"><nh-badge size="xs" variant=${badgeVar} label=${String(r.status_code ?? (isFinalErr ? "5xx" : "200"))}></nh-badge></span>
+                    <span class="nh-kpi-sub nh-live-cell--num">${this._formatLatency(Number(r.latency_ms || 0))}</span>
+                    <span class="nh-live-cell--num">${formatTokens(inp)}</span>
+                    <span class=${`nh-live-cell--num ${cached > 0 ? "nh-live-cell--cache" : "nh-kpi-sub"}`}>${formatTokens(cached)}</span>
+                    <span class="nh-live-cell--num">${formatTokens(out)}</span>
+                    <span class=${`nh-live-cell--num ${cached > 0 || (cachePct !== null && cachePct >= 50) ? "nh-live-cell--cache" : "nh-kpi-sub"}`}>${cachePct === null ? "—" : `${cached > 0 ? "⚡ " : ""}${cachePct}%`}</span>
+                    <strong class="nh-live-cell--num">${formatVnd(Number(r.cost_vnd || 0))}</strong>
+                  </div>`;
+                })}
+              </div>`}
+        </div>
+
+        <div class="nh-live-col-turns">
+          <div class="nh-kpi-label" style="margin-bottom:0.375rem;">LƯỢT PROMPT MỚI NHẤT</div>
+          ${turns.length === 0
+            ? html`<p class="nh-kpi-sub" style="margin:0;">Chưa ghi nhận lượt prompt nào.</p>`
+            : turns.map((t) => {
+                const st = String(t.turn_status || "ok");
+                const clientName = String(t.client_label || t.client_id || "—");
+                const rawTurnId = String(t.turn_id || "—");
+                return html`<div
+                  class="nh-turn-live-row"
+                  @click=${() => navigateTo({ tab: "logs", logView: "turns", openTurnKey: `${t.session_id || ""}::${t.turn_id || ""}` })}
+                >
+                  <div class="nh-turn-live-top">
+                    <span class="nh-kpi-sub nh-live-cell--nowrap">${formatTime(Number(t.started_at || 0))}</span>
+                    <strong class="nh-live-cell--ellipsis" title=${`${clientName} · ${rawTurnId}`}>${truncateMiddle(clientName, 16, 7, 5)} · ${this._formatTurnLabel(t.turn_id)}</strong>
+                    <span class="nh-live-cell--nowrap">${st === "running"
+                      ? html`<nh-badge size="xs" variant="success" dot label="LIVE"></nh-badge>`
+                      : st === "error"
+                        ? html`<span style="color:var(--error-strong);font-size:0.6875rem;font-weight:600;">Lỗi</span>`
+                        : html`<span class="nh-kpi-sub">Xong</span>`}</span>
+                  </div>
+                  <div class="nh-turn-live-meta nh-kpi-sub">
+                    <span>${formatNumber(Number(t.request_count || 0))} request · ${formatTokens(Number(t.total_tokens || 0))} tokens</span>
+                    <strong class="nh-live-cell--num" style="color:var(--text);">${formatVnd(Number(t.cost_vnd || 0))}</strong>
+                  </div>
+                  ${Number(t.recovered_count || 0) > 0
+                    ? html`<div style="font-size:0.6875rem;color:var(--warning-strong);">▲ ${formatNumber(Number(t.recovered_count))} request lỗi, đã failover cứu</div>`
+                    : nothing}
+                </div>`;
+              })}
+        </div>
+      </div>
+    </section>`;
+  }
+
+  private _renderBottomTiles(d: DashboardMetrics) {
+    const clients = (d.by_client ?? []).slice(0, 4);
+    const types = d.by_type ?? [];
+    const providers = d.by_provider ?? [];
+    const topLegs = (d.top_legs ?? []).slice(0, 5);
+
+    return html`<section class="nh-grid-4">
+      <div class="nh-card">
+        <h2 class="nh-card__title">Theo client</h2>
+        ${clients.length === 0
+          ? html`<p class="nh-kpi-sub" style="margin:0;">Chưa có dữ liệu client.</p>`
+          : clients.map((c) => {
+              const cName = c.client_label || c.client_id;
+              return html`<div class="nh-row-wrap">
+                <span title=${cName} style="min-width:5.5rem;font-size:0.75rem;white-space:nowrap;">${truncateMiddle(cName, 16, 7, 5)}</span>
+                <div class="nh-bar-track"><div class="nh-bar-fill" style=${`width:${Math.min(100, Math.max(2, c.share_pct))}%`}></div></div>
+                <strong style="font-size:0.75rem;min-width:2.5rem;text-align:right;">${formatPct(c.share_pct, 0)}</strong>
+              </div>`;
+            })}
+      </div>
+
+      <div class="nh-card">
+        <h2 class="nh-card__title">Theo dây</h2>
+        ${types.length === 0
+          ? html`<p class="nh-kpi-sub" style="margin:0;">Chưa có dữ liệu phân loại.</p>`
+          : types.map((t) => html`<div class="nh-between" style="font-size:0.75rem;">
+              <nh-badge size="xs" variant=${chainVariantForType(t.request_type)} label=${chainLabelForType(t.request_type)}></nh-badge>
+              <strong>${formatPct(t.share_pct, 0)}</strong>
+              <span style="color:var(--success);">✓ ${formatPct(t.success_rate_pct)}</span>
+              <span style=${t.cache_hit_pct !== null ? "color:var(--cache);font-weight:600;" : "color:var(--muted);font-weight:600;"}>
+                ${t.cache_hit_pct === null ? "—" : formatPct(t.cache_hit_pct, 0)}
+              </span>
+            </div>`)}
+      </div>
+
+      <div class="nh-card">
+        <h2 class="nh-card__title">Theo provider · số dư ví</h2>
+        ${providers.length === 0
+          ? html`<nh-empty-state heading="Chưa có Provider" action-label="Thêm Provider" @nh-empty-state-action=${() => navigateTo({ tab: "providers" })}></nh-empty-state>`
+          : providers.map((p) => {
+              const isTopup = p.billing_mode === "topup";
+              const hasBal = typeof p.last_balance_vnd === "number";
+              const lowBal = isTopup && hasBal && (p.last_balance_vnd as number) < 100000;
+              const pct = isTopup && hasBal
+                ? Math.max(5, Math.min(100, ((p.last_balance_vnd as number) / Math.max((p.last_balance_vnd as number) + p.cost_vnd, 1)) * 100))
+                : p.quota_limit && p.quota_used_api
+                  ? Math.max(5, Math.min(100, (p.quota_used_api / p.quota_limit) * 100))
+                  : 50;
+              const fillColor = lowBal ? "var(--error)" : "var(--success)";
+
+              return html`<div class="nh-stack" style="gap:0.25rem;">
+                <div class="nh-between" style="font-size:0.75rem;">
+                  <strong>${p.name}</strong>
+                  <span style=${`color:${p.status === "active" ? "var(--success)" : "var(--warning)"};font-size:0.6875rem;`}>● ${p.status}</span>
+                </div>
+                <div class="nh-bar-track"><div class="nh-bar-fill" style=${`width:${pct}%;background:${fillColor};`}></div></div>
+                <span class="nh-kpi-sub">
+                  chi phí ${formatVnd(p.cost_vnd)} · ${isTopup ? (hasBal ? `ví còn ${formatVnd(p.last_balance_vnd)}` : "Top-up") : (p.plan_name || "Subscription")}
+                </span>
+                ${lowBal
+                  ? html`<button
+                      type="button"
+                      class="nh-link-btn"
+                      style="background:var(--warning-bg);color:var(--warning-strong);padding:0.25rem 0.5rem;border-radius:8px;"
+                      @click=${() => navigateTo({ tab: "providers" })}
+                    >${p.name} sắp cạn — nạp ví ↗</button>`
+                  : nothing}
+              </div>`;
+            })}
+      </div>
+
+      <div class="nh-card">
+        <h2 class="nh-card__title">Top leg</h2>
+        ${topLegs.length === 0
+          ? html`<p class="nh-kpi-sub" style="margin:0;">Chưa có leg hoạt động.</p>`
+          : html`<table class="nh-mini-table">
+              <thead><tr><th>LEG</th><th>REQ</th><th>LỖI</th><th style="text-align:right;">CACHE</th></tr></thead>
+              <tbody>
+                ${topLegs.map((lg) => {
+                  const errCnt = typeof lg.errors === "number" ? lg.errors : Math.round((lg.requests * lg.error_rate_pct) / 100);
+                  const lowCache = lg.requests >= 5 && lg.cache_hit_pct < 40;
+                  return html`<tr>
+                    <td><strong>${lg.leg_id}</strong></td>
+                    <td>${formatNumber(lg.requests)}</td>
+                    <td style=${errCnt > 0 ? "color:var(--error-strong);font-weight:600;" : ""}>${formatNumber(errCnt)}</td>
+                    <td style=${`text-align:right;${lowCache ? "color:var(--error-strong);font-weight:600;" : ""}`}>
+                      ${formatPct(lg.cache_hit_pct, 0)}${lowCache ? " ↓" : ""}
+                    </td>
+                  </tr>`;
+                })}
+              </tbody>
+            </table>`}
+        <button type="button" class="nh-link-btn" @click=${() => navigateTo({ tab: "studio" })}>Mở trong Routing Studio →</button>
+      </div>
+    </section>`;
   }
 
   render() {
@@ -130,57 +502,34 @@ export class NhScreenDashboard extends LitElement {
     return html`<div class="nh-stack">
       <div class="nh-page-header">
         <div>
-          <h1 class="nh-page-title" tabindex="-1">Tổng quan hệ thống</h1>
-          <p class="nh-page-subtitle">Giám sát chi phí, cache prompt, tỷ lệ lỗi và hoạt động trực tiếp</p>
+          <h1 class="nh-page-title" tabindex="-1">Tổng quan</h1>
+          <p class="nh-page-subtitle">Cập nhật trực tiếp · ${formatDateHeader()}</p>
         </div>
-        <div class="nh-toolbar">
-          <nh-segmented
-            size="sm"
-            label="Khoảng thời gian thống kê"
-            .options=${WIN_OPTIONS}
-            .value=${this.windowSec}
-            @nh-change=${(e: CustomEvent<{ value: string }>) => {
-              this.windowSec = e.detail.value;
-              void this._load(true);
-            }}
-          ></nh-segmented>
-          <nh-button size="sm" variant="secondary" label="Làm mới" .icon=${icons.refresh(14)} @nh-click=${() => void this._load(true)}></nh-button>
-        </div>
+        <nh-segmented
+          size="sm"
+          label="Khoảng thời gian thống kê"
+          .options=${WIN_OPTIONS}
+          .value=${this.windowSec}
+          @nh-change=${(e: CustomEvent<{ value: string }>) => {
+            this.windowSec = e.detail.value;
+            void this._load(true);
+          }}
+        ></nh-segmented>
       </div>
 
       ${this.loading && !d ? html`<nh-loading variant="skeleton" preset="kpi" rows="4" delay-ms="0"></nh-loading>` : nothing}
       ${this.error ? html`<nh-loading variant="error" error-message=${this.error} @nh-retry=${() => void this._load(true)}></nh-loading>` : nothing}
 
       ${d ? html`
-        <section class="nh-grid-4" aria-label="4 chỉ số chính">
-          <div class="nh-card">
-            <span class="nh-kpi-sub">Cache Hit Prompt</span>
-            <span class="nh-kpi-value">${formatPct(d.kpis.cache_hit.hit_rate_pct)}</span>
-            <span class="nh-kpi-sub">Tiết kiệm ${formatVnd(d.kpis.cache_hit.saved_vnd)} · ${formatNumber(d.kpis.cache_hit.live_rpm)} rpm</span>
-          </div>
-          <div class="nh-card">
-            <span class="nh-kpi-sub">Chi phí thực (${formatNumber(d.kpis.cache_hit.total_requests)} req)</span>
-            <span class="nh-kpi-value">${formatVnd(d.kpis.cost_today.actual_cost_vnd)}</span>
-            <span class="nh-kpi-sub">Chưa cache: ${formatVnd(d.kpis.cost_today.no_cache_cost_vnd)}</span>
-          </div>
-          <div class="nh-card">
-            <span class="nh-kpi-sub">Lỗi Router / Cổng</span>
-            <span class="nh-kpi-value">${formatNumber(d.kpis.errors_24h.total_router_errors)} (${formatPct(d.kpis.errors_24h.error_rate_pct)})</span>
-            <span class="nh-kpi-sub">5xx: ${formatNumber(d.kpis.errors_24h.errors_5xx)} · Chặn cổng: ${formatNumber(d.kpis.errors_24h.gate_blocked ?? 0)}</span>
-          </div>
-          <div class="nh-card">
-            <span class="nh-kpi-sub">Chi phí / Lượt prompt</span>
-            <span class="nh-kpi-value">${formatVnd(d.kpis.cost_per_turn.avg_cost_per_turn_vnd)}</span>
-            <span class="nh-kpi-sub">${formatNumber(d.kpis.cost_per_turn.total_turns)} lượt · Max ${formatVnd(d.kpis.cost_per_turn.max_turn_cost_vnd)}</span>
-          </div>
-        </section>
+        ${this._renderKpiRow(d)}
+        ${this._renderLiveActivity(d)}
 
-        <div class="nh-grid-main-side">
+        <div class="nh-grid-dash-mid">
           <section class="nh-card">
             <div class="nh-card__header">
               <h2 class="nh-card__title">Xu hướng Request, Lỗi &amp; Cache</h2>
               ${d.token_summary
-                ? html`<span class="nh-kpi-sub">In ${formatTokens(d.token_summary.input)} · Out ${formatTokens(d.token_summary.output)} · Cache ${formatTokens(d.token_summary.cache_read)}</span>`
+                ? html`<span class="nh-kpi-sub">In ${formatTokens(d.token_summary.input)} · Out ${formatTokens(d.token_summary.output)} · Cache read ${formatTokens(d.token_summary.cache_read)}</span>`
                 : nothing}
             </div>
             <nh-chart
@@ -190,90 +539,17 @@ export class NhScreenDashboard extends LitElement {
             ></nh-chart>
           </section>
 
-          <aside class="nh-stack">
-            <section class="nh-card">
-              <h2 class="nh-card__title">Cần chú ý</h2>
-              ${(() => {
-                const alerts = this._renderAttention(d);
-                if (alerts.length === 0) return html`<nh-note-box variant="info" message="Hệ thống vận hành ổn định, chưa có cảnh báo."></nh-note-box>`;
-                return alerts.map((a) => html`<nh-note-box variant=${a.tone} message=${a.text} .content=${a.action ? html`<nh-button size="sm" variant="ghost" label=${a.actionLabel ?? "Xem"} @nh-click=${a.action}></nh-button>` : undefined}></nh-note-box>`);
-              })()}
-            </section>
-
-            <section class="nh-card">
-              <div class="nh-card__header">
-                <h2 class="nh-card__title">Hoạt động trực tiếp</h2>
-                <nh-button size="sm" variant="ghost" label="Tất cả" @nh-click=${() => navigateTo({ tab: "logs" })}></nh-button>
-              </div>
-              ${(d.live_activity?.requests ?? []).length === 0
-                ? html`<nh-empty-state heading="Chưa có request gần đây" description="Request đi qua proxy sẽ xuất hiện trực tiếp tại đây."></nh-empty-state>`
-                : html`<div class="nh-stack">
-                    ${(d.live_activity?.requests ?? []).slice(0, 6).map((r) => html`
-                      <div class="nh-live-row nh-between" style="font-size:0.75rem;border-bottom:1px solid var(--border);padding-bottom:0.375rem;">
-                        <div>
-                          <strong>${String(r.client_label || r.client_id || "—")}</strong>
-                          <span class="nh-kpi-sub"> · ${String(r.path_summary || r.request_type)}</span>
-                        </div>
-                        <nh-badge size="xs" variant=${r.outcome_category === "final_error" ? "error" : r.outcome_category === "recovered" ? "warning" : "success"} label=${String(r.status_code ?? r.outcome_category ?? "OK")}></nh-badge>
-                      </div>
-                    `)}
-                  </div>`}
-            </section>
+          <aside class="nh-card" aria-label="Cần chú ý">
+            <h2 class="nh-card__title" style="text-transform:uppercase;">CẦN CHÚ Ý</h2>
+            ${(() => {
+              const alerts = this._renderAttention(d);
+              if (alerts.length === 0) return html`<nh-note-box variant="info" message="Hệ thống vận hành ổn định, chưa có cảnh báo."></nh-note-box>`;
+              return alerts.map((a) => html`<nh-note-box variant=${a.tone} message=${a.text} .content=${a.content ?? null}></nh-note-box>`);
+            })()}
           </aside>
         </div>
 
-        <section class="nh-grid-2">
-          <div class="nh-card">
-            <h2 class="nh-card__title">Theo Client</h2>
-            <nh-table compact caption="Phân bổ theo client" empty-text="Chưa có dữ liệu client." .columns=${[
-              { key: "client_label", label: "Client", rowHeader: true, emphasis: true },
-              { key: "requests", label: "Requests", numeric: true, render: (x: { requests: number }) => formatNumber(x.requests) },
-              { key: "share_pct", label: "Tỷ trọng", numeric: true, render: (x: { share_pct: number }) => formatPct(x.share_pct) },
-              { key: "cost_vnd", label: "Chi phí", numeric: true, render: (x: { cost_vnd: number }) => formatVnd(x.cost_vnd) },
-            ]} .rows=${d.by_client ?? []}></nh-table>
-          </div>
-
-          <div class="nh-card">
-            <h2 class="nh-card__title">Theo Loại Request</h2>
-            <nh-table compact caption="Phân bổ theo loại request" empty-text="Chưa có dữ liệu phân loại." .columns=${[
-              { key: "request_type", label: "Loại", rowHeader: true, emphasis: true },
-              { key: "requests", label: "Requests", numeric: true, render: (x: { requests: number }) => formatNumber(x.requests) },
-              { key: "success_rate_pct", label: "Thành công", numeric: true, render: (x: { success_rate_pct: number }) => formatPct(x.success_rate_pct) },
-              { key: "cache_hit_pct", label: "Cache", numeric: true, render: (x: { cache_hit_pct: number | null }) => (x.cache_hit_pct === null ? "—" : formatPct(x.cache_hit_pct)) },
-            ]} .rows=${d.by_type ?? []}></nh-table>
-          </div>
-
-          <div class="nh-card">
-            <h2 class="nh-card__title">Providers &amp; Hạn mức</h2>
-            ${(d.by_provider ?? []).length === 0
-              ? html`<nh-empty-state heading="Chưa có Provider" action-label="Thêm Provider" @nh-empty-state-action=${() => navigateTo({ tab: "providers" })}></nh-empty-state>`
-              : (d.by_provider ?? []).map((p) => html`
-                  <div style="border-bottom:1px solid var(--border);padding-bottom:0.5rem;">
-                    <div class="nh-between" style="margin-bottom:0.25rem;">
-                      <strong>${p.name}</strong>
-                      <span class="nh-kpi-sub">${p.billing_mode === "topup" ? (typeof p.last_balance_vnd === "number" ? `Ví ${formatVnd(p.last_balance_vnd)}` : "Top-up") : (p.plan_name || "Subscription")} · Đã chi ${formatVnd(p.cost_vnd)}</span>
-                    </div>
-                    ${p.billing_mode === "subscription"
-                      ? html`<nh-quota-bar label=${p.plan_name || "Quota gói"} used=${p.quota_used_api ?? 0} limit=${p.quota_limit ?? 0} ?unknown=${!p.quota_limit}></nh-quota-bar>`
-                      : nothing}
-                  </div>
-                `)}
-          </div>
-
-          <div class="nh-card">
-            <div class="nh-card__header">
-              <h2 class="nh-card__title">Top Legs &amp; Phiên bản gần đây</h2>
-              <nh-button size="sm" variant="secondary-danger" label="Hoàn tác 1 bước" .icon=${icons.undo(13)} @nh-click=${() => void this._undoLast()}></nh-button>
-            </div>
-            <nh-table compact caption="Top legs sử dụng" empty-text="Chưa có leg hoạt động." .columns=${[
-              { key: "leg_id", label: "Leg", rowHeader: true, emphasis: true },
-              { key: "requests", label: "Reqs", numeric: true, render: (x: { requests: number }) => formatNumber(x.requests) },
-              { key: "error_rate_pct", label: "Lỗi", numeric: true, render: (x: { error_rate_pct: number }) => formatPct(x.error_rate_pct) },
-              { key: "cost_vnd", label: "Chi phí", numeric: true, render: (x: { cost_vnd: number }) => formatVnd(x.cost_vnd) },
-            ]} .rows=${d.top_legs ?? []}></nh-table>
-            ${(d.recent_versions ?? []).map((v) => html`<div class="nh-kpi-sub">v${v.version}: ${v.diff_summary || "(không mô tả)"}</div>`)}
-          </div>
-        </section>
+        ${this._renderBottomTiles(d)}
       ` : nothing}
     </div>`;
   }

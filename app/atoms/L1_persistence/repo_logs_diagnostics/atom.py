@@ -200,9 +200,11 @@ def purge_diagnostic_and_system_logs(
     ts = time.time() if now is None else float(now)
     bs, mb = max(1, int(batch_size)), max(1, int(max_batches))
     counts = {"diagnostic_debug": 0, "diagnostic_other": 0, "system_events": 0}
+    dbg_w = "(severity = 'DEBUG' OR (event_code = 'NH_WIRE_TRACE' AND severity = 'INFO')) AND ts_utc < ?"
+    oth_w = "severity != 'DEBUG' AND NOT (event_code = 'NH_WIRE_TRACE' AND severity = 'INFO') AND ts_utc < ?"
     specs = (
-        ("diagnostic_debug", "diagnostic_events", "severity = 'DEBUG' AND ts_utc < ?", max(1, int(debug_retention_days))),
-        ("diagnostic_other", "diagnostic_events", "severity != 'DEBUG' AND ts_utc < ?", max(1, int(log_retention_days))),
+        ("diagnostic_debug", "diagnostic_events", dbg_w, max(1, int(debug_retention_days))),
+        ("diagnostic_other", "diagnostic_events", oth_w, max(1, int(log_retention_days))),
         ("system_events", "system_events", "ts_utc < ?", max(1, int(audit_retention_days))),
     )
     for key, tbl, where, days in specs:

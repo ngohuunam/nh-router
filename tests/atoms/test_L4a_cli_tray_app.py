@@ -23,7 +23,7 @@ class _FakeProcess:
         self.state = "stopped"
         self.calls: list[str] = []
         self.reload_result = (True, "Đã tải lại cấu hình RAM")
-        self.health_payload: dict[str, Any] | None = {"status": "ok", "version": "0.3.0", "routing_version": 2}
+        self.health_payload: dict[str, Any] | None = {"status": "ok", "version": get_settings().version, "routing_version": 2}
 
     @property
     def ui_url(self) -> str:
@@ -136,6 +136,8 @@ def test_tray_controller_menu_states_and_actions(tmp_path: Path) -> None:
 
     menu = ctrl.build_menu(_fake_pystray_mod())
     labels = [m.text(icon) if callable(m.text) else m.text for m in menu if m != "---"]
+    assert any(f"v{get_settings().version}" in x for x in labels)
+    assert any("Phiên bản:" in x for x in labels)
     assert any("Mở Web UI" in x for x in labels)
     assert any("Khởi động Server" in x for x in labels)
     assert any("Cấu hình" in x for x in labels)
@@ -202,3 +204,37 @@ def test_run_tray_resolves_settings_data_dir(tmp_path: Path, monkeypatch: pytest
     assert captured["proc_dir"] == tmp_path
     assert captured["cfg"].port == 8899
     assert captured["open_browser"] is True
+
+
+def test_tray_poll_updates_menu_on_version_change_and_shows_mismatch(tmp_path: Path) -> None:
+    cfg = TrayConfig(host="127.0.0.1", port=8899)
+    proc = _FakeProcess(cfg, tmp_path)
+    proc.state = "running"
+    tray_ver = get_settings().version
+    proc.health_payload = {"status": "ok", "version": tray_ver, "routing_version": 2}
+    ctrl = TrayAppController(cfg=cfg, data_dir=tmp_path, process=proc)  # type: ignore[arg-type]
+    menu_updates = 0
+    notices: list[tuple[str, str]] = []
+
+    def _bump_menu() -> None:
+        nonlocal menu_updates
+        menu_updates += 1
+
+    icon = types.SimpleNamespace(
+        icon=None,
+        title="",
+        visible=True,
+        notify=lambda msg, title="NH Router": notices.append((title, msg)),
+        update_menu=_bump_menu,
+        stop=lambda: None,
+    )
+    ctrl.attach_icon(icon)  # type: ignore[arg-type]
+
+    proc.health_payload = {"status": "ok", "version": "9.9.9", "routing_version": 5}
+    ctrl.poll_once()
+    assert menu_updates == 1
+    assert f"v9.9.9 (Tray v{tray_ver}!)" in ctrl.status_title()
+    assert f"Server v9.9.9 ≠ Tray v{tray_ver}" in ctrl.version_label()
+
+    ctrl.on_doctor()
+    assert any(f"v{tray_ver}" in title and "Server v9.9.9 ≠ Tray" in msg for title, msg in notices)

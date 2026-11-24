@@ -22,6 +22,9 @@ import "./screens/screen-providers";
 import "./screens/screen-clients";
 import "./screens/screen-logs";
 
+declare const __NH_UI_VERSION__: string;
+export const UI_VERSION = typeof __NH_UI_VERSION__ === "string" ? __NH_UI_VERSION__ : "0.0.0";
+
 export type NavKey = "dashboard" | "studio" | "providers" | "clients" | "logs";
 
 const NAV_ITEMS: Array<{ key: NavKey; label: string; shortLabel: string; icon: () => ReturnType<typeof icons.dashboard> }> = [
@@ -43,7 +46,8 @@ export class NhApp extends LitElement {
   @state() private tab: NavKey = "dashboard";
   @state() private themeMode: ThemeMode = getThemeMode();
   @state() private paletteOpen = false;
-  @state() private versionText = "v0.2.0";
+  @state() private backendVersion = "";
+  @state() private routingVersion: number | null = null;
   @state() private sseState: SseConnectionState = "reconnecting";
   @state() private lastSseAt = "";
   @state() private screenPayload: Partial<NhNavigatePayload> = {};
@@ -59,6 +63,7 @@ export class NhApp extends LitElement {
   connectedCallback() {
     super.connectedCallback();
     applyThemeMode(this.themeMode, false);
+    document.title = `NH Router v${UI_VERSION} — Điều phối LLM thông minh`;
     this._unsubStorage = subscribeThemeStorage((m) => { this.themeMode = m; });
     window.addEventListener("keydown", this._onGlobalKey);
     window.addEventListener("nh-toast-push", this._onToastPush as EventListener);
@@ -75,12 +80,21 @@ export class NhApp extends LitElement {
     this._unsubStorage?.();
   }
 
+  private _applyHealth(h: { version?: string; routing_version?: number }): void {
+    this.backendVersion = h.version ?? "";
+    this.routingVersion = typeof h.routing_version === "number" ? h.routing_version : null;
+    const v = this.backendVersion || UI_VERSION;
+    document.title = this.backendVersion && this.backendVersion !== UI_VERSION
+      ? `NH Router BE v${this.backendVersion} ≠ UI v${UI_VERSION}`
+      : `NH Router v${v} — Điều phối LLM thông minh`;
+  }
+
   private async _init(): Promise<void> {
     try {
       const h = await apiGet<{ version: string; routing_version: number }>("/health");
-      this.versionText = `v${h.version} · r${h.routing_version}`;
+      this._applyHealth(h);
     } catch {
-      // keep default badge when offline
+      // keep UI_VERSION badge when offline
     }
     this._connectSse();
   }
@@ -96,7 +110,11 @@ export class NhApp extends LitElement {
         }
       },
       (st) => {
+        const prev = this.sseState;
         this.sseState = st;
+        if (prev !== "connected" && st === "connected") {
+          void this._refreshVersion();
+        }
       },
     );
   }
@@ -104,7 +122,7 @@ export class NhApp extends LitElement {
   private async _refreshVersion(): Promise<void> {
     try {
       const h = await apiGet<{ version: string; routing_version: number }>("/health");
-      this.versionText = `v${h.version} · r${h.routing_version}`;
+      this._applyHealth(h);
     } catch {
       // ignore
     }
@@ -167,11 +185,37 @@ export class NhApp extends LitElement {
           ? { variant: "error" as const, label: "Mất SSE" }
           : { variant: "warning" as const, label: "Đang nối SSE" };
 
+    const versionBadge = !this.backendVersion
+      ? {
+          variant: "neutral" as const,
+          label: `UI v${UI_VERSION}`,
+          title: `Web UI v${UI_VERSION} (chưa đọc được phiên bản Backend từ /health)`,
+        }
+      : this.backendVersion !== UI_VERSION
+        ? {
+            variant: "warning" as const,
+            label: `BE v${this.backendVersion} ≠ UI v${UI_VERSION}`,
+            title: `Lệch phiên bản! Backend v${this.backendVersion} ≠ Web UI v${UI_VERSION} · Routing r${this.routingVersion ?? "?"}. Hãy build lại ui/dist/ hoặc tải lại trang (Ctrl+Shift+R).`,
+          }
+        : {
+            variant: "info" as const,
+            label: `v${this.backendVersion} · r${this.routingVersion ?? "?"}`,
+            title: `NH Router v${this.backendVersion} (Backend & Web UI khớp) · Routing r${this.routingVersion ?? "?"}`,
+          };
+
     return html`<div class="nh-app">
       <header class="nh-topbar">
         <div class="nh-topbar__left">
           <span class="nh-brand">${icons.zap(18)} NH Router</span>
-          <nh-badge size="sm" variant="info" label=${this.versionText}></nh-badge>
+          <nh-badge
+            class="nh-version-badge"
+            size="sm"
+            variant=${versionBadge.variant}
+            label=${versionBadge.label}
+            title=${versionBadge.title}
+            data-app-version=${this.backendVersion || UI_VERSION}
+            data-ui-version=${UI_VERSION}
+          ></nh-badge>
           <nh-badge size="sm" variant=${sseMeta.variant} dot label=${sseMeta.label}></nh-badge>
           <nav class="nh-nav-desktop" aria-label="Điều hướng chính">
             ${NAV_ITEMS.map(

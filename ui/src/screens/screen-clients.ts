@@ -12,6 +12,7 @@ import "../components/common/note-box";
 import "../components/common/process-bar";
 import "../components/common/table";
 import "../components/providers/masked-secret";
+import { writeClipboardText } from "../components/providers/masked-secret/nh-masked-secret.helpers";
 import {
   applyDraftOpWithState,
   commitActiveDraft,
@@ -20,17 +21,125 @@ import {
   type ActiveDraftSession,
 } from "../lib/draft-store";
 import { icons } from "../lib/icons";
+import { truncateMiddle } from "../lib/format-vi";
 import { pushToast } from "../lib/toast-bus";
 import { renderClientDialogs, type ClientRow } from "./screen-clients-dialogs";
 
 const REQ_TYPES = ["TEXT_TOOL", "VISION", "IMAGE", "VIDEO"] as const;
+type ReqType = (typeof REQ_TYPES)[number];
+
+export interface ClientGateLeg {
+  id: string;
+  provider_id: string;
+  enabled?: boolean;
+  capabilities?: Record<string, { supported?: boolean; mode?: string }>;
+  catalog_capabilities?: Record<string, { supported?: boolean; mode?: string }>;
+  credentials?: Array<{ status?: string }>;
+}
+
+export interface ClientGateTemplate {
+  id: string;
+  name: string;
+  leg_ids?: string[];
+}
+
+export interface ClientSlotGateStatus {
+  kind: "ok" | "blocked_all_legs" | "blocked_at_leg" | "tool_blocked_at_leg" | "unassigned_but_leg_allows";
+  tone: "ok" | "warn" | "error";
+  message: string;
+  suggestedTemplateId?: string;
+  suggestedTemplateName?: string;
+}
+
+const SLOT_TO_MAIN_CAP: Record<ReqType, string> = {
+  TEXT_TOOL: "TEXT",
+  VISION: "VISION",
+  IMAGE: "IMAGE",
+  VIDEO: "VIDEO",
+};
+
+function _legCapOk(lg: ClientGateLeg, cap: string): boolean {
+  if (lg.catalog_capabilities?.[cap]?.supported === false) return false;
+  const cfg = lg.capabilities?.[cap];
+  if (!cfg || cfg.supported === false) return false;
+  return (cfg.mode ?? "allow").toLowerCase() !== "block";
+}
+
+function _legRunnable(lg: ClientGateLeg, providersStatus: Record<string, string>): boolean {
+  if (lg.enabled === false) return false;
+  if ((providersStatus[lg.provider_id] ?? "active") !== "active") return false;
+  if (Array.isArray(lg.credentials)) {
+    return lg.credentials.some((c) => c.status === "active" || c.status === "cooldown");
+  }
+  return true;
+}
+
+export function analyzeClientSlotGate(
+  clientEnabled: boolean,
+  reqType: ReqType,
+  effectiveTplId: string,
+  effectiveTextToolTplId: string,
+  templates: ClientGateTemplate[],
+  legs: ClientGateLeg[],
+  providersStatus: Record<string, string>,
+): ClientSlotGateStatus {
+  if (!clientEnabled || legs.length === 0) return { kind: "ok", tone: "ok", message: "" };
+  const legsById = Object.fromEntries(legs.map((l) => [l.id, l]));
+  const tplById = Object.fromEntries(templates.map((t) => [t.id, t]));
+  const mainCap = SLOT_TO_MAIN_CAP[reqType];
+
+  if (effectiveTplId) {
+    const tpl = tplById[effectiveTplId];
+    const tplLegs = (tpl?.leg_ids ?? []).map((id) => legsById[id]).filter((x): x is ClientGateLeg => Boolean(x));
+    if (!tpl || tplLegs.length === 0) {
+      return { kind: "blocked_all_legs", tone: "error", message: "Template rỗng hoặc chưa có leg" };
+    }
+    const runnable = tplLegs.filter((lg) => _legRunnable(lg, providersStatus));
+    if (runnable.length === 0) {
+      return { kind: "blocked_all_legs", tone: "error", message: "Mọi leg đang tắt / provider dừng / thiếu key" };
+    }
+    const allowingMain = runnable.filter((lg) => _legCapOk(lg, mainCap));
+    if (allowingMain.length === 0) {
+      return { kind: "blocked_at_leg", tone: "error", message: `Chặn 100% ${mainCap} ở leg (${tpl.name})` };
+    }
+    if (reqType === "TEXT_TOOL" && allowingMain.every((lg) => !_legCapOk(lg, "TOOL"))) {
+      return { kind: "tool_blocked_at_leg", tone: "warn", message: `Dây "${tpl.name}" đang chặn TOOL` };
+    }
+    return { kind: "ok", tone: "ok", message: "" };
+  }
+
+  if (reqType !== "TEXT_TOOL") {
+    const candidates = [
+      ...(effectiveTextToolTplId && tplById[effectiveTextToolTplId] ? [tplById[effectiveTextToolTplId]] : []),
+      ...templates.filter((t) => t.id !== effectiveTextToolTplId),
+    ];
+    const match = candidates.find((t) =>
+      (t.leg_ids ?? []).some((id) => {
+        const lg = legsById[id];
+        return Boolean(lg && _legRunnable(lg, providersStatus) && _legCapOk(lg, mainCap));
+      }),
+    );
+    if (match) {
+      return {
+        kind: "unassigned_but_leg_allows",
+        tone: "warn",
+        message: `Leg đã mở ${reqType} — client chưa nối (422)`,
+        suggestedTemplateId: match.id,
+        suggestedTemplateName: match.name,
+      };
+    }
+  }
+  return { kind: "ok", tone: "ok", message: "" };
+}
 
 @customElement("nh-screen-clients")
 export class NhScreenClients extends LitElement {
   @property({ type: Number }) refreshTick = 0;
 
   @state() private clients: ClientRow[] = [];
-  @state() private templates: Array<{ id: string; name: string }> = [];
+  @state() private templates: ClientGateTemplate[] = [];
+  @state() private legs: ClientGateLeg[] = [];
+  @state() private providersStatus: Record<string, string> = {};
   @state() private routingVersion = 1;
   @state() private draft: ActiveDraftSession | null = getActiveDraft();
   @state() private loading = true;
@@ -49,12 +158,14 @@ export class NhScreenClients extends LitElement {
   connectedCallback() {
     super.connectedCallback();
     window.addEventListener("nh-draft-updated", this._onDraftSync as EventListener);
+    window.addEventListener("nh-sse-event", this._onSse);
     void this._load(true);
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
     window.removeEventListener("nh-draft-updated", this._onDraftSync as EventListener);
+    window.removeEventListener("nh-sse-event", this._onSse);
   }
 
   protected updated(changed: PropertyValues<this>) {
@@ -67,16 +178,27 @@ export class NhScreenClients extends LitElement {
     this.draft = e.detail;
   };
 
+  private _onSse = (e: Event) => {
+    const det = (e as CustomEvent<{ ev: string }>).detail;
+    if (det?.ev === "snapshot_reloaded" || det?.ev === "routing_committed") {
+      void this._load(false);
+    }
+  };
+
   private async _load(showSkeleton: boolean): Promise<void> {
     if (showSkeleton) this.loading = true;
     this.error = "";
     try {
-      const [cRes, sRes] = await Promise.all([
+      const [cRes, sRes, catRes] = await Promise.all([
         apiGet<{ clients: ClientRow[] }>("/api/clients"),
-        apiGet<{ version: number; templates: Array<{ id: string; name: string }> }>("/api/routing/state"),
+        apiGet<{ version: number; templates: ClientGateTemplate[]; legs?: ClientGateLeg[] }>("/api/routing/state"),
+        apiGet<{ providers?: Array<{ id: string; status?: string }>; legs?: ClientGateLeg[] }>("/api/routing/catalog")
+          .catch(() => ({ providers: [], legs: [] })),
       ]);
       this.clients = cRes.clients ?? [];
       this.templates = sRes.templates ?? [];
+      this.legs = (catRes.legs && catRes.legs.length > 0 ? catRes.legs : sRes.legs) ?? [];
+      this.providersStatus = Object.fromEntries((catRes.providers ?? []).map((p) => [p.id, p.status ?? "active"]));
       this.routingVersion = sRes.version ?? 1;
       if (!this.newTpl && this.templates.length > 0) this.newTpl = this.templates[0].id;
     } catch (err) {
@@ -84,6 +206,25 @@ export class NhScreenClients extends LitElement {
     } finally {
       this.loading = false;
     }
+  }
+
+  private _effectiveTemplates(): ClientGateTemplate[] {
+    return this.draft?.state.templates ?? this.templates;
+  }
+
+  private _effectiveLegs(): ClientGateLeg[] {
+    const overrides = this.draft?.state.leg_overrides;
+    if (!overrides) return this.legs;
+    return this.legs.map((lg) => {
+      const ov = overrides[lg.id]?.fields as Partial<ClientGateLeg> | undefined;
+      return ov ? { ...lg, ...ov, capabilities: { ...lg.capabilities, ...(ov.capabilities || {}) } } : lg;
+    });
+  }
+
+  private _effectiveSlotTpl(c: ClientRow, rt: ReqType): string {
+    const liveVal = c.assignments?.[rt] ?? "";
+    const draftVal = this.draft?.state.client_assignments?.[c.id]?.[rt];
+    return draftVal !== undefined ? (draftVal ?? "") : liveVal;
   }
 
   private async _toggleEnabled(c: ClientRow, nextEnabled: boolean): Promise<void> {
@@ -109,7 +250,7 @@ export class NhScreenClients extends LitElement {
         },
         this.routingVersion,
       );
-      pushToast({ variant: "info", title: `Đã sửa nháp ${rtype} cho ${c.name}` });
+      pushToast({ variant: "info", title: `Đã ghi nhận thay đổi ${rtype} cho ${c.name}` });
     } catch (err) {
       pushToast({ variant: "error", title: "Lỗi gán template", description: err instanceof Error ? err.message : String(err) });
     }
@@ -186,7 +327,21 @@ export class NhScreenClients extends LitElement {
   }
 
   render() {
-    const tplOptions = this.templates.map((t) => ({ value: t.id, label: t.name }));
+    const rawOrigin = typeof window !== "undefined" ? window.location?.origin : "";
+    const origin = rawOrigin && rawOrigin !== "null" ? rawOrigin : "http://127.0.0.1:8000";
+    const effTpls = this._effectiveTemplates();
+    const effLegs = this._effectiveLegs();
+    const tplOptions = effTpls.map((t) => ({ value: t.id, label: t.name }));
+    const slotDiagnostics = new Map<string, ClientSlotGateStatus>();
+    const gateIssues: Array<{ clientName: string; reqType: ReqType; status: ClientSlotGateStatus }> = [];
+    for (const c of this.clients) {
+      const ttTpl = this._effectiveSlotTpl(c, "TEXT_TOOL");
+      for (const rt of REQ_TYPES) {
+        const st = analyzeClientSlotGate(c.enabled, rt, this._effectiveSlotTpl(c, rt), ttTpl, effTpls, effLegs, this.providersStatus);
+        slotDiagnostics.set(`${c.id}::${rt}`, st);
+        if (st.kind !== "ok") gateIssues.push({ clientName: c.name, reqType: rt, status: st });
+      }
+    }
 
     return html`<div class="nh-stack">
       <div class="nh-page-header">
@@ -200,16 +355,43 @@ export class NhScreenClients extends LitElement {
         }}></nh-button>
       </div>
 
+      <div class="nh-card" style="padding:0.75rem 1rem;">
+        <div class="nh-between">
+          <div class="nh-row-wrap">
+            <span class="nh-kpi-sub" style="font-weight:600;">OpenAI / Cursor / Cline / Codex:</span>
+            <code style="font-size:0.75rem;">${origin}/v1</code>
+            <nh-button size="sm" variant="secondary" label="Sao chép /v1" .icon=${icons.copy(13)} @nh-click=${() => {
+              void writeClipboardText(`${origin}/v1`).then(() => pushToast({ variant: "success", title: "Đã sao chép URL Proxy", description: `${origin}/v1` }));
+            }}></nh-button>
+          </div>
+          <div class="nh-row-wrap">
+            <span class="nh-kpi-sub" style="font-weight:600;">Claude Code / Gemini:</span>
+            <code style="font-size:0.75rem;">${origin}</code>
+            <nh-button size="sm" variant="ghost" label="Sao chép Base URL" .icon=${icons.copy(13)} @nh-click=${() => {
+              void writeClipboardText(origin).then(() => pushToast({ variant: "success", title: "Đã sao chép URL Proxy", description: origin }));
+            }}></nh-button>
+          </div>
+        </div>
+      </div>
+
       ${this.draft && this.draft.changes_count > 0
         ? html`<nh-process-bar
             variant="draft"
-            label=${`Bản nháp có ${this.draft.changes_count} thay đổi chưa Commit`}
+            label=${`Có ${this.draft.changes_count} thay đổi gán dây chưa áp dụng`}
             summary=${this.draft.summary_lines.slice(0, 2).join(" · ")}
             .actions=${html`
-              <nh-button size="sm" variant="secondary-danger" label="Hủy nháp" @nh-click=${() => void discardActiveDraft()}></nh-button>
-              <nh-button size="sm" variant="primary" label="Commit" @nh-click=${() => void this._commit()}></nh-button>
+              <nh-button size="sm" variant="secondary-danger" label="Hủy thay đổi" @nh-click=${() => void discardActiveDraft()}></nh-button>
+              <nh-button size="sm" variant="primary" label="Áp dụng" @nh-click=${() => void this._commit()}></nh-button>
             `}
           ></nh-process-bar>`
+        : nothing}
+
+      ${!this.loading && gateIssues.length > 0
+        ? html`<nh-note-box
+            variant="warning"
+            heading=${`Phát hiện ${gateIssues.length} lệch cổng giữa Leg/Template và Client`}
+            message=${gateIssues.slice(0, 4).map((i) => `${i.clientName} [${i.reqType}]: ${i.status.message}`).join(" · ")}
+          ></nh-note-box>`
         : nothing}
 
       ${this.loading && this.clients.length === 0 ? html`<nh-loading variant="skeleton" preset="table-row" rows="4" delay-ms="0"></nh-loading>` : nothing}
@@ -227,7 +409,7 @@ export class NhScreenClients extends LitElement {
                   rowHeader: true,
                   emphasis: true,
                   render: (c: ClientRow) => html`<span class=${c.enabled ? "" : "nh-client-locked"}>
-                    ${c.name}
+                    <span title=${c.name} style="white-space:nowrap;">${truncateMiddle(c.name, 16, 7, 5)}</span>
                     ${c.is_internal ? html` <nh-badge size="xs" variant="info" label="Nội bộ"></nh-badge>` : nothing}
                     ${!c.enabled ? html` <nh-badge size="xs" variant="neutral" label="Đã tắt"></nh-badge>` : nothing}
                   </span>`,
@@ -235,7 +417,7 @@ export class NhScreenClients extends LitElement {
                 {
                   key: "enabled",
                   label: "Bật",
-                  render: (c: ClientRow) => html`<nh-form-field kind="switch" label="" .checked=${c.enabled} ?disabled=${c.is_internal} @nh-change=${(e: CustomEvent) => void this._toggleEnabled(c, Boolean(e.detail.checked))}></nh-form-field>`,
+                  render: (c: ClientRow) => html`<nh-form-field kind="switch" label=${c.enabled ? "Bật" : "Tắt"} .checked=${c.enabled} ?disabled=${c.is_internal} @nh-change=${(e: CustomEvent) => void this._toggleEnabled(c, Boolean(e.detail.checked))}></nh-form-field>`,
                 },
                 ...REQ_TYPES.map((rt) => ({
                   key: rt,
@@ -245,6 +427,7 @@ export class NhScreenClients extends LitElement {
                     const draftVal = this.draft?.state.client_assignments?.[c.id]?.[rt];
                     const effectiveVal = draftVal !== undefined ? (draftVal ?? "") : liveVal;
                     const changed = draftVal !== undefined && effectiveVal !== liveVal;
+                    const st = slotDiagnostics.get(`${c.id}::${rt}`);
                     return html`<div class=${c.enabled ? "" : "nh-client-locked"}>
                       <nh-assign-cell
                         client-id=${c.id}
@@ -257,6 +440,18 @@ export class NhScreenClients extends LitElement {
                         ?disabled=${!c.enabled}
                         @nh-assign-change=${(e: CustomEvent<{ templateId: string }>) => void this._stageAssign(c, rt, e.detail.templateId)}
                       ></nh-assign-cell>
+                      ${st && st.kind !== "ok"
+                        ? html`<div class=${`nh-assign-hint nh-assign-hint--${st.tone}`}>
+                            <span>${st.message}</span>
+                            ${st.kind === "unassigned_but_leg_allows" && st.suggestedTemplateId
+                              ? html`<button
+                                  type="button"
+                                  class="nh-link-btn"
+                                  @click=${() => void this._stageAssign(c, rt, st.suggestedTemplateId!)}
+                                >Nối → ${st.suggestedTemplateName}</button>`
+                              : nothing}
+                          </div>`
+                        : nothing}
                     </div>`;
                   },
                 })),
@@ -309,11 +504,15 @@ export class NhScreenClients extends LitElement {
 
   private async _commit(): Promise<void> {
     try {
-      await commitActiveDraft("Clients: cập nhật gán template");
-      pushToast({ variant: "success", title: "Đã Commit thay đổi gán dây" });
+      const res = await commitActiveDraft("Clients: cập nhật gán template");
+      pushToast({ variant: "success", title: "Đã áp dụng thay đổi gán dây" });
+      const warns = Array.isArray(res?.warnings) ? (res.warnings as string[]) : [];
+      if (warns.length > 0) {
+        pushToast({ variant: "warning", title: `Cảnh báo (${warns.length})`, description: warns.join(" · ") });
+      }
       await this._load(false);
     } catch (err) {
-      pushToast({ variant: "error", title: "Commit thất bại", description: err instanceof Error ? err.message : String(err) });
+      pushToast({ variant: "error", title: "Áp dụng thay đổi thất bại", description: err instanceof Error ? err.message : String(err) });
     }
   }
 }

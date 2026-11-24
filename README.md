@@ -4,10 +4,10 @@
 
 # nh-router
 
-![UI Tests](https://img.shields.io/badge/UI%20Vitest-102%2F102%20PASS-047857)
+![UI Tests](https://img.shields.io/badge/UI%20Vitest-110%2F110%20PASS-047857)
 ![UI Components](https://img.shields.io/badge/UI%20Components-30%2F30%20APPROVED-047857)
 ![Backend Tests](https://img.shields.io/badge/Backend%20Tests-677%2F679%20Full%20%2B%2081%2F81%20Re--Verify%20PASS-047857)
-![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-99%2F99%20APPROVED-047857)
+![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-100%2F100%20APPROVED-047857)
 
 **Proxy định tuyến AI đa giao thức 4×4, Agent-First & kiểm soát chi phí minh bạch** cho các coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Gemini CLI, Hermes...).  
 Nguyên tắc cốt lõi: **Router chỉ định tuyến, biên dịch giao thức chuẩn mực và ghi log siêu dữ liệu — không quản lý hay cắt xén context hội thoại của bạn.**
@@ -36,8 +36,8 @@ flowchart LR
 
 | Thành phần | Trạng thái hiện tại | Chi tiết |
 |---|---|---|
-| **Web UI (`ui/`)** | **Đã hoàn thiện (`ui/dist/` sẵn sàng)** | `30/30` components `APPROVED`, `34` file · `102/102` Vitest PASS, `tsc && vite build` PASS, đã vá E2E UI & tái kiểm chứng trình duyệt thực Desktop/Mobile (`2026-11-23`; giữ nguyên ranh giới `Rule B10` khi chỉ dev Backend). |
-| **Backend (`v0.3.0`)** | **Hoàn tất `M0–M6` + `M7 R1–R2` + Sync `protocol-bridge @ 66f168f` + `client_sim` + System Tray + Logging `v0.4.0` (`99/99` Micro-Atoms `APPROVED`)** | Đã triển khai hoàn chỉnh theo `B1–B10` (`99` Micro-Atoms `APPROVED`, SQLite WAL `19` bảng + `23` indexes + `schema_migrations`, hệ thống ghi log khoa học `v0.4.0` với `contextvars` correlation, Adaptive Zero-Content `user_prompt == ""`, `AsyncSqliteLogWriter` group-commit `done_fut`, JSONL rotation, selective retention & `wal_checkpoint(TRUNCATE)`, tích hợp `protocol-bridge 1.0.0` `38` exports, `AttemptTrace.error_code` và bộ System Tray + Logo SVG/PNG/ICO); **`677/679`** Full Suite sau edit `app/` cuối + **`81/81`** Re-Verify PASS (sau Option A ở `test_tier2` & timeout `test_L4a_cli_tray_daemon`), CLI `nhctl` `22/22` parity + `logs trace\|diagnostics\|system` + `nhctl tray`. **M7 Rounds 3–5 để ngỏ (`DEFERRED / OPTIONAL`).** |
+| **Web UI (`ui/`)** | **Đã hoàn thiện (`v0.3.7`, `ui/dist/` sẵn sàng)** | `30/30` components `APPROVED`, `110/110` Vitest (`34` files): Form Leg/Gate (`GATE-UX-01`), Providers Leg/Key Clone UX, Dashboard v5 + căn cột `Hoạt động trực tiếp`, Clients Copy Proxy URL, Logs/Turns với cột `Loại`, `Tokens In \| Out \| Cache \| %`, `Nguồn lỗi` / `⚠ Wire`, panel **Kiểm tra Wire 4 chặng (Zero-Content)** & badge `v0.3.7` (`tsc && vite build` PASS). |
+| **Backend (`v0.3.7`)** | **Hoàn tất `M0–M6` + `M7 R1–R2` + `protocol-bridge` Wire Trace + `client_sim` + System Tray + Logging `v0.4.0` + `300s` Read Timeout (`100/100` Micro-Atoms `APPROVED`)** | Đã triển khai hoàn chỉnh theo `B1–B10` (`100` Micro-Atoms `APPROVED`, SQLite WAL `19` bảng + `23` indexes + `schema_migrations`, Atom #100 `L3/wire_trace_recorder` + `NH_WIRE_TRACE` 7d / `NH_WIRE_ANOMALY` 60d, làm giàu `/api/logs/turns`, tích hợp `protocol-bridge 1.0.0` `41` exports + `StreamWireObserver` Self-Heal, System Tray + Logo SVG/PNG/ICO & Tailscale Serve HTTPS `--no-proxy-headers`); CLI `nhctl` `22/22` parity + `logs trace\|diagnostics\|system` + `nhctl tray`. **M7 Rounds 3–5 để ngỏ (`DEFERRED / OPTIONAL`).** |
 
 ---
 
@@ -95,7 +95,7 @@ Menu khay hệ thống hỗ trợ đầy đủ: **Mở Web UI** (click mặc đ�
 | Tài liệu | Nội dung |
 |---|---|
 | [AGENTS.md](AGENTS.md) | Quy chuẩn tổng hợp tự động nạp cho mọi AI Agent (`B1–B10`, đối chiếu `A1–A8`, định tuyến nhanh & rule test). |
-| [app/AGENTS.md](app/AGENTS.md) | **Điểm vào phiên code Backend (`"dev be tiếp"`):** bảng tiến độ **`99/99` Micro-Atoms `APPROVED`**, lệnh quét 1-hop, bẫy `RC01–RC12` & FE. |
+| [app/AGENTS.md](app/AGENTS.md) | **Điểm vào phiên code Backend (`"dev be tiếp"`):** bảng tiến độ **`100/100` Micro-Atoms `APPROVED`**, lệnh quét 1-hop, bẫy `RC01–RC12` & FE. |
 | [docs/BACKEND-REBUILD-PLAN.md](docs/BACKEND-REBUILD-PLAN.md) | Kế hoạch tái thiết Greenfield `v0.3.0`: lộ trình 7 Pha (`L0` → `L4a_cli` → `L3` → `L4b_http`), `22` tools & 9 điểm khóa `ui/dist/`. |
 | [docs/backend/ATOM-DEV-GUIDE.md](docs/backend/ATOM-DEV-GUIDE.md) | Cẩm nang kỹ thuật từng atom: mẫu `ATOM.md`, header `[ATOM]`, DDL 16 bảng nền, SDK `protocol-bridge 1.0.0` & hợp đồng HTTP/SSE. |
 | [docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md](docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md) | **Báo cáo tổng kết Build M0–M6 + Audit Rounds 1–2 & Kinh nghiệm thực chiến** (kèm phạm vi Rounds 3–5 để ngỏ). |
@@ -114,13 +114,16 @@ Menu khay hệ thống hỗ trợ đầy đủ: **Mở Web UI** (click mặc đ�
   - Sau đó cập nhật 2 test (`tests/e2e/test_tier2_boundaries_and_rc.py` theo Option A Adaptive Zero-Content và tăng poll `5.0s` ở `tests/atoms/test_L4a_cli_tray_daemon.py`, không sửa thêm `app/`) và chạy lại targeted (`test_L4a_cli_tray_daemon.py` + `test_tier2_boundaries_and_rc.py` + `test_arch_guard.py` + `test_design_spec.py`): **`81/81` PASSED in `185.32s`**.
   - `nhctl --json map`: **`99/99` Micro-Atoms `APPROVED`** (`L0: 6, L1: 21, L2: 21, L3: 20, L4a: 15, L4b: 16`) · `nhctl --json schema`: **`22`** tools parity · `nhctl --json doctor`: PASS.
 - **Đấu nối `client_sim` & Kiểm Chứng Mở Rộng (`2026-11-23` baseline trước đợt logging; `test_mock_lab_external.py` đã tái xác nhận PASS trong đợt `2026-11-24`):** `tests/integration/test_client_sim_external.py` (`3/3` PASS), `test_mock_lab_external.py` (`41/41` External Live HTTP `234/234` assertions), `client_sim` **`23/23` PASS (`252/252` checks, `151` hops)** ở RAM, SQLite WAL 16 threads & live SSE.
-- **Web UI (`2026-11-23`, giữ nguyên theo `Rule B10`):** **`102/102` Vitest PASS** (`34` files) + `npm run build` PASS (`ui/dist/`) + tái kiểm chứng trình duyệt thực Desktop/Mobile (`mock_upstream` + `uvicorn`).
+- **Kiểm tra Wire 4 chặng & Logs UI `v0.3.7` (`2026-11-24`):**
+  - `D:\Code\protocol-bridge`: `154` pytest PASS, `mypy` `0` lỗi (`17` files), `mock_lab verify` `46/46` (`295/295` assertions), `client_sim` `23/23` (`252/252` checks).
+  - Backend `d:\Code\nh-router`: `nhctl --json map` **`100/100` Micro-Atoms `APPROVED`** (`L0: 6, L1: 21, L2: 21, L3: 21, L4a: 15, L4b: 16`) · `nhctl --json schema`: **`22`** tools parity; targeted backend + `test_arch_guard.py` (ngoài `B10`/`data/nh_router.db`) + `test_design_spec.py` 100% PASS.
+- **Web UI (`2026-11-24`):** **`110/110` Vitest PASS** (`34` files) + `npm run build` PASS (`ui/dist/`).
 
 ```powershell
 # Kiểm tra nhanh Guard Kiến trúc B1–B10 & Đặc tả UI/Docs (< 10s, chạy từ d:\Code\nh-router)
 C:\Python314\python.exe -m pytest -v tests/test_design_spec.py tests/atoms/test_arch_guard.py
 
-# Kiểm tra CLI Agent-First (99/99 atoms & 22/22 parity)
+# Kiểm tra CLI Agent-First (100/100 atoms & 22/22 parity)
 C:\Python314\python.exe -m app.cli --json map
 C:\Python314\python.exe -m app.cli --json schema
 C:\Python314\python.exe -m app.cli --json doctor

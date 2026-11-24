@@ -51,7 +51,7 @@ def test_probe_http_get_json_and_probe_target_http(monkeypatch: pytest.MonkeyPat
 def test_send_upstream_attempt_success_and_ssrf_block(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
 
-    async def _run() -> tuple[int, int]:
+    async def _run() -> tuple[int, int, float]:
         transport = httpx.MockTransport(lambda req: httpx.Response(200, json={"id": "ok"}))
         async with httpx.AsyncClient(transport=transport) as client:
             res_ok = await send_upstream_attempt(
@@ -73,11 +73,12 @@ def test_send_upstream_attempt_success_and_ssrf_block(monkeypatch: pytest.Monkey
                 False,
                 ExecutionOptions(ssrf_resolve_dns=False),
             )
-            return res_ok[1], res_ssrf[1]
+            return res_ok[1], res_ssrf[1], res_ssrf[10]
 
-    st_ok, st_ssrf = asyncio.run(_run())
+    st_ok, st_ssrf, ms_ssrf = asyncio.run(_run())
     assert st_ok == 200
     assert st_ssrf == 0
+    assert ms_ssrf == 0.0
 
 
 def test_m7_r2_bug8_probe_http_get_json_redacts_before_slicing(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -89,5 +90,48 @@ def test_m7_r2_bug8_probe_http_get_json_redacts_before_slicing(monkeypatch: pyte
         with pytest.raises(httpx.HTTPStatusError) as exc_info:
             asyncio.run(probe_http_get_json("http://127.0.0.1:9999/v1/models", {}, 5.0, secret))
         assert secret not in str(exc_info.value)
+    finally:
+        reset_bridge_pool(reset_sidecar=True)
+
+
+def test_send_upstream_attempt_and_probe_record_elapsed_latency_on_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+
+    class _SlowTimeoutTransport(httpx.AsyncBaseTransport):
+        async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+            await asyncio.sleep(0.025)
+            raise httpx.ReadTimeout("timed out", request=request)
+
+    async def _run_attempt() -> tuple[int, BaseException | None, float]:
+        async with httpx.AsyncClient(transport=_SlowTimeoutTransport()) as client:
+            res = await send_upstream_attempt(
+                client,
+                "http://127.0.0.1:9999/v1/chat/completions",
+                {"Authorization": "Bearer k"},
+                {"model": "gpt-5"},
+                False,
+                ExecutionOptions(ssrf_resolve_dns=False),
+            )
+            return res[1], res[4], res[10]
+
+    st, net_exc, att_ms = asyncio.run(_run_attempt())
+    assert st == 0
+    assert isinstance(net_exc, httpx.ReadTimeout)
+    assert att_ms >= 10.0
+
+    init_bridge_pool(BridgePoolConfig(), transport=_SlowTimeoutTransport(), reset_sidecar=True)
+    try:
+        probe_res = asyncio.run(
+            probe_target_http(
+                {"base_url": "http://127.0.0.1:9999/v1", "protocol": "openai"},
+                "sk-1",
+                "api_key",
+                5.0,
+            )
+        )
+        assert probe_res["ok"] is False
+        assert probe_res["latency_ms"] >= 10.0
     finally:
         reset_bridge_pool(reset_sidecar=True)

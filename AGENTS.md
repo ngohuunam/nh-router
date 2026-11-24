@@ -5,11 +5,31 @@
 
 ---
 
+## 0. Quy Tắc Bắt Buộc Nâng Phiên Bản Khi Sửa Code (MANDATORY VERSION BUMP RULE)
+
+> **BẤT DI BẤT DỊCH — ÁP DỤNG CHO MỌI PHIÊN SỬA MÃ NGUỒN TRONG `nh-router`:**
+>
+> **Bất kỳ chỉnh sửa nào chạm vào mã nguồn** (`app/**`, `ui/src/**`, `scripts/**`, `pyproject.toml`, `ui/package.json` — kể cả sửa 1 dòng bug fix hay tinh chỉnh nhỏ ở UI / System Tray; trừ phiên **chỉ** sửa tài liệu `*.md`) **BẮT BUỘC phải nâng số phiên bản (`SemVer`: mặc định tăng patch `X.Y.(Z+1)`, ví dụ `0.3.0` → `0.3.1`; tăng minor khi thêm nhóm tính năng lớn) ngay trước khi kết thúc phiên hoặc commit.**
+
+1. **Chuỗi Nguồn Sự Thật Version Phải Đồng Bộ 100% (Single Source of Truth):**
+   - `app/__init__.py`: `__version__ = "X.Y.Z"` (`app/config.py` đọc trực tiếp `app.__version__` cho cả `version` và `frontend_version` — cấm hardcode rời).
+   - `pyproject.toml`: `version = "X.Y.Z"`.
+   - `ui/package.json`: `"version": "X.Y.Z"` (`ui/vite.config.ts` nhúng biến `__NH_UI_VERSION__` vào `UI_VERSION` trong `ui/src/main.ts`).
+   - Tài liệu đồng bộ: `SPEC.md` (`**Phiên bản:** \`X.Y.Z\``), `CHANGELOG.md` (`## [X.Y.Z]`), `README.md`, `AGENTS.md`, `app/AGENTS.md`, `ui/AGENTS.md`.
+2. **Bắt Buộc Rebuild & Kiểm Chứng Hiển Thị:**
+   - Sau khi đổi `ui/package.json` hoặc bất kỳ file nào trong `ui/src/`, **BẮT BUỘC chạy `cd ui && npm run build`** để `ui/dist/` nhúng đúng `UI_VERSION` mới.
+   - Version mới **phải hiển thị rõ ràng** để người dùng biết mình đang chạy bản mới hay bản cũ:
+     - **System Tray:** dòng `status_title` (`NH Router vX.Y.Z — ...`), dòng `Phiên bản:` trong menu (cảnh báo `Server v... ≠ Tray v...` nếu lệch), tiêu đề + footer hộp thoại Cấu hình, và thông báo `Doctor`.
+     - **Web UI:** badge `.nh-version-badge` trên topbar (`vX.Y.Z · rN`, `document.title`, hoặc badge `warning` `BE v... ≠ UI v...` nếu `/health` và bundle `ui/dist/` lệch nhau).
+   - Bắt buộc chạy `tests/test_design_spec.py` (có `test_version_single_source_of_truth_synced`) để xác nhận toàn repo khớp version.
+
+---
+
 ## 1. Tài liệu nguồn sự thật (đọc trước khi viết/sửa code)
 
 | Nhóm | Tài liệu | Vai trò & Khi nào đọc | Đường dẫn tuyệt đối |
 |---|---|---|---|
-| **Backend (Bắt đầu phiên)** | **Bắt đầu phiên Backend (`"dev be tiếp"`)** | Bảng tiến độ **`99/99` Atom Folders `APPROVED`** (`2026-11-24`, `87` lõi + `4` System Tray + `8` Logging `v0.4.0`), lệnh quét 1-hop `ATOM.md`, bẫy `RC01–RC12` & FE | `d:\Code\nh-router\app\AGENTS.md` |
+| **Backend (Bắt đầu phiên)** | **Bắt đầu phiên Backend (`"dev be tiếp"`)** | Bảng tiến độ **`100/100` Atom Folders `APPROVED`** (`2026-11-24`, `87` lõi + `4` System Tray + `8` Logging `v0.4.0` + `1` Wire Trace `v0.3.7`), lệnh quét 1-hop `ATOM.md`, bẫy `RC01–RC12` & FE | `d:\Code\nh-router\app\AGENTS.md` |
 | **Backend (Kế hoạch)** | Kế hoạch tái thiết Greenfield (`v0.3.0`) | Lộ trình 7 Pha (`33` gốc → `86` atoms sạch), `22` tool parity, khóa 9 điểm FE `ui/dist/`, `protocol-bridge 1.0.0` | `d:\Code\nh-router\docs\BACKEND-REBUILD-PLAN.md` |
 | **Backend (Guide)** | Hướng dẫn phát triển Atom (`ATOM-DEV-GUIDE`) | Template `ATOM.md`, header `[ATOM]` 4 dòng, `B1–B10`, DDL 16 bảng, cẩm nang `protocol-bridge` | `d:\Code\nh-router\docs\backend\ATOM-DEV-GUIDE.md` |
 | **Báo cáo tổng kết** | Báo cáo Build `M0–M6` + Audit `R1–R2` & Kinh nghiệm | Chi tiết `M0–M6`, `M7 R1–R2` (`20` bugs + `24` improvements), `R3–R5` để ngỏ & bài học thực chiến | `d:\Code\nh-router\docs\backend\BUILD-AND-5-ROUND-AUDIT-REPORT.md` |
@@ -26,7 +46,7 @@
 
 ## 2. Kiến Trúc `B1–B10` (`v0.3.0-greenfield`) & Đối Chiếu Tiến Hóa Từ `A1`–`A8`
 
-Backend mới (**`99/99` atoms `APPROVED`**, tách sạch zero-`;` từ `33` folder gốc ở M7 Round 1, bổ sung `L3/bridge_diagnostics`, `4` System Tray `L4a_cli/cli_tray_*`, và `8` atoms Logging `v0.4.0`) theo mô hình **Folder-per-Atom** (`d:\Code\nh-router\app\atoms\<layer>\<atom_name>\`), siết chặt và thay thế chuẩn `A1`–`A8` cũ như sau:
+Backend mới (**`100/100` atoms `APPROVED`**, tách sạch zero-`;` từ `33` folder gốc ở M7 Round 1, bổ sung `L3/bridge_diagnostics`, `4` System Tray `L4a_cli/cli_tray_*`, `8` atoms Logging `v0.4.0`, và `L3/wire_trace_recorder` `v0.3.7`) theo mô hình **Folder-per-Atom** (`d:\Code\nh-router\app\atoms\<layer>\<atom_name>\`), siết chặt và thay thế chuẩn `A1`–`A8` cũ như sau:
 
 | Chuẩn cũ (`A1`–`A8`) | Chuẩn Greenfield hiện hành (`B1`–`B10` — `87` Atom Folders sạch) |
 |---|---|
@@ -54,7 +74,7 @@ Tx: <owner|participant|none> | Inputs: <kiểu vào> -> Outputs: <kiểu ra>
 
 ---
 
-## 3. Lệnh Tìm Kiếm 1 Bước & Định Tuyến Nhanh (`99` Atom Folders)
+## 3. Lệnh Tìm Kiếm 1 Bước & Định Tuyến Nhanh (`100` Atom Folders)
 
 ```powershell
 # Quét toàn bộ bản đồ Micro-Atom trong app/ (< 0.5s)
@@ -72,7 +92,7 @@ C:\Python314\python.exe -m app.cli --json map
 | State, Catalog, `22` tools nháp, Commit, Undo, `⌘K` | `nhctl state\|draft\|version undo\|ask --json` | `L2_domain/` (`draft_ops_*`, `draft_validator`, `draft_diff_engine`, `draft_verify_commit`, `assistant_*`) |
 | CLI Agent-First (`nhctl --json`, `map`, `schema`, `serve`, `logs trace\|diagnostics\|system`) | `nhctl <subcommand> --json` | `L4a_cli/` (`cli_runtime*`, `cli_system_commands`, `cli_catalog*`, `cli_clients`, `cli_routing_draft*`, `cli_logs_ask`, `cli_logs_diagnostics`) |
 | Desktop System Tray, Logo SVG/PNG/ICO, Crash Hook & Windows Autostart | `nhctl tray` · `nh-router-tray` | `L4a_cli/` (`cli_tray_icon`, `cli_tray_daemon`, `cli_tray_platform`, `cli_tray_app`) · `app/cli/tray.py` |
-| Tích hợp `protocol-bridge 1.0.0` (4×4, SSE Tap, `RC01–RC12`, Drift & Log Pipeline) | — | `L3_protocol_bridge/` (`bridge_*`, `log_event_codec`, `log_event_pipeline`, `inbound_*`, `outbound_*`, `upstream_*`, `stream_*`, `sse_event_hub`) |
+| Tích hợp `protocol-bridge 1.0.0` (4×4, SSE Tap, `RC01–RC12`, Drift, Wire Trace & Log Pipeline) | — | `L3_protocol_bridge/` (`bridge_*`, `wire_trace_recorder`, `log_event_codec`, `log_event_pipeline`, `inbound_*`, `outbound_*`, `upstream_*`, `stream_*`, `sse_event_hub`) |
 | FastAPI Proxy 4×4, UI REST/SSE, Diagnostics & Mount `ui/dist/` | `nhctl serve` | `L4b_http/` (`http_proxy*`, `http_health_sse`, `http_control_support`, `http_agent_*`, `http_routing*`, `http_catalog*`, `http_clients`, `http_logs_*` gồm `http_logs_diagnostics`) |
 
 ---
@@ -80,8 +100,8 @@ C:\Python314\python.exe -m app.cli --json map
 ## 4. Kiểm Thử Dự Án & Trạng Thái Hiện Tại (`2026-11-24`)
 
 - **Hiện trạng (`2026-11-24`):**
-  - **Frontend `ui/`:** Đã hoàn chỉnh — `30/30` components `APPROVED`, `34` file · `102/102` Vitest PASS, `npm run build` (`tsc && vite build` → `ui/dist/`) PASS (đã vá E2E UI & tái kiểm chứng trình duyệt thực `2026-11-23`). **Không chỉnh sửa `ui/` khi chỉ dev Backend** (`Rule B10`).
-  - **Backend `v0.3.0-greenfield`:** **Hoàn tất M0–M6 + M7 Rounds 1–2 + Đồng bộ `protocol-bridge @ 66f168f` + Đấu nối `client_sim` + System Tray & Logo + Hệ thống Ghi Log Khoa học `v0.4.0` (`99/99` Micro-Atoms `APPROVED`)** (`677/679` Full Suite sau edit `app/` cuối + `81/81` Re-Verify PASS `2026-11-24`). **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`** (xem `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV).
+  - **Frontend `ui/`:** Đã hoàn chỉnh (`v0.3.7`, `110/110` Vitest PASS, `npm run build` → `ui/dist/`): `30/30` components `APPROVED`, Form Leg/Gate (`GATE-UX-01`), Providers Clone UX, Dashboard v5 + căn cột `Hoạt động trực tiếp`, Clients Copy URL, bảng Logs/Turns với cột `Loại`, `Tokens In | Out | Cache | %`, `Nguồn lỗi` / `⚠ Wire`, panel `Kiểm tra Wire 4 chặng (Zero-Content)` & `.nh-version-badge` nhúng `UI_VERSION` (`v0.3.7`). (Chỉ áp dụng `Rule B10` khóa `ui/` khi dev thuần Backend).
+  - **Backend `v0.3.7-greenfield`:** **Hoàn tất M0–M6 + M7 Rounds 1–2 + Đồng bộ `protocol-bridge` (`41` exports + `wire_trace`) + Đấu nối `client_sim` + System Tray & Logo + Hệ thống Ghi Log Khoa học `v0.4.0` + `300s` Read Timeout & 4-Stage Wire Trace `0.3.7`** (`100/100` Micro-Atoms `APPROVED`, `677/679` Full Suite baseline trước đợt `0.3.1`). **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`** (xem `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV).
 
 ```powershell
 # Kiểm tra nhanh Guard Kiến trúc B1–B10 & Đặc tả UI/Docs (< 10s)

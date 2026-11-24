@@ -154,3 +154,39 @@ def test_purge_diagnostic_and_system_logs_and_doctor_stats(tmp_path: Path) -> No
 
     db_b, wal_b = get_db_file_sizes(db)
     assert db_b > 0 and wal_b >= 0
+
+
+def test_purge_wire_trace_info_7d_vs_wire_anomaly_60d(tmp_path: Path) -> None:
+    db = tmp_path / "diag_wire_ttl.db"
+    init_database(db)
+    now = time.time()
+    with transaction(db) as conn:
+        insert_diagnostic_events(
+            conn,
+            [
+                {
+                    "ts_utc": utc_iso_ms(now - 10 * 86400),
+                    "severity": "INFO",
+                    "category": "wire_trace",
+                    "event_code": "NH_WIRE_TRACE",
+                    "source": "wire_trace_recorder",
+                    "message_redacted": "ok wire trace",
+                },
+                {
+                    "ts_utc": utc_iso_ms(now - 10 * 86400),
+                    "severity": "WARNING",
+                    "category": "wire_trace",
+                    "event_code": "NH_WIRE_ANOMALY",
+                    "source": "wire_trace_recorder",
+                    "message_redacted": "anomaly wire trace",
+                },
+            ],
+        )
+        purged = purge_diagnostic_and_system_logs(
+            conn, debug_retention_days=7, log_retention_days=60, audit_retention_days=180, now=now
+        )
+        assert purged["diagnostic_debug"] == 1
+        assert purged["diagnostic_other"] == 0
+        rem = query_diagnostic_events(conn)
+    assert rem["total"] == 1
+    assert rem["items"][0]["event_code"] == "NH_WIRE_ANOMALY"

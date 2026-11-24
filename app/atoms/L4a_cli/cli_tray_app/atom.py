@@ -16,18 +16,16 @@ from typing import Any
 
 from app.atoms.L0_foundation.principal_auth import InvocationContext
 from app.atoms.L4a_cli.cli_runtime_core import CliResult
-from app.atoms.L4a_cli.cli_tray_daemon import ManagedRouterProcess, TrayConfig, load_tray_config, save_tray_config
+from app.atoms.L4a_cli.cli_tray_daemon import (
+    STATUS_TEXT, ManagedRouterProcess, TrayConfig,
+    format_tray_status_title, format_tray_version_line, load_tray_config, save_tray_config,
+)
 from app.atoms.L4a_cli.cli_tray_icon import export_logo_assets, render_tray_icon
 from app.atoms.L4a_cli.cli_tray_platform import (
     SingleInstanceGuard, copy_to_clipboard, is_autostart_enabled,
     open_path_in_os, open_settings_dialog, set_autostart,
 )
 from app.config import ROOT_DIR, get_settings
-
-_STATUS_TEXT = {
-    "running": "Đang chạy", "running_external": "Đang chạy ngoài",
-    "starting": "Đang khởi động", "stopped": "Đã dừng", "error": "Lỗi khởi chạy",
-}
 
 
 class TrayAppController:
@@ -52,17 +50,18 @@ class TrayAppController:
     def attach_icon(self, icon: Any) -> None:
         self._icon = icon
 
-    def _notify(self, msg: str, title: str = "NH Router") -> None:
+    def _notify(self, msg: str, title: str = "") -> None:
         if self._icon is not None and hasattr(self._icon, "notify"):
             try:
-                self._icon.notify(msg, title)
+                self._icon.notify(msg, title or f"NH Router v{get_settings().version}")
             except Exception:
                 return
 
     def status_title(self) -> str:
-        st = self._snap["state"]
-        ver = (self._snap.get("health") or {}).get("version", get_settings().version)
-        return f"NH Router v{ver} — {_STATUS_TEXT.get(st, st)} (:{self.cfg.port})"
+        return format_tray_status_title(self._snap, self.cfg.port, get_settings().version)
+
+    def version_label(self) -> str:
+        return format_tray_version_line(self._snap, get_settings().version)
 
     def build_menu(self, pystray_mod: Any) -> Any:
         item = pystray_mod.MenuItem
@@ -70,15 +69,14 @@ class TrayAppController:
         on_cfg = lambda _i, _m: threading.Thread(target=self.on_settings, daemon=True).start()
         items: list[Any] = [
             item(lambda _i: self.status_title(), None, enabled=False),
+            item(lambda _i: self.version_label(), None, enabled=False),
             item("Mở Web UI", lambda _i, _m: self.on_open_ui(), default=True),
             sep,
             item("Khởi động Server", lambda _i, _m: self.on_start(), enabled=lambda _i: self._snap["state"] in {"stopped", "error"}),
             item("Dừng Server", lambda _i, _m: self.on_stop(), enabled=lambda _i: bool(self._snap.get("managed"))),
             item("Khởi động lại Server", lambda _i, _m: self.on_restart()),
-            item(
-                "Tải lại Snapshot (Reload)", lambda _i, _m: self.on_reload(),
-                enabled=lambda _i: self._snap["state"] in {"running", "running_external"},
-            ),
+            item("Tải lại Snapshot (Reload)", lambda _i, _m: self.on_reload(),
+                 enabled=lambda _i: self._snap["state"] in {"running", "running_external"}),
             sep,
             item("Sao chép URL Proxy (/v1)", lambda _i, _m: self.on_copy_proxy_url()),
             item("Kiểm tra sức khỏe (Doctor)", lambda _i, _m: self.on_doctor()),
@@ -88,12 +86,8 @@ class TrayAppController:
             item("Xem file Log Server", lambda _i, _m: self.on_open_log()),
         ]
         if self._show_autostart:
-            items.append(
-                item(
-                    "Tự khởi động cùng Windows", lambda _i, _m: self.on_toggle_autostart(),
-                    checked=lambda _i: is_autostart_enabled(reg_backend=self._reg),
-                )
-            )
+            items.append(item("Tự khởi động cùng Windows", lambda _i, _m: self.on_toggle_autostart(),
+                              checked=lambda _i: is_autostart_enabled(reg_backend=self._reg)))
         items.extend([sep, item("Thoát NH Router", lambda _i, _m: self.on_quit())])
         return pystray_mod.Menu(*items)
 
@@ -103,7 +97,7 @@ class TrayAppController:
     def on_start(self) -> None:
         _ok, st = self._proc.start()
         self.poll_once()
-        self._notify(f"Server đang {_STATUS_TEXT.get(st, st).lower()} tại {self._proc.ui_url}")
+        self._notify(f"Server đang {STATUS_TEXT.get(st, st).lower()} tại {self._proc.ui_url}")
 
     def on_stop(self) -> None:
         self._proc.stop()
@@ -124,12 +118,13 @@ class TrayAppController:
         self._notify(f"Đã sao chép {self._proc.proxy_url}" if ok else f"URL Proxy: {self._proc.proxy_url}")
 
     def on_doctor(self) -> None:
-        h = self._proc.probe_health()
-        msg = (
-            f"Online · v{h.get('version', '?')} · routing v{h.get('routing_version', '?')} · {self._proc.ui_url}"
-            if h else f"Server đang ngoại tuyến tại {self._proc.ui_url}"
-        )
-        self._notify(msg)
+        h, tv = self._proc.probe_health(), get_settings().version
+        if not h:
+            self._notify(f"Server đang ngoại tuyến (Tray v{tv}) tại {self._proc.ui_url}")
+            return
+        sv, rv = str(h.get("version") or tv), h.get("routing_version", "?")
+        ver_txt = f"v{sv}" if sv == tv else f"Server v{sv} ≠ Tray v{tv}"
+        self._notify(f"Online · {ver_txt} · routing r{rv} · {self._proc.ui_url}")
 
     def on_settings(self) -> None:
         if not self._settings_lock.acquire(blocking=False):
@@ -172,12 +167,14 @@ class TrayAppController:
             self._icon.stop()
 
     def poll_once(self) -> dict[str, Any]:
-        prev = self._snap.get("state")
+        prev = (self._snap.get("state"), self.status_title(), self.version_label())
         self._snap = self._proc.status_snapshot()
         if self._icon is not None:
-            self._icon.title = self.status_title()
-            if self._snap["state"] != prev:
+            title = self.status_title()
+            self._icon.title = title
+            if self._snap["state"] != prev[0]:
                 self._icon.icon = render_tray_icon(self._snap["state"], size=64)
+            if (self._snap["state"], title, self.version_label()) != prev:
                 self._icon.update_menu()
         return self._snap
 
@@ -226,7 +223,7 @@ def run_tray(host: str | None = None, port: int | None = None, *, auto_start: bo
     cfg = TrayConfig(
         host=host or b.host, port=int(port if port is not None else b.port),
         bridge_log_level=b.bridge_log_level, allow_loopback_upstream=b.allow_loopback_upstream,
-        auto_start=b.auto_start if auto_start is None else auto_start,
+        auto_start=b.auto_start if auto_start is None else auto_start, tailnet_host=b.tailnet_host,
     )
     return TrayAppController(cfg=cfg, data_dir=s.data_dir, process=ManagedRouterProcess(cfg, s.data_dir)).run(open_browser=open_browser)
 

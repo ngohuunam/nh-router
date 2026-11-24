@@ -377,6 +377,9 @@ def test_rc01_cross_protocol_content_block_normalization_preserves_rc03() -> Non
     )
     assert chat_ctx.prefix_hash == resp_ctx.prefix_hash == anth_ctx.prefix_hash == gem_ctx.prefix_hash
     assert chat_ctx.session_id == resp_ctx.session_id == anth_ctx.session_id == gem_ctx.session_id
+    assert chat_ctx.turn_source == resp_ctx.turn_source == anth_ctx.turn_source == gem_ctx.turn_source == "payload:user_turn"
+    assert chat_ctx.turn_id == resp_ctx.turn_id == anth_ctx.turn_id == gem_ctx.turn_id
+    assert chat_ctx.turn_id.startswith("turn_1_")
     # RC03: original_payload remains untouched structured list & read-only
     assert isinstance(resp_ctx.original_payload["input"][0]["content"], list)
     with pytest.raises(TypeError, match="read-only"):

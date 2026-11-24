@@ -166,3 +166,42 @@ def test_m7_r2_key_test_requires_csrf_and_rejects_oversize_timeout(monkeypatch: 
         )
         assert r_bad_to.status_code == 400
 
+
+def test_catalog_keys_clone_endpoint_masks_secret_and_audits(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from app.atoms.L1_persistence.repo_catalog_clients import add_leg_credential
+    from app.atoms.L1_persistence.repo_logs_diagnostics import query_system_events
+    from app.atoms.L1_persistence.sqlite_tx import read_connection
+
+    db_file = tmp_path / "keys_clone.db"
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-secret-keys-clone")
+    monkeypatch.delenv("NH_ADMIN_TOKEN", raising=False)
+    init_database(db_file)
+    with transaction(db_file) as tx:
+        create_provider(
+            tx,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.openai.com/v1", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        create_leg(tx, {"id": "P-1", "name": "L1", "provider_id": "p1", "model_id": "gpt-5"})
+        create_leg(tx, {"id": "P-2", "name": "L2", "provider_id": "p1", "model_id": "gpt-5-mini"})
+        cred = add_leg_credential(tx, "P-1", {"label": "Primary", "secret": "sk-clone-secret-999999"})
+
+    app = FastAPI()
+    app.state.db_path = db_file
+    app.include_router(router)
+    with TestClient(app) as client:
+        r = client.post(
+            "/api/legs/P-2/keys",
+            headers={"Origin": "http://127.0.0.1:8000"},
+            json={"copy_from_cred_id": cred["id"], "label": "Cloned"},
+        )
+        assert r.status_code == 200
+        body = r.json()
+        assert body["leg_id"] == "P-2"
+        assert body["label"] == "Cloned"
+        assert "sk-clone-secret-999999" not in str(body)
+
+    with read_connection(db_file) as rx:
+        aud = query_system_events(rx, event_code="NH_CTRL_MUTATION", component="http.key")
+    assert "clone_key" in {it["details"]["action"] for it in aud["items"]}
+    assert "sk-clone-secret-999999" not in str(aud)
+

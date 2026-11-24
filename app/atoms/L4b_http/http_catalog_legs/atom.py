@@ -46,10 +46,20 @@ def post_leg(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, An
             str(body.get("model_id") or ""),
             base_layers=(prov["protocol_capabilities"],),
         )
-        return _repo.create_leg(
+        leg = _repo.create_leg(
             tx, body, caps_validator=caps_val,
             time_windows_validator=validate_time_windows, error_script_validator=_chk_es,
         )
+        if src_leg := str(body.get("copy_keys_from_leg_id") or "").strip():
+            _repo.clone_leg_credentials_from_leg(tx, leg["id"], src_leg)
+            return _repo.get_leg(tx, leg["id"])
+        src_creds = body.get("copy_from_cred_ids")
+        if isinstance(src_creds, list) and src_creds:
+            for cid in src_creds:
+                if clean_cid := str(cid or "").strip():
+                    _repo.clone_leg_credential(tx, leg["id"], clean_cid)
+            return _repo.get_leg(tx, leg["id"])
+        return leg
 
     res = run_rw(request, _create, sse_event="snapshot_reloaded")
     audit_mutation(request, ctx, "create_leg", "leg", str(res.get("id") or ""), {"provider_id": body.get("provider_id")})
@@ -68,7 +78,16 @@ def patch_leg(request: Request, leg_id: str, body: dict[str, Any] = Body(...)) -
         prov = _repo.get_provider(tx, cur["provider_id"])
         for mx, al in (("max_context", "allow_context_up_to"), ("max_output", "allow_output_up_to")):
             if mx in body and al not in body:
-                body[al] = min(int(cur[al]), _repo.parse_catalog_int(body[mx], mx))
+                new_mx = _repo.parse_catalog_int(body[mx], mx)
+                cur_al, cur_mx = int(cur[al]), int(cur[mx])
+                body[al] = new_mx if cur_al == cur_mx else min(cur_al, new_mx)
+        if "capabilities" in body and "catalog_capabilities" not in body and "catalog_capabilities_json" not in body:
+            if isinstance(raw_caps := body["capabilities"], dict):
+                cat_caps = dict(cur.get("catalog_capabilities") or {})
+                for ck, cv in raw_caps.items():
+                    if isinstance(cv, dict) and cv.get("supported") is True:
+                        cat_caps[ck] = {**(cat_caps.get(ck) or {}), "supported": True}
+                body["catalog_capabilities"] = cat_caps
         caps_val = make_catalog_caps_validator(
             str(body.get("model_id") or cur["model_id"]),
             base_layers=(prov["protocol_capabilities"],),

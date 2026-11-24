@@ -9,6 +9,8 @@ from app.atoms.L0_foundation.principal_auth import ControlPlanePermissionError, 
 from app.atoms.L1_persistence.repo_catalog_creds import (
     add_leg_credential,
     clean_expired_cooldowns,
+    clone_leg_credential,
+    clone_leg_credentials_from_leg,
     delete_leg_credential,
     get_credential_secret_for_runtime,
     reveal_api_key,
@@ -94,3 +96,37 @@ def test_m7_r2_bug8_update_status_redacts_last_error_and_strict_reveal(tmp_path:
         for bad_conf in ("false", "true", 1, False):
             with pytest.raises(CatalogValidationError):
                 reveal_api_key(conn, admin, cred["id"], confirmed=bad_conf)  # type: ignore[arg-type]
+
+
+def test_clone_leg_credential_same_and_cross_provider(tmp_path: Path) -> None:
+    from app.atoms.L1_persistence.repo_row_codec import CatalogValidationError
+
+    db = tmp_path / "creds_clone.db"
+    init_database(db)
+    with transaction(db) as conn:
+        for pid, pfx in (("p1", "P"), ("p2", "Q")):
+            create_provider(
+                conn,
+                {"id": pid, "name": pid, "prefix": pfx, "base_url": "https://api.example.com", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+            )
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "m1"})
+        create_leg(conn, {"id": "P-2", "provider_id": "p1", "name": "L2", "model_id": "m2"})
+        create_leg(conn, {"id": "Q-1", "provider_id": "p2", "name": "Q1", "model_id": "m3"})
+        c1 = add_leg_credential(conn, "P-1", {"label": "Main", "secret": "sk-shared-secret-12345"})
+        cloned = clone_leg_credential(conn, "P-2", c1["id"], label="Main Copy")
+        assert cloned["id"] != c1["id"]
+        assert cloned["leg_id"] == "P-2"
+        assert cloned["label"] == "Main Copy"
+        assert cloned["key_fingerprint"] == c1["key_fingerprint"]
+        _, plain = get_credential_secret_for_runtime(conn, cloned["id"])
+        assert plain == "sk-shared-secret-12345"
+
+        create_leg(conn, {"id": "P-3", "provider_id": "p1", "name": "L3", "model_id": "m4"})
+        many = clone_leg_credentials_from_leg(conn, "P-3", "P-1")
+        assert len(many) == 1
+        assert get_credential_secret_for_runtime(conn, many[0]["id"])[1] == "sk-shared-secret-12345"
+
+        with pytest.raises(CatalogValidationError):
+            clone_leg_credential(conn, "Q-1", c1["id"])
+        with pytest.raises(CatalogValidationError):
+            clone_leg_credentials_from_leg(conn, "Q-1", "P-1")

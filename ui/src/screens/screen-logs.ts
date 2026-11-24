@@ -20,7 +20,20 @@ import type { NhPathHop } from "../components/logs/path-cell";
 import "../components/logs/tag-chip";
 import "../components/logs/turn-row";
 import type { NhTurnChildRequest } from "../components/logs/turn-row";
-import { calcCachePct, formatNumber, formatPct, formatTime, formatTokens, formatVnd } from "../lib/format-vi";
+import {
+  calcCachePct,
+  chainLabelForType,
+  chainVariantForType,
+  formatBridgeBadge,
+  formatErrorStageBadge,
+  formatNumber,
+  formatPct,
+  formatTime,
+  formatTokenBreakdown,
+  formatTurnErrorStageBadge,
+  formatVnd,
+  truncateMiddle,
+} from "../lib/format-vi";
 import { icons } from "../lib/icons";
 import { navigateTo, pushToast } from "../lib/toast-bus";
 
@@ -33,6 +46,8 @@ interface LogRequestItem {
   client_label: string;
   request_type: string;
   model_id: string;
+  src_proto?: string;
+  protocol?: string;
   path_summary: string;
   outcome_category: string;
   status_code: number;
@@ -43,10 +58,13 @@ interface LogRequestItem {
   total_tokens: number;
   cost_vnd: number;
   cache_pct: number | null;
+  final_error_class?: string;
   final_error_message: string;
+  warning_count?: number;
+  drift_count?: number;
   route_reason?: string;
   tags?: Array<{ tag: string }>;
-  attempts?: Array<{ attempt_no: number; leg_id: string; provider_id?: string; model_id?: string; key_masked?: string; status_code?: number; attempt_kind?: string; latency_ms?: number; script_action?: string; gate_reason?: string; error_message?: string }>;
+  attempts?: Array<{ attempt_no: number; leg_id: string; provider_id?: string; model_id?: string; dst_proto?: string; key_masked?: string; status_code?: number; attempt_kind?: string; error_class?: string; latency_ms?: number; script_action?: string; gate_reason?: string; error_message?: string }>;
 }
 
 interface LogTurnItem {
@@ -56,6 +74,9 @@ interface LogTurnItem {
   client_id: string;
   client_label: string;
   request_count: number;
+  request_types?: string[];
+  src_proto?: string;
+  protocol?: string;
   input_tokens: number;
   cached_tokens: number;
   output_tokens: number;
@@ -65,14 +86,91 @@ interface LogTurnItem {
   cache_pct: number | null;
   turn_status: "ok" | "error";
   recovered_count: number;
+  warning_count?: number;
+  drift_count?: number;
+  error_classes?: string[];
+  gate_blocked_count?: number;
+  client_4xx_count?: number;
+  unassigned_count?: number;
+  client_disabled_count?: number;
+  disconnected_count?: number;
   tags?: Array<{ tag: string }>;
+}
+
+interface WireAnomalyItem {
+  stage?: string;
+  code: string;
+  detail: string;
+  healed?: boolean;
+}
+
+interface WireStageSummary {
+  protocol?: string;
+  kind?: string;
+  skipped?: boolean;
+  schema_ok?: boolean;
+  top_keys?: string[];
+  message_count?: number;
+  input_item_count?: number;
+  content_count?: number;
+  tool_count?: number;
+  has_thinking_cfg?: boolean;
+  stream?: boolean | null;
+  frame_count?: number;
+  timeline?: Array<{ ev: string; count: number }>;
+  terminal_seen?: boolean;
+  status_code?: number;
+  error_class?: string;
+  choice_count?: number;
+  stop_reason?: string;
+  status?: string;
+  candidate_count?: number;
+  anomalies?: WireAnomalyItem[];
+}
+
+interface WireTraceShape {
+  mode?: "stream_sse" | "json";
+  src_proto?: string;
+  dst_proto?: string;
+  error_stage?: { code?: string; label?: string; source?: string };
+  stages?: {
+    client_req?: WireStageSummary;
+    upstream_req?: WireStageSummary;
+    upstream_res?: WireStageSummary;
+    client_res?: WireStageSummary;
+  };
+  anomalies?: WireAnomalyItem[];
+  healed_frames?: number;
+  ok?: boolean;
+}
+
+interface DiagnosticEventItem {
+  id?: number;
+  ts_utc?: string;
+  severity?: string;
+  category?: string;
+  event_code: string;
+  source?: string;
+  field?: string;
+  spec_ref?: string;
+  message_redacted?: string;
+  wire_shape?: WireTraceShape | string | null;
+}
+
+interface LogDiagnosticsResponse {
+  request_id: string;
+  trace_id?: string;
+  diagnostics?: DiagnosticEventItem[];
+  summary?: Record<string, unknown>;
 }
 
 function parseHops(summary: string, finalErr: boolean): NhPathHop[] {
   const parts = (summary || "").split("->").map((s) => s.trim()).filter(Boolean);
   return parts.map((legId, idx) => ({
     legId,
-    status: finalErr || idx < parts.length - 1 ? "error" : "ok",
+    status: legId.includes("(gate)")
+      ? "gate-blocked"
+      : (finalErr || idx < parts.length - 1 ? "error" : "ok"),
   }));
 }
 
@@ -99,6 +197,7 @@ export class NhScreenLogs extends LitElement {
   @state() private error = "";
   @state() private newRowsCount = 0;
   @state() private detail: LogRequestItem | null = null;
+  @state() private diagnostics: LogDiagnosticsResponse | null = null;
   @state() private turnChildren: Record<string, { items: NhTurnChildRequest[]; total: number; loading: boolean }> = {};
 
   protected createRenderRoot() { return this; }
@@ -160,7 +259,14 @@ export class NhScreenLogs extends LitElement {
 
   private async _openDetail(requestId: string): Promise<void> {
     try {
-      this.detail = await apiGet<LogRequestItem>(`/api/logs/requests/${encodeURIComponent(requestId)}`);
+      const encId = encodeURIComponent(requestId);
+      const [detRes, diagRes] = await Promise.allSettled([
+        apiGet<LogRequestItem>(`/api/logs/requests/${encId}`),
+        apiGet<LogDiagnosticsResponse>(`/api/logs/requests/${encId}/diagnostics`),
+      ]);
+      if (detRes.status === "rejected") throw detRes.reason;
+      this.detail = detRes.value;
+      this.diagnostics = diagRes.status === "fulfilled" ? diagRes.value : null;
       const dlg = this.querySelector<NhDialog>("#logs-detail-dlg");
       if (dlg) { if (dlg.hasUpdated) dlg.show(); else void dlg.updateComplete.then(() => dlg.show()); }
     } catch (err) {
@@ -176,19 +282,40 @@ export class NhScreenLogs extends LitElement {
       const res = await apiGet<{ items: LogRequestItem[]; turn_totals?: { cnt?: number } }>(
         `/api/logs/turns/${encodeURIComponent(sessionId)}/${encodeURIComponent(turnId)}/requests?offset=${offset}&limit=10`,
       );
-      const mapped: NhTurnChildRequest[] = (res.items ?? []).map((r) => ({
-        id: r.request_id,
-        timeText: formatTime(r.timestamp),
-        requestType: r.request_type,
-        modelId: r.model_id,
-        pathHops: parseHops(r.path_summary, r.outcome_category === "final_error"),
-        finalError: r.outcome_category === "final_error",
-        errorSnippet: r.final_error_message,
-        latencyMs: r.latency_ms,
-        totalTokens: r.total_tokens,
-        cachePct: r.cache_pct ?? calcCachePct(r.input_tokens, r.cached_tokens) ?? 0,
-        status: (r.outcome_category === "final_error" ? "error" : r.outcome_category === "recovered" ? "recovered" : r.outcome_category === "gate_blocked_all" ? "gate_blocked" : "ok"),
-      }));
+      const mapped: NhTurnChildRequest[] = (res.items ?? []).map((r) => {
+        const stBadge = formatErrorStageBadge(r);
+        const childStatus: NhTurnChildRequest["status"] =
+          r.outcome_category === "gate_blocked_all"
+            ? "gate_blocked"
+            : r.outcome_category === "recovered"
+              ? "recovered"
+              : (r.outcome_category === "final_error" || r.outcome_category === "client_4xx" || r.outcome_category === "unassigned_type" || r.outcome_category === "client_disabled" || (r.status_code ?? 200) >= 400)
+                ? "error"
+                : "ok";
+        return {
+          id: r.request_id,
+          timeText: formatTime(r.timestamp),
+          requestType: r.request_type,
+          modelId: r.model_id,
+          pathHops: parseHops(r.path_summary, r.outcome_category === "final_error"),
+          finalError: r.outcome_category === "final_error",
+          errorSnippet: r.final_error_message,
+          latencyMs: r.latency_ms,
+          totalTokens: r.total_tokens,
+          inputTokens: r.input_tokens,
+          outputTokens: r.output_tokens,
+          cachedTokens: r.cached_tokens,
+          costVnd: r.cost_vnd,
+          srcProto: r.src_proto,
+          protocol: r.protocol,
+          errorStageLabel: stBadge?.label,
+          errorStageVariant: stBadge?.variant,
+          driftCount: r.drift_count ?? 0,
+          gateBlocked: r.outcome_category === "gate_blocked_all",
+          cachePct: r.cache_pct ?? calcCachePct(r.input_tokens, r.cached_tokens) ?? 0,
+          status: childStatus,
+        };
+      });
       this.turnChildren = {
         ...this.turnChildren,
         [key]: { items: offset === 0 ? mapped : [...prev, ...mapped], total: res.turn_totals?.cnt ?? mapped.length, loading: false },
@@ -208,6 +335,95 @@ export class NhScreenLogs extends LitElement {
     } catch (err) {
       pushToast({ variant: "error", title: "Cập nhật tag thất bại", description: err instanceof Error ? err.message : String(err) });
     }
+  }
+
+  private _renderWireStageCard(title: string, stage: WireStageSummary | undefined) {
+    if (!stage) return nothing;
+    const isErr = stage.schema_ok === false || (stage.anomalies?.length ?? 0) > 0;
+    const stBadge = stage.skipped
+      ? html`<nh-badge size="xs" variant="neutral" label="Bỏ qua"></nh-badge>`
+      : isErr
+        ? html`<nh-badge size="xs" variant="warning" label="Cảnh báo"></nh-badge>`
+        : html`<nh-badge size="xs" variant="success" label="Hợp lệ"></nh-badge>`;
+    const metaParts: string[] = [];
+    if (typeof stage.message_count === "number") metaParts.push(`msgs=${stage.message_count}`);
+    if (typeof stage.input_item_count === "number") metaParts.push(`inputs=${stage.input_item_count}`);
+    if (typeof stage.content_count === "number") metaParts.push(`contents=${stage.content_count}`);
+    if (typeof stage.tool_count === "number" && stage.tool_count > 0) metaParts.push(`tools=${stage.tool_count}`);
+    if (stage.has_thinking_cfg) metaParts.push("thinking=on");
+    if (typeof stage.frame_count === "number") metaParts.push(`frames=${stage.frame_count}`);
+    if (typeof stage.terminal_seen === "boolean") metaParts.push(stage.terminal_seen ? "terminal=OK" : "thiếu terminal");
+    if (typeof stage.status_code === "number" && stage.status_code > 0) metaParts.push(`HTTP ${stage.status_code}`);
+    if (stage.error_class) metaParts.push(`err=${stage.error_class}`);
+    if (typeof stage.choice_count === "number") metaParts.push(`choices=${stage.choice_count}`);
+    if (typeof stage.candidate_count === "number") metaParts.push(`candidates=${stage.candidate_count}`);
+    if (stage.stop_reason) metaParts.push(`stop=${stage.stop_reason}`);
+    if (stage.status) metaParts.push(`status=${stage.status}`);
+    if (stage.top_keys?.length) metaParts.push(`keys: ${stage.top_keys.slice(0, 6).join(", ")}`);
+    return html`<div class=${`nh-wire-stage${isErr ? " nh-wire-stage--err" : ""}`}>
+      <div class="nh-wire-stage-top">
+        <span>${title} ${stage.protocol ? html`<code>${stage.protocol}</code>` : nothing}</span>
+        ${stBadge}
+      </div>
+      ${metaParts.length ? html`<div class="nh-wire-stage-meta">${metaParts.join(" · ")}</div>` : nothing}
+      ${stage.timeline?.length
+        ? html`<div class="nh-wire-timeline">${stage.timeline.map((t) => html`<span class="nh-wire-chip">${t.ev}${t.count > 1 ? ` ×${t.count}` : ""}</span>`)}</div>`
+        : nothing}
+    </div>`;
+  }
+
+  private _renderWireTracePanel() {
+    const events = this.diagnostics?.diagnostics ?? [];
+    const wireEv = events.find((e) => e.event_code === "NH_WIRE_ANOMALY" || e.event_code === "NH_WIRE_TRACE");
+    const otherDiags = events.filter((e) => e.event_code !== "NH_WIRE_TRACE" && e.event_code !== "NH_WIRE_ANOMALY");
+    let ws: WireTraceShape | null = null;
+    if (wireEv?.wire_shape) {
+      if (typeof wireEv.wire_shape === "string") {
+        try { ws = JSON.parse(wireEv.wire_shape) as WireTraceShape; } catch { ws = null; }
+      } else {
+        ws = wireEv.wire_shape;
+      }
+    }
+    const anomCount = ws?.anomalies?.length ?? 0;
+    const healedCount = ws?.healed_frames ?? 0;
+    const isWireClean = Boolean(ws && ws.ok !== false && anomCount === 0 && healedCount === 0);
+
+    return html`<div class="nh-stack">
+      ${ws
+        ? html`<div class="nh-wire-panel">
+            <div class="nh-wire-head">
+              <div class="nh-row-wrap" style="gap:0.375rem;">
+                <strong>Kiểm tra Wire 4 chặng (Zero-Content)</strong>
+                <nh-badge size="xs" variant="neutral" label=${ws.mode === "stream_sse" ? "SSE Stream" : "JSON"}></nh-badge>
+                ${ws.error_stage?.label && ws.error_stage.code !== "ok"
+                  ? html`<nh-badge size="xs" variant="error" label=${ws.error_stage.label}></nh-badge>`
+                  : nothing}
+              </div>
+              <nh-badge
+                size="xs"
+                variant=${isWireClean ? "success" : "warning"}
+                label=${isWireClean ? "Chuẩn Wire" : `⚠ ${anomCount} bất thường${healedCount > 0 ? ` · Tự vá ${healedCount} khung` : ""}`}
+              ></nh-badge>
+            </div>
+            <div class="nh-wire-stages">
+              ${this._renderWireStageCard("1. Client Req", ws.stages?.client_req)}
+              ${this._renderWireStageCard("2. Upstream Req", ws.stages?.upstream_req)}
+              ${this._renderWireStageCard("3. Upstream Res", ws.stages?.upstream_res)}
+              ${this._renderWireStageCard("4. Client Res", ws.stages?.client_res)}
+            </div>
+            ${anomCount > 0
+              ? html`<div class="nh-wire-anomalies">${(ws.anomalies ?? []).map((a) => html`<div><code>${a.stage || "wire"}</code>: <strong>${a.code}</strong> — ${a.detail}${a.healed ? " (Đã tự vá)" : ""}</div>`)}</div>`
+              : nothing}
+          </div>`
+        : html`<p class="nh-kpi-sub">Chưa có bản ghi Wire Trace 4 chặng cho request này.</p>`}
+      ${otherDiags.length > 0
+        ? html`<nh-collapsible
+            variant="details"
+            heading=${`Sự kiện chẩn đoán khác (${otherDiags.length})`}
+            .body=${html`<div class="nh-stack">${otherDiags.map((d) => html`<div class="nh-between"><span><code>${d.event_code}</code> · ${d.message_redacted || d.field || ""}</span><nh-badge size="xs" variant=${d.severity === "ERROR" ? "error" : d.severity === "WARNING" ? "warning" : "neutral"} label=${d.severity || "INFO"}></nh-badge></div>`)}</div>`}
+          ></nh-collapsible>`
+        : nothing}
+    </div>`;
   }
 
   render() {
@@ -271,10 +487,51 @@ export class NhScreenLogs extends LitElement {
                   clickable
                   .columns=${[
                     { key: "timestamp", label: "Thời gian", rowHeader: true, render: (r: LogRequestItem) => formatTime(r.timestamp) },
-                    { key: "client_label", label: "Client", render: (r: LogRequestItem) => html`<nh-badge size="xs" variant="info" label=${r.client_label || r.client_id}></nh-badge>` },
-                    { key: "model_id", label: "Model / Loại", render: (r: LogRequestItem) => html`<span style="font-size:0.75rem;">${r.model_id} · <nh-badge size="xs" variant="neutral" label=${r.request_type}></nh-badge></span>` },
-                    { key: "path", label: "Đường đi", render: (r: LogRequestItem) => html`<nh-path-cell .hops=${parseHops(r.path_summary, r.outcome_category === "final_error")} ?gate-blocked=${r.outcome_category === "gate_blocked_all"} ?final-error=${r.outcome_category === "final_error"} error-snippet=${r.final_error_message || ""}></nh-path-cell>` },
-                    { key: "tokens", label: "Tokens / Cache", numeric: true, render: (r: LogRequestItem) => `${formatTokens(r.total_tokens)} (${r.cache_pct ?? 0}%)` },
+                    { key: "request_type", label: "Loại", render: (r: LogRequestItem) => html`<nh-badge size="xs" variant=${chainVariantForType(r.request_type)} label=${chainLabelForType(r.request_type)}></nh-badge>` },
+                    {
+                      key: "client_label",
+                      label: "Client",
+                      render: (r: LogRequestItem) => {
+                        const full = r.client_label || r.client_id;
+                        return html`<span title=${full}><nh-badge size="xs" variant="info" label=${truncateMiddle(full, 16, 7, 5)}></nh-badge></span>`;
+                      },
+                    },
+                    { key: "model_id", label: "Model", render: (r: LogRequestItem) => html`<code class="nh-logs-model">${r.model_id || "—"}</code>` },
+                    {
+                      key: "protocol",
+                      label: "Giao thức",
+                      render: (r: LogRequestItem) => {
+                        const pb = formatBridgeBadge(r.src_proto, r.protocol);
+                        return pb
+                          ? html`<span title=${pb.title}><nh-badge size="xs" variant=${pb.bridged ? "info" : "neutral"} label=${pb.label}></nh-badge></span>`
+                          : html`<span class="nh-kpi-sub">—</span>`;
+                      },
+                    },
+                    {
+                      key: "path",
+                      label: "Đường đi / Nguồn lỗi",
+                      render: (r: LogRequestItem) => {
+                        const st = formatErrorStageBadge(r);
+                        return html`<div class="nh-logs-path-stack">
+                          <nh-path-cell .hops=${parseHops(r.path_summary, r.outcome_category === "final_error")} ?gate-blocked=${r.outcome_category === "gate_blocked_all"} ?final-error=${r.outcome_category === "final_error"} error-snippet=${r.final_error_message || ""}></nh-path-cell>
+                          ${st || (r.drift_count ?? 0) > 0
+                            ? html`<div class="nh-row-wrap" style="gap:0.25rem;">
+                                ${st ? html`<span title=${st.title}><nh-badge size="xs" variant=${st.variant} label=${st.label}></nh-badge></span>` : nothing}
+                                ${(r.drift_count ?? 0) > 0 ? html`<nh-badge size="xs" variant="warning" label=${`⚠ Wire (${r.drift_count})`}></nh-badge>` : nothing}
+                              </div>`
+                            : nothing}
+                        </div>`;
+                      },
+                    },
+                    {
+                      key: "tokens",
+                      label: "Tokens / Cache",
+                      numeric: true,
+                      render: (r: LogRequestItem) => {
+                        const tb = formatTokenBreakdown(r.input_tokens, r.output_tokens, r.cached_tokens, r.cache_pct);
+                        return html`<span class="nh-tok-cell" title=${tb.title}>In ${tb.inputText} <span class="nh-tok-sep">|</span> Out ${tb.outputText} <span class="nh-tok-sep">|</span> <span class=${tb.hasCache ? "nh-tok-cache" : ""}>Cache ${tb.cacheText} <span class="nh-tok-sep">|</span> ${tb.pctText}</span></span>`;
+                      },
+                    },
                     { key: "latency_ms", label: "Độ trễ", numeric: true, render: (r: LogRequestItem) => `${formatNumber(r.latency_ms)} ms` },
                     { key: "cost_vnd", label: "Chi phí", numeric: true, render: (r: LogRequestItem) => formatVnd(r.cost_vnd) },
                     { key: "tags", label: "Tags", render: (r: LogRequestItem) => html`${(r.tags ?? []).map((t) => html`<nh-tag-chip mode="chip" label=${t.tag}></nh-tag-chip>`)}` },
@@ -292,15 +549,27 @@ export class NhScreenLogs extends LitElement {
                 ${this.turns.map((t) => {
                   const key = `${t.session_id}::${t.turn_id}`;
                   const ch = this.turnChildren[key];
+                  const turnErr = formatTurnErrorStageBadge(t);
                   return html`<nh-turn-row
                     session-id=${t.session_id}
                     turn-id=${t.turn_id}
                     turn-label=${`${t.turn_id} (${formatTime(t.started_at)})`}
-                    client-name=${t.client_label || t.client_id}
+                    client-name=${truncateMiddle(t.client_label || t.client_id, 16, 7, 5)}
+                    .requestTypes=${t.request_types ?? []}
+                    src-proto=${t.src_proto ?? ""}
+                    protocol=${t.protocol ?? ""}
                     request-count=${t.request_count}
+                    input-tokens=${t.input_tokens ?? 0}
+                    output-tokens=${t.output_tokens ?? 0}
+                    cached-tokens=${t.cached_tokens ?? 0}
+                    cost-vnd=${t.cost_vnd ?? 0}
                     total-tokens=${t.total_tokens ?? (t.input_tokens + t.output_tokens)}
                     latency-ms=${Math.round(t.latency_ms ?? 0)}
                     cache-pct=${t.cache_pct ?? 0}
+                    drift-count=${t.drift_count ?? 0}
+                    error-stage-label=${turnErr?.label ?? ""}
+                    error-stage-variant=${turnErr?.variant ?? "error"}
+                    error-stage-title=${turnErr?.title ?? ""}
                     status=${t.turn_status === "error" ? "error" : t.recovered_count > 0 ? "recovered" : "ok"}
                     .tags=${(t.tags ?? []).map((x) => x.tag)}
                     .requests=${ch?.items ?? []}
@@ -330,33 +599,52 @@ export class NhScreenLogs extends LitElement {
         closedby="any"
         heading=${this.detail ? `Chi tiết Request ${this.detail.request_id}` : "Chi tiết Request"}
         .body=${this.detail
-          ? html`<div class="nh-stack">
-              <div class="nh-between">
-                <span>${this.detail.client_label || this.detail.client_id} · <code>${this.detail.model_id}</code> · HTTP ${this.detail.status_code}</span>
-                <span>${formatVnd(this.detail.cost_vnd)} · ${formatNumber(this.detail.latency_ms)} ms</span>
-              </div>
-              <nh-tag-chip
-                mode="bar"
-                .tags=${(this.detail.tags ?? []).map((t) => t.tag)}
-                .availableTags=${this.allTags}
-                @nh-tag-add=${(e: CustomEvent<{ tag: string }>) => this.detail && void this._toggleTag(this.detail.request_id, e.detail.tag, true)}
-                @nh-tag-remove=${(e: CustomEvent<{ tag: string }>) => this.detail && void this._toggleTag(this.detail.request_id, e.detail.tag, false)}
-              ></nh-tag-chip>
-              <nh-attempt-list
-                route-reason=${this.detail.route_reason || ""}
-                .attempts=${(this.detail.attempts ?? []).map((a): NhAttemptItem => ({
-                  attemptNo: a.attempt_no,
-                  legId: a.leg_id,
-                  providerName: a.provider_id,
-                  modelId: a.model_id,
-                  maskedKey: a.key_masked,
-                  statusCode: a.status_code,
-                  outcome: a.attempt_kind === "gate_blocked" ? "gate_blocked" : (a.status_code && a.status_code >= 400 ? "error" : "ok"),
-                  latencyMs: a.latency_ms,
-                  scriptAction: a.script_action,
-                  gateReason: a.gate_reason,
-                  errorMessage: a.error_message,
-                }))}
+          ? (() => {
+              const d = this.detail;
+              const pb = formatBridgeBadge(d.src_proto, d.protocol);
+              const detStage = formatErrorStageBadge(d);
+              const tb = formatTokenBreakdown(d.input_tokens, d.output_tokens, d.cached_tokens, d.cache_pct);
+              return html`<div class="nh-stack">
+                <div class="nh-between">
+                  <span class="nh-row-wrap" style="gap:0.375rem;">
+                    <nh-badge size="xs" variant=${chainVariantForType(d.request_type)} label=${chainLabelForType(d.request_type)}></nh-badge>
+                    <span>${d.client_label || d.client_id}</span>
+                    <code>${d.model_id}</code>
+                    ${pb ? html`<span title=${pb.title}><nh-badge size="xs" variant=${pb.bridged ? "info" : "neutral"} label=${pb.label}></nh-badge></span>` : nothing}
+                    <span>HTTP ${d.status_code}</span>
+                    ${detStage ? html`<span title=${detStage.title}><nh-badge size="xs" variant=${detStage.variant} label=${detStage.label}></nh-badge></span>` : nothing}
+                  </span>
+                  <span class="nh-row-wrap" style="gap:0.5rem;">
+                    <span class="nh-tok-cell" title=${tb.title}>In ${tb.inputText} <span class="nh-tok-sep">|</span> Out ${tb.outputText} <span class="nh-tok-sep">|</span> <span class=${tb.hasCache ? "nh-tok-cache" : ""}>Cache ${tb.cacheText} <span class="nh-tok-sep">|</span> ${tb.pctText}</span></span>
+                    <span>${formatVnd(d.cost_vnd)} · ${formatNumber(d.latency_ms)} ms</span>
+                  </span>
+                </div>
+                <nh-tag-chip
+                  mode="bar"
+                  .tags=${(d.tags ?? []).map((t) => t.tag)}
+                  .availableTags=${this.allTags}
+                  @nh-tag-add=${(e: CustomEvent<{ tag: string }>) => this.detail && void this._toggleTag(this.detail.request_id, e.detail.tag, true)}
+                  @nh-tag-remove=${(e: CustomEvent<{ tag: string }>) => this.detail && void this._toggleTag(this.detail.request_id, e.detail.tag, false)}
+                ></nh-tag-chip>
+                <nh-attempt-list
+                  route-reason=${d.route_reason || ""}
+                  .attempts=${(d.attempts ?? []).map((a): NhAttemptItem => ({
+                    attemptNo: a.attempt_no,
+                    legId: a.leg_id,
+                    providerName: a.provider_id,
+                    modelId: a.model_id,
+                    srcProto: d.src_proto,
+                    dstProto: a.dst_proto,
+                    maskedKey: a.key_masked,
+                    statusCode: a.status_code,
+                    outcome: a.attempt_kind === "gate_blocked" ? "gate_blocked" : (a.status_code && a.status_code >= 400 ? "error" : "ok"),
+                    latencyMs: a.latency_ms,
+                    scriptAction: a.script_action,
+                    gateReason: a.gate_reason,
+                    errorMessage: a.error_message,
+                    errorClass: a.error_class,
+                    attemptKind: a.attempt_kind,
+                  }))}
                 @nh-attempt-filter-leg=${(e: CustomEvent<{ legId: string }>) => {
                   this.legId = e.detail.legId;
                   this.page = 1;
@@ -368,7 +656,9 @@ export class NhScreenLogs extends LitElement {
                   navigateTo({ tab: "studio", legId: e.detail.legId });
                 }}
               ></nh-attempt-list>
-            </div>`
+              ${this._renderWireTracePanel()}
+            </div>`;
+            })()
           : nothing}
         .footer=${html`<nh-button variant="secondary" label="Đóng" @nh-click=${() => this.querySelector<NhDialog>("#logs-detail-dlg")?.close()}></nh-button>`}
       ></nh-dialog>

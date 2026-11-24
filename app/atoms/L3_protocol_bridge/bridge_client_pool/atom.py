@@ -58,7 +58,7 @@ class BridgePoolConfig:
     max_total_bytes: int = SIDECAR_MAX_TOTAL_BYTES
     default_ttl_s: float = SIDECAR_DEFAULT_TTL_S
     connect_timeout_s: float = 10.0
-    read_timeout_s: float = 120.0
+    read_timeout_s: float = 300.0
     write_timeout_s: float = 30.0
     pool_timeout_s: float = 10.0
     max_connections: int = 200

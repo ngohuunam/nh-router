@@ -200,7 +200,7 @@ def _cmd_serve(ns: argparse.Namespace, _ctx: InvocationContext) -> CliResult:
     os.environ["NH_ROUTER_HOST"] = host
     os.environ["NH_ROUTER_PORT"] = str(port)
     try:
-        uvicorn.run("app.main:app", host=host, port=port)
+        uvicorn.run("app.main:app", host=host, port=port, proxy_headers=False)
     finally:
         for k, v in prev.items():
             if v is None:

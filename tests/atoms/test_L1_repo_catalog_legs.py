@@ -95,3 +95,22 @@ def test_m7_r2_leg_validates_time_windows_and_error_script(tmp_path: Path) -> No
             update_leg(conn, lg["id"], {"time_windows": ["bad"]})
         with pytest.raises(CatalogValidationError):
             update_leg(conn, lg["id"], {"error_script": {"bogus": []}})
+
+
+def test_default_leg_capabilities_support_all_five_gates(tmp_path: Path) -> None:
+    from app.atoms.L1_persistence.repo_catalog_legs import DEFAULT_LEG_CAPABILITIES
+
+    for cap in ("TEXT", "TOOL", "VISION", "IMAGE", "VIDEO"):
+        assert DEFAULT_LEG_CAPABILITIES[cap]["supported"] is True
+    db = tmp_path / "caps.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        leg = create_leg(conn, {"provider_id": "p1", "name": "Vis", "model_id": "gpt-4o"})
+        for cap in ("TEXT", "TOOL", "VISION", "IMAGE", "VIDEO"):
+            assert leg["capabilities"][cap]["supported"] is True
+        assert leg["capabilities"]["TEXT"]["mode"] == "allow"
+        assert leg["capabilities"]["VISION"]["mode"] == "block"

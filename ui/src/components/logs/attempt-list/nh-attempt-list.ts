@@ -1,6 +1,6 @@
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { formatNumber } from "../../../lib/format-vi";
+import { formatBridgeBadge, formatErrorStageBadge, formatNumber } from "../../../lib/format-vi";
 import { icons } from "../../../lib/icons";
 import "../../common/badge";
 import "../../common/button";
@@ -12,6 +12,8 @@ export interface NhAttemptItem {
   legId: string;
   providerName?: string;
   modelId?: string;
+  srcProto?: string;
+  dstProto?: string;
   maskedKey?: string;
   statusCode?: number;
   outcome?: "ok" | "error" | "cooldown" | "gate_blocked" | "retried";
@@ -19,6 +21,8 @@ export interface NhAttemptItem {
   scriptAction?: string;
   gateReason?: string;
   errorMessage?: string;
+  errorClass?: string;
+  attemptKind?: string;
 }
 
 const CIRCLED = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩"];
@@ -127,11 +131,13 @@ export class NhAttemptList extends LitElement {
             ${this.attempts.map((a, idx) => {
               const numLabel = CIRCLED[idx] ?? `${a.attemptNo || idx + 1}.`;
               const isErr = a.outcome === "error" || (typeof a.statusCode === "number" && a.statusCode >= 400);
+              const pb = formatBridgeBadge(a.srcProto, a.dstProto);
               return html`<li class=${`nh-attempt-list__item ${isErr ? "nh-attempt-list__item--error" : ""}`}>
                 <div class="nh-attempt-list__top">
                   <div class="nh-attempt-list__left">
                     <span class="nh-attempt-list__num">${numLabel}</span>
                     <span class="nh-attempt-list__leg">${a.legId}</span>
+                    ${pb ? html`<span title=${pb.title}><nh-badge size="xs" variant=${pb.bridged ? "info" : "neutral"} label=${pb.label}></nh-badge></span>` : nothing}
                     ${a.providerName || a.modelId
                       ? html`<span class="nh-attempt-list__meta">${[a.providerName, a.modelId].filter(Boolean).join(" · ")}</span>`
                       : nothing}
@@ -141,6 +147,23 @@ export class NhAttemptList extends LitElement {
                   </div>
                   <div class="nh-attempt-list__left">
                     <nh-badge size="xs" variant=${this._badgeVariant(a)} label=${a.statusCode ? `HTTP ${a.statusCode}` : (a.outcome || "—")}></nh-badge>
+                    ${(() => {
+                      const stage = a.outcome === "ok"
+                        ? null
+                        : formatErrorStageBadge({
+                            outcome_category: a.attemptKind === "gate_blocked" || a.outcome === "gate_blocked"
+                              ? "gate_blocked_all"
+                              : a.outcome === "retried"
+                                ? "recovered"
+                                : "final_error",
+                            status_code: a.statusCode,
+                            final_error_class: a.errorClass,
+                            final_error_message: a.gateReason || a.errorMessage,
+                          });
+                      return stage
+                        ? html`<span title=${stage.title}><nh-badge size="xs" variant=${stage.variant} label=${stage.label}></nh-badge></span>`
+                        : nothing;
+                    })()}
                     ${typeof a.latencyMs === "number"
                       ? html`<span class="nh-attempt-list__latency">${formatNumber(a.latencyMs)} ms</span>`
                       : nothing}

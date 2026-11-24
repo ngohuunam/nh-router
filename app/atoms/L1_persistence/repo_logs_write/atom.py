@@ -22,6 +22,7 @@ _EMPTY_STR_COLS = (
     "provider_id",
     "leg_id",
     "model_id",
+    "src_proto",
     "protocol",
     "final_error_class",
     "key_fingerprint",

@@ -187,7 +187,7 @@ def _build_log_bundle(
     *,
     request_id: str, session_id: str, turn_id: str, client: Any, request_type: str,
     selection: RouteSelection | None, attempts: Sequence[AttemptTrace],
-    ok_leg: Any = None, ok_prov: Any = None, ok_gate: Any = None, ok_proto: str = "",
+    ok_leg: Any = None, ok_prov: Any = None, ok_gate: Any = None, ok_proto: str = "", src_proto: str = "",
     usage: CanonicalUsage | None = None, outcome_category: str = "success", status_code: int = 200,
     error_class: str = "", error_message: str = "", latency_ms: float = 0.0, config_version: int = 1,
     prefix_hash: str = "", user_prompt: str = "", known_secrets: Iterable[str] = (), now_ts: float | None = None,
@@ -218,13 +218,17 @@ def _build_log_bundle(
     ctx, col = get_log_context(), get_event_collector()
     ev_snap = col.snapshot() if col is not None else []
     w_cnt = sum(1 for e in ev_snap if str(e.get("severity") or "").upper() in ("WARNING", "ERROR"))
-    d_cnt = sum(1 for e in ev_snap if str(e.get("category") or "") in ("stream_drift", "response_drift"))
+    d_cnt = sum(
+        1 for e in ev_snap
+        if str(e.get("category") or "") in ("stream_drift", "response_drift")
+        or (str(e.get("category") or "") == "wire_trace" and str(e.get("severity") or "").upper() in ("WARNING", "ERROR"))
+    )
     if not ev_snap:
         for a in attempts:
             for w in a.warnings:
                 sev, cat = classify_bridge_code(str(w.get("code") or ""), has_wire_shape=w.get("wire_shape") is not None)
                 w_cnt += 1 if sev in ("WARNING", "ERROR") else 0
-                d_cnt += 1 if cat in ("stream_drift", "response_drift") else 0
+                d_cnt += 1 if (cat in ("stream_drift", "response_drift") or (cat == "wire_trace" and sev in ("WARNING", "ERROR"))) else 0
     log_data = {
         "request_id": request_id, "trace_id": trace_id or (ctx.trace_id if ctx else ""),
         "timestamp": ts, "session_id": session_id, "session_source": session_source,
@@ -234,7 +238,7 @@ def _build_log_bundle(
         "provider_id": str(_f(ok_prov, "id", "") or (last_a.provider_id if last_a else "")),
         "leg_id": str(_f(ok_leg, "id", "") or (last_a.leg_id if last_a else "")),
         "model_id": str(_f(ok_leg, "model_id", "") or (last_a.model_id if last_a else "")),
-        "protocol": ok_proto or (last_a.dst_proto if last_a else ""),
+        "src_proto": src_proto, "protocol": ok_proto or (last_a.dst_proto if last_a else ""),
         "config_version": config_version, "path_summary": ps, "path_full": pf,
         "outcome_category": outcome_category, "status_code": status_code, "final_error_class": error_class,
         "final_error_message": sanitize_error_message(error_message, known_secrets=known_secrets),

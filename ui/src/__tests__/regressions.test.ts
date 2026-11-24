@@ -71,7 +71,7 @@ function stubRouterFetch() {
     if (u.includes("/dashboard")) return jsonRes(MOCK_DASHBOARD);
     if (u.includes("/logs/turns")) return jsonRes({ items: MOCK_TURNS, total: 1 });
     if (u.includes("/logs/requests")) return jsonRes({ items: [], total: 0 });
-    return jsonRes({ items: [], status: "ok", mode: "local_trusted", capabilities: [], version: "0.3.0" });
+    return jsonRes({ items: [], status: "ok", mode: "local_trusted", capabilities: [], version: "0.3.1" });
   }));
   return urls;
 }

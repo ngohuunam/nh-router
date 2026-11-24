@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
@@ -21,6 +22,30 @@ from app.config import ROOT_DIR, get_settings
 
 _LOG_MAX_BYTES = 5 * 1024 * 1024
 _LOG_LEVELS = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
+STATUS_TEXT = {
+    "running": "Đang chạy", "running_external": "Đang chạy ngoài",
+    "starting": "Đang khởi động", "stopped": "Đã dừng", "error": "Lỗi khởi chạy",
+}
+
+
+def format_tray_status_title(snap: Mapping[str, Any], port: int, tray_version: str) -> str:
+    st = str(snap.get("state", "stopped"))
+    srv_ver = str((snap.get("health") or {}).get("version") or "").strip()
+    st_txt = STATUS_TEXT.get(st, st)
+    if srv_ver and srv_ver != tray_version:
+        return f"NH Router v{srv_ver} (Tray v{tray_version}!) — {st_txt} (:{port})"
+    return f"NH Router v{srv_ver or tray_version} — {st_txt} (:{port})"
+
+
+def format_tray_version_line(snap: Mapping[str, Any], tray_version: str) -> str:
+    health = snap.get("health") or {}
+    srv_ver, rv = str(health.get("version") or "").strip(), health.get("routing_version")
+    if not srv_ver:
+        return f"Phiên bản: Tray v{tray_version} (Server ngoại tuyến)"
+    rv_txt = f" · r{rv}" if rv is not None else ""
+    if srv_ver != tray_version:
+        return f"Phiên bản: Server v{srv_ver} ≠ Tray v{tray_version}{rv_txt} (cần khởi động lại)"
+    return f"Phiên bản: v{srv_ver}{rv_txt} (Server & Tray khớp)"
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +55,7 @@ class TrayConfig:
     bridge_log_level: str = "WARNING"
     allow_loopback_upstream: bool = False
     auto_start: bool = True
+    tailnet_host: str = ""
 
     def __post_init__(self) -> None:
         if not isinstance(self.host, str) or not self.host.strip() or self.host != self.host.strip():
@@ -38,6 +64,9 @@ class TrayConfig:
             raise ValueError(f"port must be in 1..65535, got {self.port!r}")
         if self.bridge_log_level not in _LOG_LEVELS:
             raise ValueError(f"Invalid bridge_log_level: {self.bridge_log_level!r}")
+        th = self.tailnet_host
+        if not isinstance(th, str) or th != th.strip() or any(c.isspace() or c in "/:" for c in th):
+            raise ValueError(f"Invalid tailnet_host: {th!r}")
 
 
 def load_tray_config(data_dir: Path) -> TrayConfig:
@@ -56,6 +85,7 @@ def load_tray_config(data_dir: Path) -> TrayConfig:
             bridge_log_level=str(raw.get("bridge_log_level", d.bridge_log_level)).strip().upper() or "WARNING",
             allow_loopback_upstream=bool(raw.get("allow_loopback_upstream", d.allow_loopback_upstream)),
             auto_start=bool(raw.get("auto_start", d.auto_start)),
+            tailnet_host=str(raw.get("tailnet_host", d.tailnet_host)).strip(),
         )
     except (OSError, ValueError, TypeError, json.JSONDecodeError):
         return d
@@ -90,12 +120,8 @@ class ManagedRouterProcess:
     """Manage the background NH Router FastAPI server process for the tray app."""
 
     def __init__(
-        self,
-        cfg: TrayConfig,
-        data_dir: Path,
-        *,
-        python_exe: str | None = None,
-        command_override: Sequence[str] | None = None,
+        self, cfg: TrayConfig, data_dir: Path, *,
+        python_exe: str | None = None, command_override: Sequence[str] | None = None,
     ) -> None:
         self.cfg, self.data_dir = cfg, Path(data_dir)
         self.python_exe = python_exe or sys.executable
@@ -119,17 +145,16 @@ class ManagedRouterProcess:
     def build_env(self) -> dict[str, str]:
         env = dict(os.environ)
         key, _ = ensure_persistent_secret_key(self.data_dir, env)
-        env.update(
-            {
-                "NH_ROUTER_DATA_DIR": str(self.data_dir),
-                "NH_ROUTER_HOST": self.cfg.host,
-                "NH_ROUTER_PORT": str(self.cfg.port),
-                "NH_ROUTER_SECRET_KEY": key,
-                "NH_BRIDGE_LOG_LEVEL": self.cfg.bridge_log_level,
-                "NH_ALLOW_LOOPBACK_UPSTREAM": "1" if self.cfg.allow_loopback_upstream else "0",
-                "PYTHONUTF8": "1",
-            }
-        )
+        env.update({
+            "NH_ROUTER_DATA_DIR": str(self.data_dir),
+            "NH_ROUTER_HOST": self.cfg.host, "NH_ROUTER_PORT": str(self.cfg.port),
+            "NH_ROUTER_SECRET_KEY": key, "NH_BRIDGE_LOG_LEVEL": self.cfg.bridge_log_level,
+            "NH_ALLOW_LOOPBACK_UPSTREAM": "1" if self.cfg.allow_loopback_upstream else "0", "PYTHONUTF8": "1",
+        })
+        if self.cfg.tailnet_host and not env.get("NH_ROUTER_LOCAL_ORIGIN_REGEX", "").strip():
+            env["NH_ROUTER_LOCAL_ORIGIN_REGEX"] = (
+                rf"^https?://(127\.0\.0\.1|localhost|\[::1\]|{re.escape(self.cfg.tailnet_host)})(:\d+)?$"
+            )
         return env
 
     def _local_req(self, method: str, path: str, timeout_s: float, headers: dict[str, str] | None = None) -> httpx.Response | None:
@@ -155,6 +180,14 @@ class ManagedRouterProcess:
             return False, "Không kết nối được server"
         return (True, "Đã tải lại cấu hình RAM") if 200 <= r.status_code < 300 else (False, f"HTTP {r.status_code}")
 
+    def build_uvicorn_cmd(self) -> list[str]:
+        lvl = os.environ.get("NH_TRAY_LOG_LEVEL", "warning").strip().lower() or "warning"
+        return [
+            self.python_exe, "-m", "uvicorn", "app.main:app",
+            "--host", self.cfg.host, "--port", str(self.cfg.port),
+            "--no-proxy-headers", "--log-level", lvl,
+        ]
+
     def start(self) -> tuple[bool, str]:
         if self._proc is not None and self._proc.poll() is None:
             return True, str(self.status_snapshot()["state"])
@@ -167,12 +200,7 @@ class ManagedRouterProcess:
             bak.unlink(missing_ok=True)
             self.log_file.replace(bak)
         self._last_error = ""
-        base_cmd = [
-            self.python_exe, "-m", "uvicorn", "app.main:app",
-            "--host", self.cfg.host, "--port", str(self.cfg.port),
-            "--log-level", os.environ.get("NH_TRAY_LOG_LEVEL", "warning").strip().lower() or "warning",
-        ]
-        cmd = list(self.command_override or base_cmd)
+        cmd = list(self.command_override or self.build_uvicorn_cmd())
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
         with self.log_file.open("a", encoding="utf-8") as fp:
             self._proc = subprocess.Popen(

@@ -465,3 +465,29 @@ def test_m7_r1_caps_validator_base_layers_and_startup_audit() -> None:
     issues = audit_snapshot_capabilities(snap)
     assert any("L1" in item and "unknown_capability_key" in item for item in issues)
     assert any("L2" in item and "invalid_capability_layer" in item for item in issues)
+
+
+def test_default_read_timeout_300s_and_env_override(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.config import get_settings
+
+    assert BridgePoolConfig().read_timeout_s == 300.0
+    monkeypatch.delenv("NH_ROUTER_UPSTREAM_READ_TIMEOUT", raising=False)
+    assert get_settings().upstream_read_timeout_sec == 300.0
+
+    monkeypatch.setenv("NH_ROUTER_UPSTREAM_READ_TIMEOUT", "420.5")
+    assert get_settings().upstream_read_timeout_sec == 420.5
+
+    for invalid in ("0", "-1", "nan"):
+        monkeypatch.setenv("NH_ROUTER_UPSTREAM_READ_TIMEOUT", invalid)
+        with pytest.raises(ValueError):
+            get_settings()
+
+    reset_bridge_pool(reset_sidecar=True)
+    init_bridge_pool()
+    try:
+        async def _grab_timeout() -> float | None:
+            return get_async_http_client().timeout.read
+
+        assert asyncio.run(_grab_timeout()) == 300.0
+    finally:
+        reset_bridge_pool(reset_sidecar=True)

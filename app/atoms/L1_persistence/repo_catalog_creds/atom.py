@@ -34,6 +34,22 @@ from app.atoms.L1_persistence.repo_row_codec import (
 )
 
 
+def _insert_cred_row(
+    conn: sqlite3.Connection,
+    leg_id: str,
+    row: Mapping[str, Any],
+    new_gen: int,
+    ts: float,
+) -> dict[str, Any]:
+    insert_catalog_row(conn, "leg_credentials", row, "Credential")
+    conn.execute(
+        "UPDATE legs SET key_generation = ?, entity_revision = entity_revision + 1, updated_at = ? WHERE id = ?",
+        (new_gen, ts, leg_id),
+    )
+    bump_catalog_revision(conn, ts)
+    return rows_to_dicts(conn.execute(f"SELECT {_CRED_COLS} FROM leg_credentials WHERE id = ?", (row["id"],)))[0]
+
+
 def add_leg_credential(
     conn: sqlite3.Connection,
     leg_id: str,
@@ -65,13 +81,65 @@ def add_leg_credential(
         "sort_order": parse_catalog_int(data.get("sort_order", 0), "sort_order"),
         "created_at": ts,
     }
-    insert_catalog_row(conn, "leg_credentials", row, "Credential")
-    conn.execute(
-        "UPDATE legs SET key_generation = ?, entity_revision = entity_revision + 1, updated_at = ? WHERE id = ?",
-        (new_gen, ts, leg_id),
+    return _insert_cred_row(conn, leg_id, row, new_gen, ts)
+
+
+def clone_leg_credential(
+    conn: sqlite3.Connection,
+    leg_id: str,
+    source_cred_id: str,
+    *,
+    label: str | None = None,
+    now: float | None = None,
+) -> dict[str, Any]:
+    target_leg, ts = get_leg(conn, leg_id, include_credentials=False), _ts(now)
+    src = one_row(
+        conn,
+        "SELECT leg_id, cred_type, label, secret_ciphertext, masked_value, key_fingerprint, "
+        "oauth_email, oauth_refresh_ciphertext, oauth_expires_at, sort_order FROM leg_credentials WHERE id = ?",
+        (source_cred_id,),
+        f"Credential not found: {source_cred_id}",
     )
-    bump_catalog_revision(conn, ts)
-    return rows_to_dicts(conn.execute(f"SELECT {_CRED_COLS} FROM leg_credentials WHERE id = ?", (cid,)))[0]
+    src_leg = get_leg(conn, src["leg_id"], include_credentials=False)
+    if src_leg["provider_id"] != target_leg["provider_id"]:
+        raise CatalogValidationError("Source credential must belong to the same provider")
+    new_gen = int(target_leg["key_generation"]) + 1
+    row = {
+        "id": f"cred-{secrets.token_hex(6)}",
+        "leg_id": leg_id,
+        "cred_type": src["cred_type"],
+        "label": req_str_field(label, "label") if label is not None else src["label"],
+        "secret_ciphertext": src["secret_ciphertext"],
+        "masked_value": src["masked_value"],
+        "key_fingerprint": src["key_fingerprint"],
+        "key_generation": new_gen,
+        "oauth_email": src["oauth_email"],
+        "oauth_refresh_ciphertext": src["oauth_refresh_ciphertext"],
+        "oauth_expires_at": src["oauth_expires_at"],
+        "status": "active",
+        "cooldown_until": 0.0,
+        "sort_order": src["sort_order"],
+        "created_at": ts,
+    }
+    return _insert_cred_row(conn, leg_id, row, new_gen, ts)
+
+
+def clone_leg_credentials_from_leg(
+    conn: sqlite3.Connection,
+    target_leg_id: str,
+    source_leg_id: str,
+    *,
+    now: float | None = None,
+) -> list[dict[str, Any]]:
+    tgt = get_leg(conn, target_leg_id, include_credentials=False)
+    src = get_leg(conn, source_leg_id, include_credentials=False)
+    if src["provider_id"] != tgt["provider_id"]:
+        raise CatalogValidationError("Source leg must belong to the same provider")
+    rows = conn.execute(
+        "SELECT id FROM leg_credentials WHERE leg_id = ? ORDER BY sort_order ASC, created_at ASC, rowid ASC, id ASC",
+        (source_leg_id,),
+    ).fetchall()
+    return [clone_leg_credential(conn, target_leg_id, str(r[0]), now=now) for r in rows]
 
 
 def get_credential_secret_for_runtime(conn: sqlite3.Connection, cred_id: str) -> tuple[dict[str, Any], str]:

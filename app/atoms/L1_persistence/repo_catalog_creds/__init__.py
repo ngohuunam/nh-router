@@ -4,6 +4,8 @@ from __future__ import annotations
 from .atom import (
     add_leg_credential,
     clean_expired_cooldowns,
+    clone_leg_credential,
+    clone_leg_credentials_from_leg,
     delete_leg_credential,
     get_credential_secret_for_runtime,
     reveal_api_key,
@@ -12,6 +14,8 @@ from .atom import (
 
 __all__ = [
     "add_leg_credential",
+    "clone_leg_credential",
+    "clone_leg_credentials_from_leg",
     "get_credential_secret_for_runtime",
     "update_credential_status",
     "delete_leg_credential",

@@ -147,19 +147,19 @@ export class NhMaskedSecret extends LitElement {
     return html`<span class="nh-masked-secret__copy-wrap">
       <button
         type="button"
-        class="nh-masked-secret__btn nh-masked-secret__copy-btn"
+        class=${`nh-masked-secret__btn nh-masked-secret__copy-btn ${this._copyVisible ? "nh-masked-secret__copy-btn--copied" : ""}`}
         command="--copy"
         commandfor=${targetId}
         ?disabled=${this.disabled}
         aria-label=${`Sao chép ${this.label}`}
         @click=${this._onCopyClick}
       >
-        <span aria-hidden="true">${icons.copy(13)}</span>
-        <span>Sao chép</span>
+        <span aria-hidden="true">${this._copyVisible ? icons.check(13) : icons.copy(13)}</span>
+        <span>${this._copyVisible ? "Đã chép" : "Sao chép"}</span>
       </button>
       <span
         role="status"
-        class=${`nh-masked-secret__copy-status ${this._copyVisible ? "nh-masked-secret__copy-status--visible" : ""}`}
+        class=${`sr-only nh-masked-secret__copy-status ${this._copyVisible ? "nh-masked-secret__copy-status--visible" : ""}`}
       >${this._copyText}</span>
     </span>`;
   }
@@ -167,7 +167,7 @@ export class NhMaskedSecret extends LitElement {
   render() {
     const targetId = `nh-ms-val-${this._uid}`;
     if (this.kind === "input") {
-      return html`<div class="nh-masked-secret">
+      return html`<div class="nh-masked-secret nh-masked-secret--input">
         <div class="nh-masked-secret__input-wrap">
           <input
             id=${targetId}

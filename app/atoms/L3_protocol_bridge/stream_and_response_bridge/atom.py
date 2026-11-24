@@ -15,9 +15,7 @@ from urllib.parse import urlsplit
 import httpx
 from protocol_bridge import DiagnosticWarning, InvalidProtocolPayloadError, SidecarStore, StatelessGuardError
 
-from app.atoms.L0_foundation.log_correlation import (
-    LogCorrelationContext, RequestEventCollector, bind_log_context, sanitize_trace_id,
-)
+from app.atoms.L0_foundation.log_correlation import LogCorrelationContext, RequestEventCollector, bind_log_context, sanitize_trace_id
 from app.atoms.L1_persistence.snapshot_ram_cache import RoutingSnapshot
 from app.atoms.L1_persistence.sqlite_tx import DbPath
 from app.atoms.L2_domain.request_classifier import classify_request
@@ -33,13 +31,12 @@ from app.atoms.L3_protocol_bridge.stream_log_flusher import (
     StreamPreByteFailure, _build_log_bundle, _f, _merge_hdrs,
     build_request_logged_sse_event, flush_proxy_log_sync, format_sse_error_event,
 )
-from app.atoms.L3_protocol_bridge.stream_sse_consumer import (
-    _PrimedStreamIter, consume_upstream_stream, translate_non_stream_response,
-)
+from app.atoms.L3_protocol_bridge.stream_sse_consumer import _PrimedStreamIter, consume_upstream_stream, translate_non_stream_response
 from app.atoms.L3_protocol_bridge.upstream_http_executor import (
     AttemptTrace, ExecutionOptions, OpenUpstreamStream, StreamConcurrencyError,
     StreamConsumerResult, execute_media_passthrough, execute_upstream_request,
 )
+from app.atoms.L3_protocol_bridge.wire_trace_recorder import record_wire_trace_event
 
 LOGGER = logging.getLogger(__name__)
 
@@ -52,22 +49,29 @@ async def _log_bridge_error(
     sid: str, tid: str, rt: str = "TEXT_TOOL", sel: RouteSelection | None = None,
     atts: tuple[AttemptTrace, ...] = (), pfx: str = "", up: str = "",
     secs: tuple[str, ...] = (), rh: Mapping[str, str] | None = None, warns: tuple[DiagnosticWarning, ...] = (),
-    trc_id: str = "", sess_src: str = "", turn_src: str = "",
+    trc_id: str = "", sess_src: str = "", turn_src: str = "", src_proto: str = "",
+    req_pay: Mapping[str, Any] | None = None, is_st: bool = False, err_ws: Any = None,
 ) -> BridgedResponse:
     if warns:
         emit_bridge_warnings(LOGGER, warns, request_id=request_id, stage="error", known_secrets=secs)
+    last_a = atts[-1] if atts else None
+    record_wire_trace_event(
+        src_proto=src_proto, dst_proto=last_a.dst_proto if last_a else "", is_stream=is_st,
+        stream_started=False, client_req_payload=req_pay, error_wire_shape=err_ws,
+        outcome_category=cat, status_code=st, error_class=ec, attempts=atts,
+        leg_id=last_a.leg_id if last_a else "", provider_id=last_a.provider_id if last_a else "", known_secrets=secs,
+    )
     ld, ad = _build_log_bundle(
         request_id=request_id, session_id=sid, turn_id=tid, client=client, request_type=rt,
         selection=sel, attempts=atts, outcome_category=cat, status_code=st, error_class=ec,
         error_message=em, latency_ms=(time.perf_counter() - t0) * 1000.0,
         config_version=snapshot.version, prefix_hash=pfx, user_prompt=up, known_secrets=secs,
-        trace_id=trc_id, session_source=sess_src, turn_source=turn_src,
+        trace_id=trc_id, session_source=sess_src, turn_source=turn_src, src_proto=src_proto,
     )
     if eff_db is not None or on_request_logged is not None:
-        flusher = ShieldedLogFlusher(
+        await ShieldedLogFlusher(
             db_path=eff_db, log_data=ld, attempts=ad, known_secrets=secs, on_request_logged=on_request_logged,
-        )
-        await flusher.flush_once()
+        ).flush_once()
     return BridgedResponse(
         False, st, False, _merge_hdrs(rh, _JSON_HDRS), body,
         outcome_category=cat, attempts=atts, warnings=warns, request_id=request_id, session_id=sid, turn_id=tid, trace_id=trc_id,
@@ -97,6 +101,8 @@ async def bridge_proxy_request(
     path = urlsplit(str(endpoint_path or "")).path.rstrip("/") or "/"
     is_media = path in ("/v1/images/generations", "/v1/videos/generations")
     def_sid, def_tid = f"sess_{request_id}", f"single_{request_id}"
+    _pmap = {"/v1/messages": "anthropic", "/v1/responses": "openai_responses"}
+    src_p = _pmap.get(path, "gemini_v1beta" if "/v1beta/" in path else ("openai" if path.startswith("/v1/") else ""))
     raw_trace = next((str(v) for k, v in (headers or {}).items() if str(k).lower() == "x-trace-id"), "")
     trc_id = sanitize_trace_id(raw_trace, fallback_request_id=request_id)
     req_ctx = LogCorrelationContext(request_id=request_id, trace_id=trc_id, client_id=cid, stage="http")
@@ -124,14 +130,14 @@ async def bridge_proxy_request(
             return await _log_bridge_error(
                 request_id=request_id, client=client, snapshot=snapshot, eff_db=eff_db,
                 on_request_logged=on_request_logged, t0=t0, st=exc.http_status, cat="client_4xx", ec="4xx",
-                em=str(exc), body=exc.to_error_dict(), sid=def_sid, tid=def_tid, trc_id=trc_id,
+                em=str(exc), body=exc.to_error_dict(), sid=def_sid, tid=def_tid, trc_id=trc_id, src_proto=src_p, req_pay=payload,
             )
         except SelectorNotFoundError as exc:
             return await _log_bridge_error(
                 request_id=request_id, client=client, snapshot=snapshot, eff_db=eff_db,
                 on_request_logged=on_request_logged, t0=t0, st=422, cat="unassigned_type", ec="4xx",
                 em=str(exc), body={"error": {"message": str(exc), "code": "unassigned_type"}},
-                sid=def_sid, tid=def_tid, trc_id=trc_id,
+                sid=def_sid, tid=def_tid, trc_id=trc_id, src_proto=src_p, req_pay=payload,
             )
 
         with bind_log_context(session_id=sid, turn_id=tid):
@@ -153,10 +159,8 @@ async def bridge_proxy_request(
                 except StopAsyncIteration:
                     return StreamConsumerResult(True, 200, live_iter=_PrimedStreamIter(None, None))
                 except StreamPreByteFailure as exc:
-                    return StreamConsumerResult(
-                        False, exc.status_code, error_message=str(exc),
-                        warnings=exc.warnings, error_wire_shape=exc.error_wire_shape,
-                    )
+                    return StreamConsumerResult(False, exc.status_code, error_message=str(exc),
+                                                warnings=exc.warnings, error_wire_shape=exc.error_wire_shape)
                 return StreamConsumerResult(True, 200, live_iter=_PrimedStreamIter(first, gen))
 
             def _non_stream(raw_d: dict[str, Any], rb: Any, eff_tx: Any) -> StreamConsumerResult:
@@ -179,26 +183,24 @@ async def bridge_proxy_request(
                     )
             except StreamConcurrencyError as exc:
                 return await _log_bridge_error(
-                    request_id=request_id, client=client, snapshot=snapshot, eff_db=eff_db,
-                    on_request_logged=on_request_logged, t0=t0, st=503, cat="final_error", ec="5xx",
-                    em=str(exc), body={"error": {"message": str(exc), "code": exc.code}}, sid=sid, tid=tid,
-                    rt=prof.request_type, sel=sel, pfx=pfx, up=uprompt, trc_id=trc_id, sess_src=sess_src, turn_src=turn_src,
+                    request_id=request_id, client=client, snapshot=snapshot, eff_db=eff_db, on_request_logged=on_request_logged,
+                    t0=t0, st=503, cat="final_error", ec="5xx", em=str(exc), body={"error": {"message": str(exc), "code": exc.code}},
+                    sid=sid, tid=tid, rt=prof.request_type, sel=sel, pfx=pfx, up=uprompt, trc_id=trc_id, sess_src=sess_src,
+                    turn_src=turn_src, src_proto=src_p, req_pay=payload, is_st=bool(c_stream),
                 )
 
             if not out.ok:
                 return await _log_bridge_error(
-                    request_id=request_id, client=client, snapshot=snapshot, eff_db=eff_db,
-                    on_request_logged=on_request_logged, t0=t0, st=out.status_code, cat=out.outcome_category,
-                    ec=out.final_error_class, em=out.final_error_message, body=out.error_body,
-                    sid=sid, tid=tid, rt=prof.request_type, sel=sel, atts=out.attempts,
-                    pfx=pfx, up=uprompt, secs=out.known_secrets, rh=out.response_headers, warns=out.warnings,
-                    trc_id=trc_id, sess_src=sess_src, turn_src=turn_src,
+                    request_id=request_id, client=client, snapshot=snapshot, eff_db=eff_db, on_request_logged=on_request_logged,
+                    t0=t0, st=out.status_code, cat=out.outcome_category, ec=out.final_error_class, em=out.final_error_message,
+                    body=out.error_body, sid=sid, tid=tid, rt=prof.request_type, sel=sel, atts=out.attempts, pfx=pfx, up=uprompt,
+                    secs=out.known_secrets, rh=out.response_headers, warns=out.warnings, trc_id=trc_id, sess_src=sess_src,
+                    turn_src=turn_src, src_proto=src_p, req_pay=payload, is_st=bool(c_stream), err_ws=out.error_wire_shape,
                 )
             if out.buffered_stream is not None and out.buffered_stream.live_iter is not None:
                 return BridgedResponse(
-                    True, 200, True, _merge_hdrs(out.response_headers, _SSE_HDRS),
-                    stream_iter=out.buffered_stream.live_iter, outcome_category=out.outcome_category,
-                    attempts=out.attempts, warnings=out.warnings,
+                    True, 200, True, _merge_hdrs(out.response_headers, _SSE_HDRS), stream_iter=out.buffered_stream.live_iter,
+                    outcome_category=out.outcome_category, attempts=out.attempts, warnings=out.warnings,
                     request_id=request_id, session_id=sid, turn_id=tid, trace_id=trc_id,
                 )
             if out.buffered_stream is not None:
@@ -209,37 +211,38 @@ async def bridge_proxy_request(
             else:
                 assert out.resolved_bridge is not None and out.effective_tx is not None and out.raw_json is not None
                 body, usage, tw = translate_non_stream_response(
-                    out.raw_json, up_proto=out.resolved_bridge.up_proto, src_proto=src_p,
-                    target_model=out.resolved_bridge.model_id, issuer_id=out.effective_tx.issuer_id,
-                    session_id=sid, sidecar=sc, unalias_tools=out.effective_tx.tool_alias_map,
+                    out.raw_json, up_proto=out.resolved_bridge.up_proto, src_proto=src_p, target_model=out.resolved_bridge.model_id,
+                    issuer_id=out.effective_tx.issuer_id, session_id=sid, sidecar=sc, unalias_tools=out.effective_tx.tool_alias_map,
                     dst_caps=out.resolved_bridge.capabilities, client_caps=ccaps,
                 )
                 chunks, warns = (), (*out.warnings, *tw)
+            up_p = out.resolved_bridge.up_proto if out.resolved_bridge else "openai"
             if warns:
-                emit_bridge_warnings(
-                    LOGGER, warns, request_id=request_id, leg_id=str(_f(out.leg, "id", "")),
-                    up_proto=out.resolved_bridge.up_proto if out.resolved_bridge else "openai",
-                    model_id=out.resolved_bridge.model_id if out.resolved_bridge else "",
-                    stage="stream" if c_stream else "response", known_secrets=out.known_secrets,
-                )
+                emit_bridge_warnings(LOGGER, warns, request_id=request_id, leg_id=str(_f(out.leg, "id", "")), up_proto=up_p,
+                                     model_id=out.resolved_bridge.model_id if out.resolved_bridge else "",
+                                     stage="stream" if c_stream else "response", known_secrets=out.known_secrets)
+            record_wire_trace_event(
+                src_proto=src_p, dst_proto=up_p, is_stream=bool(out.buffered_stream is not None or c_stream),
+                stream_started=bool(out.buffered_stream is not None), client_req_payload=None if is_media else payload,
+                upstream_req_payload=out.effective_tx.payload if out.effective_tx else None,
+                upstream_res_payload=None if is_media else out.raw_json, client_res_payload=None if is_media else body,
+                stream_wire_trace=out.buffered_stream.wire_trace if out.buffered_stream else None,
+                outcome_category=out.outcome_category, status_code=200, attempts=out.attempts,
+                leg_id=str(_f(out.leg, "id", "")), provider_id=str(_f(out.provider, "id", "")), known_secrets=out.known_secrets,
+            )
             ld, ad = _build_log_bundle(
                 request_id=request_id, session_id=sid, turn_id=tid, client=client, request_type=prof.request_type,
-                selection=sel, attempts=out.attempts, ok_leg=out.leg, ok_prov=out.provider, ok_gate=out.gate,
-                ok_proto=out.resolved_bridge.up_proto if out.resolved_bridge else "openai",
-                usage=usage, outcome_category=out.outcome_category, status_code=200,
-                latency_ms=(time.perf_counter() - t0) * 1000.0, config_version=snapshot.version,
-                prefix_hash=pfx, user_prompt=uprompt, known_secrets=out.known_secrets,
-                trace_id=trc_id, session_source=sess_src, turn_source=turn_src,
+                selection=sel, attempts=out.attempts, ok_leg=out.leg, ok_prov=out.provider, ok_gate=out.gate, ok_proto=up_p,
+                usage=usage, outcome_category=out.outcome_category, status_code=200, latency_ms=(time.perf_counter() - t0) * 1000.0,
+                config_version=snapshot.version, prefix_hash=pfx, user_prompt=uprompt, known_secrets=out.known_secrets,
+                trace_id=trc_id, session_source=sess_src, turn_source=turn_src, src_proto=src_p,
             )
             if eff_db is not None or on_request_logged is not None:
-                flusher = ShieldedLogFlusher(
-                    db_path=eff_db, log_data=ld, attempts=ad,
-                    known_secrets=out.known_secrets, on_request_logged=on_request_logged,
-                )
-                await flusher.flush_once()
+                await ShieldedLogFlusher(db_path=eff_db, log_data=ld, attempts=ad,
+                                         known_secrets=out.known_secrets, on_request_logged=on_request_logged).flush_once()
             hdrs = _merge_hdrs(out.response_headers, _SSE_HDRS if (buffer_stream and c_stream) else _JSON_HDRS)
             return BridgedResponse(
                 True, 200, bool(buffer_stream and c_stream), hdrs, body=body, chunks=chunks, usage=usage,
-                outcome_category=out.outcome_category, attempts=out.attempts, warnings=warns,
-                request_id=request_id, session_id=sid, turn_id=tid, trace_id=trc_id,
+                outcome_category=out.outcome_category, attempts=out.attempts, warnings=warns, request_id=request_id,
+                session_id=sid, turn_id=tid, trace_id=trc_id,
             )

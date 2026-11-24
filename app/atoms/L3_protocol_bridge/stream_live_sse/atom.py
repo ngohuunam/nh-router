@@ -30,6 +30,7 @@ from app.atoms.L3_protocol_bridge.stream_log_flusher import (
     ShieldedLogFlusher, StreamPreByteFailure, _build_log_bundle, format_sse_error_event,
 )
 from app.atoms.L3_protocol_bridge.upstream_http_executor import OpenUpstreamStream
+from app.atoms.L3_protocol_bridge.wire_trace_recorder import record_wire_trace_event
 
 LOGGER = logging.getLogger(__name__)
 
@@ -214,11 +215,21 @@ async def iter_live_sse_stream(
                                 *eff_atts[:-1],
                                 replace(eff_atts[-1], status_code=final_st, error_class=err_cls, error_message=clean_em, latency_ms=ms),
                             )
+                        record_wire_trace_event(
+                            src_proto=inbound.src_proto, dst_proto=rb.up_proto, is_stream=True,
+                            stream_started=bytes_yielded > 0, client_req_payload=inbound.original_payload,
+                            upstream_req_payload=tx.payload,
+                            stream_wire_trace=tr.wire_trace_summary() if tr is not None else None,
+                            outcome_category=cat, status_code=final_st, error_class="" if stream_ok else err_cls,
+                            attempts=eff_atts, leg_id=str(getattr(open_stream.leg, "id", "") or ""),
+                            provider_id=str(getattr(open_stream.provider, "id", "") or ""),
+                            known_secrets=open_stream.known_secrets,
+                        )
                         ld, ad = _build_log_bundle(
                             request_id=inbound.request_id, session_id=inbound.session_id, turn_id=inbound.turn_id,
                             client=client or {"id": inbound.client_id}, request_type=inbound.profile.request_type,
                             selection=selection, attempts=eff_atts, ok_leg=open_stream.leg,
-                            ok_prov=open_stream.provider, ok_gate=open_stream.gate, ok_proto=rb.up_proto,
+                            ok_prov=open_stream.provider, ok_gate=open_stream.gate, ok_proto=rb.up_proto, src_proto=inbound.src_proto,
                             usage=tr.get_usage() if (stream_ok and tr is not None) else None, outcome_category=cat,
                             status_code=final_st, error_class="" if stream_ok else err_cls,
                             error_message=err_msg, latency_ms=ms, config_version=config_version,

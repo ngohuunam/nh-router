@@ -122,3 +122,37 @@ def test_extended_log_filters_on_requests_turns_and_export(tmp_path: Path) -> No
         assert query_turn_logs(conn, trace_id="trc-x1", error_class="429", warning_code="sse_malformed_json",
                                since_ts=80.0)["total"] == 1
         assert "rx1" in export_logs(conn, fmt="jsonl", view="requests", trace_id="trc-x1")
+
+
+def test_query_turn_logs_returns_enriched_types_proto_drift_and_error_stages(tmp_path: Path) -> None:
+    db = tmp_path / "lquery_turns_rich.db"
+    init_database(db)
+    with transaction(db) as conn:
+        record_request_log(
+            conn,
+            {
+                "request_id": "rt-1", "session_id": "s-rich", "turn_id": "turn-rich", "timestamp": 100.0,
+                "request_type": "VISION", "src_proto": "openai", "protocol": "gemini_v1beta",
+                "warning_count": 1, "drift_count": 2, "outcome_category": "final_error",
+                "final_error_class": "timeout", "status_code": 504, "input_tokens": 100, "cached_tokens": 20, "output_tokens": 10,
+            },
+        )
+        record_request_log(
+            conn,
+            {
+                "request_id": "rt-2", "session_id": "s-rich", "turn_id": "turn-rich", "timestamp": 101.0,
+                "request_type": "TEXT_TOOL", "src_proto": "openai", "protocol": "gemini_v1beta",
+                "outcome_category": "gate_blocked_all", "status_code": 503,
+            },
+        )
+        res = query_turn_logs(conn)
+    assert res["total"] == 1
+    item = res["items"][0]
+    assert set(item["request_types"]) == {"VISION", "TEXT_TOOL"}
+    assert item["src_proto"] == "openai"
+    assert item["protocol"] == "gemini_v1beta"
+    assert item["warning_count"] >= 1
+    assert item["drift_count"] >= 2
+    assert "timeout" in item["error_classes"]
+    assert item["gate_blocked_count"] == 1
+    assert item["turn_status"] == "error"

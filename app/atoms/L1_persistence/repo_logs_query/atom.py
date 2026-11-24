@@ -140,14 +140,21 @@ def query_turn_logs(
     base = (
         "SELECT r.session_id, r.turn_id, MIN(r.timestamp) AS started_at, MAX(r.timestamp) AS last_ts, "
         "MAX(r.client_id) AS client_id, MAX(r.client_label) AS client_label, COUNT(*) AS request_count, "
-        "COALESCE(SUM(r.input_tokens), 0) AS input_tokens, COALESCE(SUM(r.cached_tokens), 0) AS cached_tokens, "
-        "COALESCE(SUM(r.cache_write_tokens), 0) AS cache_write_tokens, "
-        "COALESCE(SUM(r.reasoning_tokens), 0) AS reasoning_tokens, "
-        "COALESCE(SUM(r.output_tokens), 0) AS output_tokens, COALESCE(SUM(r.total_tokens), 0) AS total_tokens, "
-        "COALESCE(SUM(r.cost_vnd), 0.0) AS cost_vnd, COALESCE(SUM(r.latency_ms), 0.0) AS latency_ms, "
+        "GROUP_CONCAT(DISTINCT r.request_type) AS request_types_csv, COALESCE(MAX(NULLIF(r.src_proto, '')), '') AS src_proto, "
+        "COALESCE(MAX(NULLIF(r.protocol, '')), '') AS protocol, COALESCE(SUM(r.input_tokens), 0) AS input_tokens, "
+        "COALESCE(SUM(r.cached_tokens), 0) AS cached_tokens, COALESCE(SUM(r.cache_write_tokens), 0) AS cache_write_tokens, "
+        "COALESCE(SUM(r.reasoning_tokens), 0) AS reasoning_tokens, COALESCE(SUM(r.output_tokens), 0) AS output_tokens, "
+        "COALESCE(SUM(r.total_tokens), 0) AS total_tokens, COALESCE(SUM(r.cost_vnd), 0.0) AS cost_vnd, "
+        "COALESCE(SUM(r.latency_ms), 0.0) AS latency_ms, COALESCE(SUM(r.warning_count), 0) AS warning_count, "
+        "COALESCE(SUM(r.drift_count), 0) AS drift_count, "
+        "GROUP_CONCAT(DISTINCT NULLIF(r.final_error_class, '')) AS error_classes_csv, "
         "SUM(CASE WHEN r.outcome_category = 'recovered' THEN 1 ELSE 0 END) AS recovered_count, "
-        "SUM(CASE WHEN r.outcome_category IN "
-        "('final_error','gate_blocked_all','client_4xx','client_disabled','unassigned_type') "
+        "SUM(CASE WHEN r.outcome_category = 'gate_blocked_all' THEN 1 ELSE 0 END) AS gate_blocked_count, "
+        "SUM(CASE WHEN r.outcome_category = 'client_4xx' THEN 1 ELSE 0 END) AS client_4xx_count, "
+        "SUM(CASE WHEN r.outcome_category = 'unassigned_type' THEN 1 ELSE 0 END) AS unassigned_count, "
+        "SUM(CASE WHEN r.outcome_category = 'client_disabled' THEN 1 ELSE 0 END) AS client_disabled_count, "
+        "SUM(CASE WHEN r.final_error_class = 'client_disconnected' OR r.status_code = 499 THEN 1 ELSE 0 END) AS disconnected_count, "
+        "SUM(CASE WHEN r.outcome_category IN ('final_error','gate_blocked_all','client_4xx','client_disabled','unassigned_type') "
         f"THEN 1 ELSE 0 END) AS err_cnt FROM request_logs r{where} GROUP BY r.session_id, r.turn_id"
     )
     agg = conn.execute(
@@ -160,13 +167,12 @@ def query_turn_logs(
     for it in items:
         it["cache_pct"] = _cache_pct(it["cached_tokens"], it["input_tokens"])
         it["turn_status"] = "error" if it.pop("err_cnt", 0) > 0 else "ok"
+        it["request_types"] = [x for x in str(it.pop("request_types_csv", "") or "").split(",") if x] or ["TEXT_TOOL"]
+        it["error_classes"] = [x for x in str(it.pop("error_classes_csv", "") or "").split(",") if x]
         it.pop("last_ts", None)
         it["tags"] = tmap.get(f"{it['session_id']}::{it['turn_id']}", [])
-    summary = {
-        "total_turns": total,
-        "avg_cache_pct": _cache_pct(sum_cached, sum_inp) or 0.0,
-        "avg_cost_per_turn_vnd": round(sum_cost / total, 4) if total else 0.0,
-    }
+    summary = {"total_turns": total, "avg_cache_pct": _cache_pct(sum_cached, sum_inp) or 0.0,
+               "avg_cost_per_turn_vnd": round(sum_cost / total, 4) if total else 0.0}
     return {"total": total, "summary": summary, "items": items}
 
 
@@ -176,32 +182,26 @@ def get_request_detail(conn: sqlite3.Connection, request_id: str) -> dict[str, A
         return None
     d = rows[0]
     d["cache_pct"] = _cache_pct(d["cached_tokens"], d["input_tokens"])
-    att_sql = "SELECT * FROM request_attempts WHERE request_log_id = ? ORDER BY attempt_no ASC, id ASC"
-    d["attempts"] = _rows(conn.execute(att_sql, (d["id"],)))
+    d["attempts"] = _rows(
+        conn.execute("SELECT * FROM request_attempts WHERE request_log_id = ? ORDER BY attempt_no ASC, id ASC", (d["id"],))
+    )
     d["tags"] = _tags_map(conn, "request", [request_id]).get(request_id, [])
     return d
 
 
-def get_turn_requests(
-    conn: sqlite3.Connection, session_id: str, turn_id: str, *, offset: int = 0, limit: int = 10,
-) -> dict[str, Any]:
+def get_turn_requests(conn: sqlite3.Connection, session_id: str, turn_id: str, *, offset: int = 0, limit: int = 10) -> dict[str, Any]:
     off, lim = max(0, int(offset)), min(200, max(1, int(limit)))
-    tot = _rows(
-        conn.execute(
-            "SELECT COUNT(*) AS cnt, COALESCE(SUM(input_tokens),0) AS input_tokens, "
-            "COALESCE(SUM(cached_tokens),0) AS cached_tokens, COALESCE(SUM(cache_write_tokens),0) AS cache_write_tokens, "
-            "COALESCE(SUM(reasoning_tokens),0) AS reasoning_tokens, COALESCE(SUM(output_tokens),0) AS output_tokens, "
-            "COALESCE(SUM(total_tokens),0) AS total_tokens, COALESCE(SUM(cost_vnd),0.0) AS cost_vnd, "
-            "COALESCE(SUM(latency_ms),0.0) AS latency_ms FROM request_logs WHERE session_id = ? AND turn_id = ?",
-            (session_id, turn_id),
-        )
-    )[0]
-    items = _rows(
-        conn.execute(
-            "SELECT * FROM request_logs WHERE session_id = ? AND turn_id = ? ORDER BY timestamp ASC, id ASC LIMIT ? OFFSET ?",
-            (session_id, turn_id, lim, off),
-        )
-    )
+    tot = _rows(conn.execute(
+        "SELECT COUNT(*) AS cnt, COALESCE(SUM(input_tokens),0) AS input_tokens, COALESCE(SUM(cached_tokens),0) AS cached_tokens, "
+        "COALESCE(SUM(cache_write_tokens),0) AS cache_write_tokens, COALESCE(SUM(reasoning_tokens),0) AS reasoning_tokens, "
+        "COALESCE(SUM(output_tokens),0) AS output_tokens, COALESCE(SUM(total_tokens),0) AS total_tokens, "
+        "COALESCE(SUM(cost_vnd),0.0) AS cost_vnd, COALESCE(SUM(latency_ms),0.0) AS latency_ms "
+        "FROM request_logs WHERE session_id = ? AND turn_id = ?", (session_id, turn_id),
+    ))[0]
+    items = _rows(conn.execute(
+        "SELECT * FROM request_logs WHERE session_id = ? AND turn_id = ? ORDER BY timestamp ASC, id ASC LIMIT ? OFFSET ?",
+        (session_id, turn_id, lim, off),
+    ))
     for it in items:
         it["cache_pct"] = _cache_pct(it["cached_tokens"], it["input_tokens"])
     return {"items": items, "turn_totals": tot}

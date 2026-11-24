@@ -29,6 +29,19 @@ def _load_key_probe_ctx(rx: Any, cred_id: str) -> tuple[dict[str, Any], str, dic
 @router.post("/api/legs/{leg_id}/keys")
 def post_leg_key(request: Request, leg_id: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     ctx = require_control_ctx(request, Permission.CATALOG_MUTATE)
+    if src_id := str(body.get("copy_from_cred_id") or "").strip():
+        lbl = str(body.get("label") or "").strip() or None
+        res = run_rw(
+            request,
+            lambda tx: _repo.clone_leg_credential(tx, leg_id, src_id, label=lbl),
+            sse_event="snapshot_reloaded",
+        )
+        audit_mutation(
+            request, ctx, "clone_key", "key",
+            str(res.get("cred_id") or res.get("id") or ""),
+            {"leg_id": leg_id, "source_cred_id": src_id},
+        )
+        return res
     res = run_rw(request, lambda tx: _repo.add_leg_credential(tx, leg_id, body), sse_event="snapshot_reloaded")
     audit_mutation(request, ctx, "add_key", "key", str(res.get("cred_id") or res.get("id") or ""), {"leg_id": leg_id})
     return res

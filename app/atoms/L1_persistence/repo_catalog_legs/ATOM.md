@@ -6,7 +6,7 @@ Tx: participant
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_repo_catalog_legs.py
-Verified At: 2026-11-23 09:15
+Verified At: 2026-11-24 17:15
 
 ## 1. Trách Nhiệm Nguyên Tử
 Cung cấp `list_catalog` và CRUD cho bảng `legs` (`get_leg`, `create_leg`, `update_leg`, `delete_leg`), sinh mã leg `{prefix}-{n}`, kiểm tra biên context/output, và tăng `entity_revision` + `catalog_revision` theo ranh giới `Tx: participant`.
@@ -21,5 +21,5 @@ Cung cấp `list_catalog` và CRUD cho bảng `legs` (`get_leg`, `create_leg`, `
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_catalog_legs.py`
-- Passed: `3/3` (`test_L1_repo_catalog_legs.py`) (`atom.py` 235` lines)
+- Passed: `4/4` (`test_L1_repo_catalog_legs.py`) (`atom.py` `235` lines)
 - Chưa verify: Chạy kèm `test_arch_guard.py` sau khi Worker 2B/2C hoàn tất.

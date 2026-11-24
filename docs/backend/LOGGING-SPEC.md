@@ -56,7 +56,7 @@ Mọi dòng log request, attempt, sự kiện chẩn đoán (`diagnostic_events`
 | `attempt_uid` | `f"{request_id}:a{attempt_no}"` | Sinh khi tạo `AttemptTrace` hoặc bước gate/upstream. | Định danh duy nhất toàn cục cho mỗi attempt, giúp join an toàn trước khi biết `request_attempt_id` (`INTEGER PK`) từ SQLite. |
 | `leg_id` | Chuỗi ID của leg (vd `"leg_openai_gpt5"`, hoặc `""` ở pre-bridge/routing reject) | Từ `RouteSelection` / `AttemptTrace`. | Khâu định tuyến chịu trách nhiệm tại thời điểm phát sinh sự kiện. |
 | `session_id` | Chuỗi định danh phiên (hoặc `prefix_hash` fallback) + `session_source` (`header:<hk>` \| `payload:prompt_cache_key` \| `payload:safety_identifier` \| `payload:metadata.<mk>` \| `prefix_fingerprint`) | Tính tại `inbound_session_freeze/atom.py:130-146`, giữ nguyên cho UI `turns`. | Gom nhóm hội thoại đa lượt và đối soát sidecar. |
-| `turn_id` | Chuỗi ID lượt (hoặc `f"single_{request_id}"`) + `turn_source` (`header:<hk>` \| `payload:metadata.turn_id` \| `fallback`) | Tính tại `inbound_session_freeze/atom.py:148-163`. | Gom nhóm toàn bộ request trong 1 turn của coding agent. |
+| `turn_id` | Chuỗi ID lượt (`turn_<N>_<sha256_8>` hoặc `f"single_{request_id}"`) + `turn_source` (`header:<hk>` \| `payload:metadata.turn_id` \| `payload:user_turn` \| `fallback`) | Tính tại `inbound_session_freeze/atom.py` (`resolve_turn_id`). | Gom nhóm toàn bộ request trong 1 turn của coding agent. |
 
 ### 2.2. Hợp đồng Atom mới `app/atoms/L0_foundation/log_correlation/`
 
@@ -199,6 +199,8 @@ Khi `translate_request`, `translate_response`, `create_stream_translator` ném `
 | `NH_STREAM_TERMINAL_ERROR` | `diagnostic_events` | `stream_error` | `ERROR` | `tr.terminal_error` được parser phát hiện trong SSE; lưu `redact_error_summary` + `redact_nested_secrets`, **không** lưu raw payload. |
 | `NH_STREAM_INCOMPLETE` | `diagnostic_events` | `stream_error` | `ERROR` | Stream kết thúc khi `not tr.is_complete` và `tr.terminal_error is None` (upstream cắt ngang trước `[DONE]`/`message_stop`). |
 | `NH_CLIENT_DISCONNECTED` | `diagnostic_events` | `stream_lifecycle` | `INFO` | Client chủ động ngắt kết nối (`asyncio.CancelledError` / `GeneratorExit` trên `iter_live_sse_stream` hoặc `consume_upstream_stream`); `request_logs` ghi chuẩn `CHECK`-hợp lệ: `outcome_category="final_error"`, `status_code=499`, `final_error_class="client_disconnected"` (loại trừ khỏi KPI `errors_24h`/tỷ lệ lỗi router), tách biệt rõ khỏi `NH_STREAM_INCOMPLETE`. |
+| `NH_WIRE_TRACE` | `diagnostic_events` | `wire_trace` | `INFO` | Tóm tắt Zero-Content 4 chặng (`client_req`, `upstream_req`, `upstream_res`, `client_res`), SSE run-length collapsed timeline & `error_stage` khi wire chuẩn (`anomalies=[]`, `healed_frames=0`); áp dụng retention ngắn `7` ngày (`debug_retention_days`). |
+| `NH_WIRE_ANOMALY` | `diagnostic_events` | `wire_trace` | `WARNING` | Tóm tắt Wire Trace 4 chặng khi phát hiện bất thường schema, sai lệch vòng đời SSE hoặc runtime Self-Heal (`healed_frames > 0`); giữ `60` ngày và cộng vào `drift_count` trên `request_logs`. |
 | `NH_EVENT_CAP_REACHED` | `diagnostic_events` | `log_pipeline` | `WARNING` | Request sinh > `MAX_EVENTS_PER_REQUEST` (`64`) sự kiện; ghi 1 sự kiện tổng hợp kèm `dropped_events`. |
 
 ### 3.4. Quy tắc Chống Trùng Lặp (Deduplication Contract)
@@ -443,7 +445,7 @@ Mở rộng chu kỳ dọn dẹp tại `repo_logs_tags_wallet` + `repo_logs_diag
 | Dữ liệu | Ngưỡng thời gian mặc định | Ngưỡng dung lượng tổng DB | Ghi chú xóa & checkpoint |
 |---|---|---|---|
 | `request_logs` (cascade `request_attempts` & linked `diagnostic_events`) | `NH_ROUTER_LOG_RETENTION_DAYS = 60` ngày | `NH_ROUTER_MAX_DB_MB = 512` MiB (tính `db_file_bytes + wal_file_bytes`) | Xóa theo batch (`batch_size=1000`, `max_batches=10`) cũ nhất trước khi vượt ngưỡng ngày **hoặc** khi tổng dung lượng vượt `NH_ROUTER_MAX_DB_MB`. |
-| `diagnostic_events` (unlinked / `DEBUG`) | `7` ngày với `DEBUG`; `60` ngày với `INFO`/`WARNING`/`ERROR` | Tham gia ngưỡng `512` MiB (ưu tiên xóa `DEBUG` trước khi xóa `request_logs`) | Khóa ngoại `ON DELETE CASCADE` (có `idx_diag_log_fk` và `idx_diag_attempt_fk`) tự dọn event gắn với `request_logs`/`request_attempts` bị xóa mà không full-scan. |
+| `diagnostic_events` (unlinked / `DEBUG` / `NH_WIRE_TRACE`) | `7` ngày với `DEBUG` và `NH_WIRE_TRACE` (`INFO`); `60` ngày với `INFO` khác/`NH_WIRE_ANOMALY` (`WARNING`)/`ERROR` | Tham gia ngưỡng `512` MiB (ưu tiên xóa `DEBUG` & `NH_WIRE_TRACE` trước khi xóa `request_logs`) | Khóa ngoại `ON DELETE CASCADE` (có `idx_diag_log_fk` và `idx_diag_attempt_fk`) tự dọn event gắn với `request_logs`/`request_attempts` bị xóa mà không full-scan. |
 | `system_events`, `key_reveal_logs`, `wallet_snapshots` | `NH_ROUTER_AUDIT_RETENTION_DAYS = 180` ngày | Giữ tối đa khi DB chạm trần cứng (`NH_ROUTER_MAX_DB_MB`) | Xóa theo batch nhỏ, giữ audit lịch sử dài hơn request log. |
 | **WAL Checkpoint** | Mỗi chu kỳ retention (hoặc khi file `-wal > 32 MiB`) | — | Chạy `PRAGMA wal_checkpoint(TRUNCATE)` trên kết nối autocommit / đã commit **hoàn toàn NGOÀI** `with transaction(db_path):` (`conn.in_transaction == False`, sau khi các batch xóa đã commit và nhả `get_db_lock`, thực thi qua `asyncio.to_thread`) để tránh `OperationalError` / kết quả busy `(1, -1, -1)` và không khóa cứng `AsyncSqliteLogWriter`. |
 

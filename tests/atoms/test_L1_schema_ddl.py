@@ -223,10 +223,11 @@ def test_migrate_schema_adds_missing_greenfield_columns_idempotently(tmp_path: P
         conn.commit()
 
         applied = migrate_schema(conn)
-        assert len(applied) == 20
+        assert len(applied) == 21
         assert {
             "providers.protocol_capabilities_json",
             "legs.protocol_capabilities_json",
+            "request_logs.src_proto",
             "request_logs.cache_write_tokens",
             "request_logs.reasoning_tokens",
             "request_logs.trace_id",

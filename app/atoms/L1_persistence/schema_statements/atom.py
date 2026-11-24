@@ -157,7 +157,7 @@ DDL_STATEMENTS: tuple[str, ...] = (
     request_type TEXT NOT NULL CHECK (request_type IN ('TEXT_TOOL', 'VISION', 'IMAGE', 'VIDEO')),
     template_id TEXT NOT NULL DEFAULT '', template_name TEXT NOT NULL DEFAULT '',
     provider_id TEXT NOT NULL DEFAULT '', leg_id TEXT NOT NULL DEFAULT '',
-    model_id TEXT NOT NULL DEFAULT '', protocol TEXT NOT NULL DEFAULT '',
+    model_id TEXT NOT NULL DEFAULT '', src_proto TEXT NOT NULL DEFAULT '', protocol TEXT NOT NULL DEFAULT '',
     config_version INTEGER NOT NULL DEFAULT 1, path_summary TEXT NOT NULL DEFAULT '',
     path_full TEXT NOT NULL DEFAULT '',
     outcome_category TEXT NOT NULL CHECK (outcome_category IN (
@@ -229,5 +229,6 @@ _GREENFIELD_COLUMN_MIGRATIONS: tuple[tuple[str, str, str], ...] = (
     ("request_logs", "reasoning_tokens", "INTEGER NOT NULL DEFAULT 0"),
     ("request_attempts", "cache_write_tokens", "INTEGER NOT NULL DEFAULT 0"),
     ("request_attempts", "reasoning_tokens", "INTEGER NOT NULL DEFAULT 0"),
+    ("request_logs", "src_proto", "TEXT NOT NULL DEFAULT ''"),
     *LOGGING_COLUMN_MIGRATIONS,
 )

@@ -8,10 +8,10 @@ import type { NhDialog } from "../components/common/dialog";
 import "../components/common/empty-state";
 import "../components/common/form-field";
 import "../components/common/loading";
+import "../components/common/note-box";
 import "../components/common/popover";
 import "../components/common/process-bar";
 import "../components/common/segmented";
-import "../components/providers/danger-zone";
 import "../components/studio/error-script-dialog";
 import type { ErrorPresetKey, NhErrorScriptMap } from "../components/studio/error-script-dialog";
 import "../components/studio/leg-card";
@@ -25,8 +25,10 @@ import {
   type ActiveDraftSession,
   type DraftTemplate,
 } from "../lib/draft-store";
+import { formatTokens } from "../lib/format-vi";
 import { icons } from "../lib/icons";
-import { pushToast } from "../lib/toast-bus";
+import { navigateTo, pushToast } from "../lib/toast-bus";
+import { LEG_CAP_META } from "./screen-providers-dialogs";
 import { renderStudioDialogs } from "./screen-studio-dialogs";
 import { handleChainPointerDown } from "./screen-studio-drag";
 
@@ -37,11 +39,22 @@ interface StudioLeg {
   model_id: string;
   enabled: boolean;
   capabilities: Record<string, { supported?: boolean; mode?: string }>;
+  catalog_capabilities?: Record<string, { supported?: boolean; mode?: string }>;
   max_context: number;
   allow_context_up_to: number;
+  max_output?: number;
+  allow_output_up_to?: number;
   error_script_preset: ErrorPresetKey;
   error_script: NhErrorScriptMap;
-  credentials?: Array<unknown>;
+  credentials?: Array<{ id?: string; status?: string }>;
+}
+
+interface StudioClientInfo {
+  id: string;
+  name: string;
+  enabled?: boolean;
+  is_internal?: boolean;
+  assignments?: Record<string, string | null>;
 }
 
 const CAP_KEYS: Array<NhLegCapChip["key"]> = ["TEXT", "TOOL", "VISION", "IMAGE", "VIDEO"];
@@ -55,7 +68,8 @@ export class NhScreenStudio extends LitElement {
   @state() private liveTemplates: DraftTemplate[] = [];
   @state() private legs: StudioLeg[] = [];
   @state() private providersMap: Record<string, string> = {};
-  @state() private clients: Array<{ id: string; name: string }> = [];
+  @state() private providersStatusMap: Record<string, string> = {};
+  @state() private clients: StudioClientInfo[] = [];
   @state() private draft: ActiveDraftSession | null = getActiveDraft();
   @state() private selectedLegId = "";
   @state() private selectedTplId = "";
@@ -67,8 +81,13 @@ export class NhScreenStudio extends LitElement {
   @state() private cloneSourceId = "";
   @state() private renameTplId = "";
   @state() private renameName = "";
+  @state() private deleteTplId = "";
+  @state() private deleteTplName = "";
   @state() private simClient = "";
   @state() private simType = "TEXT_TOOL";
+  @state() private simHasTool = true;
+  @state() private simMaxContext = "";
+  @state() private simMaxOutput = "";
   @state() private simResult: Record<string, unknown> | null = null;
 
   protected createRenderRoot() { return this; }
@@ -96,14 +115,15 @@ export class NhScreenStudio extends LitElement {
     this.error = "";
     try {
       const [sRes, cRes] = await Promise.all([
-        apiGet<{ version: number; templates: DraftTemplate[]; clients: Array<{ id: string; name: string }> }>("/api/routing/state"),
-        apiGet<{ providers: Array<{ id: string; name: string }>; legs: StudioLeg[] }>("/api/routing/catalog"),
+        apiGet<{ version: number; templates: DraftTemplate[]; clients: StudioClientInfo[] }>("/api/routing/state"),
+        apiGet<{ providers: Array<{ id: string; name: string; status?: string }>; legs: StudioLeg[] }>("/api/routing/catalog"),
       ]);
       this.version = sRes.version ?? 1;
       this.liveTemplates = sRes.templates ?? [];
       this.clients = sRes.clients ?? [];
       this.legs = cRes.legs ?? [];
       this.providersMap = Object.fromEntries((cRes.providers ?? []).map((p) => [p.id, p.name]));
+      this.providersStatusMap = Object.fromEntries((cRes.providers ?? []).map((p) => [p.id, p.status ?? "active"]));
       if (!this.selectedLegId && (this.focusLegId || this.legs[0])) this.selectedLegId = this.focusLegId || this.legs[0].id;
       if (!this.selectedTplId && this._templates()[0]) this.selectedTplId = this._templates()[0].id;
       if (!this.simClient && this.clients[0]) this.simClient = this.clients[0].name;
@@ -193,8 +213,10 @@ export class NhScreenStudio extends LitElement {
           const cur = (prev.leg_overrides[legId] ??= { base_entity_revision: 1, fields: {} });
           if (CAP_KEYS.includes(attr as NhLegCapChip["key"])) {
             const caps = { ...((cur.fields.capabilities as Record<string, unknown>) || {}) };
-            const prevCap = this.legs.find((l) => l.id === legId)?.capabilities?.[attr] ?? { supported: true, mode: "block" };
-            caps[attr] = { ...prevCap, mode: value };
+            const prevBase = this.legs.find((l) => l.id === legId);
+            const prevCap = prevBase?.capabilities?.[attr] ?? { supported: true, mode: "block" };
+            const catSup = prevBase?.catalog_capabilities?.[attr]?.supported !== false;
+            caps[attr] = { ...prevCap, supported: catSup && prevCap.supported !== false, mode: value };
             cur.fields.capabilities = caps;
           } else { cur.fields[attr] = value; }
           return prev;
@@ -209,12 +231,16 @@ export class NhScreenStudio extends LitElement {
   private async _commit(): Promise<void> {
     this.busy = true;
     try {
-      await commitActiveDraft("Studio: lưu thay đổi cấu hình");
+      const res = await commitActiveDraft("Studio: lưu thay đổi cấu hình");
       this.querySelector<NhDialog>("#studio-diff-dlg")?.close();
-      pushToast({ variant: "success", title: "Đã Commit cấu hình mới" });
+      pushToast({ variant: "success", title: "Đã áp dụng cấu hình mới" });
+      const warns = Array.isArray(res?.warnings) ? (res.warnings as string[]) : [];
+      if (warns.length > 0) {
+        pushToast({ variant: "warning", title: `Cảnh báo cấu hình (${warns.length})`, description: warns.join(" · ") });
+      }
       await this._load(false);
     } catch (err) {
-      pushToast({ variant: "error", title: "Commit thất bại", description: err instanceof Error ? err.message : String(err) });
+      pushToast({ variant: "error", title: "Áp dụng cấu hình thất bại", description: err instanceof Error ? err.message : String(err) });
     } finally { this.busy = false; }
   }
 
@@ -228,25 +254,88 @@ export class NhScreenStudio extends LitElement {
     }
   }
 
+  private _legCardStatus(leg: StudioLeg): { status: "active" | "paused" | "gate-blocked"; gateReason: string } {
+    if (!leg.enabled) return { status: "paused", gateReason: "" };
+    if ((this.providersStatusMap[leg.provider_id] ?? "active") !== "active") {
+      return { status: "gate-blocked", gateReason: "Provider tạm dừng" };
+    }
+    if (Array.isArray(leg.credentials) && !leg.credentials.some((c) => c.status === "active" || c.status === "cooldown")) {
+      return { status: "gate-blocked", gateReason: "Chưa có key khả dụng" };
+    }
+    return { status: "active", gateReason: "" };
+  }
+
   private _renderInspector() {
     const leg = this._effectiveLeg(this.selectedLegId);
-    const tpl = this._templates().find((t) => t.id === this.selectedTplId);
+    const tpl = this._templates().find((t) => t.id === this.selectedTplId)
+      ?? this._templates().find((t) => t.leg_ids.includes(this.selectedLegId));
     if (!leg) return html`<nh-empty-state heading="Chọn 1 Leg" description="Bấm vào thẻ leg trên canvas để chỉnh cổng và kịch bản lỗi."></nh-empty-state>`;
+    const cardSt = this._legCardStatus(leg);
+    const maxCtx = Number(leg.max_context || 200000);
+    const allowCtx = Number(leg.allow_context_up_to ?? maxCtx);
+    const maxOut = Number(leg.max_output || 8192);
+    const allowOut = Number(leg.allow_output_up_to ?? maxOut);
+    const clientGaps: string[] = [];
+    if (tpl) {
+      for (const rt of ["VISION", "IMAGE", "VIDEO"] as const) {
+        const capOk = leg.catalog_capabilities?.[rt]?.supported !== false
+          && leg.capabilities?.[rt]?.supported !== false
+          && leg.capabilities?.[rt]?.mode === "allow";
+        if (!capOk) continue;
+        const missing = this.clients.filter((c) => !c.is_internal && c.enabled !== false && c.assignments?.TEXT_TOOL === tpl.id && !c.assignments?.[rt]);
+        if (missing.length > 0) clientGaps.push(`${rt} chưa nối cho ${missing.map((m) => m.name).join(", ")}`);
+      }
+    }
     return html`<div class="nh-stack">
-      <div class="nh-between">
-        <div><strong>${leg.id}</strong> · <span class="nh-kpi-sub">${leg.model_id}</span></div>
+      <div class="nh-between" style="align-items:flex-start;">
+        <div>
+          <div class="nh-row-wrap" style="gap:0.375rem;">
+            <strong>${leg.name || leg.id}</strong>
+            <nh-badge size="xs" variant="neutral" label=${leg.id}></nh-badge>
+          </div>
+          <div class="nh-kpi-sub">${this.providersMap[leg.provider_id] || leg.provider_id} · ${leg.model_id}</div>
+        </div>
         <nh-badge size="sm" variant=${leg.enabled ? "success" : "neutral"} dot label=${leg.enabled ? "Đang bật" : "Tạm dừng"}></nh-badge>
       </div>
+      ${cardSt.status === "gate-blocked"
+        ? html`<nh-note-box variant="warning" heading="Leg đang bị cổng chặn" message=${`${cardSt.gateReason}. Kiểm tra lại ở tab Providers.`}></nh-note-box>`
+        : nothing}
+      ${clientGaps.length > 0
+        ? html`<nh-note-box variant="info" heading="Mở ở Leg nhưng chưa nối ở Clients" message=${`${clientGaps.join(" · ")} — request loại này sẽ bị trả 422 tới khi nối ở tab Clients.`}></nh-note-box>`
+        : nothing}
       <nh-form-field kind="switch" label="Cho phép tham gia định tuyến" .checked=${leg.enabled} @nh-change=${(e: CustomEvent) => void this._setLegAttr(leg.id, "enabled", e.detail.checked)}></nh-form-field>
       <div class="nh-stack">
         <span class="nh-kpi-sub" style="font-weight:600;">Cổng năng lực (AND Gate)</span>
-        ${(["TEXT", "TOOL", "VISION", "IMAGE"] as const).map((k) => {
-          const allowed = leg.capabilities?.[k]?.mode !== "block" && leg.capabilities?.[k]?.supported !== false;
-          return html`<nh-segmented size="sm" variant="allow-block" label=${`Cổng ${k}`} .value=${allowed ? "allow" : "block"} ?disabled=${leg.capabilities?.[k]?.supported === false} @nh-change=${(e: CustomEvent) => void this._setLegAttr(leg.id, k, e.detail.value)}></nh-segmented>`;
+        ${CAP_KEYS.map((k) => {
+          const meta = LEG_CAP_META[k];
+          const catSup = leg.catalog_capabilities?.[k]?.supported !== false;
+          const legSup = leg.capabilities?.[k]?.supported !== false;
+          const unsupported = !catSup || !legSup;
+          const allowed = !unsupported && leg.capabilities?.[k]?.mode !== "block";
+          return html`<div class="nh-cap-gate-row nh-cap-gate-row--compact">
+            <div class="nh-cap-gate-row__info nh-cap-gate-row__info--inline">
+              <span class="nh-cap-gate-row__name">${meta.name}</span>
+              <span class="nh-cap-gate-row__desc">${meta.desc}</span>
+            </div>
+            <nh-segmented
+              size="sm"
+              variant="allow-block"
+              label=${`Cổng ${meta.name} (${meta.desc})`}
+              hint=${unsupported ? "catalog không hỗ trợ" : ""}
+              .value=${allowed ? "allow" : "block"}
+              ?disabled=${unsupported}
+              @nh-change=${(e: CustomEvent) => void this._setLegAttr(leg.id, k, e.detail.value)}
+            ></nh-segmented>
+          </div>`;
         })}
       </div>
+      <div class="nh-inspector-bounds">
+        <div class="nh-between">
+          <span class="nh-kpi-sub">Context ≤ <strong>${formatTokens(allowCtx)}</strong>/${formatTokens(maxCtx)} · Output ≤ <strong>${formatTokens(allowOut)}</strong>/${formatTokens(maxOut)}</span>
+          <button type="button" class="nh-link-btn" @click=${() => navigateTo({ tab: "providers" })}>Sửa ở Providers →</button>
+        </div>
+      </div>
       <nh-button size="sm" variant="secondary" label="Cấu hình kịch bản lỗi 6 lớp…" .icon=${icons.sliders(13)} @nh-click=${() => { this.scriptDlgOpen = true; }}></nh-button>
-      ${tpl ? html`<nh-danger-zone heading=${`Xóa Template "${tpl.name}"`} description="Gỡ template khỏi bản nháp Studio." action-label="Xóa khỏi nháp" confirm-heading=${`Xóa template "${tpl.name}" khỏi nháp?`} ?locked=${this._templates().length <= 1} lock-reason="Phải giữ lại ít nhất 1 template." @nh-danger-confirm=${() => void applyDraftOpWithState("delete_template", { template_id: tpl.id }, (p) => { p.templates = p.templates.filter((x) => x.id !== tpl.id); return p; }, this.version).catch((e) => pushToast({ variant: "error", title: "Xóa template thất bại", description: e instanceof Error ? e.message : String(e) }))}></nh-danger-zone>` : nothing}
     </div>`;
   }
 
@@ -269,12 +358,12 @@ export class NhScreenStudio extends LitElement {
       ${this.draft && this.draft.changes_count > 0
         ? html`<nh-process-bar
             variant="draft"
-            label=${`Bản nháp có ${this.draft.changes_count} thay đổi chưa Commit`}
+            label=${`Có ${this.draft.changes_count} thay đổi chưa áp dụng`}
             summary=${this.draft.summary_lines.slice(0, 2).join(" · ")}
             .actions=${html`
-              <nh-button size="sm" variant="secondary" label="Xem Diff" @nh-click=${() => this._showDlg("studio-diff-dlg")}></nh-button>
-              <nh-button size="sm" variant="secondary-danger" label="Hủy nháp" @nh-click=${() => void discardActiveDraft()}></nh-button>
-              <nh-button size="sm" variant="primary" label="Commit" ?loading=${this.busy} @nh-click=${() => void this._commit()}></nh-button>
+              <nh-button size="sm" variant="secondary" label="Xem thay đổi" @nh-click=${() => this._showDlg("studio-diff-dlg")}></nh-button>
+              <nh-button size="sm" variant="secondary-danger" label="Hủy thay đổi" @nh-click=${() => void discardActiveDraft()}></nh-button>
+              <nh-button size="sm" variant="primary" label="Áp dụng" ?loading=${this.busy} @nh-click=${() => void this._commit()}></nh-button>
             `}
           ></nh-process-bar>`
         : nothing}
@@ -292,9 +381,10 @@ export class NhScreenStudio extends LitElement {
               heading=${`Template: ${tpl.name}`}
               summary-meta=${`${tpl.leg_ids.length} leg`}
               .actions=${html`
-                <nh-popover mode="dropdown" trigger-label="+ Thêm leg" trigger-size="sm" searchable .items=${availLegs.map((l) => ({ id: l.id, label: l.id, description: `${this.providersMap[l.provider_id] || ""} · ${l.model_id}` }))} @nh-popover-select=${(e: CustomEvent<{ id: string }>) => void this._addLeg(tpl.id, e.detail.id)}></nh-popover>
+                <nh-popover mode="dropdown" trigger-label="+ Thêm leg" trigger-size="sm" searchable .items=${availLegs.map((l) => ({ id: l.id, label: l.name ? `${l.name} (${l.id})` : l.id, description: `${this.providersMap[l.provider_id] || ""} · ${l.model_id}` }))} @nh-popover-select=${(e: CustomEvent<{ id: string }>) => void this._addLeg(tpl.id, e.detail.id)}></nh-popover>
                 <nh-button size="sm" variant="ghost" label="Nhân bản" @nh-click=${() => { this.cloneSourceId = tpl.id; this.createName = `${tpl.name} (bản sao)`; this._showDlg("studio-create-tpl-dlg"); }}></nh-button>
                 <nh-button size="sm" variant="ghost" label="Đổi tên" @nh-click=${() => { this.renameTplId = tpl.id; this.renameName = tpl.name; this._showDlg("studio-rename-tpl-dlg"); }}></nh-button>
+                <nh-button size="sm" variant="ghost" label="Xóa" ?disabled=${tpls.length <= 1} @nh-click=${() => { this.deleteTplId = tpl.id; this.deleteTplName = tpl.name; this._showDlg("studio-del-tpl-dlg"); }}></nh-button>
               `}
               .body=${html`<div
                 class="nh-studio-chain"
@@ -305,7 +395,13 @@ export class NhScreenStudio extends LitElement {
                   : tpl.leg_ids.map((lid, idx) => {
                       const leg = this._effectiveLeg(lid);
                       if (!leg) return nothing;
-                      const caps: NhLegCapChip[] = CAP_KEYS.map((k) => ({ key: k, allowed: leg.capabilities?.[k]?.mode !== "block" && leg.capabilities?.[k]?.supported !== false }));
+                      const caps: NhLegCapChip[] = CAP_KEYS.map((k) => ({
+                        key: k,
+                        allowed: leg.catalog_capabilities?.[k]?.supported !== false
+                          && leg.capabilities?.[k]?.supported !== false
+                          && leg.capabilities?.[k]?.mode !== "block",
+                      }));
+                      const cardSt = this._legCardStatus(leg);
                       return html`<div class="nh-studio-chain-item">
                         ${idx > 0 ? html`<span class="nh-studio-arrow" aria-hidden="true">${icons.arrowRight(15)}</span>` : nothing}
                         <nh-leg-card
@@ -313,9 +409,10 @@ export class NhScreenStudio extends LitElement {
                           name=${leg.name}
                           provider-name=${this.providersMap[leg.provider_id] || leg.provider_id}
                           model-id=${leg.model_id}
-                          key-count=${leg.credentials?.length ?? 1}
+                          key-count=${leg.credentials?.length ?? 0}
                           .capabilities=${caps}
-                          status=${leg.enabled ? "active" : "paused"}
+                          status=${cardSt.status}
+                          gate-reason=${cardSt.gateReason}
                           ?selected=${this.selectedLegId === leg.id}
                           ?draft-new=${(tpl.new_leg_ids || []).includes(leg.id)}
                           draggable
@@ -376,10 +473,14 @@ export class NhScreenStudio extends LitElement {
         createName: this.createName,
         cloneSourceId: this.cloneSourceId,
         renameName: this.renameName,
+        deleteTplName: this.deleteTplName,
         draft: this.draft,
         clients: this.clients,
         simClient: this.simClient,
         simType: this.simType,
+        simHasTool: this.simHasTool,
+        simMaxContext: this.simMaxContext,
+        simMaxOutput: this.simMaxOutput,
         simResult: this.simResult,
         busy: this.busy,
         onCreateName: (v) => { this.createName = v; },
@@ -388,10 +489,15 @@ export class NhScreenStudio extends LitElement {
         onRenameInput: (v) => { this.renameName = v; },
         onRenameSubmit: () => void this._submitRename(),
         onRenameClose: () => this.querySelector<NhDialog>("#studio-rename-tpl-dlg")?.close(),
+        onDeleteTplConfirm: () => void this._submitDeleteTpl(),
+        onDeleteTplCancel: () => this.querySelector<NhDialog>("#studio-del-tpl-dlg")?.close(),
         onDiffClose: () => this.querySelector<NhDialog>("#studio-diff-dlg")?.close(),
         onCommitFromDiff: () => void this._commit(),
         onSimClient: (v) => { this.simClient = v; },
         onSimType: (v) => { this.simType = v; },
+        onSimHasTool: (v) => { this.simHasTool = v; },
+        onSimMaxContext: (v) => { this.simMaxContext = v; },
+        onSimMaxOutput: (v) => { this.simMaxOutput = v; },
         onSimRun: () => void this._runSim(),
         onSimClose: () => this.querySelector<NhDialog>("#studio-sim-dlg")?.close(),
       })}
@@ -434,15 +540,42 @@ export class NhScreenStudio extends LitElement {
     }
   }
 
+  private async _submitDeleteTpl(): Promise<void> {
+    if (!this.deleteTplId) return;
+    this.busy = true;
+    try {
+      await applyDraftOpWithState("delete_template", { template_id: this.deleteTplId }, (p) => {
+        p.templates = p.templates.filter((x) => x.id !== this.deleteTplId);
+        return p;
+      }, this.version);
+      this.querySelector<NhDialog>("#studio-del-tpl-dlg")?.close();
+      pushToast({ variant: "success", title: `Đã xóa Template "${this.deleteTplName}"` });
+    } catch (err) {
+      pushToast({ variant: "error", title: "Xóa template thất bại", description: err instanceof Error ? err.message : String(err) });
+    } finally {
+      this.busy = false;
+    }
+  }
+
   private async _runSim(): Promise<void> {
     this.busy = true;
     try {
       const d = await ensureActiveDraft(this.version);
       const simTarget = this.simClient || this.clients[0]?.name || "";
-      this.simResult = await apiPost<Record<string, unknown>>(`/api/routing/drafts/${encodeURIComponent(d.draft_id)}/simulate`, {
+      const body: Record<string, unknown> = {
         ...(simTarget ? { client: simTarget } : { template_id: this._templates()[0]?.id }),
         request_type: this.simType,
-      });
+        has_tool: this.simType === "TEXT_TOOL" ? this.simHasTool : false,
+      };
+      const rawCtx = this.simMaxContext.trim();
+      if (rawCtx !== "" && Number.isInteger(Number(rawCtx)) && Number(rawCtx) >= 0) {
+        body.estimated_context_tokens = Number(rawCtx);
+      }
+      const rawOut = this.simMaxOutput.trim();
+      if (rawOut !== "" && Number.isInteger(Number(rawOut)) && Number(rawOut) >= 0) {
+        body.requested_max_output = Number(rawOut);
+      }
+      this.simResult = await apiPost<Record<string, unknown>>(`/api/routing/drafts/${encodeURIComponent(d.draft_id)}/simulate`, body);
     } catch (err) {
       pushToast({ variant: "error", title: "Mô phỏng thất bại", description: err instanceof Error ? err.message : String(err) });
     } finally {

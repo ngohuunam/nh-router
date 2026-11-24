@@ -6,10 +6,10 @@ Tx: none
 CLI: nhctl tray
 Tool: none
 Test File: tests/atoms/test_L4a_cli_tray_app.py
-Verified At: 2026-11-24 01:00
+Verified At: 2026-11-24 19:08
 
 ## 1. Trách Nhiệm Nguyên Tử
-Cung cấp ứng dụng System Tray (`TrayAppController`), menu đầy đủ thao tác cần thiết (Mở Web UI, Khởi động/Dừng/Khởi động lại Server, Tải lại Snapshot, Sao chép URL Proxy, Doctor, Hộp thoại Cấu hình Host/Port/Log Level/Loopback/Auto-start, Mở thư mục `data/`, Mở file log, Bật/tắt tự khởi động cùng Windows, Thoát), và lệnh CLI `nhctl tray`.
+Cung cấp ứng dụng System Tray (`TrayAppController`), menu hiển thị rõ phiên bản (`status_title` + dòng `Phiên bản:` + cảnh báo lệch Server ≠ Tray), đầy đủ thao tác cần thiết (Mở Web UI, Khởi động/Dừng/Khởi động lại Server, Tải lại Snapshot, Sao chép URL Proxy, Doctor báo cả phiên bản, Hộp thoại Cấu hình Host/Port/Log Level/Loopback/Auto-start, Mở thư mục `data/`, Mở file log, Bật/tắt tự khởi động cùng Windows, Thoát), tự cập nhật menu khi đổi version/routing_version, và lệnh CLI `nhctl tray`.
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
 - Export trong `__init__.py` (`__all__`):
@@ -25,5 +25,5 @@ Cung cấp ứng dụng System Tray (`TrayAppController`), menu đầy đủ tha
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_tray_app.py`
-- Passed: `3/3` (`test_L4a_cli_tray_app.py`, `atom.py` `249` lines)
+- Passed: `4/4` (`test_L4a_cli_tray_app.py`, `atom.py` `246` lines)
 - Chưa verify: Vòng lặp GUI `pystray.Icon.run()` trên Windows desktop interactive session (đã test `build_menu`, toàn bộ callback `on_*` với fake icon & `nhctl tray --export-logo-dir`).

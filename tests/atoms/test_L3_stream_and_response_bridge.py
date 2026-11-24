@@ -1075,3 +1075,89 @@ def test_bridge_proxy_drift_diagnostics_rc08_sidecar_eviction_and_non_sse_failov
     assert res_fo.outcome_category == "recovered"
     assert b"recovered stream" in raw_fo
     assert any(w.code == "sse_non_sse_content_type" for w in res_fo.warnings)
+
+
+def test_wire_trace_persisted_for_non_stream_and_timeout_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", Fernet.generate_key().decode())
+    db_path = tmp_path / "wire_bridge.db"
+    init_database(db_path)
+
+    from app.atoms.L0_foundation.principal_auth import build_ui_admin_context
+    from app.atoms.L1_persistence.repo_logs_diagnostics import get_request_diagnostics_bundle
+    from app.atoms.L1_persistence.snapshot_ram_cache import refresh_snapshot_from_db
+    from app.atoms.L2_domain.draft_ops_engine import add_leg, assign_template, create_draft, create_template
+    from app.atoms.L2_domain.draft_verify_commit import commit_draft
+
+    with transaction(db_path) as conn:
+        create_provider(
+            conn,
+            {
+                "id": "p-w1", "name": "PW1", "prefix": "PW", "base_url": "http://127.0.0.1:9455",
+                "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+                "protocol_capabilities": {"origin_protocol": "openai"},
+            },
+        )
+        create_leg(conn, {"id": "L-W1", "provider_id": "p-w1", "name": "LW1", "model_id": "gpt-4o"})
+        add_leg_credential(conn, "L-W1", {"id": "cw1", "cred_type": "api_key", "label": "k1", "secret": "sk-wire-secret-777"})
+        ctx = build_ui_admin_context({"origin": "http://127.0.0.1", "host": "127.0.0.1"}, method="POST", client_host="127.0.0.1")
+        d = create_draft(conn, ctx)
+        create_template(conn, ctx, d["draft_id"], name="TW1", id="tpl-w1")
+        add_leg(conn, ctx, d["draft_id"], template_id="tpl-w1", leg_id="L-W1")
+        assign_template(conn, ctx, d["draft_id"], client_id="cli-assistant", request_type="TEXT_TOOL", template_id="tpl-w1")
+        commit_draft(conn, ctx, d["draft_id"], base_version=d["base_version"])
+
+    snap = refresh_snapshot_from_db(db_path, force=True)
+    cli = snap.clients_by_id["cli-assistant"]
+    prompt_canary = "ZERO_CONTENT_CANARY_WIRE_XYZ"
+    mode = {"fail": False}
+
+    def _handler(req: httpx.Request) -> httpx.Response:
+        if mode["fail"]:
+            raise httpx.ReadTimeout("upstream slow read timeout", request=req)
+        return httpx.Response(
+            200,
+            json={
+                "id": "chatcmpl-w1",
+                "model": "gpt-4o",
+                "choices": [{"index": 0, "message": {"role": "assistant", "content": prompt_canary}, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 12, "completion_tokens": 4, "total_tokens": 16},
+            },
+        )
+
+    async def _call(req_id: str) -> BridgedResponse:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_handler), follow_redirects=False) as hc:
+            return await bridge_proxy_request(
+                endpoint_path="/v1/chat/completions",
+                headers={},
+                payload={"model": "router", "messages": [{"role": "user", "content": prompt_canary}]},
+                client=cli,
+                snapshot=snap,
+                request_id=req_id,
+                db_path=db_path,
+                http_client=hc,
+            )
+
+    res_ok = asyncio.run(_call("req-wire-ok"))
+    assert res_ok.ok is True and res_ok.status_code == 200
+    mode["fail"] = True
+    res_to = asyncio.run(_call("req-wire-timeout"))
+    assert res_to.ok is False and res_to.status_code == 504
+
+    with sqlite3.connect(db_path) as rconn:
+        rconn.row_factory = sqlite3.Row
+        b_ok = get_request_diagnostics_bundle(rconn, "req-wire-ok")
+        b_to = get_request_diagnostics_bundle(rconn, "req-wire-timeout")
+
+    ev_ok = next(e for e in b_ok["diagnostics"] if e["event_code"] == "NH_WIRE_TRACE")
+    ws_ok = ev_ok["wire_shape"] if isinstance(ev_ok["wire_shape"], dict) else json.loads(ev_ok["wire_shape"])
+    assert ws_ok["error_stage"]["code"] == "ok"
+    assert set(ws_ok["stages"]) == {"client_req", "upstream_req", "upstream_res", "client_res"}
+    assert prompt_canary not in json.dumps(ws_ok)
+    assert "sk-wire-secret-777" not in json.dumps(ws_ok)
+
+    ev_to = next(e for e in b_to["diagnostics"] if e["event_code"] == "NH_WIRE_TRACE")
+    ws_to = ev_to["wire_shape"] if isinstance(ev_to["wire_shape"], dict) else json.loads(ev_to["wire_shape"])
+    assert ws_to["error_stage"]["code"] == "upstream_timeout_pre_byte"
+    assert set(ws_to["stages"]) == {"client_req", "upstream_req", "upstream_res", "client_res"}
+    assert prompt_canary not in json.dumps(ws_to)

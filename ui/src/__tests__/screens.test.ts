@@ -23,11 +23,30 @@ function mockScreenFetch() {
             cost_per_turn: { avg_cost_per_turn_vnd: 1250, total_turns: 20, max_turn_cost_vnd: 3000 },
           },
           token_summary: { input: 6000, output: 2000, cache_read: 4000 },
-          live_activity: { requests: [{ request_id: "r1", client_label: "Cursor", path_summary: "A-1", outcome_category: "success", status_code: 200 }], turns: [] },
+          live_activity: {
+            requests: [{
+              request_id: "r1", timestamp: 1700000000, client_label: "Cursor", path_summary: "A-1",
+              request_type: "TEXT_TOOL", src_proto: "openai", protocol: "gemini_v1beta",
+              outcome_category: "success", status_code: 200,
+              latency_ms: 1200, cost_vnd: 1240, input_tokens: 1000, cached_tokens: 500, output_tokens: 200,
+            }],
+            turns: [
+              {
+                session_id: "s1", turn_id: "128", started_at: 1700000000, client_id: "c1",
+                client_label: "Cursor", request_count: 3, total_tokens: 12000, cost_vnd: 1250,
+                turn_status: "ok", recovered_count: 1,
+              },
+              {
+                session_id: "s2", turn_id: "single_req-4852a071b0a2462e976696446aa81d61", started_at: 1700000010,
+                client_id: "c2", client_label: "telegram-auto-translate", request_count: 1,
+                total_tokens: 253, cost_vnd: 0, turn_status: "error", recovered_count: 0,
+              },
+            ],
+          },
           by_client: [{ client_id: "c1", client_label: "Cursor", requests: 40, cost_vnd: 25000, share_pct: 100 }],
           by_type: [{ request_type: "TEXT_TOOL", requests: 40, share_pct: 100, success_rate_pct: 97.5, cache_hit_pct: 48 }],
           by_provider: [{ id: "p1", name: "Anthropic", status: "active", billing_mode: "topup", cost_vnd: 25000, last_balance_vnd: 80000 }],
-          top_legs: [{ leg_id: "A-1", requests: 40, error_rate_pct: 2.5, cache_hit_pct: 48, cost_vnd: 25000 }],
+          top_legs: [{ leg_id: "A-1", requests: 40, errors: 1, error_rate_pct: 2.5, cache_hit_pct: 48, cost_vnd: 25000 }],
           chart_series: [{ bucket_ts: 1700000000, rpm: 1.5, error_pct: 0, errors_5xx: 0, cache_hit_pct: 48, input_tokens: 3000, cached_tokens: 2000, output_tokens: 1000 }],
           recent_versions: [{ version: 2, diff_summary: "Initial setup", committed_by: "admin", committed_at: 1700000000 }],
         }),
@@ -66,11 +85,14 @@ function mockScreenFetch() {
     if (url.includes("/api/logs/tags")) {
       return { ok: true, json: async () => ({ tags: [{ tag: "bug-502" }] }) };
     }
+    if (url.includes("/api/logs/requests/req-1/diagnostics")) {
+      return { ok: true, json: async () => ({ request_id: "req-1", diagnostics: [] }) };
+    }
     if (url.includes("/api/logs/requests/req-1")) {
       return {
         ok: true,
         json: async () => ({
-          request_id: "req-1", session_id: "s1", turn_id: "t1", timestamp: 1700000000, client_id: "c1", client_label: "Cursor", request_type: "TEXT_TOOL", model_id: "claude-sonnet-4", path_summary: "A-1", outcome_category: "success", status_code: 200, latency_ms: 210, total_tokens: 1200, cost_vnd: 300, tags: [{ tag: "bug-502" }], attempts: [{ attempt_no: 1, leg_id: "A-1", status_code: 200, latency_ms: 210 }],
+          request_id: "req-1", session_id: "s1", turn_id: "t1", timestamp: 1700000000, client_id: "c1", client_label: "Cursor", request_type: "TEXT_TOOL", src_proto: "openai", protocol: "gemini_v1beta", model_id: "claude-sonnet-4", path_summary: "A-1", outcome_category: "success", status_code: 200, latency_ms: 210, total_tokens: 1200, cost_vnd: 300, tags: [{ tag: "bug-502" }], attempts: [{ attempt_no: 1, leg_id: "A-1", dst_proto: "gemini_v1beta", status_code: 200, latency_ms: 210 }],
         }),
       };
     }
@@ -80,7 +102,7 @@ function mockScreenFetch() {
         json: async () => ({
           total: 1,
           summary: { total_requests: 1, error_rate_pct: 0, p95_latency_ms: 210, total_cost_vnd: 300, cache_hit_pct: 40 },
-          items: [{ request_id: "req-1", session_id: "s1", turn_id: "t1", timestamp: 1700000000, client_id: "c1", client_label: "Cursor", request_type: "TEXT_TOOL", model_id: "claude-sonnet-4", path_summary: "A-1", outcome_category: "success", status_code: 200, latency_ms: 210, input_tokens: 600, cached_tokens: 400, output_tokens: 200, total_tokens: 1200, cost_vnd: 300, cache_pct: 40, final_error_message: "", tags: [{ tag: "bug-502" }] }],
+          items: [{ request_id: "req-1", session_id: "s1", turn_id: "t1", timestamp: 1700000000, client_id: "c1", client_label: "Cursor", request_type: "TEXT_TOOL", src_proto: "openai", protocol: "gemini_v1beta", model_id: "claude-sonnet-4", path_summary: "A-1", outcome_category: "success", status_code: 200, latency_ms: 210, input_tokens: 600, cached_tokens: 400, output_tokens: 200, total_tokens: 1200, cost_vnd: 300, cache_pct: 40, final_error_message: "", tags: [{ tag: "bug-502" }] }],
         }),
       };
     }
@@ -110,9 +132,27 @@ describe("Production Screens (§10–§17)", () => {
     const el = document.createElement("nh-screen-dashboard") as NhScreenDashboard;
     document.body.appendChild(el);
     await vi.waitFor(() => {
+      expect(el.textContent).toContain("CACHE HIT 24H");
       expect(el.textContent).toContain("48%");
+      expect(el.textContent).toContain("Hoạt động trực tiếp");
+      expect(el.textContent).toContain("REQUEST MỚI NHẤT");
+      expect(el.textContent).toContain("LƯỢT PROMPT MỚI NHẤT");
+      expect(el.textContent).toContain("Tạm dừng");
+      expect(el.textContent).toContain("Theo dây");
+      expect(el.textContent).toContain("Top leg");
+      expect(el.textContent).toContain("Mở trong Routing Studio →");
       expect(el.querySelector("nh-chart")).not.toBeNull();
-      expect(el.querySelector(".nh-live-row")).not.toBeNull();
+      const liveHead = el.querySelector(".nh-live-req-head");
+      const liveRow = el.querySelector(".nh-live-row");
+      expect(liveHead).not.toBeNull();
+      expect(liveHead?.children.length).toBe(12);
+      expect(liveRow).not.toBeNull();
+      expect(liveRow?.children.length).toBe(12);
+      expect(el.querySelector(".nh-turn-live-row")).not.toBeNull();
+      expect(el.textContent).toContain("Lượt 128");
+      expect(el.textContent).toContain("Lượt đơn #a81d61");
+      expect(el.textContent).toContain("OAI→GEM");
+      expect(el.textContent).toContain("telegra…slate");
     });
   });
 
@@ -122,17 +162,30 @@ describe("Production Screens (§10–§17)", () => {
     document.body.appendChild(el);
     await vi.waitFor(() => {
       expect(el.querySelector("nh-leg-card")).not.toBeNull();
-      expect(el.querySelector(".nh-studio-inspector")?.textContent).toContain("A-1");
+      const inspText = el.querySelector(".nh-studio-inspector")?.textContent || "";
+      expect(inspText).toContain("Claude Sonnet");
+      expect(inspText).toContain("A-1");
+      expect(inspText).toContain("Sửa ở Providers →");
+      expect(inspText).not.toContain("Cổng context tối đa");
     });
   });
 
   it("renders Providers with topup card, collapsible legs, and masked key", async () => {
-    vi.stubGlobal("fetch", mockScreenFetch());
+    const fetchMock = mockScreenFetch();
+    vi.stubGlobal("fetch", fetchMock);
     const el = document.createElement("nh-screen-providers") as NhScreenProviders;
     document.body.appendChild(el);
     await vi.waitFor(() => {
       expect(el.textContent).toContain("Anthropic");
       expect(el.querySelector("nh-masked-secret")).not.toBeNull();
+      expect(el.textContent).toContain("Nhân bản");
+    });
+    const legDlg = el.querySelector("#leg-dlg");
+    expect(legDlg?.querySelectorAll("nh-segmented").length).toBe(5);
+    const ms = el.querySelector("nh-masked-secret");
+    ms?.dispatchEvent(new CustomEvent("nh-secret-copy-request", { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith("/api/keys/k1/reveal", expect.anything());
     });
   });
 
@@ -142,6 +195,8 @@ describe("Production Screens (§10–§17)", () => {
     document.body.appendChild(el);
     await vi.waitFor(() => {
       expect(el.textContent).toContain("Cursor");
+      expect(el.textContent).toContain("Sao chép /v1");
+      expect(el.textContent).toContain("/v1");
       expect(el.querySelector(".nh-client-locked nh-assign-cell")).not.toBeNull();
     });
   });
@@ -153,12 +208,337 @@ describe("Production Screens (§10–§17)", () => {
     await vi.waitFor(() => {
       expect(el.querySelector("nh-path-cell")).not.toBeNull();
       expect(el.querySelector("nh-pagination")).not.toBeNull();
+      expect(el.textContent).toContain("OAI→GEM");
     });
     const radios = el.querySelectorAll<HTMLElement>('nh-segmented [role="radio"]');
     radios[1]?.click();
     await vi.waitFor(() => {
       expect(el.textContent).toContain("Cache TB");
       expect(el.textContent).toContain("300đ/lượt");
+    });
+  });
+
+  it("renders visible capability labels, 4 token limit fields, and sends catalog_capabilities on leg save", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/api/routing/catalog") && (!init?.method || init.method === "GET")) {
+        return {
+          ok: true,
+          json: async () => ({
+            providers: [{ id: "p1", name: "Antitools", prefix: "ANT", base_url: "http://127.0.0.1:8045", protocol: "gemini", auth_mode: "api_key", billing_mode: "subscription", status: "active" }],
+            legs: [{
+              id: "ANT-1", provider_id: "p1", name: "argon", model_id: "gemini-4-argon-medium", enabled: true,
+              max_context: 1000000, allow_context_up_to: 128000, max_output: 8192, allow_output_up_to: 8192,
+              capabilities: { TEXT: { supported: true, mode: "allow" }, TOOL: { supported: true, mode: "allow" }, VISION: { supported: true, mode: "block" }, IMAGE: { supported: true, mode: "block" }, VIDEO: { supported: true, mode: "block" } },
+              credentials: [{ id: "k1", cred_type: "api_key", label: "K1", masked_value: "sk-••11", status: "active" }],
+            }],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const el = document.createElement("nh-screen-providers") as NhScreenProviders;
+    document.body.appendChild(el);
+    await vi.waitFor(() => {
+      expect(el.textContent).toContain("ANT-1");
+    });
+
+    const editBtn = Array.from(el.querySelectorAll("nh-button")).find((b) => b.getAttribute("label") === "Sửa Leg");
+    expect(editBtn).toBeDefined();
+    editBtn!.querySelector("button")?.click();
+    await el.updateComplete;
+
+    const legDlg = el.querySelector("#leg-dlg")!;
+    const gateNames = Array.from(legDlg.querySelectorAll(".nh-cap-gate-row__name")).map((n) => n.textContent?.trim());
+    expect(gateNames).toEqual(["TEXT", "TOOL", "VISION", "IMAGE", "VIDEO"]);
+    expect(legDlg.textContent).toContain("Max context tối đa (token)");
+    expect(legDlg.textContent).toContain("Cổng cho phép context tới");
+    expect(legDlg.textContent).toContain("Max output tối đa (token)");
+    expect(legDlg.textContent).toContain("Cổng cho phép output tới");
+
+    const fields = Array.from(legDlg.querySelectorAll("nh-form-field"));
+    const maxOutField = fields.find((f) => f.getAttribute("label") === "Max output tối đa (token)")!;
+    const outInput = maxOutField.querySelector("input")!;
+    outInput.value = "128000";
+    outInput.dispatchEvent(new Event("input", { bubbles: true }));
+    await el.updateComplete;
+
+    const saveBtn = Array.from(legDlg.querySelectorAll("nh-button")).find((b) => b.getAttribute("label") === "Lưu Leg");
+    saveBtn!.querySelector("button")?.click();
+
+    await vi.waitFor(() => {
+      const patchCall = fetchMock.mock.calls.find(([u, init]) => String(u).includes("/api/legs/ANT-1") && init?.method === "PATCH");
+      expect(patchCall).toBeDefined();
+      const body = JSON.parse(String(patchCall![1]!.body));
+      expect(body.max_output).toBe(128000);
+      expect(body.allow_output_up_to).toBe(128000);
+      expect(body.max_context).toBe(1000000);
+      expect(body.allow_context_up_to).toBe(128000);
+      expect(body.catalog_capabilities.VISION.supported).toBe(true);
+    });
+  });
+
+  it("renders all 5 visible capability labels, token limits, and unsupported lock in Studio Inspector", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/api/routing/state")) {
+        return {
+          ok: true,
+          json: async () => ({
+            version: 2,
+            templates: [{ id: "tpl-1", name: "Main", sort_order: 0, leg_ids: ["L-1"] }],
+            clients: [{ id: "c1", name: "zcode", enabled: true, is_internal: false, assignments: { TEXT_TOOL: "tpl-1", VISION: null } }],
+          }),
+        };
+      }
+      if (url.includes("/api/routing/catalog")) {
+        return {
+          ok: true,
+          json: async () => ({
+            providers: [{ id: "p1", name: "Prov", status: "active" }],
+            legs: [{
+              id: "L-1", provider_id: "p1", name: "Leg 1", model_id: "m1", enabled: true,
+              max_context: 200000, allow_context_up_to: 128000, max_output: 65536, allow_output_up_to: 8192,
+              capabilities: { TEXT: { supported: true, mode: "allow" }, TOOL: { supported: true, mode: "allow" }, VISION: { supported: true, mode: "allow" }, IMAGE: { supported: true, mode: "block" }, VIDEO: { supported: false, mode: "block" } },
+              catalog_capabilities: { TEXT: { supported: true, mode: "allow" }, TOOL: { supported: true, mode: "allow" }, VISION: { supported: true, mode: "allow" }, IMAGE: { supported: true, mode: "block" }, VIDEO: { supported: false, mode: "block" } },
+              error_script_preset: "standard", error_script: {},
+              credentials: [{ id: "k1", status: "active" }],
+            }],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    }));
+
+    const el = document.createElement("nh-screen-studio") as NhScreenStudio;
+    document.body.appendChild(el);
+    await vi.waitFor(() => {
+      const insp = el.querySelector(".nh-studio-inspector");
+      expect(insp).not.toBeNull();
+      const gateNames = Array.from(insp!.querySelectorAll(".nh-cap-gate-row__name")).map((n) => n.textContent?.trim());
+      expect(gateNames).toEqual(["TEXT", "TOOL", "VISION", "IMAGE", "VIDEO"]);
+      expect(insp!.textContent).toContain("Context ≤ 128k/200k · Output ≤ 8,2k/65,5k");
+      expect(insp!.textContent).toContain("Sửa ở Providers →");
+      expect(insp!.textContent).not.toContain("Cổng context tối đa");
+      expect(insp!.textContent).toContain("Mở ở Leg nhưng chưa nối ở Clients");
+      const segs = Array.from(insp!.querySelectorAll("nh-segmented"));
+      expect((segs[4] as HTMLElement & { disabled?: boolean }).disabled).toBe(true);
+    });
+  });
+
+  it("flags cross-page mismatches on Clients screen (blocked at leg vs open at leg but unassigned at client)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/api/clients")) {
+        return {
+          ok: true,
+          json: async () => ({
+            clients: [
+              { id: "c1", name: "zcode", token: "tok-1", token_masked: "sk-••1", enabled: true, is_internal: false, assignments: { TEXT_TOOL: "tpl-1", VISION: null, IMAGE: "tpl-1", VIDEO: null } },
+            ],
+          }),
+        };
+      }
+      if (url.includes("/api/routing/state")) {
+        return {
+          ok: true,
+          json: async () => ({
+            version: 2,
+            templates: [{ id: "tpl-1", name: "anti", sort_order: 0, leg_ids: ["ANT-1"] }],
+          }),
+        };
+      }
+      if (url.includes("/api/routing/catalog")) {
+        return {
+          ok: true,
+          json: async () => ({
+            providers: [{ id: "p1", name: "Antitools", status: "active" }],
+            legs: [{
+              id: "ANT-1", provider_id: "p1", enabled: true,
+              capabilities: { TEXT: { supported: true, mode: "allow" }, TOOL: { supported: true, mode: "allow" }, VISION: { supported: true, mode: "allow" }, IMAGE: { supported: true, mode: "block" }, VIDEO: { supported: true, mode: "block" } },
+              credentials: [{ status: "active" }],
+            }],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    }));
+
+    const el = document.createElement("nh-screen-clients") as NhScreenClients;
+    document.body.appendChild(el);
+    await vi.waitFor(() => {
+      expect(el.textContent).toContain("Leg đã mở VISION — client chưa nối (422)");
+      expect(el.textContent).toContain("Nối → anti");
+      expect(el.textContent).toContain("Chặn 100% IMAGE ở leg (anti)");
+    });
+  });
+
+  it("renders warning badge for gate_blocked_all on Dashboard live activity", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/api/dashboard/metrics")) {
+        return {
+          ok: true,
+          json: async () => ({
+            kpis: {
+              cache_hit: { hit_rate_pct: 0, cached_tokens: 0, saved_vnd: 0, total_requests: 1, total_tokens: 0, live_rpm: 0, live_tpm: 0 },
+              cost_today: { actual_cost_vnd: 0, no_cache_cost_vnd: 0, cost_per_1m_tokens_vnd: 0, cost_per_req_vnd: 0 },
+              errors_24h: { total_router_errors: 0, errors_5xx: 0, errors_timeout: 0, client_4xx: 0, gate_blocked: 3, error_rate_pct: 0 },
+              cost_per_turn: { avg_cost_per_turn_vnd: 0, total_turns: 1, max_turn_cost_vnd: 0 },
+            },
+            live_activity: {
+              requests: [{ request_id: "r-gate", timestamp: 1700000000, client_label: "zcode", path_summary: "ANT-1 (gate)", request_type: "TEXT_TOOL", outcome_category: "gate_blocked_all", status_code: 503, latency_ms: 2, cost_vnd: 0, input_tokens: 0, cached_tokens: 0, output_tokens: 0 }],
+              turns: [],
+            },
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    }));
+    const el = document.createElement("nh-screen-dashboard") as NhScreenDashboard;
+    document.body.appendChild(el);
+    await vi.waitFor(() => {
+      expect(el.textContent).toContain("3 request bị cổng năng lực chặn");
+      const warnBadge = el.querySelector(".nh-live-row nh-badge .nh-badge--warning");
+      expect(warnBadge).not.toBeNull();
+      expect(el.querySelector(".nh-live-row nh-badge .nh-badge--success")).toBeNull();
+    });
+  });
+
+  it("renders Logs feature badges, token breakdown, error stage badges, enriched turns, and 4-stage wire trace modal", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/api/logs/tags")) {
+        return { ok: true, json: async () => ({ tags: [] }) };
+      }
+      if (url.includes("/api/logs/requests/req-to/diagnostics")) {
+        return {
+          ok: true,
+          json: async () => ({
+            request_id: "req-to",
+            diagnostics: [{
+              event_code: "NH_WIRE_ANOMALY",
+              severity: "WARNING",
+              wire_shape: {
+                mode: "stream_sse",
+                src_proto: "openai",
+                dst_proto: "anthropic",
+                ok: false,
+                healed_frames: 1,
+                error_stage: { code: "upstream_timeout_pre_byte", label: "Upstream Timeout (chờ byte đầu)", source: "upstream_timeout" },
+                stages: {
+                  client_req: { protocol: "openai", kind: "request", schema_ok: true, message_count: 2, tool_count: 1, top_keys: ["model", "messages"] },
+                  upstream_req: { protocol: "anthropic", kind: "request", schema_ok: true, message_count: 2, tool_count: 1 },
+                  upstream_res: { protocol: "anthropic", kind: "stream", schema_ok: true, status_code: 504, error_class: "timeout", frame_count: 0 },
+                  client_res: {
+                    protocol: "openai", kind: "stream", schema_ok: false, frame_count: 2, terminal_seen: true,
+                    timeline: [{ ev: "message_start", count: 1 }, { ev: "delta", count: 5 }],
+                    anomalies: [{ code: "wire_outbound_missing_terminal", detail: "healed done", healed: true }],
+                  },
+                },
+                anomalies: [{ stage: "client_res", code: "wire_outbound_missing_terminal", detail: "healed done", healed: true }],
+              },
+            }],
+          }),
+        };
+      }
+      if (url.includes("/api/logs/requests/req-to")) {
+        return {
+          ok: true,
+          json: async () => ({
+            request_id: "req-to", session_id: "s1", turn_id: "t-to", timestamp: 1700000010,
+            client_id: "c1", client_label: "zcode", request_type: "VISION", src_proto: "openai", protocol: "anthropic",
+            model_id: "claude-opus-4", path_summary: "A-1 (timeout)", outcome_category: "final_error",
+            final_error_class: "timeout", final_error_message: "ReadTimeout 300s",
+            status_code: 504, latency_ms: 300050, input_tokens: 1000, cached_tokens: 0, output_tokens: 0,
+            total_tokens: 1000, cost_vnd: 0, cache_pct: 0, drift_count: 1, tags: [],
+            attempts: [{ attempt_no: 1, leg_id: "A-1", dst_proto: "anthropic", status_code: 504, error_class: "timeout", latency_ms: 300050, error_message: "ReadTimeout 300s" }],
+          }),
+        };
+      }
+      if (url.includes("/api/logs/requests")) {
+        return {
+          ok: true,
+          json: async () => ({
+            total: 2,
+            summary: { total_requests: 2, error_rate_pct: 50, p95_latency_ms: 300050, total_cost_vnd: 300, cache_hit_pct: 25 },
+            items: [
+              {
+                request_id: "req-ok", session_id: "s1", turn_id: "t-to", timestamp: 1700000000,
+                client_id: "c1", client_label: "zcode", request_type: "TEXT_TOOL", src_proto: "openai", protocol: "gemini_v1beta",
+                model_id: "gemini-4", path_summary: "G-1", outcome_category: "success",
+                status_code: 200, latency_ms: 210, input_tokens: 600, cached_tokens: 400, output_tokens: 200,
+                total_tokens: 800, cost_vnd: 300, cache_pct: 66.7, final_error_message: "", drift_count: 0, tags: [],
+              },
+              {
+                request_id: "req-to", session_id: "s1", turn_id: "t-to", timestamp: 1700000010,
+                client_id: "c1", client_label: "zcode", request_type: "VISION", src_proto: "openai", protocol: "anthropic",
+                model_id: "claude-opus-4", path_summary: "A-1 (timeout)", outcome_category: "final_error",
+                final_error_class: "timeout", final_error_message: "ReadTimeout 300s",
+                status_code: 504, latency_ms: 300050, input_tokens: 1000, cached_tokens: 0, output_tokens: 0,
+                total_tokens: 1000, cost_vnd: 0, cache_pct: 0, drift_count: 1, tags: [],
+              },
+            ],
+          }),
+        };
+      }
+      if (url.includes("/api/logs/turns")) {
+        return {
+          ok: true,
+          json: async () => ({
+            total: 1,
+            summary: { total_turns: 1, avg_cache_pct: 25, avg_cost_per_turn_vnd: 300 },
+            items: [{
+              session_id: "s1", turn_id: "t-to", started_at: 1700000000, client_id: "c1", client_label: "zcode",
+              request_count: 2, request_types: ["TEXT_TOOL", "VISION"], src_proto: "openai", protocol: "gemini_v1beta",
+              input_tokens: 1600, cached_tokens: 400, output_tokens: 200, total_tokens: 1800, latency_ms: 300260,
+              cost_vnd: 300, cache_pct: 25, turn_status: "error", recovered_count: 0, drift_count: 1,
+              error_classes: ["timeout"], gate_blocked_count: 0, tags: [],
+            }],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    }));
+
+    const el = document.createElement("nh-screen-logs") as NhScreenLogs;
+    document.body.appendChild(el);
+    await vi.waitFor(() => {
+      expect(el.textContent).toContain("TEXT + TOOL");
+      expect(el.textContent).toContain("VISION");
+      expect(el.textContent).toContain("In 600");
+      expect(el.textContent).toContain("Out 200");
+      expect(el.textContent).toContain("Cache 400");
+      expect(el.textContent).toContain("66,7%");
+      expect(el.textContent).toContain("Upstream Timeout");
+      expect(el.textContent).toContain("⚠ Wire (1)");
+    });
+
+    const rows = el.querySelectorAll<HTMLTableRowElement>("nh-table tbody tr");
+    expect(rows.length).toBe(2);
+    rows[1]!.click();
+    await vi.waitFor(() => {
+      const dlgText = el.querySelector("#logs-detail-dlg")?.textContent || "";
+      expect(dlgText).toContain("Kiểm tra Wire 4 chặng (Zero-Content)");
+      expect(dlgText).toContain("1. Client Req");
+      expect(dlgText).toContain("4. Client Res");
+      expect(dlgText).toContain("SSE Stream");
+      expect(dlgText).toContain("message_start");
+      expect(dlgText).toContain("delta ×5");
+      expect(dlgText).toContain("wire_outbound_missing_terminal");
+      expect(dlgText).toContain("Đã tự vá");
+    });
+
+    const radios = el.querySelectorAll<HTMLElement>('nh-segmented [role="radio"]');
+    radios[1]?.click();
+    await vi.waitFor(() => {
+      const turnText = el.querySelector("nh-turn-row")?.textContent || "";
+      expect(turnText).toContain("TEXT + TOOL");
+      expect(turnText).toContain("VISION");
+      expect(turnText).toContain("OAI→GEM");
+      expect(turnText).toContain("Upstream Timeout");
+      expect(turnText).toContain("⚠ Wire (1)");
+      expect(turnText).toContain("In 1,6k");
+      expect(turnText).toContain("Out 200");
+      expect(turnText).toContain("Cache 400");
+      expect(turnText).toContain("25%");
     });
   });
 });

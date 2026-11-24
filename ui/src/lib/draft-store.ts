@@ -163,7 +163,13 @@ export async function applyDraftOpWithState(
 export async function commitActiveDraft(summary?: string): Promise<Record<string, unknown> | null> {
   if (!cachedSession) return null;
   const sid = cachedSession.draft_id;
-  await apiPost(`/api/routing/drafts/${encodeURIComponent(sid)}/validate`, {});
+  const val = await apiPost<{ valid?: boolean; errors?: string[]; warnings?: string[] }>(
+    `/api/routing/drafts/${encodeURIComponent(sid)}/validate`,
+    {},
+  );
+  if (val && val.valid === false && Array.isArray(val.errors) && val.errors.length > 0) {
+    throw new Error(val.errors.join("; "));
+  }
   const res = await apiPost<Record<string, unknown>>(
     `/api/routing/drafts/${encodeURIComponent(sid)}/commit`,
     {
@@ -173,7 +179,7 @@ export async function commitActiveDraft(summary?: string): Promise<Record<string
     },
   );
   setActiveDraft(null);
-  return res;
+  return { ...res, warnings: res.warnings ?? val?.warnings ?? [] };
 }
 
 export async function discardActiveDraft(): Promise<void> {

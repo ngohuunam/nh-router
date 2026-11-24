@@ -6,13 +6,13 @@ Tx: participant
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_repo_catalog_creds.py
-Verified At: 2026-11-23 09:15
+Verified At: 2026-11-24 17:15
 
 ## 1. Trách Nhiệm Nguyên Tử
-Quản lý `leg_credentials` (`add_leg_credential`, `get_credential_secret_for_runtime`, `update_credential_status`, `delete_leg_credential`), tiết lộ khóa có audit (`reveal_api_key`), và giải phóng cooldown hết hạn (`clean_expired_cooldowns`) theo ranh giới `Tx: participant`.
+Quản lý `leg_credentials` (`add_leg_credential`, `clone_leg_credential`, `clone_leg_credentials_from_leg`, `get_credential_secret_for_runtime`, `update_credential_status`, `delete_leg_credential`), tiết lộ khóa có audit (`reveal_api_key`), và giải phóng cooldown hết hạn (`clean_expired_cooldowns`) theo ranh giới `Tx: participant`.
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
-- Export trong `__init__.py` (`__all__`): `add_leg_credential`, `get_credential_secret_for_runtime`, `update_credential_status`, `delete_leg_credential`, `reveal_api_key`, `clean_expired_cooldowns`.
+- Export trong `__init__.py` (`__all__`): `add_leg_credential`, `clone_leg_credential`, `clone_leg_credentials_from_leg`, `get_credential_secret_for_runtime`, `update_credential_status`, `delete_leg_credential`, `reveal_api_key`, `clean_expired_cooldowns`.
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
 - `Tx: participant`: không gọi `.commit()`, `.rollback()`, `.executescript()`, hay `sqlite3.connect()`.
@@ -21,5 +21,5 @@ Quản lý `leg_credentials` (`add_leg_credential`, `get_credential_secret_for_r
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_catalog_creds.py`
-- Passed: `3/3` (`test_L1_repo_catalog_creds.py`) (`atom.py` 182` lines)
+- Passed: `4/4` (`test_L1_repo_catalog_creds.py`) (`atom.py` `250` lines)
 - Chưa verify: Chạy kèm `test_arch_guard.py` sau khi Worker 2B/2C hoàn tất.

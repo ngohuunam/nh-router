@@ -149,8 +149,9 @@ def open_settings_dialog(cfg: TrayConfig, *, icon_path: Path | None = None) -> T
     from tkinter import messagebox, ttk
 
     result: list[TrayConfig] = []
+    ver = get_settings().version
     root = tk.Tk()
-    root.title("Cấu hình NH Router")
+    root.title(f"Cấu hình NH Router v{ver}")
     root.resizable(False, False)
     if icon_path is not None and icon_path.is_file() and sys.platform == "win32":
         try:
@@ -181,14 +182,18 @@ def open_settings_dialog(cfg: TrayConfig, *, icon_path: Path | None = None) -> T
 
     def _on_save() -> None:
         try:
-            parsed = TrayConfig(v_host.get().strip(), int(v_port.get().strip()), v_lvl.get().strip(), v_loop.get(), v_auto.get())
+            parsed = TrayConfig(
+                v_host.get().strip(), int(v_port.get().strip()), v_lvl.get().strip(),
+                v_loop.get(), v_auto.get(), tailnet_host=cfg.tailnet_host,
+            )
             result.append(parsed)
             root.destroy()
         except ValueError as exc:
             messagebox.showerror("Cấu hình không hợp lệ", str(exc), parent=root)
 
     btns = ttk.Frame(frm)
-    btns.grid(row=5, column=0, columnspan=2, sticky="e", pady=(10, 0))
+    btns.grid(row=5, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+    ttk.Label(btns, text=f"Phiên bản v{ver}").pack(side="left", padx=(0, 12))
     ttk.Button(btns, text="Hủy", command=root.destroy).pack(side="right", padx=(6, 0))
     ttk.Button(btns, text="Lưu & Áp dụng", command=_on_save).pack(side="right")
     root.mainloop()

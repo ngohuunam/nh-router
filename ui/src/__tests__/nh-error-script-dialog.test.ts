@@ -45,7 +45,7 @@ describe("<nh-error-script-dialog> (§P)", () => {
 
     expect(el.querySelector(".nh-esd__validation--err")).not.toBeNull();
     const saveHost = Array.from(el.querySelectorAll<HTMLElement>("nh-button")).find(
-      (b) => b.textContent?.includes("Lưu vào bản nháp"),
+      (b) => b.textContent?.includes("Lưu kịch bản"),
     )!;
     const saveBtn = saveHost.querySelector<HTMLButtonElement>("button")!;
     expect(saveBtn.disabled).toBe(true);

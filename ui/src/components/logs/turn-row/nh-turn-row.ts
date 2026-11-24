@@ -1,6 +1,15 @@
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { formatNumber, formatPct, formatTokens } from "../../../lib/format-vi";
+import {
+  chainLabelForType,
+  chainVariantForType,
+  formatBridgeBadge,
+  formatNumber,
+  formatPct,
+  formatTokenBreakdown,
+  formatTokens,
+  formatVnd,
+} from "../../../lib/format-vi";
 import { icons } from "../../../lib/icons";
 import "../../common/badge";
 import "../../common/button";
@@ -21,6 +30,16 @@ export interface NhTurnChildRequest {
   totalTokens: number;
   cachePct: number;
   status: "ok" | "error" | "recovered" | "gate_blocked";
+  inputTokens?: number;
+  outputTokens?: number;
+  cachedTokens?: number;
+  costVnd?: number;
+  srcProto?: string;
+  protocol?: string;
+  errorStageLabel?: string;
+  errorStageVariant?: "error" | "warning" | "neutral" | "info";
+  driftCount?: number;
+  gateBlocked?: boolean;
 }
 
 let turnRowSeq = 0;
@@ -41,6 +60,17 @@ export class NhTurnRow extends LitElement {
   @property({ type: Number, attribute: "total-child-count" }) totalChildCount = 0;
   @property({ type: Boolean }) expanded = false;
   @property({ type: Boolean }) loading = false;
+  @property({ attribute: false }) requestTypes: string[] = [];
+  @property({ type: String, attribute: "src-proto" }) srcProto = "";
+  @property({ type: String }) protocol = "";
+  @property({ type: Number, attribute: "input-tokens" }) inputTokens = 0;
+  @property({ type: Number, attribute: "output-tokens" }) outputTokens = 0;
+  @property({ type: Number, attribute: "cached-tokens" }) cachedTokens = 0;
+  @property({ type: Number, attribute: "cost-vnd" }) costVnd: number | null = null;
+  @property({ type: String, attribute: "error-stage-label" }) errorStageLabel = "";
+  @property({ type: String, attribute: "error-stage-variant" }) errorStageVariant: "error" | "warning" | "neutral" | "info" = "error";
+  @property({ type: String, attribute: "error-stage-title" }) errorStageTitle = "";
+  @property({ type: Number, attribute: "drift-count" }) driftCount = 0;
 
   @state() private _visibleLimit = 10;
 
@@ -84,6 +114,9 @@ export class NhTurnRow extends LitElement {
     const visibleChildren = this.requests.slice(0, this._visibleLimit);
     const remaining = Math.max(0, totalExpected - visibleChildren.length);
     const st = this._statusMeta(this.status);
+    const pb = formatBridgeBadge(this.srcProto, this.protocol);
+    const hasBreakdown = this.inputTokens > 0 || this.outputTokens > 0 || this.cachedTokens > 0;
+    const tb = hasBreakdown ? formatTokenBreakdown(this.inputTokens, this.outputTokens, this.cachedTokens, this.cachePct) : null;
 
     return html`<div class="nh-turn-row">
       <div class="nh-turn-row__summary">
@@ -99,14 +132,22 @@ export class NhTurnRow extends LitElement {
             <span>${this.turnLabel}</span>
           </button>
           ${this.clientName ? html`<nh-badge size="sm" variant="info" label=${this.clientName}></nh-badge>` : nothing}
+          ${this.requestTypes.map((rt) => html`<nh-badge size="xs" variant=${chainVariantForType(rt)} label=${chainLabelForType(rt)}></nh-badge>`)}
+          ${pb ? html`<span title=${pb.title}><nh-badge size="xs" variant=${pb.bridged ? "info" : "neutral"} label=${pb.label}></nh-badge></span>` : nothing}
           <nh-badge size="sm" variant=${st.variant} label=${st.label}></nh-badge>
+          ${this.errorStageLabel && this.errorStageLabel !== st.label
+            ? html`<span title=${this.errorStageTitle}><nh-badge size="xs" variant=${this.errorStageVariant} label=${this.errorStageLabel}></nh-badge></span>`
+            : nothing}
+          ${this.driftCount > 0 ? html`<nh-badge size="xs" variant="warning" label=${`⚠ Wire (${this.driftCount})`}></nh-badge>` : nothing}
           ${this.tags.map((t) => html`<nh-tag-chip mode="chip" label=${t}></nh-tag-chip>`)}
         </div>
         <div class="nh-turn-row__metrics">
           <span>${formatNumber(this.requestCount || totalExpected)} req</span>
-          <span>${formatTokens(this.totalTokens)} tok</span>
-          <span>Cache ${formatPct(this.cachePct, 0)}</span>
+          ${tb
+            ? html`${this.totalTokens > 0 ? html`<span>${formatTokens(this.totalTokens)} tok</span>` : nothing}<span class="nh-tok-cell" title=${tb.title}>In ${tb.inputText} <span class="nh-tok-sep">|</span> Out ${tb.outputText} <span class="nh-tok-sep">|</span> <span class=${tb.hasCache ? "nh-tok-cache" : ""}>Cache ${tb.cacheText} <span class="nh-tok-sep">|</span> ${tb.pctText}</span></span>`
+            : html`<span>${formatTokens(this.totalTokens)} tok</span><span>Cache ${formatPct(this.cachePct, 0)}</span>`}
           <span>${formatNumber(this.latencyMs)} ms</span>
+          ${this.costVnd !== null ? html`<span>${formatVnd(this.costVnd)}</span>` : nothing}
         </div>
       </div>
 
@@ -116,6 +157,9 @@ export class NhTurnRow extends LitElement {
               ? html`<nh-loading variant="skeleton" preset="table-row" rows="3" delay-ms="0"></nh-loading>`
               : visibleChildren.map((c) => {
                   const cs = this._statusMeta(c.status);
+                  const cpb = formatBridgeBadge(c.srcProto, c.protocol);
+                  const hasChildBd = c.inputTokens !== undefined || c.outputTokens !== undefined || c.cachedTokens !== undefined;
+                  const ctb = hasChildBd ? formatTokenBreakdown(c.inputTokens, c.outputTokens, c.cachedTokens, c.cachePct) : null;
                   return html`<button
                     type="button"
                     class="nh-turn-row__child-btn"
@@ -123,14 +167,21 @@ export class NhTurnRow extends LitElement {
                   >
                     <span class="nh-turn-row__main">
                       <span>${c.timeText}</span>
-                      <nh-badge size="xs" variant="neutral" label=${c.requestType}></nh-badge>
+                      <nh-badge size="xs" variant=${chainVariantForType(c.requestType)} label=${chainLabelForType(c.requestType)}></nh-badge>
                       <code>${c.modelId}</code>
-                      <nh-path-cell .hops=${c.pathHops} ?final-error=${Boolean(c.finalError)} error-snippet=${c.errorSnippet || ""}></nh-path-cell>
+                      ${cpb ? html`<span title=${cpb.title}><nh-badge size="xs" variant=${cpb.bridged ? "info" : "neutral"} label=${cpb.label}></nh-badge></span>` : nothing}
+                      <nh-path-cell .hops=${c.pathHops} ?gate-blocked=${Boolean(c.gateBlocked || c.status === "gate_blocked")} ?final-error=${Boolean(c.finalError)} error-snippet=${c.errorSnippet || ""}></nh-path-cell>
+                      ${c.errorStageLabel && c.errorStageLabel !== cs.label
+                        ? html`<nh-badge size="xs" variant=${c.errorStageVariant ?? "error"} label=${c.errorStageLabel}></nh-badge>`
+                        : nothing}
+                      ${(c.driftCount ?? 0) > 0 ? html`<nh-badge size="xs" variant="warning" label=${`⚠ Wire (${c.driftCount})`}></nh-badge>` : nothing}
                     </span>
                     <span class="nh-turn-row__metrics">
-                      <span>${formatTokens(c.totalTokens)} tok</span>
-                      <span>Cache ${formatPct(c.cachePct, 0)}</span>
+                      ${ctb
+                        ? html`<span class="nh-tok-cell" title=${ctb.title}>In ${ctb.inputText} <span class="nh-tok-sep">|</span> Out ${ctb.outputText} <span class="nh-tok-sep">|</span> <span class=${ctb.hasCache ? "nh-tok-cache" : ""}>Cache ${ctb.cacheText} <span class="nh-tok-sep">|</span> ${ctb.pctText}</span></span>`
+                        : html`<span>${formatTokens(c.totalTokens)} tok</span><span>Cache ${formatPct(c.cachePct, 0)}</span>`}
                       <span>${formatNumber(c.latencyMs)} ms</span>
+                      ${typeof c.costVnd === "number" ? html`<span>${formatVnd(c.costVnd)}</span>` : nothing}
                       <nh-badge size="xs" variant=${cs.variant} label=${cs.label}></nh-badge>
                     </span>
                   </button>`;

@@ -12,6 +12,8 @@ from app.atoms.L4a_cli.cli_tray_daemon import (
     ManagedRouterProcess,
     TrayConfig,
     ensure_persistent_secret_key,
+    format_tray_status_title,
+    format_tray_version_line,
     load_tray_config,
     save_tray_config,
 )
@@ -30,10 +32,17 @@ def test_tray_config_load_save_and_validation(tmp_path: Path, monkeypatch: pytes
         bridge_log_level="DEBUG",
         allow_loopback_upstream=True,
         auto_start=False,
+        tailnet_host="nhn-lenovo.tail2f8d1e.ts.net",
     )
     saved = save_tray_config(tmp_path, custom)
     assert saved.is_file()
     assert load_tray_config(tmp_path) == custom
+    monkeypatch.delenv("NH_ROUTER_LOCAL_ORIGIN_REGEX", raising=False)
+    env_custom = ManagedRouterProcess(custom, tmp_path).build_env()
+    import re
+    rx = env_custom["NH_ROUTER_LOCAL_ORIGIN_REGEX"]
+    assert re.escape("nhn-lenovo.tail2f8d1e.ts.net") in rx
+    assert re.match(rx, "https://nhn-lenovo.tail2f8d1e.ts.net:8000")
 
     saved.write_text("{broken-json", encoding="utf-8")
     assert load_tray_config(tmp_path).port == 8123
@@ -42,6 +51,8 @@ def test_tray_config_load_save_and_validation(tmp_path: Path, monkeypatch: pytes
         TrayConfig(port=70000)
     with pytest.raises(ValueError):
         TrayConfig(host="  ")
+    with pytest.raises(ValueError):
+        TrayConfig(tailnet_host="https://bad/host")
 
 
 def test_persistent_secret_key_env_and_file_persistence(tmp_path: Path) -> None:
@@ -72,6 +83,7 @@ def test_managed_process_lifecycle_start_stop_restart_and_error(tmp_path: Path, 
     assert env["NH_ROUTER_PORT"] == "19231"
     assert env["NH_ALLOW_LOOPBACK_UPSTREAM"] == "1"
     assert env["NH_ROUTER_SECRET_KEY"]
+    assert "--no-proxy-headers" in proc.build_uvicorn_cmd()
 
     ok, state = proc.start()
     assert ok and state in {"starting", "running"}
@@ -98,3 +110,20 @@ def test_managed_process_lifecycle_start_stop_restart_and_error(tmp_path: Path, 
             break
         time.sleep(0.05)
     assert crash.status_snapshot()["state"] == "error"
+
+
+def test_format_tray_status_and_version_line_match_mismatch_offline() -> None:
+    matched = format_tray_status_title({"state": "running", "health": {"version": "0.3.1", "routing_version": 2}}, 8000, "0.3.1")
+    assert matched == "NH Router v0.3.1 — Đang chạy (:8000)"
+    matched_line = format_tray_version_line({"state": "running", "health": {"version": "0.3.1", "routing_version": 2}}, "0.3.1")
+    assert "v0.3.1 · r2" in matched_line and "khớp" in matched_line
+
+    mismatch = format_tray_status_title({"state": "running_external", "health": {"version": "0.3.0", "routing_version": 4}}, 8000, "0.3.1")
+    assert "v0.3.0 (Tray v0.3.1!)" in mismatch
+    mismatch_line = format_tray_version_line({"state": "running_external", "health": {"version": "0.3.0", "routing_version": 4}}, "0.3.1")
+    assert "Server v0.3.0 ≠ Tray v0.3.1 · r4" in mismatch_line
+
+    off_title = format_tray_status_title({"state": "stopped", "health": None}, 8000, "0.3.1")
+    assert off_title == "NH Router v0.3.1 — Đã dừng (:8000)"
+    off_line = format_tray_version_line({"state": "stopped", "health": None}, "0.3.1")
+    assert "Tray v0.3.1 (Server ngoại tuyến)" in off_line

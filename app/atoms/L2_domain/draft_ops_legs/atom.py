@@ -157,7 +157,8 @@ def set_attribute(
             cmode = str(cval.get("mode") if isinstance(cval, Mapping) else cval).strip().lower()
             if cmode not in {"allow", "block"}:
                 raise RoutingRepoError(f"Invalid capability mode: {cmode!r}")
-            sup = bool(lg["capabilities"].get(anorm, {}).get("supported", True))
+            cat_sup = bool(lg.get("catalog_capabilities", {}).get(anorm, {}).get("supported", True))
+            sup = cat_sup and bool(lg["capabilities"].get(anorm, {}).get("supported", True))
             fields.setdefault("capabilities", {})[anorm] = {"supported": sup, "mode": cmode}
         elif anorm in ("allow_context_up_to", "allow_output_up_to"):
             fields[anorm] = _parse_int(val, anorm)

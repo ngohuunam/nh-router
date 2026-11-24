@@ -144,10 +144,11 @@ async def consume_upstream_stream(
         async for raw in open_stream.response.aiter_bytes():
             out_chunks.extend(ln.encode("utf-8") for ln in tr.feed_sse_bytes(raw))
         tail = tr.finalize()
+        w_trace = tr.wire_trace_summary()
         if not tr.is_complete or tr.terminal_error is not None:
             raw_msg = str((tr.terminal_error or {}).get("message") or "Upstream stream incomplete")
             msg = redact_secrets(raw_msg, known_secrets=open_stream.known_secrets)
-            return StreamConsumerResult(False, 502, error_message=msg, warnings=tuple(tr.warnings))
+            return StreamConsumerResult(False, 502, error_message=msg, warnings=tuple(tr.warnings), wire_trace=w_trace)
         out_chunks.extend(ln.encode("utf-8") for ln in tail)
         usage = tr.get_usage()
         body = (
@@ -171,6 +172,7 @@ async def consume_upstream_stream(
             chunks=tuple(out_chunks),
             usage=usage,
             warnings=tuple(tr.warnings),
+            wire_trace=w_trace,
         )
     except (httpx.TimeoutException, TimeoutError) as exc:
         return StreamConsumerResult(
@@ -178,6 +180,7 @@ async def consume_upstream_stream(
             504,
             error_message=sanitize_error_message(exc, known_secrets=open_stream.known_secrets),
             warnings=tuple(tr.warnings) if tr is not None else (),
+            wire_trace=tr.wire_trace_summary() if tr is not None else None,
         )
     except (httpx.HTTPError, OSError, ValueError, ProtocolBridgeError) as exc:
         return StreamConsumerResult(
@@ -185,6 +188,7 @@ async def consume_upstream_stream(
             502,
             error_message=sanitize_error_message(exc, known_secrets=open_stream.known_secrets),
             warnings=tuple(tr.warnings) if tr is not None else (),
+            wire_trace=tr.wire_trace_summary() if tr is not None else None,
         )
     finally:
         with anyio.CancelScope(shield=True):

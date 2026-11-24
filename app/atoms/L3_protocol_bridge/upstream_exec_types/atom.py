@@ -146,6 +146,7 @@ class StreamConsumerResult:
     warnings: tuple[DiagnosticWarning, ...] = ()
     live_iter: AsyncIterator[bytes] | None = None
     error_wire_shape: Any = None
+    wire_trace: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True, slots=True)

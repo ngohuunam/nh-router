@@ -1,4 +1,4 @@
-"""Runtime configuration for NH Router (v0.3.0-greenfield)."""
+"""Runtime configuration for NH Router (v0.3.6-greenfield)."""
 from __future__ import annotations
 
 import math
@@ -6,6 +6,8 @@ import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+
+import app
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 _VALID_LOG_LEVELS = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
@@ -74,8 +76,8 @@ def _default_ui_dist_dir() -> Path:
 @dataclass(frozen=True)
 class Settings:
     app_name: str = "NH Router"
-    version: str = "0.3.0"
-    frontend_version: str = "0.1.0"
+    version: str = app.__version__
+    frontend_version: str = app.__version__
     data_dir: Path = field(default_factory=_default_data_dir)
     db_path: Path = field(default_factory=_default_db_path)
     daemon_state_path: Path = field(default_factory=_default_daemon_state_path)
@@ -99,6 +101,9 @@ class Settings:
     max_body_size_bytes: int = field(default_factory=lambda: _env_int("NH_ROUTER_MAX_BODY_BYTES", default=10 * 1024 * 1024))
     stream_max_concurrency: int = field(default_factory=lambda: _env_int("NH_ROUTER_STREAM_MAX_CONCURRENCY", default=100))
     stream_slot_wait_sec: float = field(default_factory=lambda: _env_float("NH_ROUTER_STREAM_SLOT_WAIT_SEC", default=1.0))
+    upstream_read_timeout_sec: float = field(
+        default_factory=lambda: _env_float("NH_ROUTER_UPSTREAM_READ_TIMEOUT", default=300.0)
+    )
     bridge_log_level: str = field(default_factory=lambda: _env_first("NH_BRIDGE_LOG_LEVEL", default="WARNING").upper())
     max_db_mb: int = field(default_factory=lambda: _env_int("NH_ROUTER_MAX_DB_MB", default=512))
     diag_debug_retention_days: int = field(default_factory=lambda: _env_int("NH_DIAG_DEBUG_RETENTION_DAYS", default=7))
@@ -127,6 +132,10 @@ class Settings:
             raise ValueError(f"default_usd_to_vnd must be > 0, got {self.default_usd_to_vnd!r}")
         if not math.isfinite(self.stream_slot_wait_sec) or self.stream_slot_wait_sec < 0:
             raise ValueError(f"stream_slot_wait_sec must be >= 0, got {self.stream_slot_wait_sec!r}")
+        if not math.isfinite(self.upstream_read_timeout_sec) or self.upstream_read_timeout_sec <= 0:
+            raise ValueError(
+                f"upstream_read_timeout_sec must be > 0, got {self.upstream_read_timeout_sec!r}"
+            )
         if self.bridge_log_level not in _VALID_LOG_LEVELS:
             raise ValueError(f"bridge_log_level must be one of {sorted(_VALID_LOG_LEVELS)}, got {self.bridge_log_level!r}")
         try:

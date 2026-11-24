@@ -88,6 +88,8 @@ def test_record_request_log_persists_v040_metadata_columns(tmp_path: Path) -> No
             {
                 "request_id": "req-v040",
                 "trace_id": "trc-v040",
+                "src_proto": "openai",
+                "protocol": "gemini_v1beta",
                 "timestamp": 1000.0,
                 "session_source": "header:x-session-id",
                 "turn_source": "fallback",
@@ -111,11 +113,11 @@ def test_record_request_log_persists_v040_metadata_columns(tmp_path: Path) -> No
             ],
         )
         r = conn.execute(
-            "SELECT trace_id, session_source, turn_source, billing_certainty, warning_count, drift_count "
-            "FROM request_logs WHERE id = ?",
+            "SELECT trace_id, src_proto, protocol, session_source, turn_source, billing_certainty, "
+            "warning_count, drift_count FROM request_logs WHERE id = ?",
             (pk,),
         ).fetchone()
-        assert tuple(r) == ("trc-v040", "header:x-session-id", "fallback", "estimated", 3, 1)
+        assert tuple(r) == ("trc-v040", "openai", "gemini_v1beta", "header:x-session-id", "fallback", "estimated", 3, 1)
         a = conn.execute(
             "SELECT attempt_uid, dst_proto, error_code, error_wire_shape_json, warnings_count, cap_reached, "
             "matched_window_id, recovered FROM request_attempts WHERE request_log_id = ?",

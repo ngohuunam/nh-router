@@ -2,6 +2,150 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.3.7] - 2026-11-24
+
+> Agent: **Antigravity** · Session Ref: `520ba042`
+
+### Added & Changed — Zero-Content 4-Stage Wire Trace, Self-Heal & Nâng Cấp Toàn Diện Logs UI / Turns (`2026-11-24`)
+
+- **Added — Kiểm tra Wire 4 chặng & Self-Heal tại `D:\Code\protocol-bridge` (`src/protocol_bridge/wire_trace.py`, `turn_state.py`, `__init__.py` → `41` exports):**
+  - Bổ sung `WireTraceViolationError`, `summarize_protocol_wire()` và `StreamWireObserver` tổng hợp schema JSON + timeline SSE run-length collapsed cho 4 giao thức (`openai`, `anthropic`, `openai_responses`, `gemini_v1beta`) mà tuyệt đối không giữ nội dung prompt/text/tool arguments/secret (Zero-Content).
+  - Tự sửa runtime (`allow_heal = not self._tap_passthrough`, bảo toàn byte-by-byte Tap Mode `S20` và cấm phát terminal giả sau `terminal_error` / `RC09`), đồng thời hỗ trợ `strict_wire=True` cho CI/test.
+- **Added — Atom #100 `L3_protocol_bridge/wire_trace_recorder` (`100/100 APPROVED`) & đường ống chẩn đoán Backend (`app/atoms/L3_protocol_bridge/`, `L1_persistence/`):**
+  - Tạo mới [`wire_trace_recorder/atom.py`](app/atoms/L3_protocol_bridge/wire_trace_recorder/atom.py) (`220` LOC): `classify_error_stage()`, `build_wire_trace_payload()`, `record_wire_trace_event()` ghi luôn-bật `NH_WIRE_TRACE` (`INFO`, retention `7` ngày) hoặc `NH_WIRE_ANOMALY` (`WARNING`, giữ `60` ngày, tính vào `drift_count`) thông qua `log_event_codec`, `stream_log_flusher` và `repo_logs_diagnostics.purge_diagnostic_and_system_logs()`.
+  - Đấu nối vào [`upstream_exec_types`](app/atoms/L3_protocol_bridge/upstream_exec_types/atom.py), [`stream_sse_consumer`](app/atoms/L3_protocol_bridge/stream_sse_consumer/atom.py), [`stream_live_sse`](app/atoms/L3_protocol_bridge/stream_live_sse/atom.py), và [`stream_and_response_bridge`](app/atoms/L3_protocol_bridge/stream_and_response_bridge/atom.py) (không đánh nhầm `NH_WIRE_ANOMALY` trên phản hồi lỗi HTTP `>= 400`).
+  - Làm giàu `query_turn_logs()` trong [`repo_logs_query/atom.py`](app/atoms/L1_persistence/repo_logs_query/atom.py) trả thêm `request_types`, `src_proto`, `protocol`, `warning_count`, `drift_count`, `error_classes`, `gate_blocked_count`, `client_4xx_count`, `unassigned_count`, `client_disabled_count`, `disconnected_count`.
+- **Added & Changed — Logs UI (`Theo Request`, `Theo Lượt prompt`) & Modal Chi Tiết Wire Trace ([`screen-logs.ts`](ui/src/screens/screen-logs.ts), [`nh-turn-row.ts`](ui/src/components/logs/turn-row/nh-turn-row.ts), [`nh-attempt-list.ts`](ui/src/components/logs/attempt-list/nh-attempt-list.ts), [`format-vi.ts`](ui/src/lib/format-vi.ts), [`app.css`](ui/src/styles/app.css)):**
+  - Cột `Loại` dùng badge chuẩn Dashboard (`TEXT + TOOL`, `VISION`, `SINH ẢNH`, `SINH VIDEO`); cột `Tokens / Cache` hiển thị `In | Out | Cache | %`; cột `Đường đi / Nguồn lỗi` gắn badge phân loại nguồn lỗi (`AND-Gate chặn`, `Client 4xx`, `Client ngắt (499)`, `Upstream Timeout`, `Đứt luồng SSE`, `Upstream 429/5xx`, `SSRF chặn`, `Đã cứu`) và cảnh báo `⚠ Wire (N)`.
+  - Tab **Theo Lượt prompt** & danh sách request con hiển thị đầy đủ tag `LOẠI`, tag giao thức (`OAI→GEM`), nguồn lỗi, `⚠ Wire`, `In | Out | Cache | %` và chi phí VND.
+  - Modal chi tiết `#logs-detail-dlg` gọi song song `/api/logs/requests/{id}/diagnostics` để hiển thị panel **Kiểm tra Wire 4 chặng (Zero-Content)** (`1. Client Req` → `2. Upstream Req` → `3. Upstream Res` → `4. Client Res`), timeline SSE, danh sách bất thường/tự vá và các sự kiện chẩn đoán khác; giữ nguyên không thêm cài đặt timeout trên UI (dùng chung `300s` + `NH_ROUTER_UPSTREAM_READ_TIMEOUT`).
+- **Tests & Docs (`0.3.7`):**
+  - Tạo [`tests/atoms/test_L3_wire_trace_recorder.py`](tests/atoms/test_L3_wire_trace_recorder.py) (`4/4` PASS), cập nhật `test_L4a_cli_runtime.py` (`41` exports), `test_L1_repo_logs_query.py` (`5/5`), `test_L1_repo_logs_diagnostics.py` (`3/3`), `test_L3_stream_and_response_bridge.py` (`17/17`), `ui/src/__tests__/nh-turn-row.test.ts` (`2/2`) và `ui/src/__tests__/screens.test.ts` (`10/10`); Vitest đạt `110/110` (`34` files) + `npm run build` PASS.
+  - Đồng bộ phiên bản `0.3.7` tại [`app/__init__.py`](app/__init__.py), [`pyproject.toml`](pyproject.toml), [`ui/package.json`](ui/package.json), [`SPEC.md`](SPEC.md), [`README.md`](README.md), [`AGENTS.md`](AGENTS.md), [`app/AGENTS.md`](app/AGENTS.md), [`ui/AGENTS.md`](ui/AGENTS.md), [`docs/backend/LOGGING-SPEC.md`](docs/backend/LOGGING-SPEC.md) và các `ATOM.md` liên quan.
+  - **Docs giữ nguyên (không bị ảnh hưởng):** [`docs/guides/USER-GUIDE.md`](docs/guides/USER-GUIDE.md), [`docs/guides/CLI-GUIDE.md`](docs/guides/CLI-GUIDE.md), [`docs/guides/OPERATIONS.md`](docs/guides/OPERATIONS.md) (đã đồng bộ ở `0.3.6`), [`docs/design/*`](docs/design/UI-SPEC.md), [`skills/routing-studio-agent/SKILL.md`](skills/routing-studio-agent/SKILL.md), [`docs/BACKEND-REBUILD-PLAN.md`](docs/BACKEND-REBUILD-PLAN.md), [`docs/backend/ATOM-DEV-GUIDE.md`](docs/backend/ATOM-DEV-GUIDE.md), [`docs/backend/LOGGING-IMPLEMENTATION-PLAN.md`](docs/backend/LOGGING-IMPLEMENTATION-PLAN.md), [`docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md`](docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md) không cần chỉnh sửa ở `0.3.7` vì CLI 22 tools, biến môi trường, design tokens WCAG và quy trình build không đổi.
+
+## [0.3.6] - 2026-11-24
+
+> Agent: **Antigravity** · Session Ref: `520ba042`
+
+### Changed & Fixed — Nâng Trần `read_timeout_s` Lên `300s` & Ghi Đúng `latency_ms` Khi Timeout (`2026-11-24`)
+
+- **Changed — Trần chờ phản hồi upstream & cấu hình môi trường ([`bridge_client_pool/atom.py`](app/atoms/L3_protocol_bridge/bridge_client_pool/atom.py), [`app/config.py`](app/config.py), [`app/main.py`](app/main.py)):**
+  - Nâng mặc định `BridgePoolConfig.read_timeout_s` từ `120.0`s lên **`300.0`s** để tránh cắt sớm kết nối khi upstream hoặc proxy trung gian (như `antitools` khi fallback nội bộ `Daily` + `Sandbox` với prompt lớn `> 105k` tokens) mất quá 120 giây mới trả byte đầu tiên.
+  - Bổ sung `Settings.upstream_read_timeout_sec` đọc biến môi trường **`NH_ROUTER_UPSTREAM_READ_TIMEOUT`** (mặc định `300.0`, kiểm tra `> 0` và hữu hạn trong `__post_init__`), và truyền vào `init_bridge_pool(BridgePoolConfig(read_timeout_s=live_settings.upstream_read_timeout_sec))` trong `app/main.py` lifespan.
+- **Fixed — `request_attempts.latency_ms = 0.0` khi timeout hoặc lỗi mạng ([`upstream_http_probe/atom.py`](app/atoms/L3_protocol_bridge/upstream_http_probe/atom.py)):**
+  - Trong `send_upstream_attempt()`, khởi tạo `t0: float | None = None` (reset đầu mỗi vòng `r_idx`) và tính `ms = (time.perf_counter() - t0) * 1000.0` trong nhánh `except (SsrfBlockedError, httpx.HTTPError, TimeoutError, OSError)` nếu lỗi xảy ra sau khi bắt đầu gửi HTTP (khi bị chặn SSRF trước khi gửi vẫn giữ `0.0`).
+  - Trong `probe_target_http()`, đo thời gian thực tế `t_probe = time.perf_counter()` để trả về `latency_ms` đúng thay vì `0.0` khi probe timeout/lỗi.
+- **Tests & Docs (`0.3.6`):**
+  - Bổ sung `test_default_read_timeout_300s_and_env_override` tại [`tests/atoms/test_L3_bridge_client_pool.py`](tests/atoms/test_L3_bridge_client_pool.py) và `test_send_upstream_attempt_and_probe_record_elapsed_latency_on_timeout` + assertion `ms_ssrf == 0.0` tại [`tests/atoms/test_L3_upstream_http_probe.py`](tests/atoms/test_L3_upstream_http_probe.py).
+  - Đồng bộ phiên bản `0.3.6` tại [`app/__init__.py`](app/__init__.py), [`pyproject.toml`](pyproject.toml), [`ui/package.json`](ui/package.json), [`SPEC.md`](SPEC.md), [`README.md`](README.md), [`AGENTS.md`](AGENTS.md), [`app/AGENTS.md`](app/AGENTS.md), [`docs/guides/OPERATIONS.md`](docs/guides/OPERATIONS.md), [`ATOM.md`](app/atoms/L3_protocol_bridge/bridge_client_pool/ATOM.md), [`ATOM.md`](app/atoms/L3_protocol_bridge/upstream_http_probe/ATOM.md) và rebuild `ui/dist/`.
+
+## [0.3.5] - 2026-11-24
+
+> Agent: **Antigravity** · Session Ref: `520ba042`
+
+### Fixed — Gom Nhóm Tự Động Theo Lượt Prompt (`payload:user_turn`) Cho Các Coding Agent (`2026-11-24`)
+
+- **Fixed phân mảnh từng request thành lượt riêng (`app/atoms/L3_protocol_bridge/inbound_session_freeze/atom.py`, `236` LOC `<= 250`):**
+  - Trước đây, các coding agent như `zcode`, Cursor, Cline, Codex, Claude Code hay Gemini CLI không gửi custom header `x-turn-id` / `x-claude-turn-id` hay `payload.metadata.turn_id` khiến `resolve_turn_id()` rơi ngay xuống `turn_source="fallback"` (`turn_id="single_<request_id>"`) — làm mỗi HTTP request trong cùng một vòng lặp tool call hiển thị thành một lượt rời trên tab **Theo Lượt prompt** của trang Logs & Dashboard.
+  - Bổ sung bước suy diễn `payload:user_turn` (mức ưu tiên #3 sau header & `metadata.turn_id`) cho cả 4 giao thức (`messages[]` của OpenAI Chat & Anthropic, `input` str/list của OpenAI Responses, `contents[]` của Gemini `v1beta`): chuẩn hóa nội dung user message cuối (strip `cache_control`, gom block text thuần, bỏ qua message trả kết quả tool `tool_result`/`functionResponse`), đếm số user turn `N` và băm SHA-256 rút gọn 8 hex thành `turn_<N>_<sha256_8>` (không lưu prompt thô, bảo toàn Zero-Content `G01` và phân biệt khi user gửi lặp lại cùng prompt ở lượt sau).
+- **Tests & Docs (`0.3.5`):**
+  - Bổ sung test `test_resolve_turn_id_groups_tool_loops_across_all_4_protocols` tại [`tests/atoms/test_L3_inbound_session_freeze.py`](tests/atoms/test_L3_inbound_session_freeze.py) (`3/3` PASS) và mở rộng assertion cross-protocol tại [`tests/atoms/test_L3_inbound_adapter.py`](tests/atoms/test_L3_inbound_adapter.py) (`17/17` PASS).
+  - Đồng bộ phiên bản `0.3.5` tại [`app/__init__.py`](app/__init__.py), [`pyproject.toml`](pyproject.toml), [`ui/package.json`](ui/package.json), [`SPEC.md`](SPEC.md), [`README.md`](README.md), [`AGENTS.md`](AGENTS.md), [`app/AGENTS.md`](app/AGENTS.md), [`docs/backend/LOGGING-SPEC.md`](docs/backend/LOGGING-SPEC.md), [`app/atoms/L3_protocol_bridge/inbound_session_freeze/ATOM.md`](app/atoms/L3_protocol_bridge/inbound_session_freeze/ATOM.md) và rebuild `ui/dist/`. Các tài liệu UI (`ui/AGENTS.md`, `docs/design/*`) và hướng dẫn người dùng khác không thay đổi hành vi UI nên giữ nguyên.
+
+## [0.3.4] - 2026-11-24
+
+> Agent: **Antigravity** · Session Ref: `520ba042`
+
+### Fixed & Changed — Sửa Modal Close, Nút Copy/Input Key, Thu Gọn Inspector, Nhãn Tiếng Việt & Tag Giao Thức `protocol-bridge` (`2026-11-24`)
+
+- **Fixed Modal gom hàng ngang lúc đóng (`ui/src/components/common/dialog/nh-dialog.styles.ts`):**
+  - Chuyển `flex-direction: column; gap: 1rem;` lên `dialog.nh-dialog` (không phụ thuộc `[open]`) để giữ bố cục dọc suốt hiệu ứng đóng `allow-discrete` ~120ms, thêm `padding: 0.125rem` cho `.nh-dialog__body`.
+- **Fixed nút Sao chép nhảy dòng & ô nhập API Key bị che focus (`ui/src/components/providers/masked-secret/`, `ui/src/screens/screen-providers-dialogs.ts`):**
+  - Khóa `flex-wrap: nowrap` và `white-space: nowrap` cho token chưa mở; phản hồi ngay trên nút (`Sao chép` → `Đã chép` trong `min-width: 5.5rem`) và ẩn `role="status"` bằng `.sr-only` để không đẩy hàng trên trang Clients.
+  - Sửa `.copyable=${false}` trong modal `#key-dlg`, giãn input full chiều ngang modal với `outline-offset: 0`, và dùng nhãn `.nh-form-field`.
+- **Changed Studio Inspector gọn nhẹ, ưu tiên tên Leg user đặt & đổi nhãn Diff/Commit (`ui/src/screens/screen-studio.ts`, `screen-studio-dialogs.ts`, `nh-error-script-dialog.ts`, `screen-providers.ts`, `screen-clients.ts`, `ui/src/styles/app.css`):**
+  - Hiển thị tên Leg do người dùng đặt làm tiêu đề chính (`ANT-1` là badge phụ) ở Inspector & Providers; rút gọn 5 cổng năng lực thành dạng hàng ngang gọn; bỏ 2 ô nhập Context/Output lặp lại trong Inspector và thay bằng dòng tóm tắt kèm link `Sửa ở Providers →`; đưa nút `Xóa` Template lên thanh công cụ của từng lane.
+  - Đổi toàn bộ nhãn `Diff` / `Commit` / `nháp` sang tiếng Việt tự nhiên (`Xem thay đổi`, `Áp dụng`, `Hủy thay đổi`, `Chưa áp dụng`, `Lưu kịch bản`).
+- **Added rút gọn giữa tên Client & hiển thị chiều dịch giao thức `protocol-bridge` (`ui/src/lib/format-vi.ts`, `screen-logs.ts`, `nh-attempt-list.ts`, `screen-dashboard.ts`, `app/atoms/L1_persistence/schema_statements/atom.py`, `repo_logs_write/atom.py`, `repo_logs_metrics/atom.py`, `L3_protocol_bridge/`):**
+  - Bổ sung cột migration `request_logs.src_proto` (21 column migrations), ghi đầy đủ từ `stream_and_response_bridge` và `stream_live_sse`, trả kèm trong `live_activity.requests` (`repo_logs_metrics`).
+  - Hiển thị tag giao thức (`OAI→GEM`, `ANT`, `RESP→ANT`…) tại bảng Logs, chi tiết Attempt, và cột mới thứ 12 trên bảng `Hoạt động trực tiếp` của Dashboard; rút gọn giữa tên Client dài qua `truncateMiddle` (giữ tooltip đầy đủ).
+- **Version Sync (`0.3.4`):** Đồng bộ `app/__init__.py`, `pyproject.toml`, `ui/package.json`, `SPEC.md`, `CHANGELOG.md`, `README.md`, `AGENTS.md`, `app/AGENTS.md` và rebuild `ui/dist/`.
+
+## [0.3.3] - 2026-11-24
+
+> Agent: **Antigravity** · Session Ref: `520ba042`
+
+### Changed & Fixed — Cân Đối Bố Cục & Căn Cột Bảng `Hoạt động trực tiếp` (`2026-11-24`)
+
+- **Cân đối 2 cột & căn cột thẳng hàng trên Dashboard (`ui/src/styles/app.css`, `ui/src/screens/screen-dashboard.ts`):**
+  - Cập nhật `.nh-grid-live-split` sang tỷ lệ `minmax(0, 1.8fr) minmax(18.5rem, 1fr)` (chuyển 1 cột tại `@media (max-width: 1080px)`), loại bỏ khoảng trống thừa giữa phần định danh request và cụm số liệu.
+  - Áp dụng CSS Grid cố định 11 cột (`.nh-live-req-grid`) dùng chung cho dòng tiêu đề mới `.nh-live-req-head` (`Giờ`, `Loại`, `Client`, `Đường đi`, `Mã`, `Trễ`, `Vào`, `Cache`, `Ra`, `Cache %`, `Chi phí`) và từng hàng `.nh-live-row`, bọc cuộn ngang `.nh-live-req-scroll` và dùng `tabular-nums` căn phải cho cột số, căn giữa cho badge mã HTTP (giữ nguyên `isGateBlocked` màu vàng).
+  - Cải tiến cột `LƯỢT PROMPT MỚI NHẤT`: thêm helper `_formatTurnLabel` rút gọn `single_req-<uuid>` thành `Lượt đơn #<6 ký tự cuối>` (giữ nguyên `turn_id` đầy đủ trong `title`), khóa dòng tiêu đề 1 dòng có `…` (`.nh-turn-live-top`) để badge trạng thái `LIVE` / `Xong` / `Lỗi` luôn ghim mép phải, và tách `.nh-turn-live-meta` để tổng chi phí luôn thẳng mép phải.
+- **Cập nhật Unit Test Dashboard (`ui/src/__tests__/screens.test.ts`):**
+  - Bổ sung turn mẫu `single_req-4852a071b0a2462e976696446aa81d61` và kiểm tra `.nh-live-req-head` / `.nh-live-row` đủ 11 cột cùng nhãn rút gọn `Lượt đơn #a81d61`.
+- **Version Sync (`0.3.3`):** Đồng bộ `app/__init__.py`, `pyproject.toml`, `ui/package.json`, `SPEC.md`, `CHANGELOG.md`, `README.md`, `AGENTS.md`, `app/AGENTS.md` và rebuild `ui/dist/`.
+
+## [0.3.2] - 2026-11-24
+
+> Agent: **Antigravity** · Session Ref: `520ba042`
+
+### Fixed & Added — Tailscale Serve HTTPS (`--no-proxy-headers`), Dashboard v5, Providers UX & Clients Copy URL (`2026-11-24`)
+
+- **Fixed Tailscale Serve Control-Plane 403 (`TAILNET-01`):**
+  - `app/atoms/L4a_cli/cli_tray_daemon/atom.py` (`build_uvicorn_cmd`) & `app/atoms/L4a_cli/cli_system_commands/atom.py` (`_cmd_serve`): tắt middleware `proxy_headers` của Uvicorn (`--no-proxy-headers` / `proxy_headers=False`) để `request.client.host` giữ đúng địa chỉ kết nối TCP thật (`127.0.0.1` từ `tailscaled` cục bộ), không bị `X-Forwarded-For` từ Tailnet peer IP làm `build_ui_admin_context` báo `403 UI admin requires loopback client`.
+  - `app/atoms/L0_foundation/principal_auth/atom.py`: `verify_same_origin_csrf` chấp nhận `X-Forwarded-Host` khớp `Origin`/`Referer` chỉ khi `is_loopback_client(client_host)` là `True` và host khớp `NH_ROUTER_LOCAL_ORIGIN_REGEX`.
+  - `app/atoms/L4a_cli/cli_tray_daemon/atom.py`, `cli_tray_app/atom.py`, `cli_tray_platform/atom.py`: thêm trường `tailnet_host` vào `TrayConfig` (tự sinh `NH_ROUTER_LOCAL_ORIGIN_REGEX` cho Tray daemon và bảo toàn khi lưu hộp thoại Cấu hình).
+- **Added Providers Leg/Key UX (`docs/PROVIDERS-LEG-KEY-UX-CHANGE.md`):**
+  - `app/atoms/L1_persistence/repo_catalog_legs/atom.py`: mở `supported: True` mặc định cho cả 5 cổng (`TEXT`, `TOOL`, `VISION`, `IMAGE`, `VIDEO`).
+  - `app/atoms/L1_persistence/repo_catalog_creds/atom.py` & `L4b_http/http_catalog_keys/atom.py` & `http_catalog_legs/atom.py`: thêm `clone_leg_credential`, `clone_leg_credentials_from_leg`, hỗ trợ `copy_from_cred_id` và `copy_keys_from_leg_id` / `copy_from_cred_ids` khi tạo Leg mà không lộ plaintext.
+  - `ui/src/screens/screen-providers.ts` & `screen-providers-dialogs.ts`: khai báo 5 cổng ngay trong form Leg, nút `Nhân bản` Leg kèm Key, dropdown chép nhanh Key cùng Provider, và nối `@nh-secret-copy-request`.
+- **Changed Dashboard v5 (`ui/src/screens/screen-dashboard.ts`, `ui/src/styles/app.css`, `app/atoms/L1_persistence/repo_logs_metrics/atom.py`):**
+  - Nâng cấp bố cục theo `dashboard-v5-light-current.svg` & `PAGE-DASHBOARD.md`: thẻ KPI Cache Hit teal / Lỗi đỏ kèm 2 dòng phụ, panel `Hoạt động trực tiếp` toàn bề rộng 2 cột (`REQUEST MỚI NHẤT` + `LƯỢT PROMPT MỚI NHẤT` + nút `Tạm dừng / Dõi tiếp`), hàng `ChartTile` + `CẦN CHÚ Ý`, và hàng 4 ô đáy (`Theo client`, `Theo dây`, `Theo provider · số dư ví`, `Top leg`).
+- **Added Clients Proxy URL Copy Bar (`ui/src/screens/screen-clients.ts`):**
+  - Hiển thị sẵn URL theo `window.location.origin` (`/v1` cho OpenAI/Cursor/Cline/Codex và Base URL cho Claude Code/Gemini) kèm nút sao chép 1 chạm.
+- **Version Sync (`0.3.2`):** Đồng bộ `app/__init__.py`, `pyproject.toml`, `ui/package.json`, `SPEC.md`, `CHANGELOG.md`, `README.md`, `AGENTS.md`, `app/AGENTS.md` và rebuild `ui/dist/`.
+
+## [0.3.1] - 2026-11-24
+
+> Agent: **Antigravity** · Session Ref: `1997f774`
+
+### Added & Changed — Quy Tắc Bắt Buộc Nâng Phiên Bản & Hiển Thị Rõ Version Trên System Tray / Web UI (`2026-11-24`)
+
+- **Rules & Docs Sync (`AGENTS.md`, `app/AGENTS.md`, `ui/AGENTS.md`, `tests/test_design_spec.py`):**
+  - Thêm mục **§0 (`MANDATORY VERSION BUMP RULE`)** vào `AGENTS.md` (trỏ từ `app/AGENTS.md` và `ui/AGENTS.md`): mọi chỉnh sửa mã nguồn (`app/**`, `ui/src/**`, `scripts/**`, manifest) **bắt buộc** nâng `SemVer` đồng bộ qua `app/__init__.py` (`app.__version__`), `pyproject.toml`, `ui/package.json` (+ `npm run build` `ui/dist/`), docs (`SPEC.md`, `CHANGELOG.md`, `README.md`, `*AGENTS.md`).
+  - Bổ sung test guard `test_version_single_source_of_truth_synced` trong `tests/test_design_spec.py` (`14` tests) kiểm tra đồng bộ tự động giữa code, manifest và tài liệu.
+- **Single Source of Truth (`app/__init__.py`, `app/config.py`, `pyproject.toml`, `ui/package.json`):**
+  - Nâng đồng bộ lên **`0.3.1`**; chuyển `Settings.version` & `Settings.frontend_version` trong `app/config.py` sang đọc trực tiếp từ `app.__version__` (qua `import app` tuân thủ `B4`).
+- **System Tray (`L4a_cli/cli_tray_daemon`, `cli_tray_app`, `cli_tray_platform`):**
+  - Thêm `STATUS_TEXT`, `format_tray_status_title`, `format_tray_version_line` trong `L4a_cli/cli_tray_daemon/atom.py` (`241L`, `4/4` PASS).
+  - Cập nhật `TrayAppController` (`L4a_cli/cli_tray_app/atom.py`, `246L`, `4/4` PASS): thêm dòng `Phiên bản: vX.Y.Z · rN` vào menu khay (cảnh báo `Server v... ≠ Tray v...` nếu lệch), gắn version lên tiêu đề notification `_notify`, thông báo `on_doctor()`, và sửa `poll_once()` để gọi `update_menu()` khi đổi version/`routing_version` ngay cả khi `state` giữ nguyên `"running"`.
+  - Cập nhật `open_settings_dialog` (`L4a_cli/cli_tray_platform/atom.py`, `241L`, `4/4` PASS): hiển thị `Cấu hình NH Router v0.3.1` trên tiêu đề cửa sổ và `Phiên bản v0.3.1` ở thanh đáy hộp thoại.
+- **Web UI (`ui/vite.config.ts`, `ui/src/main.ts`, `ui/src/styles/app.css`, `ui/src/__tests__/`):**
+  - Nhúng `__NH_UI_VERSION__` từ `ui/package.json` khi build Vite; thay thế fallback cứng `"v0.2.0"` bằng `UI_VERSION`; cập nhật `document.title` và badge `.nh-version-badge` trên topbar (hiển thị `UI v0.3.1` khi offline, `v0.3.1 · rN` khi khớp `/health`, hoặc badge `warning` **`BE v... ≠ UI v...`** khi cache trình duyệt / `ui/dist/` lệch Backend); tự làm mới `/health` mỗi lần SSE chuyển sang `connected` để phát hiện Backend mới ngay sau khi restart; cho phép `.nh-topbar` wrap sạch ở màn hình hẹp.
+- **Tests & Verify (`2026-11-24`):**
+  - Backend targeted pytest (`test_L4a_cli_tray_daemon.py`, `test_L4a_cli_tray_app.py`, `test_L4a_cli_tray_platform.py`, `test_L4b_http_health_sse.py`, `tests/test_design_spec.py`): **`36/36` PASSED (`12.86s`, `0` skipped)**.
+  - Arch Guard (`test_arch_guard.py -k "not test_b10_ui_untouched"`): **`8/9` PASSED** (`B1–B4, B6–B9` PASS; `test_b5` chỉ fail tại kiểm tra file DB runtime `data/nh_router.db` đang phục vụ daemon).
+  - Frontend (`tsc --noEmit` + `vitest run src/__tests__/app.test.ts src/__tests__/screens.test.ts src/__tests__/regressions.test.ts` + `npm run build` → `ui/dist/`): **`19/19` Vitest PASSED (`13.25s`, `3/3` files)**, `vite build` (`149` modules, `4.06s`) exit `0` nhúng `"0.3.1"`, `nhctl --json doctor` trả `config.version == "0.3.1"`.
+
+### Fixed & Enhanced — Form Leg Max Output/Context, Nhãn Toggle Năng Lực & Kiểm Tra Lệch Cổng Xuyên Trang (`2026-11-24`)
+
+- **Fixed Backend (`L2_domain/draft_validator`, `L2_domain/draft_ops_legs`, `L4b_http/http_catalog_legs`):**
+  - `app/atoms/L2_domain/draft_validator/atom.py` (`229L`): sửa false-positive ở Rule 4 (`cat_sup is False and mode == "allow"`), tránh chặn nhầm mọi commit (kể cả gán template ở trang Clients) khi leg đã bị tách lệch `catalog_capabilities.<cap>.supported = False` nhưng `capabilities.<cap>.mode == "block"`.
+  - `app/atoms/L2_domain/draft_ops_legs/atom.py` (`216L`): `set_attribute` giữ `supported = cat_sup and cur_sup` để không làm lệch `supported` so với `catalog_capabilities`.
+  - `app/atoms/L4b_http/http_catalog_legs/atom.py` (`110L`): `PATCH /api/legs/{leg_id}` nâng `allow_context_up_to` / `allow_output_up_to` theo `max_*` khi trước đó không khóa hẹp (`cur_al == cur_mx`), và tự đồng bộ `catalog_capabilities.<cap>.supported = True` khi `capabilities` được bật `supported=True`.
+- **Enhanced & Fixed UI (`ui/src/screens/`, `ui/src/lib/draft-store.ts`, `ui/src/styles/app.css`, `ui/dist/`):**
+  - `screen-providers-dialogs.ts`, `screen-providers.ts`: bổ sung đủ 4 ô số (`Max context tối đa`, `Cổng cho phép context tới`, `Max output tối đa`, `Cổng cho phép output tới`) kèm tự đồng bộ hợp lý khi tăng/giảm `max_*` và kiểm tra biên inline; thêm công tắc `enabled` trên Leg và `status` (`active`/`paused`) trên Provider; gửi đủ `catalog_capabilities` khi lưu Leg; hiển thị rõ nhãn tên + mô tả tiếng Việt cạnh 5 công tắc năng lực (`TEXT`, `TOOL`, `VISION`, `IMAGE`, `VIDEO`).
+  - `screen-studio.ts`, `screen-studio-dialogs.ts`: bổ sung đầy đủ cả 5 công tắc năng lực (thêm `VIDEO`) kèm nhãn chữ rõ ràng, khóa cổng không hỗ trợ theo `catalog_capabilities`, thêm 2 ô chỉnh nhanh `allow_context_up_to` / `allow_output_up_to` trong Inspector, cảnh báo Provider tạm dừng / thiếu Key trên thẻ Leg (`key-count` fallback `0`) & cảnh báo lệch khi Leg mở `VISION`/`IMAGE`/`VIDEO` nhưng Client chưa nối; mở rộng dialog Mô phỏng thêm `has_tool`, `estimated_context_tokens`, `requested_max_output` và chi tiết từng bước `steps`.
+  - `screen-clients.ts`, `draft-store.ts`: kiểm tra chéo Client ↔ Template ↔ Leg (`analyzeClientSlotGate`) phát hiện cả 2 chiều lệch — **mở ở Client nhưng chặn 100% ở Leg** (tắt / tạm dừng / thiếu key / block capability / block `TOOL`) và **mở ở Leg nhưng chưa nối ở Client** (`422 unassigned_type`) kèm nút 1-click `"Nối → <template>"`; `commitActiveDraft` đọc kết quả `/validate` + đẩy toast cảnh báo `warnings`.
+  - `screen-dashboard.ts`, `screen-logs.ts`: gán badge `warning` cho `gate_blocked_all`/`unassigned_type`/`client_disabled` và thẻ cảnh báo `gate_blocked` trên Dashboard; `parseHops` tô trạng thái `gate-blocked` cho hop `(gate)` trên Logs.
+- **Tests & Build (`2026-11-24`):**
+  - Backend targeted pytest (`test_L1_repo_catalog_legs.py`, `test_L1_repo_catalog_clients.py`, `test_L2_draft_validator.py`, `test_L2_draft_ops_legs.py`, `test_L2_draft_verify_commit.py`, `test_L4b_http_catalog_legs.py`): **`33/33` PASSED (`17.63s`)**.
+  - Arch Guard (`test_arch_guard.py -k "not test_b10_ui_untouched"`): **`8/9` PASSED** (`B1–B4, B6–B9` PASS; `test_b5` fail duy nhất do file DB runtime `data/nh_router.db` đang phục vụ daemon).
+  - Frontend (`tsc --noEmit` + `vitest run src/__tests__/screens.test.ts src/__tests__/regressions.test.ts src/__tests__/nh-segmented.test.ts` + `npm run build` → `ui/dist/`): **`20/20` Vitest PASSED (`14.98s`)**, `tsc` & `vite build` (`149` modules, `10.84s`) exit `0`.
+
+---
+
 ## [0.3.0] - 2026-11-24
 
 > Agent: **Antigravity** · Session Ref: `4cb84e54`

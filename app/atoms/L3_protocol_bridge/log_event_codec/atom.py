@@ -62,6 +62,10 @@ def classify_bridge_code(code: str, *, has_wire_shape: bool = False, stage: str 
         return "WARNING", "bridge_validation"
     if c.startswith("NH_HTTP_"):
         return "WARNING", "http_security"
+    if c == "NH_WIRE_TRACE":
+        return "INFO", "wire_trace"
+    if c == "NH_WIRE_ANOMALY" or c.startswith("wire_outbound_"):
+        return "WARNING", "wire_trace"
     if c.startswith("NH_SYS_"):
         return "INFO", "lifecycle"
     if c.startswith("NH_CTRL_"):

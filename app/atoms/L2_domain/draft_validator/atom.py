@@ -190,7 +190,7 @@ def _validate_state(
             mode = str(ecap.get("mode", "allow")).lower() if isinstance(ecap, Mapping) else "invalid"
             if mode not in {"allow", "block"}:
                 errors.append(f"{lid}.capabilities.{cap}.mode không hợp lệ")
-            elif cat_sup is False and (mode == "allow" or ecap.get("supported") is True):
+            elif cat_sup is False and mode == "allow":
                 errors.append(f"Leg {lid} không hỗ trợ {cap} nhưng đang bật allow")
         mc, ac = lg.get("max_context", 0), lg.get("allow_context_up_to", 0)
         mo, ao = lg.get("max_output", 0), lg.get("allow_output_up_to", 0)

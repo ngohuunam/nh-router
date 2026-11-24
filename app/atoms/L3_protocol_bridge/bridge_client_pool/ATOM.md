@@ -6,10 +6,10 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_bridge_client_pool.py
-Verified At: 2026-11-23 06:32
+Verified At: 2026-11-24 22:15
 
 ## 1. Trách Nhiệm Nguyên Tử
-Quản lý `InMemoryLRUSidecar` singleton (`RC10`: 4096 entries, 64 MiB, TTL 3600s), pool `httpx.AsyncClient` dùng chung an toàn đa luồng & đa event-loop (`follow_redirects=False`, `trust_env=False`), chuẩn hóa tên giao thức provider (`"gemini" -> "gemini_v1beta"`, `"other" -> "openai"` hoặc theo `origin_protocol`), kiểm chứng chặt `protocol_capabilities_json` (`RC05` + kiểm tra luôn khóa `models` lồng nhau khi `model_id=""`), và phân giải N-tầng `resolve_capabilities()` tách biệt hoàn toàn khỏi `legs.capabilities_json` (Routing Gate UI). Được gọi bởi `app/main.py` lifespan, `L4b_http/http_catalog`, `L3/outbound_translator`, `L3/upstream_http_executor`, và `L3/stream_and_response_bridge`.
+Quản lý `InMemoryLRUSidecar` singleton (`RC10`: 4096 entries, 64 MiB, TTL 3600s), pool `httpx.AsyncClient` dùng chung an toàn đa luồng & đa event-loop (`follow_redirects=False`, `trust_env=False`, mặc định `read_timeout_s=300.0` nhận cấu hình từ `Settings.upstream_read_timeout_sec`), chuẩn hóa tên giao thức provider (`"gemini" -> "gemini_v1beta"`, `"other" -> "openai"` hoặc theo `origin_protocol`), kiểm chứng chặt `protocol_capabilities_json` (`RC05` + kiểm tra luôn khóa `models` lồng nhau khi `model_id=""`), và phân giải N-tầng `resolve_capabilities()` tách biệt hoàn toàn khỏi `legs.capabilities_json` (Routing Gate UI). Được gọi bởi `app/main.py` lifespan, `L4b_http/http_catalog`, `L3/outbound_translator`, `L3/upstream_http_executor`, và `L3/stream_and_response_bridge`.
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
 - Export trong `__init__.py` (`__all__`):
@@ -40,5 +40,5 @@ Quản lý `InMemoryLRUSidecar` singleton (`RC10`: 4096 entries, 64 MiB, TTL 360
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_bridge_client_pool.py tests/atoms/test_arch_guard.py`
-- Passed: 13/13 (`test_L3_bridge_client_pool.py`) PASS (`2026-11-23 06:32`, `atom.py` = 222 lines)
+- Passed: 14/14 (`test_L3_bridge_client_pool.py`) PASS (`2026-11-24`, `atom.py` = 222 lines)
 - Đã verify thêm: Tích hợp lifespan startup warmup trong `tests/integration/test_app_main.py` và live daemon proxy `tests/e2e/test_tier3_pairwise_combinations.py`.

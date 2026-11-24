@@ -93,7 +93,9 @@ def query_dashboard_metrics(
         )
     )
     for lg in top_legs:
-        lg["error_rate_pct"] = round(lg.pop("errs") / lg["requests"] * 100.0, 2) if lg["requests"] else 0.0
+        err_cnt = int(lg.pop("errs") or 0)
+        lg["errors"] = err_cnt
+        lg["error_rate_pct"] = round(err_cnt / lg["requests"] * 100.0, 2) if lg["requests"] else 0.0
         lg["cache_hit_pct"] = _cache_pct(lg.pop("cached"), lg.pop("inp")) or 0.0
     series: list[dict[str, Any]] = []
     if cnt > 0:
@@ -161,7 +163,8 @@ def query_dashboard_metrics(
             "requests": _rows(
                 conn.execute(
                     "SELECT request_id, timestamp, client_id, client_label, path_summary, "
-                    "request_type, outcome_category, status_code, cost_vnd, latency_ms "
+                    "request_type, src_proto, protocol, outcome_category, status_code, cost_vnd, latency_ms, "
+                    "input_tokens, cached_tokens, output_tokens "
                     "FROM request_logs ORDER BY timestamp DESC, id DESC LIMIT 8"
                 )
             ),

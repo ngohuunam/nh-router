@@ -6,6 +6,8 @@ Tx: none | Inputs: headers, payload, client_id, request_id -> Outputs: frozen Ma
 from __future__ import annotations
 
 import copy
+import hashlib
+import json
 from collections.abc import Mapping
 from typing import Any, NoReturn
 
@@ -14,6 +16,7 @@ from protocol_bridge import InvalidProtocolPayloadError, compute_prefix_fingerpr
 SESSION_HEADER_PRIORITY: tuple[str, ...] = ("x-session-id", "x-conversation-id", "x-claude-session-id")
 TURN_HEADER_PRIORITY: tuple[str, ...] = ("x-turn-id", "x-claude-turn-id")
 _TEXT_BLK_TYPES = frozenset({"", "text", "input_text", "output_text"})
+_MEDIA_KEYS = ("image_url", "source", "inlineData", "fileData")
 
 
 def _ro_err(*_a: Any, **_kw: Any) -> NoReturn:
@@ -32,18 +35,8 @@ class _ReadOnlyDict(dict):  # type: ignore[type-arg]
 
 
 class _ReadOnlyList(list):  # type: ignore[type-arg]
-    __setitem__ = _ro_err
-    __delitem__ = _ro_err
-    append = _ro_err
-    extend = _ro_err
-    insert = _ro_err
-    pop = _ro_err
-    remove = _ro_err
-    clear = _ro_err
-    sort = _ro_err
-    reverse = _ro_err
-    __iadd__ = _ro_err
-    __imul__ = _ro_err
+    __setitem__ = __delitem__ = append = extend = insert = pop = _ro_err
+    remove = clear = sort = reverse = __iadd__ = __imul__ = _ro_err
 
     def __deepcopy__(self, memo: dict[int, Any]) -> list[Any]:
         out: list[Any] = []
@@ -64,11 +57,7 @@ def _clone_json_value(value: Any) -> Any:
 
 def freeze_payload(payload: Mapping[str, Any]) -> Mapping[str, Any]:
     if not isinstance(payload, Mapping):
-        raise InvalidProtocolPayloadError(
-            "Payload must be a JSON object.",
-            code="invalid_protocol_payload",
-            http_status=400,
-        )
+        raise InvalidProtocolPayloadError("Payload must be a JSON object.", code="invalid_protocol_payload", http_status=400)
     return _clone_json_value(payload)
 
 
@@ -145,12 +134,88 @@ def resolve_session_id(
     return prefix_hash, "prefix_fingerprint", prefix_hash
 
 
-def resolve_turn_id(
-    headers: Mapping[str, str] | None,
-    payload: Mapping[str, Any],
-    *,
-    request_id: str,
-) -> tuple[str, str]:
+def _strip_volatile(val: Any) -> Any:
+    if isinstance(val, Mapping):
+        return {k: _strip_volatile(v) for k, v in val.items() if k != "cache_control"}
+    return [_strip_volatile(x) for x in val] if isinstance(val, list) else val
+
+
+def _is_plain_text_block(item: Any) -> str | None:
+    if isinstance(item, str):
+        return item
+    if (
+        isinstance(item, Mapping)
+        and str(item.get("type") or "") in _TEXT_BLK_TYPES
+        and isinstance((t := item.get("text")), str)
+        and not any(k in item for k in _MEDIA_KEYS)
+    ):
+        return t
+    return None
+
+
+def _norm_turn_content(val: Any) -> Any:
+    if isinstance(val, str):
+        return val.strip()
+    if isinstance(val, list):
+        normed: list[Any] = []
+        all_text = True
+        for item in val:
+            if (txt := _is_plain_text_block(item)) is not None:
+                if (s := txt.strip()):
+                    normed.append(s)
+            else:
+                all_text = False
+                normed.append(_strip_volatile(item))
+        if all_text:
+            return " ".join(normed) if len(normed) > 1 else (normed[0] if normed else "")
+        return normed
+    if isinstance(val, Mapping):
+        return _strip_volatile(val)
+    return val
+
+
+def _has_tool_result(content: Any) -> bool:
+    return isinstance(content, list) and any(isinstance(b, Mapping) and b.get("type") == "tool_result" for b in content)
+
+
+def _extract_user_turns(payload: Mapping[str, Any]) -> list[Any]:
+    turns: list[Any] = []
+    if isinstance((msgs := payload.get("messages")), list):
+        for m in msgs:
+            if isinstance(m, Mapping) and m.get("role") == "user" and not _has_tool_result(m.get("content")):
+                if (norm := _norm_turn_content(m.get("content"))):
+                    turns.append(norm)
+    elif isinstance((inp := payload.get("input")), str):
+        if (s := inp.strip()):
+            turns.append(s)
+    elif isinstance(inp, list):
+        for it in inp:
+            if isinstance(it, str):
+                if (s := it.strip()):
+                    turns.append(s)
+            elif isinstance(it, Mapping) and it.get("type") in (None, "", "message") and it.get("role") == "user":
+                if not _has_tool_result(it.get("content")) and (norm := _norm_turn_content(it.get("content"))):
+                    turns.append(norm)
+    elif isinstance((contents := payload.get("contents")), list):
+        for c in contents:
+            if isinstance(c, Mapping) and c.get("role") in (None, "", "user"):
+                parts = c.get("parts")
+                is_fr = isinstance(parts, list) and any(isinstance(p, Mapping) and "functionResponse" in p for p in parts)
+                if not is_fr and (norm := _norm_turn_content(parts)):
+                    turns.append(norm)
+    return turns
+
+
+def _derive_user_turn_id(payload: Mapping[str, Any]) -> str | None:
+    turns = _extract_user_turns(payload)
+    if not turns:
+        return None
+    raw = json.dumps(turns[-1], ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:8]
+    return f"turn_{len(turns)}_{digest}"
+
+
+def resolve_turn_id(headers: Mapping[str, str] | None, payload: Mapping[str, Any], *, request_id: str) -> tuple[str, str]:
     hdrs = _lower_headers(headers)
     for hk in TURN_HEADER_PRIORITY:
         if (val := hdrs.get(hk, "").strip()):
@@ -160,24 +225,9 @@ def resolve_turn_id(
         raw = meta.get("turn_id")
         if isinstance(raw, str) and raw.strip():
             return raw.strip(), "payload:metadata.turn_id"
+    if (derived := _derive_user_turn_id(payload)) is not None:
+        return derived, "payload:user_turn"
     return f"single_{request_id}", "fallback"
-
-
-def _text_from_content(content: Any) -> str:
-    if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        parts: list[str] = []
-        for item in content:
-            if isinstance(item, str):
-                parts.append(item)
-            elif isinstance(item, Mapping):
-                if isinstance((txt := item.get("text")), str):
-                    parts.append(txt)
-                elif isinstance((val := item.get("content")), str):
-                    parts.append(val)
-        return " ".join(parts)
-    return ""
 
 
 def extract_user_prompt_preview(payload: Mapping[str, Any], *, max_chars: int = 500) -> str:

@@ -56,4 +56,60 @@ describe("<nh-turn-row> (§W)", () => {
     expect(el.querySelectorAll(".nh-turn-row__child-btn").length).toBe(13);
     expect(el.querySelector(".nh-turn-row__more")).toBeNull();
   });
+
+  it("renders feature tags, protocol badge, error stage, wire warning, and In|Out|Cache|% breakdown", async () => {
+    const el = document.createElement("nh-turn-row") as NhTurnRow;
+    el.sessionId = "sess-2";
+    el.turnId = "turn-2";
+    el.turnLabel = "turn-2 (10:00:00)";
+    el.clientName = "zcode";
+    el.requestTypes = ["TEXT_TOOL", "VISION"];
+    el.srcProto = "openai";
+    el.protocol = "gemini_v1beta";
+    el.requestCount = 1;
+    el.inputTokens = 1200;
+    el.outputTokens = 300;
+    el.cachedTokens = 600;
+    el.cachePct = 50;
+    el.costVnd = 450;
+    el.latencyMs = 950;
+    el.status = "error";
+    el.errorStageLabel = "Upstream Timeout";
+    el.errorStageVariant = "error";
+    el.driftCount = 2;
+    el.expanded = true;
+    el.requests = [{
+      ...makeChild(1),
+      inputTokens: 1200,
+      outputTokens: 300,
+      cachedTokens: 600,
+      cachePct: 50,
+      costVnd: 450,
+      srcProto: "openai",
+      protocol: "gemini_v1beta",
+      status: "error",
+      errorStageLabel: "Upstream Timeout",
+      errorStageVariant: "error",
+      driftCount: 2,
+    }];
+    document.body.appendChild(el);
+    await el.updateComplete;
+
+    const summaryText = el.querySelector(".nh-turn-row__summary")?.textContent || "";
+    expect(summaryText).toContain("TEXT + TOOL");
+    expect(summaryText).toContain("VISION");
+    expect(summaryText).toContain("OAI→GEM");
+    expect(summaryText).toContain("Upstream Timeout");
+    expect(summaryText).toContain("⚠ Wire (2)");
+    expect(summaryText).toContain("In 1,2k");
+    expect(summaryText).toContain("Out 300");
+    expect(summaryText).toContain("Cache 600");
+    expect(summaryText).toContain("50%");
+    expect(summaryText).toContain("450đ");
+
+    const childText = el.querySelector(".nh-turn-row__child-btn")?.textContent || "";
+    expect(childText).toContain("TEXT + TOOL");
+    expect(childText).toContain("In 1,2k");
+    expect(childText).toContain("⚠ Wire (2)");
+  });
 });

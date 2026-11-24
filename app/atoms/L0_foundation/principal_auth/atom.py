@@ -116,6 +116,7 @@ def verify_same_origin_csrf(
     eff_regex = local_origin_regex or get_settings().local_origin_regex
     try:
         host_hdr = _hdr(headers, "host")
+        xfh = _hdr(headers, "x-forwarded-host")
         sec_fetch = _hdr(headers, "sec-fetch-site").lower()
         origin = _hdr(headers, "origin")
         referer = _hdr(headers, "referer")
@@ -126,14 +127,19 @@ def verify_same_origin_csrf(
         h_low = host_hdr.lower()
         if not (_rx_match(eff_regex, f"http://{h_low}") or _rx_match(eff_regex, f"https://{h_low}")):
             return False
+    eff_host = host_hdr
+    if xfh and is_loopback_client(client_host):
+        x_low = xfh.lower()
+        if _rx_match(eff_regex, f"http://{x_low}") or _rx_match(eff_regex, f"https://{x_low}"):
+            eff_host = xfh
     safe = method.upper().strip() in _SAFE_METHODS
     if sec_fetch and sec_fetch not in ({"same-origin", "none"} if safe else {"same-origin"}):
         return False
-    if (origin or referer) and not host_hdr:
+    if (origin or referer) and not eff_host:
         return False
-    if origin and not _origin_matches(origin, host_hdr, eff_regex, allow_path=False, allow_testserver=allow_ts):
+    if origin and not _origin_matches(origin, eff_host, eff_regex, allow_path=False, allow_testserver=allow_ts):
         return False
-    if referer and not _origin_matches(referer, host_hdr, eff_regex, allow_path=True, allow_testserver=allow_ts):
+    if referer and not _origin_matches(referer, eff_host, eff_regex, allow_path=True, allow_testserver=allow_ts):
         return False
     return True if (safe or allow_missing_origin) else bool(origin or referer or sec_fetch == "same-origin")
 

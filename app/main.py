@@ -29,6 +29,7 @@ from app.atoms.L1_persistence.sqlite_log_writer import (
 )
 from app.atoms.L1_persistence.sqlite_tx import DbPath, resolve_db_path, transaction
 from app.atoms.L3_protocol_bridge.bridge_client_pool import (
+    BridgePoolConfig,
     audit_snapshot_capabilities,
     close_bridge_pool,
     get_protocol_sidecar,
@@ -205,7 +206,7 @@ def create_app(
                 details={"count": len(cap_issues), "issues": cap_issues[:50]},
             )
         await close_bridge_pool()
-        init_bridge_pool()
+        init_bridge_pool(BridgePoolConfig(read_timeout_s=live_settings.upstream_read_timeout_sec))
         await warmup_bridge_pool()
         fastapi_app.state.db_path = eff_db
         fastapi_app.state.snapshot_cache = store

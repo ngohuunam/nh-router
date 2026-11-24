@@ -452,3 +452,34 @@ def test_atomic_rules_address_all_ab_and_ai_audit_items() -> None:
         "INTERNAL_ERROR",
     ):
         assert snippet in rules, f"Thiếu bản vá `{snippet}` trong ATOMIC-ARCHITECTURE-RULES.md"
+
+
+def test_version_single_source_of_truth_synced() -> None:
+    """Version trong app/__init__.py, config.py, pyproject.toml, ui/package.json, SPEC.md và AGENTS.md phải khớp 100%."""
+    import json
+    import tomllib
+
+    import app
+    from app.config import get_settings
+
+    ver = app.__version__
+    assert re.fullmatch(r"\d+\.\d+\.\d+", ver), f"app.__version__ phải theo SemVer X.Y.Z, nhận {ver!r}"
+    settings = get_settings()
+    assert settings.version == ver, f"Settings.version ({settings.version!r}) != app.__version__ ({ver!r})"
+    assert settings.frontend_version == ver, (
+        f"Settings.frontend_version ({settings.frontend_version!r}) != app.__version__ ({ver!r})"
+    )
+
+    pyproj = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert pyproj["project"]["version"] == ver, (
+        f"pyproject.toml version ({pyproj['project']['version']!r}) != {ver!r}"
+    )
+
+    ui_pkg = json.loads((ROOT / "ui" / "package.json").read_text(encoding="utf-8"))
+    assert ui_pkg["version"] == ver, f"ui/package.json version ({ui_pkg['version']!r}) != {ver!r}"
+
+    spec_txt = (ROOT / "SPEC.md").read_text(encoding="utf-8")
+    assert f"**Phiên bản:** `{ver}`" in spec_txt, f"SPEC.md thiếu **Phiên bản:** `{ver}`"
+
+    agents_txt = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    assert "MANDATORY VERSION BUMP RULE" in agents_txt, "AGENTS.md thiếu MANDATORY VERSION BUMP RULE"

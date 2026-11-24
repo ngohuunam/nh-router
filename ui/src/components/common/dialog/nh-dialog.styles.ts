@@ -13,6 +13,8 @@ dialog.nh-dialog {
      màn hình rồi mới ẩn (bug đo 2026-11-21: 549px → 1211px lúc tắt). */
   max-inline-size: min(560px, calc(100vw - 2rem));
   max-block-size: calc(100dvh - 2rem);
+  flex-direction: column;
+  gap: 1rem;
   overscroll-behavior: contain;
 }
 
@@ -22,8 +24,6 @@ dialog.nh-dialog--wide {
 
 dialog.nh-dialog[open] {
   display: flex;
-  flex-direction: column;
-  gap: 1rem;
 }
 
 /* Scrim cố định theo COMPONENTS.md §H — giá trị literal, không có token */
@@ -40,6 +40,7 @@ dialog.nh-dialog::backdrop {
 
 .nh-dialog__body {
   min-block-size: 0;
+  padding: 0.125rem;
   overflow-y: auto;
   overscroll-behavior: contain;
 }

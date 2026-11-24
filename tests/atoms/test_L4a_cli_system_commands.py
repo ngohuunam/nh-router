@@ -24,16 +24,18 @@ def test_system_commands_map_schema_and_serve(monkeypatch: pytest.MonkeyPatch) -
     assert len(res_schema.data["skill_tools_22"]) == 22
     assert "--json" in res_schema.data["commands"]["options"]
 
-    called: list[tuple[str, str, int]] = []
+    called: list[tuple[str, str, int, object]] = []
     import uvicorn
 
     monkeypatch.setattr(
         uvicorn,
         "run",
-        lambda target, host="127.0.0.1", port=8000, **kw: called.append((target, host, port)),
+        lambda target, host="127.0.0.1", port=8000, **kw: called.append(
+            (target, host, port, kw.get("proxy_headers"))
+        ),
     )
     res_srv = _cmd_serve(argparse.Namespace(host="127.0.0.1", port=9321), CLI_ADMIN_CONTEXT)
-    assert called == [("app.main:app", "127.0.0.1", 9321)]
+    assert called == [("app.main:app", "127.0.0.1", 9321, False)]
     assert res_srv.data == {"target": "app.main:app", "host": "127.0.0.1", "port": 9321}
 
 

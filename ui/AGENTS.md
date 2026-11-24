@@ -6,6 +6,7 @@
 
 ## 0. Bạn đang ở đâu (đọc 30 giây)
 
+- **QUY TẮC BẮT BUỘC NÂNG VERSION (`MANDATORY VERSION BUMP RULE` — xem `d:\Code\nh-router\AGENTS.md` §0):** Bất kỳ chỉnh sửa mã nguồn UI nào (`ui/src/**`, `ui/package.json`) **PHẢI** nâng `SemVer` đồng bộ ở `ui/package.json` + `app/__init__.py` + `pyproject.toml`, chạy **`npm run build`** (`ui/dist/` nhúng `__NH_UI_VERSION__` vào `.nh-version-badge`), cập nhật docs và pass `tests/test_design_spec.py::test_version_single_source_of_truth_synced`.
 - Web UI là **BỀ MẶT PHỤ** của nh-router. Bề mặt chính là CLI `nhctl`. UI không chứa logic nghiệp vụ —
   nó gọi REST API `/api/*` cùng origin (dev: Vite proxy sang `http://127.0.0.1:8000`).
 - **HIỆN TRẠNG PHÁT TRIỂN (chốt 2026-11-22): ĐÃ HOÀN TẤT 30/30 COMPONENTS `APPROVED` (§A–§AF), TRANG SHOWCASE (`showcase.html`) VÀ ĐẦY ĐỦ 5 MÀN HÌNH CHÍNH + `<nh-app>` SHELL.** Toàn bộ scaffolding tạm đã được thay thế bằng component chuẩn (Light DOM, CSS tokens + `animation.css`, `adoptedStyleSheets`), kết nối REST + SSE (`/api/events`) và kiểm chứng trực quan bằng Playwright Chromium (Chrome DevTools MCP không khả dụng do `DevToolsActivePort ENOENT`).
@@ -34,9 +35,9 @@ cd d:\Code\nh-router\ui
 npm install                # chỉ lần đầu / khi đổi package.json
 npm run dev                # dev server http://localhost:5173 (showcase tại /showcase.html; proxy /api, /health -> 127.0.0.1:8000)
 npx vitest run src/__tests__/nh-<tên>.test.ts  # chạy nhanh 1 atom lúc dev (B2/B4)
-npx vitest run             # đo 2026-11-23 (singleThread jsdom): 34 files / 102 tests PASS
-npm run build              # đo 2026-11-23: PASS ~4.0s -> ui/dist/ (tsc + vite)
-python -m pytest tests/test_design_spec.py     # CHẠY TỪ GỐC REPO — quét docs/tokens: 13/13 PASS
+npx vitest run             # đo 2026-11-24 (singleThread jsdom): 34 files / 110 tests PASS
+npm run build              # đo 2026-11-24: PASS ~2.8s -> ui/dist/ (tsc + vite)
+python -m pytest tests/test_design_spec.py     # CHẠY TỪ GỐC REPO — quét docs/tokens: 14/14 PASS
 python -m pytest -v        # Toàn bộ backend + benchmark 300k — chỉ chạy khi sửa app/ hoặc lúc commit
 ```
 

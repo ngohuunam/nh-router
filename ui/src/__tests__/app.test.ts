@@ -2,8 +2,32 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import "../components/app/command-palette";
 import "../components/studio/error-script-dialog";
 import "../main";
-import type { NhApp } from "../main";
+import { UI_VERSION, type NhApp } from "../main";
 import type { NhSegmented } from "../components/common/segmented";
+
+const MOCK_HEALTH_APP_PAYLOAD = {
+  ticket: "t1",
+  kpis: {
+    cache_hit: { hit_rate_pct: 50, cached_tokens: 100, saved_vnd: 500, total_requests: 10, total_tokens: 200, live_rpm: 1, live_tpm: 20 },
+    cost_today: { actual_cost_vnd: 1000, no_cache_cost_vnd: 1500, cost_per_1m_tokens_vnd: 5000, cost_per_req_vnd: 100 },
+    errors_24h: { total_router_errors: 0, errors_5xx: 0, errors_timeout: 0, client_4xx: 0, errors_4xx: 0, gate_blocked: 0, error_rate_pct: 0 },
+    cost_per_turn: { avg_cost_per_turn_vnd: 250, total_turns: 4, max_turn_cost_vnd: 400 },
+  },
+  token_summary: { input: 100, output: 100, cache_read: 50 },
+  chart_series: [],
+  live_activity: { requests: [], turns: [] },
+};
+
+function stubAppFetch(health: { version: string; routing_version: number }) {
+  vi.stubGlobal("EventSource", class {
+    addEventListener() {}
+    close() {}
+  });
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => ({
+    ok: true,
+    json: async () => (url.includes("/health") ? health : MOCK_HEALTH_APP_PAYLOAD),
+  })));
+}
 
 describe("NH Router App Shell & Core Dialogs", () => {
   afterEach(() => {
@@ -34,22 +58,21 @@ describe("NH Router App Shell & Core Dialogs", () => {
   });
 
   it("mounts <nh-app> with 5 desktop/mobile nav tabs, 3-state theme switcher, and Ctrl+K shortcut", async () => {
-    vi.stubGlobal("EventSource", class {
-      addEventListener() {}
-      close() {}
-    });
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => ({
-      ok: true,
-      json: async () => (url.includes("/health") ? { version: "0.2.0", routing_version: 3 } : { ticket: "t1", kpis: { cache_hit: { hit_rate_pct: 50, cached_tokens: 100, saved_vnd: 500, total_requests: 10, total_tokens: 200, live_rpm: 1, live_tpm: 20 }, cost_today: { actual_cost_vnd: 1000, no_cache_cost_vnd: 1500, cost_per_1m_tokens_vnd: 5000, cost_per_req_vnd: 100 }, errors_24h: { total_router_errors: 0, errors_5xx: 0, errors_timeout: 0, client_4xx: 0, error_rate_pct: 0 }, cost_per_turn: { avg_cost_per_turn_vnd: 250, total_turns: 4, max_turn_cost_vnd: 400 } }, chart_series: [], live_activity: { requests: [], turns: [] } }),
-    })));
+    stubAppFetch({ version: UI_VERSION, routing_version: 3 });
 
     const app = document.createElement("nh-app") as NhApp;
     document.body.appendChild(app);
+    await new Promise((r) => setTimeout(r, 30));
     await app.updateComplete;
 
     expect(app.shadowRoot).toBeNull();
     expect(app.querySelectorAll(".nh-nav-tab").length).toBe(5);
     expect(app.querySelectorAll(".nh-bottom-btn").length).toBe(5);
+    const badge = app.querySelector<HTMLElement & { variant: string; label: string }>(".nh-version-badge")!;
+    expect(badge).not.toBeNull();
+    expect(badge.variant).toBe("info");
+    expect(badge.label).toBe(`v${UI_VERSION} · r3`);
+    expect(document.title).toContain(`v${UI_VERSION}`);
 
     const themeSeg = app.querySelector<NhSegmented>("nh-segmented")!;
     await themeSeg.updateComplete;
@@ -61,5 +84,32 @@ describe("NH Router App Shell & Core Dialogs", () => {
     await app.updateComplete;
     const palette = app.querySelector<HTMLElement & { open: boolean }>("nh-command-palette")!;
     expect(palette.open).toBe(true);
+  });
+
+  it("highlights backend/UI version mismatch with warning badge and handles offline health", async () => {
+    stubAppFetch({ version: "9.9.9", routing_version: 5 });
+
+    const mismatchApp = document.createElement("nh-app") as NhApp;
+    document.body.appendChild(mismatchApp);
+    await new Promise((r) => setTimeout(r, 30));
+    await mismatchApp.updateComplete;
+
+    const warnBadge = mismatchApp.querySelector<HTMLElement & { variant: string; label: string }>(".nh-version-badge")!;
+    expect(warnBadge.variant).toBe("warning");
+    expect(warnBadge.label).toBe(`BE v9.9.9 ≠ UI v${UI_VERSION}`);
+    expect(document.title).toContain(`BE v9.9.9 ≠ UI v${UI_VERSION}`);
+    mismatchApp.remove();
+
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      throw new Error("offline");
+    }));
+    const offlineApp = document.createElement("nh-app") as NhApp;
+    document.body.appendChild(offlineApp);
+    await new Promise((r) => setTimeout(r, 30));
+    await offlineApp.updateComplete;
+
+    const offBadge = offlineApp.querySelector<HTMLElement & { variant: string; label: string }>(".nh-version-badge")!;
+    expect(offBadge.variant).toBe("neutral");
+    expect(offBadge.label).toBe(`UI v${UI_VERSION}`);
   });
 });

@@ -11,12 +11,21 @@ import "../components/common/loading";
 import "../components/common/quick-filter";
 import "../components/providers/external-link";
 import "../components/providers/masked-secret";
+import { writeClipboardText } from "../components/providers/masked-secret/nh-masked-secret.helpers";
 import "../components/providers/oauth-row";
 import "../components/providers/quota-bar";
-import { formatVnd } from "../lib/format-vi";
+import { formatTokens, formatVnd } from "../lib/format-vi";
 import { icons } from "../lib/icons";
 import { pushToast } from "../lib/toast-bus";
-import { renderProviderDialogs, type LegFormState, type ProviderFormState } from "./screen-providers-dialogs";
+import {
+  LEG_CAP_KEYS,
+  renderProviderDialogs,
+  type LegCapKey,
+  type LegCapsMap,
+  type LegFieldKey,
+  type LegFormState,
+  type ProviderFormState,
+} from "./screen-providers-dialogs";
 
 interface ProviderItem {
   id: string;
@@ -42,6 +51,7 @@ interface CredItem {
   cred_type: "api_key" | "oauth";
   label: string;
   masked_value: string;
+  key_fingerprint?: string;
   oauth_email?: string;
   status: string;
 }
@@ -53,11 +63,55 @@ interface LegItem {
   model_id: string;
   enabled: boolean;
   max_context: number;
+  allow_context_up_to?: number;
+  max_output?: number;
+  allow_output_up_to?: number;
+  capabilities?: Record<string, { supported?: boolean; mode?: string }>;
+  catalog_capabilities?: Record<string, { supported?: boolean; mode?: string }>;
   credentials?: CredItem[];
 }
 
-const EMPTY_PROV: ProviderFormState = { id: "", name: "", prefix: "", base_url: "", protocol: "anthropic", auth_mode: "api_key", billing_mode: "topup", topup_url: "", manage_url: "", plan_name: "", quota_limit: "0" };
-const EMPTY_LEG: LegFormState = { id: "", provider_id: "", name: "", model_id: "", max_context: "200000" };
+export function defaultLegCaps(raw?: Record<string, { supported?: boolean; mode?: string }>): LegCapsMap {
+  const out = {} as LegCapsMap;
+  for (const k of LEG_CAP_KEYS) {
+    const defMode = k === "TEXT" || k === "TOOL" ? "allow" : "block";
+    const curMode = raw?.[k]?.mode;
+    out[k] = {
+      supported: true,
+      mode: curMode === "allow" || curMode === "block" ? curMode : defMode,
+    };
+  }
+  return out;
+}
+
+const EMPTY_PROV: ProviderFormState = {
+  id: "",
+  name: "",
+  prefix: "",
+  base_url: "",
+  protocol: "anthropic",
+  auth_mode: "api_key",
+  billing_mode: "topup",
+  status: "active",
+  topup_url: "",
+  manage_url: "",
+  plan_name: "",
+  quota_limit: "0",
+};
+const EMPTY_LEG: LegFormState = {
+  id: "",
+  provider_id: "",
+  name: "",
+  model_id: "",
+  enabled: true,
+  max_context: "200000",
+  allow_context_up_to: "200000",
+  max_output: "65536",
+  allow_output_up_to: "65536",
+  capabilities: defaultLegCaps(),
+  copy_keys_from_leg_id: "",
+  copy_provider_keys: false,
+};
 
 @customElement("nh-screen-providers")
 export class NhScreenProviders extends LitElement {
@@ -73,12 +127,14 @@ export class NhScreenProviders extends LitElement {
   @state() private revealed: Record<string, string> = {};
   @state() private provForm: ProviderFormState = { ...EMPTY_PROV };
   @state() private provIsEdit = false;
-  @state() private legForm: LegFormState = { ...EMPTY_LEG };
+  @state() private legForm: LegFormState = { ...EMPTY_LEG, capabilities: defaultLegCaps() };
   @state() private legIsEdit = false;
+  @state() private legCopyCredIds: string[] = [];
   @state() private probedModels: string[] = [];
   @state() private keyTargetLegId = "";
   @state() private keyLabel = "";
   @state() private keySecret = "";
+  @state() private keyCopyFromId = "";
   @state() private pendingDeleteCred: CredItem | null = null;
 
   protected createRenderRoot() { return this; }
@@ -108,12 +164,42 @@ export class NhScreenProviders extends LitElement {
     if (dlg) { if (dlg.hasUpdated) dlg.show(); else void dlg.updateComplete.then(() => dlg.show()); }
   }
 
+  private _uniqueProviderCreds(providerId: string, excludeLegId = ""): Array<CredItem & { leg_id: string }> {
+    const seen = new Set<string>();
+    const out: Array<CredItem & { leg_id: string }> = [];
+    for (const lg of this.legs) {
+      if (lg.provider_id !== providerId || (excludeLegId && lg.id === excludeLegId)) continue;
+      for (const c of lg.credentials ?? []) {
+        const dedupKey = c.key_fingerprint || `${c.cred_type}:${c.label}:${c.masked_value}`;
+        if (seen.has(dedupKey)) continue;
+        seen.add(dedupKey);
+        out.push({ ...c, leg_id: lg.id });
+      }
+    }
+    return out;
+  }
+
   private async _revealKey(credId: string): Promise<void> {
     try {
       const res = await apiPost<{ secret: string }>(`/api/keys/${encodeURIComponent(credId)}/reveal`, { confirmed: true });
       this.revealed = { ...this.revealed, [credId]: res.secret };
     } catch (err) {
       pushToast({ variant: "error", title: "Không mở khóa được key", description: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  private async _copyKey(credId: string): Promise<void> {
+    try {
+      let secret = this.revealed[credId];
+      if (!secret) {
+        const res = await apiPost<{ secret: string }>(`/api/keys/${encodeURIComponent(credId)}/reveal`, { confirmed: true });
+        secret = res.secret;
+        this.revealed = { ...this.revealed, [credId]: secret };
+      }
+      await writeClipboardText(secret);
+      pushToast({ variant: "success", title: "Đã sao chép API Key" });
+    } catch (err) {
+      pushToast({ variant: "error", title: "Sao chép key thất bại", description: err instanceof Error ? err.message : String(err) });
     }
   }
 
@@ -141,7 +227,19 @@ export class NhScreenProviders extends LitElement {
     this.busy = true;
     try {
       const pf = this.provForm;
-      const body = { name: pf.name, prefix: pf.prefix, base_url: pf.base_url, protocol: pf.protocol, auth_mode: pf.auth_mode, billing_mode: pf.billing_mode, topup_url: pf.topup_url, manage_url: pf.manage_url, plan_name: pf.plan_name, quota_limit: Number(pf.quota_limit || 0) };
+      const body: Record<string, unknown> = {
+        name: pf.name,
+        prefix: pf.prefix,
+        base_url: pf.base_url,
+        protocol: pf.protocol,
+        auth_mode: pf.auth_mode,
+        billing_mode: pf.billing_mode,
+        topup_url: pf.topup_url,
+        manage_url: pf.manage_url,
+        plan_name: pf.plan_name,
+        quota_limit: Number(pf.quota_limit || 0),
+      };
+      if (this.provIsEdit) body.status = pf.status || "active";
       if (this.provIsEdit) await apiPatch(`/api/providers/${encodeURIComponent(pf.id)}`, body);
       else await apiPost("/api/providers", body);
       this.querySelector<NhDialog>("#prov-dlg")?.close();
@@ -152,11 +250,70 @@ export class NhScreenProviders extends LitElement {
     } finally { this.busy = false; }
   }
 
+  private _updateLegField(k: LegFieldKey, v: string): void {
+    const prev = this.legForm;
+    const next = { ...prev, [k]: v };
+    if (k === "max_context") {
+      const oldMax = Number(prev.max_context);
+      const oldAllow = Number(prev.allow_context_up_to);
+      const newMax = Number(v);
+      if (Number.isFinite(newMax) && newMax > 0 && (prev.allow_context_up_to === prev.max_context || oldAllow > newMax || oldAllow === oldMax)) {
+        next.allow_context_up_to = v;
+      }
+    } else if (k === "max_output") {
+      const oldMax = Number(prev.max_output);
+      const oldAllow = Number(prev.allow_output_up_to);
+      const newMax = Number(v);
+      if (Number.isFinite(newMax) && newMax > 0 && (prev.allow_output_up_to === prev.max_output || oldAllow > newMax || oldAllow === oldMax)) {
+        next.allow_output_up_to = v;
+      }
+    }
+    this.legForm = next;
+  }
+
+  private _buildLegFormFromItem(l: LegItem, cloneMode: boolean): LegFormState {
+    const mc = Number(l.max_context || 200000);
+    const ac = Number(l.allow_context_up_to ?? mc);
+    const mo = Number(l.max_output || 65536);
+    const ao = Number(l.allow_output_up_to ?? mo);
+    return {
+      id: cloneMode ? "" : l.id,
+      provider_id: l.provider_id,
+      name: cloneMode ? `${l.name || l.model_id} (bản sao)` : l.name,
+      model_id: l.model_id,
+      enabled: cloneMode ? true : l.enabled !== false,
+      max_context: String(mc),
+      allow_context_up_to: String(ac),
+      max_output: String(mo),
+      allow_output_up_to: String(ao),
+      capabilities: defaultLegCaps(l.capabilities),
+      copy_keys_from_leg_id: cloneMode ? l.id : "",
+      copy_provider_keys: cloneMode && (l.credentials?.length ?? 0) > 0,
+    };
+  }
+
   private async _saveLeg(): Promise<void> {
     this.busy = true;
     try {
       const lf = this.legForm;
-      const body = { provider_id: lf.provider_id, name: lf.name || lf.model_id, model_id: lf.model_id, max_context: Number(lf.max_context || 200000) };
+      const mc = Number(lf.max_context || 200000);
+      const mo = Number(lf.max_output || 65536);
+      const body: Record<string, unknown> = {
+        provider_id: lf.provider_id,
+        name: lf.name || lf.model_id,
+        model_id: lf.model_id,
+        max_context: mc,
+        allow_context_up_to: Number(lf.allow_context_up_to || mc),
+        max_output: mo,
+        allow_output_up_to: Number(lf.allow_output_up_to || mo),
+        capabilities: lf.capabilities,
+        catalog_capabilities: lf.capabilities,
+      };
+      if (this.legIsEdit) body.enabled = lf.enabled;
+      if (!this.legIsEdit && lf.copy_provider_keys) {
+        if (lf.copy_keys_from_leg_id) body.copy_keys_from_leg_id = lf.copy_keys_from_leg_id;
+        else if (this.legCopyCredIds.length > 0) body.copy_from_cred_ids = this.legCopyCredIds;
+      }
       if (this.legIsEdit) await apiPatch(`/api/legs/${encodeURIComponent(lf.id)}`, body);
       else await apiPost("/api/legs", body);
       this.querySelector<NhDialog>("#leg-dlg")?.close();
@@ -174,6 +331,13 @@ export class NhScreenProviders extends LitElement {
       if (!q) return true;
       return p.name.toLowerCase().includes(q) || this.legs.some((l) => l.provider_id === p.id && l.model_id.toLowerCase().includes(q));
     });
+    const keyTargetLeg = this.legs.find((l) => l.id === this.keyTargetLegId);
+    const providerKeyOptions = keyTargetLeg
+      ? this._uniqueProviderCreds(keyTargetLeg.provider_id, keyTargetLeg.id).map((c) => ({
+          value: c.id,
+          label: `${c.label} (${c.masked_value || c.cred_type}) — từ ${c.leg_id}`,
+        }))
+      : [];
 
     return html`<div class="nh-stack">
       <div class="nh-page-header">
@@ -218,9 +382,16 @@ export class NhScreenProviders extends LitElement {
                 <div class="nh-toolbar">
                   <nh-external-link href=${p.billing_mode === "topup" ? (p.topup_url || "") : (p.manage_url || "")} label=${p.billing_mode === "topup" ? "Nạp tiền" : "Trang gói"}></nh-external-link>
                   <nh-button size="sm" variant="ghost" label="Probe API" .icon=${icons.refresh(13)} @nh-click=${() => void this._probeProvider(p.id)}></nh-button>
-                  <nh-button size="sm" variant="secondary" label="+ Leg" @nh-click=${() => { this.legForm = { ...EMPTY_LEG, provider_id: p.id }; this.legIsEdit = false; this.probedModels = []; this._showDlg("leg-dlg"); }}></nh-button>
+                  <nh-button size="sm" variant="secondary" label="+ Leg" @nh-click=${() => {
+                    const pCreds = this._uniqueProviderCreds(p.id);
+                    this.legCopyCredIds = pCreds.map((c) => c.id);
+                    this.legForm = { ...EMPTY_LEG, provider_id: p.id, capabilities: defaultLegCaps(), copy_keys_from_leg_id: "", copy_provider_keys: this.legCopyCredIds.length > 0 };
+                    this.legIsEdit = false;
+                    this.probedModels = [];
+                    this._showDlg("leg-dlg");
+                  }}></nh-button>
                   <nh-button size="sm" variant="ghost" label="Sửa" @nh-click=${() => {
-                    this.provForm = { id: p.id, name: p.name, prefix: p.prefix, base_url: p.base_url, protocol: p.protocol, auth_mode: p.auth_mode, billing_mode: p.billing_mode, topup_url: p.topup_url || "", manage_url: p.manage_url || "", plan_name: p.plan_name || "", quota_limit: String(p.quota_limit ?? 0) };
+                    this.provForm = { id: p.id, name: p.name, prefix: p.prefix, base_url: p.base_url, protocol: p.protocol, auth_mode: p.auth_mode, billing_mode: p.billing_mode, status: p.status || "active", topup_url: p.topup_url || "", manage_url: p.manage_url || "", plan_name: p.plan_name || "", quota_limit: String(p.quota_limit ?? 0) };
                     this.provIsEdit = true;
                     this._showDlg("prov-dlg");
                   }}></nh-button>
@@ -229,15 +400,35 @@ export class NhScreenProviders extends LitElement {
               <div class="nh-kpi-sub">${p.base_url} · ${p.protocol}${p.billing_mode === "topup" && typeof p.last_balance_vnd === "number" ? ` · Số dư ${formatVnd(p.last_balance_vnd)}` : ""}</div>
               ${p.billing_mode === "subscription" ? html`<nh-quota-bar label=${p.plan_name || "Hạn mức gói"} used=${p.quota_used_api ?? 0} limit=${p.quota_limit ?? 0} unit=${p.quota_unit || ""} ?unknown=${!p.quota_limit} reset-text=${p.reset_day ? `Làm mới ngày ${p.reset_day} hàng tháng` : ""}></nh-quota-bar>` : nothing}
               <div class="nh-stack">
-                ${pLegs.map((l) => html`<nh-collapsible
+                ${pLegs.map((l) => {
+                  const legCaps = defaultLegCaps(l.capabilities);
+                  const allowedCaps = LEG_CAP_KEYS.filter((k) => legCaps[k].mode === "allow");
+                  const ctxMeta = `ctx ${formatTokens(l.allow_context_up_to ?? l.max_context)}/${formatTokens(l.max_context)}`;
+                  const outMeta = l.max_output
+                    ? ` · out ${formatTokens(l.allow_output_up_to ?? l.max_output)}/${formatTokens(l.max_output)}`
+                    : "";
+                  const legTitle = l.name && l.name !== l.model_id ? `${l.name} (${l.id}) · ${l.model_id}` : `${l.id} · ${l.model_id}`;
+                  return html`<nh-collapsible
                   variant="lane"
-                  heading=${`${l.id} · ${l.model_id}`}
+                  heading=${legTitle}
                   badge-text=${l.enabled ? "Bật" : "Tắt"}
                   badge-variant=${l.enabled ? "success" : "neutral"}
-                  summary-meta=${`${l.credentials?.length ?? 0} key`}
+                  summary-meta=${`${ctxMeta}${outMeta} · ${allowedCaps.join("+") || "block hết"} · ${l.credentials?.length ?? 0} key`}
                   .actions=${html`
-                    <nh-button size="sm" variant="ghost" label="+ Key" @nh-click=${() => { this.keyTargetLegId = l.id; this.keyLabel = ""; this.keySecret = ""; this._showDlg("key-dlg"); }}></nh-button>
-                    <nh-button size="sm" variant="ghost" label="Sửa Leg" @nh-click=${() => { this.legForm = { id: l.id, provider_id: l.provider_id, name: l.name, model_id: l.model_id, max_context: String(l.max_context) }; this.legIsEdit = true; this._showDlg("leg-dlg"); }}></nh-button>
+                    <nh-button size="sm" variant="ghost" label="+ Key" @nh-click=${() => { this.keyTargetLegId = l.id; this.keyLabel = ""; this.keySecret = ""; this.keyCopyFromId = ""; this._showDlg("key-dlg"); }}></nh-button>
+                    <nh-button size="sm" variant="ghost" label="Nhân bản" .icon=${icons.copy(13)} @nh-click=${() => {
+                      this.legCopyCredIds = (l.credentials ?? []).map((c) => c.id);
+                      this.legForm = this._buildLegFormFromItem(l, true);
+                      this.legIsEdit = false;
+                      this.probedModels = [];
+                      this._showDlg("leg-dlg");
+                    }}></nh-button>
+                    <nh-button size="sm" variant="ghost" label="Sửa Leg" @nh-click=${() => {
+                      this.legCopyCredIds = [];
+                      this.legForm = this._buildLegFormFromItem(l, false);
+                      this.legIsEdit = true;
+                      this._showDlg("leg-dlg");
+                    }}></nh-button>
                   `}
                   .body=${html`<div class="nh-stack">
                     ${(l.credentials ?? []).length === 0
@@ -247,7 +438,15 @@ export class NhScreenProviders extends LitElement {
                           : html`<div class="nh-between">
                               <div class="nh-row-wrap">
                                 <span style="font-size:0.75rem;font-weight:600;">${c.label}</span>
-                                <nh-masked-secret kind="secret" server-reveal label=${c.label} .masked=${c.masked_value} .value=${this.revealed[c.id] || ""} @nh-secret-reveal-request=${() => void this._revealKey(c.id)}></nh-masked-secret>
+                                <nh-masked-secret
+                                  kind="secret"
+                                  server-reveal
+                                  label=${c.label}
+                                  .masked=${c.masked_value}
+                                  .value=${this.revealed[c.id] || ""}
+                                  @nh-secret-reveal-request=${() => void this._revealKey(c.id)}
+                                  @nh-secret-copy-request=${() => void this._copyKey(c.id)}
+                                ></nh-masked-secret>
                               </div>
                               <div class="nh-row-wrap">
                                 <nh-button size="sm" variant="ghost" label="Test" @nh-click=${() => void this._testKey(c.id)}></nh-button>
@@ -255,7 +454,8 @@ export class NhScreenProviders extends LitElement {
                               </div>
                             </div>`)}
                   </div>`}
-                ></nh-collapsible>`)}
+                ></nh-collapsible>`;
+                })}
               </div>
             </section>`;
           })}
@@ -267,9 +467,13 @@ export class NhScreenProviders extends LitElement {
         legForm: this.legForm,
         legIsEdit: this.legIsEdit,
         probedModels: this.probedModels,
+        cloneKeyCount: this.legCopyCredIds.length,
+        providerKeyOptions,
         keyTargetLegId: this.keyTargetLegId,
+        keyTargetLegLabel: keyTargetLeg ? `${keyTargetLeg.name || keyTargetLeg.id} (${keyTargetLeg.id})` : this.keyTargetLegId,
         keyLabel: this.keyLabel,
         keySecret: this.keySecret,
+        keyCopyFromId: this.keyCopyFromId,
         deleteConfirmTitle: this.pendingDeleteCred?.label ?? "",
         busy: this.busy,
         onProvField: (k, v) => { this.provForm = { ...this.provForm, [k]: v }; },
@@ -278,7 +482,19 @@ export class NhScreenProviders extends LitElement {
           .then(() => { this.querySelector<NhDialog>("#prov-dlg")?.close(); pushToast({ variant: "success", title: "Đã xóa Provider" }); void this._load(false); })
           .catch((e) => pushToast({ variant: "error", title: "Xóa Provider thất bại", description: e instanceof Error ? e.message : String(e) })),
         onProvClose: () => this.querySelector<NhDialog>("#prov-dlg")?.close(),
-        onLegField: (k, v) => { this.legForm = { ...this.legForm, [k]: v }; },
+        onLegField: (k, v) => this._updateLegField(k, v),
+        onLegEnabledToggle: (checked: boolean) => {
+          this.legForm = { ...this.legForm, enabled: checked };
+        },
+        onLegCapChange: (k: LegCapKey, mode: "allow" | "block") => {
+          this.legForm = {
+            ...this.legForm,
+            capabilities: { ...this.legForm.capabilities, [k]: { supported: true, mode } },
+          };
+        },
+        onLegCopyKeysToggle: (checked: boolean) => {
+          this.legForm = { ...this.legForm, copy_provider_keys: checked };
+        },
         onLegSave: () => void this._saveLeg(),
         onLegDelete: () => void apiDelete(`/api/legs/${encodeURIComponent(this.legForm.id)}`)
           .then(() => { this.querySelector<NhDialog>("#leg-dlg")?.close(); pushToast({ variant: "success", title: "Đã xóa Leg" }); void this._load(false); })
@@ -286,9 +502,15 @@ export class NhScreenProviders extends LitElement {
         onLegClose: () => this.querySelector<NhDialog>("#leg-dlg")?.close(),
         onProbeModels: () => { if (this.legForm.provider_id) void this._probeProvider(this.legForm.provider_id); },
         onKeyField: (k, v) => { if (k === "label") this.keyLabel = v; else this.keySecret = v; },
-        onKeySave: () => void apiPost(`/api/legs/${encodeURIComponent(this.keyTargetLegId)}/keys`, { cred_type: "api_key", label: this.keyLabel || "Key mới", secret: this.keySecret })
-          .then(() => { this.querySelector<NhDialog>("#key-dlg")?.close(); pushToast({ variant: "success", title: "Đã lưu API Key" }); void this._load(false); })
-          .catch((e) => pushToast({ variant: "error", title: "Lưu Key thất bại", description: e instanceof Error ? e.message : String(e) })),
+        onKeyCopyFromChange: (credId: string) => { this.keyCopyFromId = credId; },
+        onKeySave: () => {
+          const payload = this.keyCopyFromId
+            ? { copy_from_cred_id: this.keyCopyFromId, ...(this.keyLabel.trim() ? { label: this.keyLabel.trim() } : {}) }
+            : { cred_type: "api_key", label: this.keyLabel || "Key mới", secret: this.keySecret };
+          void apiPost(`/api/legs/${encodeURIComponent(this.keyTargetLegId)}/keys`, payload)
+            .then(() => { this.querySelector<NhDialog>("#key-dlg")?.close(); pushToast({ variant: "success", title: this.keyCopyFromId ? "Đã chép API Key" : "Đã lưu API Key" }); void this._load(false); })
+            .catch((e) => pushToast({ variant: "error", title: "Lưu Key thất bại", description: e instanceof Error ? e.message : String(e) }));
+        },
         onKeyClose: () => this.querySelector<NhDialog>("#key-dlg")?.close(),
         onDeleteKeyConfirm: () => {
           if (!this.pendingDeleteCred) return;

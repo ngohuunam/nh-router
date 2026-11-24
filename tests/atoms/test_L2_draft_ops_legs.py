@@ -67,3 +67,40 @@ def test_discard_draft_and_invalid_attribute_rejected(tmp_path: Path) -> None:
         set_attribute(db, ctx, did, leg_id="P-1", attr="", value="x")
     disc = discard_draft(db, ctx, did)
     assert disc["status"] == "discarded"
+
+
+def test_set_attribute_respects_catalog_capabilities_supported_flag(tmp_path: Path) -> None:
+    db = tmp_path / "dops_l3.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {
+                "id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com",
+                "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+            },
+        )
+        create_leg(
+            conn,
+            {
+                "id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "m1",
+                "catalog_capabilities": {
+                    "TEXT": {"supported": True, "mode": "allow"},
+                    "TOOL": {"supported": True, "mode": "allow"},
+                    "VISION": {"supported": False, "mode": "block"},
+                    "IMAGE": {"supported": False, "mode": "block"},
+                    "VIDEO": {"supported": False, "mode": "block"},
+                },
+                "capabilities": {
+                    "TEXT": {"supported": True, "mode": "allow"},
+                    "TOOL": {"supported": True, "mode": "allow"},
+                    "VISION": {"supported": True, "mode": "block"},
+                    "IMAGE": {"supported": True, "mode": "block"},
+                    "VIDEO": {"supported": True, "mode": "block"},
+                },
+            },
+        )
+    ctx = InvocationContext("ui_admin", "ui:local", csrf_verified=True)
+    did = create_draft(db, ctx)["draft_id"]
+    ov = set_attribute(db, ctx, did, leg_id="P-1", attr="VISION", value="block")
+    assert ov["leg_override"]["fields"]["capabilities"]["VISION"] == {"supported": False, "mode": "block"}

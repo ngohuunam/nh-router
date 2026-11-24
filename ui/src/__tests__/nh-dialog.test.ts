@@ -3,6 +3,7 @@ import { html } from "lit";
 import "../components/common/button";
 import "../components/common/dialog";
 import type { NhDialog } from "../components/common/dialog";
+import { nhDialogStyles } from "../components/common/dialog/nh-dialog.styles";
 
 describe("nh-dialog (§H)", () => {
   afterEach(() => {
@@ -157,5 +158,10 @@ describe("nh-dialog (§H)", () => {
     document.body.appendChild(el);
     await el.updateComplete;
     expect(el.querySelector("dialog")?.getAttribute("id")).toBe("sc-dialog-declarative");
+  });
+
+  it("keeps flex-direction: column on dialog.nh-dialog without [open] gate for smooth close animation", () => {
+    const baseMatch = nhDialogStyles.match(/dialog\.nh-dialog\s*\{([^}]*)\}/);
+    expect(baseMatch?.[1]).toContain("flex-direction: column;");
   });
 });

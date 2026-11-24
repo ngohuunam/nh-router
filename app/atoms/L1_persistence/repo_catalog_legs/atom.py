@@ -37,9 +37,9 @@ from app.atoms.L1_persistence.repo_row_codec import (
 DEFAULT_LEG_CAPABILITIES: dict[str, dict[str, Any]] = {
     "TEXT": {"supported": True, "mode": "allow"},
     "TOOL": {"supported": True, "mode": "allow"},
-    "VISION": {"supported": False, "mode": "block"},
-    "IMAGE": {"supported": False, "mode": "block"},
-    "VIDEO": {"supported": False, "mode": "block"},
+    "VISION": {"supported": True, "mode": "block"},
+    "IMAGE": {"supported": True, "mode": "block"},
+    "VIDEO": {"supported": True, "mode": "block"},
 }
 DEFAULT_ERROR_SCRIPT: dict[str, list[dict[str, Any]]] = {
     "5xx": [{"action": "retry", "times": 1}, {"action": "next_leg"}],

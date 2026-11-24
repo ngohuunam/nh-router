@@ -173,9 +173,9 @@ export class NhErrorScriptDialog extends LitElement {
     </div>`;
 
     const footer = html`
-      <span class="nh-esd__footer-note">Lưu vào bản nháp Studio — hiệu lực sau Commit</span>
+      <span class="nh-esd__footer-note">Hiệu lực sau khi bấm Áp dụng ở Studio</span>
       <nh-button variant="secondary" label="Hủy bỏ" @nh-click=${() => this._close()}></nh-button>
-      <nh-button variant="primary" label="Lưu vào bản nháp" ?disabled=${validation.errors.length > 0} @nh-click=${() => this._save()}></nh-button>
+      <nh-button variant="primary" label="Lưu kịch bản" ?disabled=${validation.errors.length > 0} @nh-click=${() => this._save()}></nh-button>
     `;
 
     return html`<div class="nh-esd">

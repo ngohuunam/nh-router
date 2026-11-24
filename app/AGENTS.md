@@ -1,14 +1,15 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.3.0-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.3.7-greenfield`)
 
 > **Đọc file này ĐẦU TIÊN khi mở phiên `"dev be tiếp"` hoặc chạm vào `d:\Code\nh-router\app\`.**  
-> Đây là điểm vào điều phối triển khai Backend greenfield theo kiến trúc **99 Folder-per-Atom**, **Agent-First (`nhctl`)**, **100% tương thích FE đã build (`ui/dist/`)**, và **`protocol-bridge-conformant: 1.0.0`**.
+> Đây là điểm vào điều phối triển khai Backend greenfield theo kiến trúc **100 Folder-per-Atom**, **Agent-First (`nhctl`)**, **100% tương thích FE đã build (`ui/dist/`)**, và **`protocol-bridge-conformant: 1.0.0`**.
 
 ---
 
 ## 0. Bạn Đang Ở Đâu (Đọc 30 Giây — Cập Nhật `2026-11-24`)
 
-- **Phiên bản mục tiêu:** `0.3.0` (`v0.3.0-greenfield` — **`99/99` atoms `APPROVED`**, **Pha 0–6 (`M0–M6`) DONE** + **M7 Quality Rounds 1–2 DONE** + **Sync `protocol-bridge @ 66f168f`** + **Đấu nối `client_sim` & System Tray + Logo** + **Hệ thống Ghi Log Khoa học `v0.4.0` (`2026-11-24`)**, `L0_foundation` `6`, `L1_persistence` `21`, `L2_domain` `21`, `L3_protocol_bridge` `20`, `L4a_cli` `15`, `L4b_http` `16`, cộng `app/main.py` & `app/cli/tray.py`; **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`**).
-- **Trạng thái Frontend (`ui/`):** Web UI (`30/30` component `APPROVED`, `34` file · `102/102` Vitest PASS, `ui/dist/` đã build) đã hoàn chỉnh. **TUYỆT ĐỐI CẤM SỬA `d:\Code\nh-router\ui\`** trong khi phát triển Backend (`Rule B10`). Backend phải mount `ui/dist/` tại `"/"` ở `app/main.py` và khớp 100% REST/SSE hợp đồng đã khóa.
+- **QUY TẮC BẮT BUỘC NÂNG VERSION (`MANDATORY VERSION BUMP RULE` — xem `d:\Code\nh-router\AGENTS.md` §0):** Mọi chỉnh sửa code (BE hoặc UI) đều PHẢI tăng `SemVer` đồng bộ trong `app/__init__.py` (`app/config.py` đọc trực tiếp), `pyproject.toml`, `ui/package.json`, build lại `ui/dist/` khi sửa UI, và đồng bộ docs để pass `tests/test_design_spec.py::test_version_single_source_of_truth_synced`.
+- **Phiên bản mục tiêu:** `0.3.7` (`v0.3.7-greenfield` — **`100/100` atoms `APPROVED`**, **Pha 0–6 (`M0–M6`) DONE** + **M7 Quality Rounds 1–2 DONE** + **Sync `protocol-bridge` (`41` exports, `wire_trace`)** + **Đấu nối `client_sim` & System Tray + Logo** + **Hệ thống Ghi Log Khoa học `v0.4.0` (`2026-11-24`)** + **Gate UX (`GATE-UX-01`), Clone Key, Dashboard v5, Tailscale Serve, `src_proto` Logs, Auto Turn Grouping, `300s` Read Timeout & 4-Stage Zero-Content Wire Trace `0.3.7`**, `L0_foundation` `6`, `L1_persistence` `21`, `L2_domain` `21`, `L3_protocol_bridge` `21`, `L4a_cli` `15`, `L4b_http` `16`, cộng `app/main.py` & `app/cli/tray.py`; **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`**).
+- **Trạng thái Frontend (`ui/`):** Web UI (`30/30` component `APPROVED`, `34` file · `110/110` Vitest PASS, `ui/dist/` đã build `v0.3.7`). **TUYỆT ĐỐI CẤM SỬA `d:\Code\nh-router\ui\`** khi chỉ dev Backend thuần túy (`Rule B10`). Backend phải mount `ui/dist/` tại `"/"` ở `app/main.py` và khớp 100% REST/SSE hợp đồng đã khóa.
 - **Hai bề mặt Backend:**
   1. **Bề mặt chính (Primary — Agent-First):** CLI `nhctl ... --json` (`L4a_cli`, xây ở **Pha 4A** ngay sau `L2_domain`, trước HTTP).
   2. **Bề mặt phụ (Secondary — UI & Proxy):** HTTP Proxy 4×4 + REST/SSE (`L4b_http`, xây ở **Pha 5**) phục vụ `ui/dist/` và coding agents từ xa.
@@ -34,7 +35,7 @@
 
 ---
 
-## 2. Cơ Chế `"dev be tiếp"` & Bảng Tiến Độ `99` Atom Folders (`99/99 APPROVED`)
+## 2. Cơ Chế `"dev be tiếp"` & Bảng Tiến Độ `100` Atom Folders (`100/100 APPROVED`)
 
 Khi người dùng nói **`"dev be tiếp"`** (hoặc bắt đầu phiên mới), chạy ngay 2 lệnh quét 1-hop sau để biết chính xác tiến độ thật trên đĩa:
 
@@ -48,7 +49,7 @@ Get-ChildItem d:\Code\nh-router\app\atoms -Recurse -Filter atom.py -ErrorAction 
 
 Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `0 → 1 → 2 → 3 → 4A → 4B → 5 → 6`:
 
-**Pha 0–6, System Tray & Logging `v0.4.0` (`L0_foundation` 6/6, `L1_persistence` 21/21, `L2_domain` 21/21, `L3_protocol_bridge` 20/20, `L4a_cli` 15/15, `L4b_http` 16/16 + `app/main.py` & `app/cli/tray.py`):** `DONE` (`2026-11-24` — `99/99` atoms `APPROVED`, `0` `;`, `0` IIFE lambdas, `0` inline suites, `<= 140` body cols, `0` intra-layer cycles).
+**Pha 0–6, System Tray, Logging `v0.4.0` & Wire Trace `0.3.7` (`L0_foundation` 6/6, `L1_persistence` 21/21, `L2_domain` 21/21, `L3_protocol_bridge` 21/21, `L4a_cli` 15/15, `L4b_http` 16/16 + `app/main.py` & `app/cli/tray.py`):** `DONE` (`2026-11-24` — `100/100` atoms `APPROVED`, `0` `;`, `0` IIFE lambdas, `0` inline suites, `<= 140` body cols, `0` intra-layer cycles).
 
 | Pha | Tầng (`Layer`) | # | Atom Folder (`app/atoms/<layer>/<atom>/`) | Test File (`tests/atoms/...`) | Trạng thái (`2026-11-24`) |
 |---|---|---:|---|---|---|
@@ -83,10 +84,10 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **Pha 3** | `L2_domain` | 29 | `L2_domain/capability_and_gate` | `test_L2_capability_and_gate.py` | `APPROVED` (`136L`, `9/9`) |
 | **Pha 3** | `L2_domain` | 30 | `L2_domain/draft_diff_engine` | `test_L2_draft_diff_engine.py` | `APPROVED` (`160L`, `2/2`) |
 | **Pha 3** | `L2_domain` | 31 | `L2_domain/draft_ops_engine` | `test_L2_draft_ops_engine.py` | `APPROVED` (`70L`, `6/6`) |
-| **Pha 3** | `L2_domain` | 32 | `L2_domain/draft_ops_legs` | `test_L2_draft_ops_legs.py` | `APPROVED` (`215L`, `2/2`) |
+| **Pha 3** | `L2_domain` | 32 | `L2_domain/draft_ops_legs` | `test_L2_draft_ops_legs.py` | `APPROVED` (`216L`, `3/3`) |
 | **Pha 3** | `L2_domain` | 33 | `L2_domain/draft_ops_read` | `test_L2_draft_ops_read.py` | `APPROVED` (`227L`, `2/2`) |
 | **Pha 3** | `L2_domain` | 34 | `L2_domain/draft_ops_templates` | `test_L2_draft_ops_templates.py` | `APPROVED` (`217L`, `2/2`) |
-| **Pha 3** | `L2_domain` | 35 | `L2_domain/draft_validator` | `test_L2_draft_validator.py` | `APPROVED` (`229L`, `2/2`) |
+| **Pha 3** | `L2_domain` | 35 | `L2_domain/draft_validator` | `test_L2_draft_validator.py` | `APPROVED` (`229L`, `3/3`) |
 | **Pha 3** | `L2_domain` | 36 | `L2_domain/draft_verify_commit` | `test_L2_draft_verify_commit.py` | `APPROVED` (`231L`, `9/9`) |
 | **Pha 3** | `L2_domain` | 37 | `L2_domain/error_script_classifier` | `test_L2_error_script_classifier.py` | `APPROVED` (`166L`, `2/2`) |
 | **Pha 3** | `L2_domain` | 38 | `L2_domain/error_script_engine` | `test_L2_error_script_engine.py` | `APPROVED` (`164L`, `7/7`) |
@@ -128,7 +129,7 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **Pha 5** | `L4b_http` | 74 | `L4b_http/http_agent_gateway` | `test_L4b_http_agent_gateway.py` | `APPROVED` (`76L`, `2/2`) |
 | **Pha 5** | `L4b_http` | 75 | `L4b_http/http_catalog` | `test_L4b_http_catalog.py` | `APPROVED` (`64L`, `6/6`) |
 | **Pha 5** | `L4b_http` | 76 | `L4b_http/http_catalog_keys` | `test_L4b_http_catalog_keys.py` | `APPROVED` (`82L`, `3/3`) |
-| **Pha 5** | `L4b_http` | 77 | `L4b_http/http_catalog_legs` | `test_L4b_http_catalog_legs.py` | `APPROVED` (`91L`, `3/3`) |
+| **Pha 5** | `L4b_http` | 77 | `L4b_http/http_catalog_legs` | `test_L4b_http_catalog_legs.py` | `APPROVED` (`110L`, `5/5`) |
 | **Pha 5** | `L4b_http` | 78 | `L4b_http/http_catalog_probe` | `test_L4b_http_catalog_probe.py` | `APPROVED` (`99L`, `2/2`) |
 | **Pha 5** | `L4b_http` | 79 | `L4b_http/http_clients` | `test_L4b_http_clients.py` | `APPROVED` (`104L`, `4/4`) |
 | **Pha 5** | `L4b_http` | 80 | `L4b_http/http_control_support` | `test_L4b_http_control_support.py` | `APPROVED` (`119L`, `3/3`) |
@@ -140,9 +141,9 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **Pha 5** | `L4b_http` | 86 | `L4b_http/http_routing` | `test_L4b_http_routing.py` | `APPROVED` (`57L`, `10/10`) |
 | **Pha 5** | `L4b_http` | 87 | `L4b_http/http_routing_drafts` | `test_L4b_http_routing_drafts.py` | `APPROVED` (`74L`, `2/2`) |
 | **Desktop** | `L4a_cli` | 88 | `L4a_cli/cli_tray_icon` | `test_L4a_cli_tray_icon.py` | `APPROVED` (`195L`, `3/3`) |
-| **Desktop** | `L4a_cli` | 89 | `L4a_cli/cli_tray_daemon` | `test_L4a_cli_tray_daemon.py` | `APPROVED` (`216L`, `3/3`) |
-| **Desktop** | `L4a_cli` | 90 | `L4a_cli/cli_tray_platform` | `test_L4a_cli_tray_platform.py` | `APPROVED` (`236L`, `4/4`) |
-| **Desktop** | `L4a_cli` | 91 | `L4a_cli/cli_tray_app` | `test_L4a_cli_tray_app.py` | `APPROVED` (`249L`, `3/3`) |
+| **Desktop** | `L4a_cli` | 89 | `L4a_cli/cli_tray_daemon` | `test_L4a_cli_tray_daemon.py` | `APPROVED` (`241L`, `4/4`) |
+| **Desktop** | `L4a_cli` | 90 | `L4a_cli/cli_tray_platform` | `test_L4a_cli_tray_platform.py` | `APPROVED` (`241L`, `4/4`) |
+| **Desktop** | `L4a_cli` | 91 | `L4a_cli/cli_tray_app` | `test_L4a_cli_tray_app.py` | `APPROVED` (`246L`, `4/4`) |
 | **Log v0.4.0** | `L0_foundation` | 92 | `L0_foundation/log_correlation` | `test_L0_log_correlation.py` | `APPROVED` (`225L`, `4/4`) |
 | **Log v0.4.0** | `L1_persistence` | 93 | `L1_persistence/schema_logging_ddl` | `test_L1_schema_logging_ddl.py` | `APPROVED` (`97L`, `1/1`) |
 | **Log v0.4.0** | `L1_persistence` | 94 | `L1_persistence/repo_logs_diagnostics` | `test_L1_repo_logs_diagnostics.py` | `APPROVED` (`247L`, `2/2`) |
@@ -151,6 +152,7 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **Log v0.4.0** | `L3_protocol_bridge` | 97 | `L3_protocol_bridge/log_event_pipeline` | `test_L3_log_event_pipeline.py` | `APPROVED` (`173L`, `4/4`) |
 | **Log v0.4.0** | `L4a_cli` | 98 | `L4a_cli/cli_logs_diagnostics` | `test_L4a_cli_logs_diagnostics.py` | `APPROVED` (`125L`, `2/2`) |
 | **Log v0.4.0** | `L4b_http` | 99 | `L4b_http/http_logs_diagnostics` | `test_L4b_http_logs_diagnostics.py` | `APPROVED` (`103L`, `4/4`) |
+| **Wire 0.3.7** | `L3_protocol_bridge` | 100 | `L3_protocol_bridge/wire_trace_recorder` | `test_L3_wire_trace_recorder.py` | `APPROVED` (`220L`, `4/4`) |
 
 ---
 

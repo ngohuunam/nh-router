@@ -71,6 +71,7 @@ async def probe_target_http(
     check_balance: bool = False,
 ) -> dict[str, Any]:
     secrets = (secret,) if secret else ()
+    t_probe = time.perf_counter()
     try:
         url, hdrs = build_probe_request(prov, secret, cred_type, require_secret=True)
         r_body, ms = await probe_http_get_json(url, hdrs, timeout_s, secret)
@@ -96,7 +97,7 @@ async def probe_target_http(
             "ok": False,
             "models": [],
             "error": redact_secrets(str(exc), known_secrets=secrets),
-            "latency_ms": 0.0,
+            "latency_ms": round((time.perf_counter() - t_probe) * 1000.0, 2),
         }
 
 
@@ -133,9 +134,11 @@ async def send_upstream_attempt(
 ]:
     rel = await acquire_stream_slot(opts.stream_slot_limit, opts.stream_slot_wait_sec) if upstream_stream else None
     eff_tx, cur_url, cur_hdrs, rc11_done, transfer, ms = tx, url, dict(headers), False, False, 0.0
+    t0: float | None = None
     try:
         with ExitStack() as stack:
             for r_idx in range(2):
+                t0, ms = None, 0.0
                 if r_idx == 1 and eff_tx is not None:
                     if (cur_ctx := get_log_context()) is not None and cur_ctx.attempt_no is not None:
                         stack.enter_context(bind_log_context(attempt_no=cur_ctx.attempt_no + 1))
@@ -188,6 +191,8 @@ async def send_upstream_attempt(
     except StreamConcurrencyError:
         raise
     except (SsrfBlockedError, httpx.HTTPError, TimeoutError, OSError) as exc:
+        if t0 is not None:
+            ms = (time.perf_counter() - t0) * 1000.0
         return None, 0, str(exc), {}, exc, eff_tx, cur_url, cur_hdrs, rc11_done, None, ms
     finally:
         if rel is not None and not transfer:
