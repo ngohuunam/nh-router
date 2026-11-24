@@ -27,6 +27,9 @@ _STRIP_PROV_HDRS = _AUTH_HEADER_KEYS | frozenset(
 )
 
 
+_HDR_TOKEN_RE = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
+
+
 def _is_clean_ascii(val: str) -> bool:
     return not any(ord(c) < 32 or ord(c) >= 127 for c in val)
 
@@ -176,7 +179,8 @@ def extract_provider_headers(provider: Any) -> dict[str, str]:
             if isinstance((sub := prov_extra.get(hk)), Mapping):
                 for rk, rv in sub.items():
                     sk, sv = str(rk).strip(), "" if rv is None else str(rv)
-                    if rv is not None and sk and sk.lower() not in _STRIP_PROV_HDRS and _is_clean_ascii(sk) and _is_clean_ascii(sv):
+                    ok_name = sk and sk.lower() not in _STRIP_PROV_HDRS and _is_clean_ascii(sk) and _HDR_TOKEN_RE.fullmatch(sk)
+                    if rv is not None and ok_name and _is_clean_ascii(sv):
                         _set_header_ci(prov_hdrs, prov_keys, sk, sv)
     return prov_hdrs
 

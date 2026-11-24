@@ -106,7 +106,7 @@ class SseHub:
                 else:
                     if item is None:
                         break
-                    ev_json = json.dumps(item[1], ensure_ascii=False)
+                    ev_json = json.dumps(item[1], ensure_ascii=False, default=str)
                     yield f"event: {item[0]}\ndata: {ev_json}\n\n".encode("utf-8")
         finally:
             self.unsubscribe(q)

@@ -108,7 +108,10 @@ def _norm_step(raw: Any) -> dict[str, Any]:
         if act == "retry":
             return {"action": act, "times": max(1, int(float(num))) if num else 1}
         if act == "cooldown_key":
-            return {"action": act, "seconds": float(num) if num else 15}
+            secs = float(num) if num else 15
+            if secs <= 0:
+                raise ErrorScriptValidationError(f"cooldown_key.seconds must be > 0, got {secs!r}")
+            return {"action": act, "seconds": secs}
         return {"action": act}
     if not isinstance(raw, Mapping):
         raise ErrorScriptValidationError("Error script step must be a mapping or string")

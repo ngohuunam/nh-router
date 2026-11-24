@@ -103,7 +103,7 @@ def _simulate_leg_loop(
             stream_started=bool(fail.get("stream_started", False)) or ec_raw == "stream_error",
             is_timeout=bool(fail.get("is_timeout", False)) or ec_raw == "timeout",
             billing_mode=str(prov.get("billing_mode", "topup")) if prov else "topup",
-            reset_day=int(prov.get("reset_day", 1)) if prov else 1,
+            reset_day=prov.get("reset_day", 1) if prov else 1,
             is_oauth=bool(fail.get("is_oauth", False)) or active_c.get("cred_type") == "oauth", now=now_ts,
         )
         script = lg.get("error_script") or PRESET_SCRIPTS.get(str(lg.get("error_script_preset") or "standard"))

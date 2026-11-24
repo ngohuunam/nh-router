@@ -80,7 +80,7 @@ def _flush_batch_sync(
             if sys_items:
                 insert_system_events(conn, sys_items, known_secrets=default_secrets)
         return callbacks, futs, len(batch), True
-    except (sqlite3.Error, SqliteTxError, OSError) as exc:
+    except Exception as exc:  # any bad item must not kill the writer worker (ValueError/TypeError/KeyError)
         msg = redact_secrets(f"{type(exc).__name__}: {exc}", known_secrets=default_secrets)
         LOGGER.error(json.dumps({"event": "NH_SYS_SQLITE_FLUSH_FAILED", "batch_size": len(batch), "error": msg}, ensure_ascii=False))
         return [], [(df, None) for df in all_futs], 0, False

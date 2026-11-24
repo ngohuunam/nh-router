@@ -2,6 +2,34 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased] (đề xuất 0.3.8) - 2026-11-25
+
+> Agent: **Antigravity** · Session Ref: `20260125-0621`
+
+### Fixed — 15 bug từ đợt audit (chi tiết, repro và danh sách chưa sửa: [`docs/BUG-AUDIT-0.3.8.md`](docs/BUG-AUDIT-0.3.8.md))
+
+- **B01/B02** `L0_foundation/crypto_aead`: `redact_secrets` không còn rò đuôi secret chứa `\"`; che thêm `password=…`, `key=value` đứng đầu chuỗi/form body, và `scheme://user:pass@host`.
+- **B03** `L1_persistence/sqlite_log_writer`: flush bắt mọi `Exception` — một item hỏng không còn làm worker chết vĩnh viễn / treo `done_fut`.
+- **B04** `L0_foundation/ssrf_ip_policy`: chặn IPv6 site-local `fec0::/10`.
+- **B05/B07** `L3_protocol_bridge/log_event_codec`: redaction theo tên khóa (`*token*` trừ bộ đếm `*_tokens`, `cookie`, `authorization`, `credential`, `bearer`) cho mọi kiểu giá trị; `cap_json_bytes` luôn ≤ `max_bytes`.
+- **B06** `L3/upstream_exec_types`: `stream_slot_wait_sec=0` không còn 503 khi còn slot trống.
+- **B08** `L3/sse_event_hub`: payload không serialize được (`datetime`) không còn giết luồng SSE (`default=str`).
+- **B09** `L3/outbound_wire_headers`: bỏ header provider có tên không phải RFC token.
+- **B10** `L2/error_script_classifier`: HTTP 429 `insufficient_quota|insufficient_balance|payment_required` → `key_exhausted` (hoặc `provider_quota_exhausted` với subscription).
+- **B11** `L2/error_script_rules`: `cooldown_key(0s)` bị từ chối như dạng mapping.
+- **B12** `L2/draft_diff_engine`: override capability thiếu `mode` không còn báo thay đổi giả; báo thêm thay đổi `supported`.
+- **B13** `L2/error_script_classifier` + `routing_selector`: `reset_day` không phải số mặc định `1` thay vì `ValueError`.
+
+### Tests
+- **B14** `tests/atoms/test_arch_guard.py`: `data/nh_router.db` chỉ fail khi bị git track (file runtime gitignored không còn làm đỏ test).
+- **B15** `tests/atoms/test_L2_capability_and_gate.py`: kỳ vọng `"VISION Block"` khớp mặc định và `ATOM.md`.
+- Thêm `tests/atoms/test_bugfix_0_3_8.py` (15 test hồi quy).
+
+### Docs / Version
+- Thêm `docs/BUG-AUDIT-0.3.8.md`; CHƯA nâng version: guard `test_b10_ui_untouched` (cấm đổi `ui/`) mâu thuẫn với `test_version_single_source_of_truth_synced` (cần `ui/package.json` = version app). Cần chủ repo quyết định trước khi bump `0.3.8`.
+- Chưa sửa (cần quyết định thiết kế): D1 khóa AEAD tạm thời, D2 daemon token mặc định công khai, D3 SSE bare-CR, D4 `aread()` không giới hạn — xem doc.
+- Docs khác (`docs/**`, API/DB) không đổi: không có thay đổi hợp đồng API/schema.
+
 ## [0.3.7] - 2026-11-24
 
 > Agent: **Antigravity** · Session Ref: `520ba042`

@@ -36,17 +36,18 @@ _BEARER_PROSE_WORDS = frozenset({
     "supported", "rejected", "allowed", "provided", "expected",
 })
 _RE_QUERY_SECRET = re.compile(
-    r"(?i)([?&](?:key|api[-_]?key|x-api-key|x-goog-api-key|access_token|"
-    r"refresh_token|client_secret|secret_key|token|secret|auth)=)([^&\s\"'#]+)"
+    r"(?i)((?:^|[?&\s])(?:key|api[-_]?key|x-api-key|x-goog-api-key|access_token|"
+    r"refresh_token|client_secret|secret_key|token|secret|auth|password)=)([^&\s\"'#]+)"
 )
+_RE_URL_USERINFO = re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://[^/\s:@]+:)([^/\s@]+)(@)")
 _DICT_KEYS = (
     r"x-api-key|x-goog-api-key|x-auth-token|anthropic-api-key|openai-api-key|"
     r"authorization|proxy-authorization|api[-_]?key|api_secret|private_key|"
     r"credential|secret(?:_key)?|access_token|refresh_token|client_secret|"
     r"token_value|token|password"
 )
-_RE_JSON_SECRET = re.compile(rf'(?i)"(?:{_DICT_KEYS})"\s*:\s*"([^"\r\n]+)"')
-_RE_PYDICT_SECRET = re.compile(rf"(?i)'(?:{_DICT_KEYS})'\s*:\s*'([^'\r\n]+)'")
+_RE_JSON_SECRET = re.compile(rf'(?i)"(?:{_DICT_KEYS})"\s*:\s*"((?:\\.|[^"\\\r\n])+)"')
+_RE_PYDICT_SECRET = re.compile(rf"(?i)'(?:{_DICT_KEYS})'\s*:\s*'((?:\\.|[^'\\\r\n])+)'")
 _RE_BEARER_PREFIX = re.compile(rf"(?i)^{_AUTH_SCHEMES}\s+")
 _RE_TOKEN_PREFIX = re.compile(
     r"\b(?:sk-(?:ant-|proj-|client-)?[A-Za-z0-9_-]{8,}|AIza[A-Za-z0-9_-]{8,}|"
@@ -195,6 +196,9 @@ def _collect_redaction_spans(text: str, candidates: list[str]) -> list[tuple[int
     for m in _RE_QUERY_SECRET.finditer(text):
         val = m.group(2)
         if "\u2022" not in val and val != "[REDACTED]":
+            spans.append((m.start(2), m.end(2)))
+    for m in _RE_URL_USERINFO.finditer(text):
+        if "\u2022" not in m.group(2) and m.group(2) != "[REDACTED]":
             spans.append((m.start(2), m.end(2)))
     for pattern in (_RE_JSON_SECRET, _RE_PYDICT_SECRET):
         for m in pattern.finditer(text):

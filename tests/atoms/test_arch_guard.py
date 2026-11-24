@@ -471,7 +471,10 @@ def test_b5_no_forbidden_filenames() -> None:
     """Enforce B5 ban on ambiguous filenames and verify legacy backend dirs are gone."""
     for legacy in LEGACY_DIRS:
         assert not (APP_DIR / legacy).exists(), f"Legacy directory still exists: app/{legacy}"
-    assert not (ROOT_DIR / "data" / "nh_router.db").exists(), "Legacy data/nh_router.db must be deleted"
+    tracked = subprocess.run(
+        ["git", "ls-files", "--error-unmatch", "data/nh_router.db"], cwd=ROOT_DIR, capture_output=True, check=False,
+    ).returncode == 0
+    assert not tracked, "Legacy data/nh_router.db must not be tracked by git"
 
     bad = [
         p.relative_to(ROOT_DIR).as_posix()

@@ -154,7 +154,7 @@ def test_step4_capabilities_and_protocol_isolation() -> None:
     # Default caps have VISION unsupported
     r_unsup = evaluate_leg_gate(_make_leg(), _make_provider(), prof_vision_tool, at_utc=1000.0)
     assert r_unsup.allowed is False
-    assert r_unsup.reason == "Không có VISION"
+    assert r_unsup.reason == "VISION Block"
 
     # Missing key -> "Không có {cap}"
     caps_missing = {"TEXT": {"supported": True, "mode": "allow"}}

@@ -123,7 +123,7 @@ def _check_ip_policy(
     allowlisted: bool,
 ) -> None:
     ip = _unwrap_ip(ip)
-    if ip.is_unspecified or ip.is_link_local or ip.is_multicast:
+    if ip.is_unspecified or ip.is_link_local or ip.is_multicast or getattr(ip, "is_site_local", False):
         raise SsrfBlockedError(
             f"Blocked non-routable IP {ip}",
             code="blocked_ip",

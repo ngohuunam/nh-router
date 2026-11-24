@@ -226,7 +226,10 @@ async def acquire_stream_slot(limit: int | None = None, wait_sec: float | None =
         else:
             sem = _SEMAPHORES.setdefault((id(loop), eff_lim), (loop, asyncio.Semaphore(eff_lim)))[1]
     try:
-        await asyncio.wait_for(sem.acquire(), timeout=eff_wait)
+        if not sem.locked():
+            await sem.acquire()  # free slot: acquire without wait_for (timeout=0 would cancel immediately)
+        else:
+            await asyncio.wait_for(sem.acquire(), timeout=eff_wait)
     except TimeoutError as exc:
         raise StreamConcurrencyError("Stream concurrency slot wait timed out.") from exc
     with _SEM_LOCK:

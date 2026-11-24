@@ -99,10 +99,17 @@ def _compute_diff(
             ch.append(f"enabled={bool(f['enabled'])}")
             destr = destr or (bool(lg["enabled"]) and not bool(f["enabled"]))
         for ck, cv in (f.get("capabilities") or {}).items():
-            live_mode = lg.get("capabilities", {}).get(ck, {}).get("mode")
-            if isinstance(cv, Mapping) and cv.get("mode") != live_mode:
-                ch.append(f"{ck}={cv.get('mode')}")
-                destr = destr or (live_mode == "allow" and cv.get("mode") == "block")
+            live_cfg = lg.get("capabilities", {}).get(ck) or {}
+            if not isinstance(cv, Mapping):
+                continue
+            live_mode, live_sup = live_cfg.get("mode", "allow"), live_cfg.get("supported", True)
+            new_mode, new_sup = cv.get("mode", live_mode), cv.get("supported", live_sup)
+            if new_mode != live_mode:
+                ch.append(f"{ck}={new_mode}")
+                destr = destr or (live_mode == "allow" and new_mode == "block")
+            if bool(new_sup) != bool(live_sup):
+                ch.append(f"{ck} supported={bool(new_sup)}")
+                destr = destr or (bool(live_sup) and not bool(new_sup))
         for k in ("allow_context_up_to", "allow_output_up_to", "time_windows", "error_script_preset", "error_script"):
             if k in f and f[k] != lg.get(k):
                 ch.append(k)

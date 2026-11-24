@@ -42,6 +42,9 @@ _FUNDS_MARKERS = (
 )
 
 
+_QUOTA_429_MARKERS = ("insufficient_quota", "insufficient_balance", "payment_required")
+
+
 def is_insufficient_funds(body_text: str) -> bool:
     low = (body_text or "").lower()
     return any(m in low for m in _FUNDS_MARKERS)
@@ -49,7 +52,10 @@ def is_insufficient_funds(body_text: str) -> bool:
 
 def next_reset_ts(reset_day: int, *, now: float | None = None) -> float:
     now_dt = datetime.fromtimestamp(time.time() if now is None else float(now), tz=timezone.utc)
-    day = max(1, min(31, int(reset_day or 1)))
+    try:
+        day = max(1, min(31, int(reset_day or 1)))
+    except (TypeError, ValueError):
+        day = 1
     y, m = now_dt.year, now_dt.month
     cand = datetime(y, m, min(day, calendar.monthrange(y, m)[1]), 0, 0, 0, tzinfo=timezone.utc)
     if cand <= now_dt:
@@ -98,6 +104,14 @@ def classify_upstream_failure(
             is_oauth=bool(is_oauth),
             reason=f"HTTP {code} auth failure",
         )
+    if code == 429 and any(m in (body_text or "").lower() for m in _QUOTA_429_MARKERS):
+        if str(billing_mode).lower() == "subscription":
+            return FailureClassification(
+                "key_exhausted", "provider_quota_exhausted", 429,
+                quota_exhausted_until=next_reset_ts(reset_day, now=now), force_next_leg=True,
+                reason="subscription quota exhausted",
+            )
+        return FailureClassification("key_exhausted", "key_exhausted", 429, reason="insufficient quota / 429")
     if code == 429:
         return FailureClassification("429", "429", 429, reason="rate limited")
     if 400 <= code <= 499:

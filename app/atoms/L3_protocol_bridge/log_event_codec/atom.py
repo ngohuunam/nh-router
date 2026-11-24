@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from collections.abc import Iterable, Mapping
 from contextlib import suppress
 from typing import Any
@@ -77,7 +78,10 @@ def classify_bridge_code(code: str, *, has_wire_shape: bool = False, stage: str 
 
 def _is_sensitive_key(key: str) -> bool:
     low = key.strip().lower().replace("-", "_")
-    return low in _SENSITIVE_KEY_WORDS or any(w in low for w in ("secret", "password", "private_key", "api_key"))
+    sensitive_words = ("secret", "password", "private_key", "api_key", "cookie", "authorization", "credential", "bearer")
+    if low in _SENSITIVE_KEY_WORDS or any(w in low for w in sensitive_words):
+        return True
+    return re.search(r"token(?!s|_count|_usage)", low) is not None  # usage counters (max_tokens) stay visible
 
 
 def clean_secret_list(known_secrets: Iterable[str]) -> tuple[str, ...]:
@@ -107,7 +111,7 @@ def redact_nested_secrets(val: Any, known_secrets: Iterable[str] = (), *, _seen:
                 ks = str(k)
                 ks_redacted = redact_secrets(ks, known_secrets=secrets)
                 key_out = "[REDACTED_KEY]" if ks_redacted != ks else ks
-                out[key_out] = "[REDACTED]" if _is_sensitive_key(ks) and isinstance(v, (str, bytes)) else (
+                out[key_out] = "[REDACTED]" if _is_sensitive_key(ks) and v is not None else (
                     redact_nested_secrets(v, secrets, _seen=seen)
                 )
             return out
@@ -131,7 +135,11 @@ def cap_json_bytes(obj: Any, *, max_bytes: int = MAX_WIRE_SHAPE_BYTES, known_sec
     if len(raw_b) <= max_bytes:
         return encoded
     snippet = raw_b[: max(32, max_bytes - 64)].decode("utf-8", errors="ignore")
-    return json.dumps({"_truncated": True, "original_bytes": len(raw_b), "preview": snippet}, ensure_ascii=False)
+    out = json.dumps({"_truncated": True, "original_bytes": len(raw_b), "preview": snippet}, ensure_ascii=False)
+    while len(out.encode("utf-8")) > max_bytes and snippet:
+        snippet = snippet[: max(0, len(snippet) - max(1, (len(out.encode("utf-8")) - max_bytes) // 2))]
+        out = json.dumps({"_truncated": True, "original_bytes": len(raw_b), "preview": snippet}, ensure_ascii=False)
+    return out
 
 
 def serialize_warning_dict(warning: Any, *, known_secrets: Iterable[str] = ()) -> dict[str, Any]:
