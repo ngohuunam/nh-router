@@ -218,8 +218,26 @@ export class NhScreenStudio extends LitElement {
         this.version,
       );
       this.selectedLegId = legId;
+      this.selectedTplId = tplId;
     } catch (err) {
       pushToast({ variant: "error", title: "Không thêm được leg", description: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  private async _setTplAttr(tplId: string, attr: "stop_on_turn_limit", value: boolean): Promise<void> {
+    try {
+      await applyDraftOpWithState(
+        "set_attribute",
+        { template_id: tplId, attr, value },
+        (prev) => {
+          const t = prev.templates.find((x) => x.id === tplId);
+          if (t) t[attr] = value;
+          return prev;
+        },
+        this.version,
+      );
+    } catch (err) {
+      pushToast({ variant: "error", title: "Cập nhật chính sách dây thất bại", description: err instanceof Error ? err.message : String(err) });
     }
   }
 
@@ -303,10 +321,48 @@ export class NhScreenStudio extends LitElement {
   }
 
   private _renderInspector() {
+    const tpls = this._templates();
     const leg = this._effectiveLeg(this.selectedLegId);
-    const tpl = this._templates().find((t) => t.id === this.selectedTplId)
-      ?? this._templates().find((t) => t.leg_ids.includes(this.selectedLegId));
-    if (!leg) return html`<nh-empty-state heading="Chọn 1 Leg" description="Bấm vào thẻ leg trên canvas để chỉnh cổng và kịch bản lỗi."></nh-empty-state>`;
+    const tpl = tpls.find((t) => t.id === this.selectedTplId)
+      ?? tpls.find((t) => t.leg_ids.includes(this.selectedLegId))
+      ?? tpls[0];
+    const tplStop = Boolean(tpl?.stop_on_turn_limit);
+    const tplPolicyBlock = tpl
+      ? html`<div class="nh-inspector-bounds nh-stack" data-tpl-policy=${tpl.id}>
+          <div class="nh-between" style="gap:0.5rem;flex-wrap:wrap;">
+            <div class="nh-row-wrap" style="gap:0.375rem;">
+              <span class="nh-kpi-sub" style="font-weight:600;">Dây:</span>
+              ${tpls.length > 1
+                ? html`<select
+                    class="nh-select"
+                    style="width:auto;min-width:8rem;"
+                    aria-label="Chọn dây định tuyến"
+                    .value=${tpl.id}
+                    @change=${(e: Event) => { this.selectedTplId = (e.target as HTMLSelectElement).value; }}
+                  >
+                    ${tpls.map((t) => html`<option value=${t.id} ?selected=${t.id === tpl.id}>${t.name}</option>`)}
+                  </select>`
+                : html`<strong>${tpl.name}</strong>`}
+            </div>
+            <nh-badge size="xs" variant=${tplStop ? "warning" : "neutral"} label=${tplStop ? "Hết lượt → 400" : "Hết lượt → Failover"}></nh-badge>
+          </div>
+          <nh-form-field
+            kind="switch"
+            label="Trả HTTP 400 khi hết lượt (dừng dây)"
+            hint=${tplStop
+              ? "Bật: gặp giới hạn lượt sẽ dừng ngay và trả HTTP 400 về client (không nhảy leg)."
+              : "Tắt: tự nhảy sang leg tiếp theo và đánh dấu bỏ qua tới khi bộ đếm reset."}
+            .checked=${tplStop}
+            @nh-change=${(e: CustomEvent) => void this._setTplAttr(tpl.id, "stop_on_turn_limit", Boolean(e.detail.checked))}
+          ></nh-form-field>
+        </div>`
+      : nothing;
+    if (!leg) {
+      return html`<div class="nh-stack">
+        ${tplPolicyBlock}
+        <nh-empty-state heading="Chọn 1 Leg" description="Bấm vào thẻ leg trên canvas để chỉnh cổng và kịch bản lỗi."></nh-empty-state>
+      </div>`;
+    }
     const cardSt = this._legCardStatus(leg);
     const maxCtx = Number(leg.max_context || 200000);
     const allowCtx = Number(leg.allow_context_up_to ?? maxCtx);
@@ -328,6 +384,7 @@ export class NhScreenStudio extends LitElement {
       }
     }
     return html`<div class="nh-stack">
+      ${tplPolicyBlock}
       <div class="nh-between" style="align-items:flex-start;">
         <div>
           <div class="nh-row-wrap" style="gap:0.375rem;">
@@ -420,7 +477,7 @@ export class NhScreenStudio extends LitElement {
               variant="lane"
               open
               heading=${`Template: ${tpl.name}`}
-              summary-meta=${`${tpl.leg_ids.length} leg`}
+              summary-meta=${tpl.stop_on_turn_limit ? `${tpl.leg_ids.length} leg · Hết lượt → 400` : `${tpl.leg_ids.length} leg`}
               .actions=${html`
                 <nh-popover mode="dropdown" trigger-label="+ Thêm leg" trigger-size="sm" searchable .items=${availLegs.map((l) => ({ id: l.id, label: l.name ? `${l.name} (${l.id})` : l.id, description: `${this.providersMap[l.provider_id] || ""} · ${l.model_id}` }))} @nh-popover-select=${(e: CustomEvent<{ id: string }>) => void this._addLeg(tpl.id, e.detail.id)}></nh-popover>
                 <nh-button size="sm" variant="ghost" label="Nhân bản" @nh-click=${() => { this.cloneSourceId = tpl.id; this.createName = `${tpl.name} (bản sao)`; this._showDlg("studio-create-tpl-dlg"); }}></nh-button>
@@ -429,6 +486,7 @@ export class NhScreenStudio extends LitElement {
               `}
               .body=${html`<div
                 class="nh-studio-chain"
+                @click=${() => { this.selectedTplId = tpl.id; }}
                 @pointerdown=${(e: PointerEvent) => {
                   this._dragCleanup?.();
                   this._dragCleanup = handleChainPointerDown(e, e.currentTarget as HTMLElement, (lid, idx) => void this._moveLeg(tpl.id, lid, idx));
@@ -556,10 +614,12 @@ export class NhScreenStudio extends LitElement {
       const tool = this.cloneSourceId ? "clone_template" : "create_template";
       const args = this.cloneSourceId ? { from_template: this.cloneSourceId, name: this.createName.trim() } : { name: this.createName.trim() };
       await applyDraftOpWithState(tool, args, (prev, res) => {
-        const tplObj = res.template as { id?: string } | undefined;
+        const tplObj = res.template as { id?: string; stop_on_turn_limit?: boolean } | undefined;
         const id = String(tplObj?.id ?? res.template_id ?? `tpl-${Date.now()}`);
-        const legIds = this.cloneSourceId ? [...(prev.templates.find((t) => t.id === this.cloneSourceId)?.leg_ids ?? [])] : [];
-        prev.templates = [{ id, name: this.createName.trim(), sort_order: 0, leg_ids: legIds }, ...prev.templates].map((x, i) => ({ ...x, sort_order: i }));
+        const src = this.cloneSourceId ? prev.templates.find((t) => t.id === this.cloneSourceId) : undefined;
+        const legIds = src ? [...src.leg_ids] : [];
+        const stopOnTurnLimit = Boolean(tplObj?.stop_on_turn_limit ?? src?.stop_on_turn_limit ?? false);
+        prev.templates = [{ id, name: this.createName.trim(), sort_order: 0, leg_ids: legIds, stop_on_turn_limit: stopOnTurnLimit }, ...prev.templates].map((x, i) => ({ ...x, sort_order: i }));
         return prev;
       }, this.version);
       this.querySelector<NhDialog>("#studio-create-tpl-dlg")?.close();

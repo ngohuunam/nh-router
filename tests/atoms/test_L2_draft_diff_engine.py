@@ -54,3 +54,34 @@ def test_diff_draft_marks_destructive_on_disabling_leg(tmp_path: Path) -> None:
     set_attribute(db, ctx, did, leg_id="P-1", attr="enabled", value=False)
     diff = diff_draft(db, did, ctx=ctx)
     assert diff.is_destructive is True
+
+
+def test_diff_draft_reports_template_stop_on_turn_limit_toggle(tmp_path: Path) -> None:
+    from app.atoms.L2_domain.draft_ops_engine import set_attribute
+    from app.atoms.L2_domain.draft_verify_commit import commit_draft
+
+    db = tmp_path / "ddiff3.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {
+                "id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com",
+                "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+            },
+        )
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "m1"})
+    ctx = InvocationContext("ui_admin", "ui:local", csrf_verified=True)
+    d1 = create_draft(db, ctx)["draft_id"]
+    tid = create_template(db, ctx, d1, id="tpl-main", name="Main")["template_id"]
+    add_leg(db, ctx, d1, template_id=tid, leg_id="P-1")
+    c1 = commit_draft(db, ctx, d1, base_version=1)
+
+    d2 = create_draft(db, ctx)["draft_id"]
+    set_attribute(db, ctx, d2, template_id=tid, attr="stop_on_turn_limit", value=True)
+    diff = diff_draft(db, d2, ctx=ctx)
+    assert diff.changes_count == 1
+    assert diff.is_destructive is False
+    assert tid in diff.affected_templates
+    assert any("400" in ln and "Main" in ln for ln in diff.summary_lines)
+    assert c1.version >= 2

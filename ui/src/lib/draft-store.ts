@@ -6,6 +6,7 @@ export interface DraftTemplate {
   sort_order: number;
   leg_ids: string[];
   new_leg_ids?: string[];
+  stop_on_turn_limit?: boolean;
 }
 
 export interface DraftStatePayload {

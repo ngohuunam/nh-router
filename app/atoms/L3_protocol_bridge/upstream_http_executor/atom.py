@@ -19,6 +19,8 @@ from protocol_bridge import (CapabilityViolationError, DiagnosticWarning, Invali
 from app.atoms.L2_domain.error_script_engine import (MAX_TOTAL_ATTEMPTS, PRESET_SCRIPTS, ErrorScriptCursor,
     FailureClassification, sanitize_error_message)
 from app.atoms.L2_domain.routing_selector import RouteSelection
+from app.atoms.L2_domain.turn_limit_policy import (build_turn_limit_400_payload,
+    classify_turn_limit_gate_reason, is_template_stop_on_turn_limit)
 from app.atoms.L3_protocol_bridge.bridge_client_pool import (ResolvedLegBridge, get_async_http_client,
     get_protocol_sidecar, resolve_leg_capabilities)
 from app.atoms.L0_foundation.log_correlation import get_log_context, record_context_event
@@ -35,11 +37,9 @@ from app.atoms.L3_protocol_bridge.upstream_stream_outcome import handle_attempt_
 
 
 async def _run_route(
-    selection: RouteSelection,
-    *,
-    inbound: InboundContext | None, endpoint_path: str, media_payload: Mapping[str, Any] | None,
-    http_client: httpx.AsyncClient | None, sidecar: SidecarStore | None, options: ExecutionOptions | None,
-    stream_consumer: Callable[[OpenUpstreamStream], Awaitable[StreamConsumerResult]] | None,
+    selection: RouteSelection, *, inbound: InboundContext | None, endpoint_path: str,
+    media_payload: Mapping[str, Any] | None, http_client: httpx.AsyncClient | None, sidecar: SidecarStore | None,
+    options: ExecutionOptions | None, stream_consumer: Callable[[OpenUpstreamStream], Awaitable[StreamConsumerResult]] | None,
     non_stream_translator: Callable[[dict[str, Any], ResolvedLegBridge, RequestTranslation], StreamConsumerResult] | None = None,
 ) -> UpstreamExecutionOutcome:
     opts = resolve_turn_opts(options or ExecutionOptions(), inbound)
@@ -73,6 +73,8 @@ async def _run_route(
         )
 
     ctx = get_log_context()
+    stop_on_tl = is_template_stop_on_turn_limit(selection.template)
+    tpl_name = str(_f(selection.template, "name", ""))
     for cand in selection.candidates:
         lid, pid, mid = str(_f(cand.leg, "id", "")), str(_f(cand.provider, "id", "")), str(_f(cand.leg, "model_id", ""))
         wid = str(cand.gate.matched_window_id or "")
@@ -82,10 +84,11 @@ async def _run_route(
             reason = tl_msg if not tl_ok else (cand.gate.reason if not cand.gate.allowed else "No usable credentials")
             ano = len(attempts) + 1
             uid = f"{ctx.request_id}:a{ano}" if ctx is not None and ctx.request_id else ""
-            attempts.append(AttemptTrace(
-                ano, lid, pid, mid, attempt_kind="gate_blocked", gate_reason=reason,
-                timestamp=ts, attempt_uid=uid, matched_window_id=wid,
-            ))
+            attempts.append(AttemptTrace(ano, lid, pid, mid, attempt_kind="gate_blocked", gate_reason=reason,
+                timestamp=ts, attempt_uid=uid, matched_window_id=wid))
+            if stop_on_tl and (not tl_ok or classify_turn_limit_gate_reason(reason)):
+                m400, b400 = build_turn_limit_400_payload(reason, leg_id=lid, template_name=tpl_name)
+                return _fail(400, "client_4xx", "turn_limit", m400, b400)
             continue
         if len(usable_creds) < len(cand.credentials):
             cand = replace(cand, credentials=usable_creds) if is_dataclass(cand) else SimpleNamespace(
@@ -100,11 +103,9 @@ async def _run_route(
             em = sanitize_error_message(last_cap_err, known_secrets=secrets)
             ano = len(attempts) + 1
             uid = f"{ctx.request_id}:a{ano}" if ctx is not None and ctx.request_id else ""
-            attempts.append(AttemptTrace(
-                ano, lid, pid, mid, dst_proto=str(_f(cand.provider, "protocol", "")),
+            attempts.append(AttemptTrace(ano, lid, pid, mid, dst_proto=str(_f(cand.provider, "protocol", "")),
                 attempt_kind="upstream_call", error_class="4xx", error_message=em, script_action="next_leg",
-                timestamp=ts, attempt_uid=uid, matched_window_id=wid,
-            ))
+                timestamp=ts, attempt_uid=uid, matched_window_id=wid))
             continue
         c0 = cand.credentials[0]
         c0_id, gen0 = _cid(c0), int(_f(c0, "key_generation") or _f(cand.leg, "key_generation") or 1)
@@ -118,17 +119,13 @@ async def _run_route(
             stream_wt: dict[str, Any] | None = None
             att_w0 = len(warnings)
 
-            def _trace(
-                st: int, ec: str, em: str, sa: str, rec: bool, u: str, sfx: str,
-                hd: dict[str, str], pw: dict[str, Any], stm: bool, prid: str, ms_v: float, dst_p: str = "",
-            ) -> None:
+            def _trace(st: int, ec: str, em: str, sa: str, rec: bool, u: str, sfx: str,
+                hd: dict[str, str], pw: dict[str, Any], stm: bool, prid: str, ms_v: float, dst_p: str = "") -> None:
                 ano = len(attempts) + 1
                 uid = f"{ctx.request_id}:a{ano}" if ctx is not None and ctx.request_id else ""
-                attempts.append(AttemptTrace(
-                    ano, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask, "upstream_call", "",
+                attempts.append(AttemptTrace(ano, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask, "upstream_call", "",
                     st, ec, em, sa, rec, u, sfx, dict(hd), copy.deepcopy(pw), stm, prid, ms_v, ts,
-                    attempt_uid=uid, matched_window_id=wid,
-                ))
+                    attempt_uid=uid, matched_window_id=wid))
 
             with bind_attempt_log_context(len(attempts) + 1, lid, pid, cred, opts.aead_key, secrets):
                 try:
@@ -137,10 +134,8 @@ async def _run_route(
                         media_payload=media_payload, sc=sc, opts=opts, secrets=secrets, warnings=warnings, eff_iid=eff_iid,
                     )
                 except OutboundClientError as exc:
-                    return _fail(
-                        exc.http_status, "client_4xx", "4xx",
-                        sanitize_error_message(exc, known_secrets=secrets), exc.to_error_dict(),
-                    )
+                    em_c = sanitize_error_message(exc, known_secrets=secrets)
+                    return _fail(exc.http_status, "client_4xx", "4xx", em_c, exc.to_error_dict())
                 except OutboundLegPolicyError as exc:
                     em = sanitize_error_message(exc, known_secrets=secrets)
                     _trace(0, "4xx", em, "next_leg", False, "", "", {}, {}, False, "", 0.0, str(_f(cand.provider, "protocol")))
@@ -189,10 +184,10 @@ async def _run_route(
                             )
                             if ok_ns and raw_d is not None:
                                 return handle_non_stream_success(
-                                    st=st, raw_d=raw_d, bs_res=bs_res, cand=cand, cred=cred, rb=rb, eff_tx=eff_tx,
-                                    eff_iid=eff_iid, attempts=attempts, secrets=secrets, warnings=warnings,
-                                    had_err=had_err, rc11=rc11, e_url=e_url, e_hdrs=e_hdrs, pay=pay, rh=rh,
-                                    ms=ms, dst_p=dst_p, cid=cid, kfp=kfp, kmask=kmask, ts=ts, opts=opts, att_warnings=att_w,
+                                    st=st, raw_d=raw_d, bs_res=bs_res, cand=cand, cred=cred, rb=rb, eff_tx=eff_tx, eff_iid=eff_iid,
+                                    attempts=attempts, secrets=secrets, warnings=warnings, had_err=had_err, rc11=rc11, e_url=e_url,
+                                    e_hdrs=e_hdrs, pay=pay, rh=rh, ms=ms, dst_p=dst_p, cid=cid, kfp=kfp, kmask=kmask, ts=ts,
+                                    opts=opts, att_warnings=att_w,
                                 )
                             if err_body is not None:
                                 err_wire = err_body.get("wire_shape")
@@ -200,10 +195,10 @@ async def _run_route(
                                     last_resp_err_body = err_body
                     att_w = tuple(warnings[att_w0:])
                     dec, cls, clean_err, last_st, fail_trace = handle_attempt_failure(
-                        attempt_no=len(attempts) + 1, cand=cand, cid=cid, eff_iid=eff_iid, kfp=kfp, kmask=kmask,
-                        ctype=ctype, gen0=cur.attempt_key_generation, cur=cur, script=script, st=st, err_txt=err_txt, net_exc=net_exc,
-                        rh=rh, e_url=e_url, eff_tx=eff_tx, e_hdrs=e_hdrs, pay=pay, up_st=up_st, ms=ms, dst_p=dst_p,
-                        ts=ts, secrets=secrets, opts=opts, rc11=rc11, att_warnings=att_w, error_wire_shape=err_wire,
+                        attempt_no=len(attempts) + 1, cand=cand, cid=cid, eff_iid=eff_iid, kfp=kfp, kmask=kmask, ctype=ctype,
+                        gen0=cur.attempt_key_generation, cur=cur, script=script, st=st, err_txt=err_txt, net_exc=net_exc, rh=rh,
+                        e_url=e_url, eff_tx=eff_tx, e_hdrs=e_hdrs, pay=pay, up_st=up_st, ms=ms, dst_p=dst_p, ts=ts,
+                        secrets=secrets, opts=opts, rc11=rc11, att_warnings=att_w, error_wire_shape=err_wire,
                     )
                     attempts.append(fail_trace)
             total_att, had_err, last_cls, last_err = dec.cursor.total_attempts, True, cls, clean_err
@@ -212,6 +207,9 @@ async def _run_route(
                 cur = dec.cursor
                 continue
             if dec.directive == "next_leg":
+                if stop_on_tl and cls.failure_kind == "turn_limit_reached":
+                    m400, b400 = build_turn_limit_400_payload(clean_err, leg_id=lid, template_name=tpl_name)
+                    return _fail(400, "client_4xx", "turn_limit", m400, b400, rh=rh, stream_wire_trace=stream_wt)
                 break
             cat = "client_4xx" if cls.is_client_4xx else "final_error"
             return _fail(last_st, cat, cls.error_class, clean_err, err_body, rh=rh, stream_wire_trace=stream_wt)
@@ -234,14 +232,13 @@ async def execute_upstream_request(
     stream_consumer: Callable[[OpenUpstreamStream], Awaitable[StreamConsumerResult]] | None = None,
     non_stream_translator: Callable[[dict[str, Any], ResolvedLegBridge, RequestTranslation], StreamConsumerResult] | None = None,
 ) -> UpstreamExecutionOutcome:
-    return await _run_route(selection, inbound=inbound, endpoint_path=inbound.endpoint_path, media_payload=None,
-                            http_client=http_client, sidecar=sidecar, options=options,
-                            stream_consumer=stream_consumer, non_stream_translator=non_stream_translator)
+    return await _run_route(selection, inbound=inbound, endpoint_path=inbound.endpoint_path, media_payload=None, http_client=http_client,
+        sidecar=sidecar, options=options, stream_consumer=stream_consumer, non_stream_translator=non_stream_translator)
 
 
 async def execute_media_passthrough(
     endpoint_path: str, payload: Mapping[str, Any], selection: RouteSelection,
     *, http_client: httpx.AsyncClient | None = None, options: ExecutionOptions | None = None,
 ) -> UpstreamExecutionOutcome:
-    return await _run_route(selection, inbound=None, endpoint_path=endpoint_path, media_payload=payload,
-                            http_client=http_client, sidecar=None, options=options, stream_consumer=None)
+    return await _run_route(selection, inbound=None, endpoint_path=endpoint_path, media_payload=payload, http_client=http_client,
+        sidecar=None, options=options, stream_consumer=None)

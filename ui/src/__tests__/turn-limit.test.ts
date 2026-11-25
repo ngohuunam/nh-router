@@ -39,6 +39,8 @@ describe("turn-limit UI & helpers (v0.4.0)", () => {
     expect(b3?.label).toBe("Hết lượt prompt");
     const bTurn = formatTurnErrorStageBadge({ error_classes: ["turn_limit"] });
     expect(bTurn).toEqual({ label: "Hết lượt prompt", variant: "warning", title: "Trong lượt có request chạm giới hạn lượt/prompt" });
+    const b400 = formatErrorStageBadge({ outcome_category: "client_4xx", status_code: 400, final_error_class: "turn_limit", final_error_message: "Dừng định tuyến" });
+    expect(b400?.label).toBe("Hết lượt prompt");
   });
 
   it("nh-screen-providers renders 3-level turn-limit badges and edits key via PATCH /api/keys/{id}", async () => {
@@ -153,5 +155,105 @@ describe("turn-limit UI & helpers (v0.4.0)", () => {
 
     expect(simBodies.length).toBe(1);
     expect(simBodies[0].turn_request_count).toBe(18);
+  });
+
+  it("nh-screen-studio Inspector toggles per-template stop_on_turn_limit via set_attribute", async () => {
+    const opCalls: Array<{ tool: string; args: Record<string, unknown> }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/api/routing/state")) {
+        return {
+          ok: true,
+          json: async () => ({
+            version: 5,
+            templates: [
+              { id: "tpl-1", name: "Main", sort_order: 0, leg_ids: ["A-1"], stop_on_turn_limit: false },
+              { id: "tpl-2", name: "Strict", sort_order: 1, leg_ids: ["B-1"], stop_on_turn_limit: true },
+            ],
+            clients: [{ id: "c1", name: "Bot" }],
+          }),
+        };
+      }
+      if (url.includes("/api/routing/catalog")) {
+        return {
+          ok: true,
+          json: async () => ({
+            providers: [{ id: "p1", name: "ProvA", status: "active" }],
+            legs: [
+              {
+                id: "A-1", name: "LegA1", provider_id: "p1", model_id: "gpt-5", enabled: true,
+                max_context: 200000, allow_context_up_to: 200000, max_output: 8192, allow_output_up_to: 8192,
+                capabilities: { TEXT: { supported: true, mode: "allow" } },
+                error_script_preset: "standard", error_script: {}, credentials: [{ id: "k1", status: "active" }],
+              },
+              {
+                id: "B-1", name: "LegB1", provider_id: "p1", model_id: "gpt-5-mini", enabled: true,
+                max_context: 200000, allow_context_up_to: 200000, max_output: 8192, allow_output_up_to: 8192,
+                capabilities: { TEXT: { supported: true, mode: "allow" } },
+                error_script_preset: "standard", error_script: {}, credentials: [{ id: "k2", status: "active" }],
+              },
+            ],
+          }),
+        };
+      }
+      if (url.includes("/api/routing/drafts") && init?.method === "POST" && url.endsWith("/ops")) {
+        const body = JSON.parse(String(init.body || "{}"));
+        opCalls.push(body);
+        return { ok: true, json: async () => ({ draft_revision: 2, template_id: "tpl-1" }) };
+      }
+      if (url.includes("/api/routing/drafts") && init?.method === "POST" && !url.includes("/diff")) {
+        return {
+          ok: true,
+          json: async () => ({
+            draft_id: "d-tpl-1", base_version: 5, draft_revision: 1,
+            state: {
+              templates: [
+                { id: "tpl-1", name: "Main", sort_order: 0, leg_ids: ["A-1"], stop_on_turn_limit: false },
+                { id: "tpl-2", name: "Strict", sort_order: 1, leg_ids: ["B-1"], stop_on_turn_limit: true },
+              ],
+              leg_overrides: {}, client_assignments: {}, client_renames: {}, deleted_client_ids: [],
+            },
+          }),
+        };
+      }
+      if (url.includes("/diff")) {
+        return { ok: true, json: async () => ({ draft_revision: 2, changes_count: 1, summary_lines: ["Dừng 400"] }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    }));
+
+    const el = document.createElement("nh-screen-studio") as NhScreenStudio;
+    document.body.appendChild(el);
+    await el.updateComplete;
+    await new Promise((r) => setTimeout(r, 15));
+    await el.updateComplete;
+
+    const insp = el.querySelector(".nh-studio-inspector")!;
+    const sw1 = insp.querySelector('nh-form-field[label="Trả HTTP 400 khi hết lượt (dừng dây)"]') as HTMLElement & { checked: boolean };
+    expect(sw1).toBeTruthy();
+    expect(sw1.checked).toBe(false);
+
+    // Selecting template 2 updates Inspector switch to checked=true
+    const sel = insp.querySelector('select[aria-label="Chọn dây định tuyến"]') as HTMLSelectElement;
+    expect(sel).toBeTruthy();
+    sel.value = "tpl-2";
+    sel.dispatchEvent(new Event("change"));
+    await el.updateComplete;
+    const sw2 = insp.querySelector('nh-form-field[label="Trả HTTP 400 khi hết lượt (dừng dây)"]') as HTMLElement & { checked: boolean };
+    expect(sw2.checked).toBe(true);
+
+    // Switch back to tpl-1 and toggle ON
+    sel.value = "tpl-1";
+    sel.dispatchEvent(new Event("change"));
+    await el.updateComplete;
+    const swToggle = insp.querySelector('nh-form-field[label="Trả HTTP 400 khi hết lượt (dừng dây)"]')!;
+    swToggle.dispatchEvent(new CustomEvent("nh-change", { detail: { checked: true } }));
+    await new Promise((r) => setTimeout(r, 15));
+    await el.updateComplete;
+
+    expect(opCalls.length).toBe(1);
+    expect(opCalls[0]).toEqual({
+      tool: "set_attribute",
+      args: { template_id: "tpl-1", attr: "stop_on_turn_limit", value: true },
+    });
   });
 });

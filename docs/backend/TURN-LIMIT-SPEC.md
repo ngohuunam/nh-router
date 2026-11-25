@@ -1,7 +1,7 @@
-# TURN-LIMIT-SPEC.md — Đặc tả Giới Hạn Lượt Theo Prompt (`v0.4.1`)
+# TURN-LIMIT-SPEC.md — Đặc tả Giới Hạn Lượt Theo Prompt 3 Cấp & Chặn Theo Dây (`v0.4.7`)
 
 > **Tài liệu dành cho AI Agent & Kỹ sư vận hành `d:\Code\nh-router`.**  
-> **Cập nhật:** `2026-11-25` · **Trạng thái:** `APPROVED / IMPLEMENTED` (`v0.4.1`) · **Atoms mới:** `#101 L1_persistence/turn_usage_tracker`, `#102 L2_domain/turn_limit_policy`.
+> **Cập nhật:** `2026-11-25` · **Trạng thái:** `APPROVED / IMPLEMENTED` (`v0.4.7`) · **Atoms chính:** `#101 L1_persistence/turn_usage_tracker`, `#102 L2_domain/turn_limit_policy`.
 
 ---
 
@@ -18,10 +18,11 @@
 
 ## 2. Cấu trúc DB & RAM Counter
 
-- **7 cột mới trong SQLite (`app/atoms/L1_persistence/schema_statements/atom.py`):**
+- **8 cột trong SQLite (`app/atoms/L1_persistence/schema_statements/atom.py`):**
   - `providers`: `max_requests_per_turn INTEGER`, `allow_requests_per_turn INTEGER`, `turn_limit_error_patterns_json TEXT NOT NULL DEFAULT '[]'`.
   - `legs`: `max_requests_per_turn INTEGER`, `allow_requests_per_turn INTEGER`.
   - `leg_credentials`: `max_requests_per_turn INTEGER`, `allow_requests_per_turn INTEGER`.
+  - `templates` (`v0.4.7`): `stop_on_turn_limit INTEGER NOT NULL DEFAULT 0` (cấu hình độc lập theo từng dây/template trong Routing Studio Inspector).
   - Bảo toàn tổng số bảng (`19` tables, `23` indexes, `41` DDL statements); dùng lại chỉ mục `idx_logs_turn(session_id, turn_id, timestamp DESC)` hiện có trên `request_logs` (với điều kiện `status_code BETWEEN 200 AND 299`).
 - **Bộ đếm RAM + SQLite Lazy Hydration (`d:\Code\nh-router\app\atoms\L1_persistence\turn_usage_tracker\atom.py`):**
   - `TurnUsageStore(max_entries=4096, ttl_sec=7200.0)` khóa `RLock`, giữ đếm theo `(db_key, session_id, turn_id)` cho `provider_counts`, `leg_counts`, `cred_counts`, `fp_counts`, và 3 tập reactive `exhausted_providers`, `exhausted_legs`, `exhausted_creds`.
@@ -47,6 +48,10 @@
      - `NH_TURN_LIMIT_BLOCKED` (`WARNING`, `routing_gate`, `phase="proactive"` ở `routing_candidate_picker` hoặc `phase="failover"` ở `upstream_attempt_io`) vào cả `diagnostic_events` lẫn JSONL.
      - `NH_TURN_LIMIT_CRED_SKIPPED` (`INFO`, `routing_gate`) khi bỏ qua key hết lượt mà leg vẫn còn key khác, vào cả `diagnostic_events` lẫn `nh-router.jsonl`.
      - Wire Trace `error_stage`: tách riêng `"upstream_turn_limit"` (`"Hết lượt prompt (upstream)"`) và `"routing_turn_limit"` (`"Hết lượt prompt (Gate)"`).
+3. **Chính Sách Chặn Theo Dây (`templates.stop_on_turn_limit` — `v0.4.7`):**
+   - **Tắt (`False`, mặc định):** Khi leg/provider hết lượt (proactive hoặc reactive sau khi hết sibling key), nhảy sang leg tiếp theo trong dây và đánh dấu bỏ qua leg/provider/key đó trong RAM tới khi bộ đếm `(session_id, turn_id)` reset.
+   - **Bật (`True` trên Studio Inspector hoặc `nhctl draft template attr`):** Chạm giới hạn lượt ở bất kỳ chặng nào trong dây (sau khi đã xoay hết key khả dụng cùng leg nếu scoped `credential`) → **DỪNG NGAY và trả HTTP `400`** (`outcome_category="client_4xx"`, `error_class="turn_limit"`, `error.code="session_turn_limit_exceeded"`) kèm thông điệp hướng dẫn `/compress` hoặc `/new`, đồng thời vẫn giữ đánh dấu hết lượt trong RAM để các request tiếp theo trong cùng turn trả `400` ở `0 ms` mà không gọi upstream lại.
+   - Các lý do cổng khác không phải turn limit (vd: `enabled=False`, chặn `VISION`, vượt `max_context`) **không** bị dừng bởi cờ này và vẫn failover sang leg tiếp theo bình thường.
 
 ---
 
@@ -65,6 +70,9 @@ C:\Python314\python.exe -m app.cli key update <cred_id> --max-requests-per-turn 
 
 # Giả lập định tuyến tại lượt thứ N của prompt (CLI & HTTP)
 C:\Python314\python.exe -m app.cli draft simulate <draft_id> --client <client> --turn-requests 18 --json
+
+# Bật / tắt chính sách trả HTTP 400 khi hết lượt cho riêng 1 template/dây
+C:\Python314\python.exe -m app.cli draft template attr <draft_id> --id <template_id> --attr stop_on_turn_limit --value true --json
 
 # Kiểm thử riêng bộ Turn Limit (Backend + Integration + UI)
 C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_turn_usage_tracker.py tests/atoms/test_L2_turn_limit_policy.py tests/integration/test_turn_limit_e2e.py

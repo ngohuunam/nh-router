@@ -47,6 +47,14 @@ export function formatDate(tsSeconds: number | null | undefined): string {
   return d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
+export function formatDateTime(tsSeconds: number | null | undefined): string {
+  if (!tsSeconds) return "—";
+  const d = new Date(tsSeconds > 1e12 ? tsSeconds : tsSeconds * 1000);
+  const dateStr = d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const timeStr = d.toLocaleTimeString("vi-VN", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return `${dateStr} ${timeStr}`;
+}
+
 export function formatDateHeader(date = new Date()): string {
   return date.toLocaleDateString("vi-VN", {
     weekday: "long",
@@ -191,14 +199,14 @@ export function formatErrorStageBadge(item: {
   if (oc === "client_disabled") {
     return { label: "Client tắt", variant: "neutral", title: msg || "Client đang bị vô hiệu hóa" };
   }
+  if (ec === "turn_limit" || /hết lượt prompt|prompt turn limit/i.test(msg)) {
+    return { label: "Hết lượt prompt", variant: "warning", title: msg || "Đã chạm giới hạn lượt/prompt" };
+  }
   if (oc === "client_4xx") {
     return { label: "Client 4xx", variant: "warning", title: msg || "Payload hoặc tham số từ Client không hợp lệ" };
   }
   if (ec === "client_disconnected" || st === 499) {
     return { label: "Client ngắt (499)", variant: "neutral", title: msg || "Client đóng kết nối trước khi nhận xong phản hồi" };
-  }
-  if (ec === "turn_limit" || /hết lượt prompt|prompt turn limit/i.test(msg)) {
-    return { label: "Hết lượt prompt", variant: "warning", title: msg || "Đã chạm giới hạn lượt/prompt" };
   }
   if (ec === "ssrf_blocked") {
     return { label: "SSRF chặn", variant: "error", title: msg || "URL upstream bị chặn bởi kiểm tra an toàn SSRF" };

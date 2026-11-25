@@ -97,7 +97,7 @@ from protocol_bridge import InvalidProtocolPayloadError
 
 
 def test_bug21_to_bug24_l0_foundation_and_config() -> None:
-    assert app.__version__ == "0.4.2"
+    assert tuple(int(p) for p in app.__version__.split(".")) >= (0, 4, 2)
     # BUG-21: escaped quotes, cookie/daemon/agent headers, auth_token dict key
     raw = r'x-agent-token: sec-agent-1 \"api_key\": \"sk-esc-999\" {"auth_token": "tok-abc"}'
     clean = redact_secrets(raw)

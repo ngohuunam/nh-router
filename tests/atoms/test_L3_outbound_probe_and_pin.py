@@ -119,3 +119,21 @@ def test_bug09_pinned_https_sets_connection_close_to_prevent_sni_pool_coalescing
     # Non-pinned HTTPS does not force Connection: close
     _, unpinned_hdrs, unpinned_ext = build_pinned_request_args(pinned_a, {"Connection": "keep-alive"}, pin_dns_ip=False)
     assert unpinned_hdrs["Connection"] == "keep-alive" and unpinned_ext is None
+
+
+def test_build_probe_request_strips_full_endpoint_paths() -> None:
+    cases = [
+        ("https://api.openai.com/v1/chat/completions", "openai", "https://api.openai.com/v1/models"),
+        ("https://open.bigmodel.cn/api/paas/v4/chat/completions", "openai", "https://open.bigmodel.cn/api/paas/v4/models"),
+        ("https://api.anthropic.com/v1/messages", "anthropic", "https://api.anthropic.com/v1/models"),
+        ("https://api.openai.com/v1/responses", "openai_responses", "https://api.openai.com/v1/models"),
+        (
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent",
+            "gemini_v1beta",
+            "https://generativelanguage.googleapis.com/v1beta/models",
+        ),
+        ("https://gw.example.com/models/v1beta", "gemini_v1beta", "https://gw.example.com/models/v1beta/models"),
+    ]
+    for base_url, proto, expected in cases:
+        url, _ = build_probe_request({"base_url": base_url, "protocol": proto, "auth_mode": "api_key"}, "sk-test")
+        assert url == expected

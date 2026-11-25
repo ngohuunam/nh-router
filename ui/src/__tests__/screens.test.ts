@@ -150,7 +150,12 @@ describe("Production Screens (§10–§17)", () => {
       expect(liveHead?.children.length).toBe(12);
       expect(liveRow).not.toBeNull();
       expect(liveRow?.children.length).toBe(12);
+      expect(liveRow?.querySelector(".nh-ts-stack__date")?.textContent).toMatch(/\d{2}\/\d{2}\/\d{4}/);
+      expect(liveRow?.querySelector(".nh-tok-in")).not.toBeNull();
+      expect(liveRow?.querySelector(".nh-tok-out")).not.toBeNull();
+      expect(liveRow?.querySelector(".nh-tok-cache")).not.toBeNull();
       expect(el.querySelector(".nh-turn-live-row")).not.toBeNull();
+      expect(el.querySelector(".nh-turn-live-row .nh-ts-stack__date")?.textContent).toMatch(/\d{2}\/\d{2}\/\d{4}/);
       expect(el.textContent).toContain("Lượt 128");
       expect(el.textContent).toContain("Lượt đơn #a81d61");
       expect(el.textContent).toContain("OAI→GEM");
@@ -406,6 +411,8 @@ describe("Production Screens (§10–§17)", () => {
   });
 
   it("renders Logs feature badges, token breakdown, error stage badges, enriched turns, and 4-stage wire trace modal", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url.includes("/api/logs/tags")) {
         return { ok: true, json: async () => ({ tags: [] }) };
@@ -511,6 +518,10 @@ describe("Production Screens (§10–§17)", () => {
       expect(el.textContent).toContain("66,7%");
       expect(el.textContent).toContain("Upstream Timeout");
       expect(el.textContent).toContain("⚠ Wire (1)");
+      expect(el.querySelector("nh-table .nh-ts-stack__date")?.textContent).toMatch(/\d{2}\/\d{2}\/\d{4}/);
+      expect(el.querySelector("nh-table .nh-tok-in")).not.toBeNull();
+      expect(el.querySelector("nh-table .nh-tok-out")).not.toBeNull();
+      expect(el.querySelector("nh-table .nh-tok-cache")).not.toBeNull();
     });
 
     const rows = el.querySelectorAll<HTMLTableRowElement>("nh-table tbody tr");
@@ -518,6 +529,7 @@ describe("Production Screens (§10–§17)", () => {
     rows[1]!.click();
     await vi.waitFor(() => {
       const dlgText = el.querySelector("#logs-detail-dlg")?.textContent || "";
+      expect(dlgText).toMatch(/\d{2}\/\d{2}\/\d{4}/);
       expect(dlgText).toContain("Kiểm tra Wire 4 chặng (Zero-Content)");
       expect(dlgText).toContain("1. Client Req");
       expect(dlgText).toContain("4. Client Res");
@@ -528,10 +540,19 @@ describe("Production Screens (§10–§17)", () => {
       expect(dlgText).toContain("Đã tự vá");
     });
 
+    const reqCopyBtn = el.querySelector<HTMLButtonElement>("#logs-detail-dlg .nh-copy-id-btn")!;
+    expect(reqCopyBtn).not.toBeNull();
+    reqCopyBtn.click();
+    await vi.waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith("req-to");
+      expect(el.querySelector("#logs-detail-dlg .nh-copy-id-btn")?.textContent).toContain("Đã copy");
+    });
+
     const radios = el.querySelectorAll<HTMLElement>('nh-segmented [role="radio"]');
     radios[1]?.click();
     await vi.waitFor(() => {
       const turnText = el.querySelector("nh-turn-row")?.textContent || "";
+      expect(turnText).toMatch(/\d{2}\/\d{2}\/\d{4}/);
       expect(turnText).toContain("TEXT + TOOL");
       expect(turnText).toContain("VISION");
       expect(turnText).toContain("OAI→GEM");
@@ -542,6 +563,15 @@ describe("Production Screens (§10–§17)", () => {
       expect(turnText).toContain("Cache 400");
       expect(turnText).toContain("25%");
     });
+
+    const turnRowEl = el.querySelector<HTMLElement & { expanded?: boolean }>("nh-turn-row")!;
+    const turnCopyBtn = turnRowEl.querySelector<HTMLButtonElement>(".nh-turn-row__copy-btn")!;
+    expect(turnCopyBtn).not.toBeNull();
+    turnCopyBtn.click();
+    await vi.waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith("t-to");
+    });
+    expect(Boolean(turnRowEl.expanded)).toBe(false);
   });
 
   it("supports openai_responses, gemini_v1beta, and legacy protocol fallback in Provider edit dialog (REM-23)", async () => {
@@ -580,6 +610,15 @@ describe("Production Screens (§10–§17)", () => {
       await (protoSelectHost as unknown as { updateComplete: Promise<boolean> }).updateComplete;
       const nativeSelect = protoSelectHost.querySelector<HTMLSelectElement>("select")!;
       expect(nativeSelect.value).toBe(p.protocol);
+      const previewText = provDlg.querySelector(".nh-url-preview")?.textContent || "";
+      if (p.protocol === "openai_responses") {
+        expect(previewText).toContain("https://api.openai.com/v1/responses");
+        expect(previewText).toContain("https://api.openai.com/v1/models");
+        expect(previewText).toContain("Authorization: Bearer <key>");
+      } else if (p.protocol === "gemini_v1beta") {
+        expect(previewText).toContain("https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent");
+        expect(previewText).toContain("x-goog-api-key: <key>");
+      }
 
       const saveBtn = Array.from(provDlg.querySelectorAll<HTMLElement>("nh-button")).find(
         (b) => b.getAttribute("label") === "Lưu Provider",
@@ -603,5 +642,72 @@ describe("Production Screens (§10–§17)", () => {
       });
       await el.updateComplete;
     }
+  });
+
+  it("hides unknown quota boilerplate on subscription cards without quota_limit and shows quota bar when configured", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/api/routing/catalog")) {
+        return {
+          ok: true,
+          json: async () => ({
+            providers: [
+              {
+                id: "p-sub-empty",
+                name: "Xingchi Api",
+                prefix: "XING",
+                base_url: "https://api.xingchiapi.com",
+                protocol: "openai_responses",
+                auth_mode: "api_key",
+                billing_mode: "subscription",
+                status: "active",
+                quota_limit: 0,
+                reset_day: 1,
+              },
+              {
+                id: "p-sub-quota",
+                name: "Claude Max",
+                prefix: "CM",
+                base_url: "https://api.anthropic.com",
+                protocol: "anthropic",
+                auth_mode: "api_key",
+                billing_mode: "subscription",
+                status: "active",
+                plan_name: "Pro",
+                quota_limit: 1000,
+                quota_used_api: 250,
+                reset_day: 15,
+              },
+            ],
+            legs: [],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    }));
+
+    const el = document.createElement("nh-screen-providers") as NhScreenProviders;
+    document.body.appendChild(el);
+    await vi.waitFor(() => {
+      expect(el.textContent).toContain("Xingchi Api");
+      expect(el.textContent).toContain("Claude Max");
+    });
+
+    const cards = Array.from(el.querySelectorAll<HTMLElement>(".nh-provider-card"));
+    expect(cards.length).toBe(2);
+
+    const emptyCard = cards[0]!;
+    expect(emptyCard.querySelector(".nh-provider-card__meta")?.textContent).toContain("OpenAI Responses");
+    expect(emptyCard.querySelector(".nh-provider-card__meta")?.textContent).toContain("https://api.xingchiapi.com/v1/responses");
+    expect(emptyCard.querySelector("nh-quota-bar")).toBeNull();
+    expect(emptyCard.textContent).not.toContain("Hạn mức gói");
+    expect(emptyCard.textContent).not.toContain("Không có API kiểm tra hạn mức");
+    expect(emptyCard.textContent).not.toContain("Làm mới ngày 1 hàng tháng");
+
+    const quotaCard = cards[1]!;
+    expect(quotaCard.textContent).toContain("Sub · Pro");
+    const qBar = quotaCard.querySelector("nh-quota-bar");
+    expect(qBar).not.toBeNull();
+    expect(qBar?.querySelector("progress")).not.toBeNull();
+    expect(qBar?.textContent).toContain("Reset ngày 15");
   });
 });

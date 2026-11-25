@@ -15,7 +15,9 @@ import {
   chainLabelForType,
   chainVariantForType,
   formatBridgeBadge,
+  formatDate,
   formatDateHeader,
+  formatDateTime,
   formatNumber,
   formatPct,
   formatShortTime,
@@ -320,7 +322,7 @@ export class NhScreenDashboard extends LitElement {
             ? html`<nh-empty-state heading="Chưa có request gần đây" description="Request đi qua proxy sẽ xuất hiện trực tiếp tại đây."></nh-empty-state>`
             : html`<div class="nh-live-req-scroll">
                 <div class="nh-live-req-head nh-live-req-grid" aria-hidden="true">
-                  <span>Giờ</span>
+                  <span>Thời gian</span>
                   <span>Loại</span>
                   <span>Client</span>
                   <span>Đường đi</span>
@@ -349,22 +351,26 @@ export class NhScreenDashboard extends LitElement {
                   const clientText = String(r.client_label || r.client_id || "—");
                   const pathText = String(r.path_summary || "—");
                   const pb = formatBridgeBadge(r.src_proto, r.protocol);
+                  const reqTs = Number(r.timestamp || 0);
 
                   return html`<div
                     class=${`nh-live-row nh-live-req-grid ${isFinalErr ? "nh-live-row--error" : ""}`}
                     @click=${() => navigateTo({ tab: "logs", logView: "requests", openRequestId: String(r.request_id || "") })}
                   >
-                    <span class="nh-kpi-sub nh-live-cell--nowrap">${formatTime(Number(r.timestamp || 0))}</span>
+                    <span class="nh-ts-stack" title=${formatDateTime(reqTs)}>
+                      <span class="nh-ts-stack__time">${formatTime(reqTs)} </span>
+                      <span class="nh-ts-stack__date">${formatDate(reqTs)}</span>
+                    </span>
                     <span class="nh-live-cell--nowrap"><nh-badge size="xs" variant=${chainVariantForType(rt)} label=${chainLabelForType(rt)}></nh-badge></span>
                     <strong class="nh-live-cell--ellipsis" title=${clientText}>${truncateMiddle(clientText, 16, 7, 5)}</strong>
                     <span class="nh-kpi-sub nh-live-cell--ellipsis" title=${pathText}>${pathText}</span>
                     <span class="nh-live-cell--center">${pb ? html`<span title=${pb.title}><nh-badge size="xs" variant=${pb.bridged ? "info" : "neutral"} label=${pb.label}></nh-badge></span>` : html`<span class="nh-kpi-sub">—</span>`}</span>
                     <span class="nh-live-cell--center"><nh-badge size="xs" variant=${badgeVar} label=${String(r.status_code ?? (isFinalErr ? "5xx" : "200"))}></nh-badge></span>
                     <span class="nh-kpi-sub nh-live-cell--num">${this._formatLatency(Number(r.latency_ms || 0))}</span>
-                    <span class="nh-live-cell--num">${formatTokens(inp)}</span>
-                    <span class=${`nh-live-cell--num ${cached > 0 ? "nh-live-cell--cache" : "nh-kpi-sub"}`}>${formatTokens(cached)}</span>
-                    <span class="nh-live-cell--num">${formatTokens(out)}</span>
-                    <span class=${`nh-live-cell--num ${cached > 0 || (cachePct !== null && cachePct >= 50) ? "nh-live-cell--cache" : "nh-kpi-sub"}`}>${cachePct === null ? "—" : `${cached > 0 ? "⚡ " : ""}${cachePct}%`}</span>
+                    <span class="nh-live-cell--num nh-tok-in">${formatTokens(inp)}</span>
+                    <span class=${`nh-live-cell--num nh-tok-cache ${cached > 0 ? "nh-tok-cache--hit" : ""}`}>${formatTokens(cached)}</span>
+                    <span class="nh-live-cell--num nh-tok-out">${formatTokens(out)}</span>
+                    <span class=${`nh-live-cell--num nh-tok-cache ${cached > 0 || (cachePct !== null && cachePct >= 50) ? "nh-tok-cache--hit" : ""}`}>${cachePct === null ? "—" : `${cached > 0 ? "⚡ " : ""}${cachePct}%`}</span>
                     <strong class="nh-live-cell--num">${formatVnd(Number(r.cost_vnd || 0))}</strong>
                   </div>`;
                 })}
@@ -379,12 +385,16 @@ export class NhScreenDashboard extends LitElement {
                 const st = String(t.turn_status || "ok");
                 const clientName = String(t.client_label || t.client_id || "—");
                 const rawTurnId = String(t.turn_id || "—");
+                const turnTs = Number(t.started_at || 0);
                 return html`<div
                   class="nh-turn-live-row"
                   @click=${() => navigateTo({ tab: "logs", logView: "turns", openTurnKey: `${t.session_id || ""}::${t.turn_id || ""}` })}
                 >
                   <div class="nh-turn-live-top">
-                    <span class="nh-kpi-sub nh-live-cell--nowrap">${formatTime(Number(t.started_at || 0))}</span>
+                    <span class="nh-ts-stack" title=${formatDateTime(turnTs)}>
+                      <span class="nh-ts-stack__time">${formatTime(turnTs)} </span>
+                      <span class="nh-ts-stack__date">${formatDate(turnTs)}</span>
+                    </span>
                     <strong class="nh-live-cell--ellipsis" title=${`${clientName} · ${rawTurnId}`}>${truncateMiddle(clientName, 16, 7, 5)} · ${this._formatTurnLabel(t.turn_id)}</strong>
                     <span class="nh-live-cell--nowrap">${st === "running"
                       ? html`<nh-badge size="xs" variant="success" dot label="LIVE"></nh-badge>`
@@ -535,7 +545,7 @@ export class NhScreenDashboard extends LitElement {
             <div class="nh-card__header">
               <h2 class="nh-card__title">Xu hướng Request, Lỗi &amp; Cache</h2>
               ${d.token_summary
-                ? html`<span class="nh-kpi-sub">In ${formatTokens(d.token_summary.input)} · Out ${formatTokens(d.token_summary.output)} · Cache read ${formatTokens(d.token_summary.cache_read)}</span>`
+                ? html`<span class="nh-kpi-sub"><span class="nh-tok-in">In ${formatTokens(d.token_summary.input)}</span> · <span class="nh-tok-out">Out ${formatTokens(d.token_summary.output)}</span> · <span class="nh-tok-cache">Cache read ${formatTokens(d.token_summary.cache_read)}</span></span>`
                 : nothing}
             </div>
             <nh-chart

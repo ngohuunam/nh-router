@@ -17,6 +17,7 @@ do caller lắp bằng `nh-form-field` / `nh-button` đã `APPROVED`.
 | Prop / Method | Kiểu | Mặc định | Mô tả |
 |---|---|---|---|
 | `heading` | `string` | `''` | Tiêu đề (1rem/700, màu `--text`); tự sinh `id` và gắn `aria-labelledby` |
+| `headerActions` | `TemplateResult \| null` | `null` | Vùng nút/hành động tùy chọn đặt bên phải tiêu đề trong `.nh-dialog__header` |
 | `body` | `TemplateResult \| null` | `null` | Nội dung vùng giữa (caller truyền template); `null` → không render vùng |
 | `footer` | `TemplateResult \| null` | `null` | Cụm nút chân dialog (caller truyền template); container căn phải, `Hủy` (Secondary) đứng trước nút xác nhận |
 | `size` | `'form' \| 'wide'` | `'form'` | `form`: rộng tối đa `560px`; `wide`: `720px` (nội dung xem trước); cả hai giới hạn `calc(100vw - 2rem)` cho mobile |

@@ -83,6 +83,13 @@ def _register_template_and_leg_cmds(dr: Any, common: argparse.ArgumentParser, pc
         (("--id", "--template-id", "--template"), {"dest": "template_id", "required": True}),
         tool="delete_template",
     )
+    _add(
+        tp, common, "attr", _cmd_draft_op, "draft template attr",
+        (("--id", "--template-id", "--template"), {"dest": "template", "required": True}),
+        (("--attr", "--attribute"), {"dest": "attr", "required": True}),
+        (("--value",), {"dest": "value", "required": True}),
+        tool="set_attribute",
+    )
 
     lg = dr.add_parser("leg", parents=[common], help="Leg draft ops").add_subparsers(
         dest="dleg_cmd",

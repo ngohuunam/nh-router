@@ -6,6 +6,7 @@ Tx: none | Inputs: provider, url, headers -> Outputs: probe tuple, PinnedOutboun
 from __future__ import annotations
 
 import math
+import re
 import time
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -24,6 +25,8 @@ from app.atoms.L3_protocol_bridge.bridge_client_pool import normalize_provider_p
 from app.atoms.L3_protocol_bridge.outbound_wire_headers import build_auth_headers, extract_provider_headers
 
 MAX_PROBE_BYTES = 5 * 1024 * 1024
+_STATIC_PROBE_ENDPOINTS = ("/chat/completions", "/messages", "/responses")
+_GEMINI_PROBE_MODEL_RE = re.compile(r"^(.*?/models)/[^/:]+(?::[^/]*)?$")
 
 
 def build_probe_request(
@@ -38,13 +41,25 @@ def build_probe_request(
     pcaps = pcaps_raw if isinstance(pcaps_raw, Mapping) else {}
     sp = urlsplit(str(prov["base_url"]).strip())
     p = sp.path.rstrip("/")
-    tail = ("/v1beta", "/v1beta/models") if proto == "gemini_v1beta" else ("/v1", "/v1/models")
-    if p.endswith("/models"):
-        np = p
-    elif p.endswith(tail[0]):
-        np = f"{p}/models"
+    if proto == "gemini_v1beta":
+        if p.endswith("/models"):
+            np = p
+        elif p.endswith("/v1beta"):
+            np = f"{p}/models"
+        elif (gm := _GEMINI_PROBE_MODEL_RE.match(p)) is not None:
+            np = gm.group(1)
+        else:
+            np = f"{p}/v1beta/models"
     else:
-        np = f"{p}{tail[1]}"
+        matched_ep = next((ep for ep in _STATIC_PROBE_ENDPOINTS if p.endswith(ep)), "")
+        if matched_ep:
+            np = f"{p[:-len(matched_ep)]}/models"
+        elif p.endswith("/models"):
+            np = p
+        elif p.endswith("/v1"):
+            np = f"{p}/models"
+        else:
+            np = f"{p}/v1/models"
     hdrs = extract_provider_headers(prov)
     if require_secret or str(secret or "").strip():
         hdrs.update(

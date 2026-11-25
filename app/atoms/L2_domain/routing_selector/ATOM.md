@@ -6,7 +6,7 @@ Tx: none
 CLI: nhctl draft simulate
 Tool: simulate
 Test File: tests/atoms/test_L2_routing_selector.py
-Verified At: 2026-11-25 13:35
+Verified At: 2026-11-25 23:59
 
 ## 1. Trách Nhiệm Nguyên Tử
 Giải mã client/template theo ID hoặc tên (ưu tiên ID), áp dụng overlay bản nháp (`leg_overrides`, `templates`, `client_assignments`, `client_renames`, `deleted_client_ids`) không ghi DB, lựa chọn chuỗi leg & credential khả dụng theo AND-Gate (`capability_and_gate`), và thực thi mô phỏng định tuyến + kịch bản lỗi (`error_script_engine`) dùng chung cho cả Data Plane (`L3`) và Control Plane (`M2.3`/`L4a_cli`/`L4b_http`).
@@ -46,5 +46,5 @@ Xuất khẩu tường minh trong `__init__.py` (`__all__`):
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_routing_selector.py tests/atoms/test_arch_guard.py`
-- Passed: `14/14` (`test_L2_routing_selector.py`) + `9/9` (`test_arch_guard.py`) = `23/23` PASS (`2026-11-25`, `atom.py` = 245 dòng)
+- Passed: `15/15` (`test_L2_routing_selector.py`) + `9/9` (`test_arch_guard.py`) = `24/24` PASS (`2026-11-25`, `atom.py` = 247 dòng)
 - Chưa verify: Tích hợp runtime với `L2/draft_ops_engine`, `L3_protocol_bridge`, `L4a_cli/cli_routing_draft`, và `L4b_http/http_routing` (kiểm chứng ở các pha sau).

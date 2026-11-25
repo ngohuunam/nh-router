@@ -20,6 +20,7 @@ function supportsClosedBy(): boolean {
 @customElement("nh-dialog")
 export class NhDialog extends LitElement {
   @property({ type: String }) heading = "";
+  @property({ attribute: false }) headerActions: TemplateResult | null = null;
   @property({ attribute: false }) body: TemplateResult | null = null;
   @property({ attribute: false }) footer: TemplateResult | null = null;
   @property({ type: String }) size: "form" | "wide" = "form";
@@ -168,7 +169,12 @@ export class NhDialog extends LitElement {
       aria-labelledby=${this._titleId}
       id=${this.dialogId || nothing}
     >
-      <h2 class="nh-dialog__title" id=${this._titleId}>${this.heading}</h2>
+      ${this.headerActions
+        ? html`<div class="nh-dialog__header">
+            <h2 class="nh-dialog__title" id=${this._titleId}>${this.heading}</h2>
+            <div class="nh-dialog__header-actions">${this.headerActions}</div>
+          </div>`
+        : html`<h2 class="nh-dialog__title" id=${this._titleId}>${this.heading}</h2>`}
       ${this.body ? html`<div class="nh-dialog__body">${this.body}</div>` : nothing}
       ${this.footer ? html`<div class="nh-dialog__footer">${this.footer}</div>` : nothing}
     </dialog>`;

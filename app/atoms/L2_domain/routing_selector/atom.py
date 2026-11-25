@@ -24,6 +24,7 @@ from app.atoms.L2_domain.routing_overlay_view import (
     build_live_routing_view, format_path_summary, iter_usable_credentials, overlay_draft_state,
 )
 from app.atoms.L2_domain.turn_limit_policy import (
+    build_turn_limit_400_payload, classify_turn_limit_gate_reason, is_template_stop_on_turn_limit,
     is_turn_limit_error, parse_sim_failure, resolve_reactive_exhaust_scope, with_reactive_exhaust,
 )
 
@@ -81,11 +82,9 @@ def _simulate_leg_loop(
     lid: str, lg: dict[str, Any], prov: dict[str, Any] | None, gate: Any,
     queue: list[dict[str, Any]], steps: list[dict[str, str]], s_hops: list[str], f_hops: list[str],
     total_attempts: int, now_ts: float, short_cooldown_wait_s: float, tid: str | None, cid: str | None, rt: str,
-    turn_usage: TurnUsageSnapshot | None = None,
+    turn_usage: TurnUsageSnapshot | None = None, stop_on_tl: bool = False,
 ) -> tuple[SimResult | None, int, Any, bool, TurnUsageSnapshot | None]:
-    usable_creds = iter_usable_credentials(
-        lg, now_ts=now_ts, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=turn_usage,
-    )
+    usable_creds = iter_usable_credentials(lg, now_ts=now_ts, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=turn_usage)
     c0 = usable_creds[0]
     c0_id, gen0 = _cid(c0), int(c0.get("key_generation") or lg.get("key_generation") or 1)
     cur = ErrorScriptCursor(lid, c0_id, gen0, (c0_id,), 0, 0, total_attempts)
@@ -93,19 +92,18 @@ def _simulate_leg_loop(
     while True:
         if cur.total_attempts >= MAX_TOTAL_ATTEMPTS:
             ps, pf = format_path_summary(s_hops, f_hops)
-            return SimResult(
-                502, "final_error", ps, pf, steps, lid, "", False, "MAX_TOTAL_ATTEMPTS reached", tid, cid, rt
-            ), cur.total_attempts, last_cls, has_err, eff_tu
+            r_cap = SimResult(502, "final_error", ps, pf, steps, lid, "", False, "MAX_TOTAL_ATTEMPTS reached", tid, cid, rt)
+            return r_cap, cur.total_attempts, last_cls, has_err, eff_tu
         if (fail := _pop_failure(queue, lid, cur.current_cred_id)) is None:
             ok_msg = f"OK (x{gate.price_modifier:g})" if gate.price_modifier != 1.0 else "OK"
             steps.append({"leg_id": lid, "result": "200", "reason": ok_msg})
             s_hops.append(lid)
             f_hops.append(f"{lid} ✓")
             ps, pf = format_path_summary(s_hops, f_hops)
-            return SimResult(
-                200, "recovered" if has_err else "success", ps, pf, steps, lid, f"Matched {lid} ({ok_msg})",
-                False, "", tid, cid, rt,
-            ), cur.total_attempts, last_cls, has_err, eff_tu
+            r_ok = SimResult(
+                200, "recovered" if has_err else "success", ps, pf, steps, lid, f"Matched {lid} ({ok_msg})", False, "", tid, cid, rt,
+            )
+            return r_ok, cur.total_attempts, last_cls, has_err, eff_tu
         has_err = True
         sc, ec_raw, tl_body = parse_sim_failure(fail)
         active_c = next((c for c in lg["credentials"] if _cid(c) == cur.current_cred_id), c0)
@@ -141,6 +139,11 @@ def _simulate_leg_loop(
             cur = dec.cursor
             continue
         if dec.directive == "next_leg":
+            if stop_on_tl and cls.failure_kind == "turn_limit_reached":
+                msg400 = build_turn_limit_400_payload(cls.reason, leg_id=lid)[0]
+                ps4, pf4 = format_path_summary(s_hops, f_hops)
+                r400 = SimResult(400, "client_4xx", ps4, pf4, steps, lid, "", False, msg400, tid, cid, rt)
+                return r400, total_attempts, last_cls, has_err, eff_tu
             return None, total_attempts, last_cls, has_err, eff_tu
         return _fail_result(cls, *format_path_summary(s_hops, f_hops), steps, lid, tid, cid, rt), total_attempts, last_cls, has_err, eff_tu
 
@@ -159,11 +162,7 @@ def simulate(
         raise SelectorValidationError("estimated_context_tokens must be >= 0")
     if isinstance(turn_request_count, bool) or not isinstance(turn_request_count, int) or turn_request_count < 0:
         raise SelectorValidationError("turn_request_count must be >= 0")
-    eff_tu = (
-        turn_usage
-        if turn_usage is not None
-        else (TurnUsageSnapshot(uniform_count=turn_request_count) if turn_request_count > 0 else None)
-    )
+    eff_tu = turn_usage or (TurnUsageSnapshot(uniform_count=turn_request_count) if turn_request_count > 0 else None)
     bad_max = requested_max_output is not None and (
         isinstance(requested_max_output, bool) or not isinstance(requested_max_output, int) or requested_max_output < 0
     )
@@ -191,6 +190,7 @@ def simulate(
     sim_provs: dict[str, dict[str, Any]] = {}
     queue = _norm_failures(simulated_failures)
     steps, s_hops, f_hops, total_attempts, any_err, last_cls = [], [], [], 0, False, None
+    stop_on_tl = is_template_stop_on_turn_limit(sel.template)
     for cand in sel.candidates:
         lid = str(_v(cand.leg, "id", ""))
         if (lg_raw := legs_raw.get(lid)) is None:
@@ -202,35 +202,33 @@ def simulate(
         pid = str(_v(lg_raw, "provider_id", ""))
         prov = sim_provs.setdefault(pid, _sim_copy(provs_raw[pid])) if pid in provs_raw else None
         lg = _sim_copy(lg_raw, _v(lg_raw, "credentials", ()))
-        gate = evaluate_leg_gate(
-            lg, prov, prof, at_utc=now_dt, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=eff_tu,
-        )
+        gate = evaluate_leg_gate(lg, prov, prof, at_utc=now_dt, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=eff_tu)
         if not gate.allowed:
             steps.append({"leg_id": lid, "result": "gate_blocked", "reason": gate.reason})
             s_hops.append(f"{lid} (gate)")
             f_hops.append(f"{lid} ⛔ cổng: {gate.reason}")
+            if stop_on_tl and classify_turn_limit_gate_reason(gate.reason):
+                msg400 = build_turn_limit_400_payload(gate.reason, leg_id=lid)[0]
+                ps4, pf4 = format_path_summary(s_hops, f_hops)
+                return SimResult(400, "client_4xx", ps4, pf4, steps, None, "", True, msg400, tid, cid, prof.request_type)
             continue
         res, total_attempts, leg_cls, leg_err, eff_tu = _simulate_leg_loop(
             lid, lg, prov, gate, queue, steps, s_hops, f_hops, total_attempts,
-            now_ts, short_cooldown_wait_s, tid, cid, prof.request_type, turn_usage=eff_tu,
+            now_ts, short_cooldown_wait_s, tid, cid, prof.request_type, turn_usage=eff_tu, stop_on_tl=stop_on_tl,
         )
         any_err = any_err or leg_err
         if leg_cls is not None:
             last_cls = leg_cls
         if res is not None:
             if res.final_status == 200 and any_err and res.outcome_category == "success":
-                return SimResult(
-                    200, "recovered", res.path_summary, res.path_full, res.steps,
-                    res.leg_id, res.route_reason, False, "", tid, cid, prof.request_type,
-                )
+                return SimResult(200, "recovered", res.path_summary, res.path_full, res.steps,
+                    res.leg_id, res.route_reason, False, "", tid, cid, prof.request_type)
             return res
     ps, pf = format_path_summary(s_hops, f_hops)
     if any_err and last_cls is not None:
         return _fail_result(last_cls, ps, pf, steps, None, tid, cid, prof.request_type)
-    return SimResult(
-        503, "gate_blocked_all", ps, pf, steps, None, "", True,
-        sel.reason or "Mọi leg trong chuỗi đều bị cổng chặn", tid, cid, prof.request_type,
-    )
+    msg_all = sel.reason or "Mọi leg trong chuỗi đều bị cổng chặn"
+    return SimResult(503, "gate_blocked_all", ps, pf, steps, None, "", True, msg_all, tid, cid, prof.request_type)
 
 
 def simulate_routing(

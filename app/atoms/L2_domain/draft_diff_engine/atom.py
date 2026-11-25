@@ -81,6 +81,11 @@ def _compute_diff(
                 lines.append(f"Sửa chuỗi leg của '{t['name']}': {list(lt.leg_ids)} -> {t_legs}")
                 if len(t_legs) == 0 and len(lt.leg_ids) > 0:
                     destr = True
+            new_stop = bool(t.get("stop_on_turn_limit", False))
+            if new_stop != bool(getattr(lt, "stop_on_turn_limit", False)):
+                aff_tpls.append(tid)
+                mode_lbl = "trả 400 (dừng dây)" if new_stop else "failover sang leg tiếp theo"
+                lines.append(f"Đổi chính sách hết lượt của '{t['name']}': {mode_lbl}")
     live_order = [t.id for t in live.templates]
     draft_order = [str(t["id"]) for t in (state.get("templates") or ())]
     live_common = [tid for tid in live_order if tid in dtpls]

@@ -102,9 +102,11 @@ def rebuild_snapshot_from_db(conn: sqlite3.Connection) -> RoutingSnapshot:
         ).fetchall()
         for tid, lid in tpl_leg_rows:
             tpl_leg_map.setdefault(tid, []).append(lid)
-        tpl_rows = tx_conn.execute("SELECT id, name, sort_order FROM templates ORDER BY sort_order, id").fetchall()
+        tpl_rows = tx_conn.execute(
+            "SELECT id, name, sort_order, stop_on_turn_limit FROM templates ORDER BY sort_order, id"
+        ).fetchall()
         templates_list = [
-            SnapshotTemplate(r[0], r[1], int(r[2]), tuple(tpl_leg_map.get(r[0], ()))) for r in tpl_rows
+            SnapshotTemplate(r[0], r[1], int(r[2]), tuple(tpl_leg_map.get(r[0], ())), bool(r[3])) for r in tpl_rows
         ]
         assign_by_client: dict[str, dict[str, str | None]] = {}
         assignments: dict[tuple[str, str], str] = {}

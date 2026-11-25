@@ -328,3 +328,69 @@ def test_e2e_turn_limit_full_logging_sqlite_wire_trace_and_jsonl(tmp_path: Path,
     assert "NH_TURN_LIMIT_CRED_SKIPPED" in main_txt
     assert "NH_TURN_LIMIT_REACTIVE" in err_txt and "NH_TURN_LIMIT_BLOCKED" in err_txt
     reset_turn_usage_store()
+
+
+def test_e2e_template_stop_on_turn_limit_returns_400_vs_failover(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.atoms.L2_domain.draft_ops_engine import set_attribute
+
+    db_path = tmp_path / "e2e_stop_400.db"
+    snap_off = _setup_chain(
+        db_path, monkeypatch,
+        providers=[
+            {"id": "p1", "name": "P1", "prefix": "A", "base_url": "http://127.0.0.1:9561"},
+            {"id": "p2", "name": "P2", "prefix": "B", "base_url": "http://127.0.0.1:9562"},
+        ],
+        legs=[
+            {"id": "A-1", "provider_id": "p1", "name": "L1", "max_requests_per_turn": 4, "allow_requests_per_turn": 2},
+            {"id": "B-1", "provider_id": "p2", "name": "L2"},
+        ],
+        creds=[
+            ("A-1", {"id": "c-s1", "label": "k1", "secret": "sk-stop-1111"}),
+            ("A-1", {"id": "c-s2", "label": "k2", "secret": "sk-stop-2222"}),
+            ("B-1", {"id": "c-b1", "label": "b1", "secret": "sk-stop-3333"}),
+        ],
+    )
+    ctx = build_ui_admin_context({"origin": "http://127.0.0.1", "host": "127.0.0.1"}, method="POST", client_host="127.0.0.1")
+    with transaction(db_path) as conn:
+        d = create_draft(conn, ctx, base_version=snap_off.version)
+        set_attribute(conn, ctx, d["draft_id"], template_id="tpl-main", attr="stop_on_turn_limit", value=True)
+        commit_draft(conn, ctx, d["draft_id"], base_version=d["base_version"])
+    snap_on = refresh_snapshot_from_db(db_path, force=True)
+
+    # 1) Proactive cap with stop_on_turn_limit=True: after 2 ok calls, 3rd returns HTTP 400 WITHOUT calling B-1
+    ports_pro: list[int] = []
+
+    def _h_pro(req: httpx.Request) -> httpx.Response:
+        ports_pro.append(req.url.port or 0)
+        return _ok_resp("ok")
+
+    assert _call_bridge(db_path, snap_on, _h_pro, "sp-1", "s-pro", "t-pro-1").ok
+    assert _call_bridge(db_path, snap_on, _h_pro, "sp-2", "s-pro", "t-pro-1").ok
+    r_pro_400 = _call_bridge(db_path, snap_on, _h_pro, "sp-3", "s-pro", "t-pro-1")
+    assert not r_pro_400.ok and r_pro_400.status_code == 400 and r_pro_400.outcome_category == "client_4xx"
+    assert r_pro_400.body["error"]["code"] == "session_turn_limit_exceeded"
+    assert ports_pro == [9561, 9561]  # B-1 (9562) never hit
+
+    # New turn resets counter and succeeds again on A-1
+    assert _call_bridge(db_path, snap_on, _h_pro, "sp-4", "s-pro", "t-pro-2").ok
+    assert ports_pro == [9561, 9561, 9561]
+
+    # 2) Reactive session_turn_limit_exceeded with stop_on_turn_limit=True: returns 400 immediately; next call 0ms 400
+    ports_react: list[int] = []
+
+    def _h_react(req: httpx.Request) -> httpx.Response:
+        ports_react.append(req.url.port or 0)
+        if req.url.port == 9561:
+            return httpx.Response(400, json={"error": {"message": "Reached 105 turns", "code": "session_turn_limit_exceeded"}})
+        return _ok_resp("backup")
+
+    r_re1 = _call_bridge(db_path, snap_on, _h_react, "sr-1", "s-re", "t-re-1")
+    assert not r_re1.ok and r_re1.status_code == 400 and r_re1.outcome_category == "client_4xx"
+    r_re2 = _call_bridge(db_path, snap_on, _h_react, "sr-2", "s-re", "t-re-1")
+    assert not r_re2.ok and r_re2.status_code == 400
+    assert ports_react == [9561]  # Neither second upstream call nor B-1 (9562) was called
+
+    # 3) Toggle OFF on same turn: marks A-1 skipped until reset and fails over to B-1!
+    r_off = _call_bridge(db_path, snap_off, _h_react, "sr-3", "s-re", "t-re-1")
+    assert r_off.ok and ports_react == [9561, 9562]
+    reset_turn_usage_store()

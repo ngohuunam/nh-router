@@ -2,6 +2,101 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.7] - 2026-11-25
+
+> Agent: **Antigravity** · Session Ref: `antigravity/e8c34aef-110b`
+
+### Added — Toggle Theo Dây "Trả HTTP 400 Khi Hết Lượt" (`templates.stop_on_turn_limit`)
+- **L1 Persistence ([`schema_statements`](app/atoms/L1_persistence/schema_statements/atom.py), [`repo_routing_records`](app/atoms/L1_persistence/repo_routing_records/atom.py), [`repo_routing_snapshot`](app/atoms/L1_persistence/repo_routing_snapshot/atom.py), [`snapshot_records`](app/atoms/L1_persistence/snapshot_records/atom.py), [`snapshot_ram_cache`](app/atoms/L1_persistence/snapshot_ram_cache/atom.py)):**
+  - Thêm cột `templates.stop_on_turn_limit INTEGER NOT NULL DEFAULT 0` + migration idempotent (`_GREENFIELD_COLUMN_MIGRATIONS`), đồng bộ qua `TemplateRecord`, `SnapshotTemplate`, và live/snapshot SQLite (`DEFAULT 0` bảo toàn ngược).
+- **L2 Domain & L3 Bridge ([`turn_limit_policy`](app/atoms/L2_domain/turn_limit_policy/atom.py), [`draft_ops_legs`](app/atoms/L2_domain/draft_ops_legs/atom.py), [`draft_ops_templates`](app/atoms/L2_domain/draft_ops_templates/atom.py), [`draft_diff_engine`](app/atoms/L2_domain/draft_diff_engine/atom.py), [`routing_candidate_picker`](app/atoms/L2_domain/routing_candidate_picker/atom.py), [`routing_selector`](app/atoms/L2_domain/routing_selector/atom.py), [`upstream_http_executor`](app/atoms/L3_protocol_bridge/upstream_http_executor/atom.py), [`wire_trace_recorder`](app/atoms/L3_protocol_bridge/wire_trace_recorder/atom.py)):**
+  - Mở rộng tool `set_attribute` (giữ nguyên `22/22` parity `Rule B7`) hỗ trợ `template_id` + `attr="stop_on_turn_limit"`, `clone_template` kế thừa thuộc tính, và `diff_draft` hiển thị rõ chế độ `trả 400 (dừng dây)` vs `failover sang leg tiếp theo`.
+  - Khi dây bật `stop_on_turn_limit=True`: chạm giới hạn lượt (proactive AND-gate hoặc reactive upstream `turn_limit_reached` sau khi hết sibling key) sẽ **dừng ngay và trả HTTP `400`** (`outcome_category="client_4xx"`, `error_class="turn_limit"`, `code="session_turn_limit_exceeded"`) hướng dẫn `/compress` hoặc `/new`, đồng thời vẫn đánh dấu RAM để request kế trong cùng turn trả `400` ở `0 ms`. Khi tắt (`False`): giữ hành vi nhảy sang leg tiếp theo và đánh dấu bỏ qua tới khi bộ đếm reset.
+  - Cập nhật `classify_error_stage` trong `wire_trace_recorder` phân loại `HTTP 400` hết lượt sang `upstream_turn_limit` / `routing_turn_limit` (không nhầm với `client_inbound`).
+- **L4a CLI ([`cli_routing_draft`](app/atoms/L4a_cli/cli_routing_draft/atom.py), [`cli_routing_draft_handlers`](app/atoms/L4a_cli/cli_routing_draft_handlers/atom.py)):**
+  - Thêm lệnh `nhctl draft template attr <draft_id> --id <tid> --attr stop_on_turn_limit --value true|false --json`.
+- **Web UI Routing Studio & Logs ([`draft-store.ts`](ui/src/lib/draft-store.ts), [`format-vi.ts`](ui/src/lib/format-vi.ts), [`screen-studio.ts`](ui/src/screens/screen-studio.ts)):**
+  - Thêm khối chọn dây & switch **"Trả HTTP 400 khi hết lượt (dừng dây)"** ngay trong bảng Inspector của Routing Studio (gắn theo từng template `tpl.id`), badge tóm tắt `Hết lượt → 400` trên lane template, và cập nhật `formatErrorStageBadge` để request `400` hết lượt hiển thị badge `"Hết lượt prompt"`.
+
+### Tests & Docs
+- Thêm unit & integration tests tại [`tests/atoms/test_L1_schema_ddl.py`](tests/atoms/test_L1_schema_ddl.py), [`test_L2_turn_limit_policy.py`](tests/atoms/test_L2_turn_limit_policy.py), [`test_L2_draft_ops_legs.py`](tests/atoms/test_L2_draft_ops_legs.py), [`test_L2_draft_diff_engine.py`](tests/atoms/test_L2_draft_diff_engine.py), [`test_L2_routing_candidate_picker.py`](tests/atoms/test_L2_routing_candidate_picker.py), [`test_L2_routing_selector.py`](tests/atoms/test_L2_routing_selector.py), [`test_L3_wire_trace_recorder.py`](tests/atoms/test_L3_wire_trace_recorder.py), [`test_L4a_cli_routing_draft.py`](tests/atoms/test_L4a_cli_routing_draft.py), [`tests/integration/test_turn_limit_e2e.py`](tests/integration/test_turn_limit_e2e.py), và [`ui/src/__tests__/turn-limit.test.ts`](ui/src/__tests__/turn-limit.test.ts).
+- Nâng SemVer `0.4.6 → 0.4.7` tại `app/__init__.py`, `pyproject.toml`, `ui/package.json` và build lại `ui/dist/`.
+- **Docs đã cập nhật:** [`SPEC.md`](SPEC.md), [`CHANGELOG.md`](CHANGELOG.md), [`README.md`](README.md), [`AGENTS.md`](AGENTS.md), [`app/AGENTS.md`](app/AGENTS.md), [`ui/AGENTS.md`](ui/AGENTS.md), [`docs/backend/TURN-LIMIT-SPEC.md`](docs/backend/TURN-LIMIT-SPEC.md), [`docs/guides/CLI-GUIDE.md`](docs/guides/CLI-GUIDE.md), [`skills/routing-studio-agent/SKILL.md`](skills/routing-studio-agent/SKILL.md), và các `ATOM.md` có test mới (`Rule B9`).
+- **Docs giữ nguyên (không bị ảnh hưởng):** `docs/design/COMPONENTS.md`, `docs/design/UI-SPEC.md`, `docs/guides/USER-GUIDE.md`, `docs/guides/OPERATIONS.md`, `docs/backend/LOGGING-SPEC.md`.
+
+## [0.4.6] - 2026-11-25
+
+> Agent: **Antigravity** · Session Ref: `antigravity/e8c34aef-110b`
+
+### Added — Nút Sao Chép Nhanh Turn ID & Request ID Trong Logs UI
+- **`<nh-turn-row>` (`ui/src/components/logs/turn-row/nh-turn-row.ts`, `nh-turn-row.styles.ts`, `spec.md`):**
+  - Thêm nút `.nh-turn-row__copy-btn` đặt cạnh nút mở rộng `.nh-turn-row__toggle` trong `.nh-turn-row__id-group` (chỉ render khi `turnId` khác rỗng) để sao chép chính xác `turnId` (không gồm ngày giờ của `turnLabel`) và không làm bung/đóng hàng turn (`e.stopPropagation()`), phát sự kiện `nh-turn-id-copy`, hỗ trợ trạng thái đã copy (`.nh-turn-row__copy-btn--copied`), target 44×44 trên `pointer: coarse` và `prefers-reduced-motion: reduce`.
+- **`<nh-dialog>` & Màn hình Logs (`ui/src/components/common/dialog/nh-dialog.ts`, `nh-dialog.styles.ts`, `dialog/spec.md`, `ui/src/screens/screen-logs.ts`, `ui/src/styles/app.css`):**
+  - Bổ sung prop tùy chọn `headerActions: TemplateResult | null` cho `<nh-dialog>` (render `.nh-dialog__header` + `.nh-dialog__header-actions`, giữ nguyên DOM khi không truyền).
+  - Gắn nút `.nh-copy-id-btn` (`Copy ID` / `Đã copy`) ngay trên thanh tiêu đề modal `#logs-detail-dlg` để sao chép nhanh `request_id` kèm toast phản hồi; đồng thời lắng nghe `nh-turn-id-copy` trên `<nh-turn-row>` để báo toast.
+
+### Tests & Docs
+- Thêm test tại [`ui/src/__tests__/nh-turn-row.test.ts`](ui/src/__tests__/nh-turn-row.test.ts), [`ui/src/__tests__/nh-dialog.test.ts`](ui/src/__tests__/nh-dialog.test.ts), và mở rộng [`ui/src/__tests__/screens.test.ts`](ui/src/__tests__/screens.test.ts) (**`38/38` files · `143/143` Vitest PASS**, `tsc && vite build` PASS nhúng `UI_VERSION = "0.4.6"`).
+- Nâng SemVer `0.4.5 → 0.4.6` tại `app/__init__.py`, `pyproject.toml`, `ui/package.json`.
+- **Docs đã cập nhật:** [`SPEC.md`](SPEC.md), [`CHANGELOG.md`](CHANGELOG.md), [`README.md`](README.md), [`AGENTS.md`](AGENTS.md), [`app/AGENTS.md`](app/AGENTS.md), [`ui/AGENTS.md`](ui/AGENTS.md), [`ui/src/components/logs/turn-row/spec.md`](ui/src/components/logs/turn-row/spec.md), [`ui/src/components/common/dialog/spec.md`](ui/src/components/common/dialog/spec.md).
+- **Docs giữ nguyên (không bị ảnh hưởng):** `docs/design/COMPONENTS.md`, `docs/design/UI-SPEC.md`, `docs/guides/*`, `docs/backend/*`, `skills/routing-studio-agent/SKILL.md`.
+
+## [0.4.5] - 2026-11-25
+
+> Agent: **Antigravity** · Session Ref: `antigravity/2bb77d1f-dd0e`
+
+### Changed — Ngày/Tháng/Năm Trên Log Dashboard & Logs + Màu Chữ In / Out / Cache
+- **Thời gian đầy đủ (`DD/MM/YYYY HH:mm:ss`):**
+  - Thêm helper `formatDateTime()` tại [`ui/src/lib/format-vi.ts`](ui/src/lib/format-vi.ts).
+  - Bảng trực tiếp `REQUEST MỚI NHẤT` (đổi cột `Giờ` → `Thời gian`) và `LƯỢT PROMPT MỚI NHẤT` tại [`ui/src/screens/screen-dashboard.ts`](ui/src/screens/screen-dashboard.ts) hiển thị stacked `.nh-ts-stack` gồm giờ (`HH:mm:ss`) và ngày (`DD/MM/YYYY`) kèm tooltip đầy đủ.
+  - Bảng request, chế độ lượt prompt (`turn-label` + các request con mở rộng), và hộp thoại chi tiết `#logs-detail-dlg` tại [`ui/src/screens/screen-logs.ts`](ui/src/screens/screen-logs.ts) hiển thị đầy đủ ngày/tháng/năm.
+- **Phân biệt màu chữ `In` / `Out` / `Cache`:**
+  - Dùng token chuẩn Light/Dark trong `tokens.css` tại [`ui/src/styles/app.css`](ui/src/styles/app.css): `.nh-tok-in` (`--accent`), `.nh-tok-out` (`--chain-vision-fg`), `.nh-tok-cache` (`--cache`, thêm `.nh-tok-cache--hit` khi có cache hit).
+  - Áp dụng đồng bộ cho bảng Logs, hộp thoại chi tiết request, `<nh-turn-row>` ([`nh-turn-row.ts`](ui/src/components/logs/turn-row/nh-turn-row.ts)), các cột `Vào` / `Cache` / `Ra` / `Cache %` và tóm tắt token biểu đồ ở Dashboard.
+
+### Tests & Docs
+- Cập nhật assertion ngày `DD/MM/YYYY` và màu `.nh-tok-in` / `.nh-tok-out` / `.nh-tok-cache` trong [`ui/src/__tests__/screens.test.ts`](ui/src/__tests__/screens.test.ts) và [`ui/src/__tests__/nh-turn-row.test.ts`](ui/src/__tests__/nh-turn-row.test.ts) (**`38/38` files · `141/141` Vitest PASS**, `npm run build` PASS nhúng `UI_VERSION = "0.4.5"`).
+- Nâng SemVer `0.4.4 → 0.4.5` tại `app/__init__.py`, `pyproject.toml`, `ui/package.json`.
+- **Docs đã cập nhật:** [`SPEC.md`](SPEC.md), [`CHANGELOG.md`](CHANGELOG.md), [`README.md`](README.md), [`AGENTS.md`](AGENTS.md), [`app/AGENTS.md`](app/AGENTS.md), [`ui/AGENTS.md`](ui/AGENTS.md).
+- **Docs giữ nguyên (không bị ảnh hưởng):** `docs/design/COMPONENTS.md`, `docs/design/UI-SPEC.md`, `docs/guides/*`, `docs/backend/*`, `skills/routing-studio-agent/SKILL.md`.
+
+## [0.4.4] - 2026-11-25
+
+> Agent: **Antigravity** · Session Ref: `antigravity/2bb77d1f-dd0e`
+
+### Fixed & Changed — Kiểm Toán URL Protocol & Minh Bạch Giao Thức/URL Trên UI
+- **Backend Probe URL (`app/atoms/L3_protocol_bridge/outbound_probe_and_pin/atom.py`):**
+  - Sửa `build_probe_request()` để tách đúng các hậu tố endpoint đầy đủ (`/chat/completions`, `/messages`, `/responses`, `/models/{model}:generateContent`) về `/models` tương ứng thay vì nối thừa `/v1/models` hoặc `/v1beta/models` (tránh lỗi 404 khi user nhập full endpoint vào `base_url`).
+- **Frontend Protocol & URL Preview (`ui/src/lib/provider-protocol.ts`, `ui/src/screens/screen-providers-dialogs.ts`, `ui/src/screens/screen-providers.ts`, `ui/src/styles/app.css`):**
+  - Hợp nhất dropdown chọn giao thức về đúng **4 giao thức chuẩn** tương ứng với `protocol-bridge 1.0.0` kèm đường dẫn endpoint rõ ràng (`OpenAI Chat — /v1/chat/completions`, `OpenAI Responses — /v1/responses`, `Anthropic Messages — /v1/messages`, `Google Gemini — /v1beta/models/{model}:generateContent`), loại bỏ trùng lặp `Google Gemini` vs `Google Gemini (v1beta)` và `Khác (Other)` mơ hồ trên bản ghi mới, đồng thời vẫn giữ option fallback cho dữ liệu legacy (`gemini`, `other`, `anthropic_messages`).
+  - Thêm khung xem trước trực tiếp `.nh-url-preview` trong form Provider hiển thị đầy đủ URL `POST` (gọi model), `SSE` (với Gemini), `GET` (Probe API), header `Auth` thực tế (`Authorization: Bearer`, `x-api-key`, `x-goog-api-key`), và cảnh báo nối sai tiền tố version (`/v1/v1beta/...`, `/vN/v1/...`) hoặc alias cũ.
+  - Trên thẻ Provider (`.nh-provider-card__meta`), hiển thị tên giao thức dễ đọc (như `OpenAI Responses`, `Anthropic Messages`, `Google Gemini v1beta`, `OpenAI Chat`) kèm URL endpoint đầy đủ đã phân giải và tooltip chi tiết.
+
+### Tests & Docs
+- Thêm [`ui/src/__tests__/provider-protocol.test.ts`](ui/src/__tests__/provider-protocol.test.ts) (`3` tests) và cập nhật [`ui/src/__tests__/screens.test.ts`](ui/src/__tests__/screens.test.ts) (**`38/38` files · `141/141` Vitest PASS**, `npm run build` PASS nhúng `UI_VERSION = "0.4.4"`).
+- Bổ sung `test_build_probe_request_strips_full_endpoint_paths` tại [`tests/atoms/test_L3_outbound_probe_and_pin.py`](tests/atoms/test_L3_outbound_probe_and_pin.py) (`5/5` PASS) và cập nhật [`app/atoms/L3_protocol_bridge/outbound_probe_and_pin/ATOM.md`](app/atoms/L3_protocol_bridge/outbound_probe_and_pin/ATOM.md).
+- Nâng SemVer `0.4.3 → 0.4.4` tại `app/__init__.py`, `pyproject.toml`, `ui/package.json`.
+- **Docs đã cập nhật:** [`SPEC.md`](SPEC.md), [`CHANGELOG.md`](CHANGELOG.md), [`README.md`](README.md), [`AGENTS.md`](AGENTS.md), [`app/AGENTS.md`](app/AGENTS.md), [`ui/AGENTS.md`](ui/AGENTS.md), [`app/atoms/L3_protocol_bridge/outbound_probe_and_pin/ATOM.md`](app/atoms/L3_protocol_bridge/outbound_probe_and_pin/ATOM.md).
+- **Docs giữ nguyên (không bị ảnh hưởng):** `docs/design/COMPONENTS.md`, `docs/design/UI-SPEC.md`, `docs/guides/*`, `docs/backend/{ATOM-DEV-GUIDE,LOGGING-SPEC,TURN-LIMIT-SPEC,BUILD-AND-5-ROUND-AUDIT-REPORT}.md`, `skills/routing-studio-agent/SKILL.md`.
+
+## [0.4.3] - 2026-11-25
+
+> Agent: **Antigravity** · Session Ref: `antigravity/2bb77d1f-dd0e`
+
+### Changed — Tinh gọn giao diện thẻ Provider & `<nh-quota-bar>`
+- **Provider Card (`ui/src/screens/screen-providers.ts`, `ui/src/styles/app.css`):**
+  - Gộp dòng `base_url · protocol` (và `Số dư` nếu `topup`) vào `.nh-provider-card__identity` / `.nh-provider-card__meta` ngay dưới tên Provider với khoảng cách gọn (`.nh-provider-card`), gộp `plan_name` vào badge `Sub · <plan_name>` khi có.
+  - Ẩn hoàn toàn `<nh-quota-bar>` trên thẻ subscription khi chưa cấu hình hạn mức (`quota_limit <= 0`), loại bỏ các dòng chữ thừa mặc định (`"Hạn mức gói"`, `"Không có API kiểm tra hạn mức"`, `"Làm mới ngày 1 hàng tháng"`). Khi có `quota_limit > 0`, giữ thanh quota gọn với `reset-text` dạng `Reset ngày <n>`.
+- **Quota Bar (`ui/src/components/providers/quota-bar/{nh-quota-bar.ts,nh-quota-bar.styles.ts,spec.md}`):**
+  - Biến thể `unknown=true` hiển thị gọn trên một hàng inline (`.nh-quota-bar--unknown`) thay vì xếp dọc 3 dòng kèm padding thừa.
+  - Biến thể có hạn mức gộp `reset-text` inline vào `.nh-quota-bar__head` cạnh nhãn, giữ nguyên thẻ `<progress>` chuẩn §T (`height: 0.5rem`, tách selector WebKit/Moz).
+
+### Tests & Docs
+- Cập nhật [`ui/src/__tests__/nh-quota-bar.test.ts`](ui/src/__tests__/nh-quota-bar.test.ts), bổ sung regression test thẻ Provider subscription có/không `quota_limit` tại [`ui/src/__tests__/screens.test.ts`](ui/src/__tests__/screens.test.ts) (**`37/37` files · `138/138` Vitest PASS**, `npm run build` PASS nhúng `UI_VERSION = "0.4.3"`).
+- Nới kiểm tra SemVer tại [`tests/atoms/test_bugfix_0_4_2.py`](tests/atoms/test_bugfix_0_4_2.py) (`>= (0, 4, 2)`) và nâng SemVer `0.4.2 → 0.4.3` tại `app/__init__.py`, `pyproject.toml`, `ui/package.json`.
+- **Docs đã cập nhật:** [`SPEC.md`](SPEC.md), [`CHANGELOG.md`](CHANGELOG.md), [`README.md`](README.md), [`AGENTS.md`](AGENTS.md), [`app/AGENTS.md`](app/AGENTS.md), [`ui/AGENTS.md`](ui/AGENTS.md), [`ui/src/components/providers/quota-bar/spec.md`](ui/src/components/providers/quota-bar/spec.md).
+- **Docs giữ nguyên (không bị ảnh hưởng):** `docs/design/COMPONENTS.md` §T (vẫn dùng thẻ `<progress>` gốc, tách selector WebKit/Moz và giữ biến thể `unknown` trong component), `docs/design/UI-SPEC.md`, `docs/guides/*`, `docs/backend/*`, `skills/routing-studio-agent/SKILL.md`.
+
 ## [0.4.2] - 2026-11-25
 
 > Agent: **Antigravity** · Session Ref: `antigravity/bb3ac8c1-194f`

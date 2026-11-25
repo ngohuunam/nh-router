@@ -6,7 +6,7 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L2_turn_limit_policy.py
-Verified At: 2026-11-25 13:25
+Verified At: 2026-11-25 23:59
 
 ## 1. Trách Nhiệm Nguyên Tử
 Đánh giá giới hạn lượt theo prompt ở 3 cấp (`Provider`, `Leg`, `Credential`) cho Cổng AND, lọc credential khả dụng theo lượt, nhận diện lỗi vượt lượt (Reactive) qua bộ keyword mặc định + `turn_limit_error_patterns` trên Provider, và suy ra cấp đánh dấu exhausted cho riêng `(session_id, turn_id)` mà không phạt cooldown toàn cục.
@@ -27,4 +27,4 @@ Verified At: 2026-11-25 13:25
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_turn_limit_policy.py tests/atoms/test_arch_guard.py -k "not test_b10"`
-- Passed: 7/7 (`test_L2_turn_limit_policy.py`) + 9/9 (`test_arch_guard.py`) = 16/16 PASS
+- Passed: 8/8 (`test_L2_turn_limit_policy.py`) + 9/9 (`test_arch_guard.py`) = 17/17 PASS

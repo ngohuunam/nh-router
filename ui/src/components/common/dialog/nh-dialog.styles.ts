@@ -31,6 +31,26 @@ dialog.nh-dialog::backdrop {
   background: rgba(15, 23, 42, 0.5);
 }
 
+.nh-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.nh-dialog__header .nh-dialog__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.nh-dialog__header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-shrink: 0;
+}
+
 .nh-dialog__title {
   margin: 0;
   font-size: 1rem;

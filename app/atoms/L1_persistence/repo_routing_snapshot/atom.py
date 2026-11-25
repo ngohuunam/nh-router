@@ -31,8 +31,11 @@ def list_templates(conn: sqlite3.Connection) -> tuple[TemplateRecord, ...]:
     tlegs: dict[str, list[str]] = {}
     for tid, lid in conn.execute("SELECT template_id, leg_id FROM template_legs ORDER BY template_id ASC, position ASC").fetchall():
         tlegs.setdefault(tid, []).append(lid)
-    rows = conn.execute("SELECT id, name, sort_order, created_at, updated_at FROM templates ORDER BY sort_order ASC, id ASC").fetchall()
-    return tuple(TemplateRecord(r[0], r[1], int(r[2]), tuple(tlegs.get(r[0], ())), float(r[3]), float(r[4])) for r in rows)
+    q = "SELECT id, name, sort_order, stop_on_turn_limit, created_at, updated_at FROM templates ORDER BY sort_order ASC, id ASC"
+    return tuple(
+        TemplateRecord(r[0], r[1], int(r[2]), tuple(tlegs.get(r[0], ())), float(r[4]), float(r[5]), bool(r[3]))
+        for r in conn.execute(q).fetchall()
+    )
 
 
 def get_live_routing_state(conn: sqlite3.Connection) -> LiveRoutingState:
@@ -123,11 +126,10 @@ def _replace_templates_and_assignments(
     conn.execute("DELETE FROM templates")
     for idx, tpl in enumerate(snapshot.get("templates") or ()):
         tid, name, sorder = str(tpl["id"]), str(tpl["name"]), int(tpl.get("sort_order", idx))
+        stop_tl = 1 if opt_bool(tpl.get("stop_on_turn_limit"), "stop_on_turn_limit", default=False) else 0
         try:
-            conn.execute(
-                "INSERT INTO templates (id, name, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
-                (tid, name, sorder, prev_created.get(tid, ts), ts),
-            )
+            sql = "INSERT INTO templates (id, name, sort_order, stop_on_turn_limit, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+            conn.execute(sql, (tid, name, sorder, stop_tl, prev_created.get(tid, ts), ts))
             for pos, lid in enumerate(tpl.get("leg_ids") or ()):
                 conn.execute(
                     "INSERT INTO template_legs (template_id, leg_id, position) VALUES (?, ?, ?)",

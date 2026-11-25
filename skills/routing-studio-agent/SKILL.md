@@ -51,7 +51,7 @@
 | `add_leg` | `nhctl draft leg add <draft_id> --template <tid> --leg <lid> [--pos <idx>] --json` | Leg phải tồn tại trong catalog |
 | `remove_leg` | `nhctl draft leg remove <draft_id> --template <tid> --leg <lid> --json` | Chỉ gỡ khỏi dây của template đó |
 | `move_leg` | `nhctl draft leg move <draft_id> --template <tid> --leg <lid> --pos <idx> --json` | Đổi thứ tự duyệt trong dây |
-| `set_attribute` | `nhctl draft leg attr <draft_id> --leg <lid> --attr <name> --value <val> [--expected-revision <r>] --json` | `enabled`, capability (`allow`/`block`), `max_context`, `max_output`, `time_windows` |
+| `set_attribute` | `nhctl draft leg attr <draft_id> --leg <lid> --attr <name> --value <val> [--expected-revision <r>] --json` | `enabled`, capability (`allow`/`block`), `max_context`, `max_output`, `time_windows`; hoặc `nhctl draft template attr <draft_id> --id <tid> --attr stop_on_turn_limit --value true\|false --json` |
 | `set_error_script` | `nhctl draft leg error-script <draft_id> --leg <lid> --preset <p> [--rules-json '<json>'] [--expected-revision <r>] --json` | Ghi đè kịch bản 6 lớp (`5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted`) |
 | `discard_draft` | `nhctl draft discard <draft_id> --json` | Hủy nháp |
 

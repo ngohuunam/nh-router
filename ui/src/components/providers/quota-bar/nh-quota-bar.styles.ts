@@ -6,15 +6,37 @@ nh-quota-bar {
 .nh-quota-bar {
   display: flex;
   flex-direction: column;
-  gap: 0.375rem;
+  gap: 0.25rem;
+}
+
+.nh-quota-bar--unknown {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.375rem;
+  font-size: 0.75rem;
+  line-height: 1.35;
 }
 
 .nh-quota-bar__head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
   font-size: 0.75rem;
+}
+
+.nh-quota-bar__title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.375rem;
+  min-width: 0;
+}
+
+.nh-quota-bar__sep {
+  color: var(--muted);
 }
 
 .nh-quota-bar__label {
@@ -83,11 +105,7 @@ nh-quota-bar {
 .nh-quota-bar__unknown {
   font-size: 0.6875rem;
   color: var(--muted);
-  line-height: 1.4;
-}
-
-.nh-quota-bar__unknown {
-  padding: 0.25rem 0;
+  line-height: 1.35;
 }
 
 @media (forced-colors: active) {

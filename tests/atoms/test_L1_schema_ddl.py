@@ -249,6 +249,29 @@ def test_migrate_schema_adds_missing_greenfield_columns_idempotently(tmp_path: P
         conn.close()
 
 
+def test_migrate_schema_adds_stop_on_turn_limit_to_legacy_templates_table(tmp_path: Path) -> None:
+    raw_db = tmp_path / "legacy_tpl.db"
+    conn = sqlite3.connect(str(raw_db))
+    try:
+        conn.execute(
+            "CREATE TABLE templates (id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, "
+            "sort_order INTEGER NOT NULL DEFAULT 0, created_at REAL NOT NULL, updated_at REAL NOT NULL)"
+        )
+        conn.execute(
+            "INSERT INTO templates (id, name, sort_order, created_at, updated_at) VALUES ('t1', 'Main', 0, 1.0, 1.0)"
+        )
+        conn.commit()
+        applied = migrate_schema(conn)
+        assert applied == ("templates.stop_on_turn_limit",)
+        assert migrate_schema(conn) == ()
+        cols = {row[1] for row in conn.execute("PRAGMA table_info(templates)").fetchall()}
+        assert "stop_on_turn_limit" in cols
+        val = conn.execute("SELECT stop_on_turn_limit FROM templates WHERE id = 't1'").fetchone()[0]
+        assert val == 0
+    finally:
+        conn.close()
+
+
 def test_apply_and_seed_work_inside_caller_transaction_without_implicit_commit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

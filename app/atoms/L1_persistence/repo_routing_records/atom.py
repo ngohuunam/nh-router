@@ -54,6 +54,7 @@ class TemplateRecord:
     leg_ids: tuple[str, ...]
     created_at: float
     updated_at: float
+    stop_on_turn_limit: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -61,6 +62,7 @@ class TemplateRecord:
             "name": self.name,
             "sort_order": self.sort_order,
             "leg_ids": list(self.leg_ids),
+            "stop_on_turn_limit": self.stop_on_turn_limit,
         }
 
 

@@ -4,9 +4,11 @@ from __future__ import annotations
 from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot
 from app.atoms.L2_domain.turn_limit_policy import (
     DEFAULT_TURN_LIMIT_MARKERS,
+    build_turn_limit_400_payload,
     classify_turn_limit_gate_reason,
     evaluate_turn_limit_gate,
     is_credential_turn_usable,
+    is_template_stop_on_turn_limit,
     is_turn_limit_error,
     resolve_reactive_exhaust_scope,
 )
@@ -86,3 +88,18 @@ def test_classify_turn_limit_gate_reason_all_levels() -> None:
     assert classify_turn_limit_gate_reason("Hết lượt prompt trên mọi key khả dụng") == "credential"
     assert classify_turn_limit_gate_reason("VISION Block") == ""
     assert classify_turn_limit_gate_reason("") == ""
+
+
+def test_is_template_stop_on_turn_limit_and_400_payload() -> None:
+    from types import SimpleNamespace
+
+    assert is_template_stop_on_turn_limit(None) is False
+    assert is_template_stop_on_turn_limit({}) is False
+    assert is_template_stop_on_turn_limit({"stop_on_turn_limit": True}) is True
+    assert is_template_stop_on_turn_limit(SimpleNamespace(stop_on_turn_limit=True)) is True
+    assert is_template_stop_on_turn_limit(SimpleNamespace(stop_on_turn_limit=False)) is False
+
+    msg, body = build_turn_limit_400_payload("Hết lượt prompt Leg (18/20)", leg_id="XING-1", template_name="AntiFlash")
+    assert "400" in msg and "XING-1" == body["error"]["leg_id"] and body["error"]["template"] == "AntiFlash"
+    assert body["error"]["code"] == "session_turn_limit_exceeded"
+    assert "/compress" in msg and "/new" in msg

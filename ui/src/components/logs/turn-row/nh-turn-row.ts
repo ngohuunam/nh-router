@@ -14,6 +14,7 @@ import { icons } from "../../../lib/icons";
 import "../../common/badge";
 import "../../common/button";
 import "../../common/loading";
+import { writeClipboardText } from "../../providers/masked-secret/nh-masked-secret.helpers";
 import "../path-cell";
 import type { NhPathHop } from "../path-cell";
 import "../tag-chip";
@@ -73,17 +74,33 @@ export class NhTurnRow extends LitElement {
   @property({ type: Number, attribute: "drift-count" }) driftCount = 0;
 
   @state() private _visibleLimit = 10;
+  @state() private _copiedTurnId = false;
 
   private readonly _uid = ++turnRowSeq;
+  private _copyTimer: ReturnType<typeof setTimeout> | null = null;
 
-  protected createRenderRoot() {
-    return this;
+  protected createRenderRoot() { return this; }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    if (this._copyTimer) { clearTimeout(this._copyTimer); this._copyTimer = null; }
   }
 
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
     if (changed.has("sessionId") || changed.has("turnId")) {
       this._visibleLimit = 10;
+      this._copiedTurnId = false;
+      if (this._copyTimer) { clearTimeout(this._copyTimer); this._copyTimer = null; }
     }
+  }
+
+  private async _copyTurnId(): Promise<void> {
+    const id = this.turnId.trim();
+    if (!id || !(await writeClipboardText(id))) return;
+    this._copiedTurnId = true;
+    this.dispatchEvent(new CustomEvent("nh-turn-id-copy", { bubbles: true, detail: { sessionId: this.sessionId, turnId: id } }));
+    if (this._copyTimer) clearTimeout(this._copyTimer);
+    this._copyTimer = setTimeout(() => { this._copiedTurnId = false; this._copyTimer = null; }, 1800);
   }
 
   private _toggle(): void {
@@ -127,16 +144,27 @@ export class NhTurnRow extends LitElement {
     return html`<div class="nh-turn-row">
       <div class="nh-turn-row__summary">
         <div class="nh-turn-row__main">
-          <button
-            type="button"
-            class="nh-turn-row__toggle"
-            aria-expanded=${String(this.expanded)}
-            aria-controls=${regionId}
-            @click=${() => this._toggle()}
-          >
-            <span aria-hidden="true">${this.expanded ? icons.chevronDown(14) : icons.chevronRight(14)}</span>
-            <span>${this.turnLabel}</span>
-          </button>
+          <span class="nh-turn-row__id-group">
+            <button
+              type="button"
+              class="nh-turn-row__toggle"
+              aria-expanded=${String(this.expanded)}
+              aria-controls=${regionId}
+              @click=${() => this._toggle()}
+            >
+              <span aria-hidden="true">${this.expanded ? icons.chevronDown(14) : icons.chevronRight(14)}</span>
+              <span>${this.turnLabel}</span>
+            </button>
+            ${this.turnId.trim()
+              ? html`<button
+                  type="button"
+                  class=${`nh-turn-row__copy-btn${this._copiedTurnId ? " nh-turn-row__copy-btn--copied" : ""}`}
+                  title=${this._copiedTurnId ? `Đã copy ${this.turnId}` : `Copy Turn ID: ${this.turnId}`}
+                  aria-label=${`Copy Turn ID ${this.turnId}`}
+                  @click=${(e: Event) => { e.stopPropagation(); void this._copyTurnId(); }}
+                ><span aria-hidden="true">${this._copiedTurnId ? icons.check(13) : icons.copy(13)}</span></button>`
+              : nothing}
+          </span>
           ${this.clientName ? html`<nh-badge size="sm" variant="info" label=${this.clientName}></nh-badge>` : nothing}
           ${this.requestTypes.map((rt) => html`<nh-badge size="xs" variant=${chainVariantForType(rt)} label=${chainLabelForType(rt)}></nh-badge>`)}
           ${pb ? html`<span title=${pb.title}><nh-badge size="xs" variant=${pb.bridged ? "info" : "neutral"} label=${pb.label}></nh-badge></span>` : nothing}
@@ -150,7 +178,7 @@ export class NhTurnRow extends LitElement {
         <div class="nh-turn-row__metrics">
           <span>${formatNumber(this.requestCount || totalExpected)} req</span>
           ${tb
-            ? html`${this.totalTokens > 0 ? html`<span>${formatTokens(this.totalTokens)} tok</span>` : nothing}<span class="nh-tok-cell" title=${tb.title}>In ${tb.inputText} <span class="nh-tok-sep">|</span> Out ${tb.outputText} <span class="nh-tok-sep">|</span> <span class=${tb.hasCache ? "nh-tok-cache" : ""}>Cache ${tb.cacheText} <span class="nh-tok-sep">|</span> ${tb.pctText}</span></span>`
+            ? html`${this.totalTokens > 0 ? html`<span>${formatTokens(this.totalTokens)} tok</span>` : nothing}<span class="nh-tok-cell" title=${tb.title}><span class="nh-tok-in">In ${tb.inputText}</span> <span class="nh-tok-sep">|</span> <span class="nh-tok-out">Out ${tb.outputText}</span> <span class="nh-tok-sep">|</span> <span class=${`nh-tok-cache${tb.hasCache ? " nh-tok-cache--hit" : ""}`}>Cache ${tb.cacheText} <span class="nh-tok-sep">|</span> ${tb.pctText}</span></span>`
             : html`<span>${formatTokens(this.totalTokens)} tok</span><span>Cache ${formatPct(this.cachePct, 0)}</span>`}
           <span>${formatNumber(this.latencyMs)} ms</span>
           ${this.costVnd !== null ? html`<span>${formatVnd(this.costVnd)}</span>` : nothing}
@@ -184,7 +212,7 @@ export class NhTurnRow extends LitElement {
                     </span>
                     <span class="nh-turn-row__metrics">
                       ${ctb
-                        ? html`<span class="nh-tok-cell" title=${ctb.title}>In ${ctb.inputText} <span class="nh-tok-sep">|</span> Out ${ctb.outputText} <span class="nh-tok-sep">|</span> <span class=${ctb.hasCache ? "nh-tok-cache" : ""}>Cache ${ctb.cacheText} <span class="nh-tok-sep">|</span> ${ctb.pctText}</span></span>`
+                        ? html`<span class="nh-tok-cell" title=${ctb.title}><span class="nh-tok-in">In ${ctb.inputText}</span> <span class="nh-tok-sep">|</span> <span class="nh-tok-out">Out ${ctb.outputText}</span> <span class="nh-tok-sep">|</span> <span class=${`nh-tok-cache${ctb.hasCache ? " nh-tok-cache--hit" : ""}`}>Cache ${ctb.cacheText} <span class="nh-tok-sep">|</span> ${ctb.pctText}</span></span>`
                         : html`<span>${formatTokens(c.totalTokens)} tok</span><span>Cache ${formatPct(c.cachePct, 0)}</span>`}
                       <span>${formatNumber(c.latencyMs)} ms</span>
                       ${typeof c.costVnd === "number" ? html`<span>${formatVnd(c.costVnd)}</span>` : nothing}

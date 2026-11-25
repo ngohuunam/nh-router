@@ -633,3 +633,28 @@ def test_simulate_turn_request_count_rotates_legs_and_draft_overlay() -> None:
     assert view_ov["legs_by_id"]["A-1"]["allow_requests_per_turn"] == 5
     res_ov = simulate(view_ov, client="MainClient", turn_request_count=3)
     assert res_ov.final_status == 200 and res_ov.leg_id == "A-1"
+
+
+def test_simulate_template_stop_on_turn_limit_returns_400_for_proactive_and_reactive() -> None:
+    cat = _base_catalog()
+    cat["legs"][0]["max_requests_per_turn"] = 5
+    cat["legs"][0]["allow_requests_per_turn"] = 3
+    draft = _base_draft_state()
+    draft["templates"][0]["stop_on_turn_limit"] = True
+    view = overlay_draft_state(draft, cat, _base_clients())
+
+    res_pro = simulate(view, client="MainClient", turn_request_count=3)
+    assert res_pro.final_status == 400
+    assert res_pro.outcome_category == "client_4xx"
+    assert res_pro.gate_blocked is True
+    assert "400" in res_pro.error_reason
+
+    res_react = simulate(
+        view,
+        client="MainClient",
+        simulated_failures=[{"leg_id": "A-1", "status_code": 400, "body_text": "session_turn_limit_exceeded"}],
+    )
+    assert res_react.final_status == 400
+    assert res_react.outcome_category == "client_4xx"
+    assert res_react.leg_id == "A-1"
+    assert "400" in res_react.error_reason

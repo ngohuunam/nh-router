@@ -121,7 +121,7 @@ DDL_STATEMENTS: tuple[str, ...] = (
     "CREATE INDEX IF NOT EXISTS idx_wallet_prov_ts ON wallet_snapshots(provider_id, timestamp DESC)",
     """CREATE TABLE IF NOT EXISTS templates (
     id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0,
-    created_at REAL NOT NULL, updated_at REAL NOT NULL)""",
+    stop_on_turn_limit INTEGER NOT NULL DEFAULT 0, created_at REAL NOT NULL, updated_at REAL NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS template_legs (
     template_id TEXT NOT NULL REFERENCES templates(id) ON DELETE CASCADE,
     leg_id TEXT NOT NULL REFERENCES legs(id) ON DELETE RESTRICT,
@@ -236,6 +236,7 @@ _GREENFIELD_COLUMN_MIGRATIONS: tuple[tuple[str, str, str], ...] = (
     ("legs", "allow_requests_per_turn", "INTEGER"),
     ("leg_credentials", "max_requests_per_turn", "INTEGER"),
     ("leg_credentials", "allow_requests_per_turn", "INTEGER"),
+    ("templates", "stop_on_turn_limit", "INTEGER NOT NULL DEFAULT 0"),
     ("request_logs", "cache_write_tokens", "INTEGER NOT NULL DEFAULT 0"),
     ("request_logs", "reasoning_tokens", "INTEGER NOT NULL DEFAULT 0"),
     ("request_attempts", "cache_write_tokens", "INTEGER NOT NULL DEFAULT 0"),

@@ -16,6 +16,7 @@ import "../components/providers/oauth-row";
 import "../components/providers/quota-bar";
 import { formatTokens, formatVnd } from "../lib/format-vi";
 import { icons } from "../lib/icons";
+import { getProtocolDisplayInfo, previewProviderUrls } from "../lib/provider-protocol";
 import { pushToast } from "../lib/toast-bus";
 import {
   LEG_CAP_KEYS,
@@ -446,14 +447,33 @@ export class NhScreenProviders extends LitElement {
         ? html`<nh-empty-state heading="Không có Provider phù hợp" description="Thử xóa bộ lọc hoặc tạo Provider mới." action-label="Thêm Provider" @nh-empty-state-action=${() => { this.provForm = { ...EMPTY_PROV }; this.provIsEdit = false; this._showDlg("prov-dlg"); }}></nh-empty-state>`
         : filtered.map((p) => {
             const pLegs = this.legs.filter((l) => l.provider_id === p.id);
-            return html`<section class="nh-card">
-              <div class="nh-card__header">
-                <div class="nh-row-wrap">
-                  <nh-badge size="sm" variant="info" label=${p.prefix}></nh-badge>
-                  <strong>${p.name}</strong>
-                  <nh-badge size="sm" variant="neutral" label=${p.billing_mode === "topup" ? "Top-up" : "Subscription"}></nh-badge>
-                  <nh-badge size="sm" variant=${p.status === "active" ? "success" : "warning"} dot label=${p.status === "active" ? "Đang chạy" : "Tạm dừng"}></nh-badge>
-                  ${p.allow_requests_per_turn != null ? html`<nh-badge size="sm" variant="info" label=${`≤${p.allow_requests_per_turn}/${p.max_requests_per_turn ?? p.allow_requests_per_turn} lượt`}></nh-badge>` : nothing}
+            const billingLabel = p.billing_mode === "topup"
+              ? "Top-up"
+              : (p.plan_name ? `Sub · ${p.plan_name}` : "Subscription");
+            const protoInfo = getProtocolDisplayInfo(p.protocol);
+            const urlPreview = previewProviderUrls(p.base_url, p.protocol, p.auth_mode);
+            const resolvedUrl = urlPreview.invalidUrl || urlPreview.isExample ? p.base_url : urlPreview.requestUrl;
+            const metaTooltip = urlPreview.invalidUrl
+              ? `Giao thức: ${protoInfo.shortName} (${p.protocol})\nBase URL: ${p.base_url}`
+              : `Giao thức: ${protoInfo.shortName} (${p.protocol})\nGọi model: POST ${urlPreview.requestUrl}\nProbe API: GET ${urlPreview.probeUrl}\nXác thực: ${urlPreview.authHeaderSummary}`;
+            return html`<section class="nh-card nh-provider-card">
+              <div class="nh-card__header nh-provider-card__header">
+                <div class="nh-provider-card__identity">
+                  <div class="nh-row-wrap">
+                    <nh-badge size="sm" variant="info" label=${p.prefix}></nh-badge>
+                    <strong>${p.name}</strong>
+                    <nh-badge size="sm" variant="neutral" label=${billingLabel}></nh-badge>
+                    <nh-badge size="sm" variant=${p.status === "active" ? "success" : "warning"} dot label=${p.status === "active" ? "Đang chạy" : "Tạm dừng"}></nh-badge>
+                    ${p.allow_requests_per_turn != null ? html`<nh-badge size="sm" variant="info" label=${`≤${p.allow_requests_per_turn}/${p.max_requests_per_turn ?? p.allow_requests_per_turn} lượt`}></nh-badge>` : nothing}
+                  </div>
+                  <div class="nh-provider-card__meta" title=${metaTooltip}>
+                    <span class="nh-provider-card__proto">${protoInfo.shortName}</span>
+                    <span aria-hidden="true">·</span>
+                    <code class="nh-provider-card__url">${resolvedUrl}</code>
+                    ${p.billing_mode === "topup" && typeof p.last_balance_vnd === "number"
+                      ? html`<span aria-hidden="true">·</span><span>Số dư ${formatVnd(p.last_balance_vnd)}</span>`
+                      : nothing}
+                  </div>
                 </div>
                 <div class="nh-toolbar">
                   <nh-external-link href=${p.billing_mode === "topup" ? (p.topup_url || "") : (p.manage_url || "")} label=${p.billing_mode === "topup" ? "Nạp tiền" : "Trang gói"}></nh-external-link>
@@ -481,8 +501,15 @@ export class NhScreenProviders extends LitElement {
                   }}></nh-button>
                 </div>
               </div>
-              <div class="nh-kpi-sub">${p.base_url} · ${p.protocol}${p.billing_mode === "topup" && typeof p.last_balance_vnd === "number" ? ` · Số dư ${formatVnd(p.last_balance_vnd)}` : ""}</div>
-              ${p.billing_mode === "subscription" ? html`<nh-quota-bar label=${p.plan_name || "Hạn mức gói"} used=${p.quota_used_api ?? 0} limit=${p.quota_limit ?? 0} unit=${p.quota_unit || ""} ?unknown=${!p.quota_limit} reset-text=${p.reset_day ? `Làm mới ngày ${p.reset_day} hàng tháng` : ""}></nh-quota-bar>` : nothing}
+              ${p.billing_mode === "subscription" && Number(p.quota_limit) > 0
+                ? html`<nh-quota-bar
+                    label=${p.plan_name || "Hạn mức gói"}
+                    used=${p.quota_used_api ?? 0}
+                    limit=${p.quota_limit ?? 0}
+                    unit=${p.quota_unit || ""}
+                    reset-text=${p.reset_day ? `Reset ngày ${p.reset_day}` : ""}
+                  ></nh-quota-bar>`
+                : nothing}
               <div class="nh-stack">
                 ${pLegs.map((l) => {
                   const legCaps = defaultLegCaps(l.capabilities, l.catalog_capabilities);

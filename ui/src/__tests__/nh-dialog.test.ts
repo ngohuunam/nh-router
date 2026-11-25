@@ -164,4 +164,20 @@ describe("nh-dialog (§H)", () => {
     const baseMatch = nhDialogStyles.match(/dialog\.nh-dialog\s*\{([^}]*)\}/);
     expect(baseMatch?.[1]).toContain("flex-direction: column;");
   });
+
+  it("renders optional headerActions inside .nh-dialog__header while preserving aria-labelledby on title", async () => {
+    const el = document.createElement("nh-dialog") as NhDialog;
+    el.heading = "Chi tiết Request req-1";
+    el.headerActions = html`<button type="button" class="test-hdr-act">Copy</button>`;
+    document.body.appendChild(el);
+    await el.updateComplete;
+
+    const dlg = el.querySelector("dialog")!;
+    const hdr = el.querySelector(".nh-dialog__header")!;
+    const title = hdr.querySelector(".nh-dialog__title")!;
+    const actions = hdr.querySelector(".nh-dialog__header-actions")!;
+    expect(hdr).not.toBeNull();
+    expect(dlg.getAttribute("aria-labelledby")).toBe(title.id);
+    expect(actions.querySelector(".test-hdr-act")?.textContent).toBe("Copy");
+  });
 });

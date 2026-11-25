@@ -6,7 +6,7 @@ Tx: participant
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_schema_ddl.py
-Verified At: 2026-11-24 11:05
+Verified At: 2026-11-25 23:59
 
 ## 1. Trách Nhiệm Nguyên Tử
 Cung cấp toàn bộ DDL SQLite 16 bảng và 14 chỉ mục chuẩn `v0.3.0-greenfield` (kèm 4 điều chỉnh Greenfield cho `protocol-bridge 1.0.0` và `ui/dist/`), di trú cột bổ sung bất biến (`migrate_schema`), khởi tạo hạt giống mặc định (`seed_defaults`: `routing_state_meta`, `routing_versions(1)`, client nội bộ `"Assistant"`), và hàm điều phối `init_database(db_path)` chạy trong 1 transaction `BEGIN IMMEDIATE` của `L1/sqlite_tx`.
@@ -36,4 +36,4 @@ Cung cấp toàn bộ DDL SQLite 16 bảng và 14 chỉ mục chuẩn `v0.3.0-gr
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_schema_ddl.py tests/atoms/test_arch_guard.py`
-- Passed: 8/8 (`test_L1_schema_ddl.py`) + 10/10 (`test_arch_guard.py`) = 18/18 PASS (`19` bảng, `23` indexes, `20` migrations)
+- Passed: 9/9 (`test_L1_schema_ddl.py`) + 10/10 (`test_arch_guard.py`) = 19/19 PASS (`19` bảng, `23` indexes, `20+` migrations)

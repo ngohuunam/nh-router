@@ -32,12 +32,13 @@ export class NhQuotaBar extends LitElement {
   render() {
     const pct = this._computePercent();
     if (pct === null) {
-      return html`<div class="nh-quota-bar">
-        <div class="nh-quota-bar__head">
-          <span class="nh-quota-bar__label">${this.label}</span>
-        </div>
-        <div class="nh-quota-bar__unknown">${this.unknownLabel}</div>
-        ${this.resetText ? html`<div class="nh-quota-bar__meta">${this.resetText}</div>` : nothing}
+      return html`<div class="nh-quota-bar nh-quota-bar--unknown">
+        <span class="nh-quota-bar__label">${this.label}</span>
+        <span class="nh-quota-bar__sep" aria-hidden="true">·</span>
+        <span class="nh-quota-bar__unknown">${this.unknownLabel}</span>
+        ${this.resetText
+          ? html`<span class="nh-quota-bar__sep" aria-hidden="true">·</span><span class="nh-quota-bar__meta">${this.resetText}</span>`
+          : nothing}
       </div>`;
     }
 
@@ -50,7 +51,12 @@ export class NhQuotaBar extends LitElement {
 
     return html`<div class="nh-quota-bar">
       <div class="nh-quota-bar__head">
-        <span class="nh-quota-bar__label">${this.label}</span>
+        <span class="nh-quota-bar__title">
+          <span class="nh-quota-bar__label">${this.label}</span>
+          ${this.resetText
+            ? html`<span class="nh-quota-bar__sep" aria-hidden="true">·</span><span class="nh-quota-bar__meta">${this.resetText}</span>`
+            : nothing}
+        </span>
         <span class=${`nh-quota-bar__stat ${tone === "warn" ? "nh-quota-bar__stat--warn" : tone === "full" ? "nh-quota-bar__stat--full" : ""}`}>
           ${summaryText}
         </span>
@@ -61,7 +67,6 @@ export class NhQuotaBar extends LitElement {
         max="100"
         aria-label=${`${this.label}: ${summaryText}`}
       ></progress>
-      ${this.resetText ? html`<div class="nh-quota-bar__meta">${this.resetText}</div>` : nothing}
     </div>`;
   }
 }

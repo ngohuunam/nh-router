@@ -37,7 +37,7 @@ _DRAFT_OP_KEYS: dict[str, tuple[str, ...]] = {
     "add_leg": ("template", "leg", "pos"),
     "remove_leg": ("template", "leg"),
     "move_leg": ("template", "leg", "pos"),
-    "set_attribute": ("leg", "attr", "value", "expected_revision"),
+    "set_attribute": ("leg", "template", "attr", "value", "expected_revision"),
     "set_error_script": ("leg", "preset", "rules_json", "expected_revision"),
     "discard_draft": (),
 }

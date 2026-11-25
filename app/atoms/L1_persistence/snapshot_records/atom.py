@@ -121,6 +121,7 @@ class SnapshotTemplate:
     name: str
     sort_order: int
     leg_ids: tuple[str, ...]
+    stop_on_turn_limit: bool = False
 
 
 @dataclass(frozen=True, slots=True)

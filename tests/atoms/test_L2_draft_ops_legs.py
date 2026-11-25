@@ -176,3 +176,50 @@ def test_set_attribute_and_commit_turn_limit_pair(tmp_path: Path) -> None:
         leg = get_leg(conn, "P-1")
     assert (leg["max_requests_per_turn"], leg["allow_requests_per_turn"]) == (20, 18)
 
+
+def test_set_attribute_template_stop_on_turn_limit_clone_commit_and_undo(tmp_path: Path) -> None:
+    from app.atoms.L1_persistence.repo_routing_drafts import get_live_routing_state
+    from app.atoms.L1_persistence.snapshot_ram_cache import rebuild_snapshot_from_db
+    from app.atoms.L2_domain.draft_ops_templates import clone_template
+    from app.atoms.L2_domain.draft_verify_commit import commit_draft, undo_version
+
+    db = tmp_path / "dops_tpl_stop_400.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {
+                "id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com",
+                "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+            },
+        )
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "m1"})
+    ctx = InvocationContext("ui_admin", "ui:local", csrf_verified=True)
+    d1 = create_draft(db, ctx)
+    tid = create_template(db, ctx, d1["draft_id"], id="tpl-1", name="Main")["template_id"]
+    add_leg(db, ctx, d1["draft_id"], template_id=tid, leg_id="P-1")
+    c1 = commit_draft(db, ctx, d1["draft_id"], base_version=1)
+
+    d2 = create_draft(db, ctx)
+    with pytest.raises(RoutingRepoError):
+        set_attribute(db, ctx, d2["draft_id"], template_id=tid, attr="unknown_tpl_attr", value=True)
+    r_on = set_attribute(db, ctx, d2["draft_id"], template_id=tid, attr="stop_on_turn_limit", value=True)
+    assert r_on["template"]["stop_on_turn_limit"] is True
+    cloned = clone_template(db, ctx, d2["draft_id"], source=tid, new_id="tpl-2", name="Copy")
+    assert cloned["template"]["stop_on_turn_limit"] is True
+    c2 = commit_draft(db, ctx, d2["draft_id"], base_version=c1.version)
+
+    with transaction(db) as conn:
+        live = {t.id: t for t in get_live_routing_state(conn).templates}
+        snap = rebuild_snapshot_from_db(conn)
+    assert live["tpl-1"].stop_on_turn_limit is True and live["tpl-2"].stop_on_turn_limit is True
+    assert snap.templates_by_id["tpl-1"].stop_on_turn_limit is True
+
+    undo_version(db, ctx, target_version=c1.version)
+    with transaction(db) as conn:
+        live_after = {t.id: t for t in get_live_routing_state(conn).templates}
+        snap_after = rebuild_snapshot_from_db(conn)
+    assert live_after["tpl-1"].stop_on_turn_limit is False
+    assert snap_after.templates_by_id["tpl-1"].stop_on_turn_limit is False
+    assert c2.version > c1.version
+

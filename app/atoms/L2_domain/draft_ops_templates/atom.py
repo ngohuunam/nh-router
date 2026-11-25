@@ -49,7 +49,9 @@ def _insert_tpl(
     with transaction(conn) as tx:
         d, st = _load_draft(tx, ctx, draft_id, tool)
         tpls: list[dict[str, Any]] = st.setdefault("templates", [])
-        legs = list(_find_tpl(tpls, from_ref)[1]["leg_ids"]) if is_clone else []
+        src_tpl = _find_tpl(tpls, from_ref)[1] if is_clone else None
+        legs = list(src_tpl["leg_ids"]) if src_tpl is not None else []
+        stop_tl = bool(src_tpl.get("stop_on_turn_limit", False)) if src_tpl is not None else False
         if any(t["name"] == clean for t in tpls):
             raise RoutingRepoError(f"Duplicate template name: {clean}")
         try:
@@ -58,7 +60,7 @@ def _insert_tpl(
             raise RoutingRepoError(str(exc)) from exc
         if any(t["id"] == tid for t in tpls):
             raise RoutingConflictError(f"Duplicate template id: {tid}")
-        tpl = {"id": tid, "name": clean, "sort_order": 0, "leg_ids": legs, "new_leg_ids": []}
+        tpl = {"id": tid, "name": clean, "sort_order": 0, "leg_ids": legs, "new_leg_ids": [], "stop_on_turn_limit": stop_tl}
         tpls.insert(0, tpl)
         _reidx(tpls)
         op_args = {"template_id": tid, "name": clean, **({"from_template": from_ref} if is_clone else {})}

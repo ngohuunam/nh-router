@@ -1,4 +1,4 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.4.2-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.4.7-greenfield`)
 
 > **Đọc file này ĐẦU TIÊN khi mở phiên `"dev be tiếp"` hoặc chạm vào `d:\Code\nh-router\app\`.**  
 > Đây là điểm vào điều phối triển khai Backend greenfield theo kiến trúc **102 Folder-per-Atom**, **Agent-First (`nhctl`)**, **100% tương thích FE đã build (`ui/dist/`)**, và **`protocol-bridge-conformant: 1.0.0`**.
@@ -8,8 +8,8 @@
 ## 0. Bạn Đang Ở Đâu (Đọc 30 Giây — Cập Nhật `2026-11-25`)
 
 - **QUY TẮC BẮT BUỘC NÂNG VERSION (`MANDATORY VERSION BUMP RULE` — xem `d:\Code\nh-router\AGENTS.md` §0):** Mọi chỉnh sửa code (BE hoặc UI) đều PHẢI tăng `SemVer` đồng bộ trong `app/__init__.py` (`app/config.py` đọc trực tiếp), `pyproject.toml`, `ui/package.json`, build lại `ui/dist/` khi sửa UI, và đồng bộ docs để pass `tests/test_design_spec.py::test_version_single_source_of_truth_synced`.
-- **Phiên bản mục tiêu:** `0.4.2` (`v0.4.2-greenfield` — **`102/102` atoms `APPROVED`**, **Pha 0–6 (`M0–M6`) DONE** + **M7 Quality Rounds 1–2 DONE** + **Sync `protocol-bridge` (`41` exports, `wire_trace`)** + **System Tray** + **Logging `v0.4.0`** + **Wire Trace `0.3.7`** + **Audit `0.3.8` (`BUG-01..20`)** + **Backlog `0.3.9` (`REM-01..20`, `EX-04`)** + **Turn Limit 3 cấp `0.4.0–0.4.1`** + **Audit sâu `0.4.2` (`BUG-21..77`, đóng `D3`, `D4`, `EX-02`, `EX-03`)**, `L0_foundation` `6`, `L1_persistence` `22`, `L2_domain` `22`, `L3_protocol_bridge` `21`, `L4a_cli` `15`, `L4b_http` `16`, cộng `app/main.py` & `app/cli/tray.py`; **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`**).
-- **Trạng thái Frontend (`ui/`):** Web UI (`30/30` component `APPROVED`, `37` file · `137/137` Vitest PASS với `0` cảnh báo Lit, `ui/dist/` đã build `v0.4.2`). **TUYỆT ĐỐI CẤM SỬA `d:\Code\nh-router\ui\`** khi chỉ dev Backend thuần túy (`Rule B10`). Backend phải mount `ui/dist/` tại `"/"` ở `app/main.py` và khớp 100% REST/SSE hợp đồng đã khóa.
+- **Phiên bản mục tiêu:** `0.4.7` (`v0.4.7-greenfield` — **`102/102` atoms `APPROVED`**, **Pha 0–6 (`M0–M6`) DONE** + **M7 Quality Rounds 1–2 DONE** + **Sync `protocol-bridge` (`41` exports, `wire_trace`)** + **System Tray** + **Logging `v0.4.0`** + **Wire Trace `0.3.7`** + **Audit `0.3.8` (`BUG-01..20`)** + **Backlog `0.3.9` (`REM-01..20`, `EX-04`)** + **Turn Limit 3 cấp `0.4.0–0.4.1/0.4.7`** + **Audit sâu `0.4.2` (`BUG-21..77`, đóng `D3`, `D4`, `EX-02`, `EX-03`)** + **Probe URL fix `0.4.4`**, `L0_foundation` `6`, `L1_persistence` `22`, `L2_domain` `22`, `L3_protocol_bridge` `21`, `L4a_cli` `15`, `L4b_http` `16`, cộng `app/main.py` & `app/cli/tray.py`; **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`**).
+- **Trạng thái Frontend (`ui/`):** Web UI (`30/30` component `APPROVED`, `38` file · `144/144` Vitest PASS với `0` cảnh báo Lit, `ui/dist/` đã build `v0.4.7`). **TUYỆT ĐỐI CẤM SỬA `d:\Code\nh-router\ui\`** khi chỉ dev Backend thuần túy (`Rule B10`). Backend phải mount `ui/dist/` tại `"/"` ở `app/main.py` và khớp 100% REST/SSE hợp đồng đã khóa.
 - **Hai bề mặt Backend:**
   1. **Bề mặt chính (Primary — Agent-First):** CLI `nhctl ... --json` (`L4a_cli`, xây ở **Pha 4A** ngay sau `L2_domain`, trước HTTP).
   2. **Bề mặt phụ (Secondary — UI & Proxy):** HTTP Proxy 4×4 + REST/SSE (`L4b_http`, xây ở **Pha 5**) phục vụ `ui/dist/` và coding agents từ xa.

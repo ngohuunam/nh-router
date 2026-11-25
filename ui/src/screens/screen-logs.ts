@@ -25,6 +25,8 @@ import {
   chainLabelForType,
   chainVariantForType,
   formatBridgeBadge,
+  formatDate,
+  formatDateTime,
   formatErrorStageBadge,
   formatNumber,
   formatPct,
@@ -36,6 +38,7 @@ import {
 } from "../lib/format-vi";
 import { icons } from "../lib/icons";
 import { navigateTo, pushToast } from "../lib/toast-bus";
+import { writeClipboardText } from "../components/providers/masked-secret/nh-masked-secret.helpers";
 
 interface LogRequestItem {
   request_id: string;
@@ -201,6 +204,7 @@ export class NhScreenLogs extends LitElement {
   @state() private newRowsCount = 0;
   @state() private detail: LogRequestItem | null = null;
   @state() private diagnostics: LogDiagnosticsResponse | null = null;
+  @state() private copiedReqId = "";
   @state() private turnChildren: Record<string, { items: NhTurnChildRequest[]; total: number; loading: boolean }> = {};
   @state() private expandedTurns: Record<string, boolean> = {};
 
@@ -213,6 +217,7 @@ export class NhScreenLogs extends LitElement {
   private _detailSeq = 0;
   private _nextTurnChildSeq = 0;
   private _turnChildSeq: Record<string, number> = {};
+  private _reqCopyTimer: ReturnType<typeof setTimeout> | null = null;
 
   protected createRenderRoot() { return this; }
 
@@ -238,6 +243,10 @@ export class NhScreenLogs extends LitElement {
     this._loadSeq += 1;
     this._detailSeq += 1;
     this._turnChildSeq = {};
+    if (this._reqCopyTimer) {
+      clearTimeout(this._reqCopyTimer);
+      this._reqCopyTimer = null;
+    }
     window.removeEventListener("nh-sse-event", this._onSse);
   }
 
@@ -391,6 +400,11 @@ export class NhScreenLogs extends LitElement {
   private async _openDetail(requestId: string): Promise<void> {
     const seq = ++this._detailSeq;
     this.diagnostics = null;
+    this.copiedReqId = "";
+    if (this._reqCopyTimer) {
+      clearTimeout(this._reqCopyTimer);
+      this._reqCopyTimer = null;
+    }
     try {
       const encId = encodeURIComponent(requestId);
       const [detRes, diagRes] = await Promise.allSettled([
@@ -407,6 +421,22 @@ export class NhScreenLogs extends LitElement {
       if (seq !== this._detailSeq) return;
       pushToast({ variant: "error", title: "Không đọc được chi tiết", description: err instanceof Error ? err.message : String(err) });
     }
+  }
+
+  private async _copyRequestId(requestId: string): Promise<void> {
+    const id = requestId.trim();
+    if (!id) return;
+    if (!(await writeClipboardText(id))) {
+      pushToast({ variant: "error", title: "Không sao chép được Request ID" });
+      return;
+    }
+    this.copiedReqId = id;
+    pushToast({ variant: "success", title: "Đã sao chép Request ID", description: id });
+    if (this._reqCopyTimer) clearTimeout(this._reqCopyTimer);
+    this._reqCopyTimer = setTimeout(() => {
+      this.copiedReqId = "";
+      this._reqCopyTimer = null;
+    }, 1800);
   }
 
   private async _loadTurnChildren(sessionId: string, turnId: string, offset = 0): Promise<void> {
@@ -432,7 +462,7 @@ export class NhScreenLogs extends LitElement {
                 : "ok";
         return {
           id: r.request_id,
-          timeText: formatTime(r.timestamp),
+          timeText: formatDateTime(r.timestamp),
           requestType: r.request_type,
           modelId: r.model_id,
           pathHops: parseHops(r.path_summary, r.outcome_category === "final_error"),
@@ -633,7 +663,15 @@ export class NhScreenLogs extends LitElement {
                   caption="Nhật ký theo từng Request"
                   clickable
                   .columns=${[
-                    { key: "timestamp", label: "Thời gian", rowHeader: true, render: (r: LogRequestItem) => formatTime(r.timestamp) },
+                    {
+                      key: "timestamp",
+                      label: "Thời gian",
+                      rowHeader: true,
+                      render: (r: LogRequestItem) => html`<span class="nh-ts-stack" title=${formatDateTime(r.timestamp)}>
+                        <span class="nh-ts-stack__time">${formatTime(r.timestamp)} </span>
+                        <span class="nh-ts-stack__date">${formatDate(r.timestamp)}</span>
+                      </span>`,
+                    },
                     { key: "request_type", label: "Loại", render: (r: LogRequestItem) => html`<nh-badge size="xs" variant=${chainVariantForType(r.request_type)} label=${chainLabelForType(r.request_type)}></nh-badge>` },
                     {
                       key: "client_label",
@@ -676,7 +714,7 @@ export class NhScreenLogs extends LitElement {
                       numeric: true,
                       render: (r: LogRequestItem) => {
                         const tb = formatTokenBreakdown(r.input_tokens, r.output_tokens, r.cached_tokens, r.cache_pct);
-                        return html`<span class="nh-tok-cell" title=${tb.title}>In ${tb.inputText} <span class="nh-tok-sep">|</span> Out ${tb.outputText} <span class="nh-tok-sep">|</span> <span class=${tb.hasCache ? "nh-tok-cache" : ""}>Cache ${tb.cacheText} <span class="nh-tok-sep">|</span> ${tb.pctText}</span></span>`;
+                        return html`<span class="nh-tok-cell" title=${tb.title}><span class="nh-tok-in">In ${tb.inputText}</span> <span class="nh-tok-sep">|</span> <span class="nh-tok-out">Out ${tb.outputText}</span> <span class="nh-tok-sep">|</span> <span class=${`nh-tok-cache${tb.hasCache ? " nh-tok-cache--hit" : ""}`}>Cache ${tb.cacheText} <span class="nh-tok-sep">|</span> ${tb.pctText}</span></span>`;
                       },
                     },
                     { key: "latency_ms", label: "Độ trễ", numeric: true, render: (r: LogRequestItem) => `${formatNumber(r.latency_ms)} ms` },
@@ -700,7 +738,7 @@ export class NhScreenLogs extends LitElement {
                   return html`<nh-turn-row
                     session-id=${t.session_id}
                     turn-id=${t.turn_id}
-                    turn-label=${`${t.turn_id} (${formatTime(t.started_at)})`}
+                    turn-label=${`${t.turn_id} (${formatDateTime(t.started_at)})`}
                     client-name=${truncateMiddle(t.client_label || t.client_id, 16, 7, 5)}
                     .requestTypes=${t.request_types ?? []}
                     src-proto=${t.src_proto ?? ""}
@@ -729,6 +767,7 @@ export class NhScreenLogs extends LitElement {
                     }}
                     @nh-turn-load-more=${(e: CustomEvent<{ offset: number }>) => void this._loadTurnChildren(t.session_id, t.turn_id, e.detail.offset)}
                     @nh-turn-request-select=${(e: CustomEvent<{ requestId: string }>) => void this._openDetail(e.detail.requestId)}
+                    @nh-turn-id-copy=${(e: CustomEvent<{ turnId: string }>) => pushToast({ variant: "success", title: "Đã sao chép Turn ID", description: e.detail.turnId })}
                   ></nh-turn-row>`;
                 })}
               </div>`)
@@ -749,6 +788,18 @@ export class NhScreenLogs extends LitElement {
         size="wide"
         closedby="any"
         heading=${this.detail ? `Chi tiết Request ${this.detail.request_id}` : "Chi tiết Request"}
+        .headerActions=${this.detail
+          ? html`<button
+              type="button"
+              class=${`nh-copy-id-btn${this.copiedReqId === this.detail.request_id ? " nh-copy-id-btn--copied" : ""}`}
+              title=${`Copy Request ID: ${this.detail.request_id}`}
+              aria-label=${`Copy Request ID ${this.detail.request_id}`}
+              @click=${() => this.detail && void this._copyRequestId(this.detail.request_id)}
+            >
+              <span aria-hidden="true">${this.copiedReqId === this.detail.request_id ? icons.check(13) : icons.copy(13)}</span>
+              <span>${this.copiedReqId === this.detail.request_id ? "Đã copy" : "Copy ID"}</span>
+            </button>`
+          : null}
         .body=${this.detail
           ? (() => {
               const d = this.detail;
@@ -759,6 +810,7 @@ export class NhScreenLogs extends LitElement {
                 <div class="nh-between">
                   <span class="nh-row-wrap" style="gap:0.375rem;">
                     <nh-badge size="xs" variant=${chainVariantForType(d.request_type)} label=${chainLabelForType(d.request_type)}></nh-badge>
+                    <span class="nh-kpi-sub">${formatDateTime(d.timestamp)}</span>
                     <span>${d.client_label || d.client_id}</span>
                     <code>${d.model_id}</code>
                     ${pb ? html`<span title=${pb.title}><nh-badge size="xs" variant=${pb.bridged ? "info" : "neutral"} label=${pb.label}></nh-badge></span>` : nothing}
@@ -766,7 +818,7 @@ export class NhScreenLogs extends LitElement {
                     ${detStage ? html`<span title=${detStage.title}><nh-badge size="xs" variant=${detStage.variant} label=${detStage.label}></nh-badge></span>` : nothing}
                   </span>
                   <span class="nh-row-wrap" style="gap:0.5rem;">
-                    <span class="nh-tok-cell" title=${tb.title}>In ${tb.inputText} <span class="nh-tok-sep">|</span> Out ${tb.outputText} <span class="nh-tok-sep">|</span> <span class=${tb.hasCache ? "nh-tok-cache" : ""}>Cache ${tb.cacheText} <span class="nh-tok-sep">|</span> ${tb.pctText}</span></span>
+                    <span class="nh-tok-cell" title=${tb.title}><span class="nh-tok-in">In ${tb.inputText}</span> <span class="nh-tok-sep">|</span> <span class="nh-tok-out">Out ${tb.outputText}</span> <span class="nh-tok-sep">|</span> <span class=${`nh-tok-cache${tb.hasCache ? " nh-tok-cache--hit" : ""}`}>Cache ${tb.cacheText} <span class="nh-tok-sep">|</span> ${tb.pctText}</span></span>
                     <span>${formatVnd(d.cost_vnd)} · ${formatNumber(d.latency_ms)} ms</span>
                   </span>
                 </div>

@@ -31,7 +31,11 @@ from app.atoms.L2_domain.routing_overlay_view import (
     resolve_client,
     resolve_template,
 )
-from app.atoms.L2_domain.turn_limit_policy import classify_turn_limit_gate_reason, is_credential_turn_usable
+from app.atoms.L2_domain.turn_limit_policy import (
+    classify_turn_limit_gate_reason,
+    is_credential_turn_usable,
+    is_template_stop_on_turn_limit,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -87,6 +91,8 @@ def select_candidate_legs(
             mset = set(matched)
             raw_ids = (*matched, *(lid for lid in raw_ids if lid not in mset))
     cands: list[CandidateLegDecision] = []
+    stop_on_tl = is_template_stop_on_turn_limit(tpl)
+    tl_stopped_reason = ""
     for lid in raw_ids:
         lg = legs.get(str(lid))
         if lg is None:
@@ -110,6 +116,10 @@ def select_candidate_legs(
                     "source": "routing_candidate_picker", "leg_id": lid_s, "provider_id": pid_s, "field": tl_scope,
                     "message_redacted": gate.reason, "context": {"scope": tl_scope, "phase": "proactive", **(ctx or {})},
                 })
+                if stop_on_tl:
+                    cands.append(CandidateLegDecision(lg, prov, gate, None, ()))
+                    tl_stopped_reason = gate.reason
+                    break
             else:
                 record_context_event({
                     "severity": "DEBUG", "category": "routing_gate", "event_code": "NH_GATE_BLOCKED_LEG",
@@ -141,6 +151,8 @@ def select_candidate_legs(
             else ()
         )
         cands.append(CandidateLegDecision(lg, prov, gate, creds[0] if creds else None, creds))
+    if tl_stopped_reason:
+        return RouteSelection(tpl, cli, tuple(cands), 400, "client_4xx", tl_stopped_reason)
     usable = any(c.gate.allowed for c in cands)
     block_reason = ""
     if not usable:

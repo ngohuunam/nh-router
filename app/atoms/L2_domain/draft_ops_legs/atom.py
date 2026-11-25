@@ -12,33 +12,14 @@ from collections.abc import Mapping
 from typing import Any
 
 from app.atoms.L0_foundation.principal_auth import InvocationContext
-from app.atoms.L1_persistence.repo_catalog_clients import CatalogNotFoundError, CatalogValidationError
-from app.atoms.L1_persistence.repo_catalog_clients import get_leg as _repo_get_leg
+from app.atoms.L1_persistence.repo_catalog_clients import CatalogNotFoundError, CatalogValidationError, get_leg as _repo_get_leg
 from app.atoms.L1_persistence.turn_usage_tracker import normalize_turn_limit_pair
-from app.atoms.L1_persistence.repo_routing_drafts import (
-    RoutingConflictError,
-    RoutingNotFoundError,
-    RoutingRepoError,
-)
-from app.atoms.L1_persistence.repo_routing_drafts import (
-    discard_draft as _repo_discard_draft,
-)
+from app.atoms.L1_persistence.repo_routing_drafts import RoutingConflictError, RoutingNotFoundError, RoutingRepoError
+from app.atoms.L1_persistence.repo_routing_drafts import discard_draft as _repo_discard_draft
 from app.atoms.L1_persistence.sqlite_tx import DbPath, transaction
 from app.atoms.L2_domain.capability_and_gate import CAPABILITY_KEYS, validate_time_windows
-from app.atoms.L2_domain.draft_ops_read import (
-    _UNSET,
-    _find_tpl,
-    _load_draft,
-    _load_leg_ov,
-    _parse_bool,
-    _parse_int,
-    _save_op,
-)
-from app.atoms.L2_domain.error_script_engine import (
-    ErrorScriptValidationError,
-    normalize_error_script,
-    validate_error_script,
-)
+from app.atoms.L2_domain.draft_ops_read import _UNSET, _find_tpl, _load_draft, _load_leg_ov, _parse_bool, _parse_int, _save_op
+from app.atoms.L2_domain.error_script_engine import ErrorScriptValidationError, normalize_error_script, validate_error_script
 
 
 def _chain_op(
@@ -130,22 +111,35 @@ _ATTR_ALIASES = {
     "allow_output_up_to": "allow_output_up_to",
     "max_requests_per_turn": "max_requests_per_turn",
     "allow_requests_per_turn": "allow_requests_per_turn",
+    "stop_on_turn_limit": "stop_on_turn_limit",
+    "turn_limit_stop_400": "stop_on_turn_limit",
     "enabled": "enabled",
 }
 
 
 def set_attribute(
     conn: DbPath | sqlite3.Connection, ctx: InvocationContext, draft_id: str,
-    *, leg_id: str | None = None, leg: str | None = None, attr: str | None = None,
-    attribute: str | None = None, value: Any = _UNSET, mode: Any = _UNSET,
-    expected_revision: int | None = None, now: float | None = None,
+    *, leg_id: str | None = None, leg: str | None = None, template_id: str | None = None,
+    template: str | None = None, attr: str | None = None, attribute: str | None = None,
+    value: Any = _UNSET, mode: Any = _UNSET, expected_revision: int | None = None, now: float | None = None,
 ) -> dict[str, Any]:
     lid = str((leg_id or leg) or "").strip()
+    tid = str((template_id or template) or "").strip()
     raw_a = str((attr if attr is not None else attribute) or "").strip()
     val = value if value is not _UNSET else mode
-    if not lid or not raw_a or val is _UNSET:
-        raise RoutingRepoError("leg_id, attr, and value are required")
+    if not raw_a or val is _UNSET or (not lid and not tid):
+        raise RoutingRepoError("leg_id (or template_id), attr, and value are required")
     anorm = _ATTR_ALIASES.get(raw_a.lower(), raw_a.upper() if raw_a.upper() in CAPABILITY_KEYS else raw_a)
+    if tid and not lid:
+        if anorm != "stop_on_turn_limit":
+            raise RoutingRepoError(f"Unsupported template attribute: {raw_a!r}")
+        bval = _parse_bool(val)
+        with transaction(conn) as tx:
+            d, st = _load_draft(tx, ctx, draft_id, "set_attribute")
+            _, tpl = _find_tpl(st.get("templates", []), tid)
+            tpl[anorm] = bval
+            upd = _save_op(tx, d, st, "set_attribute", {"template_id": tpl["id"], "attr": anorm, "value": bval}, now)
+        return {"draft_id": draft_id, "draft_revision": upd.draft_revision, "template_id": tpl["id"], "template": copy.deepcopy(tpl)}
     with transaction(conn) as tx:
         d, st = _load_draft(tx, ctx, draft_id, "set_attribute")
         lg, ov = _load_leg_ov(tx, st, lid, expected_revision)

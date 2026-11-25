@@ -4,9 +4,9 @@
 
 # nh-router
 
-![UI Tests](https://img.shields.io/badge/UI%20Vitest-137%2F137%20PASS-047857)
+![UI Tests](https://img.shields.io/badge/UI%20Vitest-144%2F144%20PASS-047857)
 ![UI Components](https://img.shields.io/badge/UI%20Components-30%2F30%20APPROVED-047857)
-![Backend Tests](https://img.shields.io/badge/Backend%20Tests-0.4.2%20Verified-047857)
+![Backend Tests](https://img.shields.io/badge/Backend%20Tests-0.4.7%20Verified-047857)
 ![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-102%2F102%20APPROVED-047857)
 
 **Proxy định tuyến AI đa giao thức 4×4, Agent-First & kiểm soát chi phí minh bạch** cho các coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Gemini CLI, Hermes...).  
@@ -36,8 +36,8 @@ flowchart LR
 
 | Thành phần | Trạng thái hiện tại | Chi tiết |
 |---|---|---|
-| **Web UI (`ui/`)** | **Đã hoàn thiện (`v0.4.2`, `ui/dist/` sẵn sàng)** | `30/30` components `APPROVED`, `137/137` Vitest (`37` files, `0` cảnh báo Lit): Form Leg/Gate (`GATE-UX-01`), Providers Leg/Key Clone UX, Dashboard v5 + căn cột `Hoạt động trực tiếp`, Clients Copy Proxy URL, Logs/Turns với cột `Loại`, `Tokens In \| Out \| Cache \| %`, `Nguồn lỗi` (`Hết lượt prompt`) / `⚠ Wire`, panel **Kiểm tra Wire 4 chặng (Zero-Content)**, bản vá `UI-01..UI-09` (`REM-21..REM-25`), `EX-01`, `BUG-78..88` (`0.4.2`) & cấu hình Turn Limit 3 cấp, Studio Simulator `turn_request_count`, & badge `v0.4.2` (`tsc && vite build` PASS). |
-| **Backend (`v0.4.2`)** | **Hoàn tất `M0–M6` + `M7 R1–R2` + System Tray + Logging + Wire Trace `0.3.7` + Audit/Backlog `0.3.8–0.3.9` + Turn Limit `0.4.0–0.4.1` + Audit sâu `0.4.2` (`102/102` Micro-Atoms `APPROVED`)** | Đã triển khai hoàn chỉnh theo `B1–B10` (`102` Micro-Atoms `APPROVED`, SQLite WAL `19` bảng + `23` indexes + `schema_migrations`, thêm `L1/turn_usage_tracker` #101 + `L2/turn_limit_policy` #102 cho Cổng AND 3 cấp, Reactive failover không cooldown & log `NH_TURN_LIMIT_*` / Wire Trace / JSONL), tích hợp `protocol-bridge 1.0.0` (`41` exports + Wire Trace Self-Heal), System Tray + Tailscale Serve HTTPS `--no-proxy-headers`, CLI `nhctl` `22/22` parity + `key update` + `draft simulate --turn-requests` + `logs trace\|diagnostics\|system`, và vá đủ `68/68` bug `0.4.2` (đóng `D3`, `D4`, `EX-02`, `EX-03`). **M7 Rounds 3–5 để ngỏ (`DEFERRED / OPTIONAL`).** |
+| **Web UI (`ui/`)** | **Đã hoàn thiện (`v0.4.7`, `ui/dist/` sẵn sàng)** | `30/30` components `APPROVED`, `144/144` Vitest (`38` files, `0` cảnh báo Lit): Form Leg/Gate (`GATE-UX-01`), toggle chặn HTTP `400` khi hết lượt theo dây ở Studio Inspector (`0.4.7`), nút sao chép nhanh Turn ID & Request ID (`0.4.6`), hiển thị đầy đủ ngày/giờ & màu In/Out/Cache (`0.4.5`), minh bạch giao thức & URL/Header preview + thẻ Provider gọn (`0.4.3–0.4.4`), Providers Leg/Key Clone UX, Dashboard v5 + căn cột `Hoạt động trực tiếp`, Clients Copy Proxy URL, Logs/Turns với cột `Loại`, `Tokens In \| Out \| Cache \| %`, `Nguồn lỗi` (`Hết lượt prompt`) / `⚠ Wire`, panel **Kiểm tra Wire 4 chặng (Zero-Content)**, bản vá `UI-01..UI-09` (`REM-21..REM-25`), `EX-01`, `BUG-78..88` (`0.4.2`) & cấu hình Turn Limit 3 cấp, Studio Simulator `turn_request_count`, & badge `v0.4.7` (`tsc && vite build` PASS). |
+| **Backend (`v0.4.7`)** | **Hoàn tất `M0–M6` + `M7 R1–R2` + System Tray + Logging + Wire Trace `0.3.7` + Audit/Backlog `0.3.8–0.3.9` + Turn Limit `0.4.0–0.4.1/0.4.7` + Audit sâu `0.4.2` + Probe URL fix `0.4.4` (`102/102` Micro-Atoms `APPROVED`)** | Đã triển khai hoàn chỉnh theo `B1–B10` (`102` Micro-Atoms `APPROVED`, SQLite WAL `19` bảng + `23` indexes + `schema_migrations`, thêm `L1/turn_usage_tracker` #101 + `L2/turn_limit_policy` #102 cho Cổng AND 3 cấp, toggle `templates.stop_on_turn_limit` trả `400` không failover khi hết lượt, Reactive failover không cooldown & log `NH_TURN_LIMIT_*` / Wire Trace / JSONL), tích hợp `protocol-bridge 1.0.0` (`41` exports + Wire Trace Self-Heal), System Tray + Tailscale Serve HTTPS `--no-proxy-headers`, CLI `nhctl` `22/22` parity + `draft template attr` + `key update` + `draft simulate --turn-requests` + `logs trace\|diagnostics\|system`, và vá `build_probe_request` full-endpoint (`0.4.4`) cùng `68/68` bug `0.4.2`. **M7 Rounds 3–5 để ngỏ (`DEFERRED / OPTIONAL`).** |
 
 ---
 

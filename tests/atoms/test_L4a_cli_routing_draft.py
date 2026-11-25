@@ -375,3 +375,16 @@ def test_draft_simulate_turn_requests_flag(monkeypatch: pytest.MonkeyPatch, tmp_
     assert c_under == EXIT_OK and e_under["data"]["leg_id"] == "A-1"
     c_over, e_over = run_cli(["draft", "simulate", did, "--client", "cli-main", "--turn-requests", "3", "--json"], emit=False)
     assert c_over == EXIT_OK and e_over["data"]["leg_id"] == "A-2"
+
+    c_ta, e_ta = run_cli(
+        ["draft", "template", "attr", did, "--id", "tpl-chuan", "--attr", "stop_on_turn_limit", "--value", "true", "--json"],
+        emit=False,
+    )
+    assert c_ta == EXIT_OK and e_ta["data"]["template"]["stop_on_turn_limit"] is True
+    c_400, e_400 = run_cli(["draft", "simulate", did, "--client", "cli-main", "--turn-requests", "3", "--json"], emit=False)
+    assert c_400 == EXIT_OK and e_400["data"]["final_status"] == 400
+    assert e_400["data"]["outcome_category"] == "client_4xx"
+    c_cm, _ = run_cli(["draft", "commit", did, "--base-version", "2", "--summary", "Enable stop 400", "--json"], emit=False)
+    assert c_cm == EXIT_OK
+    st_after = run_cli(["state", "show", "--template", "tpl-chuan", "--json"], emit=False)[1]["data"]
+    assert st_after["templates"][0]["stop_on_turn_limit"] is True

@@ -173,3 +173,30 @@ def classify_turn_limit_gate_reason(reason: str) -> str:
     if "key" in low or "credential" in low:
         return "credential"
     return "leg"
+
+
+def is_template_stop_on_turn_limit(template: Any) -> bool:
+    return bool(_val(template, "stop_on_turn_limit", False))
+
+
+def build_turn_limit_400_payload(
+    reason: str,
+    *,
+    leg_id: str = "",
+    template_name: str = "",
+) -> tuple[str, dict[str, Any]]:
+    detail = str(reason or "Đã chạm giới hạn lượt/prompt").strip()
+    msg = (
+        f"Dừng định tuyến (HTTP 400 — bật chặn hết lượt theo dây): {detail}. "
+        "Hãy nén ngữ cảnh (/compress, /compact) hoặc mở phiên mới (/new)."
+    )
+    err_obj: dict[str, Any] = {
+        "message": msg,
+        "type": "invalid_request_error",
+        "code": "session_turn_limit_exceeded",
+    }
+    if leg_id:
+        err_obj["leg_id"] = leg_id
+    if template_name:
+        err_obj["template"] = template_name
+    return msg, {"error": err_obj}

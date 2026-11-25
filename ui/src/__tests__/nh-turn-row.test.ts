@@ -106,10 +106,49 @@ describe("<nh-turn-row> (§W)", () => {
     expect(summaryText).toContain("Cache 600");
     expect(summaryText).toContain("50%");
     expect(summaryText).toContain("450đ");
+    expect(el.querySelector(".nh-turn-row__summary .nh-tok-in")).not.toBeNull();
+    expect(el.querySelector(".nh-turn-row__summary .nh-tok-out")).not.toBeNull();
+    expect(el.querySelector(".nh-turn-row__summary .nh-tok-cache")).not.toBeNull();
 
     const childText = el.querySelector(".nh-turn-row__child-btn")?.textContent || "";
     expect(childText).toContain("TEXT + TOOL");
     expect(childText).toContain("In 1,2k");
     expect(childText).toContain("⚠ Wire (2)");
+    expect(el.querySelector(".nh-turn-row__child-btn .nh-tok-in")).not.toBeNull();
+    expect(el.querySelector(".nh-turn-row__child-btn .nh-tok-out")).not.toBeNull();
+    expect(el.querySelector(".nh-turn-row__child-btn .nh-tok-cache")).not.toBeNull();
+  });
+
+  it("copies exact turnId without toggling expand and hides copy button when turnId is empty", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+
+    const el = document.createElement("nh-turn-row") as NhTurnRow;
+    el.sessionId = "sess-copy";
+    el.turnId = "turn_14_1bfe74e0";
+    el.turnLabel = "turn_14_1bfe74e0 (25/11/2026 22:10:01)";
+    el.requestCount = 2;
+    document.body.appendChild(el);
+    await el.updateComplete;
+
+    const copyBtn = el.querySelector<HTMLButtonElement>(".nh-turn-row__copy-btn");
+    expect(copyBtn).not.toBeNull();
+    const onCopy = vi.fn();
+    const onToggle = vi.fn();
+    el.addEventListener("nh-turn-id-copy", (e) => onCopy((e as CustomEvent).detail));
+    el.addEventListener("nh-turn-toggle", onToggle);
+
+    copyBtn!.click();
+    await vi.waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith("turn_14_1bfe74e0");
+      expect(el.querySelector(".nh-turn-row__copy-btn")?.classList.contains("nh-turn-row__copy-btn--copied")).toBe(true);
+    });
+    expect(onCopy).toHaveBeenCalledWith({ sessionId: "sess-copy", turnId: "turn_14_1bfe74e0" });
+    expect(onToggle).not.toHaveBeenCalled();
+    expect(el.expanded).toBe(false);
+
+    el.turnId = "   ";
+    await el.updateComplete;
+    expect(el.querySelector(".nh-turn-row__copy-btn")).toBeNull();
   });
 });

@@ -96,3 +96,27 @@ def test_select_candidate_legs_records_turn_limit_blocks_and_cred_skip(caplog) -
             all_ev = next(e for e in evs_blk if e["event_code"] == "NH_GATE_BLOCKED_ALL")
             assert all_ev["context"]["all_turn_limit"] is True
             assert any(getattr(r, "code", "") == "NH_TURN_LIMIT_BLOCKED" for r in caplog.records)
+
+
+def test_select_candidate_legs_stop_on_turn_limit_returns_400_without_failover() -> None:
+    from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot
+
+    view = _view()
+    view["providers_by_id"]["p2"] = {"id": "p2", "status": "active", "billing_mode": "topup"}
+    view["legs_by_id"]["L-1"]["max_requests_per_turn"] = 5
+    view["legs_by_id"]["L-1"]["allow_requests_per_turn"] = 3
+    view["legs_by_id"]["L-2"]["provider_id"] = "p2"
+    view["templates"][0]["stop_on_turn_limit"] = True
+    view["templates_by_id"]["tpl-1"]["stop_on_turn_limit"] = True
+
+    tu_hit = TurnUsageSnapshot(leg_counts={"L-1": 3})
+    sel_400 = select_client_route(view, "Claude", profile_for_request_type("TEXT_TOOL"), turn_usage=tu_hit)
+    assert sel_400.blocked_status == 400
+    assert sel_400.outcome_category == "client_4xx"
+    assert len(sel_400.candidates) == 1
+    assert sel_400.usable_legs == ()
+
+    # Non-turn-limit gate block (L-1 disabled) must still advance to L-2 even with stop_on_turn_limit=True
+    view["legs_by_id"]["L-1"]["enabled"] = False
+    sel_ok = select_client_route(view, "Claude", profile_for_request_type("TEXT_TOOL"), turn_usage=TurnUsageSnapshot())
+    assert sel_ok.status_code == 200 and [c.leg["id"] for c in sel_ok.usable_legs] == ["L-2"]

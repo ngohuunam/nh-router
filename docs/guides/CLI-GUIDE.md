@@ -1,7 +1,7 @@
 # Sổ Tay CLI `nhctl` (CLI Guide)
 
 > **Cập nhật:** `2026-11-25` · **Đối tượng:** Người dùng kỹ thuật, DevOps automation & AI Coding Agents.  
-> **Lưu ý trạng thái:** CLI `nhctl` (`L4a_cli`, `22/22` tool parity + `nhctl tray` + chẩn đoán logging `trace` / `diagnostics` / `system` + Turn Limit `v0.4.0–0.4.1`: `--max-requests-per-turn`, `--allow-requests-per-turn`, `--turn-limit-patterns-json`, `nhctl key update`, `--turn-requests`) đã được triển khai và kiểm chứng đầy đủ theo [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md), [`docs/backend/LOGGING-SPEC.md`](../backend/LOGGING-SPEC.md) và [`docs/backend/TURN-LIMIT-SPEC.md`](../backend/TURN-LIMIT-SPEC.md).
+> **Lưu ý trạng thái:** CLI `nhctl` (`L4a_cli`, `22/22` tool parity + `nhctl tray` + chẩn đoán logging `trace` / `diagnostics` / `system` + Turn Limit `v0.4.0–0.4.7`: `--max-requests-per-turn`, `--allow-requests-per-turn`, `--turn-limit-patterns-json`, `nhctl key update`, `--turn-requests`, `nhctl draft template attr ... --attr stop_on_turn_limit`) đã được triển khai và kiểm chứng đầy đủ theo [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md), [`docs/backend/LOGGING-SPEC.md`](../backend/LOGGING-SPEC.md) và [`docs/backend/TURN-LIMIT-SPEC.md`](../backend/TURN-LIMIT-SPEC.md).
 
 ---
 
@@ -113,6 +113,8 @@ nhctl draft create --base-version 1 --json    # -> trả draft_id, vd d1
 
 # Bước 3: Thao tác trên nháp (tạo/nhân bản template, thêm/bỏ/dời leg, sửa gate & error script, gán client)
 nhctl draft template clone d1 --source tpl-chuan --new-id tpl-economy --name "Tiết kiệm" --json
+# Bật/tắt trả HTTP 400 khi hết lượt cho riêng template (mặc định false = failover sang leg tiếp theo)
+nhctl draft template attr d1 --id tpl-economy --attr stop_on_turn_limit --value true --json
 nhctl draft leg attr d1 --leg A-2 --attr TEXT --value block --json
 nhctl draft leg error-script d1 --leg A-2 --preset custom --rules-json '[{"on":"5xx","action":"retry","times":1,"then":"next_leg"}]' --json
 nhctl draft assign d1 --client cli-claude-code --type TEXT_TOOL --template tpl-economy --json

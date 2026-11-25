@@ -28,6 +28,13 @@ nh-turn-row {
   flex: 1;
 }
 
+.nh-turn-row__id-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 100%;
+}
+
 .nh-turn-row__toggle {
   display: inline-flex;
   align-items: center;
@@ -47,7 +54,37 @@ nh-turn-row {
   background: var(--surface-muted);
 }
 
+.nh-turn-row__copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  min-width: 2rem;
+  padding: 0 0.375rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    background-color var(--dur-fast) var(--ease-standard);
+}
+
+.nh-turn-row__copy-btn:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.nh-turn-row__copy-btn--copied {
+  border-color: var(--success);
+  color: var(--success);
+}
+
 .nh-turn-row__toggle:focus-visible,
+.nh-turn-row__copy-btn:focus-visible,
 .nh-turn-row__child-btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -103,6 +140,17 @@ nh-turn-row {
 @media (hover: none) and (pointer: coarse) {
   .nh-turn-row__toggle {
     min-height: 2.75rem;
+  }
+
+  .nh-turn-row__copy-btn {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nh-turn-row__copy-btn {
+    transition: none;
   }
 }
 `;
