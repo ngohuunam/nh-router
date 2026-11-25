@@ -378,3 +378,26 @@ def test_non_finite_time_window_and_falsy_supported_zero_blocked() -> None:
     res_zero = evaluate_leg_gate(_make_leg(capabilities={"TEXT": {"supported": 0, "mode": "allow"}}), _make_provider(), prof, at_utc=1.0)
     assert res_zero.allowed is False
     assert "TEXT" in res_zero.reason
+
+
+def test_turn_limit_gate_blocks_provider_leg_and_all_credentials_exhausted() -> None:
+    from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot
+
+    prof = profile_for_request_type("TEXT_TOOL")
+    prov = _make_provider()
+    leg = _make_leg(credentials=[
+        {"id": "k1", "status": "active", "cooldown_until": 0.0, "key_fingerprint": "fp1", "allow_requests_per_turn": 3},
+        {"id": "k2", "status": "active", "cooldown_until": 0.0, "key_fingerprint": "fp2", "allow_requests_per_turn": 3},
+    ])
+    tu_k1_hit = TurnUsageSnapshot(cred_counts={"k1": 3})
+    assert evaluate_leg_gate(leg, prov, prof, at_utc=100.0, turn_usage=tu_k1_hit).allowed is True
+
+    tu_all_keys = TurnUsageSnapshot(cred_counts={"k1": 3, "k2": 3})
+    res_keys = evaluate_leg_gate(leg, prov, prof, at_utc=100.0, turn_usage=tu_all_keys)
+    assert not res_keys.allowed and res_keys.reason == "Hết lượt prompt trên mọi key khả dụng"
+
+    prov_lim = {**prov, "max_requests_per_turn": 20, "allow_requests_per_turn": 18}
+    res_prov = evaluate_leg_gate(
+        leg, prov_lim, prof, at_utc=100.0, turn_usage=TurnUsageSnapshot(provider_counts={prov["id"]: 18}),
+    )
+    assert not res_prov.allowed and "Provider" in res_prov.reason

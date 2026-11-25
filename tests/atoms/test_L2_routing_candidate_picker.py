@@ -62,3 +62,37 @@ def test_select_candidate_legs_records_gate_diagnostics() -> None:
         codes = [e["event_code"] for e in events]
         assert "NH_GATE_BLOCKED_LEG" in codes
         assert "NH_GATE_BLOCKED_ALL" in codes
+
+
+def test_select_candidate_legs_records_turn_limit_blocks_and_cred_skip(caplog) -> None:
+    import logging
+    from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot
+
+    view = _view()
+    view["providers_by_id"]["p1"].update({"max_requests_per_turn": 10, "allow_requests_per_turn": 8})
+    view["legs_by_id"]["L-1"]["credentials"] = [
+        {"id": "k1", "status": "active", "max_requests_per_turn": 4, "allow_requests_per_turn": 2},
+        {"id": "k2", "status": "active", "max_requests_per_turn": 4, "allow_requests_per_turn": 2},
+    ]
+    tu_skip = TurnUsageSnapshot(provider_counts={"p1": 2}, cred_counts={"k1": 2})
+    with caplog.at_level(logging.INFO, logger="app"):
+        with bind_log_context(LogCorrelationContext(request_id="req-tl-skip"), collector=RequestEventCollector()):
+            sel_ok = select_client_route(view, "Claude", profile_for_request_type("TEXT_TOOL"), turn_usage=tu_skip)
+            assert sel_ok.status_code == 200
+            evs_skip = [e for e in get_event_collector().snapshot() if e["event_code"] == "NH_TURN_LIMIT_CRED_SKIPPED"]
+            assert len(evs_skip) >= 1 and evs_skip[0]["context"]["skipped_cred_ids"] == ["k1"]
+            assert any("NH_TURN_LIMIT_CRED_SKIPPED" == getattr(r, "code", "") for r in caplog.records)
+
+    caplog.clear()
+    tu_block = TurnUsageSnapshot(provider_counts={"p1": 8})
+    with caplog.at_level(logging.WARNING, logger="app"):
+        with bind_log_context(LogCorrelationContext(request_id="req-tl-blk"), collector=RequestEventCollector()):
+            sel_blk = select_client_route(view, "Claude", profile_for_request_type("TEXT_TOOL"), turn_usage=tu_block)
+            assert sel_blk.blocked_status == 503
+            assert sel_blk.reason == "Mọi leg trong chuỗi đều hết lượt prompt"
+            evs_blk = get_event_collector().snapshot()
+            blk_evs = [e for e in evs_blk if e["event_code"] == "NH_TURN_LIMIT_BLOCKED"]
+            assert len(blk_evs) == 2 and all(e["severity"] == "WARNING" and e["context"]["scope"] == "provider" for e in blk_evs)
+            all_ev = next(e for e in evs_blk if e["event_code"] == "NH_GATE_BLOCKED_ALL")
+            assert all_ev["context"]["all_turn_limit"] is True
+            assert any(getattr(r, "code", "") == "NH_TURN_LIMIT_BLOCKED" for r in caplog.records)

@@ -25,6 +25,7 @@ from app.atoms.L1_persistence.repo_catalog_clients import (
     parse_catalog_int,
     reveal_api_key,
     update_leg,
+    update_leg_credential,
 )
 from app.atoms.L1_persistence.sqlite_tx import read_transaction, transaction
 from app.atoms.L2_domain.capability_and_gate import validate_time_windows
@@ -63,8 +64,8 @@ def _cmd_leg_list(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
 def _cmd_leg_add(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
     require_permission(ctx, Permission.CATALOG_MUTATE)
     scalars = (
-        "id", "provider_id", "name", "model_id", "max_context",
-        "allow_context_up_to", "max_output", "allow_output_up_to", "error_script_preset",
+        "id", "provider_id", "name", "model_id", "max_context", "allow_context_up_to",
+        "max_output", "allow_output_up_to", "max_requests_per_turn", "allow_requests_per_turn", "error_script_preset",
     )
     jsons = (
         "capabilities_json", "catalog_capabilities_json", "protocol_capabilities_json",
@@ -95,8 +96,8 @@ def _cmd_leg_add(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
 def _cmd_leg_update(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
     require_permission(ctx, Permission.CATALOG_MUTATE)
     scalars = (
-        "name", "model_id", "max_context", "allow_context_up_to",
-        "max_output", "allow_output_up_to", "error_script_preset",
+        "name", "model_id", "max_context", "allow_context_up_to", "max_output",
+        "allow_output_up_to", "max_requests_per_turn", "allow_requests_per_turn", "error_script_preset",
     )
     jsons = (
         "capabilities_json", "catalog_capabilities_json", "protocol_capabilities_json",
@@ -155,14 +156,25 @@ def _cmd_leg_stats(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
 def _cmd_key_add(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
     require_permission(ctx, Permission.CATALOG_MUTATE)
     scalars = (
-        "id", "cred_type", "label", "secret", "oauth_email",
-        "oauth_refresh_token", "oauth_expires_at", "status", "sort_order",
+        "id", "cred_type", "label", "secret", "oauth_email", "oauth_refresh_token",
+        "oauth_expires_at", "status", "sort_order", "max_requests_per_turn", "allow_requests_per_turn",
     )
     data = _collect(ns, scalars, ())
     with closing(open_cli_db()) as conn:
         with transaction(conn) as tx:
             cred = add_leg_credential(tx, ns.leg_id, data)
     return CliResult(data={"credential": cred, **notify_daemon_reload()}, command="key add")
+
+
+def _cmd_key_update(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
+    require_permission(ctx, Permission.CATALOG_MUTATE)
+    patch = _collect(ns, ("label", "sort_order", "max_requests_per_turn", "allow_requests_per_turn"), ())
+    if not patch:
+        raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", "At least one update flag is required")
+    with closing(open_cli_db()) as conn:
+        with transaction(conn) as tx:
+            cred = update_leg_credential(tx, ns.cred_id, patch)
+    return CliResult(data={"credential": cred, **notify_daemon_reload()}, command="key update")
 
 
 def _cmd_key_test(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:

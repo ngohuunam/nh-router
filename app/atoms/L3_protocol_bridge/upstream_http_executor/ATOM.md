@@ -40,5 +40,5 @@ Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x crede
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_upstream_http_executor.py tests/atoms/test_arch_guard.py`
-- Passed: `19/19` (`test_L3_upstream_http_executor.py`) PASS (`2026-11-25`), `atom.py` `247` dòng (`<= 250`).
+- Passed: `20/20` (`test_L3_upstream_http_executor.py`) PASS (`2026-11-25`), `atom.py` `249` dòng (`<= 250`).
 - Đã verify: Live TCP `AsyncHTTPTransport` với `mock_lab` External (`39/39`) và `RouterConformanceHarness` (`7/7 + RC11`).

@@ -13,18 +13,15 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
-from app.atoms.L1_persistence.repo_catalog_clients import list_catalog, list_clients
+from app.atoms.L1_persistence.repo_catalog_clients import CatalogValidationError, list_catalog, list_clients
 from app.atoms.L1_persistence.repo_routing_drafts import (
-    RoutingNotFoundError,
-    RoutingRepoError,
-    get_draft,
-    get_live_routing_state,
-    opt_bool,
-    opt_int,
+    RoutingNotFoundError, RoutingRepoError, get_draft, get_live_routing_state, opt_bool, opt_int,
 )
 from app.atoms.L1_persistence.snapshot_ram_cache import RoutingSnapshot
+from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot, normalize_turn_limit_pair
 from app.atoms.L2_domain.capability_and_gate import DEFAULT_SHORT_COOLDOWN_WAIT_S, GateResult
 from app.atoms.L2_domain.error_script_engine import ErrorScriptValidationError, normalize_error_script
+from app.atoms.L2_domain.turn_limit_policy import is_credential_turn_usable
 
 class RoutingSelectorError(ValueError):
     http_status, cli_exit_code, code = 400, 2, "ROUTING_SELECTOR_ERROR"
@@ -160,6 +157,16 @@ def overlay_draft_state(
                 if iv is None:
                     raise SelectorValidationError(f"{col} is required")
                 lg[col] = iv
+        if "max_requests_per_turn" in fields or "allow_requests_per_turn" in fields:
+            try:
+                mt, at = normalize_turn_limit_pair(
+                    fields.get("max_requests_per_turn"), fields.get("allow_requests_per_turn"),
+                    has_max="max_requests_per_turn" in fields, has_allow="allow_requests_per_turn" in fields,
+                    cur_max=lg.get("max_requests_per_turn"), cur_allow=lg.get("allow_requests_per_turn"),
+                )
+            except (CatalogValidationError, RoutingRepoError) as exc:
+                raise SelectorValidationError(str(exc)) from exc
+            lg["max_requests_per_turn"], lg["allow_requests_per_turn"] = mt, at
         if "time_windows" in fields:
             lg["time_windows"] = copy.deepcopy(list(fields["time_windows"] or ()))
         if "error_script_preset" in fields or "error_script" in fields:
@@ -212,10 +219,14 @@ def build_live_routing_view(conn: sqlite3.Connection, *, draft_id: str | None = 
 
 def iter_usable_credentials(
     leg: Any, *, now_ts: float | None = None, short_cooldown_wait_s: float = DEFAULT_SHORT_COOLDOWN_WAIT_S,
+    turn_usage: TurnUsageSnapshot | None = None,
 ) -> tuple[Any, ...]:
     ts = time.time() if now_ts is None else float(now_ts)
+    lid = str(_v(leg, "id", "") or "")
     active, expired, short = [], [], []
     for cred in _v(leg, "credentials", ()) or ():
+        if not is_credential_turn_usable(cred, lid, turn_usage):
+            continue
         st = str(_v(cred, "status", "")).lower()
         if st == "active":
             active.append(cred)

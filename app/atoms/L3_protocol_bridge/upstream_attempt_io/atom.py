@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager, suppress
+from dataclasses import replace
 from typing import Any
 
 import httpx
@@ -15,6 +16,14 @@ from protocol_bridge import DiagnosticWarning, InvalidProtocolPayloadError, Requ
 
 from app.atoms.L0_foundation.crypto_aead import redact_secrets
 from app.atoms.L0_foundation.log_correlation import LogCorrelationContext, bind_log_context, get_log_context, record_context_event
+from app.atoms.L0_foundation.ssrf_net_guard import SsrfBlockedError
+from app.atoms.L1_persistence.turn_usage_tracker import get_turn_usage, mark_turn_exhausted, record_turn_success
+from app.atoms.L2_domain.error_script_engine import FailureClassification, classify_upstream_failure
+from app.atoms.L2_domain.turn_limit_policy import (
+    classify_turn_limit_gate_reason,
+    evaluate_turn_limit_gate,
+    resolve_reactive_exhaust_scope,
+)
 from app.atoms.L3_protocol_bridge.bridge_client_pool import ResolvedLegBridge
 from app.atoms.L3_protocol_bridge.bridge_diagnostics import redact_nested_secrets, summarize_upstream_error
 from app.atoms.L3_protocol_bridge.inbound_adapter import InboundContext
@@ -25,7 +34,7 @@ from app.atoms.L3_protocol_bridge.outbound_translator import (
     decrypt_credential_secret,
     translate_for_attempt,
 )
-from app.atoms.L3_protocol_bridge.upstream_exec_types import ExecutionOptions, StreamConsumerResult
+from app.atoms.L3_protocol_bridge.upstream_exec_types import ExecutionOptions, StreamConsumerResult, _cid, _f
 
 LOGGER = logging.getLogger(__name__)
 
@@ -121,15 +130,7 @@ def handle_non_stream_response(
     non_stream_translator: Callable[[dict[str, Any], ResolvedLegBridge, RequestTranslation], StreamConsumerResult] | None,
     *,
     known_secrets: Iterable[str] = (),
-) -> tuple[
-    bool,
-    dict[str, Any] | None,
-    StreamConsumerResult | None,
-    int,
-    str,
-    BaseException | None,
-    dict[str, Any] | None,
-]:
+) -> tuple[bool, dict[str, Any] | None, StreamConsumerResult | None, int, str, BaseException | None, dict[str, Any] | None]:
     secs = tuple(known_secrets)
     dst_p = str(getattr(rb, "up_proto", "") or "")
     try:
@@ -175,3 +176,75 @@ def handle_non_stream_response(
             err_body = redact_nested_secrets({**exc.to_error_dict(), "wire_shape": ws}, secs)
             return False, None, None, 502, msg, exc, err_body
     return True, raw_d, bs_res, resp.status_code, "", None, None
+
+
+def resolve_turn_opts(opts: ExecutionOptions, inbound: InboundContext | None) -> ExecutionOptions:
+    if inbound is None or (opts.session_id and opts.turn_id):
+        return opts
+    return replace(
+        opts, session_id=opts.session_id or inbound.session_id,
+        turn_id=opts.turn_id or inbound.turn_id, turn_source=opts.turn_source or inbound.turn_source,
+    )
+
+
+def check_cand_turn_gate(cand: Any, opts: ExecutionOptions, ts: float) -> tuple[bool, str]:
+    if not (opts.session_id and opts.turn_id) or opts.turn_source == "fallback":
+        return True, ""
+    tu = get_turn_usage(opts.db_path, opts.session_id, opts.turn_id, turn_source=opts.turn_source, now=ts)
+    ok, reason = evaluate_turn_limit_gate(cand.leg, cand.provider, tu)
+    if not ok:
+        lid, pid = str(_f(cand.leg, "id", "")), str(_f(cand.provider, "id", ""))
+        scope = classify_turn_limit_gate_reason(reason) or "leg"
+        LOGGER.warning(
+            "Turn limit failover gate blocked leg=%s provider=%s scope=%s: %s",
+            lid, pid, scope, reason, extra={"code": "NH_TURN_LIMIT_BLOCKED", "field": scope},
+        )
+        record_context_event({
+            "severity": "WARNING", "category": "routing_gate", "event_code": "NH_TURN_LIMIT_BLOCKED",
+            "source": "upstream_attempt_io", "leg_id": lid, "provider_id": pid, "field": scope,
+            "message_redacted": reason, "context": {"scope": scope, "phase": "failover"},
+        })
+    return ok, reason
+
+
+def note_turn_success(
+    opts: ExecutionOptions, *, provider_id: str, leg_id: str, cred_id: str, key_fingerprint: str, ts: float,
+) -> None:
+    record_turn_success(
+        opts.db_path, opts.session_id, opts.turn_id, provider_id=provider_id, leg_id=leg_id,
+        cred_id=cred_id, key_fingerprint=key_fingerprint, turn_source=opts.turn_source, now=ts,
+    )
+
+
+def classify_and_record_turn_failure(
+    *, cand: Any, cid: str, st: int, clean_err: str, net_exc: BaseException | None,
+    ctype: str, ts: float, opts: ExecutionOptions,
+) -> FailureClassification:
+    if isinstance(net_exc, SsrfBlockedError):
+        return FailureClassification("ssrf_blocked", "ssrf_blocked", 502, force_next_leg=True, reason=clean_err)
+    active_c = next((c for c in cand.credentials if _cid(c) == cid), cand.credentials[0] if cand.credentials else None)
+    tl_pats = _f(cand.provider, "turn_limit_error_patterns", ()) or ()
+    tl_scope, tl_eid = resolve_reactive_exhaust_scope(cand.provider, cand.leg, active_c)
+    cls = classify_upstream_failure(
+        status_code=st or None, body_text=clean_err, exc=net_exc, stream_started=False,
+        billing_mode=str(_f(cand.provider, "billing_mode", "topup")),
+        reset_day=int(_f(cand.provider, "reset_day", 1)), is_oauth=(ctype == "oauth"),
+        turn_limit_patterns=tl_pats, turn_limit_force_next_leg=(tl_scope != "credential"), now=ts,
+    )
+    if cls.failure_kind == "turn_limit_reached":
+        lid, pid = str(_f(cand.leg, "id", "")), str(_f(cand.provider, "id", ""))
+        mark_turn_exhausted(
+            opts.db_path, opts.session_id, opts.turn_id, scope=tl_scope,
+            entity_id=tl_eid, turn_source=opts.turn_source, now=ts,
+        )
+        LOGGER.warning(
+            "Upstream turn limit hit leg=%s provider=%s scope=%s entity=%s status=%s",
+            lid, pid, tl_scope, tl_eid, st, extra={"code": "NH_TURN_LIMIT_REACTIVE", "field": tl_scope},
+        )
+        record_context_event({
+            "severity": "WARNING", "category": "routing_gate", "event_code": "NH_TURN_LIMIT_REACTIVE",
+            "source": "upstream_attempt_io", "leg_id": lid, "provider_id": pid, "field": tl_scope,
+            "message_redacted": f"Upstream turn limit hit ({tl_scope}={tl_eid})",
+            "context": {"scope": tl_scope, "entity_id": tl_eid, "status_code": st},
+        })
+    return cls

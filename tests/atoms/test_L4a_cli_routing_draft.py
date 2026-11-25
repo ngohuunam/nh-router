@@ -364,3 +364,14 @@ def test_draft_simulate_model_flag_and_apply_directory_exit_validation(monkeypat
     c_sim, e_sim = run_cli(["draft", "simulate", did, "--client", "cli-main", "--model", "gpt-5-mini", "--max-output", "0", "--json"], emit=False)
     assert c_sim == EXIT_OK
     assert e_sim["data"]["leg_id"] == "A-2"
+
+
+def test_draft_simulate_turn_requests_flag(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    _seed_env(monkeypatch, tmp_path)
+    _mock_reload(monkeypatch, online=True)
+    assert run_cli(["leg", "update", "A-1", "--max-requests-per-turn", "5", "--json"], emit=False)[0] == EXIT_OK
+    did = run_cli(["draft", "create", "--base-version", "2", "--json"], emit=False)[1]["data"]["draft_id"]
+    c_under, e_under = run_cli(["draft", "simulate", did, "--client", "cli-main", "--turn-requests", "2", "--json"], emit=False)
+    assert c_under == EXIT_OK and e_under["data"]["leg_id"] == "A-1"
+    c_over, e_over = run_cli(["draft", "simulate", did, "--client", "cli-main", "--turn-requests", "3", "--json"], emit=False)
+    assert c_over == EXIT_OK and e_over["data"]["leg_id"] == "A-2"

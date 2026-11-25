@@ -218,15 +218,23 @@ def test_migrate_schema_adds_missing_greenfield_columns_idempotently(tmp_path: P
     try:
         conn.execute("CREATE TABLE providers (id TEXT PRIMARY KEY, name TEXT NOT NULL)")
         conn.execute("CREATE TABLE legs (id TEXT PRIMARY KEY, provider_id TEXT NOT NULL)")
+        conn.execute("CREATE TABLE leg_credentials (id TEXT PRIMARY KEY, leg_id TEXT NOT NULL)")
         conn.execute("CREATE TABLE request_logs (id INTEGER PRIMARY KEY, request_id TEXT NOT NULL)")
         conn.execute("CREATE TABLE request_attempts (id INTEGER PRIMARY KEY, request_log_id INTEGER NOT NULL)")
         conn.commit()
 
         applied = migrate_schema(conn)
-        assert len(applied) == 21
+        assert len(applied) == 28
         assert {
             "providers.protocol_capabilities_json",
+            "providers.max_requests_per_turn",
+            "providers.allow_requests_per_turn",
+            "providers.turn_limit_error_patterns_json",
             "legs.protocol_capabilities_json",
+            "legs.max_requests_per_turn",
+            "legs.allow_requests_per_turn",
+            "leg_credentials.max_requests_per_turn",
+            "leg_credentials.allow_requests_per_turn",
             "request_logs.src_proto",
             "request_logs.cache_write_tokens",
             "request_logs.reasoning_tokens",

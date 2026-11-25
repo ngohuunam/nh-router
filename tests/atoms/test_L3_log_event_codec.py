@@ -25,6 +25,9 @@ def test_classify_bridge_code_all_categories() -> None:
     assert classify_bridge_code("NH_SYS_STARTUP") == ("INFO", "lifecycle")
     assert classify_bridge_code("NH_CTRL_MUTATION") == ("INFO", "control_audit")
     assert classify_bridge_code("NH_GATE_BLOCKED_ALL") == ("WARNING", "routing_gate")
+    assert classify_bridge_code("NH_TURN_LIMIT_REACTIVE") == ("WARNING", "routing_gate")
+    assert classify_bridge_code("NH_TURN_LIMIT_BLOCKED") == ("WARNING", "routing_gate")
+    assert classify_bridge_code("NH_TURN_LIMIT_CRED_SKIPPED") == ("INFO", "routing_gate")
 
 
 def test_redact_nested_secrets_circular_cap_bytes_and_attempt_db_serializer() -> None:

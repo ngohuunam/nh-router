@@ -13,6 +13,7 @@ from app.atoms.L4a_cli.cli_catalog_legs_keys import (
     _cmd_key_delete,
     _cmd_key_reveal,
     _cmd_key_test,
+    _cmd_key_update,
     _cmd_leg_add,
     _cmd_leg_delete,
     _cmd_leg_list,
@@ -46,10 +47,16 @@ def _add_prov_flags(p: argparse.ArgumentParser, req: bool) -> None:
         ("quota-unit", str),
         ("quota-limit", float),
         ("reset-day", int),
+        ("max-requests-per-turn", str),
+        ("allow-requests-per-turn", str),
         ("extra-json", str),
     )
     for f, t in opts:
         p.add_argument(f"--{f}", type=t, default=None)
+    p.add_argument(
+        "--turn-limit-patterns-json", "--turn-limit-error-patterns-json",
+        dest="turn_limit_error_patterns_json", default=None,
+    )
     p.add_argument(
         "--protocol-caps-json",
         "--protocol-capabilities-json",
@@ -66,6 +73,8 @@ def _add_leg_flags(p: argparse.ArgumentParser, req: bool) -> None:
         ("allow-context-up-to", int),
         ("max-output", int),
         ("allow-output-up-to", int),
+        ("max-requests-per-turn", str),
+        ("allow-requests-per-turn", str),
         ("capabilities-json", str),
         ("catalog-capabilities-json", str),
         ("time-windows-json", str),
@@ -154,7 +163,16 @@ def register_commands(subparsers: Any, common: argparse.ArgumentParser) -> None:
     ka.add_argument("--oauth-expires-at", type=float, default=None)
     ka.add_argument("--status", default=None)
     ka.add_argument("--sort-order", type=int, default=None)
+    ka.add_argument("--max-requests-per-turn", default=None)
+    ka.add_argument("--allow-requests-per-turn", default=None)
     ka.set_defaults(handler=_cmd_key_add, command_name="key add")
+    ku = ky.add_parser("update", parents=[common])
+    ku.add_argument("cred_id")
+    ku.add_argument("--label", default=None)
+    ku.add_argument("--sort-order", type=int, default=None)
+    ku.add_argument("--max-requests-per-turn", default=None)
+    ku.add_argument("--allow-requests-per-turn", default=None)
+    ku.set_defaults(handler=_cmd_key_update, command_name="key update")
     kt = ky.add_parser("test", parents=[common])
     kt.add_argument("cred_id")
     kt.add_argument("--timeout", type=float, default=10.0)

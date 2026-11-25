@@ -6,10 +6,10 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_wire_trace_recorder.py
-Verified At: 2026-11-24 22:55
+Verified At: 2026-11-25 14:30
 
 ## 1. Trách Nhiệm Nguyên Tử
-Xây dựng bản tóm tắt cấu trúc wire 4 chặng Zero-Content (`Client Req` -> `Upstream Req` -> `Upstream Res/SSE` -> `Client Res/SSE`) thông qua `protocol_bridge.summarize_protocol_wire()` và `StreamWireObserver.to_summary()`, phân loại chính xác nguồn/chặng lỗi (`classify_error_stage`), ẩn danh bí mật đa tầng, và ghi `NH_WIRE_TRACE` (`INFO`, TTL 7 ngày) hoặc `NH_WIRE_ANOMALY` (`WARNING`, giữ 60 ngày) vào `RequestEventCollector` để `ShieldedLogFlusher` lưu xuống `diagnostic_events`.
+Xây dựng bản tóm tắt cấu trúc wire 4 chặng Zero-Content (`Client Req` -> `Upstream Req` -> `Upstream Res/SSE` -> `Client Res/SSE`) thông qua `protocol_bridge.summarize_protocol_wire()` và `StreamWireObserver.to_summary()`, phân loại chính xác nguồn/chặng lỗi (`classify_error_stage`, tách riêng `upstream_turn_limit` & `routing_turn_limit`), ẩn danh bí mật đa tầng, và ghi `NH_WIRE_TRACE` (`INFO`, TTL 7 ngày) hoặc `NH_WIRE_ANOMALY` (`WARNING`, giữ 60 ngày) vào `RequestEventCollector` để `ShieldedLogFlusher` lưu xuống `diagnostic_events`.
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
 - Export trong `__init__.py` (`__all__`):

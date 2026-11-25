@@ -22,4 +22,4 @@ Cung cấp `list_catalog` và CRUD cho bảng `legs` (`get_leg`, `create_leg`, `
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_catalog_legs.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `5/5` (`test_L1_repo_catalog_legs.py`) (`atom.py` `249` lines)
+- Passed: `6/6` (`test_L1_repo_catalog_legs.py`) (`atom.py` `242` lines)

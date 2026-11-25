@@ -1,0 +1,88 @@
+"""Unit tests for L2_domain/turn_limit_policy (Atom #102)."""
+from __future__ import annotations
+
+from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot
+from app.atoms.L2_domain.turn_limit_policy import (
+    DEFAULT_TURN_LIMIT_MARKERS,
+    classify_turn_limit_gate_reason,
+    evaluate_turn_limit_gate,
+    is_credential_turn_usable,
+    is_turn_limit_error,
+    resolve_reactive_exhaust_scope,
+)
+
+
+def test_is_turn_limit_error_default_markers_and_status_filter() -> None:
+    assert "max turns" in DEFAULT_TURN_LIMIT_MARKERS
+    assert is_turn_limit_error(400, "Exceeded the maximum number of turns (20)")
+    assert is_turn_limit_error(429, "turn_limit exceeded for this prompt")
+    assert is_turn_limit_error(403, "Too Many Turns in conversation")
+    assert is_turn_limit_error(0, "max_turns reached")
+    assert not is_turn_limit_error(500, "max turns exceeded")
+    assert not is_turn_limit_error(404, "turn limit exceeded")
+    assert not is_turn_limit_error(429, "Rate limit per minute exceeded")
+    assert not is_turn_limit_error(400, "")
+
+
+def test_is_turn_limit_error_custom_patterns_and_invalid_regex_safe() -> None:
+    assert is_turn_limit_error(400, "custom prompt cap hit", ["Prompt Cap Hit"])
+    assert is_turn_limit_error(429, "turn=21/20 exceeded", ["re:turn=\\d+/\\d+\\s+exceeded"])
+    # Invalid regex is skipped safely without crashing
+    assert not is_turn_limit_error(400, "normal validation error", ["re:[unclosed", "missing"])
+
+
+def test_evaluate_turn_limit_gate_provider_and_leg_levels() -> None:
+    prov = {"id": "p1", "max_requests_per_turn": 20, "allow_requests_per_turn": 18}
+    leg = {"id": "L1", "provider_id": "p1", "max_requests_per_turn": 10, "allow_requests_per_turn": 8}
+
+    assert evaluate_turn_limit_gate(leg, prov, None) == (True, "")
+    snap_ok = TurnUsageSnapshot(provider_counts={"p1": 17}, leg_counts={"L1": 7})
+    assert evaluate_turn_limit_gate(leg, prov, snap_ok) == (True, "")
+
+    snap_leg_hit = TurnUsageSnapshot(provider_counts={"p1": 7}, leg_counts={"L1": 8})
+    ok_leg, reason_leg = evaluate_turn_limit_gate(leg, prov, snap_leg_hit)
+    assert not ok_leg and "Leg" in reason_leg and "8/10" in reason_leg
+
+    snap_prov_hit = TurnUsageSnapshot(provider_counts={"p1": 18}, leg_counts={"L1": 2})
+    ok_prov, reason_prov = evaluate_turn_limit_gate(leg, prov, snap_prov_hit)
+    assert not ok_prov and "Provider" in reason_prov and "18/20" in reason_prov
+
+
+def test_evaluate_turn_limit_gate_reactive_exhausted_flags() -> None:
+    prov = {"id": "p1"}
+    leg = {"id": "L1", "provider_id": "p1"}
+    assert evaluate_turn_limit_gate(leg, prov, TurnUsageSnapshot(exhausted_providers=frozenset({"p1"})))[0] is False
+    assert evaluate_turn_limit_gate(leg, prov, TurnUsageSnapshot(exhausted_legs=frozenset({"L1"})))[0] is False
+
+
+def test_is_credential_turn_usable_checks_allow_fp_and_reactive() -> None:
+    cred = {"id": "c1", "key_fingerprint": "fp-abc", "allow_requests_per_turn": 4}
+    assert is_credential_turn_usable(cred, "L1", None) is True
+    assert is_credential_turn_usable(cred, "L1", TurnUsageSnapshot(cred_counts={"c1": 3})) is True
+    assert is_credential_turn_usable(cred, "L1", TurnUsageSnapshot(cred_counts={"c1": 4})) is False
+    assert is_credential_turn_usable(cred, "L1", TurnUsageSnapshot(fp_counts={("L1", "fp-abc"): 4})) is False
+    assert is_credential_turn_usable(cred, "L1", TurnUsageSnapshot(exhausted_creds=frozenset({"c1"}))) is False
+
+
+def test_resolve_reactive_exhaust_scope_hierarchy() -> None:
+    p_lim = {"id": "p1", "allow_requests_per_turn": 18}
+    p_none = {"id": "p1", "allow_requests_per_turn": None}
+    l_lim = {"id": "L1", "provider_id": "p1", "allow_requests_per_turn": 10}
+    l_none = {"id": "L1", "provider_id": "p1", "allow_requests_per_turn": None}
+    c_lim = {"cred_id": "c1", "allow_requests_per_turn": 5}
+    c_none = {"cred_id": "c1", "allow_requests_per_turn": None}
+
+    assert resolve_reactive_exhaust_scope(p_lim, l_lim, c_lim) == ("provider", "p1")
+    assert resolve_reactive_exhaust_scope(p_none, l_lim, c_none) == ("leg", "L1")
+    assert resolve_reactive_exhaust_scope(p_none, l_lim, c_lim) == ("credential", "c1")
+    assert resolve_reactive_exhaust_scope(p_none, l_none, c_none) == ("credential", "c1")
+
+
+def test_classify_turn_limit_gate_reason_all_levels() -> None:
+    assert classify_turn_limit_gate_reason("Hết lượt prompt Provider (18/20, xoay ở 18)") == "provider"
+    assert classify_turn_limit_gate_reason("Provider hết lượt prompt (upstream chặn)") == "provider"
+    assert classify_turn_limit_gate_reason("Hết lượt prompt Leg (8/10, xoay ở 8)") == "leg"
+    assert classify_turn_limit_gate_reason("Leg hết lượt prompt (upstream chặn)") == "leg"
+    assert classify_turn_limit_gate_reason("Hết lượt prompt trên mọi key khả dụng") == "credential"
+    assert classify_turn_limit_gate_reason("VISION Block") == ""
+    assert classify_turn_limit_gate_reason("") == ""

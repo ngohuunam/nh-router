@@ -180,6 +180,9 @@ export function formatErrorStageBadge(item: {
   const ec = String(item.final_error_class || "").trim();
   const msg = String(item.final_error_message || "").trim();
   if (oc === "gate_blocked_all") {
+    if (/hết lượt prompt|prompt turn limit/i.test(msg)) {
+      return { label: "Hết lượt prompt", variant: "warning", title: msg };
+    }
     return { label: "AND-Gate chặn", variant: "warning", title: msg || "Yêu cầu bị cổng năng lực (AND-Gate) của Leg chặn" };
   }
   if (oc === "unassigned_type") {
@@ -193,6 +196,9 @@ export function formatErrorStageBadge(item: {
   }
   if (ec === "client_disconnected" || st === 499) {
     return { label: "Client ngắt (499)", variant: "neutral", title: msg || "Client đóng kết nối trước khi nhận xong phản hồi" };
+  }
+  if (ec === "turn_limit" || /hết lượt prompt|prompt turn limit/i.test(msg)) {
+    return { label: "Hết lượt prompt", variant: "warning", title: msg || "Đã chạm giới hạn lượt/prompt" };
   }
   if (ec === "ssrf_blocked") {
     return { label: "SSRF chặn", variant: "error", title: msg || "URL upstream bị chặn bởi kiểm tra an toàn SSRF" };
@@ -235,6 +241,9 @@ export function formatTurnErrorStageBadge(turn: {
   }
   if (ecs.has("ssrf_blocked")) {
     return { label: "SSRF chặn", variant: "error", title: "Trong lượt có request bị SSRF guard chặn" };
+  }
+  if (ecs.has("turn_limit")) {
+    return { label: "Hết lượt prompt", variant: "warning", title: "Trong lượt có request chạm giới hạn lượt/prompt" };
   }
   if (ecs.has("429")) {
     return { label: "Upstream 429", variant: "warning", title: "Trong lượt có request gặp Upstream 429 / Quota" };

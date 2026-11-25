@@ -1,8 +1,8 @@
 # SKILL.md — Agent CLI `nhctl` & Routing Studio Skill (`v1.0.0`)
 
-> **Phiên bản:** `1.0.0` | **Cập nhật:** `2026-11-23`  
+> **Phiên bản:** `1.0.0` | **Cập nhật:** `2026-11-25`  
 > **Mục tiêu:** Quy chuẩn thao tác cấu hình định tuyến, catalog, client và nhật ký của `nh-router` bằng **CLI `nhctl ... --json` (ưu tiên số 1)** hoặc HTTP JSON (`/api/agent/tool`), thay cho thao tác click giao diện.  
-> **Trạng thái triển khai (`2026-11-23`):** Đã triển khai hoàn tất trong `L2_domain` + `L4a_cli` + `L4b_http` (`v0.3.0`, **`86/86` atoms `APPROVED`**, **`22/22` tool parity** đã kiểm chứng bằng `nhctl schema --json` và `tests/e2e/`).
+> **Trạng thái triển khai (`2026-11-25`):** Đã triển khai hoàn tất trong `L2_domain` + `L4a_cli` + `L4b_http` (`v0.4.1`, **`102/102` atoms `APPROVED`**, **`22/22` tool parity** đã kiểm chứng bằng `nhctl schema --json` và `tests/e2e/`).
 
 ---
 
@@ -78,7 +78,9 @@ nhctl provider probe <provider_id> --json
 nhctl leg list --json
 nhctl leg add --id A-1 --provider prov-a --name "GPT Main" --model gpt-5 --json
 nhctl key add --leg A-1 --type api_key --label "Primary" --secret "<SECRET>" --json
+nhctl key update <cred_id> --max-requests-per-turn 6 --json
 nhctl key test <cred_id> --json
+nhctl draft simulate <draft_id> --client <cid> --turn-requests 18 --json
 
 # Clients & Token
 nhctl client list --json

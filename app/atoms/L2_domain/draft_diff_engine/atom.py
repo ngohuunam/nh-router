@@ -110,7 +110,10 @@ def _compute_diff(
             if bool(new_sup) != bool(live_sup):
                 ch.append(f"{ck} supported={bool(new_sup)}")
                 destr = destr or (bool(live_sup) and not bool(new_sup))
-        for k in ("allow_context_up_to", "allow_output_up_to", "time_windows", "error_script_preset", "error_script"):
+        for k in (
+            "allow_context_up_to", "allow_output_up_to", "max_requests_per_turn",
+            "allow_requests_per_turn", "time_windows", "error_script_preset", "error_script",
+        ):
             if k in f and f[k] != lg.get(k):
                 ch.append(k)
         if ch:

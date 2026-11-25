@@ -18,6 +18,7 @@ from protocol_bridge import DiagnosticWarning, InvalidProtocolPayloadError, Side
 from app.atoms.L0_foundation.log_correlation import LogCorrelationContext, RequestEventCollector, bind_log_context, sanitize_trace_id
 from app.atoms.L1_persistence.snapshot_ram_cache import RoutingSnapshot
 from app.atoms.L1_persistence.sqlite_tx import DbPath
+from app.atoms.L1_persistence.turn_usage_tracker import get_turn_usage
 from app.atoms.L2_domain.request_classifier import classify_request
 from app.atoms.L2_domain.routing_selector import RouteSelection, SelectorNotFoundError, select_candidate_legs
 from app.atoms.L3_protocol_bridge.bridge_client_pool import get_protocol_sidecar, resolve_client_capabilities
@@ -31,10 +32,8 @@ from app.atoms.L3_protocol_bridge.stream_log_flusher import (
     _build_log_bundle, _f, _merge_hdrs, build_request_logged_sse_event, flush_proxy_log_sync, format_sse_error_event,
 )
 from app.atoms.L3_protocol_bridge.stream_sse_consumer import _PrimedStreamIter, consume_upstream_stream, translate_non_stream_response
-from app.atoms.L3_protocol_bridge.upstream_http_executor import (
-    AttemptTrace, ExecutionOptions, OpenUpstreamStream, StreamConcurrencyError, StreamConsumerResult,
-    execute_media_passthrough, execute_upstream_request,
-)
+from app.atoms.L3_protocol_bridge.upstream_http_executor import (AttemptTrace, ExecutionOptions, OpenUpstreamStream, StreamConcurrencyError,
+    StreamConsumerResult, execute_media_passthrough, execute_upstream_request)
 from app.atoms.L3_protocol_bridge.wire_trace_recorder import record_wire_trace_event
 
 LOGGER = logging.getLogger(__name__)
@@ -121,7 +120,8 @@ async def bridge_proxy_request(
                 sess_src, turn_src = inbound.session_source, inbound.turn_source
                 pfx, src_p, c_stream, uprompt = inbound.prefix_hash, inbound.src_proto, inbound.client_stream, inbound.user_prompt
                 req_model = inbound.model
-            sel = select_candidate_legs(snapshot, prof, client_id=cid, requested_model=req_model)
+            tu = get_turn_usage(eff_db, sid, tid, turn_source=turn_src, now=opts.now_ts)
+            sel = select_candidate_legs(snapshot, prof, client_id=cid, requested_model=req_model, turn_usage=tu)
         except (StatelessGuardError, InvalidProtocolPayloadError) as exc:
             return await _log_bridge_error(
                 request_id=request_id, client=client, snapshot=snapshot, eff_db=eff_db, on_request_logged=on_request_logged,
@@ -135,7 +135,6 @@ async def bridge_proxy_request(
                 body={"error": {"message": str(exc), "code": "unassigned_type"}}, pfx=pfx, up=uprompt, trc_id=trc_id,
                 sess_src=sess_src, turn_src=turn_src, src_proto=src_p, req_pay=payload, is_st=bool(c_stream),
             )
-
         with bind_log_context(session_id=sid, turn_id=tid):
             ccaps = resolve_client_capabilities(src_p)
 
@@ -169,6 +168,7 @@ async def bridge_proxy_request(
                 )
                 return StreamConsumerResult(True, 200, body=body, usage=usage, warnings=tuple(tw))
 
+            opts = replace(opts, session_id=sid, turn_id=tid, turn_source=turn_src)
             try:
                 if is_media:
                     out = await execute_media_passthrough(path, payload, sel, http_client=http_client, options=opts)

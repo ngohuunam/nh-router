@@ -1373,3 +1373,88 @@ def test_rem13_rc11_retry_followed_by_cap_reached_preserves_attempt_no(
     assert rc11_ev["attempt_no"] == 1 and rc11_ev["attempt_uid"] == "req-rem13-rc11:a1"
     assert inv_ev["attempt_no"] == 2 and inv_ev["attempt_uid"] == "req-rem13-rc11:a2"
     assert cap_ev["attempt_no"] == 7 and cap_ev["attempt_uid"] == "req-rem13-rc11:a7"
+
+
+def test_turn_limit_reactive_provider_skip_and_no_cooldown(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.atoms.L0_foundation.log_correlation import LogCorrelationContext, RequestEventCollector, bind_log_context
+    from app.atoms.L1_persistence.turn_usage_tracker import get_turn_usage, reset_turn_usage_store
+
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key = Fernet.generate_key()
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", key.decode())
+    reset_turn_usage_store()
+    db_path = tmp_path / "l3_reactive_tl.db"
+    init_database(db_path)
+    with transaction(db_path) as conn:
+        create_provider(conn, {
+            "id": "p1", "name": "P1", "prefix": "P1", "base_url": "http://127.0.0.1:9191",
+            "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+            "max_requests_per_turn": 20, "turn_limit_error_patterns": ["custom prompt cap"],
+        })
+        create_leg(conn, {"id": "P1-1", "provider_id": "p1", "name": "L1", "model_id": "gpt-4o"})
+        add_leg_credential(conn, "P1-1", {"id": "c-p1-1", "cred_type": "api_key", "label": "k1", "secret": "sk-p1-1-secret"})
+        create_leg(conn, {"id": "P1-2", "provider_id": "p1", "name": "L2", "model_id": "gpt-4o"})
+        add_leg_credential(conn, "P1-2", {"id": "c-p1-2", "cred_type": "api_key", "label": "k2", "secret": "sk-p1-2-secret"})
+        create_provider(conn, {
+            "id": "p2", "name": "P2", "prefix": "P2", "base_url": "http://127.0.0.1:9192",
+            "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+        })
+        create_leg(conn, {"id": "P2-1", "provider_id": "p2", "name": "B1", "model_id": "gpt-4o"})
+        add_leg_credential(conn, "P2-1", {"id": "c-p2-1", "cred_type": "api_key", "label": "k3", "secret": "sk-p2-1-secret"})
+        ctx = build_ui_admin_context({"origin": "http://127.0.0.1", "host": "127.0.0.1"}, method="POST", client_host="127.0.0.1")
+        d = create_draft(conn, ctx)
+        create_template(conn, ctx, d["draft_id"], name="T-TL", id="tpl-tl")
+        for lid in ("P1-1", "P1-2", "P2-1"):
+            add_leg(conn, ctx, d["draft_id"], template_id="tpl-tl", leg_id=lid)
+        assign_template(conn, ctx, d["draft_id"], client_id="cli-assistant", request_type="TEXT_TOOL", template_id="tpl-tl")
+        commit_draft(conn, ctx, d["draft_id"], base_version=d["base_version"])
+    snap = refresh_snapshot_from_db(db_path, force=True)
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions", headers={},
+        payload={"model": "router", "messages": [{"role": "user", "content": "hi"}]},
+        client_id="cli-assistant", request_id="req-tl-react",
+    )
+    sel = select_candidate_legs(snap, inbound.profile, client_id="cli-assistant")
+    ports: list[int] = []
+
+    def _handler(req: httpx.Request) -> httpx.Response:
+        ports.append(req.url.port or 0)
+        if req.url.port == 9191:
+            return httpx.Response(400, json={"error": {"message": "Custom Prompt Cap hit on turn"}})
+        return httpx.Response(200, json={
+            "id": "c_ok", "model": "gpt-4o",
+            "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "backup ok"}}],
+            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+        })
+
+    col = RequestEventCollector()
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_handler), follow_redirects=False) as client:
+            with bind_log_context(LogCorrelationContext(request_id="req-tl-react"), collector=col):
+                return await execute_upstream_request(
+                    inbound, sel, http_client=client, sidecar=InMemoryLRUSidecar(),
+                    options=ExecutionOptions(
+                        db_path=db_path, aead_key=key, session_id="sess-react",
+                        turn_id="turn-react-1", turn_source="payload:user_turn",
+                    ),
+                )
+
+    out = asyncio.run(_run())
+    assert out.ok is True and out.leg.id == "P2-1"
+    # P1-1 failed reactive at provider level -> sibling leg P1-2 skipped as gate_blocked (never called port 9191 twice)
+    assert ports == [9191, 9192]
+    assert out.attempts[0].error_class == "turn_limit" and out.attempts[0].error_code == "turn_limit_reached"
+    assert out.attempts[1].attempt_kind == "gate_blocked" and "Provider" in out.attempts[1].gate_reason
+    tu = get_turn_usage(db_path, "sess-react", "turn-react-1", turn_source="payload:user_turn")
+    assert tu.is_provider_exhausted("p1") and tu.provider_used("p2") == 1
+    evs = col.snapshot()
+    assert any(e["event_code"] == "NH_TURN_LIMIT_REACTIVE" and e["field"] == "provider" for e in evs)
+    assert any(
+        e["event_code"] == "NH_TURN_LIMIT_BLOCKED" and e["leg_id"] == "P1-2" and e["context"]["phase"] == "failover"
+        for e in evs
+    )
+    with sqlite3.connect(db_path) as conn:
+        st1 = conn.execute("SELECT status FROM leg_credentials WHERE id = 'c-p1-1'").fetchone()[0]
+    assert st1 == "active"  # NEVER punished with global cooldown/dead
+    reset_turn_usage_store()

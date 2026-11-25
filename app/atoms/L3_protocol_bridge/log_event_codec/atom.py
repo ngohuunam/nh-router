@@ -73,6 +73,8 @@ def classify_bridge_code(code: str, *, has_wire_shape: bool = False, stage: str 
         return "INFO", "control_audit"
     if c.startswith("NH_GATE_"):
         return ("WARNING" if c == "NH_GATE_BLOCKED_ALL" else "DEBUG"), "routing_gate"
+    if c.startswith("NH_TURN_LIMIT_"):
+        return ("INFO" if c == "NH_TURN_LIMIT_CRED_SKIPPED" else "WARNING"), "routing_gate"
     return "WARNING", ("stream_drift" if stage == "stream" else ("response_drift" if has_wire_shape else "bridge"))
 
 

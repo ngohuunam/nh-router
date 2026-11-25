@@ -19,6 +19,7 @@ export function renderStudioDialogs(opts: {
   simHasTool: boolean;
   simMaxContext: string;
   simMaxOutput: string;
+  simTurnRequests?: string;
   simResult: Record<string, unknown> | null;
   busy: boolean;
   onCreateName: (v: string) => void;
@@ -36,6 +37,7 @@ export function renderStudioDialogs(opts: {
   onSimHasTool: (v: boolean) => void;
   onSimMaxContext: (v: string) => void;
   onSimMaxOutput: (v: string) => void;
+  onSimTurnRequests?: (v: string) => void;
   onSimRun: () => void;
   onSimClose: () => void;
 }) {
@@ -111,6 +113,7 @@ export function renderStudioDialogs(opts: {
           <nh-select label="Loại request" .options=${["TEXT_TOOL", "VISION", "IMAGE", "VIDEO"].map((x) => ({ value: x, label: x }))} .value=${opts.simType} @nh-change=${(e: CustomEvent) => opts.onSimType(e.detail.value)}></nh-select>
           <nh-form-field label="Context ước lượng (token)" type="number" placeholder="vd: 32000" .value=${opts.simMaxContext} @nh-input=${(e: CustomEvent) => opts.onSimMaxContext(e.detail.value)}></nh-form-field>
           <nh-form-field label="Max output yêu cầu (token)" type="number" placeholder="vd: 128000" .value=${opts.simMaxOutput} @nh-input=${(e: CustomEvent) => opts.onSimMaxOutput(e.detail.value)}></nh-form-field>
+          <nh-form-field label="Số lượt đã gọi trong prompt" type="number" placeholder="vd: 18 (mặc định 0)" .value=${opts.simTurnRequests ?? ""} @nh-input=${(e: CustomEvent) => opts.onSimTurnRequests?.(e.detail.value)}></nh-form-field>
         </div>
         ${opts.simType === "TEXT_TOOL"
           ? html`<nh-form-field kind="switch" label="Request có kèm Tool / Function calling" .checked=${opts.simHasTool} @nh-change=${(e: CustomEvent<{ checked: boolean }>) => opts.onSimHasTool(Boolean(e.detail.checked))}></nh-form-field>`

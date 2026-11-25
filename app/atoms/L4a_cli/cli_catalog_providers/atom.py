@@ -62,7 +62,7 @@ def _parse_json(raw: Any, name: str) -> Any:
     if raw is None or not isinstance(raw, str):
         return raw
     if not raw.strip():
-        return [] if name == "time_windows_json" else {}
+        return [] if name in ("time_windows_json", "turn_limit_error_patterns_json") else {}
     try:
         return json.loads(raw)
     except json.JSONDecodeError as exc:
@@ -73,7 +73,8 @@ def _collect(ns: argparse.Namespace, scalars: tuple[str, ...], jsons: tuple[str,
     out: dict[str, Any] = {k: getattr(ns, k) for k in scalars if getattr(ns, k, None) is not None}
     for k in jsons:
         if (v := getattr(ns, k, None)) is not None:
-            out[k] = _parse_json(v, k)
+            dst = "turn_limit_error_patterns" if k == "turn_limit_error_patterns_json" else k
+            out[dst] = _parse_json(v, k)
     return out
 
 
@@ -122,9 +123,10 @@ def _cmd_provider_add(ns: argparse.Namespace, ctx: InvocationContext) -> CliResu
     scalars = (
         "id", "name", "prefix", "base_url", "protocol", "auth_mode",
         "billing_mode", "status", "balance_api_path", "poll_interval_sec",
-        "topup_url", "manage_url", "plan_name", "quota_unit", "quota_limit", "reset_day",
+        "topup_url", "manage_url", "plan_name", "quota_unit", "quota_limit",
+        "reset_day", "max_requests_per_turn", "allow_requests_per_turn",
     )
-    data = _collect(ns, scalars, ("protocol_capabilities_json", "extra_json"))
+    data = _collect(ns, scalars, ("protocol_capabilities_json", "extra_json", "turn_limit_error_patterns_json"))
     try:
         with closing(open_cli_db()) as conn:
             with transaction(conn) as tx:
@@ -146,9 +148,10 @@ def _cmd_provider_update(ns: argparse.Namespace, ctx: InvocationContext) -> CliR
     scalars = (
         "name", "prefix", "base_url", "protocol", "auth_mode",
         "billing_mode", "status", "balance_api_path", "poll_interval_sec",
-        "topup_url", "manage_url", "plan_name", "quota_unit", "quota_limit", "reset_day",
+        "topup_url", "manage_url", "plan_name", "quota_unit", "quota_limit",
+        "reset_day", "max_requests_per_turn", "allow_requests_per_turn",
     )
-    patch = _collect(ns, scalars, ("protocol_capabilities_json", "extra_json"))
+    patch = _collect(ns, scalars, ("protocol_capabilities_json", "extra_json", "turn_limit_error_patterns_json"))
     if not patch:
         raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", "At least one update flag is required")
     try:

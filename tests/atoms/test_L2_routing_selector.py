@@ -612,3 +612,24 @@ def test_simulate_requested_model_promotion_and_max_output_zero() -> None:
     assert res_mini.final_status == 200
     assert res_mini.leg_id == "A-2"
     assert res_mini.path_summary == "A-2"
+
+
+def test_simulate_turn_request_count_rotates_legs_and_draft_overlay() -> None:
+    cat = _base_catalog()
+    cat["legs"][0]["max_requests_per_turn"] = 5
+    cat["legs"][0]["allow_requests_per_turn"] = 3
+    view = overlay_draft_state(_base_draft_state(), cat, _base_clients())
+
+    res_under = simulate(view, client="MainClient", turn_request_count=2)
+    assert res_under.final_status == 200 and res_under.leg_id == "A-1"
+
+    res_over = simulate(view, client="MainClient", turn_request_count=3)
+    assert res_over.final_status == 200 and res_over.leg_id == "A-2"
+
+    # Draft override adjusts leg limit cleanly (allow -> 5)
+    draft_ov = _base_draft_state()
+    draft_ov["leg_overrides"] = {"A-1": {"fields": {"max_requests_per_turn": 7}}}
+    view_ov = overlay_draft_state(draft_ov, cat, _base_clients())
+    assert view_ov["legs_by_id"]["A-1"]["allow_requests_per_turn"] == 5
+    res_ov = simulate(view_ov, client="MainClient", turn_request_count=3)
+    assert res_ov.final_status == 200 and res_ov.leg_id == "A-1"

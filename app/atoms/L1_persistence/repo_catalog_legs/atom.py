@@ -11,56 +11,35 @@ import sqlite3
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
-from app.atoms.L1_persistence.repo_catalog_providers import (
-    _PROV_JSON,
-    _chk_pcaps,
-    _enum,
-    _ts,
-    get_provider,
-)
+from app.atoms.L1_persistence.repo_catalog_providers import _PROV_JSON, _chk_pcaps, _enum, _ts, get_provider
 from app.atoms.L1_persistence.repo_row_codec import (
-    CatalogConflictError,
-    CatalogValidationError,
-    apply_catalog_patch,
-    bump_catalog_revision,
-    insert_catalog_row,
-    next_leg_id,
-    one_row,
-    parse_catalog_bool,
-    parse_catalog_int,
-    pick_json_field,
-    req_str_field,
-    rows_to_dicts,
-    validate_entity_id,
+    CatalogConflictError, CatalogValidationError, apply_catalog_patch, bump_catalog_revision,
+    insert_catalog_row, next_leg_id, one_row, parse_catalog_bool, parse_catalog_int,
+    pick_json_field, req_str_field, rows_to_dicts, validate_entity_id,
 )
+from app.atoms.L1_persistence.turn_usage_tracker import normalize_turn_limit_pair
 
 DEFAULT_LEG_CAPABILITIES: dict[str, dict[str, Any]] = {
-    "TEXT": {"supported": True, "mode": "allow"},
-    "TOOL": {"supported": True, "mode": "allow"},
-    "VISION": {"supported": True, "mode": "block"},
-    "IMAGE": {"supported": True, "mode": "block"},
+    "TEXT": {"supported": True, "mode": "allow"}, "TOOL": {"supported": True, "mode": "allow"},
+    "VISION": {"supported": True, "mode": "block"}, "IMAGE": {"supported": True, "mode": "block"},
     "VIDEO": {"supported": True, "mode": "block"},
 }
 DEFAULT_ERROR_SCRIPT: dict[str, list[dict[str, Any]]] = {
     "5xx": [{"action": "retry", "times": 1}, {"action": "next_leg"}],
     "429": [{"action": "cooldown_key", "seconds": 15}, {"action": "next_key"}, {"action": "next_leg"}],
-    "timeout": [{"action": "next_leg"}],
-    "stream_error": [{"action": "stop"}],
+    "timeout": [{"action": "next_leg"}], "stream_error": [{"action": "stop"}],
     "key_exhausted": [{"action": "mark_key_dead"}, {"action": "next_key"}, {"action": "next_leg"}],
     "4xx": [{"action": "stop"}],
 }
 _CRED_COLS = (
     "id, leg_id, cred_type, label, masked_value, key_fingerprint, key_generation, "
     "oauth_email, oauth_expires_at, status, cooldown_until, last_used_at, "
-    "total_requests, last_error, sort_order, created_at"
+    "total_requests, last_error, sort_order, max_requests_per_turn, allow_requests_per_turn, created_at"
 )
 _LEG_JSON = {
-    "catalog_capabilities_json": ("catalog_capabilities", {}),
-    "capabilities_json": ("capabilities", {}),
-    "protocol_capabilities_json": ("protocol_capabilities", {}),
-    "time_windows_json": ("time_windows", []),
-    "error_script_json": ("error_script", {}),
-    "pricing_json": ("pricing", {}),
+    "catalog_capabilities_json": ("catalog_capabilities", {}), "capabilities_json": ("capabilities", {}),
+    "protocol_capabilities_json": ("protocol_capabilities", {}), "time_windows_json": ("time_windows", []),
+    "error_script_json": ("error_script", {}), "pricing_json": ("pricing", {}),
 }
 _LEG_BOUNDS = ("max_context", "allow_context_up_to", "max_output", "allow_output_up_to")
 _LEG_SCALAR = {"name", "model_id", "enabled", *_LEG_BOUNDS, "error_script_preset"}
@@ -157,6 +136,10 @@ def create_leg(
     ac = parse_catalog_int(data.get("allow_context_up_to", min(128000, mc)), "allow_context_up_to")
     ao = parse_catalog_int(data.get("allow_output_up_to", min(8192, mo)), "allow_output_up_to")
     _chk_bounds(mc, ac, mo, ao)
+    mt, at = normalize_turn_limit_pair(
+        data.get("max_requests_per_turn"), data.get("allow_requests_per_turn"),
+        has_max="max_requests_per_turn" in data, has_allow="allow_requests_per_turn" in data,
+    )
     caps = _chk_gate_caps(pick_json_field(data, "capabilities", DEFAULT_LEG_CAPABILITIES, dict), "capabilities")
     cat_caps = _chk_gate_caps(pick_json_field(data, "catalog_capabilities", caps, dict), "catalog_capabilities")
     pcaps = _chk_pcaps(pick_json_field(data, "protocol_capabilities", {}, dict), prov["protocol"], caps_validator)
@@ -174,6 +157,8 @@ def create_leg(
         "allow_context_up_to": ac,
         "max_output": mo,
         "allow_output_up_to": ao,
+        "max_requests_per_turn": mt,
+        "allow_requests_per_turn": at,
         "catalog_capabilities_json": json.dumps(cat_caps),
         "capabilities_json": json.dumps(caps),
         "protocol_capabilities_json": json.dumps(pcaps),
@@ -235,6 +220,14 @@ def update_leg(
                 val = obj
             sets.append(f"{b}_json = ?")
             args.append(json.dumps(val))
+    if "max_requests_per_turn" in patch or "allow_requests_per_turn" in patch:
+        mt, at = normalize_turn_limit_pair(
+            patch.get("max_requests_per_turn"), patch.get("allow_requests_per_turn"),
+            has_max="max_requests_per_turn" in patch, has_allow="allow_requests_per_turn" in patch,
+            cur_max=cur.get("max_requests_per_turn"), cur_allow=cur.get("allow_requests_per_turn"),
+        )
+        sets.extend(["max_requests_per_turn = ?", "allow_requests_per_turn = ?"])
+        args.extend([mt, at])
     if sets:
         sets.append("entity_revision = entity_revision + 1")
     apply_catalog_patch(conn, "legs", sets, args, leg_id, ts, "Leg")

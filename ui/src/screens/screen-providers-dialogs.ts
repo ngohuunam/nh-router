@@ -40,6 +40,9 @@ export interface ProviderFormState {
   manage_url: string;
   plan_name: string;
   quota_limit: string;
+  max_requests_per_turn: string;
+  allow_requests_per_turn: string;
+  turn_limit_error_patterns: string;
 }
 
 export interface LegFormState {
@@ -52,6 +55,8 @@ export interface LegFormState {
   allow_context_up_to: string;
   max_output: string;
   allow_output_up_to: string;
+  max_requests_per_turn: string;
+  allow_requests_per_turn: string;
   capabilities: LegCapsMap;
   copy_keys_from_leg_id: string;
   copy_provider_keys: boolean;
@@ -63,7 +68,37 @@ export type LegFieldKey =
   | "max_context"
   | "allow_context_up_to"
   | "max_output"
-  | "allow_output_up_to";
+  | "allow_output_up_to"
+  | "max_requests_per_turn"
+  | "allow_requests_per_turn";
+
+export function syncTurnLimitPair(prevMax: string, prevAllow: string, nextMax: string): string {
+  const trimmed = nextMax.trim();
+  if (trimmed === "") return "";
+  const m = Number(trimmed);
+  if (!Number.isInteger(m) || m < 1) return prevAllow;
+  const defNext = String(Math.max(1, m - 2));
+  const oldM = Number(prevMax.trim());
+  const oldDef = Number.isInteger(oldM) && oldM >= 1 ? String(Math.max(1, oldM - 2)) : "";
+  const curAllow = prevAllow.trim();
+  if (curAllow === "" || curAllow === oldDef || Number(curAllow) > m) return defNext;
+  return prevAllow;
+}
+
+export function validateTurnLimitPair(maxRaw: string, allowRaw: string): { maxErr: string; allowErr: string } {
+  const mTrim = maxRaw.trim();
+  const aTrim = allowRaw.trim();
+  const m = mTrim === "" ? null : Number(mTrim);
+  const a = aTrim === "" ? null : Number(aTrim);
+  const mBad = m !== null && (!Number.isInteger(m) || m < 1);
+  const aBad = a !== null && (!Number.isInteger(a) || a < 1);
+  const maxErr = mBad ? "Phải là số nguyên >= 1" : "";
+  let allowErr = aBad ? "Phải là số nguyên >= 1" : "";
+  if (!maxErr && !allowErr && m !== null && a !== null && a > m) {
+    allowErr = `Không vượt quá giới hạn tối đa (${m})`;
+  }
+  return { maxErr, allowErr };
+}
 
 export function renderProviderDialogs(opts: {
   provForm: ProviderFormState;
@@ -76,8 +111,11 @@ export function renderProviderDialogs(opts: {
   providerKeyOptions: Array<{ value: string; label: string }>;
   keyTargetLegId: string;
   keyTargetLegLabel?: string;
+  keyEditCredId?: string;
   keyLabel: string;
   keySecret: string;
+  keyMaxTurns?: string;
+  keyAllowTurns?: string;
   keyCopyFromId: string;
   deleteConfirmTitle: string;
   busy: boolean;
@@ -93,7 +131,7 @@ export function renderProviderDialogs(opts: {
   onLegDelete: () => void;
   onLegClose: () => void;
   onProbeModels: () => void;
-  onKeyField: (k: "label" | "secret", v: string) => void;
+  onKeyField: (k: "label" | "secret" | "max_requests_per_turn" | "allow_requests_per_turn", v: string) => void;
   onKeyCopyFromChange: (credId: string) => void;
   onKeySave: () => void;
   onKeyClose: () => void;
@@ -102,6 +140,9 @@ export function renderProviderDialogs(opts: {
 }) {
   const pf = opts.provForm;
   const lf = opts.legForm;
+  const keyEditId = String(opts.keyEditCredId || "");
+  const keyMax = String(opts.keyMaxTurns ?? "");
+  const keyAllow = String(opts.keyAllowTurns ?? "");
   const mc = Number(lf.max_context);
   const ac = Number(lf.allow_context_up_to);
   const mo = Number(lf.max_output);
@@ -114,7 +155,12 @@ export function renderProviderDialogs(opts: {
   const aoErr = !Number.isInteger(ao) || ao <= 0
     ? "Phải là số nguyên > 0"
     : (!moErr && ao > mo ? `Không vượt quá Max output (${mo})` : "");
-  const legInvalid = !lf.model_id.trim() || Boolean(mcErr || acErr || moErr || aoErr);
+  const provTurnErr = validateTurnLimitPair(pf.max_requests_per_turn, pf.allow_requests_per_turn);
+  const legTurnErr = validateTurnLimitPair(lf.max_requests_per_turn, lf.allow_requests_per_turn);
+  const keyTurnErr = validateTurnLimitPair(keyMax, keyAllow);
+  const provInvalid = !pf.name.trim() || !pf.base_url.trim() || Boolean(provTurnErr.maxErr || provTurnErr.allowErr);
+  const legInvalid = !lf.model_id.trim() || Boolean(mcErr || acErr || moErr || aoErr || legTurnErr.maxErr || legTurnErr.allowErr);
+  const keyInvalid = Boolean(keyTurnErr.maxErr || keyTurnErr.allowErr) || (!keyEditId && !opts.keyCopyFromId && !opts.keySecret.trim());
   const copySwitchLabel = lf.copy_keys_from_leg_id
     ? `Sao chép ${opts.cloneKeyCount} key từ leg gốc (${lf.copy_keys_from_leg_id}) sang leg mới`
     : `Gắn sẵn ${opts.cloneKeyCount} key hiện có của Provider này`;
@@ -141,7 +187,10 @@ export function renderProviderDialogs(opts: {
           ${pf.billing_mode === "subscription"
             ? html`<nh-form-field label="Hạn mức gói (số)" type="number" .value=${pf.quota_limit} @nh-input=${(e: CustomEvent) => opts.onProvField("quota_limit", e.detail.value)}></nh-form-field>`
             : nothing}
+          <nh-form-field label="Giới hạn lượt/prompt tối đa (max)" type="number" placeholder="Để trống = không giới hạn" hint="Ví dụ: 20 lượt" error=${provTurnErr.maxErr} .value=${pf.max_requests_per_turn} @nh-input=${(e: CustomEvent) => opts.onProvField("max_requests_per_turn", e.detail.value)}></nh-form-field>
+          <nh-form-field label="Ngưỡng xoay sớm (allow, mặc định max-2)" type="number" placeholder="Tự động max - 2" hint="Áp dụng chung toàn bộ leg thuộc Provider" error=${provTurnErr.allowErr} .value=${pf.allow_requests_per_turn} @nh-input=${(e: CustomEvent) => opts.onProvField("allow_requests_per_turn", e.detail.value)}></nh-form-field>
         </div>
+        <nh-form-field kind="textarea" label="Mẫu lỗi hết lượt tùy chỉnh (mỗi dòng 1 chuỗi hoặc re:...)" placeholder="max turns exceeded&#10;re:turn_limit.*reached" hint="Dùng để phát hiện reactive khi upstream trả lỗi vượt lượt" .value=${pf.turn_limit_error_patterns} @nh-input=${(e: CustomEvent) => opts.onProvField("turn_limit_error_patterns", e.detail.value)}></nh-form-field>
         ${opts.provIsEdit
           ? html`<nh-form-field
               kind="switch"
@@ -156,7 +205,7 @@ export function renderProviderDialogs(opts: {
       </div>`}
       .footer=${html`
         <nh-button variant="secondary" label="Hủy" @nh-click=${opts.onProvClose}></nh-button>
-        <nh-button variant="primary" label=${opts.provIsEdit ? "Lưu Provider" : "Tạo Provider"} ?loading=${opts.busy} ?disabled=${!pf.name.trim() || !pf.base_url.trim()} @nh-click=${opts.onProvSave}></nh-button>
+        <nh-button variant="primary" label=${opts.provIsEdit ? "Lưu Provider" : "Tạo Provider"} ?loading=${opts.busy} ?disabled=${provInvalid} @nh-click=${opts.onProvSave}></nh-button>
       `}
       @nh-dialog-close=${opts.onProvClose}
     ></nh-dialog>
@@ -186,6 +235,8 @@ export function renderProviderDialogs(opts: {
           <nh-form-field label="Cổng cho phép context tới" type="number" hint="Request vượt ngưỡng sẽ bị chặn ở AND-Gate" error=${acErr} .value=${lf.allow_context_up_to} @nh-input=${(e: CustomEvent) => opts.onLegField("allow_context_up_to", e.detail.value)}></nh-form-field>
           <nh-form-field label="Max output tối đa (token)" type="number" error=${moErr} .value=${lf.max_output} @nh-input=${(e: CustomEvent) => opts.onLegField("max_output", e.detail.value)}></nh-form-field>
           <nh-form-field label="Cổng cho phép output tới" type="number" hint="Request đòi max_tokens vượt ngưỡng sẽ bị chặn" error=${aoErr} .value=${lf.allow_output_up_to} @nh-input=${(e: CustomEvent) => opts.onLegField("allow_output_up_to", e.detail.value)}></nh-form-field>
+          <nh-form-field label="Giới hạn lượt/prompt tối đa (max)" type="number" placeholder="Để trống = theo Provider/không giới hạn" error=${legTurnErr.maxErr} .value=${lf.max_requests_per_turn} @nh-input=${(e: CustomEvent) => opts.onLegField("max_requests_per_turn", e.detail.value)}></nh-form-field>
+          <nh-form-field label="Ngưỡng xoay sớm (allow, mặc định max-2)" type="number" placeholder="Tự động max - 2" error=${legTurnErr.allowErr} .value=${lf.allow_requests_per_turn} @nh-input=${(e: CustomEvent) => opts.onLegField("allow_requests_per_turn", e.detail.value)}></nh-form-field>
         </div>
         ${opts.legIsEdit
           ? html`<nh-form-field
@@ -239,9 +290,9 @@ export function renderProviderDialogs(opts: {
     <nh-dialog
       id="key-dlg"
       closedby="closerequest"
-      heading=${`Thêm API Key cho ${opts.keyTargetLegLabel || opts.keyTargetLegId}`}
+      heading=${keyEditId ? "Sửa API Key" : `Thêm API Key cho ${opts.keyTargetLegLabel || opts.keyTargetLegId}`}
       .body=${html`<div class="nh-stack">
-        ${opts.providerKeyOptions.length > 0
+        ${!keyEditId && opts.providerKeyOptions.length > 0
           ? html`<nh-select
               label="Chép nhanh Key đã có trong Provider"
               .options=${[{ value: "", label: "Nhập key mới..." }, ...opts.providerKeyOptions]}
@@ -250,18 +301,24 @@ export function renderProviderDialogs(opts: {
             ></nh-select>`
           : nothing}
         <nh-form-field label="Nhãn key" placeholder="vd: Key Chính #1" .value=${opts.keyLabel} @nh-input=${(e: CustomEvent) => opts.onKeyField("label", e.detail.value)}></nh-form-field>
-        ${!opts.keyCopyFromId
+        ${!keyEditId && !opts.keyCopyFromId
           ? html`<div class="nh-form-field">
               <div class="nh-form-field__label-row">
                 <label class="nh-form-field__label">Giá trị API Key *</label>
               </div>
               <nh-masked-secret kind="input" label="Giá trị API Key" placeholder="sk-..." .value=${opts.keySecret} .copyable=${false} @nh-input=${(e: CustomEvent) => opts.onKeyField("secret", e.detail.value)}></nh-masked-secret>
             </div>`
-          : html`<p class="nh-kpi-sub" style="margin:0;">Key sẽ được sao chép mã hóa trực tiếp trên server mà không cần nhập lại chuỗi bí mật.</p>`}
+          : (!keyEditId ? html`<p class="nh-kpi-sub" style="margin:0;">Key sẽ được sao chép mã hóa trực tiếp trên server mà không cần nhập lại chuỗi bí mật.</p>` : nothing)}
+        ${keyEditId || !opts.keyCopyFromId
+          ? html`<div class="nh-grid-2">
+              <nh-form-field label="Giới hạn lượt/prompt tối đa (max)" type="number" placeholder="Để trống = không giới hạn" error=${keyTurnErr.maxErr} .value=${keyMax} @nh-input=${(e: CustomEvent) => opts.onKeyField("max_requests_per_turn", e.detail.value)}></nh-form-field>
+              <nh-form-field label="Ngưỡng xoay sớm (allow, mặc định max-2)" type="number" placeholder="Tự động max - 2" error=${keyTurnErr.allowErr} .value=${keyAllow} @nh-input=${(e: CustomEvent) => opts.onKeyField("allow_requests_per_turn", e.detail.value)}></nh-form-field>
+            </div>`
+          : nothing}
       </div>`}
       .footer=${html`
         <nh-button variant="secondary" label="Hủy" @nh-click=${opts.onKeyClose}></nh-button>
-        <nh-button variant="primary" label=${opts.keyCopyFromId ? "Chép Key sang Leg này" : "Lưu Key (mã hóa)"} ?loading=${opts.busy} ?disabled=${!opts.keyCopyFromId && !opts.keySecret.trim()} @nh-click=${opts.onKeySave}></nh-button>
+        <nh-button variant="primary" label=${keyEditId ? "Lưu thay đổi" : (opts.keyCopyFromId ? "Chép Key sang Leg này" : "Lưu Key (mã hóa)")} ?loading=${opts.busy} ?disabled=${keyInvalid} @nh-click=${opts.onKeySave}></nh-button>
       `}
       @nh-dialog-close=${opts.onKeyClose}
     ></nh-dialog>

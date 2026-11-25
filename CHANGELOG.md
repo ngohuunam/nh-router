@@ -2,6 +2,52 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.1] - 2026-11-25
+
+> Agent: **Antigravity** · Session Ref: `antigravity/20261125-1430`
+
+### Changed / Added — Hoàn Thiện Log, Phân Loại Lỗi & Wire Trace cho Giới Hạn Lượt Prompt (`Turn Limit`)
+
+- **L2 Domain (`turn_limit_policy`, `error_script_classifier`, `routing_candidate_picker`):**
+  - `turn_limit_policy` bổ sung `classify_turn_limit_gate_reason(reason)` tách chuẩn lý do chặn Cổng AND thành `"provider"` / `"leg"` / `"credential"` / `""`.
+  - `error_script_classifier.classify_upstream_failure` tách `error_class = "turn_limit"` (thay vì gộp chung `"429"`) giữ nguyên `failure_kind = "turn_limit_reached"`, giúp `request_logs.final_error_class`, `request_attempts.error_class` và `query_turn_logs.error_classes` lọc/hiển thị tách bạch với rate-limit `429`.
+  - `routing_candidate_picker.select_candidate_legs` phát đầy đủ cả `diagnostic_events` lẫn JSONL `LOGGER` cho chặn chủ động (`NH_TURN_LIMIT_BLOCKED` mức `WARNING`), bỏ qua 1 phần key đã hết lượt (`NH_TURN_LIMIT_CRED_SKIPPED` mức `INFO` kèm `skipped_cred_ids`), và chuỗi cạn lượt toàn bộ (`NH_GATE_BLOCKED_ALL` kèm `all_turn_limit: true` và `reason = "Mọi leg trong chuỗi đều hết lượt prompt"`).
+- **L3 Protocol Bridge (`log_event_codec`, `upstream_attempt_io`, `upstream_stream_outcome`, `wire_trace_recorder`):**
+  - `log_event_codec.classify_bridge_code` đăng ký tiền tố `NH_TURN_LIMIT_*` (`NH_TURN_LIMIT_CRED_SKIPPED` → `INFO`; còn lại → `WARNING`, category `routing_gate`).
+  - `upstream_attempt_io`: `check_cand_turn_gate` ghi `NH_TURN_LIMIT_BLOCKED` (`phase="failover"`) + `LOGGER.warning` khi leg anh em bị chặn giữa vòng failover; `classify_and_record_turn_failure` bổ sung `LOGGER.warning` để xuất ra file xoay vòng `nh-router.jsonl` & `nh-router-error.jsonl` và gắn `field=tl_scope`.
+  - `upstream_stream_outcome.handle_attempt_failure` lưu `error_code = "turn_limit_reached"` xuống `request_attempts`.
+  - `wire_trace_recorder.classify_error_stage` tách 2 chặng lỗi riêng: `"upstream_turn_limit"` (`"Hết lượt prompt (upstream)"`) và `"routing_turn_limit"` (`"Hết lượt prompt (Gate)"`).
+- **Frontend UI (`ui/src/lib/format-vi.ts`, `ui/src/__tests__/turn-limit.test.ts`):**
+  - `formatErrorStageBadge` tách riêng `"Hết lượt prompt"` cho cả `gate_blocked_all` hết lượt và `final_error_class === "turn_limit"`; `formatTurnErrorStageBadge` (tab Theo Lượt prompt) thêm nhánh riêng cho `error_classes` chứa `"turn_limit"`.
+  - Nâng đồng bộ SemVer `0.4.0 → 0.4.1` trong `app/__init__.py`, `pyproject.toml`, `ui/package.json` và rebuild `ui/dist/`.
+  - **Docs đã cập nhật:** [`TURN-LIMIT-SPEC.md`](docs/backend/TURN-LIMIT-SPEC.md), [`LOGGING-SPEC.md`](docs/backend/LOGGING-SPEC.md), [`CLI-GUIDE.md`](docs/guides/CLI-GUIDE.md), [`skills/routing-studio-agent/SKILL.md`](skills/routing-studio-agent/SKILL.md), [`SPEC.md`](SPEC.md), [`README.md`](README.md), [`AGENTS.md`](AGENTS.md), [`app/AGENTS.md`](app/AGENTS.md), [`ui/AGENTS.md`](ui/AGENTS.md) và các `ATOM.md` liên quan.
+  - **Docs giữ nguyên (không bị ảnh hưởng):** `docs/design/*` (design tokens WCAG & component showcase specs không đổi), [`docs/guides/USER-GUIDE.md`](docs/guides/USER-GUIDE.md) & [`docs/guides/OPERATIONS.md`](docs/guides/OPERATIONS.md) (hướng dẫn vận hành cài đặt/Tailscale/systemd không đổi), [`docs/BACKEND-REBUILD-PLAN.md`](docs/BACKEND-REBUILD-PLAN.md), [`docs/ATOMIC-ARCHITECTURE-RULES.md`](docs/ATOMIC-ARCHITECTURE-RULES.md), [`docs/BUG-AUDIT-0.3.8.md`](docs/BUG-AUDIT-0.3.8.md) và [`docs/BUG-BACKLOG-0.3.8.md`](docs/BUG-BACKLOG-0.3.8.md) (tài liệu kiến trúc & kiểm toán lịch sử đã đóng).
+
+## [0.4.0] - 2026-11-25
+
+> Agent: **Antigravity** · Session Ref: `antigravity/20261125-1355`
+
+### Added — Giới hạn Lượt Theo Prompt 3 Cấp (`Provider`, `Leg`, `Credential`) & Reactive Failover
+
+- **L1 Persistence (`schema_statements`, `turn_usage_tracker` Atom #101, `snapshot_*`, `repo_catalog_*`, `repo_routing_snapshot`):**
+  - Thêm 7 cột vào DDL & migration idempotent (`providers`: `max_requests_per_turn`, `allow_requests_per_turn`, `turn_limit_error_patterns_json`; `legs`: `max_requests_per_turn`, `allow_requests_per_turn`; `leg_credentials`: `max_requests_per_turn`, `allow_requests_per_turn`).
+  - Triển khai `L1_persistence/turn_usage_tracker` (`249L`, `5/5` PASS): chuẩn hóa cặp `(max, allow)` với ngưỡng đệm mặc định `allow = max(1, M - 2)` và ràng buộc `1 <= allow <= max`; bộ đếm RAM LRU `TurnUsageStore(max_entries=4096, ttl_sec=7200s)` + lazy hydrate từ `request_logs` qua `idx_logs_turn` khi khởi động lại daemon; bỏ qua đếm khi `turn_source == "fallback"` hoặc thiếu `session_id`/`turn_id`.
+  - Bổ sung `update_leg_credential` trong `repo_catalog_creds` (`241L`, `5/5` PASS) và truyền tiếp trường turn limit xuyên `snapshot_records`, `snapshot_ram_cache` (`14/14` PASS), `repo_catalog_providers` (`5/5` PASS), `repo_catalog_legs` (`6/6` PASS), `repo_routing_snapshot`.
+- **L2 Domain (`turn_limit_policy` Atom #102, `capability_and_gate`, `routing_*`, `draft_*`, `error_script_*`):**
+  - Triển khai `L2_domain/turn_limit_policy` (`124L`, `6/6` PASS): đánh giá Cổng AND 3 cấp (`evaluate_turn_limit_gate`), lọc key theo lượt (`is_credential_turn_usable`), nhận diện lỗi upstream `DEFAULT_TURN_LIMIT_MARKERS` + regex/pattern tùy chỉnh trên Provider (`is_turn_limit_error`), và suy cấp reactive `resolve_reactive_exhaust_scope` (`provider -> leg -> credential`).
+  - Tích hợp `turn_usage` / `turn_request_count` vào `capability_and_gate` (`10/10` PASS), `routing_overlay_view`, `routing_candidate_picker`, `routing_selector` (`14/14` PASS), `draft_ops_legs` (`5/5` PASS), `draft_validator`, `draft_diff_engine`, `error_script_classifier` (`3/3` PASS), và `error_script_engine` (chuyển thẳng `next_key`/`next_leg` khi `turn_limit_reached`, **không** phạt cooldown toàn cục key).
+- **L3 Protocol Bridge (`upstream_exec_types`, `upstream_attempt_io`, `upstream_stream_outcome`, `upstream_http_executor`, `stream_and_response_bridge`):**
+  - Truyền `session_id`, `turn_id`, `turn_source` trong `ExecutionOptions`; gọi `get_turn_usage` & truyền `turn_usage` vào `select_candidate_legs`; chỉ tăng bộ đếm trên phản hồi `2xx` qua `note_turn_success`.
+  - Bắt lỗi reactive turn limit qua `classify_and_record_turn_failure` (kèm diagnostic event `NH_TURN_LIMIT_REACTIVE`), kiểm tra lại Cổng AND khi `had_err` để bỏ qua leg anh em cùng Provider vừa cạn lượt (`test_L3_upstream_http_executor.py` `20/20`, `test_L3_stream_and_response_bridge.py` `22/22`).
+- **L4 HTTP & CLI + E2E (`http_catalog_keys`, `http_agent_auth`, `cli_catalog*`, `cli_routing_draft*`, `tests/integration/test_turn_limit_e2e.py`):**
+  - Thêm `PATCH /api/keys/{cred_id}` (`test_L4b_http_catalog_keys.py` `5/5`), hỗ trợ `turn_request_count` ở `/api/routing/drafts/{id}/simulate`.
+  - Thêm cờ CLI `--max-requests-per-turn`, `--allow-requests-per-turn`, `--turn-limit-patterns-json`, lệnh `nhctl key update` (`test_L4a_cli_catalog_legs_keys.py` `4/4`), và `nhctl draft simulate --turn-requests` (`test_L4a_cli_routing_draft.py` `6/6`).
+  - Bổ sung `tests/integration/test_turn_limit_e2e.py` (`4/4` test phủ đủ 5 kịch bản E2E: shared provider across sibling legs, per-key rotation, reactive no-cooldown failover, SQLite hydration sau restart, HTTP/CLI/Simulator parity).
+- **Frontend `ui/src/` & Docs (`TURN-LIMIT-SPEC.md`):**
+  - Bổ sung trường cấu hình 3 cấp + auto-buffer `max(1, M - 2)` + textarea `turn_limit_error_patterns` + modal sửa key (`PATCH /api/keys/{id}`) + badge `≤allow/max lượt` trong `screen-providers.ts` & `screen-providers-dialogs.ts`.
+  - Hiển thị giới hạn lượt trong Studio Inspector, thêm ô `Số lượt đã gọi trong prompt` (`turn_request_count`) trong `screen-studio-dialogs.ts`, nhãn tiếng Việt `"Hết lượt prompt"` trong `format-vi.ts`, và thêm `ui/src/__tests__/turn-limit.test.ts` (`36` files / `133/133` Vitest PASS, rebuild `ui/dist/` với `UI_VERSION = "0.4.0"`).
+  - Thêm tài liệu đặc tả [`docs/backend/TURN-LIMIT-SPEC.md`](docs/backend/TURN-LIMIT-SPEC.md) và cập nhật đồng bộ `102/102` Micro-Atoms `APPROVED`.
+
 ## [0.3.9] - 2026-11-25
 
 > Agent: **Antigravity (Teamwork)** · Session Ref: `7237494f-20261125`

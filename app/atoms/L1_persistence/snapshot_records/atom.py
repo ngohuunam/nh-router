@@ -62,6 +62,8 @@ class SnapshotCredential:
     status: str
     cooldown_until: float
     sort_order: int
+    max_requests_per_turn: int | None = None
+    allow_requests_per_turn: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +85,9 @@ class SnapshotProvider:
     quota_exhausted_until: float
     protocol_capabilities: Mapping[str, Any]
     extra: Mapping[str, Any]
+    max_requests_per_turn: int | None = None
+    allow_requests_per_turn: int | None = None
+    turn_limit_error_patterns: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +111,8 @@ class SnapshotLeg:
     error_script: Mapping[str, tuple[Mapping[str, Any], ...]]
     pricing: Mapping[str, Any]
     credentials: tuple[SnapshotCredential, ...]
+    max_requests_per_turn: int | None = None
+    allow_requests_per_turn: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

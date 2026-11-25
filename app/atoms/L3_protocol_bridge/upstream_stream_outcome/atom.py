@@ -15,14 +15,14 @@ import httpx
 from protocol_bridge import DiagnosticWarning, RequestTranslation
 
 from app.atoms.L0_foundation.log_correlation import get_log_context, record_context_event
-from app.atoms.L0_foundation.ssrf_net_guard import SsrfBlockedError
 from app.atoms.L2_domain.error_script_engine import (
-    ErrorScriptCursor, ErrorScriptDecision, FailureClassification, classify_upstream_failure,
+    ErrorScriptCursor, ErrorScriptDecision, FailureClassification,
     persist_credential_success, persist_script_mutations, read_live_key_generation,
     sanitize_error_message, step_error_script,
 )
 from app.atoms.L3_protocol_bridge.bridge_client_pool import ResolvedLegBridge
 from app.atoms.L3_protocol_bridge.bridge_diagnostics import serialize_warnings, summarize_upstream_error
+from app.atoms.L3_protocol_bridge.upstream_attempt_io import classify_and_record_turn_failure, note_turn_success
 from app.atoms.L3_protocol_bridge.upstream_exec_types import (
     AttemptTrace, ExecutionOptions, OpenUpstreamStream, StreamConsumerResult,
     UpstreamExecutionOutcome, _f, _req_id_hdr,
@@ -68,6 +68,7 @@ def handle_non_stream_success(
     pid = str(_f(cand.provider, "id", ""))
     mid = str(_f(cand.leg, "model_id", ""))
     persist_credential_success(opts.db_path, cid, ts)
+    note_turn_success(opts, provider_id=pid, leg_id=lid, cred_id=cid, key_fingerprint=kfp, ts=ts)
     bs_warns = bs_res.warnings if bs_res is not None and bs_res.warnings else ()
     if bs_warns:
         warnings.extend(bs_warns)
@@ -130,6 +131,7 @@ async def handle_stream_success(
     if stream_consumer is None:
         try:
             persist_credential_success(opts.db_path, cid, ts)
+            note_turn_success(opts, provider_id=pid, leg_id=lid, cred_id=cid, key_fingerprint=kfp, ts=ts)
             ano = len(attempts) + 1
             uid, wid = _att_meta(cand, ano)
             tr_ok = AttemptTrace(
@@ -175,6 +177,7 @@ async def handle_stream_success(
     if cres.ok:
         try:
             persist_credential_success(opts.db_path, cid, ts)
+            note_turn_success(opts, provider_id=pid, leg_id=lid, cred_id=cid, key_fingerprint=kfp, ts=ts)
             w_all = tuple(serialize_warnings((*att_warnings, *cres.warnings)))
             attempts.append(replace(prov_t, latency_ms=total_ms, warnings=w_all))
         except BaseException:
@@ -211,14 +214,9 @@ def handle_attempt_failure(
     if eff_wire is None and st >= 400:
         eff_wire = summarize_upstream_error(st, err_txt, dst_proto=dst_p, known_secrets=secrets)
     clean_err = sanitize_error_message(err_txt or net_exc, known_secrets=secrets)
-    if isinstance(net_exc, SsrfBlockedError):
-        cls = FailureClassification("ssrf_blocked", "ssrf_blocked", 502, force_next_leg=True, reason=clean_err)
-    else:
-        cls = classify_upstream_failure(
-            status_code=st or None, body_text=clean_err, exc=net_exc, stream_started=False,
-            billing_mode=str(_f(cand.provider, "billing_mode", "topup")),
-            reset_day=int(_f(cand.provider, "reset_day", 1)), is_oauth=(ctype == "oauth"), now=ts,
-        )
+    cls = classify_and_record_turn_failure(
+        cand=cand, cid=cid, st=st, clean_err=clean_err, net_exc=net_exc, ctype=ctype, ts=ts, opts=opts,
+    )
     live_gen = read_live_key_generation(opts.db_path, cid, gen0)
     dec = step_error_script(cur, cls, script, available_keys=cand.credentials, current_key_generation=live_gen, now=ts)
     persist_script_mutations(opts.db_path, dec, pid, clean_err, ts, opts.refresh_snapshot)
@@ -237,7 +235,10 @@ def handle_attempt_failure(
         eff_tx.action_suffix if eff_tx else "", dict(e_hdrs),
         copy.deepcopy(eff_tx.payload if eff_tx else pay), up_st, _req_id_hdr(rh), ms, ts,
         warnings=tuple(serialize_warnings(att_warnings)), error_wire_shape=eff_wire,
-        error_code=str(getattr(net_exc, "code", "") or ""),
+        error_code=str(
+            getattr(net_exc, "code", "")
+            or (cls.failure_kind if cls.failure_kind == "turn_limit_reached" else "")
+        ),
         attempt_uid=uid, cap_reached=bool(dec.cap_reached), matched_window_id=wid,
     )
     last_st = st if cls.is_client_4xx else (504 if cls.error_class == "timeout" else 502)

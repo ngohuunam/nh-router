@@ -40,7 +40,8 @@ def rebuild_snapshot_from_db(conn: sqlite3.Connection) -> RoutingSnapshot:
         prov_rows = tx_conn.execute(
             "SELECT id, name, prefix, base_url, protocol, auth_mode, billing_mode, status, "
             "balance_api_path, poll_interval_sec, last_balance_vnd, quota_unit, quota_limit, "
-            "reset_day, quota_exhausted_until, protocol_capabilities_json, extra_json "
+            "reset_day, quota_exhausted_until, protocol_capabilities_json, extra_json, "
+            "max_requests_per_turn, allow_requests_per_turn, turn_limit_error_patterns_json "
             "FROM providers ORDER BY id"
         ).fetchall()
         providers = {
@@ -49,6 +50,9 @@ def rebuild_snapshot_from_db(conn: sqlite3.Connection) -> RoutingSnapshot:
                 float(r[10]) if r[10] is not None else None,
                 r[11], float(r[12]), int(r[13]), float(r[14]),
                 _parse_json_frozen(r[15], dict), _parse_json_frozen(r[16], dict),
+                int(r[17]) if r[17] is not None else None,
+                int(r[18]) if r[18] is not None else None,
+                tuple(str(x) for x in _parse_json_frozen(r[19], list)),
             )
             for r in prov_rows
         }
@@ -56,7 +60,8 @@ def rebuild_snapshot_from_db(conn: sqlite3.Connection) -> RoutingSnapshot:
             "SELECT id, provider_id, name, model_id, enabled, entity_revision, key_generation, "
             "capabilities_json, catalog_capabilities_json, protocol_capabilities_json, "
             "max_context, allow_context_up_to, max_output, allow_output_up_to, "
-            "time_windows_json, error_script_preset, error_script_json, pricing_json "
+            "time_windows_json, error_script_preset, error_script_json, pricing_json, "
+            "max_requests_per_turn, allow_requests_per_turn "
             "FROM legs ORDER BY id"
         ).fetchall()
         leg_ids_present = {r[0] for r in leg_rows}
@@ -65,7 +70,7 @@ def rebuild_snapshot_from_db(conn: sqlite3.Connection) -> RoutingSnapshot:
         cred_rows = tx_conn.execute(
             "SELECT id, leg_id, cred_type, label, secret_ciphertext, masked_value, key_fingerprint, "
             "key_generation, oauth_email, oauth_refresh_ciphertext, oauth_expires_at, status, "
-            "cooldown_until, sort_order FROM leg_credentials "
+            "cooldown_until, sort_order, max_requests_per_turn, allow_requests_per_turn FROM leg_credentials "
             "ORDER BY leg_id, sort_order, created_at, rowid, id"
         ).fetchall()
         for r in cred_rows:
@@ -74,6 +79,8 @@ def rebuild_snapshot_from_db(conn: sqlite3.Connection) -> RoutingSnapshot:
             cred = SnapshotCredential(
                 r[0], r[1], r[2], r[3], r[4], r[5], r[6],
                 int(r[7]), r[8], r[9], float(r[10]), r[11], float(r[12]), int(r[13]),
+                int(r[14]) if r[14] is not None else None,
+                int(r[15]) if r[15] is not None else None,
             )
             creds_by_id[cred.cred_id] = cred
             creds_by_leg.setdefault(cred.leg_id, []).append(cred)
@@ -84,6 +91,8 @@ def rebuild_snapshot_from_db(conn: sqlite3.Connection) -> RoutingSnapshot:
                 _parse_json_frozen(r[9], dict), int(r[10]), int(r[11]), int(r[12]), int(r[13]),
                 _parse_json_frozen(r[14], list), r[15], _parse_json_frozen(r[16], dict),
                 _parse_json_frozen(r[17], dict), tuple(creds_by_leg.get(r[0], ())),
+                int(r[18]) if r[18] is not None else None,
+                int(r[19]) if r[19] is not None else None,
             )
             for r in leg_rows
         }

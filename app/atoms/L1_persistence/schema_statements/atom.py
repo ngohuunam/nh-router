@@ -79,6 +79,8 @@ DDL_STATEMENTS: tuple[str, ...] = (
     reset_day INTEGER NOT NULL DEFAULT 1, manage_url TEXT NOT NULL DEFAULT '',
     quota_exhausted_until REAL NOT NULL DEFAULT 0,
     last_ping_ms REAL, last_ping_status TEXT NOT NULL DEFAULT '', last_ping_at REAL,
+    max_requests_per_turn INTEGER, allow_requests_per_turn INTEGER,
+    turn_limit_error_patterns_json TEXT NOT NULL DEFAULT '[]',
     protocol_capabilities_json TEXT NOT NULL DEFAULT '{}', extra_json TEXT NOT NULL DEFAULT '{}',
     created_at REAL NOT NULL, updated_at REAL NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS legs (
@@ -89,6 +91,7 @@ DDL_STATEMENTS: tuple[str, ...] = (
     protocol_capabilities_json TEXT NOT NULL DEFAULT '{}',
     max_context INTEGER NOT NULL DEFAULT 128000, allow_context_up_to INTEGER NOT NULL DEFAULT 128000,
     max_output INTEGER NOT NULL DEFAULT 8192, allow_output_up_to INTEGER NOT NULL DEFAULT 8192,
+    max_requests_per_turn INTEGER, allow_requests_per_turn INTEGER,
     time_windows_json TEXT NOT NULL DEFAULT '[]',
     error_script_preset TEXT NOT NULL DEFAULT 'standard'
         CHECK (error_script_preset IN ('standard', 'persistent', 'fail_fast', 'custom')),
@@ -103,7 +106,8 @@ DDL_STATEMENTS: tuple[str, ...] = (
     oauth_refresh_ciphertext TEXT NOT NULL DEFAULT '', oauth_expires_at REAL NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'cooldown', 'dead', 'reauth_required')),
     cooldown_until REAL NOT NULL DEFAULT 0, last_used_at REAL, total_requests INTEGER NOT NULL DEFAULT 0,
-    last_error TEXT NOT NULL DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0, created_at REAL NOT NULL)""",
+    last_error TEXT NOT NULL DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0,
+    max_requests_per_turn INTEGER, allow_requests_per_turn INTEGER, created_at REAL NOT NULL)""",
     "CREATE INDEX IF NOT EXISTS idx_creds_leg ON leg_credentials(leg_id, sort_order)",
     "CREATE INDEX IF NOT EXISTS idx_creds_fp ON leg_credentials(key_fingerprint)",
     """CREATE TABLE IF NOT EXISTS key_reveal_logs (
@@ -224,7 +228,14 @@ DDL_STATEMENTS: tuple[str, ...] = (
 
 _GREENFIELD_COLUMN_MIGRATIONS: tuple[tuple[str, str, str], ...] = (
     ("providers", "protocol_capabilities_json", "TEXT NOT NULL DEFAULT '{}'"),
+    ("providers", "max_requests_per_turn", "INTEGER"),
+    ("providers", "allow_requests_per_turn", "INTEGER"),
+    ("providers", "turn_limit_error_patterns_json", "TEXT NOT NULL DEFAULT '[]'"),
     ("legs", "protocol_capabilities_json", "TEXT NOT NULL DEFAULT '{}'"),
+    ("legs", "max_requests_per_turn", "INTEGER"),
+    ("legs", "allow_requests_per_turn", "INTEGER"),
+    ("leg_credentials", "max_requests_per_turn", "INTEGER"),
+    ("leg_credentials", "allow_requests_per_turn", "INTEGER"),
     ("request_logs", "cache_write_tokens", "INTEGER NOT NULL DEFAULT 0"),
     ("request_logs", "reasoning_tokens", "INTEGER NOT NULL DEFAULT 0"),
     ("request_attempts", "cache_write_tokens", "INTEGER NOT NULL DEFAULT 0"),

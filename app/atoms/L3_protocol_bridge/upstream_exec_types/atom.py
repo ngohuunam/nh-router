@@ -22,9 +22,9 @@ from app.atoms.L3_protocol_bridge.log_event_pipeline import serialize_attempt_fo
 from app.config import get_settings
 
 _HOP_BY_HOP = frozenset({
-    "connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers", "transfer-encoding",
-    "upgrade", "content-length", "content-encoding", "set-cookie", "set-cookie2", "www-authenticate", "clear-site-data",
-    "alt-svc", "location", "authorization", "x-api-key", "x-goog-api-key", "x-auth-token",
+    "connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers", "transfer-encoding", "upgrade",
+    "content-length", "content-encoding", "set-cookie", "set-cookie2", "www-authenticate", "clear-site-data", "alt-svc", "location",
+    "authorization", "x-api-key", "x-goog-api-key", "x-auth-token",
 })
 _SEM_LOCK = threading.Lock()
 _ACTIVE_STREAMS = 0
@@ -49,6 +49,9 @@ class ExecutionOptions:
     stream_slot_wait_sec: float | None = None
     now_ts: float | None = None
     refresh_snapshot: bool = True
+    session_id: str = ""
+    turn_id: str = ""
+    turn_source: str = ""
 
 
 @dataclass(frozen=True, slots=True)

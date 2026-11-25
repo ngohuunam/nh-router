@@ -11,6 +11,7 @@ from typing import Any, Literal, cast
 from protocol_bridge import ProtocolName, summarize_protocol_wire
 
 from app.atoms.L0_foundation.log_correlation import record_context_event
+from app.atoms.L2_domain.turn_limit_policy import classify_turn_limit_gate_reason
 from app.atoms.L3_protocol_bridge.log_event_codec import redact_nested_secrets
 
 _PROTO_ALIASES = {"gemini": "gemini_v1beta", "openai_chat": "openai", "anthropic_messages": "anthropic"}
@@ -40,6 +41,8 @@ def classify_error_stage(
     ec = str(error_class or _att_attr(last_a, "error_class", "") or "").strip()
     st = int(status_code or _att_attr(last_a, "status_code", 0) or 0)
     if outcome_category == "gate_blocked_all":
+        if any(classify_turn_limit_gate_reason(str(_att_attr(a, "gate_reason", ""))) for a in attempts):
+            return {"code": "routing_turn_limit", "label": "Hết lượt prompt (Gate)", "source": "router_gate"}
         return {"code": "routing_gate", "label": "AND-Gate chặn", "source": "router_gate"}
     if outcome_category == "unassigned_type":
         return {"code": "unassigned_type", "label": "Chưa gán dây", "source": "router_config"}
@@ -59,6 +62,8 @@ def classify_error_stage(
         if stream_started:
             return {"code": "upstream_mid_stream", "label": "Đứt giữa luồng SSE", "source": "upstream_stream"}
         return {"code": "upstream_pre_byte_stream", "label": "Upstream SSE lỗi trước byte đầu", "source": "upstream_stream"}
+    if ec == "turn_limit" or _att_attr(last_a, "error_code", "") == "turn_limit_reached":
+        return {"code": "upstream_turn_limit", "label": "Hết lượt prompt (upstream)", "source": "upstream_turn_limit"}
     if ec == "429" or st == 429:
         return {"code": "upstream_429", "label": "Upstream 429 / Quota", "source": "upstream_http"}
     if outcome_category == "recovered":

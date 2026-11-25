@@ -145,3 +145,34 @@ def test_set_error_script_custom_merges_existing_leg_and_draft_script(tmp_path: 
     with pytest.raises(RoutingRepoError):
         set_error_script(db, ctx, did, leg_id="P-1", preset="custom", rules=None)
 
+
+def test_set_attribute_and_commit_turn_limit_pair(tmp_path: Path) -> None:
+    from app.atoms.L1_persistence.repo_catalog_legs import get_leg
+    from app.atoms.L2_domain.draft_verify_commit import commit_draft
+
+    db = tmp_path / "dops_turn_limit.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {
+                "id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com",
+                "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+            },
+        )
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "m1"})
+    ctx = InvocationContext("ui_admin", "ui:local", csrf_verified=True)
+    did = create_draft(db, ctx)["draft_id"]
+
+    ov1 = set_attribute(db, ctx, did, leg_id="P-1", attr="max_requests_per_turn", value=20)
+    assert ov1["leg_override"]["fields"]["max_requests_per_turn"] == 20
+    assert ov1["leg_override"]["fields"]["allow_requests_per_turn"] == 18
+
+    with pytest.raises(RoutingRepoError):
+        set_attribute(db, ctx, did, leg_id="P-1", attr="allow_requests_per_turn", value=25)
+
+    commit_draft(db, ctx, did, base_version=1, draft_revision=ov1["draft_revision"])
+    with transaction(db) as conn:
+        leg = get_leg(conn, "P-1")
+    assert (leg["max_requests_per_turn"], leg["allow_requests_per_turn"]) == (20, 18)
+

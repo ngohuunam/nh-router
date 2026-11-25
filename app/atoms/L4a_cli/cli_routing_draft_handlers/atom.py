@@ -116,6 +116,7 @@ def _cmd_draft_simulate(ns: argparse.Namespace, ctx: InvocationContext) -> CliRe
                 estimated_context_tokens=ns.context_tokens,
                 requested_max_output=ns.max_output,
                 simulated_failures=failures,
+                turn_request_count=int(getattr(ns, "turn_requests", 0) or 0),
             )
     return CliResult(
         data=res.to_dict(),

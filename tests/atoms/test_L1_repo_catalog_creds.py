@@ -130,3 +130,26 @@ def test_clone_leg_credential_same_and_cross_provider(tmp_path: Path) -> None:
             clone_leg_credential(conn, "Q-1", c1["id"])
         with pytest.raises(CatalogValidationError):
             clone_leg_credentials_from_leg(conn, "Q-1", "P-1")
+
+
+def test_cred_turn_limit_add_clone_and_update(tmp_path: Path) -> None:
+    from app.atoms.L1_persistence.repo_catalog_creds import update_leg_credential
+
+    db = tmp_path / "creds_tl.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "m1"})
+        create_leg(conn, {"id": "P-2", "provider_id": "p1", "name": "L2", "model_id": "m2"})
+        c1 = add_leg_credential(conn, "P-1", {"label": "K1", "secret": "sk-turn-key-12345", "max_requests_per_turn": 20})
+        assert (c1["max_requests_per_turn"], c1["allow_requests_per_turn"]) == (20, 18)
+        cloned = clone_leg_credential(conn, "P-2", c1["id"])
+        assert (cloned["max_requests_per_turn"], cloned["allow_requests_per_turn"]) == (20, 18)
+        upd = update_leg_credential(conn, c1["id"], {"label": "K1-v2", "max_requests_per_turn": 15, "allow_requests_per_turn": 14})
+        assert upd["label"] == "K1-v2"
+        assert (upd["max_requests_per_turn"], upd["allow_requests_per_turn"]) == (15, 14)
+        cleared = update_leg_credential(conn, c1["id"], {"max_requests_per_turn": None})
+        assert (cleared["max_requests_per_turn"], cleared["allow_requests_per_turn"]) == (None, None)

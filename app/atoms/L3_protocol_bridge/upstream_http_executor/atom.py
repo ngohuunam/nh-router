@@ -30,7 +30,8 @@ from app.atoms.L3_protocol_bridge.outbound_translator import (
     build_pinned_request_args, prepare_pinned_target,
 )
 from app.atoms.L3_protocol_bridge.upstream_attempt_io import (
-    bind_attempt_log_context, handle_non_stream_response, prepare_attempt_wire, sync_attempt_log_context,
+    bind_attempt_log_context, check_cand_turn_gate, handle_non_stream_response,
+    prepare_attempt_wire, resolve_turn_opts, sync_attempt_log_context,
 )
 from app.atoms.L3_protocol_bridge.upstream_exec_types import (
     AttemptTrace, ExecutionOptions, OpenUpstreamStream, StreamConcurrencyError, StreamConsumerResult,
@@ -48,7 +49,7 @@ async def _run_route(
     stream_consumer: Callable[[OpenUpstreamStream], Awaitable[StreamConsumerResult]] | None,
     non_stream_translator: Callable[[dict[str, Any], ResolvedLegBridge, RequestTranslation], StreamConsumerResult] | None = None,
 ) -> UpstreamExecutionOutcome:
-    opts = options or ExecutionOptions()
+    opts = resolve_turn_opts(options or ExecutionOptions(), inbound)
     if selection.blocked_status in (403, 422):
         ec = "4xx" if selection.blocked_status == 422 else "403"
         body = {"error": {"message": selection.reason, "code": selection.outcome_category}}
@@ -82,8 +83,9 @@ async def _run_route(
     for cand in selection.candidates:
         lid, pid, mid = str(_f(cand.leg, "id", "")), str(_f(cand.provider, "id", "")), str(_f(cand.leg, "model_id", ""))
         wid = str(cand.gate.matched_window_id or "")
-        if not cand.gate.allowed or cand.provider is None or not cand.credentials:
-            reason = cand.gate.reason if not cand.gate.allowed else "No usable credentials"
+        tl_ok, tl_msg = check_cand_turn_gate(cand, opts, ts) if (cand.gate.allowed and had_err) else (True, "")
+        if not cand.gate.allowed or not tl_ok or cand.provider is None or not cand.credentials:
+            reason = tl_msg if not tl_ok else (cand.gate.reason if not cand.gate.allowed else "No usable credentials")
             ano = len(attempts) + 1
             uid = f"{ctx.request_id}:a{ano}" if ctx is not None and ctx.request_id else ""
             attempts.append(AttemptTrace(

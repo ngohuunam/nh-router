@@ -21,4 +21,4 @@ Thực thi CRUD cho bảng `providers` (`get_provider`, `create_provider`, `upda
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_catalog_providers.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `4/4` (`test_L1_repo_catalog_providers.py`) (`atom.py` `247` lines)
+- Passed: `5/5` (`test_L1_repo_catalog_providers.py`) (`atom.py` `244` lines)

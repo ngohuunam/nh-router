@@ -10,6 +10,7 @@ from app.atoms.L1_persistence.repo_catalog_creds import (
     get_credential_secret_for_runtime,
     reveal_api_key,
     update_credential_status,
+    update_leg_credential,
 )
 from app.atoms.L1_persistence.repo_catalog_legs import (
     DEFAULT_ERROR_SCRIPT,
@@ -73,6 +74,7 @@ __all__ = [
     "clone_leg_credentials_from_leg",
     "get_credential_secret_for_runtime",
     "update_credential_status",
+    "update_leg_credential",
     "delete_leg_credential",
     "reveal_api_key",
     "clean_expired_cooldowns",

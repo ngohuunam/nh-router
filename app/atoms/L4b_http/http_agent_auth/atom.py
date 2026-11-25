@@ -88,6 +88,8 @@ def run_sim_ro(request: Request, ctx: InvocationContext, draft_id: str, body: Ma
     raw_mo = body.get("requested_max_output") if "requested_max_output" in body else body.get("max_output")
     ec = wrap_routing_repo_call(opt_int, raw_ec, "estimated_context_tokens")
     mo = wrap_routing_repo_call(opt_int, raw_mo, "requested_max_output")
+    raw_trc = body.get("turn_request_count") if "turn_request_count" in body else body.get("turn_requests")
+    trc = wrap_routing_repo_call(opt_int, raw_trc, "turn_request_count")
     has_tool = wrap_routing_repo_call(opt_bool, body.get("has_tool"), "has_tool", default=False)
     raw_rt = body.get("request_type") if body.get("request_type") is not None else body.get("type")
     def _sim(rx: Any) -> dict[str, Any]:
@@ -100,8 +102,8 @@ def run_sim_ro(request: Request, ctx: InvocationContext, draft_id: str, body: Ma
             template=body.get("template"), template_id=body.get("template_id"),
             requested_model=body.get("requested_model") or body.get("model"),
             request_type=str(raw_rt or "TEXT_TOOL"), has_tool=has_tool,
-            estimated_context_tokens=0 if ec is None else ec,
-            requested_max_output=mo, simulated_failures=body.get("simulated_failures"),
+            estimated_context_tokens=0 if ec is None else ec, requested_max_output=mo,
+            simulated_failures=body.get("simulated_failures"), turn_request_count=0 if trc is None else trc,
         ).to_dict()
     return run_ro(request, _sim)
 

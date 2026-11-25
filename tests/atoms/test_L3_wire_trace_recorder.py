@@ -34,6 +34,15 @@ def test_classify_error_stage_covers_all_sources() -> None:
     assert s_mid["code"] == "upstream_mid_stream"
 
     assert classify_error_stage(outcome_category="final_error", status_code=429, error_class="429")["code"] == "upstream_429"
+    assert classify_error_stage(outcome_category="final_error", status_code=400, error_class="turn_limit")["code"] == "upstream_turn_limit"
+    assert classify_error_stage(
+        outcome_category="final_error", status_code=400, error_class="429",
+        attempts=[{"attempt_kind": "upstream_call", "error_code": "turn_limit_reached"}],
+    )["code"] == "upstream_turn_limit"
+    assert classify_error_stage(
+        outcome_category="gate_blocked_all", status_code=503,
+        attempts=[{"attempt_kind": "gate_blocked", "gate_reason": "Hết lượt prompt Leg (18/20, xoay ở 18)"}],
+    )["code"] == "routing_turn_limit"
     assert classify_error_stage(outcome_category="recovered", status_code=200)["code"] == "recovered"
     assert classify_error_stage(outcome_category="success", status_code=200)["code"] == "ok"
     assert classify_error_stage(outcome_category="final_error", status_code=502, error_class="5xx")["code"] == "upstream_http_5xx"

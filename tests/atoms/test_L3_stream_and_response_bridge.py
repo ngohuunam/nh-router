@@ -1407,3 +1407,54 @@ def test_rem13_two_leg_failover_preserves_per_attempt_bridge_warnings_and_no_ded
             clamped = [e for e in bundle["diagnostics"] if e["event_code"] == "effort_clamped"]
             assert len(clamped) == 2
             assert {(e["attempt_no"], e["leg_id"]) for e in clamped} == {(1, "L-A1"), (2, "L-A2")}
+
+
+def test_bridge_turn_limit_proactive_rotation_and_fallback_skip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.atoms.L1_persistence.repo_catalog_clients import update_leg
+    from app.atoms.L1_persistence.snapshot_ram_cache import refresh_snapshot_from_db
+    from app.atoms.L1_persistence.turn_usage_tracker import reset_turn_usage_store
+
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key_str = Fernet.generate_key().decode()
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", key_str)
+    reset_turn_usage_store()
+    db_path = tmp_path / "bridge_tl.db"
+    _ = _build_two_leg_db_snapshot(db_path, key_str)
+    with transaction(db_path) as conn:
+        update_leg(conn, "L1", {"max_requests_per_turn": 4, "allow_requests_per_turn": 2})
+    snap = refresh_snapshot_from_db(db_path, force=True)
+    cli = snap.clients_by_id["cli-assistant"]
+    ports: list[int] = []
+
+    def _handler(req: httpx.Request) -> httpx.Response:
+        ports.append(req.url.port or 0)
+        return httpx.Response(200, json={
+            "id": "c", "model": "gpt-4o",
+            "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "ok"}}],
+            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+        })
+
+    async def _call(req_id: str, hdrs: dict[str, str], msg: str) -> BridgedResponse:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_handler), follow_redirects=False) as client:
+            return await bridge_proxy_request(
+                endpoint_path="/v1/chat/completions",
+                headers=hdrs,
+                payload={"model": "router", "messages": [{"role": "user", "content": msg}]},
+                client=cli, snapshot=snap, request_id=req_id, db_path=db_path, http_client=client,
+            )
+
+    async def _seq():
+        h_t1 = {"x-session-id": "s-tl", "x-turn-id": "turn-a"}
+        r1 = await _call("r1", h_t1, "p1")
+        r2 = await _call("r2", h_t1, "p1")
+        r3 = await _call("r3", h_t1, "p1")
+        r4 = await _call("r4", {"x-session-id": "s-tl", "x-turn-id": "turn-b"}, "p2")
+        # Fallback (no turn_id header & distinct stateless single call) does not hit turn limit
+        fb = [await _call(f"fb-{i}", {"x-session-id": "s-tl"}, f"m-{i}") for i in range(3)]
+        return r1, r2, r3, r4, fb
+
+    r1, r2, r3, r4, fb = asyncio.run(_seq())
+    assert all(r.ok for r in (r1, r2, r3, r4, *fb))
+    # First 2 on L1 (9400), 3rd proactively rotates to L2 (9401), turn-b resets to L1 (9400), 3x fallback all on L1 (9400)
+    assert ports == [9400, 9400, 9401, 9400, 9400, 9400, 9400]
+    reset_turn_usage_store()

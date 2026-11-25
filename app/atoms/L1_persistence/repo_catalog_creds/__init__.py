@@ -10,6 +10,7 @@ from .atom import (
     get_credential_secret_for_runtime,
     reveal_api_key,
     update_credential_status,
+    update_leg_credential,
 )
 
 __all__ = [
@@ -18,6 +19,7 @@ __all__ = [
     "clone_leg_credentials_from_leg",
     "get_credential_secret_for_runtime",
     "update_credential_status",
+    "update_leg_credential",
     "delete_leg_credential",
     "reveal_api_key",
     "clean_expired_cooldowns",

@@ -84,7 +84,10 @@ def step_error_script(
         else []
     )
     key_dead = oauth_fail
-    steps = (script or PRESET_SCRIPTS["standard"]).get(classification.error_class, [{"action": "next_leg"}])
+    if classification.failure_kind == "turn_limit_reached":
+        steps: Sequence[Mapping[str, Any]] = [{"action": "next_key"}, {"action": "next_leg"}]
+    else:
+        steps = (script or PRESET_SCRIPTS["standard"]).get(classification.error_class, [{"action": "next_leg"}])
     for step in steps:
         act = step.get("action")
         if act in ("cooldown_key", "mark_key_dead") and not oauth_fail:

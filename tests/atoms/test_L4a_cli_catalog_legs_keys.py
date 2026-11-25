@@ -226,3 +226,29 @@ def test_rem14_leg_update_bounds_and_catalog_caps_parity(monkeypatch: pytest.Mon
         ["leg", "update", "leg-r14", "--max-context", "64000", "--allow-context-up-to", "100000", "--json"],
         emit=False,
     )[0] == EXIT_VALIDATION
+
+
+def test_cli_turn_limit_flags_and_key_update(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from app.atoms.L4a_cli.cli_runtime import EXIT_OK, run_cli
+
+    _seed_provider(monkeypatch, tmp_path)
+    assert run_cli([
+        "provider", "update", "prov-lk", "--max-requests-per-turn", "20",
+        "--turn-limit-patterns-json", '["custom cap"]', "--json",
+    ], emit=False)[0] == EXIT_OK
+    c_la, e_la = run_cli([
+        "leg", "add", "--id", "leg-tl", "--provider", "prov-lk", "--model", "gpt-5",
+        "--max-requests-per-turn", "10", "--json",
+    ], emit=False)
+    assert c_la == EXIT_OK and (e_la["data"]["leg"]["max_requests_per_turn"], e_la["data"]["leg"]["allow_requests_per_turn"]) == (10, 8)
+    c_ka, e_ka = run_cli([
+        "key", "add", "--id", "c-tl1", "--leg", "leg-tl", "--label", "K1", "--secret", "sk-tl-secret-1111",
+        "--max-requests-per-turn", "6", "--json",
+    ], emit=False)
+    assert c_ka == EXIT_OK and e_ka["data"]["credential"]["allow_requests_per_turn"] == 4
+    c_ku, e_ku = run_cli([
+        "key", "update", "c-tl1", "--label", "K1-v2", "--allow-requests-per-turn", "5", "--json",
+    ], emit=False)
+    assert c_ku == EXIT_OK and e_ku["data"]["credential"]["label"] == "K1-v2" and e_ku["data"]["credential"]["allow_requests_per_turn"] == 5
+    c_clr, e_clr = run_cli(["key", "update", "c-tl1", "--max-requests-per-turn", "null", "--json"], emit=False)
+    assert c_clr == EXIT_OK and e_clr["data"]["credential"]["allow_requests_per_turn"] is None

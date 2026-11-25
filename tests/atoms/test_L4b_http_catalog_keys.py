@@ -205,3 +205,45 @@ def test_catalog_keys_clone_endpoint_masks_secret_and_audits(monkeypatch: pytest
     assert "clone_key" in {it["details"]["action"] for it in aud["items"]}
     assert "sk-clone-secret-999999" not in str(aud)
 
+
+def test_patch_key_turn_limits_and_label(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from app.atoms.L1_persistence.repo_catalog_clients import add_leg_credential, get_leg
+    from app.atoms.L1_persistence.sqlite_tx import read_connection
+
+    db_file = tmp_path / "keys_patch.db"
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-secret-keys-patch")
+    monkeypatch.delenv("NH_ADMIN_TOKEN", raising=False)
+    init_database(db_file)
+    with transaction(db_file) as tx:
+        create_provider(
+            tx,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.openai.com/v1", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        create_leg(tx, {"id": "P-1", "name": "L1", "provider_id": "p1", "model_id": "gpt-5"})
+        cred = add_leg_credential(tx, "P-1", {"label": "Primary", "secret": "sk-patch-secret-111111"})
+
+    app = FastAPI()
+    app.state.db_path = db_file
+    app.include_router(router)
+    with TestClient(app) as client:
+        r_upd = client.patch(
+            f"/api/keys/{cred['id']}",
+            headers={"Origin": "http://127.0.0.1:8000"},
+            json={"label": "Primary v2", "max_requests_per_turn": 20},
+        )
+        assert r_upd.status_code == 200
+        c = r_upd.json()["credential"]
+        assert c["label"] == "Primary v2"
+        assert (c["max_requests_per_turn"], c["allow_requests_per_turn"]) == (20, 18)
+
+        r_clr = client.patch(
+            f"/api/keys/{cred['id']}",
+            headers={"Origin": "http://127.0.0.1:8000"},
+            json={"max_requests_per_turn": None},
+        )
+        assert r_clr.status_code == 200
+        assert r_clr.json()["credential"]["allow_requests_per_turn"] is None
+    with read_connection(db_file) as rx:
+        leg = get_leg(rx, "P-1")
+    assert leg["credentials"][0]["label"] == "Primary v2"
+

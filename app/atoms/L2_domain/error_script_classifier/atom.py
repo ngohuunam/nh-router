@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import calendar
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from contextlib import suppress
 from datetime import datetime, timezone
 
@@ -23,6 +23,7 @@ from app.atoms.L2_domain.error_script_rules import (
     ErrorScriptDecision,
     FailureClassification,
 )
+from app.atoms.L2_domain.turn_limit_policy import is_turn_limit_error
 
 _FUNDS_MARKERS = (
     "insufficient_balance",
@@ -74,6 +75,8 @@ def classify_upstream_failure(
     billing_mode: str = "topup",
     reset_day: int = 1,
     is_oauth: bool = False,
+    turn_limit_patterns: Sequence[str] = (),
+    turn_limit_force_next_leg: bool = False,
     now: float | None = None,
 ) -> FailureClassification:
     code = 0 if status_code is None else int(status_code)
@@ -84,6 +87,12 @@ def classify_upstream_failure(
     )
     if is_timeout or is_to_exc:
         return FailureClassification("timeout", "timeout", code, reason="upstream timeout")
+    if is_turn_limit_error(status_code, body_text, turn_limit_patterns):
+        return FailureClassification(
+            "turn_limit", "turn_limit_reached", code,
+            force_next_leg=bool(turn_limit_force_next_leg),
+            reason="prompt turn limit reached upstream",
+        )
     if code == 402 or code in (401, 403):
         funds = code == 402 or is_insufficient_funds(body_text)
         if str(billing_mode).lower() == "subscription" and funds:

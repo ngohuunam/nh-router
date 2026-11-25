@@ -139,3 +139,24 @@ def test_rem02_empty_str_fields_none_coercion_and_type_validation(tmp_path: Path
                     create_provider(conn, {**base, k: bad})
                 with pytest.raises(CatalogValidationError):
                     update_provider(conn, p["id"], {k: bad})
+
+
+def test_provider_turn_limit_and_patterns_crud(tmp_path: Path) -> None:
+    db = tmp_path / "prov_tl.db"
+    init_database(db)
+    base = {
+        "name": "TurnProv", "prefix": "TP", "base_url": "https://api.example.com",
+        "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+    }
+    with transaction(db) as conn:
+        p = create_provider(
+            conn,
+            {**base, "max_requests_per_turn": 20, "turn_limit_error_patterns": ["custom limit", "re:turn_\\d+"]},
+        )
+        assert p["max_requests_per_turn"] == 20
+        assert p["allow_requests_per_turn"] == 18
+        assert p["turn_limit_error_patterns"] == ["custom limit", "re:turn_\\d+"]
+        p2 = update_provider(conn, p["id"], {"max_requests_per_turn": 30})
+        assert (p2["max_requests_per_turn"], p2["allow_requests_per_turn"]) == (30, 28)
+        p3 = update_provider(conn, p["id"], {"max_requests_per_turn": None})
+        assert (p3["max_requests_per_turn"], p3["allow_requests_per_turn"]) == (None, None)

@@ -3,14 +3,22 @@ from __future__ import annotations
 
 from .atom import (
     bind_attempt_log_context,
+    check_cand_turn_gate,
+    classify_and_record_turn_failure,
     handle_non_stream_response,
+    note_turn_success,
     prepare_attempt_wire,
+    resolve_turn_opts,
     sync_attempt_log_context,
 )
 
 __all__ = [
     "bind_attempt_log_context",
+    "check_cand_turn_gate",
+    "classify_and_record_turn_failure",
     "handle_non_stream_response",
+    "note_turn_success",
     "prepare_attempt_wire",
+    "resolve_turn_opts",
     "sync_attempt_log_context",
 ]

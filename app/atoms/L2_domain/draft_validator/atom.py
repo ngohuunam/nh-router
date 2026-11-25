@@ -12,7 +12,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.atoms.L0_foundation.principal_auth import InvocationContext, require_draft_access
-from app.atoms.L1_persistence.repo_catalog_clients import list_catalog, list_clients
+from app.atoms.L1_persistence.repo_catalog_clients import CatalogValidationError, list_catalog, list_clients
+from app.atoms.L1_persistence.turn_usage_tracker import normalize_turn_limit_pair
 from app.atoms.L1_persistence.repo_routing_drafts import (
     REQUEST_TYPES,
     RoutingConflictError,
@@ -32,7 +33,7 @@ from app.atoms.L2_domain.routing_selector import SelectorValidationError, overla
 _SLOT_CAP = {"TEXT_TOOL": "TEXT", "VISION": "VISION", "IMAGE": "IMAGE", "VIDEO": "VIDEO"}
 _LEG_ATTR_KEYS = (
     "enabled", "capabilities", "allow_context_up_to", "allow_output_up_to",
-    "time_windows", "error_script_preset", "error_script",
+    "max_requests_per_turn", "allow_requests_per_turn", "time_windows", "error_script_preset", "error_script",
 )
 
 
@@ -123,6 +124,17 @@ def _validate_state(
         for bkey in ("allow_context_up_to", "allow_output_up_to"):
             if bkey in fields and not _is_int(fields[bkey]):
                 errors.append(f"{lid}.{bkey} phải là số nguyên")
+                can_overlay = False
+        if "max_requests_per_turn" in fields or "allow_requests_per_turn" in fields:
+            try:
+                normalize_turn_limit_pair(
+                    fields.get("max_requests_per_turn"), fields.get("allow_requests_per_turn"),
+                    has_max="max_requests_per_turn" in fields, has_allow="allow_requests_per_turn" in fields,
+                    cur_max=live_legs[str(lid)].get("max_requests_per_turn"),
+                    cur_allow=live_legs[str(lid)].get("allow_requests_per_turn"),
+                )
+            except CatalogValidationError as exc:
+                errors.append(f"{lid}: {exc}")
                 can_overlay = False
         if "error_script_preset" in fields and str(fields["error_script_preset"]) not in VALID_PRESETS:
             errors.append(f"{lid}.error_script_preset không hợp lệ: {fields['error_script_preset']!r}")

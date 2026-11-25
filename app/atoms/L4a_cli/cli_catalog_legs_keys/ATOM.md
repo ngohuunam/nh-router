@@ -5,14 +5,14 @@ Layer: L4a_cli
 Tx: owner
 CLI: nhctl leg|key | Tool: get_leg_stats
 Test File: tests/atoms/test_L4a_cli_catalog_legs_keys.py
-Verified At: 2026-11-25 09:26
+Verified At: 2026-11-25 13:45
 
 ## 1. Trách Nhiệm Nguyên Tử
-Handler lệnh CLI cho quản trị nút định tuyến (`leg list|add|update|delete|stats`) và thông tin xác thực (`key add|test|reveal|delete`).
+Handler lệnh CLI cho quản trị nút định tuyến (`leg list|add|update|delete|stats`) và thông tin xác thực (`key add|update|test|reveal|delete`).
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
 - `_cmd_leg_list`, `_cmd_leg_add`, `_cmd_leg_update`, `_cmd_leg_delete`, `_cmd_leg_stats`
-- `_cmd_key_add`, `_cmd_key_test`, `_cmd_key_reveal`, `_cmd_key_delete`
+- `_cmd_key_add`, `_cmd_key_update`, `_cmd_key_test`, `_cmd_key_reveal`, `_cmd_key_delete`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
 - `Tx: owner`: dùng `transaction(conn)` / `read_transaction(conn)`; kiểm tra `protocol_capabilities` qua `make_catalog_caps_validator`.
@@ -21,4 +21,4 @@ Handler lệnh CLI cho quản trị nút định tuyến (`leg list|add|update|d
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_catalog_legs_keys.py`
-- Passed: `3/3` PASS (`atom.py`: `215` lines)
+- Passed: `4/4` PASS (`atom.py`: `226` lines)

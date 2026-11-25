@@ -184,6 +184,7 @@ def register_commands(subparsers: Any, common: argparse.ArgumentParser) -> None:
         (("--has-tool",), {"action": "store_true"}),
         (("--context-tokens",), {"type": int, "default": 0}),
         (("--max-output",), {"type": int, "default": None}),
+        (("--turn-requests", "--turn-request-count"), {"dest": "turn_requests", "type": int, "default": 0}),
         (("--failures-json",), {"default": None}),
     )
     _add(dr, common, "diff", _cmd_draft_diff, "draft diff")

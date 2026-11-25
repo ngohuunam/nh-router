@@ -63,3 +63,24 @@ def test_persist_script_mutations_and_success(tmp_path: Path) -> None:
         ).fetchone()
         assert st == "cooldown"
         assert reqs == 1
+
+
+def test_classify_and_step_turn_limit_reactive_no_key_mutation() -> None:
+    from app.atoms.L2_domain.error_script_engine import step_error_script
+
+    cls_key = classify_upstream_failure(status_code=400, body_text="max turns limit reached", turn_limit_force_next_leg=False)
+    assert cls_key.error_class == "turn_limit" and cls_key.failure_kind == "turn_limit_reached" and not cls_key.force_next_leg
+
+    cur = ErrorScriptCursor("P-1", "k1", 1, ("k1",))
+    keys = [{"id": "k1", "status": "active", "key_generation": 1}, {"id": "k2", "status": "active", "key_generation": 1}]
+    dec_key = step_error_script(cur, cls_key, None, available_keys=keys, now=100.0)
+    assert dec_key.directive == "next_key"
+    assert dec_key.cursor.current_cred_id == "k2"
+    assert dec_key.mutations == ()
+
+    cls_prov = classify_upstream_failure(
+        status_code=429, body_text="custom provider cap", turn_limit_patterns=["provider cap"], turn_limit_force_next_leg=True,
+    )
+    dec_prov = step_error_script(cur, cls_prov, None, available_keys=keys, now=100.0)
+    assert cls_prov.error_class == "turn_limit" and cls_prov.failure_kind == "turn_limit_reached"
+    assert dec_prov.directive == "next_leg" and dec_prov.mutations == ()

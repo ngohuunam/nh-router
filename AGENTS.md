@@ -29,15 +29,16 @@
 
 | Nhóm | Tài liệu | Vai trò & Khi nào đọc | Đường dẫn tuyệt đối |
 |---|---|---|---|
-| **Backend (Bắt đầu phiên)** | **Bắt đầu phiên Backend (`"dev be tiếp"`)** | Bảng tiến độ **`100/100` Atom Folders `APPROVED`** (`2026-11-24`, `87` lõi + `4` System Tray + `8` Logging `v0.4.0` + `1` Wire Trace `v0.3.7`), lệnh quét 1-hop `ATOM.md`, bẫy `RC01–RC12` & FE | `d:\Code\nh-router\app\AGENTS.md` |
+| **Backend (Bắt đầu phiên)** | **Bắt đầu phiên Backend (`"dev be tiếp"`)** | Bảng tiến độ **`102/102` Atom Folders `APPROVED`** (`2026-11-25`, `87` lõi + `4` System Tray + `8` Logging `v0.4.0` + `1` Wire Trace `v0.3.7` + `2` Turn Limit `v0.4.0`), lệnh quét 1-hop `ATOM.md`, bẫy `RC01–RC12` & FE | `d:\Code\nh-router\app\AGENTS.md` |
 | **Backend (Kế hoạch)** | Kế hoạch tái thiết Greenfield (`v0.3.0`) | Lộ trình 7 Pha (`33` gốc → `86` atoms sạch), `22` tool parity, khóa 9 điểm FE `ui/dist/`, `protocol-bridge 1.0.0` | `d:\Code\nh-router\docs\BACKEND-REBUILD-PLAN.md` |
 | **Backend (Guide)** | Hướng dẫn phát triển Atom (`ATOM-DEV-GUIDE`) | Template `ATOM.md`, header `[ATOM]` 4 dòng, `B1–B10`, DDL 16 bảng, cẩm nang `protocol-bridge` | `d:\Code\nh-router\docs\backend\ATOM-DEV-GUIDE.md` |
 | **Báo cáo tổng kết** | Báo cáo Build `M0–M6` + Audit `R1–R2` & Kinh nghiệm | Chi tiết `M0–M6`, `M7 R1–R2` (`20` bugs + `24` improvements), `R3–R5` để ngỏ & bài học thực chiến | `d:\Code\nh-router\docs\backend\BUILD-AND-5-ROUND-AUDIT-REPORT.md` |
 | **Backend (Logging Spec)** | Đặc tả Hệ thống Ghi Log Khoa học (`v0.4.0`, **`APPROVED / IMPLEMENTED`**) | Thiết kế correlation `contextvars`, taxonomy sự kiện, tích hợp `protocol-bridge`, Adaptive Zero-Content & redaction, SQLite WAL + truy vấn `nhctl` & HTTP | `d:\Code\nh-router\docs\backend\LOGGING-SPEC.md` |
+| **Backend (Turn Limit Spec)** | Đặc tả Giới Hạn Lượt Theo Prompt 3 Cấp (`v0.4.0`, **`APPROVED / IMPLEMENTED`**) | Đếm lượt `2xx` theo `(session_id, turn_id)` ở 3 cấp `Provider`/`Leg`/`Credential`, đệm `max(1, M-2)`, RAM LRU + SQLite hydration, Reactive failover không cooldown | `d:\Code\nh-router\docs\backend\TURN-LIMIT-SPEC.md` |
 | **Backend (Logging Plan)** | Kế hoạch Triển khai Micro-Atom Hệ thống Log (`B1–B10`, **`IMPLEMENTED`**) | Lộ trình phân rã atom `L0–L4b` + `app/main.py` + `app/cli/tray.py`, chữ ký, ngân sách dòng, TDD & cập nhật guard `schema_ddl` | `d:\Code\nh-router\docs\backend\LOGGING-IMPLEMENTATION-PLAN.md` |
 | **Skill Agent** | Skill `nhctl` & Routing Studio (`v1.0.0`) | Quy trình 9 bước, đủ `22` tools + quản trị catalog/client/logs qua `nhctl ... --json` | `d:\Code\nh-router\skills\routing-studio-agent\SKILL.md` |
-| **Tổng thể** | Đặc tả tổng thể & Bug Fix Matrix | Tổng quan kiến trúc `v0.3.0-greenfield`, danh mục docs Agent & Human | `d:\Code\nh-router\SPEC.md` |
-| **Frontend (Hoàn thiện)** | **Bắt đầu phiên UI (`"dev ui tiếp"`)** | **Web UI đã hoàn chỉnh (`v0.3.9`, `30/30 APPROVED` · `129/129` Vitest PASS · `ui/dist/` đã build — CẤM sửa khi chỉ dev Backend)** | `d:\Code\nh-router\ui\AGENTS.md` |
+| **Tổng thể** | Đặc tả tổng thể & Bug Fix Matrix | Tổng quan kiến trúc `v0.4.0-greenfield`, danh mục docs Agent & Human | `d:\Code\nh-router\SPEC.md` |
+| **Frontend (Hoàn thiện)** | **Bắt đầu phiên UI (`"dev ui tiếp"`)** | **Web UI `v0.4.0` (`30/30 APPROVED` · `133/133` Vitest PASS · `ui/dist/` đã build — áp dụng `Rule B10` khóa `ui/` khi chỉ dev Backend)** | `d:\Code\nh-router\ui\AGENTS.md` |
 | **Frontend (Specs)** | Đặc tả UI, Components & Dev Guide | Thông số 5 màn hình, ⌘K, `32` mục components (`§A–§AF`), quy trình Light DOM | `d:\Code\nh-router\docs\design\UI-SPEC.md`, `COMPONENTS.md`, `COMPONENT-DEV-GUIDE.md` |
 | **Human Docs** | Tài liệu Người dùng & Vận hành | Quickstart, kết nối coding agents, sổ tay `nhctl`, cấu hình bảo mật & xử lý sự cố | `d:\Code\nh-router\README.md`, `d:\Code\nh-router\docs\guides\` |
 | **Legacy (`0.2.0`)** | Docs Backend `0.2.0` cũ `[SUPERSEDED]` | Chỉ giữ để tra lịch sử & kiểm thử thiết kế (`tests/test_design_spec.py`) — không dùng để code BE mới | `d:\Code\nh-router\docs\BACKEND-PLAN.md`, `BACKEND-SPEC.md`, `ATOMIC-ARCHITECTURE-RULES.md` |
@@ -46,7 +47,7 @@
 
 ## 2. Kiến Trúc `B1–B10` (`v0.3.0-greenfield`) & Đối Chiếu Tiến Hóa Từ `A1`–`A8`
 
-Backend mới (**`100/100` atoms `APPROVED`**, tách sạch zero-`;` từ `33` folder gốc ở M7 Round 1, bổ sung `L3/bridge_diagnostics`, `4` System Tray `L4a_cli/cli_tray_*`, `8` atoms Logging `v0.4.0`, và `L3/wire_trace_recorder` `v0.3.7`) theo mô hình **Folder-per-Atom** (`d:\Code\nh-router\app\atoms\<layer>\<atom_name>\`), siết chặt và thay thế chuẩn `A1`–`A8` cũ như sau:
+Backend mới (**`102/102` atoms `APPROVED`**, tách sạch zero-`;` từ `33` folder gốc ở M7 Round 1, bổ sung `L3/bridge_diagnostics`, `4` System Tray `L4a_cli/cli_tray_*`, `8` atoms Logging `v0.4.0`, `L3/wire_trace_recorder` `v0.3.7`, và `2` atoms Turn Limit `v0.4.0`: `L1/turn_usage_tracker`, `L2/turn_limit_policy`) theo mô hình **Folder-per-Atom** (`d:\Code\nh-router\app\atoms\<layer>\<atom_name>\`), siết chặt và thay thế chuẩn `A1`–`A8` cũ như sau:
 
 | Chuẩn cũ (`A1`–`A8`) | Chuẩn Greenfield hiện hành (`B1`–`B10` — `87` Atom Folders sạch) |
 |---|---|
@@ -74,7 +75,7 @@ Tx: <owner|participant|none> | Inputs: <kiểu vào> -> Outputs: <kiểu ra>
 
 ---
 
-## 3. Lệnh Tìm Kiếm 1 Bước & Định Tuyến Nhanh (`100` Atom Folders)
+## 3. Lệnh Tìm Kiếm 1 Bước & Định Tuyến Nhanh (`102` Atom Folders)
 
 ```powershell
 # Quét toàn bộ bản đồ Micro-Atom trong app/ (< 0.5s)
@@ -100,8 +101,8 @@ C:\Python314\python.exe -m app.cli --json map
 ## 4. Kiểm Thử Dự Án & Trạng Thái Hiện Tại (`2026-11-25`)
 
 - **Hiện trạng (`2026-11-25`):**
-  - **Frontend `ui/`:** Đã hoàn chỉnh (`v0.3.9`, `129/129` Vitest PASS across `35` files, `npm run build` → `ui/dist/`): `30/30` components `APPROVED`, Form Leg/Gate (`GATE-UX-01`), Providers Clone UX, Dashboard v5 + căn cột `Hoạt động trực tiếp`, Clients Copy URL, bảng Logs/Turns với cột `Loại`, `Tokens In | Out | Cache | %`, `Nguồn lỗi` / `⚠ Wire`, panel `Kiểm tra Wire 4 chặng (Zero-Content)`, bản vá `UI-01..UI-09` (`REM-21..REM-25`) + `EX-01` & `.nh-version-badge` nhúng `UI_VERSION` (`v0.3.9`). (Chỉ áp dụng `Rule B10` khóa `ui/` khi dev thuần Backend).
-  - **Backend `v0.3.9-greenfield`:** **Hoàn tất M0–M6 + M7 Rounds 1–2 + Đồng bộ `protocol-bridge` (`41` exports + `wire_trace`) + Đấu nối `client_sim` + System Tray & Logo + Hệ thống Ghi Log Khoa học `v0.4.0` + `300s` Read Timeout & 4-Stage Wire Trace `0.3.7` + Kiểm toán `0.3.8` (`20` bug `BUG-01..BUG-20`) + Backlog `0.3.9` (`20` bug `REM-01..REM-20` + `EX-04`)** (`100/100` Micro-Atoms `APPROVED`, `765/766` Full Suite — `765/765` ngoài `test_b10_ui_untouched`). **M7 Rounds 3–5 và `EX-02, EX-03` đang ở trạng thái `DEFERRED / OPTIONAL`** (xem `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV).
+  - **Frontend `ui/`:** Đã hoàn chỉnh (`v0.4.1`, `133/133` Vitest PASS across `36` files, `npm run build` → `ui/dist/`): `30/30` components `APPROVED`, cấu hình Turn Limit 3 cấp & Studio Simulator `turn_request_count` (`0.4.0`), nhãn/lọc lỗi `turn_limit` (`0.4.1`), bản vá `UI-01..UI-09` (`REM-21..REM-25`) + `EX-01` & `.nh-version-badge` nhúng `UI_VERSION` (`v0.4.1`). (Áp dụng `Rule B10` khóa `ui/` khi dev thuần Backend).
+  - **Backend `v0.4.1-greenfield`:** **Hoàn tất M0–M6 + M7 Rounds 1–2 + `protocol-bridge` + System Tray + Logging `v0.4.0` + Wire Trace `0.3.7` + `BUG-01..20` (`0.3.8`) + `REM-01..20` (`0.3.9`) + Turn Limit 3 cấp `0.4.0–0.4.1`** (`102/102` Micro-Atoms `APPROVED`). **M7 Rounds 3–5 và `EX-02, EX-03` đang ở trạng thái `DEFERRED / OPTIONAL`** (xem `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV).
 
 ```powershell
 # Kiểm tra nhanh Guard Kiến trúc B1–B10 & Đặc tả UI/Docs (< 10s)

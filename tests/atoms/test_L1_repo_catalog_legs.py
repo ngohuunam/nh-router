@@ -164,3 +164,19 @@ def test_rem03_leg_validates_capabilities_and_catalog_capabilities(tmp_path: Pat
         )
         assert upd["capabilities"]["VISION"] == {"supported": False}
         assert upd["catalog_capabilities"]["VIDEO"] == {"supported": True, "mode": "block"}
+
+
+def test_leg_turn_limit_crud_and_defaults(tmp_path: Path) -> None:
+    db = tmp_path / "legs_tl.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        lg = create_leg(conn, {"provider_id": "p1", "name": "TurnLeg", "model_id": "m1", "max_requests_per_turn": 20})
+        assert (lg["max_requests_per_turn"], lg["allow_requests_per_turn"]) == (20, 18)
+        upd = update_leg(conn, lg["id"], {"allow_requests_per_turn": 19})
+        assert (upd["max_requests_per_turn"], upd["allow_requests_per_turn"]) == (20, 19)
+        upd2 = update_leg(conn, lg["id"], {"allow_requests_per_turn": None})
+        assert (upd2["max_requests_per_turn"], upd2["allow_requests_per_turn"]) == (None, None)

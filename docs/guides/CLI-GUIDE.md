@@ -1,7 +1,7 @@
 # Sổ Tay CLI `nhctl` (CLI Guide)
 
-> **Cập nhật:** `2026-11-24` · **Đối tượng:** Người dùng kỹ thuật, DevOps automation & AI Coding Agents.  
-> **Lưu ý trạng thái:** CLI `nhctl` (`L4a_cli`, `22/22` tool parity + `nhctl tray` + chẩn đoán logging `trace` / `diagnostics` / `system`) đã được triển khai và kiểm chứng đầy đủ trong bản Backend `v0.3.0` + `v0.4.0` logging theo [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md) và [`docs/backend/LOGGING-SPEC.md`](../backend/LOGGING-SPEC.md).
+> **Cập nhật:** `2026-11-25` · **Đối tượng:** Người dùng kỹ thuật, DevOps automation & AI Coding Agents.  
+> **Lưu ý trạng thái:** CLI `nhctl` (`L4a_cli`, `22/22` tool parity + `nhctl tray` + chẩn đoán logging `trace` / `diagnostics` / `system` + Turn Limit `v0.4.0–0.4.1`: `--max-requests-per-turn`, `--allow-requests-per-turn`, `--turn-limit-patterns-json`, `nhctl key update`, `--turn-requests`) đã được triển khai và kiểm chứng đầy đủ theo [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md), [`docs/backend/LOGGING-SPEC.md`](../backend/LOGGING-SPEC.md) và [`docs/backend/TURN-LIMIT-SPEC.md`](../backend/TURN-LIMIT-SPEC.md).
 
 ---
 
@@ -83,6 +83,9 @@ nhctl provider probe prov-openai --json
 # Tạo Leg A-1 gắn với model gpt-5 và thêm API key
 nhctl leg add --id A-1 --provider prov-openai --name "GPT Main" --model gpt-5 --json
 nhctl key add --leg A-1 --type api_key --label "Primary" --secret "sk-..." --json
+nhctl key update <cred_id> --max-requests-per-turn 6 --json
+nhctl provider update prov-openai --max-requests-per-turn 20 --turn-limit-patterns-json '["max turns"]' --json
+nhctl leg update A-1 --max-requests-per-turn 12 --allow-requests-per-turn 10 --json
 nhctl key test <cred_id> --json
 ```
 
@@ -116,7 +119,7 @@ nhctl draft assign d1 --client cli-claude-code --type TEXT_TOOL --template tpl-e
 
 # Bước 4: Kiểm chứng & Mô phỏng đường đi trước khi áp dụng
 nhctl draft validate d1 --json
-nhctl draft simulate d1 --client cli-claude-code --type TEXT_TOOL --json
+nhctl draft simulate d1 --client cli-claude-code --type TEXT_TOOL --turn-requests 18 --json
 nhctl draft diff d1 --json
 
 # Bước 5: Lưu phiên bản mới (hoặc hủy nháp nếu đổi ý; hoàn tác nếu cần)
@@ -135,12 +138,14 @@ nhctl draft apply -f routing-plan.json --commit --json
 ```powershell
 # Xem 50 request gần nhất hoặc 20 lượt hội thoại gần nhất (hỗ trợ lọc lỗi/cảnh báo/trace/mốc thời gian)
 nhctl logs requests --limit 50 --json
+nhctl logs requests --error-class turn_limit --since 24h --json
 nhctl logs requests --error-class 429 --warning-code sse_malformed_json --since 24h --json
 nhctl logs turns --limit 20 --json
 
 # Xem chi tiết attempts, dựng trace toàn chặng (request + attempts + diagnostic_events) & gắn nhãn
 nhctl logs show <request_id> --json
 nhctl logs trace <request_id_or_trace_id> --min-severity WARNING --json
+nhctl logs diagnostics --event-code NH_TURN_LIMIT_REACTIVE --since 24h --limit 50 --json
 nhctl logs diagnostics --min-severity WARNING --since 24h --limit 50 --json
 nhctl logs system --min-severity INFO --category control_audit --since 7d --json
 nhctl logs tag <request_id> --tag "bug-429" --json

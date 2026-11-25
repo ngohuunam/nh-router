@@ -575,3 +575,31 @@ def test_credential_ordering_deterministic_with_equal_sort_order_and_inverted_id
     assert [c.cred_id for c in snap.legs_by_id["P-1"].credentials] == ["cred-zzz", "cred-aaa"]
     assert [c["id"] for c in cat_creds] == ["cred-zzz", "cred-aaa"]
     assert [c["id"] for c in leg_creds] == ["cred-zzz", "cred-aaa"]
+
+
+def test_snapshot_projects_turn_limit_fields(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "snapshot-turn-secret")
+    from app.atoms.L1_persistence.repo_catalog_clients import add_leg_credential, create_leg, create_provider
+
+    db_file = tmp_path / "snap_turn.db"
+    init_database(db_file)
+    with transaction(db_file) as conn:
+        create_provider(
+            conn,
+            {
+                "id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com",
+                "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+                "max_requests_per_turn": 20, "turn_limit_error_patterns": ["turn limit"],
+            },
+        )
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "gpt-5", "max_requests_per_turn": 12})
+        add_leg_credential(
+            conn, "P-1",
+            {"id": "c1", "cred_type": "api_key", "label": "K1", "secret": "sk-1111", "max_requests_per_turn": 6, "allow_requests_per_turn": 5},
+        )
+        snap = rebuild_snapshot_from_db(conn)
+    prov, leg = snap.providers_by_id["p1"], snap.legs_by_id["P-1"]
+    assert (prov.max_requests_per_turn, prov.allow_requests_per_turn) == (20, 18)
+    assert prov.turn_limit_error_patterns == ("turn limit",)
+    assert (leg.max_requests_per_turn, leg.allow_requests_per_turn) == (12, 10)
+    assert (leg.credentials[0].max_requests_per_turn, leg.credentials[0].allow_requests_per_turn) == (6, 5)

@@ -5,13 +5,14 @@ Tx: none | Inputs: RoutingSnapshot | Mapping, RequestProfile, client/template ->
 """
 from __future__ import annotations
 
-from app.atoms.L0_foundation.log_correlation import record_context_event
-
+import logging
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
+from app.atoms.L0_foundation.log_correlation import record_context_event
 from app.atoms.L1_persistence.snapshot_ram_cache import RoutingSnapshot
+from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot
 from app.atoms.L2_domain.capability_and_gate import (
     DEFAULT_SHORT_COOLDOWN_WAIT_S,
     GateResult,
@@ -30,6 +31,19 @@ from app.atoms.L2_domain.routing_overlay_view import (
     resolve_client,
     resolve_template,
 )
+from app.atoms.L2_domain.turn_limit_policy import classify_turn_limit_gate_reason, is_credential_turn_usable
+
+LOGGER = logging.getLogger(__name__)
+
+
+def _eligible_ignore_turn(cred: Any, now_ts: float, wait_s: float) -> bool:
+    st = str(_v(cred, "status", "")).lower()
+    if st == "active":
+        return True
+    if st == "cooldown":
+        cd = float(_v(cred, "cooldown_until", 0.0) or 0.0)
+        return cd <= now_ts or (cd - now_ts) <= wait_s
+    return False
 
 
 def select_candidate_legs(
@@ -43,6 +57,7 @@ def select_candidate_legs(
     requested_model: str | None = None,
     at_utc: datetime | float | int | None = None,
     short_cooldown_wait_s: float = DEFAULT_SHORT_COOLDOWN_WAIT_S,
+    turn_usage: TurnUsageSnapshot | None = None,
 ) -> RouteSelection:
     c_target, t_target = (client_id or client), (template_id or template)
     if not c_target and not t_target:
@@ -78,36 +93,75 @@ def select_candidate_legs(
             cands.append(CandidateLegDecision({"id": str(lid)}, None, GateResult(False, f"Leg {lid} không tồn tại"), None, ()))
             continue
         prov = provs.get(str(_v(lg, "provider_id", "")))
-        gate = evaluate_leg_gate(lg, prov, profile, at_utc=now_dt, short_cooldown_wait_s=short_cooldown_wait_s)
+        gate = evaluate_leg_gate(
+            lg, prov, profile, at_utc=now_dt, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=turn_usage,
+        )
+        lid_s = str(lg["id"] if isinstance(lg, Mapping) else getattr(lg, "id", ""))
+        pid_s = str(lg.get("provider_id", "") if isinstance(lg, Mapping) else getattr(lg, "provider_id", ""))
         if not gate.allowed:
-            lid = str(lg["id"] if isinstance(lg, Mapping) else getattr(lg, "id", ""))
-            pid = str(lg.get("provider_id", "") if isinstance(lg, Mapping) else getattr(lg, "provider_id", ""))
             ctx = {"matched_window_id": gate.matched_window_id} if gate.matched_window_id else None
-            record_context_event(
-                {
-                    "severity": "DEBUG",
-                    "category": "routing_gate",
-                    "event_code": "NH_GATE_BLOCKED_LEG",
-                    "source": "routing_candidate_picker",
-                    "leg_id": lid,
-                    "provider_id": pid,
-                    "message_redacted": gate.reason,
-                    "context": ctx,
-                }
-            )
-        creds = iter_usable_credentials(lg, now_ts=now_ts, short_cooldown_wait_s=short_cooldown_wait_s) if gate.allowed else ()
+            if tl_scope := classify_turn_limit_gate_reason(gate.reason):
+                LOGGER.warning(
+                    "Turn limit gate blocked leg=%s provider=%s scope=%s: %s",
+                    lid_s, pid_s, tl_scope, gate.reason, extra={"code": "NH_TURN_LIMIT_BLOCKED", "field": tl_scope},
+                )
+                record_context_event({
+                    "severity": "WARNING", "category": "routing_gate", "event_code": "NH_TURN_LIMIT_BLOCKED",
+                    "source": "routing_candidate_picker", "leg_id": lid_s, "provider_id": pid_s, "field": tl_scope,
+                    "message_redacted": gate.reason, "context": {"scope": tl_scope, "phase": "proactive", **(ctx or {})},
+                })
+            else:
+                record_context_event({
+                    "severity": "DEBUG", "category": "routing_gate", "event_code": "NH_GATE_BLOCKED_LEG",
+                    "source": "routing_candidate_picker", "leg_id": lid_s, "provider_id": pid_s,
+                    "message_redacted": gate.reason, "context": ctx,
+                })
+        elif turn_usage is not None:
+            raw_creds = _v(lg, "credentials", ()) or ()
+            skipped_ids = [
+                str(_v(c, "cred_id") or _v(c, "id") or "")
+                for c in raw_creds
+                if _eligible_ignore_turn(c, now_ts, short_cooldown_wait_s)
+                and not is_credential_turn_usable(c, lid_s, turn_usage)
+            ]
+            if skipped_ids := [x for x in skipped_ids if x]:
+                LOGGER.info(
+                    "Turn limit skipped credential(s) leg=%s provider=%s creds=%s",
+                    lid_s, pid_s, skipped_ids, extra={"code": "NH_TURN_LIMIT_CRED_SKIPPED", "field": "credential"},
+                )
+                record_context_event({
+                    "severity": "INFO", "category": "routing_gate", "event_code": "NH_TURN_LIMIT_CRED_SKIPPED",
+                    "source": "routing_candidate_picker", "leg_id": lid_s, "provider_id": pid_s, "field": "credential",
+                    "message_redacted": f"Bỏ qua {len(skipped_ids)} key hết lượt prompt trên leg {lid_s}",
+                    "context": {"scope": "credential", "phase": "proactive", "skipped_cred_ids": skipped_ids},
+                })
+        creds = (
+            iter_usable_credentials(lg, now_ts=now_ts, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=turn_usage)
+            if gate.allowed
+            else ()
+        )
         cands.append(CandidateLegDecision(lg, prov, gate, creds[0] if creds else None, creds))
     usable = any(c.gate.allowed for c in cands)
+    block_reason = ""
     if not usable:
         tid = str(tpl["id"] if isinstance(tpl, Mapping) else getattr(tpl, "id", ""))
+        all_tl = bool(cands) and all(
+            (not c.gate.allowed) and bool(classify_turn_limit_gate_reason(c.gate.reason)) for c in cands
+        )
+        block_reason = "Mọi leg trong chuỗi đều hết lượt prompt" if all_tl else "Mọi leg trong chuỗi đều bị cổng chặn"
+        if all_tl:
+            LOGGER.warning(
+                "All candidate legs blocked by turn limit template=%s count=%s",
+                tid, len(cands), extra={"code": "NH_GATE_BLOCKED_ALL", "field": "turn_limit"},
+            )
         record_context_event(
             {
                 "severity": "WARNING",
                 "category": "routing_gate",
                 "event_code": "NH_GATE_BLOCKED_ALL",
                 "source": "routing_candidate_picker",
-                "message_redacted": "All candidate legs blocked by gate",
-                "context": {"template_id": tid, "candidate_count": len(cands)},
+                "message_redacted": block_reason if all_tl else "All candidate legs blocked by gate",
+                "context": {"template_id": tid, "candidate_count": len(cands), "all_turn_limit": all_tl},
             }
         )
     return RouteSelection(
@@ -116,7 +170,7 @@ def select_candidate_legs(
         tuple(cands),
         None if usable else 503,
         "" if usable else "gate_blocked_all",
-        "" if usable else "Mọi leg trong chuỗi đều bị cổng chặn",
+        "" if usable else block_reason,
     )
 
 
@@ -128,6 +182,7 @@ def select_client_route(
     requested_model: str | None = None,
     at_utc: datetime | float | int | None = None,
     short_cooldown_wait_s: float = DEFAULT_SHORT_COOLDOWN_WAIT_S,
+    turn_usage: TurnUsageSnapshot | None = None,
 ) -> RouteSelection:
     return select_candidate_legs(
         source,
@@ -136,4 +191,5 @@ def select_client_route(
         requested_model=requested_model,
         at_utc=at_utc,
         short_cooldown_wait_s=short_cooldown_wait_s,
+        turn_usage=turn_usage,
     )

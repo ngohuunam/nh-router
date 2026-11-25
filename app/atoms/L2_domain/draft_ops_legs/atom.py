@@ -12,8 +12,9 @@ from collections.abc import Mapping
 from typing import Any
 
 from app.atoms.L0_foundation.principal_auth import InvocationContext
-from app.atoms.L1_persistence.repo_catalog_clients import CatalogNotFoundError
+from app.atoms.L1_persistence.repo_catalog_clients import CatalogNotFoundError, CatalogValidationError
 from app.atoms.L1_persistence.repo_catalog_clients import get_leg as _repo_get_leg
+from app.atoms.L1_persistence.turn_usage_tracker import normalize_turn_limit_pair
 from app.atoms.L1_persistence.repo_routing_drafts import (
     RoutingConflictError,
     RoutingNotFoundError,
@@ -127,6 +128,8 @@ _ATTR_ALIASES = {
     "time_windows": "time_windows",
     "allow_context_up_to": "allow_context_up_to",
     "allow_output_up_to": "allow_output_up_to",
+    "max_requests_per_turn": "max_requests_per_turn",
+    "allow_requests_per_turn": "allow_requests_per_turn",
     "enabled": "enabled",
 }
 
@@ -162,6 +165,18 @@ def set_attribute(
             fields.setdefault("capabilities", {})[anorm] = {"supported": sup, "mode": cmode}
         elif anorm in ("allow_context_up_to", "allow_output_up_to"):
             fields[anorm] = _parse_int(val, anorm)
+        elif anorm in ("max_requests_per_turn", "allow_requests_per_turn"):
+            try:
+                mt, at = normalize_turn_limit_pair(
+                    val if anorm == "max_requests_per_turn" else None,
+                    val if anorm == "allow_requests_per_turn" else None,
+                    has_max=(anorm == "max_requests_per_turn"), has_allow=(anorm == "allow_requests_per_turn"),
+                    cur_max=fields.get("max_requests_per_turn", lg.get("max_requests_per_turn")),
+                    cur_allow=fields.get("allow_requests_per_turn", lg.get("allow_requests_per_turn")),
+                )
+            except CatalogValidationError as exc:
+                raise RoutingRepoError(str(exc)) from exc
+            fields["max_requests_per_turn"], fields["allow_requests_per_turn"] = mt, at
         elif anorm == "time_windows":
             try:
                 tw = json.loads(val) if isinstance(val, str) else val

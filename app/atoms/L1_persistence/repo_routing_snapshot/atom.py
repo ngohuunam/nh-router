@@ -10,27 +10,17 @@ import sqlite3
 from typing import Any
 
 from app.atoms.L1_persistence.repo_routing_records import (
-    _VER_COLS,
-    REQUEST_TYPES,
-    LiveRoutingState,
-    RoutingConflictError,
-    RoutingNotFoundError,
-    RoutingRepoError,
-    RoutingStateMeta,
-    RoutingVersionRecord,
-    TemplateRecord,
-    _jloads,
-    _to_version,
-    opt_bool,
-    opt_int,
-    req_str,
+    _VER_COLS, REQUEST_TYPES, LiveRoutingState, RoutingConflictError, RoutingNotFoundError,
+    RoutingRepoError, RoutingStateMeta, RoutingVersionRecord, TemplateRecord, _jloads,
+    _to_version, opt_bool, opt_int, req_str,
 )
+from app.atoms.L1_persistence.repo_row_codec import CatalogValidationError
+from app.atoms.L1_persistence.turn_usage_tracker import normalize_turn_limit_pair
 
 
 def get_routing_state_meta(conn: sqlite3.Connection) -> RoutingStateMeta:
     r = conn.execute(
-        "SELECT current_version, catalog_revision, updated_at, updated_by, summary "
-        "FROM routing_state_meta WHERE id = 1"
+        "SELECT current_version, catalog_revision, updated_at, updated_by, summary FROM routing_state_meta WHERE id = 1"
     ).fetchone()
     if r is None:
         raise RoutingNotFoundError("routing_state_meta row id=1 missing")
@@ -39,21 +29,15 @@ def get_routing_state_meta(conn: sqlite3.Connection) -> RoutingStateMeta:
 
 def list_templates(conn: sqlite3.Connection) -> tuple[TemplateRecord, ...]:
     tlegs: dict[str, list[str]] = {}
-    for tid, lid in conn.execute(
-        "SELECT template_id, leg_id FROM template_legs ORDER BY template_id ASC, position ASC"
-    ).fetchall():
+    for tid, lid in conn.execute("SELECT template_id, leg_id FROM template_legs ORDER BY template_id ASC, position ASC").fetchall():
         tlegs.setdefault(tid, []).append(lid)
-    rows = conn.execute(
-        "SELECT id, name, sort_order, created_at, updated_at FROM templates ORDER BY sort_order ASC, id ASC"
-    ).fetchall()
+    rows = conn.execute("SELECT id, name, sort_order, created_at, updated_at FROM templates ORDER BY sort_order ASC, id ASC").fetchall()
     return tuple(TemplateRecord(r[0], r[1], int(r[2]), tuple(tlegs.get(r[0], ())), float(r[3]), float(r[4])) for r in rows)
 
 
 def get_live_routing_state(conn: sqlite3.Connection) -> LiveRoutingState:
     meta, tpls = get_routing_state_meta(conn), list_templates(conn)
-    crows = conn.execute(
-        "SELECT id, name, enabled, is_internal FROM clients ORDER BY is_internal DESC, name ASC, id ASC"
-    ).fetchall()
+    crows = conn.execute("SELECT id, name, enabled, is_internal FROM clients ORDER BY is_internal DESC, name ASC, id ASC").fetchall()
     clients = tuple({"id": r[0], "name": r[1], "enabled": bool(r[2]), "is_internal": bool(r[3])} for r in crows)
     assigns: dict[str, dict[str, str | None]] = {c["id"]: {rt: None for rt in REQUEST_TYPES} for c in clients}
     for cid, rt, tid in conn.execute("SELECT client_id, request_type, template_id FROM client_assignments").fetchall():
@@ -85,10 +69,7 @@ def get_previous_version(conn: sqlite3.Connection, current_version: int) -> Rout
 
 
 def list_recent_versions(conn: sqlite3.Connection, *, limit: int = 10) -> tuple[RoutingVersionRecord, ...]:
-    rows = conn.execute(
-        f"SELECT {_VER_COLS} FROM routing_versions ORDER BY version DESC LIMIT ?",
-        (max(1, int(limit)),),
-    ).fetchall()
+    rows = conn.execute(f"SELECT {_VER_COLS} FROM routing_versions ORDER BY version DESC LIMIT ?", (max(1, int(limit)),)).fetchall()
     return tuple(_to_version(r) for r in rows)
 
 
@@ -180,7 +161,11 @@ def _apply_leg_overrides(
         fields = ov.get("fields", ov) if isinstance(ov, dict) else {}
         if not isinstance(fields, dict) or not fields:
             continue
-        row = conn.execute("SELECT entity_revision, capabilities_json FROM legs WHERE id = ?", (lid,)).fetchone()
+        row = conn.execute(
+            "SELECT entity_revision, capabilities_json, max_requests_per_turn, allow_requests_per_turn "
+            "FROM legs WHERE id = ?",
+            (lid,),
+        ).fetchone()
         if row is None:
             if ignore_missing:
                 continue
@@ -209,6 +194,17 @@ def _apply_leg_overrides(
                     raise RoutingRepoError(f"{col} is required")
                 sets.append(f"{col} = ?")
                 args.append(iv)
+        if "max_requests_per_turn" in fields or "allow_requests_per_turn" in fields:
+            try:
+                mt, at = normalize_turn_limit_pair(
+                    fields.get("max_requests_per_turn"), fields.get("allow_requests_per_turn"),
+                    has_max="max_requests_per_turn" in fields, has_allow="allow_requests_per_turn" in fields,
+                    cur_max=row[2], cur_allow=row[3],
+                )
+            except CatalogValidationError as exc:
+                raise RoutingRepoError(str(exc)) from exc
+            sets.extend(["max_requests_per_turn = ?", "allow_requests_per_turn = ?"])
+            args.extend([mt, at])
         if "time_windows" in fields:
             sets.append("time_windows_json = ?")
             args.append(json.dumps(fields["time_windows"]))

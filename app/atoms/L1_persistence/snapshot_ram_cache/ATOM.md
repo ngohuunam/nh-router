@@ -6,7 +6,7 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_snapshot_ram_cache.py
-Verified At: 2026-11-23 01:02
+Verified At: 2026-11-25 13:26
 
 ## 1. Trách Nhiệm Nguyên Tử
 Duy trì bản chụp định tuyến bất biến sâu (`RoutingSnapshot`) trong RAM để phục vụ tra cứu `O(1)` không khóa trên Data Plane (`L2`, `L3`, `L4b_http`) và đồng bộ hoán đổi đơn điệu (`(version, catalog_rev)`) an toàn đa luồng qua `SnapshotStore` / `snapshot_publish_lock`.
@@ -32,5 +32,5 @@ Duy trì bản chụp định tuyến bất biến sâu (`RoutingSnapshot`) tron
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_snapshot_ram_cache.py tests/atoms/test_arch_guard.py`
-- Passed: 13/13 (`test_L1_snapshot_ram_cache.py`) + 10/10 (`test_arch_guard.py`) = 23/23 PASS
+- Passed: 14/14 (`test_L1_snapshot_ram_cache.py`) + 9/9 (`test_arch_guard.py`) = 23/23 PASS
 - Chưa verify: Đồng bộ sự kiện `routing_committed` / `snapshot_reloaded` qua `L2/draft_verify_commit` và `L4b_http/http_health_sse` (sẽ kiểm chứng ở Pha 3/5/6).

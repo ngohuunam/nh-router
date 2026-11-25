@@ -12,6 +12,7 @@ from datetime import datetime
 from typing import Any
 
 from app.atoms.L1_persistence.snapshot_ram_cache import RoutingSnapshot
+from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot
 from app.atoms.L2_domain.capability_and_gate import DEFAULT_SHORT_COOLDOWN_WAIT_S, evaluate_leg_gate
 from app.atoms.L2_domain.error_script_engine import (
     MAX_TOTAL_ATTEMPTS, PRESET_SCRIPTS, ErrorScriptCursor, classify_upstream_failure, step_error_script,
@@ -22,6 +23,7 @@ from app.atoms.L2_domain.routing_overlay_view import (
     SelectorValidationError, SimResult, _cid, _src_maps, _ts, _v,
     build_live_routing_view, format_path_summary, iter_usable_credentials, overlay_draft_state,
 )
+from app.atoms.L2_domain.turn_limit_policy import is_turn_limit_error, resolve_reactive_exhaust_scope
 
 
 def _norm_failures(raw: Sequence[Mapping[str, Any]] | Mapping[str, Any] | None) -> list[dict[str, Any]]:
@@ -73,8 +75,12 @@ def _simulate_leg_loop(
     lid: str, lg: dict[str, Any], prov: dict[str, Any] | None, gate: Any,
     queue: list[dict[str, Any]], steps: list[dict[str, str]], s_hops: list[str], f_hops: list[str],
     total_attempts: int, now_ts: float, short_cooldown_wait_s: float, tid: str | None, cid: str | None, rt: str,
+    turn_usage: TurnUsageSnapshot | None = None,
 ) -> tuple[SimResult | None, int, Any, bool]:
-    c0 = iter_usable_credentials(lg, now_ts=now_ts, short_cooldown_wait_s=short_cooldown_wait_s)[0]
+    usable_creds = iter_usable_credentials(
+        lg, now_ts=now_ts, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=turn_usage,
+    )
+    c0 = usable_creds[0]
     c0_id, gen0 = _cid(c0), int(c0.get("key_generation") or lg.get("key_generation") or 1)
     cur = ErrorScriptCursor(lid, c0_id, gen0, (c0_id,), 0, 0, total_attempts)
     has_err, last_cls = False, None
@@ -98,17 +104,24 @@ def _simulate_leg_loop(
         ec_raw, sc_raw = str(fail.get("error_class") or ""), fail.get("status_code")
         sc = int(sc_raw) if sc_raw is not None else {"5xx": 500, "429": 429, "4xx": 400, "key_exhausted": 402}.get(ec_raw, 500)
         active_c = next((c for c in lg["credentials"] if _cid(c) == cur.current_cred_id), c0)
+        tl_pats = prov.get("turn_limit_error_patterns", ()) if prov else ()
+        tl_body = str(fail.get("body_text", ""))
+        tl_force = (
+            is_turn_limit_error(sc, tl_body, tl_pats)
+            and resolve_reactive_exhaust_scope(prov, lg, active_c)[0] != "credential"
+        )
         cls = classify_upstream_failure(
-            status_code=sc, body_text=str(fail.get("body_text", "")),
+            status_code=sc, body_text=tl_body,
             stream_started=bool(fail.get("stream_started", False)) or ec_raw == "stream_error",
             is_timeout=bool(fail.get("is_timeout", False)) or ec_raw == "timeout",
             billing_mode=str(prov.get("billing_mode", "topup")) if prov else "topup",
             reset_day=prov.get("reset_day", 1) if prov else 1,
-            is_oauth=bool(fail.get("is_oauth", False)) or active_c.get("cred_type") == "oauth", now=now_ts,
+            is_oauth=bool(fail.get("is_oauth", False)) or active_c.get("cred_type") == "oauth",
+            turn_limit_patterns=tl_pats, turn_limit_force_next_leg=tl_force, now=now_ts,
         )
         script = lg.get("error_script") or PRESET_SCRIPTS.get(str(lg.get("error_script_preset") or "standard"))
         dec = step_error_script(
-            cur, cls, script, available_keys=lg["credentials"],
+            cur, cls, script, available_keys=usable_creds,
             current_key_generation=int(active_c.get("key_generation") or gen0), now=now_ts,
         )
         for mut in dec.mutations:
@@ -136,9 +149,17 @@ def simulate(
     estimated_context_tokens: int = 0, requested_max_output: int | None = None,
     simulated_failures: Sequence[Mapping[str, Any]] | Mapping[str, Any] | None = None,
     at_utc: datetime | float | int | None = None, short_cooldown_wait_s: float = DEFAULT_SHORT_COOLDOWN_WAIT_S,
+    turn_request_count: int = 0, turn_usage: TurnUsageSnapshot | None = None,
 ) -> SimResult:
     if isinstance(estimated_context_tokens, bool) or not isinstance(estimated_context_tokens, int) or estimated_context_tokens < 0:
         raise SelectorValidationError("estimated_context_tokens must be >= 0")
+    if isinstance(turn_request_count, bool) or not isinstance(turn_request_count, int) or turn_request_count < 0:
+        raise SelectorValidationError("turn_request_count must be >= 0")
+    eff_tu = (
+        turn_usage
+        if turn_usage is not None
+        else (TurnUsageSnapshot(uniform_count=turn_request_count) if turn_request_count > 0 else None)
+    )
     bad_max = requested_max_output is not None and (
         isinstance(requested_max_output, bool) or not isinstance(requested_max_output, int) or requested_max_output < 0
     )
@@ -155,6 +176,7 @@ def simulate(
     sel = select_candidate_legs(
         view, prof, client=client, client_id=client_id, template=template, template_id=template_id,
         requested_model=requested_model, at_utc=at_utc, short_cooldown_wait_s=short_cooldown_wait_s,
+        turn_usage=eff_tu,
     )
     cid = str(_v(sel.client, "id")) if sel.client is not None else None
     tid = str(_v(sel.template, "id")) if sel.template is not None else None
@@ -176,7 +198,9 @@ def simulate(
         pid = str(_v(lg_raw, "provider_id", ""))
         prov = sim_provs.setdefault(pid, _sim_copy(provs_raw[pid])) if pid in provs_raw else None
         lg = _sim_copy(lg_raw, _v(lg_raw, "credentials", ()))
-        gate = evaluate_leg_gate(lg, prov, prof, at_utc=now_dt, short_cooldown_wait_s=short_cooldown_wait_s)
+        gate = evaluate_leg_gate(
+            lg, prov, prof, at_utc=now_dt, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=eff_tu,
+        )
         if not gate.allowed:
             steps.append({"leg_id": lid, "result": "gate_blocked", "reason": gate.reason})
             s_hops.append(f"{lid} (gate)")
@@ -184,7 +208,7 @@ def simulate(
             continue
         res, total_attempts, leg_cls, leg_err = _simulate_leg_loop(
             lid, lg, prov, gate, queue, steps, s_hops, f_hops, total_attempts,
-            now_ts, short_cooldown_wait_s, tid, cid, prof.request_type,
+            now_ts, short_cooldown_wait_s, tid, cid, prof.request_type, turn_usage=eff_tu,
         )
         any_err = any_err or leg_err
         if leg_cls is not None:

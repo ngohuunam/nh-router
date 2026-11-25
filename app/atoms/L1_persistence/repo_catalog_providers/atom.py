@@ -13,20 +13,11 @@ from typing import Any
 
 from app.atoms.L0_foundation.ssrf_net_guard import SsrfBlockedError, validate_provider_base_url
 from app.atoms.L1_persistence.repo_row_codec import (
-    CatalogConflictError,
-    CatalogValidationError,
-    apply_catalog_patch,
-    bump_catalog_revision,
-    insert_catalog_row,
-    next_slug,
-    one_row,
-    opt_http_url,
-    parse_catalog_float,
-    parse_catalog_int,
-    pick_json_field,
-    req_str_field,
-    validate_entity_id,
+    CatalogConflictError, CatalogValidationError, apply_catalog_patch, bump_catalog_revision,
+    insert_catalog_row, next_slug, one_row, opt_http_url, parse_catalog_float,
+    parse_catalog_int, pick_json_field, req_str_field, validate_entity_id,
 )
+from app.atoms.L1_persistence.turn_usage_tracker import normalize_turn_limit_pair, normalize_turn_limit_patterns
 
 _ENUMS = {
     "protocol": ("openai", "anthropic", "openai_responses", "gemini", "gemini_v1beta", "other"),
@@ -39,35 +30,19 @@ _ENUMS = {
     "cred_status": ("active", "cooldown", "dead", "reauth_required"),
 }
 _UI_GATE = frozenset({"TEXT", "TOOL", "VISION", "IMAGE", "VIDEO"})
-_PROV_EMPTY_STR = (
-    "balance_api_path",
-    "topup_url",
-    "last_balance_raw",
-    "plan_name",
-    "quota_source_note",
-    "manage_url",
-    "last_ping_status",
-)
-_PROV_NONE_FIELDS = (
-    "last_balance_vnd",
-    "last_balance_at",
-    "quota_used_api",
-    "quota_used_at",
-    "last_ping_ms",
-    "last_ping_at",
-)
+_PROV_EMPTY_STR = ("balance_api_path", "topup_url", "last_balance_raw", "plan_name", "quota_source_note", "manage_url", "last_ping_status")
+_PROV_NONE_FIELDS = ("last_balance_vnd", "last_balance_at", "quota_used_api", "quota_used_at", "last_ping_ms", "last_ping_at")
 _PROV_DEFAULTS: dict[str, Any] = {
-    **dict.fromkeys(_PROV_EMPTY_STR, ""),
-    **dict.fromkeys(_PROV_NONE_FIELDS, None),
-    "status": "active",
-    "poll_interval_sec": 300,
-    "quota_unit": "tokens",
-    "quota_limit": 0.0,
-    "reset_day": 1,
-    "quota_exhausted_until": 0.0,
+    **dict.fromkeys(_PROV_EMPTY_STR, ""), **dict.fromkeys(_PROV_NONE_FIELDS, None),
+    "status": "active", "poll_interval_sec": 300, "quota_unit": "tokens",
+    "quota_limit": 0.0, "reset_day": 1, "quota_exhausted_until": 0.0,
 }
 _PROV_SCALAR = set(_PROV_DEFAULTS) | {"name", "prefix", "base_url", "protocol", "auth_mode", "billing_mode"}
-_PROV_JSON = {"protocol_capabilities_json": ("protocol_capabilities", {}), "extra_json": ("extra", {})}
+_PROV_JSON = {
+    "protocol_capabilities_json": ("protocol_capabilities", {}),
+    "extra_json": ("extra", {}),
+    "turn_limit_error_patterns_json": ("turn_limit_error_patterns", []),
+}
 _PROV_REQ = frozenset({"name", "prefix"})
 _PROV_ENUMS = frozenset({"protocol", "auth_mode", "billing_mode", "status", "quota_unit"})
 _PROV_INT = frozenset({"poll_interval_sec", "reset_day"})
@@ -145,6 +120,14 @@ def create_provider(
     pid = validate_entity_id(data.get("id"), "id") or next_slug(conn, "providers", "prov", name)
     proto = _enum(data.get("protocol"), "protocol")
     pcaps = _chk_pcaps(pick_json_field(data, "protocol_capabilities", {}, dict), proto, caps_validator)
+    mt, at = normalize_turn_limit_pair(
+        data.get("max_requests_per_turn"), data.get("allow_requests_per_turn"),
+        has_max="max_requests_per_turn" in data, has_allow="allow_requests_per_turn" in data,
+    )
+    tpats = normalize_turn_limit_patterns(
+        data["turn_limit_error_patterns"] if "turn_limit_error_patterns" in data
+        else data.get("turn_limit_error_patterns_json")
+    )
     row = {
         "id": pid,
         "name": name,
@@ -154,6 +137,9 @@ def create_provider(
         "auth_mode": _enum(data.get("auth_mode"), "auth_mode"),
         "billing_mode": _enum(data.get("billing_mode"), "billing_mode"),
         **{k: data.get(k, v) for k, v in _PROV_DEFAULTS.items()},
+        "max_requests_per_turn": mt,
+        "allow_requests_per_turn": at,
+        "turn_limit_error_patterns_json": json.dumps(tpats),
         "extra_json": json.dumps(pick_json_field(data, "extra", {}, dict)),
         "protocol_capabilities_json": json.dumps(pcaps),
         "created_at": ts,
@@ -220,6 +206,17 @@ def update_provider(
             val = _chk_pcaps(obj, proto, caps_validator) if base_k == "protocol_capabilities" else obj
             sets.append(f"{base_k}_json = ?")
             args.append(json.dumps(val))
+        elif base_k == "turn_limit_error_patterns":
+            sets.append("turn_limit_error_patterns_json = ?")
+            args.append(json.dumps(normalize_turn_limit_patterns(v)))
+    if "max_requests_per_turn" in patch or "allow_requests_per_turn" in patch:
+        mt, at = normalize_turn_limit_pair(
+            patch.get("max_requests_per_turn"), patch.get("allow_requests_per_turn"),
+            has_max="max_requests_per_turn" in patch, has_allow="allow_requests_per_turn" in patch,
+            cur_max=cur.get("max_requests_per_turn"), cur_allow=cur.get("allow_requests_per_turn"),
+        )
+        sets.extend(["max_requests_per_turn = ?", "allow_requests_per_turn = ?"])
+        args.extend([mt, at])
     cur_pcaps = cur.get("protocol_capabilities")
     if "protocol" in patch and proto != cur["protocol"] and not has_pcaps and isinstance(cur_pcaps, Mapping) and cur_pcaps:
         ccaps = dict(cur_pcaps)

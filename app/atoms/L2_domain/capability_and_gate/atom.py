@@ -12,8 +12,10 @@ from datetime import datetime
 from typing import Any
 
 from app.atoms.L1_persistence.snapshot_ram_cache import SnapshotLeg, SnapshotProvider
+from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot
 from app.atoms.L2_domain.request_classifier import RequestProfile
 from app.atoms.L2_domain.time_window_schedule import _as_utc, match_time_window
+from app.atoms.L2_domain.turn_limit_policy import evaluate_turn_limit_gate, is_credential_turn_usable
 
 CAPABILITY_KEYS: tuple[str, ...] = ("TEXT", "TOOL", "VISION", "IMAGE", "VIDEO")
 DEFAULT_SHORT_COOLDOWN_WAIT_S: float = 15.0
@@ -58,9 +60,13 @@ def has_usable_credential(
     *,
     now_ts: float | None = None,
     short_cooldown_wait_s: float = DEFAULT_SHORT_COOLDOWN_WAIT_S,
+    turn_usage: TurnUsageSnapshot | None = None,
 ) -> bool:
     ts = _as_utc(None)[1] if now_ts is None else float(now_ts)
+    lid = str(_val(leg, "id", "") or "")
     for cred in _val(leg, "credentials", ()) or ():
+        if not is_credential_turn_usable(cred, lid, turn_usage):
+            continue
         status = str(_val(cred, "status", "")).lower()
         if status == "active":
             return True
@@ -79,6 +85,7 @@ def evaluate_leg_gate(
     at_utc: datetime | float | int | None = None,
     *,
     short_cooldown_wait_s: float = DEFAULT_SHORT_COOLDOWN_WAIT_S,
+    turn_usage: TurnUsageSnapshot | None = None,
 ) -> GateResult:
     now_dt, now_ts = _as_utc(at_utc)
     prov_active = provider is not None and str(_val(provider, "status", "")).lower() == "active"
@@ -88,7 +95,12 @@ def evaluate_leg_gate(
     is_sub = str(_val(provider, "billing_mode", "")).lower() == "subscription"
     if is_sub and float(0.0 if q_raw is None else q_raw) > now_ts:
         return GateResult(allowed=False, reason="Hết quota subscription tới ngày reset")
-    if not has_usable_credential(leg, now_ts=now_ts, short_cooldown_wait_s=short_cooldown_wait_s):
+    tl_ok, tl_reason = evaluate_turn_limit_gate(leg, provider, turn_usage)
+    if not tl_ok:
+        return GateResult(allowed=False, reason=tl_reason)
+    if not has_usable_credential(leg, now_ts=now_ts, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=turn_usage):
+        if turn_usage is not None and has_usable_credential(leg, now_ts=now_ts, short_cooldown_wait_s=short_cooldown_wait_s):
+            return GateResult(allowed=False, reason="Hết lượt prompt trên mọi key khả dụng")
         return GateResult(allowed=False, reason="Không có key/OAuth khả dụng")
 
     caps = _parse_json_field(leg, "capabilities", dict)

@@ -45,6 +45,8 @@ interface StudioLeg {
   allow_context_up_to: number;
   max_output?: number;
   allow_output_up_to?: number;
+  max_requests_per_turn?: number | null;
+  allow_requests_per_turn?: number | null;
   error_script_preset: ErrorPresetKey;
   error_script: NhErrorScriptMap;
   credentials?: Array<{ id?: string; status?: string }>;
@@ -70,6 +72,7 @@ export class NhScreenStudio extends LitElement {
   @state() private legs: StudioLeg[] = [];
   @state() private providersMap: Record<string, string> = {};
   @state() private providersStatusMap: Record<string, string> = {};
+  @state() private providersTurnMap: Record<string, { max?: number | null; allow?: number | null }> = {};
   @state() private clients: StudioClientInfo[] = [];
   @state() private draft: ActiveDraftSession | null = getActiveDraft();
   @state() private selectedLegId = "";
@@ -89,6 +92,7 @@ export class NhScreenStudio extends LitElement {
   @state() private simHasTool = true;
   @state() private simMaxContext = "";
   @state() private simMaxOutput = "";
+  @state() private simTurnRequests = "";
   @state() private simResult: Record<string, unknown> | null = null;
 
   protected createRenderRoot() { return this; }
@@ -127,7 +131,7 @@ export class NhScreenStudio extends LitElement {
     try {
       const [sRes, cRes] = await Promise.all([
         apiGet<{ version: number; templates: DraftTemplate[]; clients: StudioClientInfo[] }>("/api/routing/state"),
-        apiGet<{ providers: Array<{ id: string; name: string; status?: string }>; legs: StudioLeg[] }>("/api/routing/catalog"),
+        apiGet<{ providers: Array<{ id: string; name: string; status?: string; max_requests_per_turn?: number | null; allow_requests_per_turn?: number | null }>; legs: StudioLeg[] }>("/api/routing/catalog"),
       ]);
       this.version = sRes.version ?? 1;
       const active = getActiveDraft();
@@ -139,6 +143,7 @@ export class NhScreenStudio extends LitElement {
       this.legs = cRes.legs ?? [];
       this.providersMap = Object.fromEntries((cRes.providers ?? []).map((p) => [p.id, p.name]));
       this.providersStatusMap = Object.fromEntries((cRes.providers ?? []).map((p) => [p.id, p.status ?? "active"]));
+      this.providersTurnMap = Object.fromEntries((cRes.providers ?? []).map((p) => [p.id, { max: p.max_requests_per_turn, allow: p.allow_requests_per_turn }]));
       if (!this.selectedLegId && (this.focusLegId || this.legs[0])) this.selectedLegId = this.focusLegId || this.legs[0].id;
       if (!this.selectedTplId && this._templates()[0]) this.selectedTplId = this._templates()[0].id;
       if (!this.simClient && this.clients[0]) this.simClient = this.clients[0].name;
@@ -291,6 +296,10 @@ export class NhScreenStudio extends LitElement {
     const allowCtx = Number(leg.allow_context_up_to ?? maxCtx);
     const maxOut = Number(leg.max_output || 8192);
     const allowOut = Number(leg.allow_output_up_to ?? maxOut);
+    const pTurn = this.providersTurnMap[leg.provider_id];
+    const legTurnTxt = leg.allow_requests_per_turn != null
+      ? `≤ ${leg.allow_requests_per_turn}/${leg.max_requests_per_turn ?? leg.allow_requests_per_turn} lượt`
+      : (pTurn?.allow != null ? `theo Provider (≤ ${pTurn.allow}/${pTurn.max ?? pTurn.allow})` : "Không giới hạn");
     const clientGaps: string[] = [];
     if (tpl) {
       for (const rt of ["VISION", "IMAGE", "VIDEO"] as const) {
@@ -347,7 +356,7 @@ export class NhScreenStudio extends LitElement {
       </div>
       <div class="nh-inspector-bounds">
         <div class="nh-between">
-          <span class="nh-kpi-sub">Context ≤ <strong>${formatTokens(allowCtx)}</strong>/${formatTokens(maxCtx)} · Output ≤ <strong>${formatTokens(allowOut)}</strong>/${formatTokens(maxOut)}</span>
+          <span class="nh-kpi-sub">Context ≤ <strong>${formatTokens(allowCtx)}</strong>/${formatTokens(maxCtx)} · Output ≤ <strong>${formatTokens(allowOut)}</strong>/${formatTokens(maxOut)} · Lượt/prompt: <strong>${legTurnTxt}</strong></span>
           <button type="button" class="nh-link-btn" @click=${() => navigateTo({ tab: "providers" })}>Sửa ở Providers →</button>
         </div>
       </div>
@@ -497,6 +506,7 @@ export class NhScreenStudio extends LitElement {
         simHasTool: this.simHasTool,
         simMaxContext: this.simMaxContext,
         simMaxOutput: this.simMaxOutput,
+        simTurnRequests: this.simTurnRequests,
         simResult: this.simResult,
         busy: this.busy,
         onCreateName: (v) => { this.createName = v; },
@@ -514,6 +524,7 @@ export class NhScreenStudio extends LitElement {
         onSimHasTool: (v) => { this.simHasTool = v; },
         onSimMaxContext: (v) => { this.simMaxContext = v; },
         onSimMaxOutput: (v) => { this.simMaxOutput = v; },
+        onSimTurnRequests: (v) => { this.simTurnRequests = v; },
         onSimRun: () => void this._runSim(),
         onSimClose: () => this.querySelector<NhDialog>("#studio-sim-dlg")?.close(),
       })}
@@ -590,6 +601,10 @@ export class NhScreenStudio extends LitElement {
       const rawOut = this.simMaxOutput.trim();
       if (rawOut !== "" && Number.isInteger(Number(rawOut)) && Number(rawOut) >= 0) {
         body.requested_max_output = Number(rawOut);
+      }
+      const rawTurns = this.simTurnRequests.trim();
+      if (rawTurns !== "" && Number.isInteger(Number(rawTurns)) && Number(rawTurns) >= 0) {
+        body.turn_request_count = Number(rawTurns);
       }
       this.simResult = await apiPost<Record<string, unknown>>(`/api/routing/drafts/${encodeURIComponent(d.draft_id)}/simulate`, body);
     } catch (err) {
