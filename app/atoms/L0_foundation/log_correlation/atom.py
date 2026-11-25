@@ -5,6 +5,7 @@ Tx: none | Inputs: correlation ids and event payloads -> Outputs: immutable cont
 """
 from __future__ import annotations
 
+import math
 import re
 import threading
 import uuid
@@ -12,7 +13,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar, Token
 from dataclasses import dataclass, field, fields, replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 MAX_EVENTS_PER_REQUEST = 64
@@ -21,14 +22,48 @@ MAX_WIRE_SHAPE_BYTES = 4096
 MAX_ERROR_MSG_CHARS = 1024
 MAX_EVENT_DETAIL_BYTES = 4096
 
+_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 _RE_TRACE_ID = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
 DedupeKey = tuple[str, str, str, int | None]
 
 
 def utc_iso_ms(ts: float | None = None) -> str:
     """Format timestamp as UTC ISO-8601 with millisecond precision and trailing Z."""
-    dt = datetime.now(timezone.utc) if ts is None else datetime.fromtimestamp(float(ts), tz=timezone.utc)
+    if ts is None:
+        dt = datetime.now(timezone.utc)
+    else:
+        if isinstance(ts, bool):
+            raise ValueError("Timestamp must not be bool")
+        val = float(ts)
+        if not math.isfinite(val):
+            raise ValueError("Timestamp must be finite")
+        try:
+            dt = _EPOCH + timedelta(seconds=val)
+        except (OverflowError, ValueError, OSError) as exc:
+            raise ValueError(f"Timestamp out of range: {ts!r}") from exc
     return dt.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def parse_utc_timestamp(value: Any, *, allow_negative: bool = False) -> float:
+    """Parse finite epoch seconds or ISO-8601 string into UTC epoch float safely on all OSes."""
+    if isinstance(value, bool):
+        raise ValueError("since must not be bool")
+    if isinstance(value, (int, float)):
+        num = float(value)
+    else:
+        s = str(value or "").strip()
+        if not s:
+            raise ValueError("since must not be empty")
+        try:
+            num = float(s)
+        except ValueError:
+            iso = f"{s[:-1]}+00:00" if s.endswith(("Z", "z")) else s
+            dt = datetime.fromisoformat(iso)
+            dt_utc = dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+            num = (dt_utc - _EPOCH).total_seconds()
+    if not math.isfinite(num) or (not allow_negative and num < 0):
+        raise ValueError("since must be finite >= 0" if not allow_negative else "since must be finite")
+    return num
 
 
 def sanitize_trace_id(raw: str | None, *, fallback_request_id: str = "") -> str:
@@ -58,22 +93,11 @@ class LogCorrelationContext:
     client_id: str = ""
     stage: str = "http"
 
-    def with_attempt(
-        self,
-        *,
-        attempt_no: int,
-        leg_id: str = "",
-        provider_id: str = "",
-        stage: str = "upstream",
-    ) -> LogCorrelationContext:
+    def with_attempt(self, *, attempt_no: int, leg_id: str = "", provider_id: str = "", stage: str = "upstream") -> LogCorrelationContext:
         uid = f"{self.request_id}:a{attempt_no}" if self.request_id else ""
         return replace(
-            self,
-            attempt_no=attempt_no,
-            attempt_uid=uid,
-            leg_id=leg_id or self.leg_id,
-            provider_id=provider_id or self.provider_id,
-            stage=stage,
+            self, attempt_no=attempt_no, attempt_uid=uid,
+            leg_id=leg_id or self.leg_id, provider_id=provider_id or self.provider_id, stage=stage,
         )
 
     def with_fields(self, **overrides: Any) -> LogCorrelationContext:
@@ -119,35 +143,17 @@ class RequestEventCollector:
         with self._lock:
             out = [dict(ev) for ev in self.events]
             if self.dropped_events > 0:
-                out.append(
-                    {
-                        "ts_utc": utc_iso_ms(),
-                        "severity": "WARNING",
-                        "category": "log_pipeline",
-                        "event_code": "NH_EVENT_CAP_REACHED",
-                        "source": "nh_router.log_correlation",
-                        "request_id": eff_ctx.request_id if eff_ctx else "",
-                        "trace_id": eff_ctx.trace_id if eff_ctx else "",
-                        "attempt_no": eff_ctx.attempt_no if eff_ctx else None,
-                        "attempt_uid": eff_ctx.attempt_uid if eff_ctx else "",
-                        "session_id": eff_ctx.session_id if eff_ctx else "",
-                        "turn_id": eff_ctx.turn_id if eff_ctx else "",
-                        "client_id": eff_ctx.client_id if eff_ctx else "",
-                        "leg_id": eff_ctx.leg_id if eff_ctx else "",
-                        "provider_id": eff_ctx.provider_id if eff_ctx else "",
-                        "field": "",
-                        "spec_ref": "",
-                        "message_redacted": (
-                            f"Per-request diagnostic cap reached ({self.max_events}); "
-                            f"dropped {self.dropped_events} events"
-                        ),
-                        "wire_shape_json": None,
-                        "context_json": {
-                            "max_events": self.max_events,
-                            "dropped_events": self.dropped_events,
-                        },
-                    }
-                )
+                out.append({
+                    "ts_utc": utc_iso_ms(), "severity": "WARNING", "category": "log_pipeline",
+                    "event_code": "NH_EVENT_CAP_REACHED", "source": "nh_router.log_correlation",
+                    "request_id": eff_ctx.request_id if eff_ctx else "", "trace_id": eff_ctx.trace_id if eff_ctx else "",
+                    "attempt_no": eff_ctx.attempt_no if eff_ctx else None, "attempt_uid": eff_ctx.attempt_uid if eff_ctx else "",
+                    "session_id": eff_ctx.session_id if eff_ctx else "", "turn_id": eff_ctx.turn_id if eff_ctx else "",
+                    "client_id": eff_ctx.client_id if eff_ctx else "", "leg_id": eff_ctx.leg_id if eff_ctx else "",
+                    "provider_id": eff_ctx.provider_id if eff_ctx else "", "field": "", "spec_ref": "",
+                    "message_redacted": f"Per-request diagnostic cap reached ({self.max_events}); dropped {self.dropped_events} events",
+                    "wire_shape_json": None, "context_json": {"max_events": self.max_events, "dropped_events": self.dropped_events},
+                })
             self.events.clear()
             self.seen_dedupe.clear()
             self.dropped_events = 0
@@ -181,14 +187,16 @@ def bind_log_context(
 ) -> Iterator[LogCorrelationContext]:
     base = ctx if ctx is not None else (_LOG_CTX.get() or LogCorrelationContext())
     eff = base.with_fields(**overrides) if overrides else base
+    merged = (
+        tuple(dict.fromkeys([*_ACTIVE_SECRETS.get(), *(str(s) for s in active_secrets if s)]))
+        if active_secrets is not None
+        else None
+    )
     tok_ctx: Token[LogCorrelationContext | None] = _LOG_CTX.set(eff)
     tok_col: Token[RequestEventCollector | None] | None = (
         _EVENT_COLLECTOR.set(collector) if collector is not None else None
     )
-    tok_sec: Token[tuple[str, ...]] | None = None
-    if active_secrets is not None:
-        merged = tuple(dict.fromkeys([*_ACTIVE_SECRETS.get(), *(str(s) for s in active_secrets if s)]))
-        tok_sec = _ACTIVE_SECRETS.set(merged)
+    tok_sec: Token[tuple[str, ...]] | None = _ACTIVE_SECRETS.set(merged) if merged is not None else None
     try:
         yield eff
     finally:
@@ -208,15 +216,8 @@ def record_context_event(event: Mapping[str, Any], *, dedupe_key: DedupeKey | No
     merged.setdefault("ts_utc", utc_iso_ms())
     if ctx is not None:
         for key in (
-            "request_id",
-            "trace_id",
-            "attempt_no",
-            "attempt_uid",
-            "leg_id",
-            "provider_id",
-            "session_id",
-            "turn_id",
-            "client_id",
+            "request_id", "trace_id", "attempt_no", "attempt_uid",
+            "leg_id", "provider_id", "session_id", "turn_id", "client_id",
         ):
             if merged.get(key) in (None, ""):
                 val = getattr(ctx, key)

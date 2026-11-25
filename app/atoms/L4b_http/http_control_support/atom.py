@@ -27,8 +27,9 @@ from app.config import get_settings
 
 LOGGER = logging.getLogger(__name__)
 _BLOCKED_LOCAL_HDRS = ("authorization", "x-api-key", "x-goog-api-key", "x-agent-id", "x-agent-token")
-_EXC_HTTP = ((CryptoError, 500), (PermissionError, 403), (LookupError, 404), ((ValueError, TypeError), 400), (SqliteTxError, 503))
-
+_EXC_HTTP = (
+    (CryptoError, 500), (PermissionError, 403), (LookupError, 404), ((ValueError, TypeError, OverflowError), 400), (SqliteTxError, 503),
+)
 def no_store_json(data: Any, status_code: int = 200) -> JSONResponse:
     return JSONResponse(data, status_code=status_code, headers={"Cache-Control": "no-store"})
 
@@ -39,7 +40,7 @@ def diag_db_path(request: Request) -> Path | str | None:
     app = request.scope.get("app") if hasattr(request, "scope") else getattr(request, "app", None)
     db = getattr(getattr(app, "state", None), "db_path", None) if app is not None else None
     p = db or get_settings().db_path
-    return p if str(p) == ":memory:" or Path(p).exists() else None
+    return p if (str(p) == ":memory:" or (isinstance(p, str) and p.startswith("file:")) or Path(p).exists()) else None
 
 def get_snapshot_store(request: Request) -> SnapshotStore:
     return getattr(request.app.state, "snapshot_cache", None) or get_default_store()

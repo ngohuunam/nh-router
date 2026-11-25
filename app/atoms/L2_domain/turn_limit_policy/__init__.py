@@ -7,7 +7,9 @@ from .atom import (
     evaluate_turn_limit_gate,
     is_credential_turn_usable,
     is_turn_limit_error,
+    parse_sim_failure,
     resolve_reactive_exhaust_scope,
+    with_reactive_exhaust,
 )
 
 __all__ = [
@@ -16,5 +18,7 @@ __all__ = [
     "evaluate_turn_limit_gate",
     "is_credential_turn_usable",
     "is_turn_limit_error",
+    "parse_sim_failure",
     "resolve_reactive_exhaust_scope",
+    "with_reactive_exhaust",
 ]

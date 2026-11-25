@@ -72,6 +72,11 @@ def _parse_template_ops(
     return None
 
 
+def _strip_entities(text: str, items: list[dict[str, Any]]) -> str:
+    parts = sorted({re.escape(str(x)) for it in items for x in (it.get("id"), it.get("name")) if x}, key=len, reverse=True)
+    return re.sub(rf"(?<![\w-])(?:{'|'.join(parts)})(?![\w-])", " ", text, flags=re.IGNORECASE) if parts else text
+
+
 def _parse_leg_assign_ops(
     clean_p: str,
     low: str,
@@ -82,20 +87,22 @@ def _parse_leg_assign_ops(
     legs_hit: list[dict[str, Any]],
     clis_hit: list[dict[str, Any]],
 ) -> tuple[list[tuple[str, dict[str, Any]]], AskResult | None]:
-    if any(w in low for w in ("thêm leg", "add leg")) and legs_hit:
+    low_no_leg = _strip_entities(low, legs_hit)
+    low_no_ent = _strip_entities(low_no_leg, tpls_hit)
+    if any(w in low_no_ent for w in ("thêm leg", "add leg")) and legs_hit:
         if not tpls_hit:
             opts = [f"thêm leg {legs_hit[0]['id']} vào template {t.name}" for t in live.templates[:3]]
             return [], _clarify(f"Bạn muốn thêm {legs_hit[0]['id']} vào template nào?", live, cat, opts)
-        pos = 0 if any(w in low for w in ("vào đầu", "lên đầu", "at start")) else _extract_pos(clean_p, legs_hit[0])
+        pos = 0 if any(w in low_no_ent for w in ("vào đầu", "lên đầu", "at start")) else _extract_pos(clean_p, legs_hit[0])
         args = {"template_id": tpls_hit[0]["id"], "leg_id": legs_hit[0]["id"], **({"position": pos} if pos is not None else {})}
         return [("add_leg", args)], None
-    if any(w in low for w in ("bỏ ", "gỡ ", "remove ")) and legs_hit:
+    if any(w in low_no_ent for w in ("bỏ ", "gỡ ", "remove ")) and legs_hit:
         cands = tpls_hit or [t for t in tpl_dicts if legs_hit[0]["id"] in t["leg_ids"]]
         if len(cands) != 1:
             opts = [f"bỏ {legs_hit[0]['id']} khỏi template {t['name']}" for t in (cands or tpl_dicts)[:3]]
             return [], _clarify(f"Bỏ {legs_hit[0]['id']} khỏi template nào?", live, cat, opts)
         return [("remove_leg", {"template_id": cands[0]["id"], "leg_id": legs_hit[0]["id"]})], None
-    if any(w in low for w in ("lên đầu", "xuống cuối", "tới vị trí", "move ", "to top", "to end", "to position")):
+    if any(w in low_no_ent for w in ("lên đầu", "xuống cuối", "tới vị trí", "move ", "to top", "to end", "to position")):
         if not legs_hit:
             return [], _clarify("Bạn muốn đổi thứ tự leg nào?", live, cat)
         lid = legs_hit[0]["id"]
@@ -103,9 +110,9 @@ def _parse_leg_assign_ops(
         if len(cands) != 1:
             opts = [f"đưa {lid} lên đầu template {t['name']}" for t in (cands or tpl_dicts)[:3]]
             return [], _clarify(f"Leg {lid} nằm ở nhiều template. Chọn template:", live, cat, opts)
-        if any(w in low for w in ("đầu", "top")):
+        if re.search(r"\b(?:đầu|top)\b", low_no_ent):
             idx = 0
-        elif any(w in low for w in ("cuối", "end")):
+        elif re.search(r"\b(?:cuối|end)\b", low_no_ent):
             idx = len(cands[0]["leg_ids"]) - 1
         elif (p := _extract_pos(clean_p, legs_hit[0])) is not None:
             idx = p
@@ -113,47 +120,54 @@ def _parse_leg_assign_ops(
             opts = [f"đưa {lid} lên đầu template {cands[0]['name']}", f"đưa {lid} xuống cuối template {cands[0]['name']}"]
             return [], _clarify(f"Chọn vị trí mới cho {lid} trong {cands[0]['name']}:", live, cat, opts)
         return [("move_leg", {"template_id": cands[0]["id"], "leg_id": lid, "to_index": max(0, idx)})], None
-    if any(w in low for w in ("5xx", "429", "timeout", "stream_error", "error script", "thử lại", "đổi key")):
+    if any(w in low_no_ent for w in ("5xx", "429", "timeout", "stream_error", "error script", "thử lại", "retry", "đổi key")):
         if not legs_hit:
             opts = [f"lỗi 5xx của {lg['id']} thử lại 1 lần rồi nhảy" for lg in cat["legs"][:3]]
             return [], _clarify("Áp dụng kịch bản lỗi cho leg nào?", live, cat, opts)
         lid = legs_hit[0]["id"]
-        sub = low.split("thử lại")[-1] if "thử lại" in low else (low.split("retry")[-1] if "retry" in low else "")
+        sub_base = re.sub(r"\b(?:5xx|4xx|429)\b", " ", low_no_leg)
+        sub = sub_base.split("thử lại")[-1] if "thử lại" in sub_base else (sub_base.split("retry")[-1] if "retry" in sub_base else "")
         times = _parse_num_token(sub) or 1
-        if "429" in low:
+        if "429" in low_no_leg:
             rules: list[dict[str, Any]] = [{"on": "429", "action": "next_key", "then": "next_leg"}]
-        elif "timeout" in low:
+        elif "timeout" in low_no_leg:
             rules = [{"on": "timeout", "action": "next_leg"}]
-        elif "stream_error" in low or "stream error" in low:
+        elif "stream_error" in low_no_leg or "stream error" in low_no_leg:
             rules = [{"on": "stream_error", "action": "retry", "times": max(1, times), "then": "next_leg"}]
         else:
             rules = [{"on": "5xx", "action": "retry", "times": max(1, times), "then": "next_leg"}]
         return [("set_error_script", {"leg_id": lid, "preset": "custom", "rules": rules})], None
-    if any(w in low for w in ("peak", "cao điểm")):
+    if any(w in low_no_ent for w in ("peak", "cao điểm")):
         if not legs_hit:
             return [], _clarify("Chỉnh giờ peak cho leg nào?", live, cat)
         lg = legs_hit[0]
-        mode = "allow" if any(w in low for w in ("mở", "allow")) else "block"
-        default_tw = [{"id": "peak", "label": "Giờ peak", "start_hour": 19, "end_hour": 23, "tz_offset": 7, "mode": mode, "modifier": 1.5}]
-        tws = copy.deepcopy(lg.get("time_windows") or default_tw)
-        for w in tws:
-            w["mode"] = mode
+        mode = "block" if any(w in low_no_ent for w in ("chặn", "cấm", "đừng", "không", "block")) else (
+            "allow" if any(w in low_no_ent for w in ("mở", "allow", "cho phép")) else "block"
+        )
+        tws = copy.deepcopy(lg.get("time_windows") or [])
+        peak_wins = [w for w in tws if w.get("id") == "peak" or float(w.get("modifier", 1.0) or 1.0) >= 1.0]
+        if peak_wins:
+            for w in peak_wins:
+                w["mode"] = mode
+        else:
+            tws.append({"id": "peak", "label": "Giờ peak", "start_hour": 19, "end_hour": 23, "tz_offset": 7, "mode": mode, "modifier": 1.5})
         return [("set_attribute", {"leg_id": lg["id"], "attr": "time_windows", "value": tws})], None
-    if legs_hit and any(w in low for w in ("context", "output")):
+    if legs_hit and any(w in low_no_leg for w in ("context", "output")):
         if (val := _extract_limit_num(clean_p, legs_hit[0])) is None:
             return [], _clarify("Nhập giới hạn số token cụ thể (ví dụ 200k).", live, cat)
-        attr = "max_output" if "output" in low else "max_context"
+        attr = "max_output" if "output" in low_no_leg else "max_context"
         return [("set_attribute", {"leg_id": legs_hit[0]["id"], "attr": attr, "value": val})], None
-    has_cap_verb = any(w in low for w in ("chặn", "cấm", "đừng cho", "block", "cho phép", "allow"))
-    has_toggle_verb = bool(re.search(r"\b(?:tắt|bật|disable|enable)\s+leg\b", low))
+    has_cap_verb = any(w in low_no_leg for w in ("chặn", "cấm", "đừng cho", "không cho", "disallow", "block", "cho phép", "allow"))
+    has_toggle_verb = bool(re.search(r"\b(?:tắt|bật|disable|enable)\s+leg\b", low_no_leg))
     if legs_hit and (has_cap_verb or has_toggle_verb):
         if has_toggle_verb:
-            en_val = any(w in low for w in ("bật", "enable"))
+            en_val = bool(re.search(r"\b(?:bật|enable)\b", low_no_leg)) and not bool(re.search(r"\b(?:tắt|disable)\b", low_no_leg))
             return [("set_attribute", {"leg_id": legs_hit[0]["id"], "attr": "enabled", "value": en_val})], None
-        cap = next((c for c, kws in _CAP_SYN.items() if any(re.search(rf"\b{k}\b", low) for k in kws)), None)
+        cap = next((c for c, kws in _CAP_SYN.items() if any(re.search(rf"\b{k}\b", low_no_leg) for k in kws)), None)
         if not cap:
             return [], _clarify(f"Chọn capability muốn chỉnh trên {legs_hit[0]['id']}:", live, cat)
-        mode_val = "allow" if any(w in low for w in ("cho phép", "allow", "mở")) else "block"
+        neg = any(w in low_no_leg for w in ("đừng cho", "không cho", "disallow", "chặn", "cấm", "block"))
+        mode_val = "block" if neg else ("allow" if any(w in low_no_leg for w in ("cho phép", "allow", "mở")) else "block")
         return [("set_attribute", {"leg_id": legs_hit[0]["id"], "attr": cap, "value": mode_val})], None
     if clis_hit and tpls_hit:
         rt = _extract_rt(clean_p)

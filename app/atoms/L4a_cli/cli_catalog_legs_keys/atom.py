@@ -123,9 +123,9 @@ def _cmd_leg_update(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult
                 if isinstance(raw_caps, dict):
                     cat_caps = dict(cur.get("catalog_capabilities") or {})
                     for ck, cv in raw_caps.items():
-                        if isinstance(cv, dict) and cv.get("supported") is True:
+                        if isinstance(cv, dict) and isinstance(cv.get("supported"), bool):
                             prev_entry = cat_caps.get(ck)
-                            cat_caps[ck] = {**(prev_entry if isinstance(prev_entry, dict) else {}), "supported": True}
+                            cat_caps[ck] = {**(prev_entry if isinstance(prev_entry, dict) else {}), "supported": cv["supported"]}
                     patch["catalog_capabilities"] = cat_caps
             prov = get_provider(tx, cur["provider_id"])
             caps_val = make_catalog_caps_validator(

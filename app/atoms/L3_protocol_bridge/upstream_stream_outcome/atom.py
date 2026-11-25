@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 import time
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
 from dataclasses import replace
 from typing import Any
 
@@ -36,33 +37,16 @@ def _att_meta(cand: Any, ano: int) -> tuple[str, str]:
     return uid, wid
 
 
+class _SseTerminalError(RuntimeError):
+    sse_terminal = True
+
+
 def handle_non_stream_success(
-    *,
-    st: int,
-    raw_d: dict[str, Any],
-    bs_res: StreamConsumerResult | None,
-    cand: Any,
-    cred: Any,
-    rb: ResolvedLegBridge | None,
-    eff_tx: RequestTranslation | None,
-    eff_iid: str,
-    attempts: list[AttemptTrace],
-    secrets: list[str],
-    warnings: list[DiagnosticWarning],
-    had_err: bool,
-    rc11: bool,
-    e_url: str,
-    e_hdrs: dict[str, str],
-    pay: dict[str, Any],
-    rh: dict[str, str],
-    ms: float,
-    dst_p: str,
-    cid: str,
-    kfp: str,
-    kmask: str,
-    ts: float,
-    opts: ExecutionOptions,
-    att_warnings: tuple[DiagnosticWarning, ...] = (),
+    *, st: int, raw_d: dict[str, Any], bs_res: StreamConsumerResult | None, cand: Any, cred: Any,
+    rb: ResolvedLegBridge | None, eff_tx: RequestTranslation | None, eff_iid: str, attempts: list[AttemptTrace],
+    secrets: list[str], warnings: list[DiagnosticWarning], had_err: bool, rc11: bool, e_url: str,
+    e_hdrs: dict[str, str], pay: dict[str, Any], rh: dict[str, str], ms: float, dst_p: str, cid: str,
+    kfp: str, kmask: str, ts: float, opts: ExecutionOptions, att_warnings: tuple[DiagnosticWarning, ...] = (),
 ) -> UpstreamExecutionOutcome:
     lid = str(_f(cand.leg, "id", ""))
     pid = str(_f(cand.provider, "id", ""))
@@ -135,9 +119,8 @@ async def handle_stream_success(
             ano = len(attempts) + 1
             uid, wid = _att_meta(cand, ano)
             tr_ok = AttemptTrace(
-                ano, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask,
-                "upstream_call", "", resp.status_code, "", "", "", rc11, e_url,
-                eff_tx.action_suffix, dict(e_hdrs), copy.deepcopy(eff_tx.payload),
+                ano, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask, "upstream_call", "", resp.status_code,
+                "", "", "", rc11, e_url, eff_tx.action_suffix, dict(e_hdrs), copy.deepcopy(eff_tx.payload),
                 True, _req_id_hdr(rh), ms, ts, warnings=tuple(serialize_warnings(att_warnings)),
                 attempt_uid=uid, matched_window_id=wid,
             )
@@ -157,11 +140,9 @@ async def handle_stream_success(
     ano = len(attempts) + 1
     uid, wid = _att_meta(cand, ano)
     prov_t = AttemptTrace(
-        ano, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask,
-        "upstream_call", "", 200, "", "", "", rc11, e_url,
-        eff_tx.action_suffix, dict(e_hdrs), copy.deepcopy(eff_tx.payload),
-        True, _req_id_hdr(rh), ms, ts, warnings=tuple(serialize_warnings(att_warnings)),
-        attempt_uid=uid, matched_window_id=wid,
+        ano, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask, "upstream_call", "", 200, "", "", "", rc11, e_url,
+        eff_tx.action_suffix, dict(e_hdrs), copy.deepcopy(eff_tx.payload), True, _req_id_hdr(rh), ms, ts,
+        warnings=tuple(serialize_warnings(att_warnings)), attempt_uid=uid, matched_window_id=wid,
     )
     os_obj.attempts = (*attempts, prov_t)
     t_s0 = time.perf_counter()
@@ -176,11 +157,15 @@ async def handle_stream_success(
     warnings.extend(cres.warnings)
     if cres.ok:
         try:
-            persist_credential_success(opts.db_path, cid, ts)
-            note_turn_success(opts, provider_id=pid, leg_id=lid, cred_id=cid, key_fingerprint=kfp, ts=ts)
+            if cres.live_iter is None:
+                persist_credential_success(opts.db_path, cid, ts)
+                note_turn_success(opts, provider_id=pid, leg_id=lid, cred_id=cid, key_fingerprint=kfp, ts=ts)
             w_all = tuple(serialize_warnings((*att_warnings, *cres.warnings)))
             attempts.append(replace(prov_t, latency_ms=total_ms, warnings=w_all))
         except BaseException:
+            if cres.live_iter is not None and callable(acl := getattr(cres.live_iter, "aclose", None)):
+                with suppress(BaseException):
+                    await acl()
             await os_obj.aclose()
             raise
         out = UpstreamExecutionOutcome(
@@ -192,7 +177,12 @@ async def handle_stream_success(
         return True, out, 0, "", None, None, None, total_ms
     st = cres.status_code or 502
     err_txt = cres.error_message or "Upstream stream incomplete"
-    net_exc = TimeoutError(err_txt) if (st == 504 or cres.error_class == "timeout") else None
+    if st == 504 or cres.error_class == "timeout":
+        net_exc: BaseException | None = TimeoutError(err_txt)
+    elif cres.terminal_error is not None:
+        net_exc = _SseTerminalError(err_txt)
+    else:
+        net_exc = None
     err_ws = cres.error_wire_shape
     if err_ws is None and cres.terminal_error is not None:
         err_ws = summarize_upstream_error(st, cres.terminal_error, dst_proto=dst_p, known_secrets=secrets)

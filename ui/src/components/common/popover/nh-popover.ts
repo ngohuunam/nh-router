@@ -153,7 +153,8 @@ export class NhPopover extends LitElement {
 
   private _onTriggerMouseEnter = (): void => {
     if (this.mode !== "tooltip" || supportsInterestFor()) return;
-    this._hoverTimer = setTimeout(() => this.open(), 300);
+    if (this._hoverTimer) clearTimeout(this._hoverTimer);
+    this._hoverTimer = setTimeout(() => { this._hoverTimer = null; this.open(); }, 300);
   };
 
   private _onTriggerMouseLeave = (): void => {

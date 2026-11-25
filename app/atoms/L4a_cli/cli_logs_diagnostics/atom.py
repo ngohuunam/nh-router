@@ -7,10 +7,9 @@ from __future__ import annotations
 
 import argparse
 from contextlib import closing
-from datetime import datetime, timezone
-import math
 from typing import Any
 
+from app.atoms.L0_foundation.log_correlation import parse_utc_timestamp
 from app.atoms.L0_foundation.principal_auth import InvocationContext, Permission, require_permission
 from app.atoms.L1_persistence.repo_logs_diagnostics import (
     get_request_diagnostics_bundle,
@@ -40,21 +39,9 @@ def _opt_since(raw: Any) -> str | float:
     if not txt:
         return ""
     try:
-        num: float | None = float(txt)
-    except ValueError:
-        num = None
-    if num is not None:
-        if not math.isfinite(num) or num < 0:
-            raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", f"Invalid --since timestamp: {raw!r}")
-        return num
-    try:
-        dt = datetime.fromisoformat(txt.replace("Z", "+00:00"))
-        ts = (dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt).timestamp()
-    except ValueError as exc:
+        return parse_utc_timestamp(txt, allow_negative=False)
+    except (TypeError, ValueError) as exc:
         raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", f"Invalid --since timestamp: {raw!r}") from exc
-    if not math.isfinite(ts) or ts < 0:
-        raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", f"Invalid --since timestamp: {raw!r}")
-    return ts
 
 
 def _validate_sev(raw: str | None) -> str:

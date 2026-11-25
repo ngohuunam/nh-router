@@ -29,6 +29,7 @@ from app.atoms.L2_domain.routing_selector import RouteSelection, format_path_sum
 from app.atoms.L3_protocol_bridge.bridge_diagnostics import serialize_warnings
 from app.atoms.L3_protocol_bridge.log_event_pipeline import classify_bridge_code
 from app.atoms.L3_protocol_bridge.upstream_http_executor import AttemptTrace
+from app.atoms.L3_protocol_bridge.wire_trace_recorder import last_dispatched_attempt
 
 LOGGER = logging.getLogger(__name__)
 _JSON_HDRS = {"content-type": "application/json"}
@@ -211,7 +212,7 @@ def _build_log_bundle(
             hops.append(a.leg_id if is_ok else f"{a.leg_id} ({tag})")
     roll = aggregate_request_cost(cost_items)
     ps, pf = format_path_summary(hops)
-    last_a, tpl = (attempts[-1] if attempts else None), (selection.template if selection else None)
+    last_a, tpl = last_dispatched_attempt(attempts), (selection.template if selection else None)
     ctx, col = get_log_context(), get_event_collector()
     ev_snap = col.snapshot() if col is not None else []
     w_cnt = sum(1 for e in ev_snap if str(e.get("severity") or "").upper() in ("WARNING", "ERROR"))

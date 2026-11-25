@@ -190,14 +190,13 @@ def overlay_draft_state(
         for rt, tid in slots.items():
             if tid:
                 assigns[(cid, str(rt))] = str(tid)
-    for cid, raw_slots in d_assigns.items():
-        if (scid := str(cid)) in deleted or scid in c_by_id or not isinstance(raw_slots, Mapping):
+    for cid, slots in d_assigns.items():
+        if (scid := str(cid)) in c_by_id or scid in deleted or not isinstance(slots, Mapping):
             continue
-        slots = dict(raw_slots)
-        c_by_id[scid] = {"id": scid, "name": renames.get(scid, scid), "enabled": True, "is_internal": False, "assignments": slots}
-        for rt, tid in slots.items():
-            if tid:
-                assigns[(scid, str(rt))] = str(tid)
+        smap = {str(rt): str(tid) for rt, tid in slots.items() if tid}
+        c_by_id[scid] = {"id": scid, "name": renames.get(scid, scid), "enabled": True, "assignments": smap}
+        for rt, tid in smap.items():
+            assigns[(scid, rt)] = tid
     tpls = [copy.deepcopy(dict(t)) for t in (draft_state.get("templates") or ())]
     return {
         "providers_by_id": provs, "legs_by_id": legs, "templates": tpls,

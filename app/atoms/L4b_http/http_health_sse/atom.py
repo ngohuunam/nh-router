@@ -17,6 +17,7 @@ from app.atoms.L0_foundation.principal_auth import (
     require_permission,
 )
 from app.atoms.L3_protocol_bridge.bridge_client_pool import ALLOWED_SSE_EVENTS, SSE_KEEPALIVE_SEC, SseHub
+from app.atoms.L3_protocol_bridge.log_event_pipeline import record_http_rejection
 from app.atoms.L3_protocol_bridge.upstream_http_executor import get_active_stream_count
 from app.atoms.L4b_http.http_control_support import (
     audit_mutation,
@@ -65,7 +66,14 @@ async def get_events(request: Request, ticket: str | None = Query(default=None))
         ctx = InvocationContext(rec.principal, rec.actor_id, csrf_verified=True)
         require_permission(ctx, Permission.SSE_STREAM)
     except Exception as exc:
-        raise to_http_error(exc) from exc
+        http_exc = to_http_error(exc)
+        if http_exc.status_code in (401, 403):
+            record_http_rejection(
+                db_path=diag_db_path(request), status_code=http_exc.status_code, event_code="NH_HTTP_SSE_REJECTED",
+                source="http_health_sse", message=str(http_exc.detail),
+                path=request.url.path, method=request.method,
+            )
+        raise http_exc from exc
     snap = get_snapshot_store(request).get_current_snapshot()
     init_data = {"routing_version": snap.version, "catalog_revision": snap.catalog_rev, "principal": rec.principal}
     return StreamingResponse(
@@ -85,7 +93,14 @@ def post_reload_snapshot(
         require_daemon_token(x_daemon_token, client_host=client_host)
         snap = get_snapshot_store(request).refresh_snapshot_from_db(get_db_path(request), force=True)
     except Exception as exc:
-        raise to_http_error(exc) from exc
+        http_exc = to_http_error(exc)
+        if http_exc.status_code in (401, 403):
+            record_http_rejection(
+                db_path=diag_db_path(request), status_code=http_exc.status_code, event_code="NH_HTTP_DAEMON_REJECTED",
+                source="http_health_sse", message=str(http_exc.detail),
+                path=request.url.path, method=request.method,
+            )
+        raise http_exc from exc
     payload = {"routing_version": snap.version, "catalog_revision": snap.catalog_rev, "source": "internal_reload"}
     emit_sse_event(request, "snapshot_reloaded", payload)
     emit_sse_event(request, "routing_committed", payload)

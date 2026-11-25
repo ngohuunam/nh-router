@@ -10,6 +10,7 @@ import threading
 from collections.abc import AsyncIterator, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
+from weakref import WeakKeyDictionary
 
 import httpx
 from protocol_bridge import CanonicalUsage, DiagnosticWarning, RequestTranslation
@@ -28,7 +29,7 @@ _HOP_BY_HOP = frozenset({
 })
 _SEM_LOCK = threading.Lock()
 _ACTIVE_STREAMS = 0
-_SEMAPHORES: dict[tuple[int, int], tuple[asyncio.AbstractEventLoop | None, asyncio.Semaphore]] = {}
+_SEMAPHORES: WeakKeyDictionary[asyncio.AbstractEventLoop, dict[int, asyncio.Semaphore]] = WeakKeyDictionary()
 
 
 class StreamConcurrencyError(RuntimeError):
@@ -219,13 +220,11 @@ async def acquire_stream_slot(limit: int | None = None, wait_sec: float | None =
     eff_wait = max(0.0, float(s.stream_slot_wait_sec if wait_sec is None else wait_sec))
     loop = asyncio.get_running_loop()
     with _SEM_LOCK:
-        for k in [k for k, (el, _) in _SEMAPHORES.items() if el is not None and el.is_closed()]:
-            _SEMAPHORES.pop(k, None)
-        entry = _SEMAPHORES.get((id(loop), eff_lim))
-        if entry is not None and entry[0] is loop:
-            sem = entry[1]
-        else:
-            sem = _SEMAPHORES.setdefault((id(loop), eff_lim), (loop, asyncio.Semaphore(eff_lim)))[1]
+        per_loop = _SEMAPHORES.get(loop)
+        if per_loop is None:
+            per_loop = {}
+            _SEMAPHORES[loop] = per_loop
+        sem = per_loop.get(eff_lim) or per_loop.setdefault(eff_lim, asyncio.Semaphore(eff_lim))
     try:
         if not sem.locked():
             await sem.acquire()  # free slot: acquire without wait_for (timeout=0 would cancel immediately)

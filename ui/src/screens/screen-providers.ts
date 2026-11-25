@@ -79,14 +79,20 @@ interface LegItem {
   credentials?: CredItem[];
 }
 
-export function defaultLegCaps(raw?: Record<string, { supported?: boolean; mode?: string }>): LegCapsMap {
+export function defaultLegCaps(
+  raw?: Record<string, { supported?: boolean; mode?: string }>,
+  rawCatCaps?: Record<string, { supported?: boolean; mode?: string }>,
+): LegCapsMap {
   const out = {} as LegCapsMap;
   for (const k of LEG_CAP_KEYS) {
     const defMode = k === "TEXT" || k === "TOOL" ? "allow" : "block";
     const curMode = raw?.[k]?.mode;
+    const catSup = rawCatCaps?.[k]?.supported;
+    const legSup = raw?.[k]?.supported;
+    const supported = catSup !== undefined ? catSup !== false : legSup !== false;
     out[k] = {
-      supported: true,
-      mode: curMode === "allow" || curMode === "block" ? curMode : defMode,
+      supported,
+      mode: supported && (curMode === "allow" || curMode === "block" ? curMode : defMode) === "allow" ? "allow" : "block",
     };
   }
   return out;
@@ -153,12 +159,25 @@ export class NhScreenProviders extends LitElement {
   @state() private keyCopyFromId = "";
   @state() private pendingDeleteCred: CredItem | null = null;
 
+  private _loadSeq = 0;
+
+  private _onSse = (e: Event): void => {
+    const det = (e as CustomEvent<{ ev?: string }>).detail;
+    if (det?.ev === "snapshot_reloaded" || det?.ev === "routing_committed") void this._load(false);
+  };
+
   protected createRenderRoot() { return this; }
 
-  connectedCallback() { super.connectedCallback(); void this._load(true); }
+  connectedCallback() {
+    super.connectedCallback();
+    window.addEventListener("nh-sse-event", this._onSse);
+    void this._load(true);
+  }
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this._loadSeq += 1;
+    window.removeEventListener("nh-sse-event", this._onSse);
     this.revealed = {};
   }
 
@@ -167,16 +186,19 @@ export class NhScreenProviders extends LitElement {
   }
 
   private async _load(showSkeleton: boolean): Promise<void> {
+    const seq = ++this._loadSeq;
     if (showSkeleton) this.loading = true;
     this.error = "";
     try {
       const cat = await apiGet<{ providers: ProviderItem[]; legs: LegItem[] }>("/api/routing/catalog");
+      if (seq !== this._loadSeq) return;
       this.providers = cat.providers ?? [];
       this.legs = cat.legs ?? [];
     } catch (err) {
+      if (seq !== this._loadSeq) return;
       this.error = err instanceof Error ? err.message : String(err);
     } finally {
-      this.loading = false;
+      if (seq === this._loadSeq) this.loading = false;
     }
   }
 
@@ -253,12 +275,11 @@ export class NhScreenProviders extends LitElement {
   private _turnLimitBody(maxRaw: string, allowRaw: string): Record<string, number | null> {
     const mt = maxRaw.trim() ? Number(maxRaw.trim()) : null;
     const at = allowRaw.trim() ? Number(allowRaw.trim()) : null;
-    return mt === null && at === null
-      ? { max_requests_per_turn: null, allow_requests_per_turn: null }
-      : {
-          ...(mt !== null ? { max_requests_per_turn: mt } : {}),
-          ...(at !== null ? { allow_requests_per_turn: at } : {}),
-        };
+    if (mt === null && at === null) return { max_requests_per_turn: null, allow_requests_per_turn: null };
+    return {
+      ...(mt !== null ? { max_requests_per_turn: mt } : {}),
+      allow_requests_per_turn: at !== null ? at : Math.max(1, mt! - 2),
+    };
   }
 
   private _updateProvField(k: keyof ProviderFormState, v: string): void {
@@ -339,7 +360,7 @@ export class NhScreenProviders extends LitElement {
       allow_output_up_to: String(ao),
       max_requests_per_turn: l.max_requests_per_turn != null ? String(l.max_requests_per_turn) : "",
       allow_requests_per_turn: l.allow_requests_per_turn != null ? String(l.allow_requests_per_turn) : "",
-      capabilities: defaultLegCaps(l.capabilities),
+      capabilities: defaultLegCaps(l.capabilities, l.catalog_capabilities),
       copy_keys_from_leg_id: cloneMode ? l.id : "",
       copy_provider_keys: cloneMode && (l.credentials?.length ?? 0) > 0,
     };
@@ -464,8 +485,8 @@ export class NhScreenProviders extends LitElement {
               ${p.billing_mode === "subscription" ? html`<nh-quota-bar label=${p.plan_name || "Hạn mức gói"} used=${p.quota_used_api ?? 0} limit=${p.quota_limit ?? 0} unit=${p.quota_unit || ""} ?unknown=${!p.quota_limit} reset-text=${p.reset_day ? `Làm mới ngày ${p.reset_day} hàng tháng` : ""}></nh-quota-bar>` : nothing}
               <div class="nh-stack">
                 ${pLegs.map((l) => {
-                  const legCaps = defaultLegCaps(l.capabilities);
-                  const allowedCaps = LEG_CAP_KEYS.filter((k) => legCaps[k].mode === "allow");
+                  const legCaps = defaultLegCaps(l.capabilities, l.catalog_capabilities);
+                  const allowedCaps = LEG_CAP_KEYS.filter((k) => legCaps[k].supported && legCaps[k].mode === "allow");
                   const ctxMeta = `ctx ${formatTokens(l.allow_context_up_to ?? l.max_context)}/${formatTokens(l.max_context)}`;
                   const outMeta = l.max_output
                     ? ` · out ${formatTokens(l.allow_output_up_to ?? l.max_output)}/${formatTokens(l.max_output)}`
@@ -559,27 +580,53 @@ export class NhScreenProviders extends LitElement {
         busy: this.busy,
         onProvField: (k, v) => this._updateProvField(k, v),
         onProvSave: () => void this._saveProvider(),
-        onProvDelete: () => void apiDelete(`/api/providers/${encodeURIComponent(this.provForm.id)}`)
-          .then(() => { this.querySelector<NhDialog>("#prov-dlg")?.close(); pushToast({ variant: "success", title: "Đã xóa Provider" }); void this._load(false); })
-          .catch((e) => pushToast({ variant: "error", title: "Xóa Provider thất bại", description: e instanceof Error ? e.message : String(e) })),
+        onProvDelete: () => {
+          if (this.busy) return;
+          void (async () => {
+            this.busy = true;
+            try {
+              await apiDelete(`/api/providers/${encodeURIComponent(this.provForm.id)}`);
+              this.querySelector<NhDialog>("#prov-dlg")?.close();
+              pushToast({ variant: "success", title: "Đã xóa Provider" });
+              await this._load(false);
+            } catch (e) {
+              pushToast({ variant: "error", title: "Xóa Provider thất bại", description: e instanceof Error ? e.message : String(e) });
+            } finally { this.busy = false; }
+          })();
+        },
         onProvClose: () => this.querySelector<NhDialog>("#prov-dlg")?.close(),
         onLegField: (k, v) => this._updateLegField(k, v),
         onLegEnabledToggle: (checked: boolean) => {
           this.legForm = { ...this.legForm, enabled: checked };
         },
         onLegCapChange: (k: LegCapKey, mode: "allow" | "block") => {
+          const prevSup = this.legForm.capabilities[k]?.supported ?? true;
           this.legForm = {
             ...this.legForm,
-            capabilities: { ...this.legForm.capabilities, [k]: { supported: true, mode } },
+            capabilities: {
+              ...this.legForm.capabilities,
+              [k]: { supported: mode === "allow" ? true : prevSup, mode },
+            },
           };
         },
         onLegCopyKeysToggle: (checked: boolean) => {
           this.legForm = { ...this.legForm, copy_provider_keys: checked };
         },
         onLegSave: () => void this._saveLeg(),
-        onLegDelete: () => void apiDelete(`/api/legs/${encodeURIComponent(this.legForm.id)}`)
-          .then(() => { this.querySelector<NhDialog>("#leg-dlg")?.close(); pushToast({ variant: "success", title: "Đã xóa Leg" }); void this._load(false); })
-          .catch((e) => pushToast({ variant: "error", title: "Xóa Leg thất bại", description: e instanceof Error ? e.message : String(e) })),
+        onLegDelete: () => {
+          if (this.busy) return;
+          void (async () => {
+            this.busy = true;
+            try {
+              await apiDelete(`/api/legs/${encodeURIComponent(this.legForm.id)}`);
+              this.querySelector<NhDialog>("#leg-dlg")?.close();
+              pushToast({ variant: "success", title: "Đã xóa Leg" });
+              await this._load(false);
+            } catch (e) {
+              pushToast({ variant: "error", title: "Xóa Leg thất bại", description: e instanceof Error ? e.message : String(e) });
+            } finally { this.busy = false; }
+          })();
+        },
         onLegClose: () => this.querySelector<NhDialog>("#leg-dlg")?.close(),
         onProbeModels: () => { if (this.legForm.provider_id) void this._probeProvider(this.legForm.provider_id); },
         onKeyField: (k, v) => {
@@ -592,31 +639,46 @@ export class NhScreenProviders extends LitElement {
         },
         onKeyCopyFromChange: (credId: string) => { this.keyCopyFromId = credId; },
         onKeySave: () => {
-          if (this.keyEditCredId) {
-            const patch = { label: this.keyLabel || "Key", ...this._turnLimitBody(this.keyMaxTurns, this.keyAllowTurns) };
-            void apiPatch(`/api/keys/${encodeURIComponent(this.keyEditCredId)}`, patch)
-              .then(() => { this.querySelector<NhDialog>("#key-dlg")?.close(); pushToast({ variant: "success", title: "Đã cập nhật API Key" }); void this._load(false); })
-              .catch((e) => pushToast({ variant: "error", title: "Cập nhật Key thất bại", description: e instanceof Error ? e.message : String(e) }));
-            return;
-          }
-          const payload = this.keyCopyFromId
-            ? { copy_from_cred_id: this.keyCopyFromId, ...(this.keyLabel.trim() ? { label: this.keyLabel.trim() } : {}) }
-            : { cred_type: "api_key", label: this.keyLabel || "Key mới", secret: this.keySecret, ...this._turnLimitBody(this.keyMaxTurns, this.keyAllowTurns) };
-          void apiPost(`/api/legs/${encodeURIComponent(this.keyTargetLegId)}/keys`, payload)
-            .then(() => { this.querySelector<NhDialog>("#key-dlg")?.close(); pushToast({ variant: "success", title: this.keyCopyFromId ? "Đã chép API Key" : "Đã lưu API Key" }); void this._load(false); })
-            .catch((e) => pushToast({ variant: "error", title: "Lưu Key thất bại", description: e instanceof Error ? e.message : String(e) }));
+          if (this.busy) return;
+          void (async () => {
+            this.busy = true;
+            try {
+              if (this.keyEditCredId) {
+                const patch = { label: this.keyLabel.trim() || "Key", ...this._turnLimitBody(this.keyMaxTurns, this.keyAllowTurns) };
+                await apiPatch(`/api/keys/${encodeURIComponent(this.keyEditCredId)}`, patch);
+                this.querySelector<NhDialog>("#key-dlg")?.close();
+                pushToast({ variant: "success", title: "Đã cập nhật API Key" });
+              } else {
+                const trimLabel = this.keyLabel.trim();
+                const payload = this.keyCopyFromId
+                  ? { copy_from_cred_id: this.keyCopyFromId, ...(trimLabel ? { label: trimLabel } : {}) }
+                  : { cred_type: "api_key", label: trimLabel || "Key mới", secret: this.keySecret, ...this._turnLimitBody(this.keyMaxTurns, this.keyAllowTurns) };
+                await apiPost(`/api/legs/${encodeURIComponent(this.keyTargetLegId)}/keys`, payload);
+                this.querySelector<NhDialog>("#key-dlg")?.close();
+                pushToast({ variant: "success", title: this.keyCopyFromId ? "Đã chép API Key" : "Đã lưu API Key" });
+              }
+              await this._load(false);
+            } catch (e) {
+              pushToast({ variant: "error", title: this.keyEditCredId ? "Cập nhật Key thất bại" : "Lưu Key thất bại", description: e instanceof Error ? e.message : String(e) });
+            } finally { this.busy = false; }
+          })();
         },
         onKeyClose: () => this.querySelector<NhDialog>("#key-dlg")?.close(),
         onDeleteKeyConfirm: () => {
-          if (!this.pendingDeleteCred) return;
-          void apiDelete(`/api/keys/${encodeURIComponent(this.pendingDeleteCred.id)}`)
-            .then(() => {
+          if (!this.pendingDeleteCred || this.busy) return;
+          const delId = this.pendingDeleteCred.id;
+          void (async () => {
+            this.busy = true;
+            try {
+              await apiDelete(`/api/keys/${encodeURIComponent(delId)}`);
               this.pendingDeleteCred = null;
               this.querySelector<NhDialog>("#key-del-dlg")?.close();
               pushToast({ variant: "success", title: "Đã xóa Key" });
-              void this._load(false);
-            })
-            .catch((e) => pushToast({ variant: "error", title: "Xóa Key thất bại", description: e instanceof Error ? e.message : String(e) }));
+              await this._load(false);
+            } catch (e) {
+              pushToast({ variant: "error", title: "Xóa Key thất bại", description: e instanceof Error ? e.message : String(e) });
+            } finally { this.busy = false; }
+          })();
         },
         onDeleteKeyCancel: () => { this.pendingDeleteCred = null; this.querySelector<NhDialog>("#key-del-dlg")?.close(); },
       })}

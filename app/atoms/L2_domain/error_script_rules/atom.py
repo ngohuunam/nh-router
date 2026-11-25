@@ -107,9 +107,22 @@ def _norm_step(raw: Any) -> dict[str, Any]:
             raise ErrorScriptValidationError(f"Invalid step string: {raw!r}")
         act, num = m.group(1), m.group(2)
         if act == "retry":
-            return {"action": act, "times": max(1, int(float(num))) if num else 1}
+            if num is None:
+                return {"action": act, "times": 1}
+            if "." in num or raw.strip().lower().endswith("s)"):
+                raise ErrorScriptValidationError(f"retry.times must be an integer >= 1: {raw!r}")
+            try:
+                times_i = int(num)
+            except (ValueError, OverflowError) as exc:
+                raise ErrorScriptValidationError(f"Invalid retry count in {raw!r}") from exc
+            if times_i < 1:
+                raise ErrorScriptValidationError(f"retry.times must be >= 1: {raw!r}")
+            return {"action": act, "times": times_i}
         if act == "cooldown_key":
-            secs = float(num) if num else 15
+            try:
+                secs = float(num) if num else 15.0
+            except (ValueError, OverflowError) as exc:
+                raise ErrorScriptValidationError(f"Invalid cooldown_key duration in {raw!r}") from exc
             if not math.isfinite(secs) or secs <= 0:
                 raise ErrorScriptValidationError(f"cooldown_key.seconds must be > 0, got {secs!r}")
             return {"action": act, "seconds": secs}

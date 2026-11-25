@@ -21,6 +21,7 @@ DbPath: TypeAlias = Path | str | os.PathLike[str]
 _LOCKS_GUARD = threading.Lock()
 _DB_LOCKS: dict[str, threading.RLock] = {}
 _ACTIVE_RAW_LOCKS: dict[int, list[Any]] = {}
+_READ_TX_DEPTH: dict[int, int] = {}
 
 
 class SqliteTxError(sqlite3.OperationalError):
@@ -96,6 +97,40 @@ def _check_conn_open(conn: sqlite3.Connection) -> None:
         raise SqliteTxError("SQLite connection is closed or unusable") from exc
 
 
+def canonical_db_key(db_path_or_conn: DbPath | sqlite3.Connection | None) -> str:
+    """Return canonical cache/lock key for a DbPath or sqlite3.Connection."""
+    if db_path_or_conn is None:
+        return ":none:"
+    if isinstance(db_path_or_conn, _NhConnection):
+        _check_conn_open(db_path_or_conn)
+        return db_path_or_conn._nh_lock_key or f"conn:{id(db_path_or_conn)}"
+    if isinstance(db_path_or_conn, sqlite3.Connection):
+        _check_conn_open(db_path_or_conn)
+        return _inspect_raw_conn_key(db_path_or_conn)
+    return _canonical_lock_key(db_path_or_conn)
+
+
+def enter_read_tx(conn: sqlite3.Connection) -> None:
+    cid = id(conn)
+    with _LOCKS_GUARD:
+        _READ_TX_DEPTH[cid] = _READ_TX_DEPTH.get(cid, 0) + 1
+
+
+def exit_read_tx(conn: sqlite3.Connection) -> None:
+    cid = id(conn)
+    with _LOCKS_GUARD:
+        cur = _READ_TX_DEPTH.get(cid, 0) - 1
+        if cur > 0:
+            _READ_TX_DEPTH[cid] = cur
+        else:
+            _READ_TX_DEPTH.pop(cid, None)
+
+
+def is_in_read_tx(conn: sqlite3.Connection) -> bool:
+    with _LOCKS_GUARD:
+        return _READ_TX_DEPTH.get(id(conn), 0) > 0
+
+
 @contextmanager
 def _acquire_conn_locks(conn: sqlite3.Connection) -> Iterator[tuple[threading.RLock, threading.RLock]]:
     _check_conn_open(conn)
@@ -110,8 +145,12 @@ def _acquire_conn_locks(conn: sqlite3.Connection) -> Iterator[tuple[threading.RL
     cid = id(conn)
     with _LOCKS_GUARD:
         entry = _ACTIVE_RAW_LOCKS.get(cid)
+    raw_key = _inspect_raw_conn_key(conn) if entry is None else None
+    with _LOCKS_GUARD:
+        entry = _ACTIVE_RAW_LOCKS.get(cid)
         if entry is None:
-            entry = [_DB_LOCKS.setdefault(_inspect_raw_conn_key(conn), threading.RLock()), threading.RLock(), 0]
+            assert raw_key is not None
+            entry = [_DB_LOCKS.setdefault(raw_key, threading.RLock()), threading.RLock(), 0]
             _ACTIVE_RAW_LOCKS[cid] = entry
         entry[2] += 1
         db_lock, io_lock = entry[0], entry[1]
@@ -138,7 +177,9 @@ def get_db_lock(db_path_or_conn: DbPath | sqlite3.Connection | None = None) -> t
             entry = _ACTIVE_RAW_LOCKS.get(id(db_path_or_conn))
             if entry is not None:
                 return entry[0]
-            return _DB_LOCKS.setdefault(_inspect_raw_conn_key(db_path_or_conn), threading.RLock())
+        raw_key = _inspect_raw_conn_key(db_path_or_conn)
+        with _LOCKS_GUARD:
+            return _DB_LOCKS.setdefault(raw_key, threading.RLock())
     key = _canonical_lock_key(db_path_or_conn)
     with _LOCKS_GUARD:
         return _DB_LOCKS.setdefault(key, threading.RLock())

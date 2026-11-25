@@ -228,6 +228,8 @@ def update_leg(
         )
         sets.extend(["max_requests_per_turn = ?", "allow_requests_per_turn = ?"])
         args.extend([mt, at])
+    if patch and not sets:
+        raise CatalogValidationError("No supported updatable fields provided")
     if sets:
         sets.append("entity_revision = entity_revision + 1")
     apply_catalog_patch(conn, "legs", sets, args, leg_id, ts, "Leg")

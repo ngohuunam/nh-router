@@ -162,8 +162,8 @@ def _apply_leg_overrides(
         if not isinstance(fields, dict) or not fields:
             continue
         row = conn.execute(
-            "SELECT entity_revision, capabilities_json, max_requests_per_turn, allow_requests_per_turn "
-            "FROM legs WHERE id = ?",
+            "SELECT entity_revision, capabilities_json, max_requests_per_turn, allow_requests_per_turn, "
+            "max_context, max_output FROM legs WHERE id = ?",
             (lid,),
         ).fetchone()
         if row is None:
@@ -187,11 +187,11 @@ def _apply_leg_overrides(
                 merged[ck] = {**cur_caps[ck], **cv} if isinstance(cv, dict) and isinstance(cur_caps.get(ck), dict) else cv
             sets.append("capabilities_json = ?")
             args.append(json.dumps(merged))
-        for col in ("allow_context_up_to", "allow_output_up_to"):
+        for col, cap_idx in (("allow_context_up_to", 4), ("allow_output_up_to", 5)):
             if col in fields:
                 iv = opt_int(fields[col], col)
-                if iv is None:
-                    raise RoutingRepoError(f"{col} is required")
+                if iv is None or iv < 1 or iv > int(row[cap_idx]):
+                    raise RoutingRepoError(f"{col} must be in 1..{row[cap_idx]}")
                 sets.append(f"{col} = ?")
                 args.append(iv)
         if "max_requests_per_turn" in fields or "allow_requests_per_turn" in fields:

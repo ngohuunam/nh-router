@@ -15,9 +15,11 @@ from app.atoms.L1_persistence.repo_logs_write import _rows, _ts
 from app.atoms.L1_persistence.repo_routing_snapshot import backfill_v1_leg_states
 from app.atoms.L1_persistence.repo_row_codec import (
     CatalogNotFoundError,
+    bump_catalog_revision,
     parse_catalog_float,
     rows_to_dicts,
 )
+from app.atoms.L1_persistence.sqlite_tx import DbPath, get_db_lock, open_connection
 
 
 def list_tags(conn: sqlite3.Connection, *, target_type: str | None = None) -> list[dict[str, Any]]:
@@ -178,6 +180,7 @@ def record_wallet_snapshot(
         "UPDATE providers SET last_balance_vnd = ?, last_balance_at = ?, updated_at = ? WHERE id = ?",
         (bal, ts, ts, provider_id),
     )
+    bump_catalog_revision(conn, ts)
     return {
         "id": cur.lastrowid,
         "provider_id": provider_id,
@@ -213,6 +216,15 @@ def run_wal_checkpoint(conn: sqlite3.Connection, mode: str = "TRUNCATE") -> tupl
     eff_mode = mode.upper() if mode.upper() in ("PASSIVE", "FULL", "RESTART", "TRUNCATE") else "TRUNCATE"
     row = conn.execute(f"PRAGMA wal_checkpoint({eff_mode})").fetchone()
     return (int(row[0]), int(row[1]), int(row[2])) if row else (0, 0, 0)
+
+
+def run_wal_checkpoint_autocommit(db_path: DbPath, mode: str = "TRUNCATE") -> tuple[int, int, int]:
+    with get_db_lock(db_path):
+        conn = open_connection(db_path, readonly=False)
+        try:
+            return run_wal_checkpoint(conn, mode=mode)
+        finally:
+            conn.close()
 
 
 def purge_oldest_logs_for_size_cap(conn: sqlite3.Connection, *, batch_size: int = 500) -> dict[str, int]:

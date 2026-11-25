@@ -39,20 +39,20 @@ def _insert_cred_row(
     return rows_to_dicts(conn.execute(f"SELECT {_CRED_COLS} FROM leg_credentials WHERE id = ?", (row["id"],)))[0]
 
 
-def add_leg_credential(
-    conn: sqlite3.Connection,
-    leg_id: str,
-    data: Mapping[str, Any],
-    *,
-    now: float | None = None,
-) -> dict[str, Any]:
+def _opt_oauth_str(v: Any, k: str) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, bool) or not isinstance(v, str):
+        raise CatalogValidationError(f"{k} must be a string")
+    return v.strip()
+
+def add_leg_credential(conn: sqlite3.Connection, leg_id: str, data: Mapping[str, Any], *, now: float | None = None) -> dict[str, Any]:
     leg, ts = get_leg(conn, leg_id, include_credentials=False), _ts(now)
     ctype = _enum(data.get("cred_type", "api_key"), "cred_type")
-    label = req_str_field(data.get("label"), "label")
-    secret = req_str_field(data.get("secret"), "secret")
+    label, secret = req_str_field(data.get("label"), "label"), req_str_field(data.get("secret"), "secret")
     cid = validate_entity_id(data.get("id"), "id") or f"cred-{secrets.token_hex(6)}"
     new_gen = int(leg["key_generation"]) + 1
-    refresh = str(data.get("oauth_refresh_token") or "")
+    refresh = _opt_oauth_str(data.get("oauth_refresh_token"), "oauth_refresh_token")
     mt, at = normalize_turn_limit_pair(
         data.get("max_requests_per_turn"), data.get("allow_requests_per_turn"),
         has_max="max_requests_per_turn" in data, has_allow="allow_requests_per_turn" in data,
@@ -62,7 +62,7 @@ def add_leg_credential(
         "secret_ciphertext": encrypt_secret(secret),
         "masked_value": mask_secret(secret) if ctype == "api_key" else "",
         "key_fingerprint": fingerprint_secret(secret), "key_generation": new_gen,
-        "oauth_email": str(data.get("oauth_email", "")),
+        "oauth_email": _opt_oauth_str(data.get("oauth_email"), "oauth_email"),
         "oauth_refresh_ciphertext": encrypt_secret(refresh) if refresh else "",
         "oauth_expires_at": parse_catalog_float(data.get("oauth_expires_at", 0.0), "oauth_expires_at"),
         "status": _enum(data.get("status", "active"), "status", "cred_status"),
@@ -128,6 +128,8 @@ def update_leg_credential(
         )
         sets.extend(["max_requests_per_turn = ?", "allow_requests_per_turn = ?"])
         args.extend([mt, at])
+    if patch and not sets:
+        raise CatalogValidationError("No supported updatable fields provided")
     if sets:
         ts = _ts(now)
         conn.execute(f"UPDATE leg_credentials SET {', '.join(sets)} WHERE id = ?", [*args, cred_id])
@@ -175,9 +177,9 @@ def update_credential_status(
     sets, args = [], []
     updates = (
         ("status", _enum(status, "status", "cred_status") if status is not None else None),
-        ("cooldown_until", float(cooldown_until) if cooldown_until is not None else None),
+        ("cooldown_until", parse_catalog_float(cooldown_until, "cooldown_until") if cooldown_until is not None else None),
         ("last_error", redact_secrets(str(last_error)) if last_error is not None else None),
-        ("last_used_at", float(last_used_at) if last_used_at is not None else None),
+        ("last_used_at", parse_catalog_float(last_used_at, "last_used_at") if last_used_at is not None else None),
     )
     for col, val in updates:
         if val is not None:

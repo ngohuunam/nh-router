@@ -124,15 +124,22 @@ def _ts(now: float | None) -> float:
     return time.time() if now is None else float(now)
 
 
+_SQLITE_INT_MIN = -(1 << 63)
+_SQLITE_INT_MAX = (1 << 63) - 1
+
+
 def opt_int(v: Any, name: str) -> int | None:
     if v is None:
         return None
     if isinstance(v, (bool, float)):
         raise RoutingRepoError(f"{name} must be an integer")
     try:
-        return v if isinstance(v, int) else int(str(v).strip())
+        n = v if isinstance(v, int) else int(str(v).strip())
     except (TypeError, ValueError) as exc:
         raise RoutingRepoError(f"{name} must be an integer") from exc
+    if not (_SQLITE_INT_MIN <= n <= _SQLITE_INT_MAX):
+        raise RoutingRepoError(f"{name} integer out of 64-bit SQLite range")
+    return n
 
 
 def req_int(v: Any, name: str) -> int:

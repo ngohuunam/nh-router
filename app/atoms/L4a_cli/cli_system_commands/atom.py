@@ -22,7 +22,9 @@ from app.atoms.L4a_cli.cli_runtime_core import (
     EXIT_VALIDATION,
     CliCommandError,
     CliResult,
+    _discover_daemon_endpoint,
     _discover_daemon_port,
+    _format_url_host,
     make_envelope,
 )
 from app.config import ROOT_DIR, get_settings
@@ -156,10 +158,10 @@ def _cmd_doctor(_ns: argparse.Namespace, _ctx: InvocationContext) -> CliResult:
     pb_exports = [n for n in pb_names if hasattr(protocol_bridge, n)]
     key_src = get_aead_key_source()
     daemon_status = "offline"
-    daemon_port = _discover_daemon_port(s)
+    d_host, daemon_port = _discover_daemon_endpoint(s)
     try:
         with httpx.Client(timeout=0.5, trust_env=False) as client:
-            r = client.get(f"http://127.0.0.1:{daemon_port}/health")
+            r = client.get(f"http://{d_host}:{daemon_port}/health")
             daemon_status = "online" if r.status_code == 200 else f"http_{r.status_code}"
     except (httpx.HTTPError, OSError):
         daemon_status = "offline"
@@ -180,7 +182,7 @@ def _cmd_doctor(_ns: argparse.Namespace, _ctx: InvocationContext) -> CliResult:
         "aead": {"key_source": key_src, "ephemeral_warning": key_src != "env"},
         "ui_dist": {"dir": str(s.ui_dist_dir), "exists": (s.ui_dist_dir / "index.html").is_file()},
         "daemon": {
-            "url": f"http://127.0.0.1:{daemon_port}",
+            "url": f"http://{d_host}:{daemon_port}",
             "status": daemon_status,
             "default_daemon_token_warning": not bool(os.environ.get("NH_ROUTER_DAEMON_TOKEN", "").strip()),
         },
@@ -195,6 +197,8 @@ def _cmd_doctor(_ns: argparse.Namespace, _ctx: InvocationContext) -> CliResult:
 def _cmd_serve(ns: argparse.Namespace, _ctx: InvocationContext) -> CliResult:
     s = get_settings()
     host = (s.host if ns.host is None else str(ns.host)).strip()
+    if host.startswith("[") and host.endswith("]"):
+        host = host[1:-1].strip()
     if not host:
         raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", "--host cannot be empty")
     raw_port = s.port if ns.port is None else ns.port
@@ -221,5 +225,5 @@ def _cmd_serve(ns: argparse.Namespace, _ctx: InvocationContext) -> CliResult:
                 os.environ[k] = v
     return CliResult(
         data={"target": "app.main:app", "host": host, "port": port},
-        text=f"Serving app.main:app at http://{host}:{port}",
+        text=f"Serving app.main:app at http://{_format_url_host(host)}:{port}",
     )

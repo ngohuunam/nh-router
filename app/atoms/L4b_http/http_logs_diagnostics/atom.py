@@ -5,12 +5,11 @@ Tx: none | Inputs: FastAPI Request and filter query params -> Outputs: JSONRespo
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
-import math
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
+from app.atoms.L0_foundation.log_correlation import parse_utc_timestamp
 from app.atoms.L0_foundation.principal_auth import Permission
 from app.atoms.L1_persistence.repo_logs_diagnostics import (
     get_request_diagnostics_bundle,
@@ -40,21 +39,9 @@ def _since(raw: str | None) -> str | float:
     if not txt:
         return ""
     try:
-        num: float | None = float(txt)
-    except ValueError:
-        num = None
-    if num is not None:
-        if not math.isfinite(num) or num < 0:
-            raise to_http_error(ValueError(f"Invalid since_ts '{raw}'"))
-        return num
-    try:
-        dt = datetime.fromisoformat(txt.replace("Z", "+00:00"))
-        ts = (dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt).timestamp()
-    except ValueError as exc:
+        return parse_utc_timestamp(txt, allow_negative=False)
+    except (TypeError, ValueError) as exc:
         raise to_http_error(ValueError(f"Invalid since_ts '{raw}'")) from exc
-    if not math.isfinite(ts) or ts < 0:
-        raise to_http_error(ValueError(f"Invalid since_ts '{raw}'"))
-    return ts
 
 
 @router.get("/api/logs/requests/{request_id}/diagnostics")

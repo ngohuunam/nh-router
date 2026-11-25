@@ -85,8 +85,9 @@ def patch_leg(request: Request, leg_id: str, body: dict[str, Any] = Body(...)) -
             if isinstance(raw_caps := body["capabilities"], dict):
                 cat_caps = dict(cur.get("catalog_capabilities") or {})
                 for ck, cv in raw_caps.items():
-                    if isinstance(cv, dict) and cv.get("supported") is True:
-                        cat_caps[ck] = {**(cat_caps.get(ck) or {}), "supported": True}
+                    if isinstance(cv, dict) and isinstance(cv.get("supported"), bool):
+                        prev = cat_caps.get(ck)
+                        cat_caps[ck] = {**(prev if isinstance(prev, dict) else {}), "supported": cv["supported"]}
                 body["catalog_capabilities"] = cat_caps
         caps_val = make_catalog_caps_validator(
             str(body.get("model_id") or cur["model_id"]),

@@ -2,6 +2,40 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.2] - 2026-11-25
+
+> Agent: **Antigravity** · Session Ref: `antigravity/bb3ac8c1-194f`
+
+### Fixed & Security — Kiểm Toán Sâu 68 Bug (`BUG-21`..`BUG-88`, Đóng `D3`, `D4`, `EX-02`, `EX-03`)
+
+- **L0 Foundation & Config (`BUG-21`..`BUG-24`):**
+  - `app/atoms/L0_foundation/crypto_aead/atom.py`: Mở rộng redaction cho JSON chuỗi escape `\"api_key\": \"...\"`, header `cookie`/`set-cookie`/`x-admin-token`/`x-agent-token`/`x-daemon-token`, và dict key `auth_token`/`bearer_token`/`oauth_refresh_token`.
+  - `app/atoms/L0_foundation/log_correlation/{atom.py,__init__.py}`: Thay `datetime.fromtimestamp` dễ ném `OSError` trên Windows bằng `_EPOCH + timedelta`, xuất `parse_utc_timestamp(..., allow_negative=False)` dùng chung xuyên suốt `L1`/`L4a`/`L4b`, và tính `merged` trước khi `.set()` để `bind_log_context()` nguyên tử.
+  - `app/atoms/L0_foundation/principal_auth/atom.py` & `app/config.py`: Từ chối header xác thực xung đột `Authorization: Bearer` vs `X-Admin-Token`, siết `_rx_match` bằng `re.fullmatch`, và chặn giá trị `bool` lọt vào cấu hình float trong `Settings`.
+- **L1 Persistence (`BUG-25`..`BUG-37`):**
+  - `repo_row_codec` & `repo_routing_records`: Chặn JSON `NaN`/`Infinity` và siết biên int 64-bit SQLite `[-(1<<63), (1<<63)-1]`.
+  - `sqlite_lock_registry`, `sqlite_tx`, `turn_usage_tracker`, `sqlite_log_writer`: Di chuyển `PRAGMA database_list` ra ngoài global lock, chặn lồng write transaction trong `read_transaction`, không che exception gốc khi rollback savepoint, dùng chung `canonical_db_key` + `weakref.finalize`, hydrate turn usage ngoài lock và không cache `0` khi DB lỗi, thêm `SAVEPOINT` từng phần tử trong batch writer và đợi `_inflight` khi đóng.
+  - `repo_catalog_{clients,creds,providers,legs}`, `repo_logs_{diagnostics,write,tags_wallet,query}`, `repo_routing_snapshot`: Đổi `IntegrityError` trùng token client sang `CatalogConflictError`, validate strict OAuth strings & `NaN` cooldown, chặn `PATCH` chỉ toàn khóa lạ, redact & chuẩn hóa JSON/float `NOT NULL` cho logs, cộng revision ví, tie-breaker `query_turn_logs`, đồng bộ `warning_code` & bundle qua `trace_id`, chặn CSV formula kèm khoảng trắng đầu, và kiểm soát biên `allow_* <= max_*` ở `_apply_leg_overrides`.
+- **L2 Domain (`BUG-38`..`BUG-51`):**
+  - `turn_limit_policy`, `error_script_classifier`, `routing_selector`: Hỗ trợ `sse_terminal=True` khi status `502`, truyền `eff_tu`Reactive giữa các leg trong simulator (`parse_sim_failure`, `with_reactive_exhaust`), giữ `sel.reason` khi `gate_blocked_all`.
+  - `draft_ops_read`, `draft_validator`, `draft_ops_templates`, `routing_overlay_view`, `draft_diff_engine`, `draft_verify_commit`, `draft_ops_engine`: Hiển thị turn-limit keys trong draft ops, validate xóa/đổi tên client trong draft, lọc client đã xóa/stale khi xóa template hoặc overlay, bắt đủ đổi thứ tự template khi xóa kèm sắp xếp, tránh ghi đè leg không đổi khi `undo_version`, bỏ `args.pop("now")`.
+  - `error_script_{rules,engine}`, `request_classifier`, `assistant_nl_{ops_parser,matchers}`, `billing_{and_cost,pricing_resolver}`, `time_window_schedule`: Chặn `retry(0)`/`0.5`/overflow, không đặt `key_dead=True` lúc `cooldown_key` (mở khóa `retry(1)`), không quét `tool_use.input` làm bật nhầm `VISION` và bỏ qua `base64` khi ước lượng token, ưu tiên từ phủ định & bảo toàn khung giờ thấp điểm trong NL parser, gắn `unbilled` cho lỗi token-billed `usage=None`, thêm dung sai `1e-9` cho time window kề nhau.
+- **L3 Protocol Bridge & `app/main.py` (`BUG-52`..`BUG-71` — Đóng `D3`, `D4`, `EX-02`, `EX-03`):**
+  - Đóng **`D3` (`BUG-52`)**: Thêm `split_sse_segments` xử lý đúng `\r\n`, `\n`, `\r` khi tách chunk TCP ở `stream_live_sse`.
+  - Đóng **`D4` (`BUG-57`)**: Thêm `read_bounded_bytes`, streaming `probe_http_get_json` và `CancelScope(shield=True)` khi đóng response.
+  - Đóng **`EX-02` (`BUG-65`)** & **`EX-03` (`BUG-66`)**: Xử lý `reset_day=None` an toàn ở `upstream_attempt_io` và thêm `default=str`, giữ `_lock` kiểm tra `_closed`, dọn loop đã đóng & bảo toàn sentinel `None` ở `SseHub`.
+  - Vá `BUG-53..55`, `58..64`, `67..71`: Hoãn `persist_credential_success`/`note_turn_success` cho đến khi live SSE hoàn tất (`finalize_live_sse_turn_state`), giữ `stream_ok=True` nếu client ngắt sau frame terminal hợp lệ, đo logical live bytes + `VACUUM` có điều kiện ở `app/main.py::_run_retention_pass`, redact & tránh nhiễu chéo DB ở `log_event_pipeline` + format redacted `exception`, `last_dispatched_attempt` tránh bị trailing `gate_blocked` ghi đè trace, thay regex exemption bằng `_TOKEN_COUNT_KEYS`, guard `_MAX_DEPTH=128`, Turn Gate cho Candidate #1 + lọc credential (`filter_cand_turn_creds`), `WeakKeyDictionary` cho semaphore, truyền đúng `cur.attempt_key_generation`.
+- **L4a CLI, L4b HTTP & System Tray (`BUG-72`..`BUG-77`):**
+  - Đồng bộ `catalog_capabilities.<cap>.supported` cho cả `False` ở CLI & HTTP; cập nhật `last_ping_ms` và reload daemon khi CLI probe fail; sửa POSIX flock release không unlink race; giữ nguyên URI `file:` và bắt `OverflowError` ở `http_control_support`; bọc `[::1]` IPv6 & chặn `port: bool` ở `cli_runtime_core`; ghi audit `NH_HTTP_SSE_REJECTED`/`NH_HTTP_DAEMON_REJECTED`; quy chuẩn hóa `--since` về `parse_utc_timestamp`.
+- **Frontend `ui/src/` (`BUG-78`..`BUG-88`):**
+  - Bảo toàn `supported: false` ở Leg/Capabilities trong Providers/Studio/Clients; khóa thao tác trùng `this.busy` + fallback label `"Key"` + SSE refresh catalog; kiểm hợp lệ input Simulator & tự phục hồi draft `404`; deep-merge `capabilities` trong `_effectiveLeg`; `.catch(() => {})` ở `ViewTransition`; `_loadSeq`/`_detailSeq` đơn điệu cho Dashboard & Logs và dứt điểm 0 cảnh báo Lit `scheduled an update` tại `screen-logs.ts`; `encodeURIComponent` + `draft_revision` ở `nh-command-palette`; clamp `activeIdx` ở `nh-chart` + cleanup listener & hit-test 2D kéo thẻ Studio; sửa `nh-turn-row`, `nh-pagination`, `nh-toast`, `nh-attempt-list`, `nh-form-field`, `nh-popover`, `nh-dialog`.
+
+### Tests & Docs
+- Thêm [`tests/atoms/test_bugfix_0_4_2.py`](tests/atoms/test_bugfix_0_4_2.py) (`5/5` PASS) và [`ui/src/__tests__/ui-bugfixes-042.test.ts`](ui/src/__tests__/ui-bugfixes-042.test.ts) (tổng UI **`37/37` files · `137/137` Vitest PASS** + `tsc && vite build` PASS nhúng `UI_VERSION = "0.4.2"`).
+- Nâng SemVer `0.4.1 → 0.4.2` ở `app/__init__.py`, `pyproject.toml`, `ui/package.json`.
+- **Docs đã tạo / cập nhật:** [`docs/BUG-AUDIT-0.4.2.md`](docs/BUG-AUDIT-0.4.2.md), [`SPEC.md`](SPEC.md), [`CHANGELOG.md`](CHANGELOG.md), [`README.md`](README.md), [`AGENTS.md`](AGENTS.md), [`app/AGENTS.md`](app/AGENTS.md), [`ui/AGENTS.md`](ui/AGENTS.md).
+- **Docs giữ nguyên (không bị ảnh hưởng):** `docs/design/*`, `docs/guides/*`, `docs/backend/{ATOM-DEV-GUIDE,LOGGING-SPEC,TURN-LIMIT-SPEC,BUILD-AND-5-ROUND-AUDIT-REPORT}.md`, `docs/BUG-AUDIT-0.3.8.md`, `docs/BUG-BACKLOG-0.3.8.md`, `skills/routing-studio-agent/SKILL.md` (không đổi CLI schema, design tokens hay giao thức đặc tả).
+
 ## [0.4.1] - 2026-11-25
 
 > Agent: **Antigravity** · Session Ref: `antigravity/20261125-1430`

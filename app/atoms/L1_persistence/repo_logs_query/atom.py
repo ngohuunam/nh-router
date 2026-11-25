@@ -66,7 +66,10 @@ def _build_where(
         clauses.append("r.timestamp >= ?")
         args.append(float(since_ts))
     if warning_code:
-        clauses.append("EXISTS (SELECT 1 FROM diagnostic_events d WHERE d.request_log_id = r.id AND d.event_code = ?)")
+        clauses.append(
+            "EXISTS (SELECT 1 FROM diagnostic_events d WHERE (d.request_log_id = r.id OR d.request_id = r.request_id OR "
+            "(r.trace_id != '' AND d.trace_id = r.trace_id)) AND d.event_code = ?)"
+        )
         args.append(warning_code)
     if tag:
         sub = "(r.session_id || '::' || r.turn_id)" if turn_view else "r.request_id"
@@ -95,8 +98,7 @@ def query_request_logs(
     pg, ps = max(1, int(page)), min(200, max(1, int(page_size)))
     where, args = _build_where(
         q=q, outcome=outcome, leg_id=leg_id, cache_status=cache_status, request_type=request_type,
-        client_id=client_id, tag=tag, error_class=error_class, trace_id=trace_id,
-        since_ts=since_ts, warning_code=warning_code,
+        client_id=client_id, tag=tag, error_class=error_class, trace_id=trace_id, since_ts=since_ts, warning_code=warning_code,
     )
     agg = conn.execute(
         "SELECT COUNT(*), COALESCE(SUM(CASE WHEN outcome_category='gate_blocked_all' OR "
@@ -107,21 +109,15 @@ def query_request_logs(
     total, errs, tot_cost, s_cached, s_inp = int(agg[0]), int(agg[1]), float(agg[2]), int(agg[3]), int(agg[4])
     p95 = 0.0
     if total > 0:
-        p95_sql = f"SELECT latency_ms FROM request_logs r{where} ORDER BY latency_ms ASC LIMIT 1 OFFSET ?"
-        p95 = float(conn.execute(p95_sql, [*args, int(0.95 * (total - 1))]).fetchone()[0])
-    items_sql = f"SELECT r.* FROM request_logs r{where} ORDER BY r.timestamp DESC, r.id DESC LIMIT ? OFFSET ?"
-    items = _rows(conn.execute(items_sql, [*args, ps, (pg - 1) * ps]))
+        p95 = float(conn.execute(f"SELECT latency_ms FROM request_logs r{where} ORDER BY latency_ms ASC LIMIT 1 OFFSET ?",
+                                 [*args, int(0.95 * (total - 1))]).fetchone()[0])
+    items = _rows(conn.execute(f"SELECT r.* FROM request_logs r{where} ORDER BY r.timestamp DESC, r.id DESC LIMIT ? OFFSET ?",
+                               [*args, ps, (pg - 1) * ps]))
     tmap = _tags_map(conn, "request", [it["request_id"] for it in items])
     for it in items:
-        it["cache_pct"] = _cache_pct(it["cached_tokens"], it["input_tokens"])
-        it["tags"] = tmap.get(it["request_id"], [])
-    summary = {
-        "total_requests": total,
-        "error_rate_pct": round(errs / total * 100.0, 2) if total else 0.0,
-        "p95_latency_ms": round(p95, 2),
-        "total_cost_vnd": round(tot_cost, 4),
-        "cache_hit_pct": _cache_pct(s_cached, s_inp) or 0.0,
-    }
+        it["cache_pct"], it["tags"] = _cache_pct(it["cached_tokens"], it["input_tokens"]), tmap.get(it["request_id"], [])
+    summary = {"total_requests": total, "error_rate_pct": round(errs / total * 100.0, 2) if total else 0.0,
+               "p95_latency_ms": round(p95, 2), "total_cost_vnd": round(tot_cost, 4), "cache_hit_pct": _cache_pct(s_cached, s_inp) or 0.0}
     return {"total": total, "summary": summary, "items": items}
 
 
@@ -162,7 +158,10 @@ def query_turn_logs(
         args,
     ).fetchone()
     total, sum_cost, sum_cached, sum_inp = int(agg[0]), float(agg[1]), int(agg[2]), int(agg[3])
-    items = _rows(conn.execute(f"SELECT * FROM ({base}) ORDER BY last_ts DESC LIMIT ? OFFSET ?", [*args, ps, (pg - 1) * ps]))
+    items = _rows(conn.execute(
+        f"SELECT * FROM ({base}) ORDER BY last_ts DESC, session_id DESC, turn_id DESC LIMIT ? OFFSET ?",
+        [*args, ps, (pg - 1) * ps],
+    ))
     tmap = _tags_map(conn, "turn", [f"{it['session_id']}::{it['turn_id']}" for it in items])
     for it in items:
         it["cache_pct"] = _cache_pct(it["cached_tokens"], it["input_tokens"])
@@ -214,7 +213,7 @@ def _csv_cell(v: Any) -> Any:
         s = v
     else:
         return v
-    return f"'{s}" if s.startswith(("=", "+", "-", "@", "\t", "\r")) else s
+    return f"'{s}" if (s.startswith(("=", "+", "-", "@", "\t", "\r", "\n")) or s.lstrip(" \t\r\n").startswith(("=", "+", "-", "@"))) else s
 
 
 def export_logs(

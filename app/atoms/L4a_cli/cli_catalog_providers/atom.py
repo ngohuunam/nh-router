@@ -221,12 +221,7 @@ def _cmd_provider_probe(ns: argparse.Namespace, ctx: InvocationContext) -> CliRe
                     bal_err = redact_secrets(str(bexc), known_secrets=(secret,) if secret else ())
             now = time.time()
             with transaction(conn) as tx:
-                update_provider(
-                    tx,
-                    ns.provider_id,
-                    {"last_ping_status": "ok", "last_ping_ms": ms, "last_ping_at": now},
-                    now=now,
-                )
+                update_provider(tx, ns.provider_id, {"last_ping_status": "ok", "last_ping_ms": ms, "last_ping_at": now}, now=now)
                 if bal_vnd is not None:
                     record_wallet_snapshot(tx, ns.provider_id, bal_vnd, note="cli probe", now=now)
             out: dict[str, Any] = {
@@ -241,10 +236,12 @@ def _cmd_provider_probe(ns: argparse.Namespace, ctx: InvocationContext) -> CliRe
             return CliResult(data=out, command="provider probe")
         except (CliCommandError, SsrfBlockedError):
             with transaction(conn) as tx:
-                update_provider(tx, ns.provider_id, {"last_ping_status": "error", "last_ping_at": time.time()})
+                update_provider(tx, ns.provider_id, {"last_ping_status": "error", "last_ping_ms": None, "last_ping_at": time.time()})
+            notify_daemon_reload()
             raise
         except (OutboundCredentialError, ProtocolBridgeError, ValueError) as exc:
             with transaction(conn) as tx:
-                update_provider(tx, ns.provider_id, {"last_ping_status": "error", "last_ping_at": time.time()})
+                update_provider(tx, ns.provider_id, {"last_ping_status": "error", "last_ping_ms": None, "last_ping_at": time.time()})
+            notify_daemon_reload()
             msg = redact_secrets(str(exc), known_secrets=(secret,) if secret else ())
             raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", msg) from exc

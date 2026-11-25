@@ -20,10 +20,13 @@ from app.config import get_settings
 _MASK_BULLETS = "\u2022" * 8
 _RE_MASK_PREFIX = re.compile(r"^(sk-client-|[a-zA-Z0-9]{1,5}[-_])")
 _AUTH_SCHEMES = r"(?:Bearer|Basic|Token|ApiKey|Api[-_]Key|Digest|OAuth)"
+_HDR_KEYS = (
+    r"x-api-key|x-goog-api-key|x-auth-token|x-admin-token|x-agent-token|x-daemon-token|"
+    r"anthropic-api-key|openai-api-key|api[-_]key|authorization|proxy-authorization|cookie|set-cookie"
+)
 _RE_HEADER_SECRET = re.compile(
-    rf"(?i)\b(x-api-key|x-goog-api-key|x-auth-token|anthropic-api-key|openai-api-key|"
-    rf"api[-_]key|authorization|proxy-authorization)(\s*[:=]\s*)"
-    rf"(?:({_AUTH_SCHEMES})\s+)?(?:(\\?[\"'])((?:(?!\4)(?:\\.|[^\r\n]))+)\4|([^\s,;\"'\\\r\n&#]+))"
+    rf"(?i)\b({_HDR_KEYS})(\s*[:=]\s*)(?:({_AUTH_SCHEMES})\s+)?"
+    rf"(?:(\\?[\"'])((?:(?!\4)(?:\\.|[^\r\n]))+)\4|([^\s,;\"'\\\r\n&#]+))"
 )
 _RE_BEARER_SECRET = re.compile(
     r"(?i)\b(Bearer|Basic|ApiKey|Api[-_]Key|Token|OAuth)\s+([A-Za-z0-9._~+/=\u2022-]{6,})"
@@ -41,13 +44,11 @@ _RE_QUERY_SECRET = re.compile(
 )
 _RE_URL_USERINFO = re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://[^/\s:@]+:)([^/\s@]+)(@)")
 _DICT_KEYS = (
-    r"x-api-key|x-goog-api-key|x-auth-token|anthropic-api-key|openai-api-key|"
-    r"authorization|proxy-authorization|api[-_]?key|api_secret|private_key|"
-    r"credential|secret(?:_key)?|access_token|refresh_token|client_secret|"
-    r"token_value|token|password"
+    rf"{_HDR_KEYS}|api[-_]?key|api_secret|private_key|credential|secret(?:_key)?|access_token|"
+    r"refresh_token|oauth_refresh_token|client_secret|auth_token|bearer_token|token_value|token|password"
 )
-_RE_JSON_SECRET = re.compile(rf'(?i)"(?:{_DICT_KEYS})"\s*:\s*"((?:\\.|[^"\\\r\n])+)"')
-_RE_PYDICT_SECRET = re.compile(rf"(?i)'(?:{_DICT_KEYS})'\s*:\s*'((?:\\.|[^'\\\r\n])+)'")
+_RE_JSON_SECRET = re.compile(rf'(?i)(\\?")(?:{_DICT_KEYS})\1\s*:\s*\1((?:(?!\1)(?:\\.|[^"\\\r\n]))+)\1')
+_RE_PYDICT_SECRET = re.compile(rf"(?i)(')(?:{_DICT_KEYS})\1\s*:\s*\1((?:\\.|[^'\\\r\n])+)\1")
 _RE_BEARER_PREFIX = re.compile(rf"(?i)^{_AUTH_SCHEMES}\s+")
 _RE_TOKEN_PREFIX = re.compile(
     r"\b(?:sk-(?:ant-|proj-|client-)?[A-Za-z0-9_-]{8,}|AIza[A-Za-z0-9_-]{8,}|"
@@ -202,12 +203,12 @@ def _collect_redaction_spans(text: str, candidates: list[str]) -> list[tuple[int
             spans.append((m.start(2), m.end(2)))
     for pattern in (_RE_JSON_SECRET, _RE_PYDICT_SECRET):
         for m in pattern.finditer(text):
-            val = m.group(1)
+            val = m.group(2)
             if "\u2022" not in val and val != "[REDACTED]":
                 bearer = _RE_BEARER_PREFIX.match(val)
-                s_idx = m.start(1) + (bearer.end() if bearer else 0)
-                if s_idx < m.end(1):
-                    spans.append((s_idx, m.end(1)))
+                s_idx = m.start(2) + (bearer.end() if bearer else 0)
+                if s_idx < m.end(2):
+                    spans.append((s_idx, m.end(2)))
     for m in _RE_TOKEN_PREFIX.finditer(text):
         if text[m.end() : m.end() + 1] != "\u2022":
             spans.append((m.start(), m.end()))

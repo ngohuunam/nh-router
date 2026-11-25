@@ -12,7 +12,7 @@ from dataclasses import replace
 from typing import Any
 
 import httpx
-from protocol_bridge import DiagnosticWarning, InvalidProtocolPayloadError, RequestTranslation, SidecarStore
+from protocol_bridge import DiagnosticWarning, InvalidProtocolPayloadError, ProtocolBridgeError, RequestTranslation, SidecarStore
 
 from app.atoms.L0_foundation.crypto_aead import redact_secrets
 from app.atoms.L0_foundation.log_correlation import LogCorrelationContext, bind_log_context, get_log_context, record_context_event
@@ -20,19 +20,13 @@ from app.atoms.L0_foundation.ssrf_net_guard import SsrfBlockedError
 from app.atoms.L1_persistence.turn_usage_tracker import get_turn_usage, mark_turn_exhausted, record_turn_success
 from app.atoms.L2_domain.error_script_engine import FailureClassification, classify_upstream_failure
 from app.atoms.L2_domain.turn_limit_policy import (
-    classify_turn_limit_gate_reason,
-    evaluate_turn_limit_gate,
-    resolve_reactive_exhaust_scope,
+    classify_turn_limit_gate_reason, evaluate_turn_limit_gate, is_credential_turn_usable, resolve_reactive_exhaust_scope,
 )
 from app.atoms.L3_protocol_bridge.bridge_client_pool import ResolvedLegBridge
 from app.atoms.L3_protocol_bridge.bridge_diagnostics import redact_nested_secrets, summarize_upstream_error
 from app.atoms.L3_protocol_bridge.inbound_adapter import InboundContext
 from app.atoms.L3_protocol_bridge.outbound_translator import (
-    OutboundCredentialError,
-    OutboundTranslation,
-    build_media_wire,
-    decrypt_credential_secret,
-    translate_for_attempt,
+    OutboundCredentialError, OutboundTranslation, build_media_wire, decrypt_credential_secret, translate_for_attempt,
 )
 from app.atoms.L3_protocol_bridge.upstream_exec_types import ExecutionOptions, StreamConsumerResult, _cid, _f
 
@@ -72,18 +66,9 @@ def sync_attempt_log_context(attempt_no: int) -> Iterator[LogCorrelationContext 
 
 
 def prepare_attempt_wire(
-    *,
-    inbound: InboundContext | None,
-    rb: ResolvedLegBridge | None,
-    cand: Any,
-    cred: Any,
-    endpoint_path: str,
-    media_payload: Mapping[str, Any] | None,
-    sc: SidecarStore | None,
-    opts: ExecutionOptions,
-    secrets: list[str],
-    warnings: list[DiagnosticWarning],
-    eff_iid: str,
+    *, inbound: InboundContext | None, rb: ResolvedLegBridge | None, cand: Any, cred: Any,
+    endpoint_path: str, media_payload: Mapping[str, Any] | None, sc: SidecarStore | None,
+    opts: ExecutionOptions, secrets: list[str], warnings: list[DiagnosticWarning], eff_iid: str,
 ) -> tuple[OutboundTranslation | None, str, dict[str, str], dict[str, Any], bool, str, dict[str, str], str]:
     if inbound is not None and rb is not None:
         tr = translate_for_attempt(
@@ -160,20 +145,19 @@ def handle_non_stream_response(
     if non_stream_translator is not None and rb is not None and eff_tx is not None:
         try:
             bs_res = non_stream_translator(raw_d, rb, eff_tx)
-        except InvalidProtocolPayloadError as exc:
-            ws = redact_nested_secrets(exc.details.get("wire_shape"), secs)
-            LOGGER.warning(
-                "Upstream response missing container code=%s",
-                exc.code,
-                extra={"pb_code": exc.code, "pb_wire_shape": ws},
-            )
+        except (InvalidProtocolPayloadError, ProtocolBridgeError, ValueError) as exc:
+            det = getattr(exc, "details", None)
+            ws = redact_nested_secrets(det.get("wire_shape") if isinstance(det, Mapping) else None, secs)
+            code = str(getattr(exc, "code", "") or "invalid_upstream_payload")
+            LOGGER.warning("Upstream response invalid code=%s", code, extra={"pb_code": code, "pb_wire_shape": ws})
             msg = redact_secrets(str(exc), known_secrets=secs)
             record_context_event({
                 "severity": "WARNING", "category": "response_drift", "event_code": "NH_UPSTREAM_INVALID_PAYLOAD",
-                "source": "upstream_attempt_io", "field": str(getattr(exc, "code", "") or ""),
+                "source": "upstream_attempt_io", "field": code,
                 "spec_ref": str(getattr(exc, "spec_ref", "") or ""), "message_redacted": msg, "wire_shape": ws,
             })
-            err_body = redact_nested_secrets({**exc.to_error_dict(), "wire_shape": ws}, secs)
+            base_err = exc.to_error_dict() if hasattr(exc, "to_error_dict") else {"error": {"message": msg, "code": code}}
+            err_body = redact_nested_secrets({**base_err, "wire_shape": ws}, secs)
             return False, None, None, 502, msg, exc, err_body
     return True, raw_d, bs_res, resp.status_code, "", None, None
 
@@ -187,13 +171,25 @@ def resolve_turn_opts(opts: ExecutionOptions, inbound: InboundContext | None) ->
     )
 
 
+def filter_cand_turn_creds(cand: Any, opts: ExecutionOptions, ts: float) -> tuple[Any, ...]:
+    creds = tuple(getattr(cand, "credentials", ()) or ())
+    if not creds or not (opts.session_id and opts.turn_id) or opts.turn_source == "fallback":
+        return creds
+    lid = str(_f(cand.leg, "id", "") or "")
+    tu = get_turn_usage(opts.db_path, opts.session_id, opts.turn_id, turn_source=opts.turn_source, now=ts)
+    return tuple(c for c in creds if is_credential_turn_usable(c, lid, tu))
+
+
 def check_cand_turn_gate(cand: Any, opts: ExecutionOptions, ts: float) -> tuple[bool, str]:
     if not (opts.session_id and opts.turn_id) or opts.turn_source == "fallback":
         return True, ""
     tu = get_turn_usage(opts.db_path, opts.session_id, opts.turn_id, turn_source=opts.turn_source, now=ts)
     ok, reason = evaluate_turn_limit_gate(cand.leg, cand.provider, tu)
+    lid = str(_f(cand.leg, "id", "") or "")
+    if ok and cand.credentials and not any(is_credential_turn_usable(c, lid, tu) for c in cand.credentials):
+        ok, reason = False, "Key hết lượt prompt (upstream chặn)"
     if not ok:
-        lid, pid = str(_f(cand.leg, "id", "")), str(_f(cand.provider, "id", ""))
+        pid = str(_f(cand.provider, "id", "") or "")
         scope = classify_turn_limit_gate_reason(reason) or "leg"
         LOGGER.warning(
             "Turn limit failover gate blocked leg=%s provider=%s scope=%s: %s",
@@ -218,7 +214,7 @@ def note_turn_success(
 
 def classify_and_record_turn_failure(
     *, cand: Any, cid: str, st: int, clean_err: str, net_exc: BaseException | None,
-    ctype: str, ts: float, opts: ExecutionOptions,
+    ctype: str, ts: float, opts: ExecutionOptions, sse_terminal: bool = False,
 ) -> FailureClassification:
     if isinstance(net_exc, SsrfBlockedError):
         return FailureClassification("ssrf_blocked", "ssrf_blocked", 502, force_next_leg=True, reason=clean_err)
@@ -228,8 +224,9 @@ def classify_and_record_turn_failure(
     cls = classify_upstream_failure(
         status_code=st or None, body_text=clean_err, exc=net_exc, stream_started=False,
         billing_mode=str(_f(cand.provider, "billing_mode", "topup")),
-        reset_day=int(_f(cand.provider, "reset_day", 1)), is_oauth=(ctype == "oauth"),
-        turn_limit_patterns=tl_pats, turn_limit_force_next_leg=(tl_scope != "credential"), now=ts,
+        reset_day=_f(cand.provider, "reset_day", 1), is_oauth=(ctype == "oauth"),
+        turn_limit_patterns=tl_pats, turn_limit_force_next_leg=(tl_scope != "credential"),
+        sse_terminal=sse_terminal or bool(getattr(net_exc, "sse_terminal", False)), now=ts,
     )
     if cls.failure_kind == "turn_limit_reached":
         lid, pid = str(_f(cand.leg, "id", "")), str(_f(cand.provider, "id", ""))

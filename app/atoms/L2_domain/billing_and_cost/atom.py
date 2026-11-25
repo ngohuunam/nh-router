@@ -57,7 +57,11 @@ def compute_attempt_cost(
     snap_json = json.dumps(snap_dict, sort_keys=True, ensure_ascii=False)
     no_pricing = rp.input_per_1m_vnd is None and rp.output_per_1m_vnd is None and not rp.has_per_request
     failed_empty = int(status_code) >= 400 and (usage is None or tokens.total_tokens == 0)
-    if attempt_kind == "gate_blocked" or failed_empty or no_pricing:
+    token_priced_no_usage = usage is None and not rp.has_per_request and any(
+        r is not None and r > 0.0
+        for r in (rp.input_per_1m_vnd, rp.output_per_1m_vnd, rp.cached_per_1m_vnd, rp.cache_write_per_1m_vnd)
+    )
+    if attempt_kind == "gate_blocked" or failed_empty or no_pricing or token_priced_no_usage:
         return AttemptCost(
             tokens, 0.0, 0.0, 0.0, MappingProxyType(snap_dict), snap_json, "unbilled", is_off, mult, attempt_kind,
         )

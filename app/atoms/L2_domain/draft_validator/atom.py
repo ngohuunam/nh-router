@@ -22,6 +22,7 @@ from app.atoms.L1_persistence.repo_routing_drafts import (
 )
 from app.atoms.L1_persistence.sqlite_tx import DbPath, read_transaction
 from app.atoms.L2_domain.capability_and_gate import CAPABILITY_KEYS, validate_time_windows
+from app.atoms.L2_domain.draft_ops_read import validate_draft_client_mutations
 from app.atoms.L2_domain.error_script_engine import (
     VALID_PRESETS,
     ErrorScriptValidationError,
@@ -157,7 +158,9 @@ def _validate_state(
         view = None
     if view is None:
         return ValidationResult(False, _uniq(errors), _uniq(warnings)), has_rev_conflict
-
+    errors.extend(validate_draft_client_mutations(
+        {str(c["id"]): c for c in clients}, state.get("deleted_client_ids") or (), state.get("client_renames") or {},
+    ))
     deleted = {str(x) for x in (state.get("deleted_client_ids") or ())}
     tpls, tpl_by_id = view["templates"], view["templates_by_id"]
     seen_tids, seen_names, used_legs = set(), set(), set()

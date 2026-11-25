@@ -83,8 +83,9 @@ def _compute_diff(
                     destr = True
     live_order = [t.id for t in live.templates]
     draft_order = [str(t["id"]) for t in (state.get("templates") or ())]
-    common_order = [tid for tid in draft_order if tid in ltpls]
-    if live_order != common_order and all(tid in dtpls for tid in ltpls) and live_order != draft_order:
+    live_common = [tid for tid in live_order if tid in dtpls]
+    draft_common = [tid for tid in draft_order if tid in ltpls]
+    if len(live_common) >= 2 and live_common != draft_common:
         lines.append("Thay đổi thứ tự hiển thị các template")
 
     llegs = {str(lg["id"]): lg for lg in (catalog.get("legs") or ())}

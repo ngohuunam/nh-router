@@ -101,8 +101,8 @@ C:\Python314\python.exe -m app.cli --json map
 ## 4. Kiểm Thử Dự Án & Trạng Thái Hiện Tại (`2026-11-25`)
 
 - **Hiện trạng (`2026-11-25`):**
-  - **Frontend `ui/`:** Đã hoàn chỉnh (`v0.4.1`, `133/133` Vitest PASS across `36` files, `npm run build` → `ui/dist/`): `30/30` components `APPROVED`, cấu hình Turn Limit 3 cấp & Studio Simulator `turn_request_count` (`0.4.0`), nhãn/lọc lỗi `turn_limit` (`0.4.1`), bản vá `UI-01..UI-09` (`REM-21..REM-25`) + `EX-01` & `.nh-version-badge` nhúng `UI_VERSION` (`v0.4.1`). (Áp dụng `Rule B10` khóa `ui/` khi dev thuần Backend).
-  - **Backend `v0.4.1-greenfield`:** **Hoàn tất M0–M6 + M7 Rounds 1–2 + `protocol-bridge` + System Tray + Logging `v0.4.0` + Wire Trace `0.3.7` + `BUG-01..20` (`0.3.8`) + `REM-01..20` (`0.3.9`) + Turn Limit 3 cấp `0.4.0–0.4.1`** (`102/102` Micro-Atoms `APPROVED`). **M7 Rounds 3–5 và `EX-02, EX-03` đang ở trạng thái `DEFERRED / OPTIONAL`** (xem `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV).
+  - **Frontend `ui/`:** Đã hoàn chỉnh (`v0.4.2`, `137/137` Vitest PASS across `37` files với `0` cảnh báo Lit, `npm run build` → `ui/dist/`): `30/30` components `APPROVED`, cấu hình Turn Limit 3 cấp & Studio Simulator `turn_request_count` (`0.4.0`), nhãn/lọc lỗi `turn_limit` (`0.4.1`), bản vá `UI-01..UI-09` (`REM-21..REM-25`), `EX-01`, `BUG-78..88` (`0.4.2`) & `.nh-version-badge` nhúng `UI_VERSION` (`v0.4.2`). (Áp dụng `Rule B10` khóa `ui/` khi dev thuần Backend).
+  - **Backend `v0.4.2-greenfield`:** **Hoàn tất M0–M6 + M7 Rounds 1–2 + `protocol-bridge` + System Tray + Logging `v0.4.0` + Wire Trace `0.3.7` + `BUG-01..20` (`0.3.8`) + `REM-01..20` (`0.3.9`) + Turn Limit 3 cấp `0.4.0–0.4.1` + Audit sâu `0.4.2` (`BUG-21..77`, đóng `D3`, `D4`, `EX-02`, `EX-03`)** (`102/102` Micro-Atoms `APPROVED`). **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`** (xem `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV và `docs/BUG-AUDIT-0.4.2.md`).
 
 ```powershell
 # Kiểm tra nhanh Guard Kiến trúc B1–B10 & Đặc tả UI/Docs (< 10s)
@@ -119,8 +119,8 @@ cd d:\Code\nh-router\ui; npx vitest run; npm run build; cd d:\Code\nh-router
 # Chạy khi sửa 1 atom cụ thể (< 5s)
 C:\Python314\python.exe -m pytest -v tests/atoms/test_<layer>_<atom>.py tests/atoms/test_arch_guard.py
 
-# Chạy toàn bộ 766 tests (Atoms + Integration + Design Spec + E2E Tiers 1–5)
-C:\Python314\python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/
+# Chạy toàn bộ suite Backend + Integration + E2E (802 tests; bỏ B10 khi vừa sửa UI)
+C:\Python314\python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/ -k "not test_b10_ui_untouched"
 ```
 
 ### Quy tắc viết test tối ưu (< 20s / giai đoạn)

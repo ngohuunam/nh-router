@@ -29,6 +29,15 @@ def _att_attr(att: Any, name: str, default: Any = None) -> Any:
     return att.get(name, default) if isinstance(att, Mapping) else getattr(att, name, default)
 
 
+def last_dispatched_attempt(attempts: Sequence[Any]) -> Any | None:
+    if not attempts:
+        return None
+    for a in reversed(attempts):
+        if str(_att_attr(a, "attempt_kind", "") or "") != "gate_blocked":
+            return a
+    return attempts[-1]
+
+
 def classify_error_stage(
     *,
     outcome_category: str,
@@ -37,7 +46,7 @@ def classify_error_stage(
     attempts: Sequence[Any] = (),
     stream_started: bool = False,
 ) -> dict[str, str]:
-    last_a = attempts[-1] if attempts else None
+    last_a = last_dispatched_attempt(attempts)
     ec = str(error_class or _att_attr(last_a, "error_class", "") or "").strip()
     st = int(status_code or _att_attr(last_a, "status_code", 0) or 0)
     if outcome_category == "gate_blocked_all":

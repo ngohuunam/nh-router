@@ -6,12 +6,11 @@ Tx: owner | Inputs: Namespace, InvocationContext, DbPath -> Outputs: CliResult
 from __future__ import annotations
 
 import argparse
-import math
 from contextlib import closing
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from app.atoms.L0_foundation.log_correlation import parse_utc_timestamp
 from app.atoms.L0_foundation.principal_auth import InvocationContext, Permission, require_permission
 from app.atoms.L1_persistence.repo_logs_metrics import (
     add_log_tag,
@@ -41,15 +40,9 @@ def _parse_since_ts(raw: Any) -> float | None:
     if not s:
         return None
     try:
-        v = float(s)
-    except ValueError:
-        try:
-            dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
-            v = (dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt).timestamp()
-        except ValueError as exc:
-            raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", f"Invalid --since timestamp: {raw!r}") from exc
-    if not math.isfinite(v) or v < 0:
-        raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", f"Invalid --since timestamp: {raw!r}")
+        v = parse_utc_timestamp(s, allow_negative=False)
+    except (TypeError, ValueError) as exc:
+        raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", f"Invalid --since timestamp: {raw!r}") from exc
     return 0.0 if v == 0 else v
 
 

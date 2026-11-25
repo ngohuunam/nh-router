@@ -14,7 +14,11 @@ from .atom import (
     _inspect_raw_conn_key,
     _NhConnection,
     _normalize_uri_lock_key,
+    canonical_db_key,
+    enter_read_tx,
+    exit_read_tx,
     get_db_lock,
+    is_in_read_tx,
     resolve_db_path,
 )
 
@@ -27,6 +31,10 @@ __all__ = [
     "_DB_LOCKS",
     "_ACTIVE_RAW_LOCKS",
     "resolve_db_path",
+    "canonical_db_key",
+    "enter_read_tx",
+    "exit_read_tx",
+    "is_in_read_tx",
     "_normalize_uri_lock_key",
     "_inspect_raw_conn_key",
     "_canonical_lock_key",

@@ -6,7 +6,9 @@ Tx: owner | Inputs: raw_body or OpenUpstreamStream -> Outputs: translated dict/u
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from contextlib import suppress
 from dataclasses import replace
+from types import SimpleNamespace
 from typing import Any
 
 import anyio
@@ -21,11 +23,17 @@ from app.atoms.L0_foundation.crypto_aead import redact_secrets
 from app.atoms.L0_foundation.log_correlation import (
     bind_log_context, get_active_secrets, get_event_collector, get_log_context,
 )
-from app.atoms.L2_domain.error_script_engine import sanitize_error_message
+from app.atoms.L1_persistence.sqlite_tx import DbPath
+from app.atoms.L2_domain.error_script_engine import persist_credential_success, sanitize_error_message
 from app.atoms.L3_protocol_bridge.bridge_diagnostics import (
     build_non_sse_stream_warning, has_explicit_non_sse_content_type, redact_nested_secrets, serialize_warnings,
 )
-from app.atoms.L3_protocol_bridge.upstream_http_executor import AttemptTrace, OpenUpstreamStream, StreamConsumerResult
+from app.atoms.L3_protocol_bridge.log_event_codec import extract_sse_error_status
+from app.atoms.L3_protocol_bridge.upstream_attempt_io import classify_and_record_turn_failure, note_turn_success
+from app.atoms.L3_protocol_bridge.upstream_http_executor import (
+    AttemptTrace, ExecutionOptions, OpenUpstreamStream, StreamConsumerResult,
+)
+from app.atoms.L3_protocol_bridge.upstream_http_probe import read_bounded_bytes
 
 
 class _PrimedStreamIter:
@@ -86,73 +94,40 @@ def sse_frame_separator(tail_bytes: bytes) -> bytes:
 
 
 def translate_non_stream_response(
-    raw_body: Mapping[str, Any],
-    *,
-    up_proto: ProtocolName,
-    src_proto: ProtocolName,
-    target_model: str,
-    issuer_id: str,
-    session_id: str,
-    sidecar: SidecarStore | None,
-    unalias_tools: Mapping[str, str] | None,
-    dst_caps: ProtocolCapabilities,
-    client_caps: ProtocolCapabilities,
+    raw_body: Mapping[str, Any], *, up_proto: ProtocolName, src_proto: ProtocolName, target_model: str,
+    issuer_id: str, session_id: str, sidecar: SidecarStore | None, unalias_tools: Mapping[str, str] | None,
+    dst_caps: ProtocolCapabilities, client_caps: ProtocolCapabilities,
 ) -> tuple[dict[str, Any], CanonicalUsage, list[DiagnosticWarning]]:
     warns: list[DiagnosticWarning] = []
     out = translate_response(
-        raw_body,
-        up_proto,
-        src_proto,
-        model_id=target_model,
-        issuer_id=issuer_id,
-        session_id=session_id,
-        sidecar=sidecar,
-        unalias_tools=unalias_tools,
-        capabilities=dst_caps,
-        dst_capabilities=client_caps,
-        warnings=warns,
+        raw_body, up_proto, src_proto, model_id=target_model, issuer_id=issuer_id, session_id=session_id,
+        sidecar=sidecar, unalias_tools=unalias_tools, capabilities=dst_caps, dst_capabilities=client_caps, warnings=warns,
     )
     return out, extract_canonical_usage(raw_body, up_proto), warns
 
 
 async def consume_upstream_stream(
-    open_stream: OpenUpstreamStream,
-    *,
-    src_proto: ProtocolName,
-    session_id: str,
-    sidecar: SidecarStore | None,
-    client_caps: ProtocolCapabilities,
-    bridge_to_json: bool,
+    open_stream: OpenUpstreamStream, *, src_proto: ProtocolName, session_id: str,
+    sidecar: SidecarStore | None, client_caps: ProtocolCapabilities, bridge_to_json: bool,
 ) -> StreamConsumerResult:
     rb, tx = open_stream.resolved_bridge, open_stream.effective_tx
     tr: Any = None
     out_chunks: list[bytes] = []
     try:
         if has_explicit_non_sse_content_type(open_stream.response.headers):
-            raw_b = await open_stream.response.aread()
+            raw_b = await read_bounded_bytes(open_stream.response, max_bytes=262144)
             warn, err_ws = build_non_sse_stream_warning(
-                open_stream.response.status_code,
-                open_stream.response.headers.get("content-type", ""),
-                raw_b,
-                dst_proto=rb.up_proto,
-                known_secrets=open_stream.known_secrets,
+                open_stream.response.status_code, open_stream.response.headers.get("content-type", ""),
+                raw_b, dst_proto=rb.up_proto, known_secrets=open_stream.known_secrets,
             )
             return StreamConsumerResult(
                 False, 502, error_message=warn.message, warnings=(warn,),
                 error_wire_shape=err_ws, error_class="stream_error",
             )
         tr = create_stream_translator(
-            rb.up_proto,
-            src_proto,
-            model_id=rb.model_id,
-            issuer_id=open_stream.issuer_id,
-            session_id=session_id,
-            include_usage=True,
-            sidecar=sidecar,
-            unalias_tools=tx.tool_alias_map,
-            capabilities=rb.capabilities,
-            dst_capabilities=client_caps,
-            verify_outbound=True,
+            rb.up_proto, src_proto, model_id=rb.model_id, issuer_id=open_stream.issuer_id,
+            session_id=session_id, include_usage=True, sidecar=sidecar, unalias_tools=tx.tool_alias_map,
+            capabilities=rb.capabilities, dst_capabilities=client_caps, verify_outbound=True,
         )
         async for raw in open_stream.response.aiter_bytes():
             out_chunks.extend(ln.encode("utf-8") for ln in tr.feed_sse_bytes(raw))
@@ -165,34 +140,23 @@ async def consume_upstream_stream(
                 redact_nested_secrets(tr.terminal_error, open_stream.known_secrets)
                 if tr.terminal_error is not None else None
             )
+            st_code = extract_sse_error_status(tr.terminal_error) if tr.terminal_error is not None else 502
             return StreamConsumerResult(
-                False, 502, error_message=msg, warnings=tuple(tr.warnings),
+                False, st_code, error_message=msg, warnings=tuple(tr.warnings),
                 wire_trace=w_trace, error_class="stream_error", terminal_error=term_err,
             )
         out_chunks.extend(ln.encode("utf-8") for ln in tail)
         usage = tr.get_usage()
         body = (
             ir_to_response(
-                tr.get_canonical_response(),
-                src_proto,
-                usage=usage,
-                model_id=rb.model_id,
-                issuer_id=open_stream.issuer_id,
-                session_id=session_id,
-                sidecar=sidecar,
-                capabilities=client_caps,
+                tr.get_canonical_response(), src_proto, usage=usage, model_id=rb.model_id,
+                issuer_id=open_stream.issuer_id, session_id=session_id, sidecar=sidecar, capabilities=client_caps,
             )
-            if bridge_to_json
-            else None
+            if bridge_to_json else None
         )
         return StreamConsumerResult(
-            True,
-            200,
-            body=body,
-            chunks=tuple(out_chunks),
-            usage=usage,
-            warnings=tuple(tr.warnings),
-            wire_trace=w_trace,
+            True, 200, body=body, chunks=tuple(out_chunks), usage=usage,
+            warnings=tuple(tr.warnings), wire_trace=w_trace,
         )
     except (httpx.TimeoutException, TimeoutError) as exc:
         return StreamConsumerResult(
@@ -234,3 +198,33 @@ def merge_live_attempt_traces(
     if merged_w != atts[-1].warnings or eff_ms != atts[-1].latency_ms:
         return (*atts[:-1], replace(atts[-1], latency_ms=eff_ms, warnings=merged_w))
     return atts
+
+
+def finalize_live_sse_turn_state(
+    open_stream: OpenUpstreamStream,
+    *,
+    session_id: str,
+    turn_id: str,
+    turn_source: str,
+    db_path: DbPath | None,
+    stream_ok: bool,
+    terminal_error: Mapping[str, Any] | None,
+    err_msg: str,
+    ts: float,
+) -> None:
+    cred, leg, prov = open_stream.cred, open_stream.leg, open_stream.provider
+    cid = str(getattr(cred, "id", "") or getattr(cred, "cred_id", "") or "")
+    kfp = str(getattr(cred, "key_fingerprint", "") or "")
+    lid, pid = str(getattr(leg, "id", "") or ""), str(getattr(prov, "id", "") or "")
+    t_opts = ExecutionOptions(db_path=db_path, session_id=session_id, turn_id=turn_id, turn_source=turn_source)
+    if stream_ok:
+        persist_credential_success(db_path, cid, ts)
+        note_turn_success(t_opts, provider_id=pid, leg_id=lid, cred_id=cid, key_fingerprint=kfp, ts=ts)
+    elif terminal_error is not None:
+        with suppress(Exception):
+            classify_and_record_turn_failure(
+                cand=SimpleNamespace(leg=leg, provider=prov, credentials=(cred,) if cred is not None else ()),
+                cid=cid, st=extract_sse_error_status(terminal_error), clean_err=err_msg, net_exc=None,
+                ctype=str(getattr(cred, "cred_type", "api_key") or "api_key"),
+                ts=ts, opts=t_opts, sse_terminal=True,
+            )

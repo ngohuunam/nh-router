@@ -20,13 +20,7 @@ from app.atoms.L0_foundation.crypto_aead import CryptoError, redact_secrets
 from app.atoms.L0_foundation.principal_auth import VALID_PRINCIPALS, InvocationContext
 from app.atoms.L0_foundation.ssrf_net_guard import SsrfBlockedError
 from app.atoms.L1_persistence.schema_ddl import apply_schema, init_database, migrate_schema, seed_defaults
-from app.atoms.L1_persistence.sqlite_tx import (
-    DbPath,
-    SqliteTxError,
-    open_connection,
-    resolve_db_path,
-    transaction,
-)
+from app.atoms.L1_persistence.sqlite_tx import DbPath, SqliteTxError, open_connection, resolve_db_path, transaction
 from app.config import get_settings
 
 EXIT_OK = 0
@@ -42,13 +36,7 @@ CLI_ADMIN_CONTEXT = InvocationContext("ui_admin", "cli:local", csrf_verified=Tru
 
 class CliCommandError(Exception):
     def __init__(
-        self,
-        exit_code: int,
-        code: str,
-        message: str,
-        *,
-        details: Any = None,
-        known_secrets: Sequence[str] = (),
+        self, exit_code: int, code: str, message: str, *, details: Any = None, known_secrets: Sequence[str] = (),
     ) -> None:
         super().__init__(message)
         self.exit_code = int(exit_code)
@@ -193,18 +181,44 @@ def open_cli_ro_db(db_path: DbPath | None = None) -> sqlite3.Connection:
         return open_cli_db(":memory:")
 
 
-def _discover_daemon_port(s: Any, explicit_port: int | None = None) -> int:
-    if explicit_port is not None:
-        return int(explicit_port)
-    if (os.environ.get("NH_ROUTER_PORT") or "").strip():
-        return int(s.port)
+def _format_url_host(host: str) -> str:
+    h = str(host or "").strip()
+    if h.startswith("[") and h.endswith("]"):
+        h = h[1:-1]
+    if not h or h in ("0.0.0.0", "::", "*"):
+        return "127.0.0.1"
+    return f"[{h}]" if ":" in h else h
+
+
+def _discover_daemon_endpoint(
+    s: Any, explicit_port: int | None = None, explicit_host: str | None = None,
+) -> tuple[str, int]:
+    env_h = (os.environ.get("NH_ROUTER_HOST") or "").strip()
+    env_p = (os.environ.get("NH_ROUTER_PORT") or "").strip()
+    st_host, st_port = "", None
     try:
         raw = json.loads(s.daemon_state_path.read_text(encoding="utf-8"))
-        if isinstance(raw, dict) and raw.get("port") is not None and 1 <= (p := int(raw["port"])) <= 65535:
-            return p
-    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        if isinstance(raw, dict):
+            rp = raw.get("port")
+            if rp is not None and not isinstance(rp, bool) and 1 <= (p := int(rp)) <= 65535:
+                st_port = p
+            st_host = str(raw.get("host") or "").strip()
+    except (OSError, ValueError, TypeError, OverflowError, json.JSONDecodeError):
         pass
-    return int(s.port)
+    if explicit_port is not None:
+        if isinstance(explicit_port, bool) or not (1 <= int(explicit_port) <= 65535):
+            raise ValueError(f"Invalid daemon port: {explicit_port!r}")
+        eff_port = int(explicit_port)
+    elif env_p:
+        eff_port = int(s.port)
+    else:
+        eff_port = st_port if st_port is not None else int(s.port)
+    eff_host = _format_url_host(explicit_host or env_h or st_host or str(getattr(s, "host", "") or ""))
+    return eff_host, eff_port
+
+
+def _discover_daemon_port(s: Any, explicit_port: int | None = None) -> int:
+    return _discover_daemon_endpoint(s, explicit_port)[1]
 
 
 def notify_daemon_reload(
@@ -214,12 +228,12 @@ def notify_daemon_reload(
     timeout_s: float = 1.5,
 ) -> dict[str, Any]:
     s = get_settings()
-    eff_port = _discover_daemon_port(s, port)
+    eff_host, eff_port = _discover_daemon_endpoint(s, port)
     eff_tok = s.daemon_control_token if daemon_token is None else daemon_token
     try:
         with httpx.Client(timeout=timeout_s, trust_env=False) as client:
             resp = client.post(
-                f"http://127.0.0.1:{eff_port}/api/internal/reload-snapshot",
+                f"http://{eff_host}:{eff_port}/api/internal/reload-snapshot",
                 headers={"X-Daemon-Token": eff_tok},
             )
         if 200 <= resp.status_code < 300:

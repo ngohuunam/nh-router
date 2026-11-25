@@ -232,6 +232,8 @@ def update_provider(
         if changed_caps:
             sets.append("protocol_capabilities_json = ?")
             args.append(json.dumps(ccaps))
+    if patch and not sets:
+        raise CatalogValidationError("No supported updatable fields provided")
     apply_catalog_patch(conn, "providers", sets, args, provider_id, ts, "Provider")
     return get_provider(conn, provider_id)
 

@@ -8,35 +8,28 @@ from __future__ import annotations
 import copy
 import time
 from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import is_dataclass, replace
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
-from protocol_bridge import (
-    CapabilityViolationError, DiagnosticWarning, InvalidProtocolPayloadError,
-    RequestTranslation, SidecarStore, build_recovery_request,
-)
+from protocol_bridge import (CapabilityViolationError, DiagnosticWarning, InvalidProtocolPayloadError,
+    RequestTranslation, SidecarStore, build_recovery_request)
 
-from app.atoms.L2_domain.error_script_engine import (
-    MAX_TOTAL_ATTEMPTS, PRESET_SCRIPTS, ErrorScriptCursor, FailureClassification, sanitize_error_message,
-)
+from app.atoms.L2_domain.error_script_engine import (MAX_TOTAL_ATTEMPTS, PRESET_SCRIPTS, ErrorScriptCursor,
+    FailureClassification, sanitize_error_message)
 from app.atoms.L2_domain.routing_selector import RouteSelection
-from app.atoms.L3_protocol_bridge.bridge_client_pool import (
-    ResolvedLegBridge, get_async_http_client, get_protocol_sidecar, resolve_leg_capabilities,
-)
+from app.atoms.L3_protocol_bridge.bridge_client_pool import (ResolvedLegBridge, get_async_http_client,
+    get_protocol_sidecar, resolve_leg_capabilities)
 from app.atoms.L0_foundation.log_correlation import get_log_context, record_context_event
 from app.atoms.L3_protocol_bridge.inbound_adapter import InboundContext
-from app.atoms.L3_protocol_bridge.outbound_translator import (
-    OutboundClientError, OutboundCredentialError, OutboundLegPolicyError, PinnedOutboundTarget,
-    build_pinned_request_args, prepare_pinned_target,
-)
-from app.atoms.L3_protocol_bridge.upstream_attempt_io import (
-    bind_attempt_log_context, check_cand_turn_gate, handle_non_stream_response,
-    prepare_attempt_wire, resolve_turn_opts, sync_attempt_log_context,
-)
-from app.atoms.L3_protocol_bridge.upstream_exec_types import (
-    AttemptTrace, ExecutionOptions, OpenUpstreamStream, StreamConcurrencyError, StreamConsumerResult,
-    UpstreamExecutionOutcome, _cid, _f, acquire_stream_slot, get_active_stream_count, reset_stream_semaphores,
-)
+from app.atoms.L3_protocol_bridge.outbound_translator import (OutboundClientError, OutboundCredentialError,
+    OutboundLegPolicyError, PinnedOutboundTarget, build_pinned_request_args, prepare_pinned_target)
+from app.atoms.L3_protocol_bridge.upstream_attempt_io import (bind_attempt_log_context, check_cand_turn_gate,
+    filter_cand_turn_creds, handle_non_stream_response, prepare_attempt_wire, resolve_turn_opts, sync_attempt_log_context)
+from app.atoms.L3_protocol_bridge.upstream_exec_types import (AttemptTrace, ExecutionOptions, OpenUpstreamStream,
+    StreamConcurrencyError, StreamConsumerResult, UpstreamExecutionOutcome, _cid, _f, acquire_stream_slot,
+    get_active_stream_count, reset_stream_semaphores)
 from app.atoms.L3_protocol_bridge.upstream_http_probe import probe_http_get_json, probe_target_http, send_upstream_attempt
 from app.atoms.L3_protocol_bridge.upstream_stream_outcome import handle_attempt_failure, handle_non_stream_success, handle_stream_success
 
@@ -83,8 +76,9 @@ async def _run_route(
     for cand in selection.candidates:
         lid, pid, mid = str(_f(cand.leg, "id", "")), str(_f(cand.provider, "id", "")), str(_f(cand.leg, "model_id", ""))
         wid = str(cand.gate.matched_window_id or "")
-        tl_ok, tl_msg = check_cand_turn_gate(cand, opts, ts) if (cand.gate.allowed and had_err) else (True, "")
-        if not cand.gate.allowed or not tl_ok or cand.provider is None or not cand.credentials:
+        tl_ok, tl_msg = check_cand_turn_gate(cand, opts, ts) if cand.gate.allowed else (True, "")
+        usable_creds = filter_cand_turn_creds(cand, opts, ts) if (cand.gate.allowed and tl_ok) else ()
+        if not cand.gate.allowed or not tl_ok or cand.provider is None or not usable_creds:
             reason = tl_msg if not tl_ok else (cand.gate.reason if not cand.gate.allowed else "No usable credentials")
             ano = len(attempts) + 1
             uid = f"{ctx.request_id}:a{ano}" if ctx is not None and ctx.request_id else ""
@@ -93,6 +87,10 @@ async def _run_route(
                 timestamp=ts, attempt_uid=uid, matched_window_id=wid,
             ))
             continue
+        if len(usable_creds) < len(cand.credentials):
+            cand = replace(cand, credentials=usable_creds) if is_dataclass(cand) else SimpleNamespace(
+                leg=cand.leg, provider=cand.provider, gate=cand.gate, credentials=usable_creds,
+            )
         if total_att >= MAX_TOTAL_ATTEMPTS:
             break
         try:
@@ -203,7 +201,7 @@ async def _run_route(
                     att_w = tuple(warnings[att_w0:])
                     dec, cls, clean_err, last_st, fail_trace = handle_attempt_failure(
                         attempt_no=len(attempts) + 1, cand=cand, cid=cid, eff_iid=eff_iid, kfp=kfp, kmask=kmask,
-                        ctype=ctype, gen0=gen0, cur=cur, script=script, st=st, err_txt=err_txt, net_exc=net_exc,
+                        ctype=ctype, gen0=cur.attempt_key_generation, cur=cur, script=script, st=st, err_txt=err_txt, net_exc=net_exc,
                         rh=rh, e_url=e_url, eff_tx=eff_tx, e_hdrs=e_hdrs, pay=pay, up_st=up_st, ms=ms, dst_p=dst_p,
                         ts=ts, secrets=secrets, opts=opts, rc11=rc11, att_warnings=att_w, error_wire_shape=err_wire,
                     )

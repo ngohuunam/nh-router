@@ -56,7 +56,7 @@ def _node_is_image(node: Mapping[str, Any]) -> bool:
     if btype == "image":
         src = node.get("source")
         if isinstance(src, Mapping):
-            return src.get("type") in ("base64", "url", None) or "data" in src or "url" in src
+            return src.get("type") in ("base64", "url", "file", None) or "data" in src or "url" in src or "file_id" in src
         return True
     if btype is None and isinstance(node.get("image_url"), (str, Mapping)) and bool(node["image_url"]):
         return True
@@ -76,14 +76,11 @@ def payload_contains_image(payload: Mapping[str, Any] | None) -> bool:
             seen.add(cid)
             if _node_is_image(cur):
                 return True
-            if cur.get("type") == "document":
-                for k, v in cur.items():
-                    if k != "source" and isinstance(v, (Mapping, list, tuple)):
-                        stack.append(v)
-            else:
-                for v in cur.values():
-                    if isinstance(v, (Mapping, list, tuple)):
-                        stack.append(v)
+            skip_keys = {"source"} if cur.get("type") == "document" else ({"input"} if cur.get("type") == "tool_use" else set())
+            skip_keys |= {"functionCall", "function_call"}
+            for k, v in cur.items():
+                if k not in skip_keys and isinstance(v, (Mapping, list, tuple)):
+                    stack.append(v)
         elif isinstance(cur, (list, tuple)):
             cid = id(cur)
             if cid in seen:
@@ -169,7 +166,7 @@ def estimate_tokens(payload: Mapping[str, Any] | None) -> int:
             if btype in ("image_url", "input_image", "image"):
                 media_tokens += IMAGE_TOKEN_ESTIMATE
                 for k, v in cur.items():
-                    if k not in ("image_url", "source", "data") and isinstance(v, str):
+                    if k not in ("image_url", "source", "data", "url", "b64_json") and isinstance(v, str):
                         char_count += len(v)
                 continue
             if btype == "document" and isinstance(cur.get("source"), Mapping) and cur["source"].get("type") == "base64":

@@ -221,7 +221,12 @@ export class NhScreenClients extends LitElement {
     if (!overrides) return this.legs;
     return this.legs.map((lg) => {
       const ov = overrides[lg.id]?.fields as Partial<ClientGateLeg> | undefined;
-      return ov ? { ...lg, ...ov, capabilities: { ...lg.capabilities, ...(ov.capabilities || {}) } } : lg;
+      if (!ov) return lg;
+      const mergedCaps: Record<string, { supported?: boolean; mode?: string }> = { ...(lg.capabilities ?? {}) };
+      for (const [ck, cv] of Object.entries(ov.capabilities || {})) {
+        mergedCaps[ck] = { ...(lg.capabilities?.[ck] || {}), ...(cv || {}) };
+      }
+      return { ...lg, ...ov, capabilities: mergedCaps };
     });
   }
 

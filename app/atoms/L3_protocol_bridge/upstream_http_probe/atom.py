@@ -5,11 +5,13 @@ Tx: none | Inputs: URL, headers, payload, ExecutionOptions -> Outputs: probe dic
 """
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Callable, Mapping
 from contextlib import ExitStack
 from typing import Any
 
+import anyio
 import httpx
 from protocol_bridge import DiagnosticWarning, ProtocolBridgeError, RequestTranslation, SidecarStore
 
@@ -36,30 +38,70 @@ from app.atoms.L3_protocol_bridge.upstream_exec_types import (
 )
 
 
+async def read_bounded_bytes(resp: httpx.Response, max_bytes: int = 262144) -> bytes:
+    buf = bytearray()
+    async for chunk in resp.aiter_bytes():
+        if not chunk:
+            continue
+        if (rem := max_bytes - len(buf)) <= 0:
+            break
+        buf.extend(chunk[:rem])
+        if len(buf) >= max_bytes:
+            break
+    return bytes(buf)
+
+def split_sse_segments(
+    raw: bytes, line_nonempty: bool, prev_cr: bool,
+) -> tuple[list[tuple[bytes, bool]], bool, bool]:
+    if not raw:
+        return [], line_nonempty, prev_cr
+    segs: list[tuple[bytes, bool]] = []
+    i, n = 0, len(raw)
+    if prev_cr:
+        prev_cr = False
+        if raw[0:1] == b"\n":
+            segs.append((b"\n", False))
+            line_nonempty, i = False, 1
+        else:
+            line_nonempty = False
+    while i < n:
+        nl, cr = raw.find(b"\n", i), raw.find(b"\r", i)
+        if nl == -1 and cr == -1:
+            tail = raw[i:]
+            segs.append((tail, False))
+            line_nonempty = line_nonempty or bool(tail.strip(b" \t"))
+            break
+        pos = cr if nl == -1 else (nl if cr == -1 else min(nl, cr))
+        if pos == cr and pos + 1 >= n:
+            chunk = raw[i : pos + 1]
+            segs.append((chunk, (not line_nonempty) and (not chunk[:-1].strip(b" \t"))))
+            prev_cr, line_nonempty = True, False
+            break
+        end = pos + 2 if (pos == cr and raw[pos + 1 : pos + 2] == b"\n") else pos + 1
+        segs.append((raw[i:end], (not line_nonempty) and (not raw[i:pos].strip(b" \t"))))
+        line_nonempty, i = False, end
+    return segs, line_nonempty, prev_cr
+
 async def probe_http_get_json(url: str, hdrs: Mapping[str, str], timeout_s: float, secret: str) -> tuple[Any, float]:
     eff_t = validate_probe_timeout(timeout_s)
     pinned = prepare_pinned_target(url, resolve_dns=True)
     client = get_async_http_client()
     s_url, s_hdrs, ext = build_pinned_request_args(pinned, hdrs, http_client=client)
     t0 = time.perf_counter()
-    resp = await client.get(
-        s_url,
-        headers=s_hdrs,
-        timeout=eff_t,
-        extensions=ext,
-        follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS,
-    )
-    ms = round((time.perf_counter() - t0) * 1000.0, 2)
-    if len(resp.content) > MAX_PROBE_BYTES:
-        raise ValueError(f"Probe response exceeds {MAX_PROBE_BYTES} byte limit")
-    if resp.status_code >= 300:
-        scrubbed = redact_secrets(resp.text, known_secrets=(secret,) if secret else ())
-        msg = f"HTTP {resp.status_code}: {scrubbed[:300]}"
-        raise httpx.HTTPStatusError(msg, request=resp.request, response=resp)
-    try:
-        return resp.json(), ms
-    except ValueError:
-        return {}, ms
+    async with client.stream(
+        "GET", s_url, headers=s_hdrs, timeout=eff_t, extensions=ext, follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS,
+    ) as resp:
+        raw_b = await read_bounded_bytes(resp, max_bytes=MAX_PROBE_BYTES + 1)
+        ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        if len(raw_b) > MAX_PROBE_BYTES:
+            raise ValueError(f"Probe response exceeds {MAX_PROBE_BYTES} byte limit")
+        if resp.status_code >= 300:
+            scrubbed = redact_secrets(raw_b.decode("utf-8", errors="replace"), known_secrets=(secret,) if secret else ())
+            raise httpx.HTTPStatusError(f"HTTP {resp.status_code}: {scrubbed[:300]}", request=resp.request, response=resp)
+        try:
+            return (json.loads(raw_b) if raw_b else {}), ms
+        except ValueError:
+            return {}, ms
 
 
 async def probe_target_http(
@@ -163,10 +205,11 @@ async def send_upstream_attempt(
                     transfer = upstream_stream
                     return resp, resp.status_code, "", _safe_hdrs(resp.headers), None, eff_tx, cur_url, cur_hdrs, rc11_done, rel, ms
                 try:
-                    raw_err = (await resp.aread()).decode("utf-8", errors="replace") if upstream_stream else resp.text
+                    raw_err = (await read_bounded_bytes(resp)).decode("utf-8", errors="replace") if upstream_stream else resp.text
                 finally:
                     if upstream_stream:
-                        await resp.aclose()
+                        with anyio.CancelScope(shield=True):
+                            await resp.aclose()
                 if resp.status_code == 400 and r_idx == 0 and eff_tx is not None and recovery_fn is not None:
                     rw: list[DiagnosticWarning] = []
                     rec = recovery_fn(

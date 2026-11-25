@@ -100,8 +100,8 @@ def build_auth_headers(
     cred_type: str = "api_key",
 ) -> dict[str, str]:
     sec = str(secret or "").strip()
-    if not sec:
-        raise OutboundCredentialError("Upstream credential secret cannot be empty.")
+    if not sec or not _is_clean_ascii(sec):
+        raise OutboundCredentialError("Upstream credential secret cannot be empty or non-ASCII.")
     is_oauth = (cred_type == "oauth") or (auth_mode == "oauth" and cred_type != "api_key")
     if dst_proto in ("openai", "openai_responses"):
         return {"Authorization": f"Bearer {sec}"}

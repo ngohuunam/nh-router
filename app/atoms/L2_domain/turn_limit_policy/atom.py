@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from typing import Any, Literal
 
 from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot
@@ -41,26 +42,65 @@ def _val(obj: Any, name: str, default: Any = None) -> Any:
 def is_turn_limit_error(
     status_code: int | None,
     body_text: str,
-    custom_patterns: Sequence[str] = (),
+    custom_patterns: Sequence[str] | str | None = (),
+    *,
+    sse_terminal: bool = False,
 ) -> bool:
-    if status_code not in (None, 0, 400, 403, 429):
+    allowed = (None, 0, 400, 403, 429, 502) if sse_terminal else (None, 0, 400, 403, 429)
+    if status_code not in allowed:
         return False
     text = str(body_text or "").strip()
     if not text:
         return False
     low = text.lower()
-    for pat in (*DEFAULT_TURN_LIMIT_MARKERS, *(str(p or "").strip() for p in custom_patterns)):
+    raw_custom = (custom_patterns,) if isinstance(custom_patterns, str) else (custom_patterns or ())
+    for pat in (*DEFAULT_TURN_LIMIT_MARKERS, *(str(p or "").strip() for p in raw_custom)):
         if not pat:
             continue
         if pat.startswith("re:"):
+            rx_body = pat[3:].strip()
+            if not rx_body:
+                continue
             try:
-                if re.search(pat[3:], text, re.IGNORECASE):
+                if re.search(rx_body, text, re.IGNORECASE):
                     return True
             except re.error:
                 continue
         elif pat.lower() in low:
             return True
     return False
+
+
+def with_reactive_exhaust(usage: TurnUsageSnapshot | None, scope: str, entity_id: str) -> TurnUsageSnapshot:
+    base = usage if usage is not None else TurnUsageSnapshot()
+    eid = str(entity_id or "").strip()
+    if not eid:
+        return base
+    if scope == "provider":
+        return replace(base, exhausted_providers=base.exhausted_providers | {eid})
+    if scope == "leg":
+        return replace(base, exhausted_legs=base.exhausted_legs | {eid})
+    if scope == "credential":
+        return replace(base, exhausted_creds=base.exhausted_creds | {eid})
+    return base
+
+
+def parse_sim_failure(raw: Mapping[str, Any]) -> tuple[int, str, str]:
+    ec_raw = str(raw.get("error_class") or "").strip()
+    sc_raw = raw.get("status_code")
+    if sc_raw is None:
+        sc = {"5xx": 500, "429": 429, "4xx": 400, "key_exhausted": 402, "turn_limit": 429}.get(ec_raw, 500)
+    else:
+        if isinstance(sc_raw, bool):
+            raise ValueError("simulated_failures[].status_code must be int")
+        try:
+            sc = sc_raw if isinstance(sc_raw, int) else int(str(sc_raw).strip())
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"simulated_failures[].status_code must be int: {sc_raw!r}") from exc
+    body = str(raw.get("body_text", ""))
+    if ec_raw == "turn_limit" and not body:
+        body = "prompt turn limit exceeded"
+    return sc, ec_raw, body
 
 
 def evaluate_turn_limit_gate(

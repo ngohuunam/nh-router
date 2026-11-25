@@ -21,7 +21,10 @@ from app.atoms.L1_persistence.sqlite_lock_registry import (
     _acquire_conn_locks,
     _canonical_lock_key,
     _NhConnection,
+    enter_read_tx,
+    exit_read_tx,
     get_db_lock,
+    is_in_read_tx,
     resolve_db_path,
 )
 
@@ -156,15 +159,23 @@ def read_transaction(
     if isinstance(db_path_or_conn, sqlite3.Connection):
         with _acquire_conn_locks(db_path_or_conn) as (_, io_lock):
             with io_lock:
-                if db_path_or_conn.in_transaction:
-                    yield db_path_or_conn
-                else:
-                    with _run_tx(db_path_or_conn, "BEGIN DEFERRED", commit_on_exit=False):
+                enter_read_tx(db_path_or_conn)
+                try:
+                    if db_path_or_conn.in_transaction:
                         yield db_path_or_conn
+                    else:
+                        with _run_tx(db_path_or_conn, "BEGIN DEFERRED", commit_on_exit=False):
+                            yield db_path_or_conn
+                finally:
+                    exit_read_tx(db_path_or_conn)
         return
     with read_connection(db_path_or_conn, timeout_ms=timeout_ms, check_same_thread=check_same_thread) as conn:
-        with _run_tx(conn, "BEGIN DEFERRED", commit_on_exit=False):
-            yield conn
+        enter_read_tx(conn)
+        try:
+            with _run_tx(conn, "BEGIN DEFERRED", commit_on_exit=False):
+                yield conn
+        finally:
+            exit_read_tx(conn)
 
 
 @contextmanager
@@ -178,6 +189,8 @@ def transaction(
     _validate_timeout_ms(timeout_ms)
     if isinstance(db_path_or_conn, sqlite3.Connection):
         conn = db_path_or_conn
+        if is_in_read_tx(conn):
+            raise SqliteTxError("Cannot start write transaction inside read_transaction")
         with _acquire_conn_locks(conn) as (db_lock, io_lock):
             with db_lock, io_lock:
                 try:
@@ -190,10 +203,16 @@ def transaction(
                     sp = f"nh_sp_{next(_SAVEPOINT_SEQ)}"
                     try:
                         conn.execute(f"SAVEPOINT {sp}")
+                    except sqlite3.OperationalError as exc:
+                        raise exc if isinstance(exc, SqliteTxError) else SqliteTxError(str(exc)) from exc
+                    try:
                         yield conn
                     except BaseException as exc:
-                        conn.execute(f"ROLLBACK TO SAVEPOINT {sp}")
-                        conn.execute(f"RELEASE SAVEPOINT {sp}")
+                        for sp_sql in (f"ROLLBACK TO SAVEPOINT {sp}", f"RELEASE SAVEPOINT {sp}"):
+                            try:
+                                conn.execute(sp_sql)
+                            except sqlite3.Error:
+                                pass
                         if isinstance(exc, sqlite3.OperationalError) and not isinstance(exc, SqliteTxError):
                             raise SqliteTxError(str(exc)) from exc
                         raise

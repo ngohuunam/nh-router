@@ -123,8 +123,10 @@ export class NhPagination extends LitElement {
             .value=${String(current)}
             aria-label="Nhảy tới số trang"
             @change=${(e: Event) => {
-              const val = Number((e.target as HTMLInputElement).value);
+              const input = e.target as HTMLInputElement;
+              const val = Number(input.value);
               if (Number.isFinite(val) && val >= 1) this._goTo(val);
+              input.value = String(Math.max(1, Math.min(totalPages, this.page)));
             }}
           />
         </label>

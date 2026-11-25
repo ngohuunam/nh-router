@@ -96,7 +96,8 @@ def step_error_script(
             muts.append(
                 KeyMutation(cursor.current_cred_id, t_status, cd_ts, cursor.attempt_key_generation, not stale, stale)
             )
-            key_dead = True
+            if act == "mark_key_dead":
+                key_dead = True
         elif act == "retry" and not key_dead and cursor.key_retry_count < int(step.get("times", 1)):
             if new_tot >= MAX_TOTAL_ATTEMPTS:
                 return ErrorScriptDecision(

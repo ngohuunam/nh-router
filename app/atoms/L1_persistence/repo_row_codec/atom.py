@@ -38,13 +38,20 @@ class CatalogConflictError(CatalogRepoError, RuntimeError):
     code = "CONFLICT"
 
 
+_SQLITE_INT_MIN = -(1 << 63)
+_SQLITE_INT_MAX = (1 << 63) - 1
+
+
 def parse_catalog_int(v: Any, k: str) -> int:
     if isinstance(v, (bool, float)) or v is None:
         raise CatalogValidationError(f"{k} must be an integer")
     try:
-        return v if isinstance(v, int) else int(str(v).strip())
+        n = v if isinstance(v, int) else int(str(v).strip())
     except (TypeError, ValueError) as exc:
         raise CatalogValidationError(f"{k} must be an integer") from exc
+    if not (_SQLITE_INT_MIN <= n <= _SQLITE_INT_MAX):
+        raise CatalogValidationError(f"{k} integer out of 64-bit SQLite range")
+    return n
 
 
 def parse_catalog_bool(v: Any, k: str) -> bool:
@@ -112,15 +119,23 @@ def validate_entity_id(raw_id: Any, field: str = "id") -> str:
     return s
 
 
+def _reject_nan_constant(token: str) -> Any:
+    raise ValueError(f"Non-standard JSON constant {token!r} is not allowed")
+
+
 def pick_json_field(data: Mapping[str, Any], k: str, default: Any, expect: type) -> Any:
     raw = data[k] if k in data else data.get(f"{k}_json", default)
     if isinstance(raw, str):
         try:
-            raw = json.loads(raw) if raw.strip() else default
-        except json.JSONDecodeError as exc:
+            raw = json.loads(raw, parse_constant=_reject_nan_constant) if raw.strip() else default
+        except (json.JSONDecodeError, ValueError) as exc:
             raise CatalogValidationError(f"Invalid JSON in {k}") from exc
     if not isinstance(raw, expect):
         raise CatalogValidationError(f"{k} must be {expect.__name__}")
+    try:
+        json.dumps(raw, allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        raise CatalogValidationError(f"{k} contains non-finite numbers or invalid JSON values") from exc
     return raw
 
 

@@ -206,8 +206,11 @@ export class NhScreenLogs extends LitElement {
 
   private _pendingOpenRequestId = "";
   private _pendingOpenTurnKey = "";
+  private _lastConsumedReqId = "";
+  private _lastConsumedTurnKey = "";
   private _reloadAfterUpdate = false;
   private _loadSeq = 0;
+  private _detailSeq = 0;
   private _nextTurnChildSeq = 0;
   private _turnChildSeq: Record<string, number> = {};
 
@@ -219,8 +222,12 @@ export class NhScreenLogs extends LitElement {
     if (this.initialFilter) this.outcome = this.initialFilter;
     if (this.initialView === "requests" || this.initialView === "turns") this.viewMode = this.initialView;
     else if (this.openTurnKey) this.viewMode = "turns";
-    if (this.openRequestId) this._pendingOpenRequestId = this.openRequestId;
-    if (this.openTurnKey) this._pendingOpenTurnKey = this.openTurnKey;
+    if (this.openRequestId && this.openRequestId !== this._lastConsumedReqId) {
+      this._pendingOpenRequestId = this.openRequestId;
+    }
+    if (this.openTurnKey && this.openTurnKey !== this._lastConsumedTurnKey) {
+      this._pendingOpenTurnKey = this.openTurnKey;
+    }
     window.addEventListener("nh-sse-event", this._onSse);
     void this._load(true);
     void apiGet<{ tags: Array<{ tag: string }> }>("/api/logs/tags").then((r) => { this.allTags = (r.tags ?? []).map((t) => t.tag); }).catch(() => undefined);
@@ -229,6 +236,7 @@ export class NhScreenLogs extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     this._loadSeq += 1;
+    this._detailSeq += 1;
     this._turnChildSeq = {};
     window.removeEventListener("nh-sse-event", this._onSse);
   }
@@ -254,10 +262,10 @@ export class NhScreenLogs extends LitElement {
       this.page = 1;
       this._reloadAfterUpdate = true;
     }
-    if (changed.has("openRequestId") && this.openRequestId) {
+    if (changed.has("openRequestId") && this.openRequestId && this.openRequestId !== this._lastConsumedReqId) {
       this._pendingOpenRequestId = this.openRequestId;
     }
-    if (changed.has("openTurnKey") && this.openTurnKey) {
+    if (changed.has("openTurnKey") && this.openTurnKey && this.openTurnKey !== this._lastConsumedTurnKey) {
       this._pendingOpenTurnKey = this.openTurnKey;
       if (!this.initialView && this.viewMode !== "turns") {
         this.viewMode = "turns";
@@ -271,9 +279,9 @@ export class NhScreenLogs extends LitElement {
     const reload = this._reloadAfterUpdate;
     this._reloadAfterUpdate = false;
     if (reload || (changed.has("refreshTick") && changed.get("refreshTick") !== undefined)) {
-      void this._load(reload);
+      void this.updateComplete.then(() => this._load(reload));
     } else if (!this.loading && (this._pendingOpenRequestId || this._pendingOpenTurnKey)) {
-      queueMicrotask(() => { void this._consumePendingDeepLinks(); });
+      void this.updateComplete.then(() => this._consumePendingDeepLinks());
     }
   }
 
@@ -364,8 +372,8 @@ export class NhScreenLogs extends LitElement {
     if (!reqId && !turnKey) return;
     this._pendingOpenRequestId = "";
     this._pendingOpenTurnKey = "";
-    if (this.openRequestId) this.openRequestId = "";
-    if (this.openTurnKey) this.openTurnKey = "";
+    if (reqId) this._lastConsumedReqId = reqId;
+    if (turnKey) this._lastConsumedTurnKey = turnKey;
     this.dispatchEvent(new CustomEvent("nh-logs-nav-consumed", { bubbles: true }));
     if (reqId) {
       await this._openDetail(reqId);
@@ -381,18 +389,22 @@ export class NhScreenLogs extends LitElement {
   }
 
   private async _openDetail(requestId: string): Promise<void> {
+    const seq = ++this._detailSeq;
+    this.diagnostics = null;
     try {
       const encId = encodeURIComponent(requestId);
       const [detRes, diagRes] = await Promise.allSettled([
         apiGet<LogRequestItem>(`/api/logs/requests/${encId}`),
         apiGet<LogDiagnosticsResponse>(`/api/logs/requests/${encId}/diagnostics`),
       ]);
+      if (seq !== this._detailSeq) return;
       if (detRes.status === "rejected") throw detRes.reason;
       this.detail = detRes.value;
       this.diagnostics = diagRes.status === "fulfilled" ? diagRes.value : null;
       const dlg = this.querySelector<NhDialog>("#logs-detail-dlg");
       if (dlg) { if (dlg.hasUpdated) dlg.show(); else void dlg.updateComplete.then(() => dlg.show()); }
     } catch (err) {
+      if (seq !== this._detailSeq) return;
       pushToast({ variant: "error", title: "Không đọc được chi tiết", description: err instanceof Error ? err.message : String(err) });
     }
   }

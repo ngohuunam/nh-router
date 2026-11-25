@@ -128,11 +128,15 @@ class Settings:
             val = getattr(self, name)
             if isinstance(val, bool) or val < minimum:
                 raise ValueError(f"{name} must be >= {minimum}, got {val!r}")
-        if not math.isfinite(self.default_usd_to_vnd) or self.default_usd_to_vnd <= 0:
+        if isinstance(self.default_usd_to_vnd, bool) or not math.isfinite(self.default_usd_to_vnd) or self.default_usd_to_vnd <= 0:
             raise ValueError(f"default_usd_to_vnd must be > 0, got {self.default_usd_to_vnd!r}")
-        if not math.isfinite(self.stream_slot_wait_sec) or self.stream_slot_wait_sec < 0:
+        if isinstance(self.stream_slot_wait_sec, bool) or not math.isfinite(self.stream_slot_wait_sec) or self.stream_slot_wait_sec < 0:
             raise ValueError(f"stream_slot_wait_sec must be >= 0, got {self.stream_slot_wait_sec!r}")
-        if not math.isfinite(self.upstream_read_timeout_sec) or self.upstream_read_timeout_sec <= 0:
+        if (
+            isinstance(self.upstream_read_timeout_sec, bool)
+            or not math.isfinite(self.upstream_read_timeout_sec)
+            or self.upstream_read_timeout_sec <= 0
+        ):
             raise ValueError(
                 f"upstream_read_timeout_sec must be > 0, got {self.upstream_read_timeout_sec!r}"
             )

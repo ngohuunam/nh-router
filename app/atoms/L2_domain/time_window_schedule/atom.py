@@ -80,7 +80,7 @@ def _window_utc_intervals(win: Mapping[str, Any]) -> list[tuple[float, float]]:
 
 
 def _intervals_overlap(ivs_a: list[tuple[float, float]], ivs_b: list[tuple[float, float]]) -> bool:
-    return any(max(a0, b0) < min(a1, b1) for a0, a1 in ivs_a for b0, b1 in ivs_b)
+    return any(max(a0, b0) + 1e-9 < min(a1, b1) for a0, a1 in ivs_a for b0, b1 in ivs_b)
 
 
 def validate_time_windows(windows: Sequence[Mapping[str, Any]]) -> list[str]:

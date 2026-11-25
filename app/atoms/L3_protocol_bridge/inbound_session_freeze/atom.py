@@ -16,7 +16,8 @@ from protocol_bridge import InvalidProtocolPayloadError, compute_prefix_fingerpr
 SESSION_HEADER_PRIORITY: tuple[str, ...] = ("x-session-id", "x-conversation-id", "x-claude-session-id")
 TURN_HEADER_PRIORITY: tuple[str, ...] = ("x-turn-id", "x-claude-turn-id")
 _TEXT_BLK_TYPES = frozenset({"", "text", "input_text", "output_text"})
-_MEDIA_KEYS = ("image_url", "source", "inlineData", "fileData")
+_MEDIA_KEYS = ("image_url", "source", "inlineData", "inline_data", "fileData", "file_data")
+_MAX_DEPTH = 128
 
 
 def _ro_err(*_a: Any, **_kw: Any) -> NoReturn:
@@ -45,13 +46,17 @@ class _ReadOnlyList(list):  # type: ignore[type-arg]
         return out
 
 
-def _clone_json_value(value: Any) -> Any:
+def _clone_json_value(value: Any, _depth: int = 0) -> Any:
+    if _depth > _MAX_DEPTH:
+        raise InvalidProtocolPayloadError(
+            f"Payload nesting depth exceeds limit ({_MAX_DEPTH})", code="payload_too_deep", http_status=400,
+        )
     if isinstance(value, Mapping):
-        return _ReadOnlyDict({k: _clone_json_value(v) for k, v in value.items()})
+        return _ReadOnlyDict({k: _clone_json_value(v, _depth + 1) for k, v in value.items()})
     if isinstance(value, list):
-        return _ReadOnlyList([_clone_json_value(item) for item in value])
+        return _ReadOnlyList([_clone_json_value(item, _depth + 1) for item in value])
     if isinstance(value, tuple):
-        return tuple(_clone_json_value(item) for item in value)
+        return tuple(_clone_json_value(item, _depth + 1) for item in value)
     return copy.deepcopy(value)
 
 
@@ -91,6 +96,8 @@ def _fp_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
         out["system"] = _flat_blocks(s)
     if isinstance((si := out.get("systemInstruction")), Mapping) and isinstance(si.get("parts"), list):
         out["systemInstruction"] = _flat_blocks(list(si["parts"]))
+    if isinstance((si2 := out.get("system_instruction")), Mapping) and isinstance(si2.get("parts"), list):
+        out["system_instruction"] = _flat_blocks(list(si2["parts"]))
     for k in ("messages", "input", "contents"):
         seq = out.get(k)
         if not isinstance(seq, list):
@@ -134,10 +141,14 @@ def resolve_session_id(
     return prefix_hash, "prefix_fingerprint", prefix_hash
 
 
-def _strip_volatile(val: Any) -> Any:
+def _strip_volatile(val: Any, _depth: int = 0) -> Any:
+    if _depth > _MAX_DEPTH:
+        raise InvalidProtocolPayloadError(
+            f"Payload nesting depth exceeds limit ({_MAX_DEPTH})", code="payload_too_deep", http_status=400,
+        )
     if isinstance(val, Mapping):
-        return {k: _strip_volatile(v) for k, v in val.items() if k != "cache_control"}
-    return [_strip_volatile(x) for x in val] if isinstance(val, list) else val
+        return {k: _strip_volatile(v, _depth + 1) for k, v in val.items() if k != "cache_control"}
+    return [_strip_volatile(x, _depth + 1) for x in val] if isinstance(val, list) else val
 
 
 def _is_plain_text_block(item: Any) -> str | None:
@@ -200,7 +211,9 @@ def _extract_user_turns(payload: Mapping[str, Any]) -> list[Any]:
         for c in contents:
             if isinstance(c, Mapping) and c.get("role") in (None, "", "user"):
                 parts = c.get("parts")
-                is_fr = isinstance(parts, list) and any(isinstance(p, Mapping) and "functionResponse" in p for p in parts)
+                is_fr = isinstance(parts, list) and any(
+                    isinstance(p, Mapping) and ("functionResponse" in p or "function_response" in p) for p in parts
+                )
                 if not is_fr and (norm := _norm_turn_content(parts)):
                     turns.append(norm)
     return turns

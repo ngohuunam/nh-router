@@ -34,9 +34,36 @@ _CAPABILITY_CODES = frozenset({
     "unknown_capability_key", "invalid_capability_layer",
 })
 _SENSITIVE_KEY_WORDS = frozenset({
-    "authorization", "x-api-key", "x-goog-api-key", "x-admin-token", "api_key", "apikey",
-    "secret", "token", "access_token", "refresh_token", "private_key", "credential", "password",
+    "authorization", "x_api_key", "x_goog_api_key", "x_admin_token", "x_agent_token", "x_daemon_token",
+    "api_key", "apikey", "secret", "token", "access_token", "refresh_token", "private_key", "credential",
+    "password", "cookie", "set_cookie",
 })
+_TOKEN_COUNT_KEYS = frozenset({
+    "input_tokens", "output_tokens", "cached_tokens", "cache_read_tokens", "cache_write_tokens",
+    "cache_creation_tokens", "total_tokens", "prompt_tokens", "completion_tokens", "reasoning_tokens",
+    "max_tokens", "max_completion_tokens", "max_output_tokens", "estimated_tokens",
+})
+_SSE_ERR_STATUS_MAP = {
+    "rate_limit_exceeded": 429, "resource_exhausted": 429, "too_many_requests": 429,
+    "invalid_request_error": 400, "invalid_argument": 400, "permission_denied": 403, "authentication_error": 401,
+}
+
+
+def extract_sse_error_status(terminal_error: Mapping[str, Any] | None) -> int:
+    if not isinstance(terminal_error, Mapping):
+        return 502
+    for key in ("status_code", "status", "http_status", "code"):
+        val = terminal_error.get(key)
+        if isinstance(val, int) and not isinstance(val, bool) and 400 <= val <= 599:
+            return val
+        if isinstance(val, str):
+            s = val.strip().lower()
+            if s.isdigit() and 400 <= int(s) <= 599:
+                return int(s)
+            if s in _SSE_ERR_STATUS_MAP:
+                return _SSE_ERR_STATUS_MAP[s]
+    et = str(terminal_error.get("type") or "").strip().lower()
+    return _SSE_ERR_STATUS_MAP.get(et, 502)
 
 
 def classify_bridge_code(code: str, *, has_wire_shape: bool = False, stage: str = "response") -> tuple[str, str]:
@@ -80,10 +107,10 @@ def classify_bridge_code(code: str, *, has_wire_shape: bool = False, stage: str 
 
 def _is_sensitive_key(key: str) -> bool:
     low = key.strip().lower().replace("-", "_")
-    sensitive_words = ("secret", "password", "private_key", "api_key", "cookie", "authorization", "credential", "bearer")
+    sensitive_words = ("secret", "password", "private_key", "api_key", "apikey", "cookie", "authorization", "credential", "bearer")
     if low in _SENSITIVE_KEY_WORDS or any(w in low for w in sensitive_words):
         return True
-    return re.search(r"token(?!s|_count|_usage)", low) is not None  # usage counters (max_tokens) stay visible
+    return "token" in low and low not in _TOKEN_COUNT_KEYS
 
 
 def clean_secret_list(known_secrets: Iterable[str]) -> tuple[str, ...]:

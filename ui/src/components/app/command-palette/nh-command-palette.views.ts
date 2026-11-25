@@ -25,6 +25,7 @@ export interface AskResult {
     client_count?: number;
   };
   draft_id?: string;
+  draft_revision?: number;
   base_version?: number;
   validation?: { valid?: boolean; ok?: boolean; errors: string[]; warnings: string[] };
   diff?: { summary_lines?: string[]; summary?: string[]; affected_templates?: string[]; affected_clients?: string[] };

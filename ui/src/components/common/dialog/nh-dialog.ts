@@ -39,6 +39,26 @@ export class NhDialog extends LitElement {
     this._syncClosedby();
   }
 
+  connectedCallback() {
+    super.connectedCallback();
+    if (this.hasUpdated) {
+      this._bindDialog();
+      this._syncClosedby();
+    }
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    const dlg = this._dialogEl;
+    if (dlg) {
+      dlg.removeEventListener("close", this._onNativeClose);
+      dlg.removeEventListener("cancel", this._onNativeCancel);
+      dlg.removeEventListener("pointerdown", this._onPointerDown);
+      dlg.removeEventListener("pointerup", this._onPointerUp);
+    }
+    this._dialogEl = null;
+  }
+
   protected updated(changed: PropertyValues<this>) {
     if (changed.has("closedby")) {
       this._syncClosedby();

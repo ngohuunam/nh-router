@@ -12,28 +12,15 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from app.atoms.L0_foundation.principal_auth import (
-    InvocationContext,
-    Permission,
-    require_draft_access,
-    require_permission,
-    require_tool_permission,
+    InvocationContext, Permission, require_draft_access, require_permission, require_tool_permission,
 )
 from app.atoms.L1_persistence.repo_catalog_clients import (
-    CatalogNotFoundError,
-    get_leg as _repo_get_leg,
-    list_catalog as _repo_list_catalog,
+    CatalogNotFoundError, get_leg as _repo_get_leg, list_catalog as _repo_list_catalog,
 )
 from app.atoms.L1_persistence.repo_logs_metrics import get_leg_stats as _repo_get_leg_stats
 from app.atoms.L1_persistence.repo_routing_drafts import (
-    RoutingConflictError,
-    RoutingDraftRecord,
-    RoutingNotFoundError,
-    RoutingRepoError,
-    build_initial_draft_state,
-    create_draft as _repo_create_draft,
-    get_draft,
-    get_live_routing_state,
-    update_draft,
+    RoutingConflictError, RoutingDraftRecord, RoutingNotFoundError, RoutingRepoError,
+    build_initial_draft_state, create_draft as _repo_create_draft, get_draft, get_live_routing_state, update_draft,
 )
 from app.atoms.L1_persistence.sqlite_tx import DbPath, read_transaction, transaction
 
@@ -44,8 +31,41 @@ _WIN_MULT = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
 _LEG_PUBLIC_KEYS = (
     "id", "provider_id", "name", "model_id", "enabled", "entity_revision",
     "capabilities", "catalog_capabilities", "max_context", "allow_context_up_to",
-    "max_output", "allow_output_up_to", "time_windows", "error_script_preset", "error_script",
+    "max_output", "allow_output_up_to", "max_requests_per_turn", "allow_requests_per_turn",
+    "time_windows", "error_script_preset", "error_script",
 )
+
+
+def validate_draft_client_mutations(
+    clients_by_id: Mapping[str, Mapping[str, Any]], deleted_ids: Sequence[Any], renames: Any,
+) -> list[str]:
+    errs: list[str] = []
+    dels: set[str] = set()
+    for raw_cid in deleted_ids:
+        cid = str(raw_cid)
+        dels.add(cid)
+        if (cli := clients_by_id.get(cid)) is None:
+            errs.append(f"Client staged xóa không tồn tại: {cid}")
+        elif cli.get("is_internal") or cli.get("enabled"):
+            errs.append(f"Không thể xóa client đang bật hoặc nội bộ: {cid}")
+    if isinstance(renames, Mapping):
+        final_names = {cid: str(c.get("name") or "") for cid, c in clients_by_id.items() if cid not in dels}
+        for raw_cid, raw_nm in renames.items():
+            cid = str(raw_cid)
+            if (cli := clients_by_id.get(cid)) is None or cid in dels:
+                errs.append(f"Client staged đổi tên không tồn tại: {cid}")
+            elif cli.get("is_internal"):
+                errs.append(f"Không thể đổi tên client nội bộ: {cid}")
+            elif not (clean := str(raw_nm or "").strip()) or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in clean):
+                errs.append(f"Tên client mới không hợp lệ cho {cid}")
+            else:
+                final_names[cid] = clean
+        seen_nm: set[str] = set()
+        for nm in final_names.values():
+            if nm in seen_nm:
+                errs.append(f"Tên client bị trùng sau khi áp dụng nháp: {nm}")
+            seen_nm.add(nm)
+    return errs
 
 
 def _parse_bool(v: Any) -> bool:

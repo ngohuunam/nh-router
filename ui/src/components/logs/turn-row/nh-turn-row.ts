@@ -80,6 +80,12 @@ export class NhTurnRow extends LitElement {
     return this;
   }
 
+  protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
+    if (changed.has("sessionId") || changed.has("turnId")) {
+      this._visibleLimit = 10;
+    }
+  }
+
   private _toggle(): void {
     this.expanded = !this.expanded;
     this.dispatchEvent(

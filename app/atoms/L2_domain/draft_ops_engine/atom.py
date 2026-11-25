@@ -63,8 +63,8 @@ def apply_draft_op(
     clean = dict(args or {})
     if "draft_id" in clean and clean.pop("draft_id") != draft_id:
         raise RoutingRepoError("args.draft_id mismatches draft_id")
-    eff_now = clean.pop("now", now)
+    clean.pop("now", None)
     try:
-        return fn(conn, ctx, draft_id, **clean, now=eff_now)
+        return fn(conn, ctx, draft_id, **clean, now=now)
     except TypeError as exc:
         raise RoutingRepoError(f"Invalid arguments for {tool}: {exc}") from exc

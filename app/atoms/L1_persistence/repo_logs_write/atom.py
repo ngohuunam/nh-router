@@ -6,6 +6,7 @@ Tx: participant | Inputs: sqlite3.Connection, log_data, attempts -> Outputs: int
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 import time
 from collections.abc import Iterable, Mapping, Sequence
@@ -111,7 +112,13 @@ def _att_int(att: Mapping[str, Any], key: str, default: int = 0) -> int:
 
 def _att_flt(att: Mapping[str, Any], key: str, default: float = 0.0) -> float:
     val = att.get(key)
-    return default if val is None else float(val)
+    if val is None or isinstance(val, bool):
+        return default
+    try:
+        f = float(val)
+    except (TypeError, ValueError):
+        return default
+    return f if math.isfinite(f) else default
 
 
 def _att_str(att: Mapping[str, Any], key: str, default: str = "") -> str:
@@ -166,8 +173,7 @@ def record_request_log(
     secrets_t = tuple(known_secrets)
     sid = str(log_data.get("session_id") or "").strip() or f"sess_{req_id}"
     tid = str(log_data.get("turn_id") or "").strip() or f"single_{req_id}"
-    ts_raw = log_data.get("timestamp")
-    ts = float(ts_raw if ts_raw is not None else time.time())
+    ts = _att_flt(log_data, "timestamp", time.time())
     inp = int(0 if (raw_inp := log_data.get("input_tokens")) is None else raw_inp)
     out = int(0 if (raw_out := log_data.get("output_tokens")) is None else raw_out)
     ps = _norm_path(str(log_data.get("path_summary") or "")) or " -> ".join(
@@ -177,6 +183,7 @@ def record_request_log(
         **{k: v if (val := log_data.get(k)) is None else val for k, v in _LOG_DEFAULTS.items()},
         "request_id": req_id,
         "timestamp": ts,
+        **{k: _att_flt(log_data, k, float(_LOG_DEFAULTS[k])) for k in (*_ZERO_FLOAT_COLS, "peak_multiplier", "since_prev_request_s")},
         "session_id": sid,
         "turn_id": tid,
         "request_type": str(log_data.get("request_type") or "TEXT_TOOL"),

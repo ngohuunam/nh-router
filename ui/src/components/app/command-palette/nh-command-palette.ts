@@ -1,6 +1,6 @@
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { apiDelete, apiPost } from "../../../api/client";
+import { apiDelete, apiGet, apiPost } from "../../../api/client";
 import { clearEmptyActiveDraft, getActiveDraft, setActiveDraft } from "../../../lib/draft-store";
 import { commandShortcutHint } from "../../../lib/format-vi";
 import { icons } from "../../../lib/icons";
@@ -94,8 +94,17 @@ export class NhCommandPalette extends LitElement {
     this.error = "";
     try {
       const affectedClient = this.result.diff?.affected_clients?.[0];
-      const affectedTpl = this.result.diff?.affected_templates?.[0];
-      this.simResult = await apiPost<SimResult>(`/api/routing/drafts/${this.result.draft_id}/simulate`, {
+      let affectedTpl = this.result.diff?.affected_templates?.[0];
+      if (!affectedClient && !affectedTpl) {
+        try {
+          const st = await apiGet<{ templates?: Array<{ id?: string; name?: string }> }>("/api/routing/state");
+          affectedTpl = st.templates?.[0]?.id || st.templates?.[0]?.name || "Chuẩn";
+        } catch {
+          affectedTpl = "Chuẩn";
+        }
+      }
+      const encDraft = encodeURIComponent(this.result.draft_id);
+      this.simResult = await apiPost<SimResult>(`/api/routing/drafts/${encDraft}/simulate`, {
         ...(affectedClient ? { client: affectedClient } : { template_id: affectedTpl || "Chuẩn" }),
         request_type: "TEXT_TOOL",
       });
@@ -111,8 +120,10 @@ export class NhCommandPalette extends LitElement {
     this.loading = true;
     this.error = "";
     try {
-      await apiPost(`/api/routing/drafts/${this.result.draft_id}/commit`, {
+      const encDraft = encodeURIComponent(this.result.draft_id);
+      await apiPost(`/api/routing/drafts/${encDraft}/commit`, {
         base_version: this.result.base_version,
+        ...(this.result.draft_revision != null ? { draft_revision: this.result.draft_revision } : {}),
         summary: `⌘K: ${this.result.message}`,
       });
       if (getActiveDraft()?.draft_id === this.result.draft_id) setActiveDraft(null);
@@ -133,7 +144,7 @@ export class NhCommandPalette extends LitElement {
     if (!this.result?.draft_id || this.loading) return;
     this.loading = true;
     try {
-      await apiDelete(`/api/routing/drafts/${this.result.draft_id}`);
+      await apiDelete(`/api/routing/drafts/${encodeURIComponent(this.result.draft_id)}`);
       this.result = null;
       this.simResult = null;
     } catch (e) {

@@ -116,8 +116,6 @@ class SingleInstanceGuard:
         if self._fd is not None:
             os.close(self._fd)
             self._fd = None
-            lock_base = self.lock_dir or get_settings().data_dir
-            (lock_base / f"{self.mutex_name}.lock").unlink(missing_ok=True)
 
 
 def copy_to_clipboard(text: str) -> bool:

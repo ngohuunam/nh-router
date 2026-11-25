@@ -5,6 +5,7 @@ import asyncio
 import json
 import logging
 import os
+import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
@@ -27,6 +28,7 @@ from app.atoms.L1_persistence.sqlite_log_writer import (
     register_loop_writer,
     run_wal_checkpoint_autocommit,
 )
+from app.atoms.L1_persistence.sqlite_lock_registry import get_db_lock
 from app.atoms.L1_persistence.sqlite_tx import DbPath, resolve_db_path, transaction
 from app.atoms.L3_protocol_bridge.bridge_client_pool import (
     BridgePoolConfig,
@@ -90,6 +92,17 @@ def _startup_db_and_cooldowns(db_path: DbPath) -> None:
         clean_expired_cooldowns(conn)
 
 
+def _db_space_metrics(conn: sqlite3.Connection, db_path: DbPath) -> tuple[int, int, int]:
+    page_count = int(conn.execute("PRAGMA page_count").fetchone()[0])
+    freelist_count = int(conn.execute("PRAGMA freelist_count").fetchone()[0])
+    page_size = int(conn.execute("PRAGMA page_size").fetchone()[0])
+    db_b, wal_b = get_db_file_sizes(db_path)
+    freelist_b = max(0, freelist_count * page_size)
+    live_pages_b = max(0, page_count - freelist_count) * page_size
+    logical_b = max(live_pages_b, max(0, db_b - freelist_b)) + wal_b
+    return logical_b, max(page_count * page_size, db_b) + wal_b, freelist_b
+
+
 def _run_retention_pass(
     db_path: DbPath,
     log_days: int,
@@ -100,6 +113,7 @@ def _run_retention_pass(
 ) -> dict[str, int]:
     out: dict[str, int] = {}
     max_bytes = max(1, int(max_db_mb)) * 1024 * 1024
+    freelist_b = 0
     with transaction(db_path) as conn:
         out.update(purge_expired_logs(conn, log_retention_days=log_days, audit_retention_days=audit_days, max_batches=10))
         out.update(
@@ -112,15 +126,28 @@ def _run_retention_pass(
             )
         )
         for _ in range(10):
-            if sum(get_db_file_sizes(db_path)) <= max_bytes:
+            logical_b, _, freelist_b = _db_space_metrics(conn, db_path)
+            if logical_b <= max_bytes:
                 break
             cap_res = purge_oldest_logs_for_size_cap(conn, batch_size=1000)
             out["size_cap_deleted"] = out.get("size_cap_deleted", 0) + sum(cap_res.values())
             if not any(cap_res.values()):
                 break
-    if sum(out.values()) > 0 or sum(get_db_file_sizes(db_path)) > max_bytes:
-        mode = "TRUNCATE" if sum(get_db_file_sizes(db_path)) > max_bytes else "PASSIVE"
+        _, _, freelist_b = _db_space_metrics(conn, db_path)
+    phys_after = sum(get_db_file_sizes(db_path))
+    if sum(out.values()) > 0 or phys_after > max_bytes:
+        mode = "TRUNCATE" if phys_after > max_bytes else "PASSIVE"
         run_wal_checkpoint_autocommit(db_path, mode=mode)
+        phys_after = sum(get_db_file_sizes(db_path))
+    if not isinstance(db_path, sqlite3.Connection) and phys_after > max_bytes and freelist_b >= max(1 << 20, phys_after // 4):
+        resolved = resolve_db_path(db_path)
+        if str(resolved) != ":memory:":
+            with get_db_lock(db_path):
+                vconn = sqlite3.connect(str(resolved), isolation_level=None, timeout=30.0)
+                try:
+                    vconn.execute("VACUUM")
+                finally:
+                    vconn.close()
     return out
 
 

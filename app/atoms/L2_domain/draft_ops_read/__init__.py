@@ -17,6 +17,7 @@ from .atom import (
     get_leg_stats,
     get_route_state,
     list_catalog,
+    validate_draft_client_mutations,
 )
 
 __all__ = [
@@ -35,4 +36,5 @@ __all__ = [
     "list_catalog",
     "get_leg_stats",
     "create_draft",
+    "validate_draft_client_mutations",
 ]

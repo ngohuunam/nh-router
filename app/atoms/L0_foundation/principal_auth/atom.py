@@ -51,17 +51,19 @@ def _hdr(headers: Mapping[str, str], name: str) -> str:
 
 def _extract_token(headers: Mapping[str, str]) -> str:
     try:
-        if x_tok := _hdr(headers, "x-admin-token"):
-            return x_tok
+        x_tok = _hdr(headers, "x-admin-token")
         auth = _hdr(headers, "authorization")
     except ValueError:
         return ""
-    return auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+    bearer = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+    if x_tok and auth:
+        return x_tok if (bearer and _const_eq(x_tok, bearer)) else ""
+    return x_tok or bearer
 
 
 def _rx_match(pattern: str, text: str) -> bool:
     try:
-        return bool(re.match(pattern, text, re.IGNORECASE))
+        return bool(re.fullmatch(pattern, text, re.IGNORECASE))
     except re.error:
         return False
 

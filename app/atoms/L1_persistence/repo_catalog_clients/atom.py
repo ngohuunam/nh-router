@@ -171,10 +171,13 @@ def rotate_client_token(
         raw_tok = tok
     else:
         raw_tok = f"sk-client-{secrets.token_urlsafe(24)}"
-    conn.execute(
-        "UPDATE clients SET token_hash = ?, token_ciphertext = ?, token_masked = ?, updated_at = ? WHERE id = ?",
-        (hash_token(raw_tok), encrypt_secret(raw_tok), mask_secret(raw_tok), ts, client_id),
-    )
+    try:
+        conn.execute(
+            "UPDATE clients SET token_hash = ?, token_ciphertext = ?, token_masked = ?, updated_at = ? WHERE id = ?",
+            (hash_token(raw_tok), encrypt_secret(raw_tok), mask_secret(raw_tok), ts, client_id),
+        )
+    except sqlite3.IntegrityError as exc:
+        raise CatalogConflictError(f"Client token conflict: {exc}") from exc
     bump_catalog_revision(conn, ts)
     return {**get_client(conn, client_id), "token": raw_tok}
 

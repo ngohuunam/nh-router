@@ -36,6 +36,7 @@ function scheduleAnnouncement(target: Element, label: string, message: string) {
 
 function clearAnnouncement(target: Element) {
   if (lastAnnouncedEl !== target) return;
+  lastAnnouncedEl = null;
   if (announceTimer !== null) {
     clearTimeout(announceTimer);
     announceTimer = null;
@@ -76,6 +77,12 @@ export class NhFormField extends LitElement {
 
   protected createRenderRoot() {
     return this;
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    const el = this.querySelector("input, textarea");
+    if (el) clearAnnouncement(el);
   }
 
   private get _controlId(): string {

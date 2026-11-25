@@ -60,6 +60,7 @@ export class NhToast extends LitElement {
   }
 
   dismiss(id: string, reason: "manual" | "timeout" | "overflow" = "manual"): void {
+    this._pendingQueue = this._pendingQueue.filter((q) => q.id !== id);
     const idx = this._toasts.findIndex((t) => t.id === id);
     if (idx === -1) return;
 

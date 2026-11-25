@@ -21,7 +21,7 @@ from app.atoms.L0_foundation.ssrf_net_guard import (
     inspect_outbound_url,
 )
 from app.atoms.L3_protocol_bridge.bridge_client_pool import normalize_provider_protocol
-from app.atoms.L3_protocol_bridge.outbound_wire_headers import build_auth_headers
+from app.atoms.L3_protocol_bridge.outbound_wire_headers import build_auth_headers, extract_provider_headers
 
 MAX_PROBE_BYTES = 5 * 1024 * 1024
 
@@ -45,29 +45,38 @@ def build_probe_request(
         np = f"{p}/models"
     else:
         np = f"{p}{tail[1]}"
-    hdrs: dict[str, str] = {}
+    hdrs = extract_provider_headers(prov)
     if require_secret or str(secret or "").strip():
-        hdrs = build_auth_headers(
-            proto,
-            secret,
-            auth_mode=str(prov.get("auth_mode") or "api_key"),
-            cred_type=cred_type,
+        hdrs.update(
+            build_auth_headers(
+                proto,
+                secret,
+                auth_mode=str(prov.get("auth_mode") or "api_key"),
+                cred_type=cred_type,
+            )
         )
-        if proto == "anthropic":
-            hdrs["anthropic-version"] = str(pcaps.get("anthropic_api_version") or "2023-06-01")
+    if proto == "anthropic":
+        hdrs["anthropic-version"] = str(pcaps.get("anthropic_api_version") or "2023-06-01")
     return urlunsplit((sp.scheme, sp.netloc, np, sp.query, "")), hdrs
 
 
 def extract_probe_models(body: Any) -> list[str]:
-    items = body.get("data") or body.get("models") if isinstance(body, Mapping) else (body if isinstance(body, list) else [])
+    if isinstance(body, Mapping):
+        raw_d, raw_m = body.get("data"), body.get("models")
+        items: Any = raw_d if isinstance(raw_d, list) else (raw_m if isinstance(raw_m, list) else [])
+    else:
+        items = body if isinstance(body, list) else []
     names: list[str] = []
-    for x in items or ():
-        if not x:
-            continue
+    for x in items:
         if isinstance(x, Mapping):
-            n = str(x.get("id") or str(x.get("name", "")).removeprefix("models/"))
+            raw_id, raw_name = x.get("id"), x.get("name")
+            n = raw_id.strip() if isinstance(raw_id, str) and raw_id.strip() else (
+                raw_name.strip().removeprefix("models/") if isinstance(raw_name, str) and raw_name.strip() else ""
+            )
+        elif isinstance(x, str):
+            n = x.strip()
         else:
-            n = str(x)
+            continue
         if n:
             names.append(n)
     return list(dict.fromkeys(names))

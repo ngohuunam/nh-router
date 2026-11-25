@@ -100,6 +100,8 @@ export class NhScreenDashboard extends LitElement {
   @state() private livePaused = false;
   @state() private pausedPending = 0;
 
+  private _loadSeq = 0;
+
   protected createRenderRoot() {
     return this;
   }
@@ -135,14 +137,18 @@ export class NhScreenDashboard extends LitElement {
   };
 
   private async _load(showSkeleton: boolean): Promise<void> {
+    const seq = ++this._loadSeq;
     if (showSkeleton) this.loading = true;
     this.error = "";
     try {
-      this.data = await apiGet<DashboardMetrics>(`/api/dashboard/metrics?window_seconds=${this.windowSec}`);
+      const res = await apiGet<DashboardMetrics>(`/api/dashboard/metrics?window_seconds=${this.windowSec}`);
+      if (seq !== this._loadSeq) return;
+      this.data = res;
     } catch (err) {
+      if (seq !== this._loadSeq) return;
       this.error = err instanceof Error ? err.message : String(err);
     } finally {
-      this.loading = false;
+      if (seq === this._loadSeq) this.loading = false;
     }
   }
 

@@ -28,6 +28,9 @@ def _drop_oldest_put(
     item: tuple[str, dict[str, Any]] | None,
 ) -> int:
     if q.full():
+        raw_q = getattr(q, "_queue", None)
+        if raw_q and raw_q[0] is None:
+            return 1 if item is None else 0
         with suppress(asyncio.QueueEmpty):
             q.get_nowait()
     with suppress(asyncio.QueueFull):
@@ -73,8 +76,11 @@ class SseHub:
         with self._lock:
             self._subs = [(lp, sq) for lp, sq in self._subs if sq is not q]
 
-    def _push_all(self, item: tuple[str, dict[str, Any]] | None) -> int:
+    def _push_all(self, item: tuple[str, dict[str, Any]] | None, *, require_open: bool = False) -> int:
         with self._lock:
+            if require_open and self._closed:
+                return 0
+            self._subs = [(lp, sq) for lp, sq in self._subs if not lp.is_closed()]
             subs = list(self._subs)
         running = _running_loop()
         return sum(_push_sse(loop, q, running, item) for loop, q in subs)
@@ -82,9 +88,7 @@ class SseHub:
     def broadcast(self, event: str, data: Mapping[str, Any] | None = None) -> int:
         if event not in ALLOWED_SSE_EVENTS:
             raise ValueError(f"Unsupported SSE event: {event!r}")
-        if self._closed:
-            return 0
-        return self._push_all((event, dict(data or {})))
+        return self._push_all((event, dict(data or {})), require_open=True)
 
     def close(self) -> None:
         with self._lock:
@@ -96,7 +100,7 @@ class SseHub:
             return
         q = self.subscribe()
         try:
-            init_json = json.dumps(dict(initial_data or {}), ensure_ascii=False)
+            init_json = json.dumps(dict(initial_data or {}), ensure_ascii=False, default=str)
             yield f"event: connected\ndata: {init_json}\n\n".encode("utf-8")
             while True:
                 try:

@@ -130,12 +130,10 @@ def delete_template(
         d, st = _load_draft(tx, ctx, draft_id, "delete_template")
         idx, tpl = _find_tpl(st.get("templates", []), template_id or id or template)
         deleted = set(st.get("deleted_client_ids") or ())
-        eff = {
-            c["id"]: st.get("client_assignments", {}).get(c["id"], c.get("assignments") or {})
-            for c in _repo_list_clients(tx)
-            if c["id"] not in deleted
-        }
-        eff.update({cid: sl for cid, sl in (st.get("client_assignments") or {}).items() if cid not in deleted})
+        live_clis = [c for c in _repo_list_clients(tx) if c["id"] not in deleted]
+        live_cids = {c["id"] for c in live_clis}
+        eff = {c["id"]: st.get("client_assignments", {}).get(c["id"], c.get("assignments") or {}) for c in live_clis}
+        eff.update({cid: sl for cid, sl in (st.get("client_assignments") or {}).items() if cid in live_cids})
         if any(tpl["id"] in sl.values() for sl in eff.values()):
             raise RoutingConflictError(f"Template {tpl['id']} is still assigned to a client")
         st["templates"].pop(idx)

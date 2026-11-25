@@ -127,7 +127,7 @@ def _opt_float(val: Any) -> float | None:
     try:
         f = float(val)
         return f if math.isfinite(f) and f >= 0.0 else None
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
 
 

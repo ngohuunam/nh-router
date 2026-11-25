@@ -10,6 +10,7 @@ from .atom import (
     record_wallet_snapshot,
     remove_log_tag,
     run_wal_checkpoint,
+    run_wal_checkpoint_autocommit,
 )
 
 __all__ = [
@@ -19,6 +20,7 @@ __all__ = [
     "purge_expired_logs",
     "purge_oldest_logs_for_size_cap",
     "run_wal_checkpoint",
+    "run_wal_checkpoint_autocommit",
     "record_wallet_snapshot",
     "list_wallet_snapshots",
 ]

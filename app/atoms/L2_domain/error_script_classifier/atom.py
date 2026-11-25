@@ -77,6 +77,7 @@ def classify_upstream_failure(
     is_oauth: bool = False,
     turn_limit_patterns: Sequence[str] = (),
     turn_limit_force_next_leg: bool = False,
+    sse_terminal: bool = False,
     now: float | None = None,
 ) -> FailureClassification:
     code = 0 if status_code is None else int(status_code)
@@ -87,7 +88,7 @@ def classify_upstream_failure(
     )
     if is_timeout or is_to_exc:
         return FailureClassification("timeout", "timeout", code, reason="upstream timeout")
-    if is_turn_limit_error(status_code, body_text, turn_limit_patterns):
+    if is_turn_limit_error(code, body_text, turn_limit_patterns, sse_terminal=sse_terminal):
         return FailureClassification(
             "turn_limit", "turn_limit_reached", code,
             force_next_leg=bool(turn_limit_force_next_leg),

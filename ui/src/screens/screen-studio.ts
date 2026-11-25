@@ -1,6 +1,6 @@
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { apiGet, apiPost } from "../api/client";
+import { ApiError, apiGet, apiPost } from "../api/client";
 import "../components/common/badge";
 import "../components/common/button";
 import "../components/common/collapsible";
@@ -23,6 +23,7 @@ import {
   discardActiveDraft,
   ensureActiveDraft,
   getActiveDraft,
+  setActiveDraft,
   type ActiveDraftSession,
   type DraftTemplate,
 } from "../lib/draft-store";
@@ -95,6 +96,8 @@ export class NhScreenStudio extends LitElement {
   @state() private simTurnRequests = "";
   @state() private simResult: Record<string, unknown> | null = null;
 
+  private _dragCleanup: (() => void) | null = null;
+
   protected createRenderRoot() { return this; }
 
   connectedCallback() {
@@ -106,6 +109,8 @@ export class NhScreenStudio extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this._dragCleanup?.();
+    this._dragCleanup = null;
     window.removeEventListener("nh-draft-updated", this._onDraftSync as EventListener);
     window.removeEventListener("nh-sse-event", this._onSse);
   }
@@ -144,9 +149,15 @@ export class NhScreenStudio extends LitElement {
       this.providersMap = Object.fromEntries((cRes.providers ?? []).map((p) => [p.id, p.name]));
       this.providersStatusMap = Object.fromEntries((cRes.providers ?? []).map((p) => [p.id, p.status ?? "active"]));
       this.providersTurnMap = Object.fromEntries((cRes.providers ?? []).map((p) => [p.id, { max: p.max_requests_per_turn, allow: p.allow_requests_per_turn }]));
-      if (!this.selectedLegId && (this.focusLegId || this.legs[0])) this.selectedLegId = this.focusLegId || this.legs[0].id;
-      if (!this.selectedTplId && this._templates()[0]) this.selectedTplId = this._templates()[0].id;
-      if (!this.simClient && this.clients[0]) this.simClient = this.clients[0].name;
+      if (!this.legs.some((l) => l.id === this.selectedLegId)) {
+        const nextLeg = this.focusLegId && this.legs.some((l) => l.id === this.focusLegId) ? this.focusLegId : this.legs[0]?.id;
+        this.selectedLegId = nextLeg || "";
+      }
+      const curTpls = this._templates();
+      if (!curTpls.some((t) => t.id === this.selectedTplId)) this.selectedTplId = curTpls[0]?.id || "";
+      if (!this.clients.some((c) => c.name === this.simClient || c.id === this.simClient)) {
+        this.simClient = this.clients[0]?.name || "";
+      }
     } catch (err) {
       this.error = err instanceof Error ? err.message : String(err);
     } finally {
@@ -160,7 +171,12 @@ export class NhScreenStudio extends LitElement {
     const base = this.legs.find((l) => l.id === legId);
     if (!base) return undefined;
     const ov = this.draft?.state.leg_overrides?.[legId]?.fields as Partial<StudioLeg> | undefined;
-    return ov ? { ...base, ...ov, capabilities: { ...base.capabilities, ...(ov.capabilities || {}) } } : base;
+    if (!ov) return base;
+    const mergedCaps: Record<string, { supported?: boolean; mode?: string }> = { ...(base.capabilities ?? {}) };
+    for (const [ck, cv] of Object.entries(ov.capabilities || {})) {
+      mergedCaps[ck] = { ...(base.capabilities?.[ck] || {}), ...(cv || {}) };
+    }
+    return { ...base, ...ov, capabilities: mergedCaps };
   }
 
   private _showDlg(id: string): void {
@@ -413,7 +429,10 @@ export class NhScreenStudio extends LitElement {
               `}
               .body=${html`<div
                 class="nh-studio-chain"
-                @pointerdown=${(e: PointerEvent) => handleChainPointerDown(e, e.currentTarget as HTMLElement, (lid, idx) => void this._moveLeg(tpl.id, lid, idx))}
+                @pointerdown=${(e: PointerEvent) => {
+                  this._dragCleanup?.();
+                  this._dragCleanup = handleChainPointerDown(e, e.currentTarget as HTMLElement, (lid, idx) => void this._moveLeg(tpl.id, lid, idx));
+                }}
               >
                 ${tpl.leg_ids.length === 0
                   ? html`<nh-empty-state heading="Dây rỗng" description="Thêm ít nhất 1 leg để phục vụ route."></nh-empty-state>`
@@ -585,28 +604,46 @@ export class NhScreenStudio extends LitElement {
   }
 
   private async _runSim(): Promise<void> {
+    const parseNonNegInt = (raw: string, label: string): number | undefined => {
+      const t = raw.trim();
+      if (!t) return undefined;
+      const n = Number(t);
+      if (!Number.isInteger(n) || n < 0) throw new Error(`${label} phải là số nguyên >= 0`);
+      return n;
+    };
     this.busy = true;
     try {
-      const d = await ensureActiveDraft(this.version);
       const simTarget = this.simClient || this.clients[0]?.name || "";
       const body: Record<string, unknown> = {
         ...(simTarget ? { client: simTarget } : { template_id: this._templates()[0]?.id }),
         request_type: this.simType,
         has_tool: this.simType === "TEXT_TOOL" ? this.simHasTool : false,
       };
-      const rawCtx = this.simMaxContext.trim();
-      if (rawCtx !== "" && Number.isInteger(Number(rawCtx)) && Number(rawCtx) >= 0) {
-        body.estimated_context_tokens = Number(rawCtx);
+      const ctxTok = parseNonNegInt(this.simMaxContext, "Context ước lượng");
+      if (ctxTok !== undefined) body.estimated_context_tokens = ctxTok;
+      const maxOut = parseNonNegInt(this.simMaxOutput, "Max output");
+      if (maxOut !== undefined) body.requested_max_output = maxOut;
+      const turnReq = parseNonNegInt(this.simTurnRequests, "Số lượt đã gọi");
+      if (turnReq !== undefined) body.turn_request_count = turnReq;
+
+      const d = await ensureActiveDraft(this.version);
+      try {
+        this.simResult = await apiPost<Record<string, unknown>>(
+          `/api/routing/drafts/${encodeURIComponent(d.draft_id)}/simulate`,
+          body,
+        );
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) {
+          setActiveDraft(null);
+          const fresh = await ensureActiveDraft(this.version);
+          this.simResult = await apiPost<Record<string, unknown>>(
+            `/api/routing/drafts/${encodeURIComponent(fresh.draft_id)}/simulate`,
+            body,
+          );
+        } else {
+          throw err;
+        }
       }
-      const rawOut = this.simMaxOutput.trim();
-      if (rawOut !== "" && Number.isInteger(Number(rawOut)) && Number(rawOut) >= 0) {
-        body.requested_max_output = Number(rawOut);
-      }
-      const rawTurns = this.simTurnRequests.trim();
-      if (rawTurns !== "" && Number.isInteger(Number(rawTurns)) && Number(rawTurns) >= 0) {
-        body.turn_request_count = Number(rawTurns);
-      }
-      this.simResult = await apiPost<Record<string, unknown>>(`/api/routing/drafts/${encodeURIComponent(d.draft_id)}/simulate`, body);
     } catch (err) {
       pushToast({ variant: "error", title: "Mô phỏng thất bại", description: err instanceof Error ? err.message : String(err) });
     } finally {

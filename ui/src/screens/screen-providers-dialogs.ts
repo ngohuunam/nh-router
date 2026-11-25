@@ -94,7 +94,9 @@ export function validateTurnLimitPair(maxRaw: string, allowRaw: string): { maxEr
   const aBad = a !== null && (!Number.isInteger(a) || a < 1);
   const maxErr = mBad ? "Phải là số nguyên >= 1" : "";
   let allowErr = aBad ? "Phải là số nguyên >= 1" : "";
-  if (!maxErr && !allowErr && m !== null && a !== null && a > m) {
+  if (!allowErr && m === null && a !== null) {
+    allowErr = "Cần nhập giới hạn tối đa trước";
+  } else if (!maxErr && !allowErr && m !== null && a !== null && a > m) {
     allowErr = `Không vượt quá giới hạn tối đa (${m})`;
   }
   return { maxErr, allowErr };

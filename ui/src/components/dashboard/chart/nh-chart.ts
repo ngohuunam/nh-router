@@ -83,8 +83,11 @@ export class NhChart extends LitElement {
     const botMax = niceCeiling(Math.max(...botPrimary, ...botSecondary, 10));
 
     const bandWidth = (TOP_CHART_GEO.width - TOP_CHART_GEO.padLeft - TOP_CHART_GEO.padRight) / Math.max(1, this.series.length);
-    const activePoint = this._activeIdx !== null ? this.series[this._activeIdx] : null;
-    const activeX = this._activeIdx !== null ? xForIndex(this._activeIdx, this.series.length, TOP_CHART_GEO) : null;
+    const activeIdx = this._activeIdx !== null && this._activeIdx >= 0 && this._activeIdx < this.series.length
+      ? this._activeIdx
+      : null;
+    const activePoint = activeIdx !== null ? this.series[activeIdx] : null;
+    const activeX = activeIdx !== null ? xForIndex(activeIdx, this.series.length, TOP_CHART_GEO) : null;
     const totalReq = this.series.reduce((s, p) => s + p.requests, 0);
     const totalErr = this.series.reduce((s, p) => s + p.errors, 0);
     const avgCache = this.series.reduce((s, p) => s + p.cachePct, 0) / this.series.length;

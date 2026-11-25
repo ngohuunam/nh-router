@@ -157,7 +157,7 @@ export class NhApp extends LitElement {
         apply();
         await this.updateComplete;
       });
-      void vt.finished.then(() => this._focusScreenHeading());
+      void vt.finished.then(() => this._focusScreenHeading()).catch(() => {});
     } else {
       apply();
       void this.updateComplete.then(() => this._focusScreenHeading());

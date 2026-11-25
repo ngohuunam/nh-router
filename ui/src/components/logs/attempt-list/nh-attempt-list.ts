@@ -149,12 +149,14 @@ export class NhAttemptList extends LitElement {
                   <div class="nh-attempt-list__left">
                     <nh-badge size="xs" variant=${this._badgeVariant(a)} label=${a.statusCode ? `HTTP ${a.statusCode}` : (a.outcome || "—")}></nh-badge>
                     ${(() => {
-                      const stage = a.outcome === "ok"
+                      const isOk = a.outcome === "ok"
+                        || (!a.outcome && typeof a.statusCode === "number" && a.statusCode >= 200 && a.statusCode < 300);
+                      const stage = isOk
                         ? null
                         : formatErrorStageBadge({
                             outcome_category: a.attemptKind === "gate_blocked" || a.outcome === "gate_blocked"
                               ? "gate_blocked_all"
-                              : a.outcome === "retried"
+                              : (a.outcome === "retried" || a.outcome === "cooldown")
                                 ? "recovered"
                                 : "final_error",
                             status_code: a.statusCode,

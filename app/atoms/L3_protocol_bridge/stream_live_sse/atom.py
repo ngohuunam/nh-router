@@ -22,11 +22,15 @@ from app.atoms.L3_protocol_bridge.bridge_diagnostics import (
     build_non_sse_stream_warning, emit_attempt_bridge_warnings, has_explicit_non_sse_content_type, redact_nested_secrets,
 )
 from app.atoms.L3_protocol_bridge.inbound_adapter import InboundContext
+from app.atoms.L3_protocol_bridge.log_event_codec import extract_sse_error_status
 from app.atoms.L3_protocol_bridge.stream_log_flusher import (
     ShieldedLogFlusher, StreamPreByteFailure, _build_log_bundle, format_sse_error_event,
 )
-from app.atoms.L3_protocol_bridge.stream_sse_consumer import encode_sse_lines, merge_live_attempt_traces, sse_frame_separator
+from app.atoms.L3_protocol_bridge.stream_sse_consumer import (
+    encode_sse_lines, finalize_live_sse_turn_state, merge_live_attempt_traces, sse_frame_separator,
+)
 from app.atoms.L3_protocol_bridge.upstream_http_executor import OpenUpstreamStream
+from app.atoms.L3_protocol_bridge.upstream_http_probe import read_bounded_bytes, split_sse_segments
 from app.atoms.L3_protocol_bridge.wire_trace_recorder import record_wire_trace_event
 
 LOGGER = logging.getLogger(__name__)
@@ -37,21 +41,11 @@ def _pre_byte_term_error(tr_obj: Any, secs: tuple[str, ...]) -> tuple[str, Strea
         str((tr_obj.terminal_error or {}).get("message") or "Upstream SSE terminal error"), known_secrets=secs,
     )
     exc = StreamPreByteFailure(
-        err_msg, error_class="stream_error", status_code=502,
+        err_msg, error_class="stream_error", status_code=extract_sse_error_status(tr_obj.terminal_error),
         terminal_error=redact_nested_secrets(tr_obj.terminal_error, secs),
         warnings=tuple(tr_obj.warnings), wire_trace=tr_obj.wire_trace_summary(),
     )
     return err_msg, exc
-
-
-def _split_lf(raw: bytes) -> list[bytes]:
-    if b"\n" not in raw:
-        return [raw] if raw else []
-    parts = raw.split(b"\n")
-    out = [p + b"\n" for p in parts[:-1]]
-    if parts[-1]:
-        out.append(parts[-1])
-    return out
 
 
 async def iter_live_sse_stream(
@@ -71,10 +65,10 @@ async def iter_live_sse_stream(
     tr: Any = None
     bytes_yielded, stream_ok, err_msg, err_cls, pre_byte, aborted = 0, False, "", "stream_error", False, False
     pending: list[str] = []
-    err_hit, err_done, tail_4 = False, False, b""
+    err_hit, err_done, tail_4, line_nonempty, prev_cr = False, False, b"", False, False
     try:
         if has_explicit_non_sse_content_type(open_stream.response.headers):
-            raw_b = await open_stream.response.aread()
+            raw_b = await read_bounded_bytes(open_stream.response, max_bytes=262144)
             warn, err_ws = build_non_sse_stream_warning(
                 open_stream.response.status_code, open_stream.response.headers.get("content-type", ""),
                 raw_b, dst_proto=rb.up_proto, known_secrets=open_stream.known_secrets,
@@ -90,14 +84,15 @@ async def iter_live_sse_stream(
             verify_outbound=True,
         )
         async for raw in open_stream.response.aiter_bytes():
-            for seg in _split_lf(raw):
+            segs, line_nonempty, prev_cr = split_sse_segments(raw, line_nonempty, prev_cr)
+            for seg, is_blank in segs:
                 frames = tr.feed_sse_bytes(seg)
                 if err_hit:
                     if (b := encode_sse_lines(frames, known_secrets=open_stream.known_secrets, redact=True)):
                         bytes_yielded += len(b)
                         tail_4 = (tail_4 + b)[-4:]
                         yield b
-                    if seg.endswith(b"\n") and not seg.strip():
+                    if is_blank:
                         err_done = True
                         break
                     continue
@@ -112,12 +107,12 @@ async def iter_live_sse_stream(
                         yield b
                     pending.clear()
                     err_hit = True
-                    if seg.endswith(b"\n") and not seg.strip():
+                    if is_blank:
                         err_done = True
                         break
                     continue
                 pending.extend(frames)
-                if seg.endswith(b"\n") and not seg.strip() and pending:
+                if is_blank and pending:
                     if (b := encode_sse_lines(pending)):
                         bytes_yielded += len(b)
                         tail_4 = (tail_4 + b)[-4:]
@@ -185,7 +180,10 @@ async def iter_live_sse_stream(
         yield ef
     except (asyncio.CancelledError, GeneratorExit):
         if bytes_yielded > 0:
-            aborted, stream_ok, err_cls, err_msg = True, False, "client_disconnected", "Client disconnected"
+            if tr is not None and tr.is_complete and tr.terminal_error is None and not err_hit and not pending:
+                stream_ok = True
+            else:
+                aborted, stream_ok, err_cls, err_msg = True, False, "client_disconnected", "Client disconnected"
         else:
             pre_byte = True
         raise
@@ -195,6 +193,12 @@ async def iter_live_sse_stream(
                 await open_stream.aclose()
             finally:
                 if not pre_byte:
+                    finalize_live_sse_turn_state(
+                        open_stream, session_id=inbound.session_id, turn_id=inbound.turn_id,
+                        turn_source=inbound.turn_source, db_path=db_path, stream_ok=stream_ok,
+                        terminal_error=tr.terminal_error if tr is not None else None,
+                        err_msg=err_msg, ts=time.time(),
+                    )
                     tr_w = tuple(tr.warnings) if tr is not None else ()
                     ms = (time.perf_counter() - start_mono) * 1000.0 if start_mono else 0.0
                     cat = ("recovered" if open_stream.has_prior_error else "success") if stream_ok else "final_error"

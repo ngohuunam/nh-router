@@ -34,8 +34,7 @@ from app.atoms.L3_protocol_bridge.stream_log_flusher import (
 from app.atoms.L3_protocol_bridge.stream_sse_consumer import _PrimedStreamIter, consume_upstream_stream, translate_non_stream_response
 from app.atoms.L3_protocol_bridge.upstream_http_executor import (AttemptTrace, ExecutionOptions, OpenUpstreamStream, StreamConcurrencyError,
     StreamConsumerResult, execute_media_passthrough, execute_upstream_request)
-from app.atoms.L3_protocol_bridge.wire_trace_recorder import record_wire_trace_event
-
+from app.atoms.L3_protocol_bridge.wire_trace_recorder import last_dispatched_attempt, record_wire_trace_event
 LOGGER = logging.getLogger(__name__)
 
 
@@ -55,7 +54,7 @@ async def _log_bridge_error(
         emit_attempt_bridge_warnings(
             LOGGER, atts, fallback_warnings=warns, request_id=request_id, default_stage="error", known_secrets=secs,
         )
-    last_a = atts[-1] if atts else None
+    last_a = last_dispatched_attempt(atts)
     record_wire_trace_event(
         src_proto=src_proto, dst_proto=last_a.dst_proto if last_a else "", is_stream=is_st,
         stream_started=False, client_req_payload=req_pay, error_wire_shape=err_ws, stream_wire_trace=stream_wt,
@@ -137,11 +136,9 @@ async def bridge_proxy_request(
             )
         with bind_log_context(session_id=sid, turn_id=tid):
             ccaps = resolve_client_capabilities(src_p)
-
             async def _buf(os_obj: OpenUpstreamStream) -> StreamConsumerResult:
                 return await consume_upstream_stream(os_obj, src_proto=src_p, session_id=sid,
                                                      sidecar=sc, client_caps=ccaps, bridge_to_json=not c_stream)
-
             async def _prime_live(os_obj: OpenUpstreamStream) -> StreamConsumerResult:
                 gen = iter_live_sse_stream(
                     os_obj, inbound=inbound, selection=sel, client_caps=ccaps, sidecar=sc,  # type: ignore[arg-type]
@@ -159,7 +156,6 @@ async def bridge_proxy_request(
                         terminal_error=exc.terminal_error, wire_trace=exc.wire_trace,
                     )
                 return StreamConsumerResult(True, 200, live_iter=_PrimedStreamIter(first, gen))
-
             def _non_stream(raw_d: dict[str, Any], rb: Any, eff_tx: Any) -> StreamConsumerResult:
                 body, usage, tw = translate_non_stream_response(
                     raw_d, up_proto=rb.up_proto, src_proto=src_p, target_model=rb.model_id,
@@ -223,14 +219,18 @@ async def bridge_proxy_request(
                     default_model_id=out.resolved_bridge.model_id if out.resolved_bridge else "",
                     default_stage="stream" if c_stream else "response", known_secrets=out.known_secrets,
                 )
+            eff_att = last_dispatched_attempt(out.attempts)
+            was_st = bool(eff_att.stream) if eff_att is not None else False
             record_wire_trace_event(
-                src_proto=src_p, dst_proto=up_p, is_stream=bool(out.buffered_stream is not None or c_stream),
-                stream_started=bool(out.buffered_stream is not None), client_req_payload=None if is_media else payload,
+                src_proto=src_p, dst_proto=up_p, is_stream=bool(was_st or c_stream),
+                stream_started=was_st, client_req_payload=None if is_media else payload,
                 upstream_req_payload=out.effective_tx.payload if out.effective_tx else None,
                 upstream_res_payload=None if is_media else out.raw_json, client_res_payload=None if is_media else body,
-                stream_wire_trace=out.buffered_stream.wire_trace if out.buffered_stream else None,
+                stream_wire_trace=out.buffered_stream.wire_trace if (was_st and out.buffered_stream) else None,
                 outcome_category=out.outcome_category, status_code=200, attempts=out.attempts,
-                leg_id=str(_f(out.leg, "id", "")), provider_id=str(_f(out.provider, "id", "")), known_secrets=out.known_secrets,
+                leg_id=str(_f(out.leg, "id", "") or (eff_att.leg_id if eff_att else "")),
+                provider_id=str(_f(out.provider, "id", "") or (eff_att.provider_id if eff_att else "")),
+                known_secrets=out.known_secrets,
             )
             ld, ad = _build_log_bundle(
                 request_id=request_id, session_id=sid, turn_id=tid, client=client, request_type=prof.request_type,
