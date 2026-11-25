@@ -23,7 +23,7 @@ _AUTH_SCHEMES = r"(?:Bearer|Basic|Token|ApiKey|Api[-_]Key|Digest|OAuth)"
 _RE_HEADER_SECRET = re.compile(
     rf"(?i)\b(x-api-key|x-goog-api-key|x-auth-token|anthropic-api-key|openai-api-key|"
     rf"api[-_]key|authorization|proxy-authorization)(\s*[:=]\s*)"
-    rf"(?:({_AUTH_SCHEMES})\s+)?(?:(\\?[\"'])((?:(?!\4)[^\r\n])+)\4|([^\s,;\"'\\\r\n&#]+))"
+    rf"(?:({_AUTH_SCHEMES})\s+)?(?:(\\?[\"'])((?:(?!\4)(?:\\.|[^\r\n]))+)\4|([^\s,;\"'\\\r\n&#]+))"
 )
 _RE_BEARER_SECRET = re.compile(
     r"(?i)\b(Bearer|Basic|ApiKey|Api[-_]Key|Token|OAuth)\s+([A-Za-z0-9._~+/=\u2022-]{6,})"
@@ -37,7 +37,7 @@ _BEARER_PROSE_WORDS = frozenset({
 })
 _RE_QUERY_SECRET = re.compile(
     r"(?i)((?:^|[?&\s])(?:key|api[-_]?key|x-api-key|x-goog-api-key|access_token|"
-    r"refresh_token|client_secret|secret_key|token|secret|auth|password)=)([^&\s\"'#]+)"
+    r"refresh_token|client_secret|secret_key|token|secret|auth|password)=)(?!\\[\"'])([^&\s\"'#]+)"
 )
 _RE_URL_USERINFO = re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://[^/\s:@]+:)([^/\s@]+)(@)")
 _DICT_KEYS = (

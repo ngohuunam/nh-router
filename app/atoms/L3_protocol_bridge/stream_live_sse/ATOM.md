@@ -5,10 +5,10 @@ Layer: L3_protocol_bridge
 Tx: owner
 CLI: none | Tool: none
 Test File: tests/atoms/test_L3_stream_live_sse.py
-Verified At: 2026-11-24 23:00
+Verified At: 2026-11-25
 
 ## 1. Trách Nhiệm Nguyên Tử
-Generator SSE trực tiếp (`iter_live_sse_stream`, Tap Mode `RC09`): kiểm tra `has_explicit_non_sse_content_type` trước `create_stream_translator` (đọc body, ném `StreamPreByteFailure` 502 kèm `sse_non_sse_content_type` và redacted `error_wire_shape`), tách từng dòng LF và đệm theo event SSE hoàn chỉnh để không làm mất frame nội dung đứng trước `terminal_error` khi TCP gộp chunk (`aiter_bytes()`), ném `StreamPreByteFailure` (kèm `warnings=tuple(tr.warnings)`) chỉ khi `bytes_yielded == 0`, phát frame lỗi SSE đã redact secret nếu lỗi sau byte đầu, thu thập `(*open_stream.warnings, *tr_w, *drain_sidecar_warnings(sidecar))` phát qua `emit_bridge_warnings`, và flush log qua `ShieldedLogFlusher` trong `CancelScope(shield=True)`.
+Generator SSE trực tiếp (`iter_live_sse_stream`, Tap Mode `RC09`): kiểm tra `has_explicit_non_sse_content_type` trước `create_stream_translator(..., verify_outbound=True)` (đọc body, ném `StreamPreByteFailure` 502 kèm `sse_non_sse_content_type` và redacted `error_wire_shape`), tách từng dòng LF và đệm theo event SSE hoàn chỉnh để không làm mất frame nội dung đứng trước `terminal_error` khi TCP gộp chunk (`aiter_bytes()`), giữ nguyên blank-line terminator `\n\n` trên `err_hit` và luôn chạy `tr.finalize()` kích hoạt 4-stage wire trace + SSE Self-Heal, bảo toàn ranh giới `\n\n` trước `format_sse_error_event` khi cắt cụt trên `pending`, ném `StreamPreByteFailure` (kèm `warnings=tuple(tr.warnings)` & `wire_trace`) chỉ khi `bytes_yielded == 0`, phát frame lỗi SSE đã redact secret nếu lỗi sau byte đầu, ghi HTTP `504` khi mid-stream `err_cls == "timeout"`, gộp `tr.warnings` & phát cảnh báo theo từng attempt qua `merge_live_attempt_traces` + `emit_attempt_bridge_warnings`, và flush log qua `ShieldedLogFlusher` trong `CancelScope(shield=True)`.
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
 - `async def iter_live_sse_stream(...) -> AsyncIterator[bytes]`
@@ -19,4 +19,4 @@ Generator SSE trực tiếp (`iter_live_sse_stream`, Tap Mode `RC09`): kiểm tr
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_stream_live_sse.py`
-- Passed: `5/5` PASS (`2026-11-24 23:00`, `atom.py`: `245` lines)
+- Passed: `9/9` PASS (`2026-11-25`, `atom.py`: `240` lines)

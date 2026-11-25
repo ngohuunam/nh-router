@@ -23,22 +23,21 @@ from app.atoms.L2_domain.routing_selector import RouteSelection
 from app.atoms.L3_protocol_bridge.bridge_client_pool import (
     ResolvedLegBridge, get_async_http_client, get_protocol_sidecar, resolve_leg_capabilities,
 )
-from app.atoms.L0_foundation.log_correlation import bind_log_context, get_log_context, record_context_event
+from app.atoms.L0_foundation.log_correlation import get_log_context, record_context_event
 from app.atoms.L3_protocol_bridge.inbound_adapter import InboundContext
 from app.atoms.L3_protocol_bridge.outbound_translator import (
-    OutboundClientError, OutboundCredentialError, OutboundLegPolicyError,
-    PinnedOutboundTarget, build_pinned_request_args, prepare_pinned_target,
+    OutboundClientError, OutboundCredentialError, OutboundLegPolicyError, PinnedOutboundTarget,
+    build_pinned_request_args, prepare_pinned_target,
 )
-from app.atoms.L3_protocol_bridge.upstream_attempt_io import handle_non_stream_response, prepare_attempt_wire
+from app.atoms.L3_protocol_bridge.upstream_attempt_io import (
+    bind_attempt_log_context, handle_non_stream_response, prepare_attempt_wire, sync_attempt_log_context,
+)
 from app.atoms.L3_protocol_bridge.upstream_exec_types import (
-    AttemptTrace, ExecutionOptions, OpenUpstreamStream, StreamConcurrencyError,
-    StreamConsumerResult, UpstreamExecutionOutcome, _cid, _f,
-    acquire_stream_slot, get_active_stream_count, reset_stream_semaphores,
+    AttemptTrace, ExecutionOptions, OpenUpstreamStream, StreamConcurrencyError, StreamConsumerResult,
+    UpstreamExecutionOutcome, _cid, _f, acquire_stream_slot, get_active_stream_count, reset_stream_semaphores,
 )
 from app.atoms.L3_protocol_bridge.upstream_http_probe import probe_http_get_json, probe_target_http, send_upstream_attempt
-from app.atoms.L3_protocol_bridge.upstream_stream_outcome import (
-    handle_attempt_failure, handle_non_stream_success, handle_stream_success,
-)
+from app.atoms.L3_protocol_bridge.upstream_stream_outcome import handle_attempt_failure, handle_non_stream_success, handle_stream_success
 
 
 async def _run_route(
@@ -66,14 +65,17 @@ async def _run_route(
     last_cap_err: OutboundLegPolicyError | None = None
     any_leg_dispatched = False
     last_resp_err_body: dict[str, Any] | None = None
+    last_stream_wt: dict[str, Any] | None = None
 
     def _fail(
-        st: int, cat: str, ec: str, em: str, body: dict[str, Any] | None = None, rh: dict[str, str] | None = None
+        st: int, cat: str, ec: str, em: str, body: dict[str, Any] | None = None,
+        rh: dict[str, str] | None = None, stream_wire_trace: dict[str, Any] | None = None,
     ) -> UpstreamExecutionOutcome:
         err_ws = body.get("wire_shape") if isinstance(body, Mapping) else None
         return UpstreamExecutionOutcome(
             False, st, cat, ec, em, body or {"error": {"message": em, "type": ec}}, rh or {},
-            attempts=tuple(attempts), known_secrets=tuple(secrets), warnings=tuple(warnings), error_wire_shape=err_ws,
+            attempts=tuple(attempts), known_secrets=tuple(secrets), warnings=tuple(warnings),
+            error_wire_shape=err_ws, stream_wire_trace=stream_wire_trace,
         )
 
     ctx = get_log_context()
@@ -84,12 +86,10 @@ async def _run_route(
             reason = cand.gate.reason if not cand.gate.allowed else "No usable credentials"
             ano = len(attempts) + 1
             uid = f"{ctx.request_id}:a{ano}" if ctx is not None and ctx.request_id else ""
-            attempts.append(
-                AttemptTrace(
-                    ano, lid, pid, mid, attempt_kind="gate_blocked", gate_reason=reason,
-                    timestamp=ts, attempt_uid=uid, matched_window_id=wid,
-                )
-            )
+            attempts.append(AttemptTrace(
+                ano, lid, pid, mid, attempt_kind="gate_blocked", gate_reason=reason,
+                timestamp=ts, attempt_uid=uid, matched_window_id=wid,
+            ))
             continue
         if total_att >= MAX_TOTAL_ATTEMPTS:
             break
@@ -100,13 +100,11 @@ async def _run_route(
             em = sanitize_error_message(last_cap_err, known_secrets=secrets)
             ano = len(attempts) + 1
             uid = f"{ctx.request_id}:a{ano}" if ctx is not None and ctx.request_id else ""
-            attempts.append(
-                AttemptTrace(
-                    ano, lid, pid, mid, dst_proto=str(_f(cand.provider, "protocol", "")),
-                    attempt_kind="upstream_call", error_class="4xx", error_message=em, script_action="next_leg",
-                    timestamp=ts, attempt_uid=uid, matched_window_id=wid,
-                )
-            )
+            attempts.append(AttemptTrace(
+                ano, lid, pid, mid, dst_proto=str(_f(cand.provider, "protocol", "")),
+                attempt_kind="upstream_call", error_class="4xx", error_message=em, script_action="next_leg",
+                timestamp=ts, attempt_uid=uid, matched_window_id=wid,
+            ))
             continue
         c0 = cand.credentials[0]
         c0_id, gen0 = _cid(c0), int(_f(c0, "key_generation") or _f(cand.leg, "key_generation") or 1)
@@ -117,6 +115,7 @@ async def _run_route(
             cid, kfp = _cid(cred), str(_f(cred, "key_fingerprint", ""))
             kmask, ctype = str(_f(cred, "masked_value", "")), str(_f(cred, "cred_type", "api_key"))
             tr, err_body, err_wire, eff_iid = None, None, None, f"{lid}:{cid}"
+            stream_wt: dict[str, Any] | None = None
             att_w0 = len(warnings)
 
             def _trace(
@@ -125,15 +124,13 @@ async def _run_route(
             ) -> None:
                 ano = len(attempts) + 1
                 uid = f"{ctx.request_id}:a{ano}" if ctx is not None and ctx.request_id else ""
-                attempts.append(
-                    AttemptTrace(
-                        ano, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask, "upstream_call", "",
-                        st, ec, em, sa, rec, u, sfx, dict(hd), copy.deepcopy(pw), stm, prid, ms_v, ts,
-                        attempt_uid=uid, matched_window_id=wid,
-                    )
-                )
+                attempts.append(AttemptTrace(
+                    ano, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask, "upstream_call", "",
+                    st, ec, em, sa, rec, u, sfx, dict(hd), copy.deepcopy(pw), stm, prid, ms_v, ts,
+                    attempt_uid=uid, matched_window_id=wid,
+                ))
 
-            with bind_log_context(attempt_no=len(attempts) + 1, leg_id=lid, provider_id=pid, stage="upstream"):
+            with bind_attempt_log_context(len(attempts) + 1, lid, pid, cred, opts.aead_key, secrets):
                 try:
                     tr, url, hdrs, pay, up_st, dst_p, bh, eff_iid = prepare_attempt_wire(
                         inbound=inbound, rb=rb, cand=cand, cred=cred, endpoint_path=endpoint_path,
@@ -157,11 +154,9 @@ async def _run_route(
                     def _rec_400(s4: int, eb: str, hd: dict[str, str], pw: dict[str, Any], ms4: float) -> None:
                         em4 = sanitize_error_message(eb, known_secrets=secrets)
                         _trace(s4, "4xx", em4, "rc11_retry", False, url, tr.tx.action_suffix if tr else "", hd, pw, up_st, "", ms4, dst_p)
-                        record_context_event({
-                            "severity": "INFO", "category": "recovery", "event_code": "NH_RC11_RECOVERY_APPLIED",
+                        record_context_event({"severity": "INFO", "category": "recovery", "event_code": "NH_RC11_RECOVERY_APPLIED",
                             "source": "upstream_http_executor", "leg_id": lid, "provider_id": pid,
-                            "message_redacted": "RC11 400 recovery retry triggered",
-                        })
+                            "message_redacted": "RC11 400 recovery retry triggered"})
 
                     any_leg_dispatched = True
                     resp, st, err_txt, rh, net_exc, eff_tx, e_url, e_hdrs, rc11, rel, ms = await send_upstream_attempt(
@@ -171,53 +166,59 @@ async def _run_route(
                         caps=rb.capabilities if rb else None, warnings_out=warnings,
                         on_rc11=_rec_400, recovery_fn=build_recovery_request,
                     )
-                att_w = tuple(warnings[att_w0:])
-                if resp is not None and 200 <= st < 300:
-                    if up_st:
-                        assert rel is not None and eff_tx is not None and rb is not None
-                        ok_s, out_s, st, err_txt, net_exc, err_wire = await handle_stream_success(
-                            resp=resp, cand=cand, cred=cred, rb=rb, eff_tx=eff_tx, eff_iid=eff_iid,
-                            attempts=attempts, secrets=secrets, warnings=warnings, had_err=had_err, rc11=rc11,
-                            e_url=e_url, e_hdrs=e_hdrs, rh=rh, ms=ms, dst_p=dst_p, cid=cid, kfp=kfp,
-                            kmask=kmask, ts=ts, opts=opts, rel=rel, stream_consumer=stream_consumer, att_warnings=att_w,
-                        )
-                        if ok_s and out_s is not None:
-                            return out_s
-                        if err_wire is not None:
-                            err_body = {"error": {"message": err_txt, "code": "upstream_non_sse"}, "wire_shape": err_wire}
-                    else:
-                        ok_ns, raw_d, bs_res, st, err_txt, net_exc, err_body = handle_non_stream_response(
-                            resp, rb, eff_tx, non_stream_translator, known_secrets=secrets
-                        )
-                        if ok_ns and raw_d is not None:
-                            return handle_non_stream_success(
-                                st=st, raw_d=raw_d, bs_res=bs_res, cand=cand, cred=cred, rb=rb, eff_tx=eff_tx,
-                                eff_iid=eff_iid, attempts=attempts, secrets=secrets, warnings=warnings,
-                                had_err=had_err, rc11=rc11, e_url=e_url, e_hdrs=e_hdrs, pay=pay, rh=rh,
-                                ms=ms, dst_p=dst_p, cid=cid, kfp=kfp, kmask=kmask, ts=ts, opts=opts, att_warnings=att_w,
+                with sync_attempt_log_context(len(attempts) + 1):
+                    att_w = tuple(warnings[att_w0:])
+                    if resp is not None and 200 <= st < 300:
+                        if up_st:
+                            assert rel is not None and eff_tx is not None and rb is not None
+                            ok_s, out_s, st, err_txt, net_exc, err_wire, stream_wt, ms = await handle_stream_success(
+                                resp=resp, cand=cand, cred=cred, rb=rb, eff_tx=eff_tx, eff_iid=eff_iid,
+                                attempts=attempts, secrets=secrets, warnings=warnings, had_err=had_err, rc11=rc11,
+                                e_url=e_url, e_hdrs=e_hdrs, rh=rh, ms=ms, dst_p=dst_p, cid=cid, kfp=kfp,
+                                kmask=kmask, ts=ts, opts=opts, rel=rel, stream_consumer=stream_consumer, att_warnings=att_w,
                             )
-                        if err_body is not None:
-                            err_wire = err_body.get("wire_shape")
-                            if isinstance(net_exc, InvalidProtocolPayloadError):
-                                last_resp_err_body = err_body
-                dec, cls, clean_err, last_st, fail_trace = handle_attempt_failure(
-                    attempt_no=len(attempts) + 1, cand=cand, cid=cid, eff_iid=eff_iid, kfp=kfp, kmask=kmask,
-                    ctype=ctype, gen0=gen0, cur=cur, script=script, st=st, err_txt=err_txt, net_exc=net_exc,
-                    rh=rh, e_url=e_url, eff_tx=eff_tx, e_hdrs=e_hdrs, pay=pay, up_st=up_st, ms=ms, dst_p=dst_p,
-                    ts=ts, secrets=secrets, opts=opts, rc11=rc11, att_warnings=att_w, error_wire_shape=err_wire,
-                )
-                attempts.append(fail_trace)
-            total_att, had_err, last_cls, last_err, last_body = dec.cursor.total_attempts, True, cls, clean_err, err_body
+                            if ok_s and out_s is not None:
+                                return out_s
+                            if err_wire is not None:
+                                is_non_sse = isinstance(err_wire, Mapping) and "content_type" in err_wire
+                                wcode = "upstream_non_sse" if is_non_sse else "stream_error"
+                                err_body = {"error": {"message": err_txt, "code": wcode}, "wire_shape": err_wire}
+                        else:
+                            ok_ns, raw_d, bs_res, st, err_txt, net_exc, err_body = handle_non_stream_response(
+                                resp, rb, eff_tx, non_stream_translator, known_secrets=secrets
+                            )
+                            if ok_ns and raw_d is not None:
+                                return handle_non_stream_success(
+                                    st=st, raw_d=raw_d, bs_res=bs_res, cand=cand, cred=cred, rb=rb, eff_tx=eff_tx,
+                                    eff_iid=eff_iid, attempts=attempts, secrets=secrets, warnings=warnings,
+                                    had_err=had_err, rc11=rc11, e_url=e_url, e_hdrs=e_hdrs, pay=pay, rh=rh,
+                                    ms=ms, dst_p=dst_p, cid=cid, kfp=kfp, kmask=kmask, ts=ts, opts=opts, att_warnings=att_w,
+                                )
+                            if err_body is not None:
+                                err_wire = err_body.get("wire_shape")
+                                if isinstance(net_exc, InvalidProtocolPayloadError):
+                                    last_resp_err_body = err_body
+                    att_w = tuple(warnings[att_w0:])
+                    dec, cls, clean_err, last_st, fail_trace = handle_attempt_failure(
+                        attempt_no=len(attempts) + 1, cand=cand, cid=cid, eff_iid=eff_iid, kfp=kfp, kmask=kmask,
+                        ctype=ctype, gen0=gen0, cur=cur, script=script, st=st, err_txt=err_txt, net_exc=net_exc,
+                        rh=rh, e_url=e_url, eff_tx=eff_tx, e_hdrs=e_hdrs, pay=pay, up_st=up_st, ms=ms, dst_p=dst_p,
+                        ts=ts, secrets=secrets, opts=opts, rc11=rc11, att_warnings=att_w, error_wire_shape=err_wire,
+                    )
+                    attempts.append(fail_trace)
+            total_att, had_err, last_cls, last_err = dec.cursor.total_attempts, True, cls, clean_err
+            last_body, last_stream_wt = err_body, stream_wt
             if dec.directive in ("retry", "next_key"):
                 cur = dec.cursor
                 continue
             if dec.directive == "next_leg":
                 break
             cat = "client_4xx" if cls.is_client_4xx else "final_error"
-            return _fail(last_st, cat, cls.error_class, clean_err, err_body, rh=rh)
+            return _fail(last_st, cat, cls.error_class, clean_err, err_body, rh=rh, stream_wire_trace=stream_wt)
     if had_err and last_cls is not None:
         eff_body = last_body if last_body is not None else (last_resp_err_body if not last_cls.is_client_4xx else None)
-        return _fail(last_st, "client_4xx" if last_cls.is_client_4xx else "final_error", last_cls.error_class, last_err, eff_body)
+        cat_last = "client_4xx" if last_cls.is_client_4xx else "final_error"
+        return _fail(last_st, cat_last, last_cls.error_class, last_err, eff_body, stream_wire_trace=last_stream_wt)
     if not any_leg_dispatched and last_cap_err is not None:
         em = sanitize_error_message(last_cap_err, known_secrets=secrets)
         return _fail(last_cap_err.http_status, "client_4xx", "4xx", em, last_cap_err.to_error_dict())
@@ -233,18 +234,14 @@ async def execute_upstream_request(
     stream_consumer: Callable[[OpenUpstreamStream], Awaitable[StreamConsumerResult]] | None = None,
     non_stream_translator: Callable[[dict[str, Any], ResolvedLegBridge, RequestTranslation], StreamConsumerResult] | None = None,
 ) -> UpstreamExecutionOutcome:
-    return await _run_route(
-        selection, inbound=inbound, endpoint_path=inbound.endpoint_path, media_payload=None,
-        http_client=http_client, sidecar=sidecar, options=options,
-        stream_consumer=stream_consumer, non_stream_translator=non_stream_translator,
-    )
+    return await _run_route(selection, inbound=inbound, endpoint_path=inbound.endpoint_path, media_payload=None,
+                            http_client=http_client, sidecar=sidecar, options=options,
+                            stream_consumer=stream_consumer, non_stream_translator=non_stream_translator)
 
 
 async def execute_media_passthrough(
     endpoint_path: str, payload: Mapping[str, Any], selection: RouteSelection,
     *, http_client: httpx.AsyncClient | None = None, options: ExecutionOptions | None = None,
 ) -> UpstreamExecutionOutcome:
-    return await _run_route(
-        selection, inbound=None, endpoint_path=endpoint_path, media_payload=payload,
-        http_client=http_client, sidecar=None, options=options, stream_consumer=None,
-    )
+    return await _run_route(selection, inbound=None, endpoint_path=endpoint_path, media_payload=payload,
+                            http_client=http_client, sidecar=None, options=options, stream_consumer=None)

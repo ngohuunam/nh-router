@@ -37,20 +37,20 @@ def _pos_int(val: int, flag: str) -> int:
 
 
 def _parse_since_ts(raw: Any) -> float | None:
-    s = str(raw or "").strip()
+    s = "" if raw is None else str(raw).strip()
     if not s:
         return None
     try:
         v = float(s)
-        if math.isfinite(v):
-            return v
     except ValueError:
-        pass
-    try:
-        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
-        return (dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt).timestamp()
-    except ValueError as exc:
-        raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", f"Invalid --since timestamp: {raw!r}") from exc
+        try:
+            dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+            v = (dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt).timestamp()
+        except ValueError as exc:
+            raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", f"Invalid --since timestamp: {raw!r}") from exc
+    if not math.isfinite(v) or v < 0:
+        raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", f"Invalid --since timestamp: {raw!r}")
+    return 0.0 if v == 0 else v
 
 
 def _filters(ns: argparse.Namespace) -> dict[str, Any]:

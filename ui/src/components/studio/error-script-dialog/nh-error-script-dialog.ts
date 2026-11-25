@@ -6,6 +6,7 @@ import "../../common/dialog";
 import type { NhDialog } from "../../common/dialog";
 import "../../common/popover";
 import "../../common/segmented";
+import type { NhSegmented } from "../../common/segmented";
 import {
   PRESET_SCRIPTS,
   cloneErrorScript,
@@ -72,6 +73,8 @@ export class NhErrorScriptDialog extends LitElement {
   private _applyPreset(next: Exclude<ErrorPresetKey, "custom">, force = false): void {
     if (this._dirty && !force) {
       this._pendingPreset = next;
+      const seg = this.querySelector<NhSegmented>("nh-segmented");
+      if (seg) seg.value = this._draftPreset;
       return;
     }
     this._draftPreset = next;
@@ -118,6 +121,7 @@ export class NhErrorScriptDialog extends LitElement {
     this._draftScript = cloneErrorScript(donor.script);
     this._draftPreset = donor.preset || "custom";
     this._dirty = true;
+    this._pendingPreset = null;
   }
 
   private _save(): void {
@@ -139,8 +143,9 @@ export class NhErrorScriptDialog extends LitElement {
         <nh-segmented
           size="sm"
           label="Chọn preset kịch bản lỗi"
+          allow-unmatched
           .options=${PRESET_OPTIONS}
-          .value=${this._draftPreset === "custom" ? "standard" : this._draftPreset}
+          .value=${this._draftPreset}
           .hint=${this._draftPreset === "custom" ? "Đang tùy chỉnh thủ công" : ""}
           @nh-change=${(e: CustomEvent<{ value: string }>) => this._applyPreset(e.detail.value as Exclude<ErrorPresetKey, "custom">)}
         ></nh-segmented>

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 from collections.abc import Iterable, Mapping
 from contextlib import suppress
 from logging.handlers import RotatingFileHandler
@@ -92,35 +93,64 @@ class _NhManagedFileHandler(RotatingFileHandler):
     pass
 
 
+_HANDLER_LOCK = threading.RLock()
+_BASE_APP_LEVEL: int | None = None
+
+
+def _parse_log_level(level: str | int | None) -> int:
+    if isinstance(level, int) and not isinstance(level, bool):
+        return level
+    name = str(level or "INFO").strip().upper()
+    val = getattr(logging, name, logging.INFO)
+    return val if isinstance(val, int) else logging.INFO
+
+
 def detach_runtime_file_handlers() -> None:
-    for lname in ("app", LOGGER_NAME):
-        lgr = logging.getLogger(lname)
-        for h in list(lgr.handlers):
-            if isinstance(h, _NhManagedFileHandler):
-                lgr.removeHandler(h)
-                with suppress(Exception):
-                    h.close()
+    global _BASE_APP_LEVEL
+    with _HANDLER_LOCK:
+        for lname in ("app", LOGGER_NAME):
+            lgr = logging.getLogger(lname)
+            for h in list(lgr.handlers):
+                if isinstance(h, _NhManagedFileHandler):
+                    lgr.removeHandler(h)
+                    with suppress(Exception):
+                        h.close()
+        if _BASE_APP_LEVEL is not None:
+            logging.getLogger("app").setLevel(_BASE_APP_LEVEL)
+            _BASE_APP_LEVEL = None
 
 
 def attach_runtime_file_handlers(
     data_dir: Path | str, *, level: str = "INFO", max_bytes: int = 10 * 1024 * 1024, backup_count: int = 5,
 ) -> tuple[Path, Path]:
-    detach_runtime_file_handlers()
+    global _BASE_APP_LEVEL
+    eff_level = _parse_log_level(level)
     log_dir = Path(data_dir) / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     main_p, err_p = log_dir / "nh-router.jsonl", log_dir / "nh-router-error.jsonl"
     fmt = BridgeJsonFormatter()
     mb, bc = max(1024, int(max_bytes)), max(1, int(backup_count))
-    h_main = _NhManagedFileHandler(main_p, maxBytes=mb, backupCount=bc, encoding="utf-8")
-    h_main.setLevel(getattr(logging, str(level or "INFO").upper(), logging.INFO))
-    h_main.setFormatter(fmt)
-    h_err = _NhManagedFileHandler(err_p, maxBytes=mb, backupCount=bc, encoding="utf-8")
-    h_err.setLevel(logging.WARNING)
-    h_err.setFormatter(fmt)
-    for lname in ("app", LOGGER_NAME):
-        lgr = logging.getLogger(lname)
-        lgr.addHandler(h_main)
-        lgr.addHandler(h_err)
+    with _HANDLER_LOCK:
+        detach_runtime_file_handlers()
+        h_main = _NhManagedFileHandler(main_p, maxBytes=mb, backupCount=bc, encoding="utf-8")
+        h_main.setLevel(eff_level)
+        h_main.setFormatter(fmt)
+        try:
+            h_err = _NhManagedFileHandler(err_p, maxBytes=mb, backupCount=bc, encoding="utf-8")
+        except Exception:
+            with suppress(Exception):
+                h_main.close()
+            raise
+        h_err.setLevel(logging.WARNING)
+        h_err.setFormatter(fmt)
+        app_lgr = logging.getLogger("app")
+        if _BASE_APP_LEVEL is None:
+            _BASE_APP_LEVEL = app_lgr.level
+        app_lgr.setLevel(eff_level)
+        for lname in ("app", LOGGER_NAME):
+            lgr = logging.getLogger(lname)
+            lgr.addHandler(h_main)
+            lgr.addHandler(h_err)
     return main_p, err_p
 
 

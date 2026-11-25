@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from app.atoms.L0_foundation.principal_auth import InvocationContext
-from app.atoms.L4a_cli.cli_runtime_core import CliResult
+from app.atoms.L4a_cli.cli_runtime_core import EXIT_CONFLICT, CliCommandError, CliResult
 from app.atoms.L4a_cli.cli_tray_daemon import (
     STATUS_TEXT, ManagedRouterProcess, TrayConfig,
     format_tray_status_title, format_tray_version_line, load_tray_config, save_tray_config,
@@ -233,6 +233,8 @@ def _cmd_tray(ns: argparse.Namespace, _ctx: InvocationContext) -> CliResult:
         out = export_logo_assets(Path(ns.export_logo_dir))
         return CliResult(data={"exported": {k: str(v) for k, v in out.items()}}, text=f"Exported logo assets to {ns.export_logo_dir}")
     rc = run_tray(ns.host, ns.port, auto_start=(False if ns.no_autostart else None), open_browser=bool(ns.open_browser))
+    if rc != 0:
+        raise CliCommandError(EXIT_CONFLICT, "TRAY_START_FAILED", f"Tray exited with code {rc}")
     return CliResult(data={"exit_code": rc}, text=f"Tray exited with code {rc}")
 
 

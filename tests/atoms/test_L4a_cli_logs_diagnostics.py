@@ -15,7 +15,7 @@ from app.atoms.L1_persistence.repo_logs_diagnostics import (
 from app.atoms.L1_persistence.repo_logs_write import record_request_log
 from app.atoms.L1_persistence.schema_ddl import init_database
 from app.atoms.L1_persistence.sqlite_tx import transaction
-from app.atoms.L4a_cli.cli_runtime import EXIT_AUTH, EXIT_NOT_FOUND, EXIT_OK, run_cli
+from app.atoms.L4a_cli.cli_runtime import EXIT_AUTH, EXIT_NOT_FOUND, EXIT_OK, EXIT_VALIDATION, run_cli
 
 
 def test_cli_logs_trace_diagnostics_and_system_ro_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -77,3 +77,43 @@ def test_cli_logs_diagnostics_rbac_blocks_proxy_client(tmp_path: Path, monkeypat
     monkeypatch.setenv("NH_CLI_DEFAULT_PRINCIPAL", "proxy_client")
     rc, env = run_cli(["--json", "logs", "system"], emit=False)
     assert rc == EXIT_AUTH and env["error"]["code"] == "PERMISSION_DENIED"
+
+
+def test_cli_logs_diagnostics_and_system_since_parsing_and_validation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db = tmp_path / "cli_since.db"
+    monkeypatch.setenv("NH_ROUTER_DB_PATH", str(db))
+    monkeypatch.setenv("NH_ROUTER_DATA_DIR", str(tmp_path))
+    init_database(db)
+    with transaction(db) as conn:
+        insert_diagnostic_events(
+            conn,
+            [
+                {"ts_utc": "2026-11-24T23:59:59.000Z", "severity": "INFO", "category": "general", "event_code": "EV0"},
+                {"ts_utc": "2026-11-25T00:00:00.500Z", "severity": "INFO", "category": "general", "event_code": "EV1"},
+            ],
+        )
+        insert_system_events(
+            conn,
+            [
+                {"ts_utc": "2026-11-24T23:59:59.000Z", "severity": "INFO", "category": "lifecycle", "event_code": "SYS0"},
+                {"ts_utc": "2026-11-25T00:00:00.500Z", "severity": "INFO", "category": "lifecycle", "event_code": "SYS1"},
+            ],
+        )
+
+    rc_fut, env_fut = run_cli(["--json", "logs", "diagnostics", "--since=1893456000"], emit=False)
+    assert rc_fut == EXIT_OK and env_fut["data"]["total"] == 0
+
+    rc_tz, env_tz = run_cli(["--json", "logs", "diagnostics", "--since=2026-11-25T07:00:00+07:00"], emit=False)
+    assert rc_tz == EXIT_OK and env_tz["data"]["total"] == 1
+    assert env_tz["data"]["items"][0]["event_code"] == "EV1"
+
+    rc_sys, env_sys = run_cli(["--json", "logs", "system", "--since=2026-11-25T07:00:00+07:00"], emit=False)
+    assert rc_sys == EXIT_OK and env_sys["data"]["total"] == 1
+    assert env_sys["data"]["items"][0]["event_code"] == "SYS1"
+
+    for bad in ("not-a-ts", "nan", "inf", "-5", "1969-12-31T23:59:59Z"):
+        for sub in ("diagnostics", "system"):
+            rc_bad, env_bad = run_cli(["--json", "logs", sub, f"--since={bad}"], emit=False)
+            assert rc_bad == EXIT_VALIDATION and env_bad["error"]["code"] == "VALIDATION_ERROR"

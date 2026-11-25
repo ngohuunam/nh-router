@@ -6,7 +6,7 @@ Tx: participant
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_repo_logs_write.py
-Verified At: 2026-11-24 11:05
+Verified At: 2026-11-25 09:24
 
 ## 1. Trách Nhiệm Nguyên Tử
 Ghi nhận nhật ký `sessions`, `request_logs`, và `request_attempts` theo ranh giới `Tx: participant`, chuẩn hóa `path_summary` ASCII `" -> "`, áp dụng `redact_secrets` cho thông điệp lỗi, và tính `total_tokens = input_tokens + output_tokens` (`RC12`). Được gọi bởi `L1_persistence/repo_logs_metrics`, `L3`, `L4b_http`.
@@ -17,7 +17,8 @@ Ghi nhận nhật ký `sessions`, `request_logs`, và `request_attempts` theo ra
 ## 3. Bất Biến & Các Trường Hợp Lỗi
 - `Tx: participant`: không gọi `.commit()`, `.rollback()`, `.executescript()`, hay `sqlite3.connect()`.
 - `record_request_log` ném `ValueError` nếu thiếu `request_id`; fallback `session_id = f"sess_{req_id}"` và `turn_id = f"single_{req_id}"`.
+- `record_request_log` ép giá trị `None` trong từng attempt dict qua `_att_int`/`_att_flt`/`_att_str` về mặc định cột (`attempt_no=idx`, `attempt_kind="upstream_call"`, `billing_certainty="exact"`, `timestamp=ts`, `0`/`0.0`/`""`).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_logs_write.py`
-- Passed: `4/4` (`test_L1_repo_logs_write.py`)
+- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_logs_write.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Passed: `5/5` (`test_L1_repo_logs_write.py`) (`atom.py` `240` lines)

@@ -73,18 +73,23 @@ def set_autostart(enabled: bool, *, python_exe: str | None = None, reg_backend: 
     return True
 
 
+def _win_k32() -> Any:
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateMutexW.argtypes, k32.CreateMutexW.restype = (ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p), ctypes.c_void_p
+    k32.CloseHandle.argtypes, k32.CloseHandle.restype = (ctypes.c_void_p,), ctypes.c_bool
+    return k32
+
+
 class SingleInstanceGuard:
     """Prevent duplicate NH Router tray instances on the same host."""
-
     def __init__(self, mutex_name: str = "NHRouterTraySingleInstance", *, lock_dir: Path | None = None) -> None:
-        self.mutex_name = mutex_name
-        self.lock_dir = lock_dir
+        self.mutex_name, self.lock_dir = mutex_name, lock_dir
         self._handle: int | None = None
         self._fd: int | None = None
 
     def acquire(self) -> bool:
         if sys.platform == "win32":
-            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            k32 = _win_k32()
             handle = k32.CreateMutexW(None, False, self.mutex_name)
             if not handle or ctypes.get_last_error() == 183:
                 if handle:
@@ -92,17 +97,21 @@ class SingleInstanceGuard:
                 return False
             self._handle = int(handle)
             return True
+        import fcntl
         lock_base = self.lock_dir or get_settings().data_dir
         lock_base.mkdir(parents=True, exist_ok=True)
+        fd = os.open(str(lock_base / f"{self.mutex_name}.lock"), os.O_CREAT | os.O_RDWR, 0o600)
         try:
-            self._fd = os.open(str(lock_base / f"{self.mutex_name}.lock"), os.O_CREAT | os.O_EXCL | os.O_RDWR)
-            return True
-        except FileExistsError:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            os.close(fd)
             return False
+        self._fd = fd
+        return True
 
     def release(self) -> None:
         if self._handle is not None and sys.platform == "win32":
-            ctypes.WinDLL("kernel32", use_last_error=True).CloseHandle(self._handle)
+            _win_k32().CloseHandle(self._handle)
             self._handle = None
         if self._fd is not None:
             os.close(self._fd)
@@ -119,7 +128,6 @@ def copy_to_clipboard(text: str) -> bool:
             return True
     try:
         import tkinter as tk
-
         root = tk.Tk()
         root.withdraw()
         root.clipboard_clear()
@@ -154,10 +162,8 @@ def open_settings_dialog(cfg: TrayConfig, *, icon_path: Path | None = None) -> T
     root.title(f"Cấu hình NH Router v{ver}")
     root.resizable(False, False)
     if icon_path is not None and icon_path.is_file() and sys.platform == "win32":
-        try:
+        with suppress(Exception):
             root.iconbitmap(default=str(icon_path))
-        except Exception:
-            pass
     frm = ttk.Frame(root, padding=14)
     frm.grid(sticky="nsew")
     v_host = tk.StringVar(value=cfg.host)
@@ -173,19 +179,14 @@ def open_settings_dialog(cfg: TrayConfig, *, icon_path: Path | None = None) -> T
     for idx, (lbl, widget) in enumerate(rows):
         ttk.Label(frm, text=lbl).grid(row=idx, column=0, sticky="w", pady=4)
         widget.grid(row=idx, column=1, sticky="ew", pady=4, padx=(8, 0))
-    ttk.Checkbutton(frm, text="Cho phép Upstream cục bộ (loopback)", variable=v_loop).grid(
-        row=3, column=0, columnspan=2, sticky="w", pady=4
-    )
-    ttk.Checkbutton(frm, text="Tự chạy Server khi mở Khay hệ thống", variable=v_auto).grid(
-        row=4, column=0, columnspan=2, sticky="w", pady=4
-    )
+    checks = (("Cho phép Upstream cục bộ (loopback)", v_loop), ("Tự chạy Server khi mở Khay hệ thống", v_auto))
+    for r_i, (txt, var) in enumerate(checks, 3):
+        ttk.Checkbutton(frm, text=txt, variable=var).grid(row=r_i, column=0, columnspan=2, sticky="w", pady=4)
 
     def _on_save() -> None:
         try:
-            parsed = TrayConfig(
-                v_host.get().strip(), int(v_port.get().strip()), v_lvl.get().strip(),
-                v_loop.get(), v_auto.get(), tailnet_host=cfg.tailnet_host,
-            )
+            parsed = TrayConfig(v_host.get().strip(), int(v_port.get().strip()), v_lvl.get().strip(),
+                                v_loop.get(), v_auto.get(), tailnet_host=cfg.tailnet_host)
             result.append(parsed)
             root.destroy()
         except ValueError as exc:
@@ -202,6 +203,20 @@ def open_settings_dialog(cfg: TrayConfig, *, icon_path: Path | None = None) -> T
 
 class _NhTrayFileHandler(RotatingFileHandler):
     pass
+
+
+class _NhTrayExcepthook:
+    def __init__(self, lgr: logging.Logger, db_path: DbPath | None, prev_hook: Any) -> None:
+        self.lgr, self.db_path, self._nh_prev_hook = lgr, db_path, prev_hook
+
+    def __call__(self, exc_type: type[BaseException], exc_val: BaseException, exc_tb: Any) -> None:
+        clean = redact_secrets("".join(traceback.format_exception(exc_type, exc_val, exc_tb)))[:1024]
+        self.lgr.error("NH_TRAY_CRASH %s", clean)
+        if self.db_path is not None and Path(self.db_path).is_file():
+            ev = {"severity": "ERROR", "category": "lifecycle", "event_code": "NH_TRAY_CRASH",
+                  "component": "tray", "message_redacted": clean}
+            write_system_event_sync(self.db_path, ev)
+        self._nh_prev_hook(exc_type, exc_val, exc_tb)
 
 
 def configure_tray_logging(
@@ -221,21 +236,6 @@ def configure_tray_logging(
     fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
     lgr.addHandler(fh)
     lgr.setLevel(logging.INFO)
-    prev_hook = sys.excepthook
-
-    def _tray_excepthook(exc_type: type[BaseException], exc_val: BaseException, exc_tb: Any) -> None:
-        raw = "".join(traceback.format_exception(exc_type, exc_val, exc_tb))
-        clean = redact_secrets(raw)[:1024]
-        lgr.error("NH_TRAY_CRASH %s", clean)
-        if db_path is not None:
-            write_system_event_sync(
-                db_path,
-                {
-                    "severity": "ERROR", "category": "lifecycle", "event_code": "NH_TRAY_CRASH",
-                    "component": "tray", "message_redacted": clean,
-                },
-            )
-        prev_hook(exc_type, exc_val, exc_tb)
-
-    sys.excepthook = _tray_excepthook
+    prev_hook = getattr(sys.excepthook, "_nh_prev_hook", sys.excepthook)
+    sys.excepthook = _NhTrayExcepthook(lgr, db_path, prev_hook)
     return log_path

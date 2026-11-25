@@ -22,6 +22,7 @@ from app.atoms.L1_persistence.repo_catalog_clients import (
     get_credential_secret_for_runtime,
     get_leg,
     get_provider,
+    parse_catalog_int,
     reveal_api_key,
     update_leg,
 )
@@ -109,6 +110,22 @@ def _cmd_leg_update(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult
     with closing(open_cli_db()) as conn:
         with transaction(conn) as tx:
             cur = get_leg(tx, ns.leg_id, include_credentials=False)
+            for mx, al in (("max_context", "allow_context_up_to"), ("max_output", "allow_output_up_to")):
+                if mx in patch and al not in patch:
+                    new_mx = parse_catalog_int(patch[mx], mx)
+                    cur_al, cur_mx = int(cur[al]), int(cur[mx])
+                    patch[al] = new_mx if cur_al == cur_mx else min(cur_al, new_mx)
+            has_caps = "capabilities" in patch or "capabilities_json" in patch
+            has_cat = "catalog_capabilities" in patch or "catalog_capabilities_json" in patch
+            if has_caps and not has_cat:
+                raw_caps = patch["capabilities"] if "capabilities" in patch else patch["capabilities_json"]
+                if isinstance(raw_caps, dict):
+                    cat_caps = dict(cur.get("catalog_capabilities") or {})
+                    for ck, cv in raw_caps.items():
+                        if isinstance(cv, dict) and cv.get("supported") is True:
+                            prev_entry = cat_caps.get(ck)
+                            cat_caps[ck] = {**(prev_entry if isinstance(prev_entry, dict) else {}), "supported": True}
+                    patch["catalog_capabilities"] = cat_caps
             prov = get_provider(tx, cur["provider_id"])
             caps_val = make_catalog_caps_validator(
                 str(patch.get("model_id") or cur["model_id"]),

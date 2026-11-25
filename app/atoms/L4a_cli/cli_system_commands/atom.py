@@ -19,6 +19,8 @@ from app.atoms.L0_foundation.principal_auth import InvocationContext
 from app.atoms.L1_persistence.repo_logs_diagnostics import get_logging_doctor_stats
 from app.atoms.L1_persistence.sqlite_tx import read_transaction
 from app.atoms.L4a_cli.cli_runtime_core import (
+    EXIT_VALIDATION,
+    CliCommandError,
     CliResult,
     _discover_daemon_port,
     make_envelope,
@@ -191,11 +193,21 @@ def _cmd_doctor(_ns: argparse.Namespace, _ctx: InvocationContext) -> CliResult:
 
 
 def _cmd_serve(ns: argparse.Namespace, _ctx: InvocationContext) -> CliResult:
+    s = get_settings()
+    host = (s.host if ns.host is None else str(ns.host)).strip()
+    if not host:
+        raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", "--host cannot be empty")
+    raw_port = s.port if ns.port is None else ns.port
+    if isinstance(raw_port, bool):
+        raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", "--port must be in 1..65535")
+    try:
+        port = int(raw_port)
+    except (TypeError, ValueError) as exc:
+        raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", f"Invalid --port: {raw_port!r}") from exc
+    if not (1 <= port <= 65535):
+        raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", f"--port must be in 1..65535, got {port}")
     import uvicorn
 
-    s = get_settings()
-    host = ns.host or s.host
-    port = int(ns.port if ns.port is not None else s.port)
     prev = {k: os.environ.get(k) for k in ("NH_ROUTER_HOST", "NH_ROUTER_PORT")}
     os.environ["NH_ROUTER_HOST"] = host
     os.environ["NH_ROUTER_PORT"] = str(port)

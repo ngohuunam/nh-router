@@ -7,7 +7,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from app.atoms.L4a_cli.cli_runtime_core import CLI_ADMIN_CONTEXT
+from app.atoms.L4a_cli.cli_runtime import EXIT_VALIDATION, run_cli
+from app.atoms.L4a_cli.cli_runtime_core import CLI_ADMIN_CONTEXT, CliCommandError
 from app.atoms.L4a_cli.cli_system_commands import _cmd_doctor, _cmd_map, _cmd_schema, _cmd_serve
 
 
@@ -83,4 +84,39 @@ def test_m7_r2_doctor_reports_default_daemon_token_warning(monkeypatch: pytest.M
     res_ok = _cmd_doctor(argparse.Namespace(), CLI_ADMIN_CONTEXT)
     assert res_ok.data["daemon"]["default_daemon_token_warning"] is False
     assert "logging" in res_ok.data and "log_files" in res_ok.data["logging"]
+
+
+def test_rem20_serve_validates_host_and_port_before_mutating_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    import os
+    import uvicorn
+
+    called: list[tuple[str, str, int]] = []
+    monkeypatch.setattr(
+        uvicorn,
+        "run",
+        lambda target, host="127.0.0.1", port=8000, **_kw: called.append((target, host, port)),
+    )
+    monkeypatch.setenv("NH_ROUTER_HOST", "keep-host")
+    monkeypatch.setenv("NH_ROUTER_PORT", "9999")
+
+    for argv in (
+        ["serve", "--port", "0", "--json"],
+        ["serve", "--port", "70000", "--json"],
+        ["serve", "--host", "", "--json"],
+        ["serve", "--host", "   ", "--json"],
+    ):
+        assert run_cli(argv, emit=False)[0] == EXIT_VALIDATION
+
+    with pytest.raises(CliCommandError) as exc_info:
+        _cmd_serve(argparse.Namespace(host="127.0.0.1", port=True), CLI_ADMIN_CONTEXT)
+    assert exc_info.value.exit_code == EXIT_VALIDATION
+    assert called == []
+    assert os.environ["NH_ROUTER_HOST"] == "keep-host"
+    assert os.environ["NH_ROUTER_PORT"] == "9999"
+
+    _cmd_serve(argparse.Namespace(host=" 127.0.0.1 ", port=1), CLI_ADMIN_CONTEXT)
+    _cmd_serve(argparse.Namespace(host="127.0.0.1", port=65535), CLI_ADMIN_CONTEXT)
+    assert called == [("app.main:app", "127.0.0.1", 1), ("app.main:app", "127.0.0.1", 65535)]
+    assert os.environ["NH_ROUTER_HOST"] == "keep-host"
+    assert os.environ["NH_ROUTER_PORT"] == "9999"
 

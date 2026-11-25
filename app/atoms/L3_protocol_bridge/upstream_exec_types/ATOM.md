@@ -5,10 +5,10 @@ Layer: L3_protocol_bridge
 Tx: none
 CLI: none | Tool: none
 Test File: tests/atoms/test_L3_upstream_exec_types.py
-Verified At: 2026-11-24 23:00
+Verified At: 2026-11-25
 
 ## 1. Trách Nhiệm Nguyên Tử
-Định nghĩa kiểu dữ liệu thực thi upstream (`ExecutionOptions`, `AttemptTrace` kèm `warnings`, `error_code` & `error_wire_shape`, `OpenUpstreamStream`, `StreamConsumerResult` kèm `error_wire_shape`, `UpstreamExecutionOutcome` kèm `error_wire_shape`, `StreamConcurrencyError`) và semaphore điều phối luồng SSE đồng thời (`acquire_stream_slot`, `get_active_stream_count`, `reset_stream_semaphores`).
+Định nghĩa kiểu dữ liệu thực thi upstream (`ExecutionOptions`, `AttemptTrace` kèm `warnings`, `error_code` & `error_wire_shape`, `OpenUpstreamStream`, `StreamConsumerResult` kèm `error_wire_shape`, `wire_trace`, `error_class` & `terminal_error`, `UpstreamExecutionOutcome` kèm `error_wire_shape` & `stream_wire_trace`, `StreamConcurrencyError`) và semaphore điều phối luồng SSE đồng thời (`acquire_stream_slot`, `get_active_stream_count`, `reset_stream_semaphores`).
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
 - `StreamConcurrencyError`, `ExecutionOptions`, `AttemptTrace`, `OpenUpstreamStream`, `StreamConsumerResult`, `UpstreamExecutionOutcome`
@@ -19,4 +19,4 @@ Verified At: 2026-11-24 23:00
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_upstream_exec_types.py`
-- Passed: `3/3` PASS (`2026-11-24 23:00`, `atom.py`: `246` lines)
+- Passed: `4/4` PASS (`2026-11-25`, `atom.py`: `247` lines)

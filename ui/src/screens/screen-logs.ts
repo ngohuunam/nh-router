@@ -178,6 +178,9 @@ function parseHops(summary: string, finalErr: boolean): NhPathHop[] {
 export class NhScreenLogs extends LitElement {
   @property({ type: String }) initialLegId = "";
   @property({ type: String }) initialFilter = "";
+  @property({ type: String }) initialView: "requests" | "turns" | "" = "";
+  @property({ type: String }) openRequestId = "";
+  @property({ type: String }) openTurnKey = "";
   @property({ type: Number }) refreshTick = 0;
 
   @state() private viewMode: "requests" | "turns" = "requests";
@@ -199,6 +202,14 @@ export class NhScreenLogs extends LitElement {
   @state() private detail: LogRequestItem | null = null;
   @state() private diagnostics: LogDiagnosticsResponse | null = null;
   @state() private turnChildren: Record<string, { items: NhTurnChildRequest[]; total: number; loading: boolean }> = {};
+  @state() private expandedTurns: Record<string, boolean> = {};
+
+  private _pendingOpenRequestId = "";
+  private _pendingOpenTurnKey = "";
+  private _reloadAfterUpdate = false;
+  private _loadSeq = 0;
+  private _nextTurnChildSeq = 0;
+  private _turnChildSeq: Record<string, number> = {};
 
   protected createRenderRoot() { return this; }
 
@@ -206,6 +217,10 @@ export class NhScreenLogs extends LitElement {
     super.connectedCallback();
     if (this.initialLegId) this.legId = this.initialLegId;
     if (this.initialFilter) this.outcome = this.initialFilter;
+    if (this.initialView === "requests" || this.initialView === "turns") this.viewMode = this.initialView;
+    else if (this.openTurnKey) this.viewMode = "turns";
+    if (this.openRequestId) this._pendingOpenRequestId = this.openRequestId;
+    if (this.openTurnKey) this._pendingOpenTurnKey = this.openTurnKey;
     window.addEventListener("nh-sse-event", this._onSse);
     void this._load(true);
     void apiGet<{ tags: Array<{ tag: string }> }>("/api/logs/tags").then((r) => { this.allTags = (r.tags ?? []).map((t) => t.tag); }).catch(() => undefined);
@@ -213,17 +228,83 @@ export class NhScreenLogs extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this._loadSeq += 1;
+    this._turnChildSeq = {};
     window.removeEventListener("nh-sse-event", this._onSse);
   }
 
+  protected willUpdate(changed: PropertyValues<this>) {
+    if (!this.hasUpdated) return;
+    if (changed.has("initialView") && (this.initialView === "requests" || this.initialView === "turns") && this.viewMode !== this.initialView) {
+      this.viewMode = this.initialView;
+      this.page = 1;
+      if (this.viewMode !== "turns") {
+        this._turnChildSeq = {};
+        if (Object.keys(this.turnChildren).length > 0) this.turnChildren = {};
+      }
+      this._reloadAfterUpdate = true;
+    }
+    if (changed.has("initialLegId") && this.legId !== this.initialLegId) {
+      this.legId = this.initialLegId;
+      this.page = 1;
+      this._reloadAfterUpdate = true;
+    }
+    if (changed.has("initialFilter") && this.outcome !== this.initialFilter) {
+      this.outcome = this.initialFilter;
+      this.page = 1;
+      this._reloadAfterUpdate = true;
+    }
+    if (changed.has("openRequestId") && this.openRequestId) {
+      this._pendingOpenRequestId = this.openRequestId;
+    }
+    if (changed.has("openTurnKey") && this.openTurnKey) {
+      this._pendingOpenTurnKey = this.openTurnKey;
+      if (!this.initialView && this.viewMode !== "turns") {
+        this.viewMode = "turns";
+        this.page = 1;
+        this._reloadAfterUpdate = true;
+      }
+    }
+  }
+
   protected updated(changed: PropertyValues<this>) {
-    if (changed.has("refreshTick") && changed.get("refreshTick") !== undefined) void this._load(false);
+    const reload = this._reloadAfterUpdate;
+    this._reloadAfterUpdate = false;
+    if (reload || (changed.has("refreshTick") && changed.get("refreshTick") !== undefined)) {
+      void this._load(reload);
+    } else if (!this.loading && (this._pendingOpenRequestId || this._pendingOpenTurnKey)) {
+      queueMicrotask(() => { void this._consumePendingDeepLinks(); });
+    }
+  }
+
+  private _refreshTurnChildrenOnSse(): void {
+    if (this.viewMode !== "turns") {
+      this._turnChildSeq = {};
+      if (Object.keys(this.turnChildren).length > 0) this.turnChildren = {};
+      return;
+    }
+    const next: typeof this.turnChildren = {};
+    const toReload: Array<[string, string]> = [];
+    for (const [key, isExpanded] of Object.entries(this.expandedTurns)) {
+      if (!isExpanded) continue;
+      if (this.turnChildren[key]) next[key] = this.turnChildren[key];
+      const sepIdx = key.indexOf("::");
+      const sid = sepIdx >= 0 ? key.slice(0, sepIdx) : "";
+      const tid = sepIdx >= 0 ? key.slice(sepIdx + 2) : "";
+      if (sid && tid) toReload.push([sid, tid]);
+    }
+    this._turnChildSeq = {};
+    this.turnChildren = next;
+    for (const [sid, tid] of toReload) {
+      void this._loadTurnChildren(sid, tid, 0);
+    }
   }
 
   private _onSse = (e: Event) => {
     if ((e as CustomEvent<{ ev: string }>).detail?.ev === "request_logged") {
       if (this.page === 1) void this._load(false);
       else this.newRowsCount += 1;
+      this._refreshTurnChildrenOnSse();
     }
   };
 
@@ -238,22 +319,64 @@ export class NhScreenLogs extends LitElement {
   }
 
   private async _load(showSkeleton: boolean): Promise<void> {
+    const seq = ++this._loadSeq;
+    const targetView = this.viewMode;
     if (showSkeleton) this.loading = true;
     this.error = "";
+    let loadedOk = false;
     try {
       const qs = new URLSearchParams({ page: String(this.page), page_size: String(this.pageSize) });
       for (const [k, v] of Object.entries(this._filterParams())) if (v) qs.set(k, v);
-      const endpoint = this.viewMode === "requests" ? `/api/logs/requests?${qs}` : `/api/logs/turns?${qs}`;
+      const endpoint = targetView === "requests" ? `/api/logs/requests?${qs}` : `/api/logs/turns?${qs}`;
       const res = await apiGet<{ total: number; summary: Record<string, number>; items: unknown[] }>(endpoint);
+      if (seq !== this._loadSeq || targetView !== this.viewMode) return;
       this.total = res.total ?? 0;
       this.summary = res.summary ?? {};
-      if (this.viewMode === "requests") this.requests = (res.items ?? []) as LogRequestItem[];
-      else this.turns = (res.items ?? []) as LogTurnItem[];
+      if (targetView === "requests") this.requests = (res.items ?? []) as LogRequestItem[];
+      else {
+        this.turns = (res.items ?? []) as LogTurnItem[];
+        for (const t of this.turns) {
+          const key = `${t.session_id}::${t.turn_id}`;
+          if (this.expandedTurns[key] && !this.turnChildren[key]) {
+            void this._loadTurnChildren(t.session_id, t.turn_id, 0);
+          }
+        }
+      }
       this.newRowsCount = 0;
+      loadedOk = true;
     } catch (err) {
+      if (seq !== this._loadSeq || targetView !== this.viewMode) return;
       this.error = err instanceof Error ? err.message : String(err);
     } finally {
-      this.loading = false;
+      if (seq === this._loadSeq) this.loading = false;
+    }
+    if (loadedOk && seq === this._loadSeq && targetView === this.viewMode) {
+      await this.updateComplete;
+      if (seq === this._loadSeq && targetView === this.viewMode) {
+        await this._consumePendingDeepLinks();
+      }
+    }
+  }
+
+  private async _consumePendingDeepLinks(): Promise<void> {
+    const reqId = this._pendingOpenRequestId;
+    const turnKey = this._pendingOpenTurnKey;
+    if (!reqId && !turnKey) return;
+    this._pendingOpenRequestId = "";
+    this._pendingOpenTurnKey = "";
+    if (this.openRequestId) this.openRequestId = "";
+    if (this.openTurnKey) this.openTurnKey = "";
+    this.dispatchEvent(new CustomEvent("nh-logs-nav-consumed", { bubbles: true }));
+    if (reqId) {
+      await this._openDetail(reqId);
+    } else if (turnKey) {
+      const sepIdx = turnKey.indexOf("::");
+      const sid = sepIdx >= 0 ? turnKey.slice(0, sepIdx) : "";
+      const tid = sepIdx >= 0 ? turnKey.slice(sepIdx + 2) : turnKey;
+      if (sid && tid) {
+        this.expandedTurns = { ...this.expandedTurns, [turnKey]: true };
+        await this._loadTurnChildren(sid, tid, 0);
+      }
     }
   }
 
@@ -275,13 +398,16 @@ export class NhScreenLogs extends LitElement {
   }
 
   private async _loadTurnChildren(sessionId: string, turnId: string, offset = 0): Promise<void> {
+    if (this.viewMode !== "turns") return;
     const key = `${sessionId}::${turnId}`;
+    const seq = (this._turnChildSeq[key] = ++this._nextTurnChildSeq);
     const prev = this.turnChildren[key]?.items ?? [];
     this.turnChildren = { ...this.turnChildren, [key]: { items: prev, total: this.turnChildren[key]?.total ?? 0, loading: true } };
     try {
       const res = await apiGet<{ items: LogRequestItem[]; turn_totals?: { cnt?: number } }>(
         `/api/logs/turns/${encodeURIComponent(sessionId)}/${encodeURIComponent(turnId)}/requests?offset=${offset}&limit=10`,
       );
+      if (seq !== this._turnChildSeq[key] || this.viewMode !== "turns") return;
       const mapped: NhTurnChildRequest[] = (res.items ?? []).map((r) => {
         const stBadge = formatErrorStageBadge(r);
         const childStatus: NhTurnChildRequest["status"] =
@@ -321,6 +447,7 @@ export class NhScreenLogs extends LitElement {
         [key]: { items: offset === 0 ? mapped : [...prev, ...mapped], total: res.turn_totals?.cnt ?? mapped.length, loading: false },
       };
     } catch {
+      if (seq !== this._turnChildSeq[key] || this.viewMode !== "turns") return;
       this.turnChildren = { ...this.turnChildren, [key]: { items: prev, total: prev.length, loading: false } };
     }
   }
@@ -442,7 +569,15 @@ export class NhScreenLogs extends LitElement {
             label="Chế độ xem logs"
             .options=${[{ value: "requests", label: "Theo Request" }, { value: "turns", label: "Theo Lượt prompt" }]}
             .value=${this.viewMode}
-            @nh-change=${(e: CustomEvent<{ value: string }>) => { this.viewMode = e.detail.value as "requests" | "turns"; this.page = 1; void this._load(true); }}
+            @nh-change=${(e: CustomEvent<{ value: string }>) => {
+              this.viewMode = e.detail.value as "requests" | "turns";
+              this.page = 1;
+              if (this.viewMode !== "turns") {
+                this._turnChildSeq = {};
+                if (Object.keys(this.turnChildren).length > 0) this.turnChildren = {};
+              }
+              void this._load(true);
+            }}
           ></nh-segmented>
           <a class="nh-nav-tab" style="border:1px solid var(--border);display:inline-flex;align-items:center;gap:0.25rem;text-decoration:none;" href=${csvUrl} download="nh-router-logs.csv">${icons.download(13)} CSV</a>
         </div>
@@ -462,7 +597,7 @@ export class NhScreenLogs extends LitElement {
           this.page = 1;
           void this._load(true);
         }}
-        @nh-filter-reset=${() => { this.q = ""; this.outcome = ""; this.legId = ""; this.cacheStatus = ""; this.requestType = ""; this.page = 1; void this._load(true); }}
+        @nh-filter-reset=${() => { this.q = ""; this.outcome = ""; this.legId = ""; this.cacheStatus = ""; this.requestType = ""; this.page = 1; }}
       ></nh-quick-filter>
 
       <nh-collapsible
@@ -574,8 +709,12 @@ export class NhScreenLogs extends LitElement {
                     .tags=${(t.tags ?? []).map((x) => x.tag)}
                     .requests=${ch?.items ?? []}
                     total-child-count=${ch?.total ?? t.request_count}
+                    ?expanded=${Boolean(this.expandedTurns[key])}
                     ?loading=${Boolean(ch?.loading)}
-                    @nh-turn-toggle=${(e: CustomEvent<{ expanded: boolean }>) => { if (e.detail.expanded && !ch) void this._loadTurnChildren(t.session_id, t.turn_id, 0); }}
+                    @nh-turn-toggle=${(e: CustomEvent<{ expanded: boolean }>) => {
+                      this.expandedTurns = { ...this.expandedTurns, [key]: e.detail.expanded };
+                      if (e.detail.expanded && !ch) void this._loadTurnChildren(t.session_id, t.turn_id, 0);
+                    }}
                     @nh-turn-load-more=${(e: CustomEvent<{ offset: number }>) => void this._loadTurnChildren(t.session_id, t.turn_id, e.detail.offset)}
                     @nh-turn-request-select=${(e: CustomEvent<{ requestId: string }>) => void this._openDetail(e.detail.requestId)}
                   ></nh-turn-row>`;
@@ -637,7 +776,9 @@ export class NhScreenLogs extends LitElement {
                     dstProto: a.dst_proto,
                     maskedKey: a.key_masked,
                     statusCode: a.status_code,
-                    outcome: a.attempt_kind === "gate_blocked" ? "gate_blocked" : (a.status_code && a.status_code >= 400 ? "error" : "ok"),
+                    outcome: a.attempt_kind === "gate_blocked"
+                      ? "gate_blocked"
+                      : ((a.status_code && a.status_code >= 400) || Boolean(a.error_class) || Boolean(a.error_message) ? "error" : "ok"),
                     latencyMs: a.latency_ms,
                     scriptAction: a.script_action,
                     gateReason: a.gate_reason,

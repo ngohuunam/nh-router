@@ -5,7 +5,7 @@ Tx: none | Inputs: FastAPI Request and filter query params -> Outputs: JSONRespo
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 import math
 from typing import Any
 
@@ -48,10 +48,13 @@ def _since(raw: str | None) -> str | float:
             raise to_http_error(ValueError(f"Invalid since_ts '{raw}'"))
         return num
     try:
-        datetime.fromisoformat(txt.replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(txt.replace("Z", "+00:00"))
+        ts = (dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt).timestamp()
     except ValueError as exc:
         raise to_http_error(ValueError(f"Invalid since_ts '{raw}'")) from exc
-    return txt
+    if not math.isfinite(ts) or ts < 0:
+        raise to_http_error(ValueError(f"Invalid since_ts '{raw}'"))
+    return ts
 
 
 @router.get("/api/logs/requests/{request_id}/diagnostics")

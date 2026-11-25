@@ -129,6 +129,17 @@ def _chk_es(es: dict[str, Any], cb: Callable[[Mapping[str, Any]], None] | None) 
     return es
 
 
+def _chk_gate_caps(caps: dict[str, Any], field: str) -> dict[str, Any]:
+    for ck, cv in caps.items():
+        if ck not in DEFAULT_LEG_CAPABILITIES or not isinstance(cv, Mapping):
+            raise CatalogValidationError(f"{field}.{ck} is invalid")
+        if "supported" in cv and not isinstance(cv["supported"], bool):
+            raise CatalogValidationError(f"{field}.{ck}.supported must be a boolean")
+        if "mode" in cv and (not isinstance(cv["mode"], str) or cv["mode"] not in {"allow", "block"}):
+            raise CatalogValidationError(f"{field}.{ck}.mode must be 'allow' or 'block'")
+    return caps
+
+
 def create_leg(
     conn: sqlite3.Connection,
     data: Mapping[str, Any],
@@ -146,7 +157,8 @@ def create_leg(
     ac = parse_catalog_int(data.get("allow_context_up_to", min(128000, mc)), "allow_context_up_to")
     ao = parse_catalog_int(data.get("allow_output_up_to", min(8192, mo)), "allow_output_up_to")
     _chk_bounds(mc, ac, mo, ao)
-    caps = pick_json_field(data, "capabilities", DEFAULT_LEG_CAPABILITIES, dict)
+    caps = _chk_gate_caps(pick_json_field(data, "capabilities", DEFAULT_LEG_CAPABILITIES, dict), "capabilities")
+    cat_caps = _chk_gate_caps(pick_json_field(data, "catalog_capabilities", caps, dict), "catalog_capabilities")
     pcaps = _chk_pcaps(pick_json_field(data, "protocol_capabilities", {}, dict), prov["protocol"], caps_validator)
     tw = _chk_tw(pick_json_field(data, "time_windows", [], list), time_windows_validator)
     es = _chk_es(pick_json_field(data, "error_script", DEFAULT_ERROR_SCRIPT, dict), error_script_validator)
@@ -162,7 +174,7 @@ def create_leg(
         "allow_context_up_to": ac,
         "max_output": mo,
         "allow_output_up_to": ao,
-        "catalog_capabilities_json": json.dumps(pick_json_field(data, "catalog_capabilities", caps, dict)),
+        "catalog_capabilities_json": json.dumps(cat_caps),
         "capabilities_json": json.dumps(caps),
         "protocol_capabilities_json": json.dumps(pcaps),
         "time_windows_json": json.dumps(tw),
@@ -213,6 +225,8 @@ def update_leg(
             obj = pick_json_field({k: v}, b, def_val, exp_t)
             if b == "protocol_capabilities":
                 val: Any = _chk_pcaps(obj, prov["protocol"], caps_validator)
+            elif b in {"capabilities", "catalog_capabilities"}:
+                val = _chk_gate_caps(obj, b)
             elif b == "time_windows":
                 val = _chk_tw(obj, time_windows_validator)
             elif b == "error_script":

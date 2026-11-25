@@ -3,9 +3,11 @@ import { html } from "lit";
 import "../components/common/collapsible";
 import "../screens/screen-providers";
 import "../screens/screen-logs";
+import "../screens/screen-studio";
+import type { NhScreenStudio } from "../screens/screen-studio";
 import "../main";
 import { calcCachePct } from "../lib/format-vi";
-import { applyDraftOpWithState, getActiveDraft, setActiveDraft } from "../lib/draft-store";
+import { applyDraftOpWithState, ensureActiveDraft, getActiveDraft, setActiveDraft } from "../lib/draft-store";
 import type { NhCollapsible } from "../components/common/collapsible";
 
 const MOCK_PROVIDERS = [
@@ -77,6 +79,8 @@ function stubRouterFetch() {
 }
 
 afterEach(() => {
+  setActiveDraft(null);
+  sessionStorage.clear();
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
 });
@@ -213,5 +217,142 @@ describe("UI E2E Regressions", () => {
     });
     await expect(applyDraftOpWithState("create_template", { name: "X" }, (s) => s, 2)).rejects.toThrow(/Draft not found/);
     expect(getActiveDraft()).toBeNull();
+  });
+
+  it("discards empty draft on base_version mismatch in ensureActiveDraft while keeping dirty draft (REM-24)", async () => {
+    setActiveDraft({
+      draft_id: "draft-empty-v2",
+      base_version: 2,
+      draft_revision: 1,
+      changes_count: 0,
+      summary_lines: [],
+      is_destructive: false,
+      state: { templates: [], leg_overrides: {}, client_assignments: {} },
+    });
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const u = String(input);
+      calls.push(`${init?.method ?? "GET"} ${u}`);
+      if (u.endsWith("/api/routing/drafts") && init?.method === "POST") {
+        return jsonRes({
+          draft_id: "draft-v3",
+          base_version: 3,
+          draft_revision: 1,
+          state: { templates: [], leg_overrides: {}, client_assignments: {} },
+        });
+      }
+      return jsonRes({ ok: true });
+    }));
+
+    const fresh = await ensureActiveDraft(3);
+    expect(fresh.draft_id).toBe("draft-v3");
+    expect(fresh.base_version).toBe(3);
+    expect(calls.some((c) => c.includes("DELETE /api/routing/drafts/draft-empty-v2"))).toBe(true);
+
+    // Dirty draft with base_version=2 is preserved even when ensureActiveDraft(3) is called
+    setActiveDraft({
+      draft_id: "draft-dirty-v2",
+      base_version: 2,
+      draft_revision: 2,
+      changes_count: 1,
+      summary_lines: ["1 change"],
+      is_destructive: false,
+      state: { templates: [], leg_overrides: {}, client_assignments: {} },
+    });
+    const kept = await ensureActiveDraft(3);
+    expect(kept.draft_id).toBe("draft-dirty-v2");
+    expect(kept.changes_count).toBe(1);
+  });
+
+  it("invalidates Studio simulation empty draft on routing_committed SSE and preserves non-empty draft (REM-24)", async () => {
+    let curVersion = 2;
+    const postBodies: Array<{ url: string; body: Record<string, unknown> }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const u = String(input);
+      const parsedBody = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+      if (init?.method === "POST") postBodies.push({ url: u, body: parsedBody });
+      if (u.includes("/api/routing/state")) {
+        return jsonRes({
+          version: curVersion,
+          templates: [{ id: "tpl-std", name: "Chuẩn", sort_order: 0, leg_ids: ["A-1"] }],
+          clients: [{ id: "c1", name: "Cursor", enabled: true }],
+        });
+      }
+      if (u.includes("/api/routing/catalog")) {
+        return jsonRes({
+          providers: [{ id: "p1", name: "Anthropic", status: "active" }],
+          legs: [{
+            id: "A-1", provider_id: "p1", name: "Sonnet", model_id: "claude-sonnet-4", enabled: true,
+            max_context: 200000, allow_context_up_to: 200000,
+            capabilities: { TEXT: { supported: true, mode: "allow" } },
+            error_script_preset: "standard", error_script: {},
+            credentials: [{ id: "k1", status: "active" }],
+          }],
+        });
+      }
+      if (u.endsWith("/api/routing/drafts") && init?.method === "POST") {
+        return jsonRes({
+          draft_id: curVersion === 2 ? "d-sim" : "d-v3",
+          base_version: curVersion,
+          draft_revision: 1,
+          state: { templates: [{ id: "tpl-std", name: "Chuẩn", sort_order: 0, leg_ids: ["A-1"] }], leg_overrides: {}, client_assignments: {} },
+        });
+      }
+      if (u.includes("/simulate")) {
+        return jsonRes({ final_status: 200, outcome_category: "success", path_summary: "A-1", steps: [] });
+      }
+      if (u.includes("/ops")) return jsonRes({ draft_revision: 2 });
+      if (u.includes("/diff")) return jsonRes({ draft_revision: 2, changes_count: 1, summary_lines: ["toggle A-1"], is_destructive: false });
+      return jsonRes({ ok: true });
+    }));
+
+    const el = document.createElement("nh-screen-studio") as NhScreenStudio;
+    document.body.appendChild(el);
+    await vi.waitFor(() => {
+      expect(el.textContent).toContain("Phiên bản v2");
+      expect(el.querySelector("nh-leg-card")).not.toBeNull();
+    });
+
+    // Open Simulate dialog and run simulation -> creates empty draft d-sim (base_version: 2)
+    const simOpenBtn = Array.from(el.querySelectorAll<HTMLElement>("nh-button")).find((b) => b.getAttribute("label") === "Mô phỏng")!;
+    simOpenBtn.querySelector("button")!.click();
+    await el.updateComplete;
+    const simDlg = el.querySelector("#studio-sim-dlg")!;
+    const runSimBtn = Array.from(simDlg.querySelectorAll<HTMLElement>("nh-button")).find((b) => b.getAttribute("label") === "Chạy mô phỏng")!;
+    runSimBtn.querySelector("button")!.click();
+    await vi.waitFor(() => {
+      expect(getActiveDraft()?.draft_id).toBe("d-sim");
+      expect(getActiveDraft()?.changes_count).toBe(0);
+    });
+
+    // External commit updates server version to 3 and emits routing_committed SSE
+    curVersion = 3;
+    window.dispatchEvent(new CustomEvent("nh-sse-event", { detail: { ev: "routing_committed", data: { version: 3 } } }));
+    await vi.waitFor(() => {
+      expect(getActiveDraft()).toBeNull();
+      expect(el.textContent).toContain("Phiên bản v3");
+    });
+
+    // Toggling leg now creates fresh draft at base_version=3 (not d-sim/ops)
+    const card = el.querySelector("nh-leg-card")!;
+    card.dispatchEvent(new CustomEvent("nh-leg-toggle", { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(postBodies.some((p) => p.url.endsWith("/api/routing/drafts") && p.body.base_version === 3)).toBe(true);
+      expect(postBodies.some((p) => p.url.includes("/d-sim/ops"))).toBe(false);
+      expect(getActiveDraft()?.draft_id).toBe("d-v3");
+      expect(getActiveDraft()?.changes_count).toBe(1);
+    });
+    await el.updateComplete;
+    expect(el.querySelector("nh-process-bar")).not.toBeNull();
+
+    // Another SSE event while Studio has a non-empty draft MUST NOT wipe the dirty draft
+    curVersion = 4;
+    window.dispatchEvent(new CustomEvent("nh-sse-event", { detail: { ev: "routing_committed", data: { version: 4 } } }));
+    await vi.waitFor(() => {
+      expect(el.textContent).toContain("Phiên bản v4");
+    });
+    expect(getActiveDraft()?.draft_id).toBe("d-v3");
+    expect(getActiveDraft()?.changes_count).toBe(1);
+    expect(el.querySelector("nh-process-bar")).not.toBeNull();
   });
 });

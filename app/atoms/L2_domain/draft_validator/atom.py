@@ -128,8 +128,13 @@ def _validate_state(
             errors.append(f"{lid}.error_script_preset không hợp lệ: {fields['error_script_preset']!r}")
             can_overlay = False
         if "error_script" in fields:
+            live_lg = live_legs[str(lid)]
+            prev_p = str(live_lg.get("error_script_preset") or "")
+            eff_p = str(fields.get("error_script_preset") or prev_p or "standard")
+            reset_b = eff_p != "custom" and "error_script_preset" in fields and eff_p != prev_p
+            base_es = None if reset_b else live_lg.get("error_script")
             try:
-                normalize_error_script(fields["error_script"], preset=str(fields.get("error_script_preset") or "custom"))
+                normalize_error_script(fields["error_script"], preset=eff_p, base_script=base_es)
             except ErrorScriptValidationError as exc:
                 errors.append(f"{lid}.error_script: {exc}")
                 can_overlay = False

@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import argparse
 from contextlib import closing
+from datetime import datetime, timezone
+import math
 from typing import Any
 
 from app.atoms.L0_foundation.principal_auth import InvocationContext, Permission, require_permission
@@ -33,8 +35,26 @@ def _pos_int(val: int, flag: str) -> int:
     return int(val)
 
 
-def _opt_since(raw: str) -> str:
-    return str(raw or "").strip()
+def _opt_since(raw: Any) -> str | float:
+    txt = str(raw or "").strip()
+    if not txt:
+        return ""
+    try:
+        num: float | None = float(txt)
+    except ValueError:
+        num = None
+    if num is not None:
+        if not math.isfinite(num) or num < 0:
+            raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", f"Invalid --since timestamp: {raw!r}")
+        return num
+    try:
+        dt = datetime.fromisoformat(txt.replace("Z", "+00:00"))
+        ts = (dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt).timestamp()
+    except ValueError as exc:
+        raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", f"Invalid --since timestamp: {raw!r}") from exc
+    if not math.isfinite(ts) or ts < 0:
+        raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", f"Invalid --since timestamp: {raw!r}")
+    return ts
 
 
 def _validate_sev(raw: str | None) -> str:

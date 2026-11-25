@@ -26,6 +26,7 @@ export class NhSegmented extends LitElement {
   @property({ type: String }) hint = "";
   @property({ type: Boolean }) disabled = false;
   @property({ type: String }) size: NhSegmentedSize = "md";
+  @property({ type: Boolean, attribute: "allow-unmatched" }) allowUnmatched = false;
 
   protected createRenderRoot() {
     return this;
@@ -40,7 +41,8 @@ export class NhSegmented extends LitElement {
     const opts = this._resolvedOptions;
     if (opts.length === 0) return -1;
     const idx = opts.findIndex((o) => o.value === this.value);
-    return idx >= 0 ? idx : 0;
+    if (idx >= 0) return idx;
+    return this.allowUnmatched ? -1 : 0;
   }
 
   private _selectOption(option: NhSegmentedOption, previousValue: string) {
@@ -100,7 +102,10 @@ export class NhSegmented extends LitElement {
     const nextOpt = opts[targetIndex];
     if (!nextOpt) return;
 
-    const prevValue = opts[this._selectedIndex]?.value ?? "";
+    const selectedIdx = this._selectedIndex;
+    const prevValue = selectedIdx >= 0
+      ? (opts[selectedIdx]?.value ?? "")
+      : (this.allowUnmatched ? this.value : "");
     this._selectOption(nextOpt, prevValue);
 
     const buttons = this.querySelectorAll<HTMLButtonElement>('[role="radio"]');
@@ -130,8 +135,11 @@ export class NhSegmented extends LitElement {
   render() {
     const opts = this._resolvedOptions;
     const selectedIdx = this._selectedIndex;
-    const selectedValue = selectedIdx >= 0 ? (opts[selectedIdx]?.value ?? "") : "";
+    const selectedValue = selectedIdx >= 0
+      ? (opts[selectedIdx]?.value ?? "")
+      : (this.allowUnmatched ? this.value : "");
     const firstEnabledIdx = opts.findIndex((o) => !o.disabled);
+    const fallbackToFirst = selectedIdx < 0 || Boolean(opts[selectedIdx]?.disabled);
 
     const rootClasses = [
       "nh-segmented",
@@ -155,7 +163,7 @@ export class NhSegmented extends LitElement {
             const tabIdx =
               isDisabled
                 ? -1
-                : selected || (selectedIdx >= 0 && opts[selectedIdx]?.disabled && idx === firstEnabledIdx)
+                : selected || (fallbackToFirst && idx === firstEnabledIdx)
                   ? 0
                   : -1;
 

@@ -16,10 +16,7 @@ from protocol_bridge import ProtocolBridgeError
 
 from app.atoms.L0_foundation.crypto_aead import redact_secrets
 from app.atoms.L0_foundation.principal_auth import InvocationContext, Permission, require_permission
-from app.atoms.L0_foundation.ssrf_net_guard import (
-    SsrfBlockedError,
-    validate_provider_base_url,
-)
+from app.atoms.L0_foundation.ssrf_net_guard import SsrfBlockedError
 from app.atoms.L1_persistence.repo_catalog_clients import (
     CatalogValidationError,
     create_provider,
@@ -50,6 +47,8 @@ from app.atoms.L4a_cli.cli_runtime import (
     notify_daemon_reload,
     open_cli_db,
 )
+
+_URL_SYNTAX_CODES = frozenset({"blocked_scheme", "missing_host"})
 
 
 def _parse_bool(raw: Any) -> bool:
@@ -126,10 +125,15 @@ def _cmd_provider_add(ns: argparse.Namespace, ctx: InvocationContext) -> CliResu
         "topup_url", "manage_url", "plan_name", "quota_unit", "quota_limit", "reset_day",
     )
     data = _collect(ns, scalars, ("protocol_capabilities_json", "extra_json"))
-    validate_provider_base_url(str(data["base_url"]), resolve_dns=False)
-    with closing(open_cli_db()) as conn:
-        with transaction(conn) as tx:
-            prov = create_provider(tx, data, caps_validator=make_catalog_caps_validator())
+    try:
+        with closing(open_cli_db()) as conn:
+            with transaction(conn) as tx:
+                prov = create_provider(tx, data, caps_validator=make_catalog_caps_validator())
+    except CatalogValidationError as exc:
+        cause = exc.__cause__
+        if isinstance(cause, SsrfBlockedError) and cause.code not in _URL_SYNTAX_CODES:
+            raise
+        raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", str(exc)) from exc
     return CliResult(
         data={"provider": prov, **notify_daemon_reload()},
         next_suggested_commands=[f"nhctl leg add --provider {prov['id']} --model <model> --json"],
@@ -147,11 +151,15 @@ def _cmd_provider_update(ns: argparse.Namespace, ctx: InvocationContext) -> CliR
     patch = _collect(ns, scalars, ("protocol_capabilities_json", "extra_json"))
     if not patch:
         raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", "At least one update flag is required")
-    if "base_url" in patch:
-        validate_provider_base_url(str(patch["base_url"]), resolve_dns=False)
-    with closing(open_cli_db()) as conn:
-        with transaction(conn) as tx:
-            prov = update_provider(tx, ns.provider_id, patch, caps_validator=make_catalog_caps_validator())
+    try:
+        with closing(open_cli_db()) as conn:
+            with transaction(conn) as tx:
+                prov = update_provider(tx, ns.provider_id, patch, caps_validator=make_catalog_caps_validator())
+    except CatalogValidationError as exc:
+        cause = exc.__cause__
+        if isinstance(cause, SsrfBlockedError) and cause.code not in _URL_SYNTAX_CODES:
+            raise
+        raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", str(exc)) from exc
     return CliResult(data={"provider": prov, **notify_daemon_reload()}, command="provider update")
 
 

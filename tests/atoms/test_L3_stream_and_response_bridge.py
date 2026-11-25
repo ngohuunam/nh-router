@@ -1161,3 +1161,249 @@ def test_wire_trace_persisted_for_non_stream_and_timeout_error(tmp_path: Path, m
     assert ws_to["error_stage"]["code"] == "upstream_timeout_pre_byte"
     assert set(ws_to["stages"]) == {"client_req", "upstream_req", "upstream_res", "client_res"}
     assert prompt_canary not in json.dumps(ws_to)
+
+
+def test_bug07_live_sse_midstream_disconnect_499_retains_wire_trace_diagnostics(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key_str = Fernet.generate_key().decode()
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", key_str)
+    db_path = tmp_path / "b7_499.db"
+    snap = _build_two_leg_db_snapshot(db_path, key_str, leg1_proto="openai", leg2_proto="openai")
+    cli = snap.clients_by_id["cli-assistant"]
+
+    from app.atoms.L1_persistence.repo_logs_diagnostics import get_request_diagnostics_bundle
+
+    class _TwoEventStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b'data: {"id":"c1","object":"chat.completion.chunk","model":"gpt-4o","choices":[{"index":0,"delta":{"content":"first"},"finish_reason":null}]}\n\n'
+            yield b'data: {"id":"c1","object":"chat.completion.chunk","model":"gpt-4o","choices":[{"index":0,"delta":{"content":"second"},"finish_reason":"stop"}]}\n\n'
+            yield b"data: [DONE]\n\n"
+
+    async def _run() -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(
+                lambda _r: httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=_TwoEventStream())
+            ),
+            follow_redirects=False,
+        ) as client:
+            res = await bridge_proxy_request(
+                endpoint_path="/v1/chat/completions",
+                headers={},
+                payload={"model": "router", "stream": True, "messages": [{"role": "user", "content": "hi"}]},
+                client=cli,
+                snapshot=snap,
+                request_id="req-b7-499",
+                db_path=db_path,
+                http_client=client,
+                buffer_stream=False,
+            )
+            assert res.ok is True and res.stream_iter is not None
+            first = await anext(res.stream_iter)
+            assert b"first" in first
+            # Disconnect after bridge_proxy_request returned and exited its bind_log_context
+            await res.stream_iter.aclose()
+
+    asyncio.run(_run())
+    with sqlite3.connect(db_path) as rconn:
+        rconn.row_factory = sqlite3.Row
+        bundle = get_request_diagnostics_bundle(rconn, "req-b7-499")
+    assert bundle["request"]["status_code"] == 499
+    ev_wt = next(e for e in bundle["diagnostics"] if e["event_code"] in ("NH_WIRE_TRACE", "NH_WIRE_ANOMALY"))
+    ws = ev_wt["wire_shape"] if isinstance(ev_wt["wire_shape"], dict) else json.loads(ev_wt["wire_shape"])
+    assert ws["error_stage"]["code"] == "client_disconnect"
+
+
+def test_bug11_selector_not_found_logs_resolved_request_type_and_session(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key_str = Fernet.generate_key().decode()
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", key_str)
+    db_path = tmp_path / "b11_unassigned.db"
+    snap = _build_two_leg_db_snapshot(db_path, key_str, leg1_proto="openai", leg2_proto="openai")
+    # cli-assistant has TEXT_TOOL assigned, NOT VISION
+    cli = snap.clients_by_id["cli-assistant"]
+
+    res = asyncio.run(
+        bridge_proxy_request(
+            endpoint_path="/v1/chat/completions",
+            headers={"X-Session-Id": "sess-vision-99"},
+            payload={
+                "model": "router",
+                "stream": True,
+                "messages": [{
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": "describe"},
+                        {"type": "image_url", "image_url": {"url": "https://example.com/pic.png"}},
+                    ],
+                }],
+            },
+            client=cli,
+            snapshot=snap,
+            request_id="req-b11-vision",
+            db_path=db_path,
+        )
+    )
+    assert res.ok is False and res.status_code == 422 and res.outcome_category == "unassigned_type"
+    assert res.session_id == "sess-vision-99"
+    from app.atoms.L1_persistence.repo_logs_diagnostics import get_request_diagnostics_bundle
+
+    with sqlite3.connect(db_path) as rconn:
+        rconn.row_factory = sqlite3.Row
+        det = get_request_detail(rconn, "req-b11-vision")
+        bundle = get_request_diagnostics_bundle(rconn, "req-b11-vision")
+    assert det is not None
+    assert det["request_type"] == "VISION"
+    assert det["session_id"] == "sess-vision-99"
+    assert det["session_source"] != ""
+    assert det["prefix_hash"] != ""
+    wt = next(e for e in bundle["diagnostics"] if e["event_code"] == "NH_WIRE_TRACE")
+    ws = wt["wire_shape"] if isinstance(wt["wire_shape"], dict) else json.loads(wt["wire_shape"])
+    assert ws["mode"] == "stream_sse"
+
+
+def test_rem08_buffered_and_live_prebyte_stream_errors_preserve_wire_trace_and_terminal_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.atoms.L1_persistence.repo_logs_diagnostics import get_request_diagnostics_bundle
+
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key_str = Fernet.generate_key().decode()
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", key_str)
+    db_path = tmp_path / "rem08_bridge.db"
+    snap = _build_two_leg_db_snapshot(db_path, key_str, leg1_proto="openai", leg2_proto="openai")
+    snap_one = RoutingSnapshot(
+        version=snap.version, catalog_rev=snap.catalog_rev, built_at=snap.built_at,
+        providers_by_id={"p1": snap.providers_by_id["p1"]}, legs_by_id={"L1": snap.legs_by_id["L1"]},
+        credentials_by_id={"c1": snap.credentials_by_id["c1"]},
+        templates=(SnapshotTemplate(id="tpl-1", name="T1", sort_order=0, leg_ids=("L1",)),),
+        templates_by_id={"tpl-1": SnapshotTemplate(id="tpl-1", name="T1", sort_order=0, leg_ids=("L1",))},
+        template_legs={"tpl-1": ("L1",)}, clients_by_id=snap.clients_by_id,
+        token_hash_map=snap.token_hash_map, assignments=snap.assignments,
+    )
+    cli = snap_one.clients_by_id["cli-assistant"]
+    sec_canary = "sk-rem08-bridge-secret-123"
+
+    def _handler(_req: httpx.Request) -> httpx.Response:
+        err_ev = f'event: error\ndata: {{"error":{{"type":"server_error","message":"boom {sec_canary} sk-leg1-secret-1111"}}}}\n\n'.encode("utf-8")
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=_AsyncChunkStream([err_ev]))
+
+    async def _run(req_id: str, buf: bool) -> BridgedResponse:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_handler), follow_redirects=False) as client:
+            return await bridge_proxy_request(
+                endpoint_path="/v1/chat/completions",
+                headers={},
+                payload={"model": "router", "stream": True, "messages": [{"role": "user", "content": f"hi {sec_canary}"}]},
+                client=cli,
+                snapshot=snap_one,
+                request_id=req_id,
+                db_path=db_path,
+                http_client=client,
+                buffer_stream=buf,
+            )
+
+    res_buf = asyncio.run(_run("req-rem08-buf", True))
+    res_live = asyncio.run(_run("req-rem08-live", False))
+    assert res_buf.ok is False and res_buf.status_code == 502
+    assert res_live.ok is False and res_live.status_code == 502
+
+    with sqlite3.connect(db_path) as rconn:
+        rconn.row_factory = sqlite3.Row
+        for rid in ("req-rem08-buf", "req-rem08-live"):
+            bundle = get_request_diagnostics_bundle(rconn, rid)
+            wt = next(e for e in bundle["diagnostics"] if e["event_code"] in ("NH_WIRE_TRACE", "NH_WIRE_ANOMALY"))
+            ws = wt["wire_shape"] if isinstance(wt["wire_shape"], dict) else json.loads(wt["wire_shape"])
+            assert ws["stages"]["upstream_res"].get("skipped") is not True
+            assert ws["stages"]["upstream_res"].get("terminal_seen") is True
+            assert sec_canary not in json.dumps(ws)
+            att_ws = bundle["attempts"][-1]["error_wire_shape"]
+            assert att_ws["body_kind"] == "json_object" and att_ws["error_type"] == "server_error"
+            assert sec_canary not in json.dumps(att_ws)
+
+
+def test_rem13_two_leg_failover_preserves_per_attempt_bridge_warnings_and_no_dedupe_collision(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from app.atoms.L0_foundation.principal_auth import build_ui_admin_context
+    from app.atoms.L1_persistence.repo_logs_diagnostics import get_request_diagnostics_bundle
+    from app.atoms.L1_persistence.snapshot_ram_cache import refresh_snapshot_from_db
+    from app.atoms.L2_domain.draft_ops_engine import add_leg, assign_template, create_draft, create_template
+    from app.atoms.L2_domain.draft_verify_commit import commit_draft
+
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key_str = Fernet.generate_key().decode()
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", key_str)
+    db_path = tmp_path / "rem13_bridge.db"
+    init_database(db_path)
+    failover_script = {c: [{"action": "next_leg"}] for c in ("5xx", "429", "timeout", "stream_error", "key_exhausted", "4xx")}
+
+    with transaction(db_path) as conn:
+        for pid, lid, port in (("p-a1", "L-A1", 9471), ("p-a2", "L-A2", 9472)):
+            create_provider(conn, {
+                "id": pid, "name": pid, "prefix": pid, "base_url": f"http://127.0.0.1:{port}",
+                "protocol": "anthropic", "auth_mode": "api_key", "billing_mode": "topup",
+                "protocol_capabilities": {"origin_protocol": "anthropic", "supported_efforts": ["low", "medium", "high"]},
+            })
+            create_leg(conn, {"id": lid, "provider_id": pid, "name": lid, "model_id": "claude-sonnet-4-6", "error_script": failover_script})
+            add_leg_credential(conn, lid, {"id": f"c-{lid}", "cred_type": "api_key", "label": "k", "secret": f"sk-{lid}-secret-1234"})
+        ctx = build_ui_admin_context({"origin": "http://127.0.0.1", "host": "127.0.0.1"}, method="POST", client_host="127.0.0.1")
+        d = create_draft(conn, ctx)
+        create_template(conn, ctx, d["draft_id"], name="TAnth", id="tpl-anth")
+        add_leg(conn, ctx, d["draft_id"], template_id="tpl-anth", leg_id="L-A1")
+        add_leg(conn, ctx, d["draft_id"], template_id="tpl-anth", leg_id="L-A2")
+        assign_template(conn, ctx, d["draft_id"], client_id="cli-assistant", request_type="TEXT_TOOL", template_id="tpl-anth")
+        commit_draft(conn, ctx, d["draft_id"], base_version=d["base_version"])
+
+    snap = refresh_snapshot_from_db(db_path, force=True)
+    cli = snap.clients_by_id["cli-assistant"]
+
+    def _handler(req: httpx.Request) -> httpx.Response:
+        if req.url.port == 9471:
+            return httpx.Response(502, json={"type": "error", "error": {"type": "api_error", "message": "leg1 fail"}})
+        if b'"stream":true' in req.content or b'"stream": true' in req.content:
+            anth_sse = [
+                b'event: message_start\ndata: {"type":"message_start","message":{"id":"m1","type":"message","role":"assistant","model":"claude-sonnet-4-6","content":[],"usage":{"input_tokens":5,"output_tokens":0}}}\n\n',
+                b'event: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}\n\n',
+                b'event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ok"}}\n\n',
+                b'event: content_block_stop\ndata: {"type":"content_block_stop","index":0}\n\n',
+                b'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":2}}\n\n',
+                b'event: message_stop\ndata: {"type":"message_stop"}\n\n',
+            ]
+            return httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=_AsyncChunkStream(anth_sse))
+        return httpx.Response(
+            200,
+            json={
+                "id": "msg_ok", "type": "message", "role": "assistant", "model": "claude-sonnet-4-6",
+                "content": [{"type": "text", "text": "ok"}], "stop_reason": "end_turn",
+                "usage": {"input_tokens": 5, "output_tokens": 2},
+            },
+        )
+
+    async def _run(req_id: str, stream_flag: bool) -> BridgedResponse:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_handler), follow_redirects=False) as client:
+            res = await bridge_proxy_request(
+                endpoint_path="/v1/chat/completions",
+                headers={},
+                payload={"model": "router", "stream": stream_flag, "reasoning_effort": "max", "messages": [{"role": "user", "content": "hi"}]},
+                client=cli, snapshot=snap, request_id=req_id, db_path=db_path, http_client=client, buffer_stream=False,
+            )
+            if res.stream_iter is not None:
+                _ = b"".join([ch async for ch in res.stream_iter])
+            return res
+
+    with caplog.at_level("DEBUG", logger="app.atoms.L3_protocol_bridge.stream_and_response_bridge.atom"):
+        res_ns = asyncio.run(_run("req-rem13-ns", False))
+    with caplog.at_level("DEBUG", logger="app.atoms.L3_protocol_bridge.stream_live_sse.atom"):
+        res_live = asyncio.run(_run("req-rem13-live", True))
+    assert res_ns.ok is True and res_live.ok is True
+
+    with sqlite3.connect(db_path) as rconn:
+        rconn.row_factory = sqlite3.Row
+        for rid in ("req-rem13-ns", "req-rem13-live"):
+            bundle = get_request_diagnostics_bundle(rconn, rid)
+            clamped = [e for e in bundle["diagnostics"] if e["event_code"] == "effort_clamped"]
+            assert len(clamped) == 2
+            assert {(e["attempt_no"], e["leg_id"]) for e in clamped} == {(1, "L-A1"), (2, "L-A2")}

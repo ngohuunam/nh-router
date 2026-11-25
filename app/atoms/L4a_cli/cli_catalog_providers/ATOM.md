@@ -5,7 +5,7 @@ Layer: L4a_cli
 Tx: owner
 CLI: nhctl catalog|provider | Tool: list_catalog
 Test File: tests/atoms/test_L4a_cli_catalog_providers.py
-Verified At: 2026-11-23 09:15
+Verified At: 2026-11-25 10:08
 
 ## 1. Trách Nhiệm Nguyên Tử
 Các helper phân tích cờ/JSON/HTTP (`_parse_bool`, `_parse_json`, `_collect`, `_http_get_json`) và handler lệnh CLI cho `catalog list` và `provider list|add|update|delete|probe`.
@@ -16,8 +16,9 @@ Các helper phân tích cờ/JSON/HTTP (`_parse_bool`, `_parse_json`, `_collect`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
 - `Tx: owner`: dùng `with closing(open_cli_db()) as conn:` và `transaction(conn)` / `read_transaction(conn)`.
-- `provider probe` giải phóng DB lock trước khi gọi HTTP SSRF-safe (`follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS`, `trust_env=False`), cập nhật `last_ping_status="error"` khi lỗi và gọi `notify_daemon_reload()` khi thành công.
+- `provider add|update` trả `EXIT_VALIDATION` (`2`, `VALIDATION_ERROR`) cho lỗi validate catalog và lỗi scheme/host của `--base-url` (`blocked_scheme`, `missing_host`, hoặc `--base-url` rỗng/khoảng trắng), trong khi các chặn chính sách bảo mật SSRF (`blocked_ip`, `blocked_host`, `loopback_disabled`, `userinfo_forbidden`, các vector `invalid_url` như `#frag`/`:0`) giữ nguyên `SsrfBlockedError` để trả `EXIT_NETWORK` (`6`).
+- `provider probe` giải phóng DB lock trước khi gọi HTTP SSRF-safe (`follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS`, `trust_env=False`), cập nhật `last_ping_status="error"` khi lỗi, trả `EXIT_NETWORK` (`6`) khi bị SSRF block hoặc lỗi mạng, và gọi `notify_daemon_reload()` khi thành công.
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_catalog_providers.py`
-- Passed: `2/2` PASS (`atom.py`: `239` lines)
+- Passed: `4/4` PASS (`atom.py`: `247` lines)

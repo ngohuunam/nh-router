@@ -286,7 +286,19 @@ export class NhApp extends LitElement {
         ${this.tab === "studio" ? html`<nh-screen-studio .focusLegId=${this.screenPayload.legId ?? ""} .refreshTick=${this._refreshTick}></nh-screen-studio>` : nothing}
         ${this.tab === "providers" ? html`<nh-screen-providers .refreshTick=${this._refreshTick}></nh-screen-providers>` : nothing}
         ${this.tab === "clients" ? html`<nh-screen-clients .refreshTick=${this._refreshTick}></nh-screen-clients>` : nothing}
-        ${this.tab === "logs" ? html`<nh-screen-logs .initialLegId=${this.screenPayload.legId ?? ""} .initialFilter=${this.screenPayload.logFilter?.outcome ?? ""} .refreshTick=${this._refreshTick}></nh-screen-logs>` : nothing}
+        ${this.tab === "logs" ? html`<nh-screen-logs
+          .initialLegId=${this.screenPayload.legId ?? ""}
+          .initialFilter=${this.screenPayload.logFilter?.outcome ?? ""}
+          .initialView=${this.screenPayload.logView ?? ""}
+          .openRequestId=${this.screenPayload.openRequestId ?? ""}
+          .openTurnKey=${this.screenPayload.openTurnKey ?? ""}
+          .refreshTick=${this._refreshTick}
+          @nh-logs-nav-consumed=${() => {
+            if (this.screenPayload.openRequestId || this.screenPayload.openTurnKey) {
+              this.screenPayload = { ...this.screenPayload, openRequestId: undefined, openTurnKey: undefined };
+            }
+          }}
+        ></nh-screen-logs>` : nothing}
       </main>
 
       <nav class="nh-bottom-nav" aria-label="Điều hướng di động">

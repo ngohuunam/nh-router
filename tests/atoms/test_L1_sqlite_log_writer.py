@@ -103,3 +103,64 @@ def test_async_writer_backpressure_and_sqlite_error_non_fatal(tmp_path: Path) ->
 
     chk = run_wal_checkpoint_autocommit(db, mode="TRUNCATE")
     assert len(chk) == 3 and chk[0] == 0
+
+
+def test_flush_and_close_full_queue_and_cancelled_worker_resolves_futures(tmp_path: Path) -> None:
+    db = tmp_path / "full_q.db"
+    init_database(db)
+
+    async def _run_full() -> tuple[dict[str, int], bool]:
+        w = AsyncSqliteLogWriter(db, maxsize=16, batch_size=4, flush_interval_ms=50)
+        await w.start()
+        for i in range(16):
+            assert w.enqueue_system_event({"severity": "ERROR", "event_code": f"E{i}", "component": "t"}) is True
+        assert w._queue is not None and w._queue.qsize() == 16
+        stats = await w.flush_and_close(timeout_s=1.0)
+        cancelled = w._worker_task is not None and w._worker_task.cancelled()
+        return stats, cancelled
+
+    stats, was_cancelled = asyncio.run(_run_full())
+    assert was_cancelled is False
+    assert stats["flushed"] == 16 and stats["dropped"] == 0
+    with read_connection(db) as rconn:
+        assert query_system_events(rconn)["total"] == 16
+
+    async def _run_cancel_drain() -> tuple[bool, int | None]:
+        loop = asyncio.get_running_loop()
+        w = AsyncSqliteLogWriter(db, maxsize=16, batch_size=4, flush_interval_ms=50)
+        await w.start()
+        fut = loop.create_future()
+        assert w.enqueue_request_bundle({"request_id": "req-cancel-fut", "status_code": 200}, done_fut=fut) is True
+        assert w._worker_task is not None
+        w._worker_task.cancel()
+        await w.flush_and_close(timeout_s=0.5)
+        return fut.done(), fut.result() if fut.done() else -1
+
+    done, res = asyncio.run(_run_cancel_drain())
+    assert done is True and res is None
+
+    async def _run_abnormal_exit() -> tuple[bool, int | None]:
+        loop = asyncio.get_running_loop()
+        w = AsyncSqliteLogWriter(db, maxsize=16, batch_size=4, flush_interval_ms=50)
+        await w.start()
+
+        async def _boom(batch: list[tuple[str, dict]]) -> None:
+            raise RuntimeError("boom")
+
+        w._flush_batch = _boom  # type: ignore[method-assign]
+        fut1 = loop.create_future()
+        fut2 = loop.create_future()
+        w.enqueue_request_bundle({"request_id": "req-err-1", "status_code": 200}, done_fut=fut1)
+        w.enqueue_request_bundle({"request_id": "req-err-2", "status_code": 200}, done_fut=fut2)
+        await asyncio.sleep(0.05)
+        assert w._worker_task is not None and w._worker_task.done()
+        try:
+            w._worker_task.exception()
+        except Exception:
+            pass
+        await w.flush_and_close(timeout_s=0.5)
+        return (fut1.done() and fut2.done()), (fut1.result() or fut2.result())
+
+    ab_done, ab_res = asyncio.run(_run_abnormal_exit())
+    assert ab_done is True and ab_res is None
+

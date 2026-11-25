@@ -156,3 +156,25 @@ def test_query_turn_logs_returns_enriched_types_proto_drift_and_error_stages(tmp
     assert "timeout" in item["error_classes"]
     assert item["gate_blocked_count"] == 1
     assert item["turn_status"] == "error"
+
+
+def test_export_logs_pagination_across_page_boundary_no_duplicates_or_drops(tmp_path: Path) -> None:
+    db = tmp_path / "lexport_pages.db"
+    init_database(db)
+    with transaction(db) as conn:
+        for i in range(260):
+            record_request_log(
+                conn,
+                {"request_id": f"req-{i:03d}", "session_id": f"s-{i:03d}", "turn_id": "t1", "timestamp": 1000.0 + i},
+            )
+        req_lines = export_logs(conn, fmt="jsonl", view="requests", max_rows=250).splitlines()
+        assert len(req_lines) == 250
+        req_ids = [json.loads(line)["request_id"] for line in req_lines]
+        assert len(set(req_ids)) == 250
+        assert req_ids == [f"req-{i:03d}" for i in range(259, 9, -1)]
+
+        turn_lines = export_logs(conn, fmt="jsonl", view="turns", max_rows=250).splitlines()
+        assert len(turn_lines) == 250
+        turn_sids = [json.loads(line)["session_id"] for line in turn_lines]
+        assert len(set(turn_sids)) == 250
+

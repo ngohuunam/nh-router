@@ -196,7 +196,10 @@ def _apply_leg_overrides(
             sets.append("enabled = ?")
             args.append(1 if opt_bool(fields["enabled"], "enabled") else 0)
         if "capabilities" in fields and isinstance(fields["capabilities"], dict):
-            merged = {**_jloads(row[1], {}), **fields["capabilities"]}
+            cur_caps = _jloads(row[1], {}) or {}
+            merged = dict(cur_caps)
+            for ck, cv in fields["capabilities"].items():
+                merged[ck] = {**cur_caps[ck], **cv} if isinstance(cv, dict) and isinstance(cur_caps.get(ck), dict) else cv
             sets.append("capabilities_json = ?")
             args.append(json.dumps(merged))
         for col in ("allow_context_up_to", "allow_output_up_to"):

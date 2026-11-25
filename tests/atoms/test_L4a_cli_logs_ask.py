@@ -300,3 +300,18 @@ def test_logs_extended_filters_ro_db(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     assert rc == EXIT_OK and env["data"]["total"] == 1
     rc_bad, _ = run_cli(["logs", "requests", "--since", "not-a-timestamp", "--json"], emit=False)
     assert rc_bad == EXIT_VALIDATION
+
+
+def test_rem19_logs_since_rejects_negative_and_non_finite(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    _seed_env(monkeypatch, tmp_path)
+    for argv in (
+        ["logs", "requests", "--since", "-5", "--json"],
+        ["logs", "turns", "--since", "-0.1", "--json"],
+        ["logs", "export", "--since", "-1", "--json"],
+        ["logs", "requests", "--since", "nan", "--json"],
+        ["logs", "requests", "--since", "inf", "--json"],
+        ["logs", "requests", "--since", "1960-01-01T00:00:00Z", "--json"],
+    ):
+        assert run_cli(argv, emit=False)[0] == EXIT_VALIDATION
+    assert run_cli(["logs", "requests", "--since", "0", "--json"], emit=False)[0] == EXIT_OK
+    assert run_cli(["logs", "requests", "--since", "-0.0", "--json"], emit=False)[0] == EXIT_OK

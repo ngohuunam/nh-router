@@ -164,78 +164,94 @@ def create_app(
     async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
         live_settings = get_settings()
         eff_db: DbPath = resolve_db_path(db_path if db_path is not None else live_settings.db_path)
-        _startup_db_and_cooldowns(eff_db)
-        store = get_default_store()
-        store.refresh_snapshot_from_db(eff_db, force=True)
-        attach_runtime_file_handlers(
-            live_settings.data_dir,
-            level=live_settings.bridge_log_level,
-            max_bytes=live_settings.log_file_max_bytes,
-            backup_count=live_settings.log_file_backups,
-        )
-        configure_bridge_observability(level=live_settings.bridge_log_level)
-        loop = asyncio.get_running_loop()
-        log_writer = AsyncSqliteLogWriter(eff_db, maxsize=live_settings.log_queue_maxsize)
-        await log_writer.start()
-        register_loop_writer(loop, log_writer)
-        snap0 = store.get_current_snapshot()
-        emit_system_event(
-            eff_db,
-            severity="INFO",
-            category="lifecycle",
-            event_code="NH_SYS_STARTUP",
-            component="app.main",
-            message=f"NH Router {live_settings.version} started",
-            details={
-                "host": live_settings.host,
-                "port": live_settings.port,
-                "routing_version": snap0.version,
-                "catalog_revision": snap0.catalog_rev,
-                "bridge_log_level": live_settings.bridge_log_level,
-            },
-        )
-        cap_issues = audit_snapshot_capabilities(snap0)
-        if cap_issues:
-            emit_system_event(
-                eff_db,
-                severity="WARNING",
-                category="capability_audit",
-                event_code="NH_SYS_CAPABILITY_AUDIT",
-                component="app.main",
-                message=f"Detected {len(cap_issues)} capability mismatch(es) on startup",
-                details={"count": len(cap_issues), "issues": cap_issues[:50]},
-            )
-        await close_bridge_pool()
-        init_bridge_pool(BridgePoolConfig(read_timeout_s=live_settings.upstream_read_timeout_sec))
-        await warmup_bridge_pool()
-        fastapi_app.state.db_path = eff_db
-        fastapi_app.state.snapshot_cache = store
-        fastapi_app.state.sse_hub = SseHub()
-        fastapi_app.state.sse_tickets = SseTicketStore()
-        fastapi_app.state.log_writer = log_writer
+        loop: asyncio.AbstractEventLoop | None = None
+        log_writer: AsyncSqliteLogWriter | None = None
+        sse_hub: SseHub | None = None
+        retention_task: asyncio.Task[None] | None = None
         daemon_path = live_settings.daemon_state_path
         wrote_daemon = False
+        handlers_attached = False
+        obs_configured = False
+        pool_inited = False
         try:
-            daemon_path.parent.mkdir(parents=True, exist_ok=True)
-            daemon_path.write_text(json.dumps({"host": live_settings.host, "port": live_settings.port, "pid": os.getpid()}), encoding="utf-8")
-            wrote_daemon = True
-        except OSError as exc:
-            LOGGER.warning("Could not write daemon state %s: %s", daemon_path, exc)
-        retention_task = asyncio.create_task(
-            _retention_loop(
-                eff_db,
-                live_settings.log_retention_days,
-                live_settings.audit_retention_days,
-                max(1.0, float(retention_interval_sec)),
-                diag_debug_days=live_settings.diag_debug_retention_days,
-                max_db_mb=live_settings.max_db_mb,
+            _startup_db_and_cooldowns(eff_db)
+            store = get_default_store()
+            store.refresh_snapshot_from_db(eff_db, force=True)
+            attach_runtime_file_handlers(
+                live_settings.data_dir,
+                level=live_settings.bridge_log_level,
+                max_bytes=live_settings.log_file_max_bytes,
+                backup_count=live_settings.log_file_backups,
             )
-        )
-        fastapi_app.state.retention_task = retention_task
-        try:
+            handlers_attached = True
+            configure_bridge_observability(level=live_settings.bridge_log_level)
+            obs_configured = True
+            loop = asyncio.get_running_loop()
+            log_writer = AsyncSqliteLogWriter(eff_db, maxsize=live_settings.log_queue_maxsize)
+            await log_writer.start()
+            register_loop_writer(loop, log_writer)
+            snap0 = store.get_current_snapshot()
+            emit_system_event(
+                eff_db,
+                severity="INFO",
+                category="lifecycle",
+                event_code="NH_SYS_STARTUP",
+                component="app.main",
+                message=f"NH Router {live_settings.version} started",
+                details={
+                    "host": live_settings.host,
+                    "port": live_settings.port,
+                    "routing_version": snap0.version,
+                    "catalog_revision": snap0.catalog_rev,
+                    "bridge_log_level": live_settings.bridge_log_level,
+                },
+            )
+            cap_issues = audit_snapshot_capabilities(snap0)
+            if cap_issues:
+                emit_system_event(
+                    eff_db,
+                    severity="WARNING",
+                    category="capability_audit",
+                    event_code="NH_SYS_CAPABILITY_AUDIT",
+                    component="app.main",
+                    message=f"Detected {len(cap_issues)} capability mismatch(es) on startup",
+                    details={"count": len(cap_issues), "issues": cap_issues[:50]},
+                )
+            await close_bridge_pool()
+            init_bridge_pool(BridgePoolConfig(read_timeout_s=live_settings.upstream_read_timeout_sec))
+            pool_inited = True
+            await warmup_bridge_pool()
+            sse_hub = SseHub()
+            fastapi_app.state.db_path = eff_db
+            fastapi_app.state.snapshot_cache = store
+            fastapi_app.state.sse_hub = sse_hub
+            fastapi_app.state.sse_tickets = SseTicketStore()
+            fastapi_app.state.log_writer = log_writer
+            try:
+                daemon_path.parent.mkdir(parents=True, exist_ok=True)
+                daemon_path.write_text(
+                    json.dumps({"host": live_settings.host, "port": live_settings.port, "pid": os.getpid()}),
+                    encoding="utf-8",
+                )
+                wrote_daemon = True
+            except OSError as exc:
+                LOGGER.warning("Could not write daemon state %s: %s", daemon_path, exc)
+            retention_task = asyncio.create_task(
+                _retention_loop(
+                    eff_db,
+                    live_settings.log_retention_days,
+                    live_settings.audit_retention_days,
+                    max(1.0, float(retention_interval_sec)),
+                    diag_debug_days=live_settings.diag_debug_retention_days,
+                    max_db_mb=live_settings.max_db_mb,
+                )
+            )
+            fastapi_app.state.retention_task = retention_task
             yield
         finally:
-            fastapi_app.state.sse_hub.close()
+            if sse_hub is not None:
+                with suppress(Exception):
+                    sse_hub.close()
             if wrote_daemon:
                 try:
                     raw = json.loads(daemon_path.read_text(encoding="utf-8"))
@@ -243,23 +259,34 @@ def create_app(
                         daemon_path.unlink(missing_ok=True)
                 except (OSError, ValueError, json.JSONDecodeError):
                     pass
-            retention_task.cancel()
-            with suppress(asyncio.CancelledError):
-                await retention_task
-            emit_system_event(
-                eff_db,
-                severity="INFO",
-                category="lifecycle",
-                event_code="NH_SYS_SHUTDOWN",
-                component="app.main",
-                message=f"NH Router {live_settings.version} shutting down",
-                details={"dropped": log_writer.dropped_count},
-            )
-            register_loop_writer(loop, None)
-            await log_writer.flush_and_close(timeout_s=5.0)
-            await close_bridge_pool()
-            teardown_bridge_observability()
-            detach_runtime_file_handlers()
+            if retention_task is not None:
+                retention_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await retention_task
+            if log_writer is not None:
+                with suppress(Exception):
+                    emit_system_event(
+                        eff_db,
+                        severity="INFO",
+                        category="lifecycle",
+                        event_code="NH_SYS_SHUTDOWN",
+                        component="app.main",
+                        message=f"NH Router {live_settings.version} shutting down",
+                        details={"dropped": log_writer.dropped_count},
+                    )
+                if loop is not None:
+                    register_loop_writer(loop, None)
+                with suppress(Exception):
+                    await log_writer.flush_and_close(timeout_s=5.0)
+            if pool_inited:
+                with suppress(Exception):
+                    await close_bridge_pool()
+            if obs_configured:
+                with suppress(Exception):
+                    teardown_bridge_observability()
+            if handlers_attached:
+                with suppress(Exception):
+                    detach_runtime_file_handlers()
 
     fastapi_app = FastAPI(title=settings.app_name, version=settings.version, lifespan=lifespan)
 

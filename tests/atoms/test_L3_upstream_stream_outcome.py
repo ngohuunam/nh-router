@@ -139,3 +139,72 @@ def test_handle_stream_success_buffered_consumer() -> None:
     assert ok is True
     assert out is not None and out.ok is True  # type: ignore[attr-defined]
     assert released["n"] == 1
+
+
+def test_rem08_rem09_handle_stream_success_measures_stream_latency_and_preserves_wire_trace() -> None:
+    import json
+
+    prov = {"id": "p1", "protocol": "openai"}
+    leg = {"id": "l1", "provider_id": "p1", "model_id": "gpt-5"}
+    cred = {"id": "c1", "key_fingerprint": "fp1", "masked_value": "sk-•••1"}
+    cand = type("Cand", (), {"leg": leg, "provider": prov, "gate": GateResult(True), "credentials": [cred]})()
+    rb = resolve_leg_capabilities(prov, leg)
+    tx = translate_request(
+        {"model": "gpt-5", "messages": [{"role": "user", "content": "hi"}], "stream": True},
+        "openai",
+        "openai",
+        target_model="gpt-5",
+        issuer_id="l1:c1",
+        session_id="s-rem08-09",
+    )
+    req = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+    sec = "sk-rem08-secret-canary-42"
+
+    async def _slow_ok(_os):
+        await asyncio.sleep(0.03)
+        return StreamConsumerResult(True, 200, chunks=(b"ok",))
+
+    async def _slow_err(_os):
+        await asyncio.sleep(0.03)
+        return StreamConsumerResult(
+            False,
+            504,
+            error_message="read timeout",
+            error_class="timeout",
+            terminal_error={"error": {"type": "server_error", "message": f"bad {sec}"}},
+            wire_trace={"upstream_stream": {"terminal_seen": True, "frame_count": 1}},
+        )
+
+    async def _run_ok():
+        resp = httpx.Response(200, content=b"data: [DONE]\n\n", request=req)
+        return await handle_stream_success(
+            resp=resp, cand=cand, cred=cred, rb=rb, eff_tx=tx, eff_iid="l1:c1",
+            attempts=[], secrets=[sec], warnings=[], had_err=False, rc11=False,
+            e_url="https://api.openai.com/v1/chat/completions", e_hdrs={}, rh={}, ms=1.0,
+            dst_p="openai", cid="c1", kfp="fp1", kmask="sk-•••1", ts=1000.0,
+            opts=ExecutionOptions(), rel=lambda: None, stream_consumer=_slow_ok,
+        )
+
+    res_ok = asyncio.run(_run_ok())
+    assert res_ok[0] is True and res_ok[1] is not None
+    assert res_ok[1].attempts[-1].latency_ms >= 20.0
+    assert res_ok[7] >= 20.0
+
+    async def _run_err():
+        resp = httpx.Response(200, content=b"", request=req)
+        return await handle_stream_success(
+            resp=resp, cand=cand, cred=cred, rb=rb, eff_tx=tx, eff_iid="l1:c1",
+            attempts=[], secrets=[sec], warnings=[], had_err=False, rc11=False,
+            e_url="https://api.openai.com/v1/chat/completions", e_hdrs={}, rh={}, ms=1.0,
+            dst_p="openai", cid="c1", kfp="fp1", kmask="sk-•••1", ts=1000.0,
+            opts=ExecutionOptions(), rel=lambda: None, stream_consumer=_slow_err,
+        )
+
+    ok_f, out_f, st_f, err_f, net_f, ew_f, wt_f, total_ms_f = asyncio.run(_run_err())
+    assert ok_f is False and out_f is None and st_f == 504
+    assert "timeout" in err_f
+    assert isinstance(net_f, TimeoutError)
+    assert wt_f == {"upstream_stream": {"terminal_seen": True, "frame_count": 1}}
+    assert ew_f is not None and ew_f["body_kind"] == "json_object"
+    assert sec not in json.dumps(ew_f)
+    assert total_ms_f >= 20.0

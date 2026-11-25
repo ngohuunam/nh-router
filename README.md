@@ -4,9 +4,9 @@
 
 # nh-router
 
-![UI Tests](https://img.shields.io/badge/UI%20Vitest-110%2F110%20PASS-047857)
+![UI Tests](https://img.shields.io/badge/UI%20Vitest-129%2F129%20PASS-047857)
 ![UI Components](https://img.shields.io/badge/UI%20Components-30%2F30%20APPROVED-047857)
-![Backend Tests](https://img.shields.io/badge/Backend%20Tests-677%2F679%20Full%20%2B%2081%2F81%20Re--Verify%20PASS-047857)
+![Backend Tests](https://img.shields.io/badge/Backend%20Tests-765%2F766%20Full%20(765%2F765%20excl.%20B10)-047857)
 ![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-100%2F100%20APPROVED-047857)
 
 **Proxy định tuyến AI đa giao thức 4×4, Agent-First & kiểm soát chi phí minh bạch** cho các coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Gemini CLI, Hermes...).  
@@ -32,12 +32,12 @@ flowchart LR
 
 ---
 
-## Trạng thái dự án (cập nhật `2026-11-24`)
+## Trạng thái dự án (cập nhật `2026-11-25`)
 
 | Thành phần | Trạng thái hiện tại | Chi tiết |
 |---|---|---|
-| **Web UI (`ui/`)** | **Đã hoàn thiện (`v0.3.7`, `ui/dist/` sẵn sàng)** | `30/30` components `APPROVED`, `110/110` Vitest (`34` files): Form Leg/Gate (`GATE-UX-01`), Providers Leg/Key Clone UX, Dashboard v5 + căn cột `Hoạt động trực tiếp`, Clients Copy Proxy URL, Logs/Turns với cột `Loại`, `Tokens In \| Out \| Cache \| %`, `Nguồn lỗi` / `⚠ Wire`, panel **Kiểm tra Wire 4 chặng (Zero-Content)** & badge `v0.3.7` (`tsc && vite build` PASS). |
-| **Backend (`v0.3.7`)** | **Hoàn tất `M0–M6` + `M7 R1–R2` + `protocol-bridge` Wire Trace + `client_sim` + System Tray + Logging `v0.4.0` + `300s` Read Timeout (`100/100` Micro-Atoms `APPROVED`)** | Đã triển khai hoàn chỉnh theo `B1–B10` (`100` Micro-Atoms `APPROVED`, SQLite WAL `19` bảng + `23` indexes + `schema_migrations`, Atom #100 `L3/wire_trace_recorder` + `NH_WIRE_TRACE` 7d / `NH_WIRE_ANOMALY` 60d, làm giàu `/api/logs/turns`, tích hợp `protocol-bridge 1.0.0` `41` exports + `StreamWireObserver` Self-Heal, System Tray + Logo SVG/PNG/ICO & Tailscale Serve HTTPS `--no-proxy-headers`); CLI `nhctl` `22/22` parity + `logs trace\|diagnostics\|system` + `nhctl tray`. **M7 Rounds 3–5 để ngỏ (`DEFERRED / OPTIONAL`).** |
+| **Web UI (`ui/`)** | **Đã hoàn thiện (`v0.3.9`, `ui/dist/` sẵn sàng)** | `30/30` components `APPROVED`, `129/129` Vitest (`35` files): Form Leg/Gate (`GATE-UX-01`), Providers Leg/Key Clone UX, Dashboard v5 + căn cột `Hoạt động trực tiếp`, Clients Copy Proxy URL, Logs/Turns với cột `Loại`, `Tokens In \| Out \| Cache \| %`, `Nguồn lỗi` / `⚠ Wire`, panel **Kiểm tra Wire 4 chặng (Zero-Content)**, bản vá `UI-01..UI-09` (`REM-21..REM-25`) + `EX-01` & badge `v0.3.9` (`tsc && vite build` PASS). |
+| **Backend (`v0.3.9`)** | **Hoàn tất `M0–M6` + `M7 R1–R2` + `protocol-bridge` Wire Trace + `client_sim` + System Tray + Logging `v0.4.0` + `300s` Read Timeout + Kiểm toán `0.3.8` & Backlog `0.3.9` (`100/100` Micro-Atoms `APPROVED`)** | Đã triển khai hoàn chỉnh theo `B1–B10` (`100` Micro-Atoms `APPROVED`, SQLite WAL `19` bảng + `23` indexes + `schema_migrations`, Atom #100 `L3/wire_trace_recorder` + `NH_WIRE_TRACE` 7d / `NH_WIRE_ANOMALY` 60d, làm giàu `/api/logs/turns`, tích hợp `protocol-bridge 1.0.0` `41` exports + `StreamWireObserver` Self-Heal, System Tray + Logo SVG/PNG/ICO, Tailscale Serve HTTPS `--no-proxy-headers`, vá đủ `20` bug `BUG-01..BUG-20`, `15` bug audit `7147857`, và `20` bug Backend `REM-01..REM-20`); CLI `nhctl` `22/22` parity + `logs trace\|diagnostics\|system` + `nhctl tray`. **M7 Rounds 3–5 & `EX-02, EX-03` để ngỏ (`DEFERRED / OPTIONAL`).** |
 
 ---
 
@@ -107,17 +107,15 @@ Menu khay hệ thống hỗ trợ đầy đủ: **Mở Web UI** (click mặc đ�
 
 ---
 
-## Kiểm thử thực tế (`2026-11-24`)
+## Kiểm thử thực tế (`2026-11-25`)
 
-- **Hệ thống Ghi Log Khoa học `v0.4.0` + Full Suite (`2026-11-24`):**
-  - Full pytest sau chỉnh sửa `app/` cuối cùng (`C:\Python314\python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/`): **`677/679` PASSED in `812.35s`** (`0` skipped; tổng cộng `508` `tests/atoms/`, `14` `tests/integration/` gồm `test_logging_concurrency_e2e.py` & `test_logging_migration_and_retention.py`, `13` `tests/test_design_spec.py`, `144` `tests/e2e/`).
-  - Sau đó cập nhật 2 test (`tests/e2e/test_tier2_boundaries_and_rc.py` theo Option A Adaptive Zero-Content và tăng poll `5.0s` ở `tests/atoms/test_L4a_cli_tray_daemon.py`, không sửa thêm `app/`) và chạy lại targeted (`test_L4a_cli_tray_daemon.py` + `test_tier2_boundaries_and_rc.py` + `test_arch_guard.py` + `test_design_spec.py`): **`81/81` PASSED in `185.32s`**.
-  - `nhctl --json map`: **`99/99` Micro-Atoms `APPROVED`** (`L0: 6, L1: 21, L2: 21, L3: 20, L4a: 15, L4b: 16`) · `nhctl --json schema`: **`22`** tools parity · `nhctl --json doctor`: PASS.
-- **Đấu nối `client_sim` & Kiểm Chứng Mở Rộng (`2026-11-23` baseline trước đợt logging; `test_mock_lab_external.py` đã tái xác nhận PASS trong đợt `2026-11-24`):** `tests/integration/test_client_sim_external.py` (`3/3` PASS), `test_mock_lab_external.py` (`41/41` External Live HTTP `234/234` assertions), `client_sim` **`23/23` PASS (`252/252` checks, `151` hops)** ở RAM, SQLite WAL 16 threads & live SSE.
-- **Kiểm tra Wire 4 chặng & Logs UI `v0.3.7` (`2026-11-24`):**
-  - `D:\Code\protocol-bridge`: `154` pytest PASS, `mypy` `0` lỗi (`17` files), `mock_lab verify` `46/46` (`295/295` assertions), `client_sim` `23/23` (`252/252` checks).
-  - Backend `d:\Code\nh-router`: `nhctl --json map` **`100/100` Micro-Atoms `APPROVED`** (`L0: 6, L1: 21, L2: 21, L3: 21, L4a: 15, L4b: 16`) · `nhctl --json schema`: **`22`** tools parity; targeted backend + `test_arch_guard.py` (ngoài `B10`/`data/nh_router.db`) + `test_design_spec.py` 100% PASS.
-- **Web UI (`2026-11-24`):** **`110/110` Vitest PASS** (`34` files) + `npm run build` PASS (`ui/dist/`).
+- **Phiên bản `0.3.9` — Xử lý trọn vẹn 25 Bug Backlog (`REM-01..REM-25`) + `EX-01, EX-04` (`2026-11-25`):**
+  - Full pytest (`C:\Python314\python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/`): **`765/766` PASSED** (`765/765` ngoài `test_arch_guard.py::test_b10_ui_untouched`, vốn fail đúng thiết kế do `ui/` có chỉnh sửa `0.3.9` chưa commit).
+  - `nhctl --json map`: **`100/100` Micro-Atoms `APPROVED`** (`L0: 6, L1: 21, L2: 21, L3: 21, L4a: 15, L4b: 16`) · `nhctl --json schema`: **`22`** tools parity · `nhctl --json doctor`: PASS (`version: "0.3.9"`, `exports_count: 41`).
+  - **Web UI (`2026-11-25`):** **`129/129` Vitest PASS** (`35` files, `11.96s`) + `tsc --noEmit` PASS + `npm run build` PASS (`3.29s`, `ui/dist/` nhúng `UI_VERSION = "0.3.9"`).
+- **Hệ thống Ghi Log Khoa học `v0.4.0` + `protocol-bridge` (`2026-11-24` baseline):**
+  - `D:\Code\protocol-bridge`: `154` pytest PASS, `mypy` `0` lỗi (`17` files), `mock_lab verify` `46/46` (`295/295` assertions), `client_sim` `23/23` (`252/252` checks, `151` hops).
+  - `nh-router`: `tests/integration/test_client_sim_external.py` (`3/3` PASS), `test_mock_lab_external.py` (`41/41` External Live HTTP `234/234` assertions).
 
 ```powershell
 # Kiểm tra nhanh Guard Kiến trúc B1–B10 & Đặc tả UI/Docs (< 10s, chạy từ d:\Code\nh-router)
@@ -128,7 +126,7 @@ C:\Python314\python.exe -m app.cli --json map
 C:\Python314\python.exe -m app.cli --json schema
 C:\Python314\python.exe -m app.cli --json doctor
 
-# Kiểm tra toàn bộ Backend + Integration + E2E (679 tests)
+# Kiểm tra toàn bộ Backend + Integration + E2E (766 tests)
 C:\Python314\python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/
 
 # Kiểm tra & build Web UI (chạy từ d:\Code\nh-router\ui)

@@ -11,6 +11,14 @@ import "../components/providers/masked-secret";
 export type LegCapKey = "TEXT" | "TOOL" | "VISION" | "IMAGE" | "VIDEO";
 export type LegCapsMap = Record<LegCapKey, { supported: boolean; mode: "allow" | "block" }>;
 export const LEG_CAP_KEYS: readonly LegCapKey[] = ["TEXT", "TOOL", "VISION", "IMAGE", "VIDEO"];
+const BASE_PROTOCOL_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: "anthropic", label: "Anthropic" },
+  { value: "openai", label: "OpenAI" },
+  { value: "openai_responses", label: "OpenAI Responses (/v1/responses)" },
+  { value: "gemini", label: "Google Gemini" },
+  { value: "gemini_v1beta", label: "Google Gemini (v1beta)" },
+  { value: "other", label: "Khác (Other)" },
+];
 export const LEG_CAP_META: Record<LegCapKey, { name: string; desc: string }> = {
   TEXT: { name: "TEXT", desc: "Văn bản" },
   TOOL: { name: "TOOL", desc: "Gọi công cụ" },
@@ -110,6 +118,10 @@ export function renderProviderDialogs(opts: {
   const copySwitchLabel = lf.copy_keys_from_leg_id
     ? `Sao chép ${opts.cloneKeyCount} key từ leg gốc (${lf.copy_keys_from_leg_id}) sang leg mới`
     : `Gắn sẵn ${opts.cloneKeyCount} key hiện có của Provider này`;
+  const protocolOptions =
+    pf.protocol && !BASE_PROTOCOL_OPTIONS.some((o) => o.value === pf.protocol)
+      ? [...BASE_PROTOCOL_OPTIONS, { value: pf.protocol, label: pf.protocol }]
+      : BASE_PROTOCOL_OPTIONS;
 
   return html`
     <nh-dialog
@@ -122,7 +134,7 @@ export function renderProviderDialogs(opts: {
           <nh-form-field label="Tên Provider" required .value=${pf.name} @nh-input=${(e: CustomEvent) => opts.onProvField("name", e.detail.value)}></nh-form-field>
           <nh-form-field label="Ký hiệu Prefix" monospace placeholder="A, B..." .value=${pf.prefix} @nh-input=${(e: CustomEvent) => opts.onProvField("prefix", e.detail.value)}></nh-form-field>
           <nh-form-field label="Base URL" type="url" monospace required placeholder="https://api.anthropic.com" .value=${pf.base_url} @nh-input=${(e: CustomEvent) => opts.onProvField("base_url", e.detail.value)}></nh-form-field>
-          <nh-select label="Giao thức" .options=${[{ value: "anthropic", label: "Anthropic" }, { value: "openai", label: "OpenAI" }, { value: "gemini", label: "Google Gemini" }, { value: "other", label: "Khác (Other)" }]} .value=${pf.protocol} @nh-change=${(e: CustomEvent) => opts.onProvField("protocol", e.detail.value)}></nh-select>
+          <nh-select label="Giao thức" .options=${protocolOptions} .value=${pf.protocol} @nh-change=${(e: CustomEvent) => opts.onProvField("protocol", e.detail.value)}></nh-select>
           <nh-select label="Thanh toán" .options=${[{ value: "topup", label: "Top-up (Nạp tiền)" }, { value: "subscription", label: "Subscription (Gói tháng)" }]} .value=${pf.billing_mode} @nh-change=${(e: CustomEvent) => opts.onProvField("billing_mode", e.detail.value)}></nh-select>
           <nh-select label="Xác thực" .options=${[{ value: "api_key", label: "API Key" }, { value: "oauth", label: "OAuth" }, { value: "both", label: "Cả hai (Both)" }]} .value=${pf.auth_mode} @nh-change=${(e: CustomEvent) => opts.onProvField("auth_mode", e.detail.value)}></nh-select>
           <nh-form-field label="Link nạp tiền / quản trị" type="url" monospace .value=${pf.billing_mode === "topup" ? pf.topup_url : pf.manage_url} @nh-input=${(e: CustomEvent) => opts.onProvField(pf.billing_mode === "topup" ? "topup_url" : "manage_url", e.detail.value)}></nh-form-field>

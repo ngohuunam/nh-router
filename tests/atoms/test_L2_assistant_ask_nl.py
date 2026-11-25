@@ -313,3 +313,34 @@ def test_m7_r2_imp11_ask_rejects_non_string_and_oversize_prompt(tmp_path: Path, 
     for bad_prompt in (True, 123, ["hi"], "x" * 8193):
         with pytest.raises(AssistantValidationError):
             ask_natural_language(db_file, bad_prompt, ctx=ctx)  # type: ignore[arg-type]
+
+
+def test_rem06_ask_natural_language_inherits_actor_id_for_external_and_internal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.atoms.L1_persistence.repo_routing_drafts import get_draft
+    from app.atoms.L2_domain.draft_verify_commit import diff_draft, validate_draft
+
+    db_file = _setup_ask_db(tmp_path, monkeypatch)
+    ext_ctx = InvocationContext(principal="external_agent", actor_id="agent:cursor")
+    res = ask_natural_language(db_file, "tạo template mới tên FastOne từ Chuẩn", ctx=ext_ctx, now=1400.0)
+    assert res.kind == "draft_proposal" and res.draft_id
+    assert validate_draft(db_file, res.draft_id, ctx=ext_ctx).valid is True
+    assert diff_draft(db_file, res.draft_id, ctx=ext_ctx).changes_count >= 1
+    other_ext = InvocationContext(principal="external_agent", actor_id="agent:other")
+    with pytest.raises(ControlPlanePermissionError):
+        validate_draft(db_file, res.draft_id, ctx=other_ext)
+
+    int_ctx = InvocationContext(principal="internal_assistant", actor_id="assistant:worker")
+    res2 = ask_natural_language(db_file, "tạo template mới tên FastTwo từ Chuẩn", ctx=int_ctx, now=1410.0)
+    assert res2.kind == "draft_proposal" and res2.draft_id
+    assert validate_draft(db_file, res2.draft_id, ctx=int_ctx).valid is True
+
+    res_ui = ask_natural_language(db_file, "tạo template mới tên FastUi từ Chuẩn", ctx=_admin(), now=1420.0)
+    res_ovr = ask_natural_language(
+        db_file, "tạo template mới tên FastOvr từ Chuẩn", actor_id="assistant:custom", ctx=ext_ctx, now=1430.0,
+    )
+    assert res_ui.draft_id and res_ovr.draft_id
+    with read_connection(db_file) as conn:
+        assert get_draft(conn, res_ui.draft_id).owner_principal == "assistant:cmdk"
+        assert get_draft(conn, res_ovr.draft_id).owner_principal == "assistant:custom"

@@ -145,3 +145,29 @@ def test_serialize_attempt_file_handlers_and_audit_helpers(tmp_path: Path) -> No
     with read_connection(db) as conn:
         assert query_diagnostic_events(conn, event_code="NH_HTTP_AUTH_REJECTED")["total"] == 1
         assert query_system_events(conn, event_code="NH_CTRL_MUTATION")["total"] == 2
+
+
+def test_rem11_attach_handlers_sets_and_restores_app_logger_level_with_root_warning(tmp_path: Path) -> None:
+    root_lgr = logging.getLogger()
+    app_lgr = logging.getLogger("app")
+    child_lgr = logging.getLogger("app.rem11_child_probe")
+    orig_root = root_lgr.level
+    orig_app = app_lgr.level
+    orig_prop = app_lgr.propagate
+    detach_runtime_file_handlers()
+    root_lgr.setLevel(logging.WARNING)
+    app_lgr.setLevel(logging.NOTSET)
+    try:
+        main_p, _err_p = attach_runtime_file_handlers(tmp_path, level="DEBUG")
+        assert app_lgr.level == logging.DEBUG
+        assert app_lgr.propagate is True
+        child_lgr.debug("rem11 debug payload check")
+        detach_runtime_file_handlers()
+        assert app_lgr.level == logging.NOTSET
+        records = [json.loads(ln) for ln in main_p.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        assert any(r.get("logger") == "app.rem11_child_probe" and r.get("level") == "DEBUG" for r in records)
+    finally:
+        detach_runtime_file_handlers()
+        root_lgr.setLevel(orig_root)
+        app_lgr.setLevel(orig_app)
+        app_lgr.propagate = orig_prop

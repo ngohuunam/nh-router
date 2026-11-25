@@ -150,4 +150,91 @@ describe("nh-segmented (§D)", () => {
     expect(fired).toBe(0);
     expect(el.value).toBe("allow");
   });
+
+  it("keeps unmatched value unselected when allow-unmatched is set and preserves roving tabindex", async () => {
+    const opts: NhSegmentedOption[] = [
+      { value: "standard", label: "Chuẩn" },
+      { value: "persistent", label: "Kiên trì" },
+      { value: "fail_fast", label: "Dừng ngay" },
+    ];
+    const el = document.createElement("nh-segmented") as NhSegmented;
+    el.allowUnmatched = true;
+    el.options = opts;
+    el.value = "custom";
+    document.body.appendChild(el);
+    await el.updateComplete;
+
+    let radios = Array.from(el.querySelectorAll('[role="radio"]')) as HTMLButtonElement[];
+    expect(radios.every((r) => r.getAttribute("aria-checked") === "false")).toBe(true);
+    expect(radios.every((r) => !r.classList.contains("nh-segmented__item--selected"))).toBe(true);
+    expect(radios[0]?.tabIndex).toBe(0);
+    expect(radios[1]?.tabIndex).toBe(-1);
+
+    // When first option is disabled, first enabled option receives tabIndex = 0
+    el.options = [
+      { value: "standard", label: "Chuẩn", disabled: true },
+      { value: "persistent", label: "Kiên trì" },
+      { value: "fail_fast", label: "Dừng ngay" },
+    ];
+    await el.updateComplete;
+    radios = Array.from(el.querySelectorAll('[role="radio"]')) as HTMLButtonElement[];
+    expect(radios[0]?.tabIndex).toBe(-1);
+    expect(radios[1]?.tabIndex).toBe(0);
+  });
+
+  it("fires nh-change with previousValue='custom' on click or Home/ArrowRight when allow-unmatched is set", async () => {
+    const opts: NhSegmentedOption[] = [
+      { value: "standard", label: "Chuẩn" },
+      { value: "persistent", label: "Kiên trì" },
+      { value: "fail_fast", label: "Dừng ngay" },
+    ];
+    const el = document.createElement("nh-segmented") as NhSegmented;
+    el.allowUnmatched = true;
+    el.options = opts;
+    el.value = "custom";
+    document.body.appendChild(el);
+    await el.updateComplete;
+
+    const events: CustomEvent[] = [];
+    el.addEventListener("nh-change", (e) => events.push(e as CustomEvent));
+
+    let radios = Array.from(el.querySelectorAll('[role="radio"]')) as HTMLButtonElement[];
+    radios[0]?.click();
+    await el.updateComplete;
+    expect(events).toHaveLength(1);
+    expect(events[0]?.detail).toEqual({
+      value: "standard",
+      previousValue: "custom",
+      option: opts[0],
+    });
+    expect(el.value).toBe("standard");
+
+    // Reset back to unmatched "custom" and test Home key -> selects index 0 ("standard")
+    el.value = "custom";
+    await el.updateComplete;
+    radios = Array.from(el.querySelectorAll('[role="radio"]')) as HTMLButtonElement[];
+    radios[0]?.focus();
+    radios[0]?.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+    await el.updateComplete;
+    expect(events).toHaveLength(2);
+    expect(events[1]?.detail).toEqual({
+      value: "standard",
+      previousValue: "custom",
+      option: opts[0],
+    });
+
+    // Reset back to unmatched "custom" and test ArrowRight from index 0 -> selects index 1
+    el.value = "custom";
+    await el.updateComplete;
+    radios = Array.from(el.querySelectorAll('[role="radio"]')) as HTMLButtonElement[];
+    radios[0]?.focus();
+    radios[0]?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    await el.updateComplete;
+    expect(events).toHaveLength(3);
+    expect(events[2]?.detail).toEqual({
+      value: "persistent",
+      previousValue: "custom",
+      option: opts[1],
+    });
+  });
 });

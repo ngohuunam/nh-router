@@ -91,9 +91,10 @@ export class NhAttemptList extends LitElement {
   }
 
   private _badgeVariant(a: NhAttemptItem): "success" | "warning" | "error" | "neutral" {
-    if (a.outcome === "ok" || (a.statusCode && a.statusCode >= 200 && a.statusCode < 300)) return "success";
+    if (a.outcome === "error") return "error";
     if (a.outcome === "cooldown" || a.outcome === "retried") return "warning";
     if (a.outcome === "gate_blocked") return "neutral";
+    if (a.outcome === "ok" || (!a.outcome && a.statusCode && a.statusCode >= 200 && a.statusCode < 300)) return "success";
     return "error";
   }
 

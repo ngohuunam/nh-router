@@ -131,8 +131,9 @@ class ManagedRouterProcess:
 
     @property
     def ui_url(self) -> str:
-        h = "127.0.0.1" if self.cfg.host in {"0.0.0.0", "::", "[::]", "*"} else self.cfg.host
-        return f"http://{h}:{self.cfg.port}"
+        h = "127.0.0.1" if self.cfg.host in {"0.0.0.0", "::", "[::]", "*"} else self.cfg.host.strip("[]")
+        host_part = f"[{h}]" if ":" in h else h
+        return f"http://{host_part}:{self.cfg.port}"
 
     @property
     def proxy_url(self) -> str:
@@ -184,7 +185,7 @@ class ManagedRouterProcess:
         lvl = os.environ.get("NH_TRAY_LOG_LEVEL", "warning").strip().lower() or "warning"
         return [
             self.python_exe, "-m", "uvicorn", "app.main:app",
-            "--host", self.cfg.host, "--port", str(self.cfg.port),
+            "--host", self.cfg.host.strip("[]"), "--port", str(self.cfg.port),
             "--no-proxy-headers", "--log-level", lvl,
         ]
 

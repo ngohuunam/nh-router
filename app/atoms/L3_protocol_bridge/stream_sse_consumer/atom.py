@@ -5,34 +5,27 @@ Tx: owner | Inputs: raw_body or OpenUpstreamStream -> Outputs: translated dict/u
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
+from dataclasses import replace
 from typing import Any
 
 import anyio
 import httpx
 from protocol_bridge import (
-    CanonicalUsage,
-    DiagnosticWarning,
-    ProtocolBridgeError,
-    ProtocolCapabilities,
-    SidecarStore,
-    create_stream_translator,
-    extract_canonical_usage,
-    ir_to_response,
-    translate_response,
+    CanonicalUsage, DiagnosticWarning, ProtocolBridgeError, ProtocolCapabilities, SidecarStore,
+    create_stream_translator, extract_canonical_usage, ir_to_response, translate_response,
 )
 from protocol_bridge.types import ProtocolName
 
 from app.atoms.L0_foundation.crypto_aead import redact_secrets
 from app.atoms.L0_foundation.log_correlation import (
-    bind_log_context,
-    get_active_secrets,
-    get_event_collector,
-    get_log_context,
+    bind_log_context, get_active_secrets, get_event_collector, get_log_context,
 )
 from app.atoms.L2_domain.error_script_engine import sanitize_error_message
-from app.atoms.L3_protocol_bridge.bridge_diagnostics import build_non_sse_stream_warning, has_explicit_non_sse_content_type
-from app.atoms.L3_protocol_bridge.upstream_http_executor import OpenUpstreamStream, StreamConsumerResult
+from app.atoms.L3_protocol_bridge.bridge_diagnostics import (
+    build_non_sse_stream_warning, has_explicit_non_sse_content_type, redact_nested_secrets, serialize_warnings,
+)
+from app.atoms.L3_protocol_bridge.upstream_http_executor import AttemptTrace, OpenUpstreamStream, StreamConsumerResult
 
 
 class _PrimedStreamIter:
@@ -70,8 +63,26 @@ class _PrimedStreamIter:
             return
         self._closed = True
         if self._inner is not None and callable(fn := getattr(self._inner, "aclose", None)):
-            with anyio.CancelScope(shield=True):
-                await fn()
+            with bind_log_context(self._ctx, collector=self._collector, active_secrets=self._secrets):
+                with anyio.CancelScope(shield=True):
+                    await fn()
+
+
+def encode_sse_lines(
+    lines: Iterable[str],
+    *,
+    known_secrets: Iterable[str] = (),
+    redact: bool = False,
+) -> bytes:
+    secs = tuple(known_secrets)
+    out = [(redact_secrets(ln, known_secrets=secs) if redact else ln).encode("utf-8") for ln in lines]
+    return b"".join(out)
+
+
+def sse_frame_separator(tail_bytes: bytes) -> bytes:
+    if not tail_bytes or tail_bytes.endswith(b"\n\n") or tail_bytes.endswith(b"\r\n\r\n"):
+        return b""
+    return b"\n" if tail_bytes.endswith(b"\n") else b"\n\n"
 
 
 def translate_non_stream_response(
@@ -127,7 +138,8 @@ async def consume_upstream_stream(
                 known_secrets=open_stream.known_secrets,
             )
             return StreamConsumerResult(
-                False, 502, error_message=warn.message, warnings=(warn,), error_wire_shape=err_ws
+                False, 502, error_message=warn.message, warnings=(warn,),
+                error_wire_shape=err_ws, error_class="stream_error",
             )
         tr = create_stream_translator(
             rb.up_proto,
@@ -140,6 +152,7 @@ async def consume_upstream_stream(
             unalias_tools=tx.tool_alias_map,
             capabilities=rb.capabilities,
             dst_capabilities=client_caps,
+            verify_outbound=True,
         )
         async for raw in open_stream.response.aiter_bytes():
             out_chunks.extend(ln.encode("utf-8") for ln in tr.feed_sse_bytes(raw))
@@ -148,7 +161,14 @@ async def consume_upstream_stream(
         if not tr.is_complete or tr.terminal_error is not None:
             raw_msg = str((tr.terminal_error or {}).get("message") or "Upstream stream incomplete")
             msg = redact_secrets(raw_msg, known_secrets=open_stream.known_secrets)
-            return StreamConsumerResult(False, 502, error_message=msg, warnings=tuple(tr.warnings), wire_trace=w_trace)
+            term_err = (
+                redact_nested_secrets(tr.terminal_error, open_stream.known_secrets)
+                if tr.terminal_error is not None else None
+            )
+            return StreamConsumerResult(
+                False, 502, error_message=msg, warnings=tuple(tr.warnings),
+                wire_trace=w_trace, error_class="stream_error", terminal_error=term_err,
+            )
         out_chunks.extend(ln.encode("utf-8") for ln in tail)
         usage = tr.get_usage()
         body = (
@@ -176,20 +196,41 @@ async def consume_upstream_stream(
         )
     except (httpx.TimeoutException, TimeoutError) as exc:
         return StreamConsumerResult(
-            False,
-            504,
-            error_message=sanitize_error_message(exc, known_secrets=open_stream.known_secrets),
+            False, 504, error_message=sanitize_error_message(exc, known_secrets=open_stream.known_secrets),
             warnings=tuple(tr.warnings) if tr is not None else (),
-            wire_trace=tr.wire_trace_summary() if tr is not None else None,
+            wire_trace=tr.wire_trace_summary() if tr is not None else None, error_class="timeout",
         )
     except (httpx.HTTPError, OSError, ValueError, ProtocolBridgeError) as exc:
         return StreamConsumerResult(
-            False,
-            502,
-            error_message=sanitize_error_message(exc, known_secrets=open_stream.known_secrets),
+            False, 502, error_message=sanitize_error_message(exc, known_secrets=open_stream.known_secrets),
             warnings=tuple(tr.warnings) if tr is not None else (),
-            wire_trace=tr.wire_trace_summary() if tr is not None else None,
+            wire_trace=tr.wire_trace_summary() if tr is not None else None, error_class="stream_error",
         )
     finally:
         with anyio.CancelScope(shield=True):
             await open_stream.aclose()
+
+
+def merge_live_attempt_traces(
+    open_stream: OpenUpstreamStream,
+    tr_warnings: tuple[DiagnosticWarning, ...],
+    *,
+    stream_ok: bool, final_st: int, err_cls: str, err_msg: str, ms: float,
+) -> tuple[AttemptTrace, ...]:
+    atts = open_stream.attempts
+    if not atts:
+        return atts
+    base_w = atts[-1].warnings or (
+        () if open_stream.has_prior_error else tuple(serialize_warnings(open_stream.warnings))
+    )
+    merged_w = (*base_w, *serialize_warnings(tr_warnings)) if tr_warnings else base_w
+    if not stream_ok:
+        clean_em = sanitize_error_message(err_msg, known_secrets=open_stream.known_secrets)
+        return (*atts[:-1], replace(
+            atts[-1], status_code=final_st, error_class=err_cls,
+            error_message=clean_em, latency_ms=ms, warnings=merged_w,
+        ))
+    eff_ms = ms if ms > atts[-1].latency_ms else atts[-1].latency_ms
+    if merged_w != atts[-1].warnings or eff_ms != atts[-1].latency_ms:
+        return (*atts[:-1], replace(atts[-1], latency_ms=eff_ms, warnings=merged_w))
+    return atts

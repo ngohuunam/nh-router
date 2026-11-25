@@ -6,7 +6,7 @@ Tx: participant
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_repo_logs_query.py
-Verified At: 2026-11-24 22:55
+Verified At: 2026-11-25 00:44
 
 ## 1. Trách Nhiệm Nguyên Tử
 Truy vấn phân trang `request_logs` (`query_request_logs`) và `turns` (`query_turn_logs`), chi tiết request (`get_request_detail`), danh sách request trong turn (`get_turn_requests` — kèm `cache_pct` trên từng row con), và xuất CSV/JSONL/JSON (`export_logs`) theo ranh giới `Tx: participant`.
@@ -20,4 +20,5 @@ Truy vấn phân trang `request_logs` (`query_request_logs`) và `turns` (`query
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_logs_query.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `5/5` (`test_L1_repo_logs_query.py`) + guard `B1–B10`
+- Passed: `6/6` (`test_L1_repo_logs_query.py`) (`atom.py` 246 lines)
+- Ghi chú: `export_logs` cố định `page_size=200` trên mọi trang và cắt lát phần dư `[: lim - len(items)]` để không dịch chuyển `OFFSET`.

@@ -114,3 +114,53 @@ def test_default_leg_capabilities_support_all_five_gates(tmp_path: Path) -> None
             assert leg["capabilities"][cap]["supported"] is True
         assert leg["capabilities"]["TEXT"]["mode"] == "allow"
         assert leg["capabilities"]["VISION"]["mode"] == "block"
+
+
+def test_rem03_leg_validates_capabilities_and_catalog_capabilities(tmp_path: Path) -> None:
+    import json
+
+    db = tmp_path / "legs_rem03.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        ok_leg = create_leg(
+            conn,
+            {
+                "provider_id": "p1",
+                "name": "PartialOk",
+                "model_id": "gpt-4o",
+                "capabilities": {"TEXT": {"supported": True, "mode": "block"}},
+                "catalog_capabilities": {"IMAGE": {"supported": False}},
+            },
+        )
+        assert ok_leg["capabilities"]["TEXT"] == {"supported": True, "mode": "block"}
+        assert ok_leg["catalog_capabilities"]["IMAGE"] == {"supported": False}
+
+        bad_caps_list = [
+            {"TEXT": {"supported": True, "mode": "bogus"}},
+            {"TEXT": {"mode": True}},
+            {"TEXT": {"supported": "yes"}},
+            {"TEXT": "bad"},
+            {"BOGUS": {"supported": True}},
+        ]
+        for bad in bad_caps_list:
+            for field in ("capabilities", "catalog_capabilities"):
+                with pytest.raises(CatalogValidationError):
+                    create_leg(conn, {"provider_id": "p1", "name": "Bad", "model_id": "m1", field: bad})
+                with pytest.raises(CatalogValidationError):
+                    create_leg(conn, {"provider_id": "p1", "name": "BadJ", "model_id": "m1", f"{field}_json": json.dumps(bad)})
+                with pytest.raises(CatalogValidationError):
+                    update_leg(conn, ok_leg["id"], {field: bad})
+                with pytest.raises(CatalogValidationError):
+                    update_leg(conn, ok_leg["id"], {f"{field}_json": json.dumps(bad)})
+
+        upd = update_leg(
+            conn,
+            ok_leg["id"],
+            {"capabilities": {"VISION": {"supported": False}}, "catalog_capabilities": {"VIDEO": {"supported": True, "mode": "block"}}},
+        )
+        assert upd["capabilities"]["VISION"] == {"supported": False}
+        assert upd["catalog_capabilities"]["VIDEO"] == {"supported": True, "mode": "block"}

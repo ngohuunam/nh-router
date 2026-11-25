@@ -5,10 +5,10 @@ Layer: L3_protocol_bridge
 Tx: owner
 CLI: none | Tool: none
 Test File: tests/atoms/test_L3_stream_log_flusher.py
-Verified At: 2026-11-24 23:00
+Verified At: 2026-11-25
 
 ## 1. Trách Nhiệm Nguyên Tử
-Cung cấp `StreamBridgeError`, `StreamPreByteFailure` (kèm `error_wire_shape`), `BridgedResponse` (kèm `serialized_warnings()`), format SSE error frame cho 4 giao thức, tổng hợp log/billing `_build_log_bundle` (`RC12`), ghi log đồng bộ `flush_proxy_log_sync`, và `ShieldedLogFlusher` (`asyncio.shield`, `Tx: owner`) dùng `done_fut` group-commit trên `AsyncSqliteLogWriter` để ghi log đúng 1 lần trước khi phát SSE `"request_logged"`.
+Cung cấp `StreamBridgeError`, `StreamPreByteFailure` (kèm `error_wire_shape` & `wire_trace`), `BridgedResponse` (kèm `serialized_warnings()`), format SSE error frame cho 4 giao thức, tổng hợp log/billing `_build_log_bundle` (`RC12`), ghi log đồng bộ `flush_proxy_log_sync`, và `ShieldedLogFlusher` (`asyncio.shield`, `Tx: owner`) dùng `done_fut` group-commit trên `AsyncSqliteLogWriter` (fallback về `flush_proxy_log_sync` & luôn kích hoạt `on_request_logged` khi `await fut` trả `None`, ném lỗi trên non-200 khi `not _best_effort`) để ghi log đúng 1 lần trước khi phát SSE `"request_logged"`.
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
 - `StreamBridgeError`, `StreamPreByteFailure`, `BridgedResponse`, `ShieldedLogFlusher`
@@ -19,4 +19,4 @@ Cung cấp `StreamBridgeError`, `StreamPreByteFailure` (kèm `error_wire_shape`)
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_stream_log_flusher.py`
-- Passed: `2/2` PASS (`2026-11-24 23:00`, `atom.py`: `250` lines)
+- Passed: `3/3` PASS (`2026-11-25`, `atom.py`: `247` lines)

@@ -18,6 +18,7 @@ import "../components/studio/leg-card";
 import type { NhLegCapChip } from "../components/studio/leg-card";
 import {
   applyDraftOpWithState,
+  clearEmptyActiveDraft,
   commitActiveDraft,
   discardActiveDraft,
   ensureActiveDraft,
@@ -95,12 +96,14 @@ export class NhScreenStudio extends LitElement {
   connectedCallback() {
     super.connectedCallback();
     window.addEventListener("nh-draft-updated", this._onDraftSync as EventListener);
+    window.addEventListener("nh-sse-event", this._onSse);
     void this._load(true);
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
     window.removeEventListener("nh-draft-updated", this._onDraftSync as EventListener);
+    window.removeEventListener("nh-sse-event", this._onSse);
   }
 
   protected updated(changed: PropertyValues<this>) {
@@ -109,6 +112,14 @@ export class NhScreenStudio extends LitElement {
   }
 
   private _onDraftSync = (e: CustomEvent<ActiveDraftSession | null>) => { this.draft = e.detail; };
+
+  private _onSse = (e: Event) => {
+    const det = (e as CustomEvent<{ ev?: string }>).detail;
+    if (det?.ev === "routing_committed" || det?.ev === "snapshot_reloaded") {
+      clearEmptyActiveDraft();
+      void this._load(false);
+    }
+  };
 
   private async _load(showSkeleton: boolean): Promise<void> {
     if (showSkeleton) this.loading = true;
@@ -119,6 +130,10 @@ export class NhScreenStudio extends LitElement {
         apiGet<{ providers: Array<{ id: string; name: string; status?: string }>; legs: StudioLeg[] }>("/api/routing/catalog"),
       ]);
       this.version = sRes.version ?? 1;
+      const active = getActiveDraft();
+      if (active && active.changes_count === 0 && active.base_version !== this.version) {
+        clearEmptyActiveDraft();
+      }
       this.liveTemplates = sRes.templates ?? [];
       this.clients = sRes.clients ?? [];
       this.legs = cRes.legs ?? [];
@@ -247,6 +262,7 @@ export class NhScreenStudio extends LitElement {
   private async _undo(): Promise<void> {
     try {
       await apiPost("/api/routing/undo", {});
+      clearEmptyActiveDraft();
       pushToast({ variant: "success", title: "Đã hoàn tác 1 phiên bản" });
       await this._load(false);
     } catch (err) {

@@ -141,6 +141,11 @@ export class NhScreenProviders extends LitElement {
 
   connectedCallback() { super.connectedCallback(); void this._load(true); }
 
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.revealed = {};
+  }
+
   protected updated(changed: PropertyValues<this>) {
     if (changed.has("refreshTick") && changed.get("refreshTick") !== undefined) void this._load(false);
   }
@@ -179,6 +184,13 @@ export class NhScreenProviders extends LitElement {
     return out;
   }
 
+  private _clearRevealed(credId: string): void {
+    if (!(credId in this.revealed)) return;
+    const next = { ...this.revealed };
+    delete next[credId];
+    this.revealed = next;
+  }
+
   private async _revealKey(credId: string): Promise<void> {
     try {
       const res = await apiPost<{ secret: string }>(`/api/keys/${encodeURIComponent(credId)}/reveal`, { confirmed: true });
@@ -194,7 +206,6 @@ export class NhScreenProviders extends LitElement {
       if (!secret) {
         const res = await apiPost<{ secret: string }>(`/api/keys/${encodeURIComponent(credId)}/reveal`, { confirmed: true });
         secret = res.secret;
-        this.revealed = { ...this.revealed, [credId]: secret };
       }
       await writeClipboardText(secret);
       pushToast({ variant: "success", title: "Đã sao chép API Key" });
@@ -446,6 +457,7 @@ export class NhScreenProviders extends LitElement {
                                   .value=${this.revealed[c.id] || ""}
                                   @nh-secret-reveal-request=${() => void this._revealKey(c.id)}
                                   @nh-secret-copy-request=${() => void this._copyKey(c.id)}
+                                  @nh-secret-hide=${() => this._clearRevealed(c.id)}
                                 ></nh-masked-secret>
                               </div>
                               <div class="nh-row-wrap">

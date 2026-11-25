@@ -82,11 +82,14 @@ def _del_batch(
     args: Sequence[Any],
     bs: int,
     mb: int,
+    *,
+    order_by: str = "",
 ) -> int:
     tot = 0
+    order_sql = f" ORDER BY {order_by}" if order_by else ""
     for _ in range(max(1, mb)):
         cur = conn.execute(
-            f"DELETE FROM {tbl} WHERE {pk} IN (SELECT {pk} FROM {tbl} WHERE {where} LIMIT ?)",
+            f"DELETE FROM {tbl} WHERE {pk} IN (SELECT {pk} FROM {tbl} WHERE {where}{order_sql} LIMIT ?)",
             [*args, bs],
         )
         n = int(cur.rowcount or 0)
@@ -140,7 +143,9 @@ def purge_expired_logs(
         "sessions": _del_batch(conn, "sessions", "session_id", "last_active_ts < ?", (log_cut,), bs, mb),
         "key_reveal_logs": _del_batch(conn, "key_reveal_logs", "id", "revealed_at < ?", (aud_cut,), bs, mb),
         "wallet_snapshots": _del_batch(conn, "wallet_snapshots", "id", "timestamp < ?", (aud_cut,), bs, mb),
-        "routing_versions": _del_batch(conn, "routing_versions", "version", ver_keep_where, (aud_cut,), bs, mb),
+        "routing_versions": _del_batch(
+            conn, "routing_versions", "version", ver_keep_where, (aud_cut,), bs, mb, order_by="version ASC",
+        ),
     }
 
 

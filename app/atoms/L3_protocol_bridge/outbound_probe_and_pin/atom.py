@@ -156,6 +156,10 @@ def build_pinned_request_args(
         for hk in [k for k in out if k.lower() == "host"]:
             out.pop(hk, None)
         out["Host"] = pinned.host_header
+        if pinned.sni_hostname:
+            for ck in [k for k in out if k.lower() == "connection"]:
+                out.pop(ck, None)
+            out["Connection"] = "close"
         ext = {"sni_hostname": pinned.sni_hostname} if pinned.sni_hostname else None
         return pinned.pinned_url, out, ext
     return pinned.canonical_url, out, None

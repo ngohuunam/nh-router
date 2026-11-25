@@ -101,3 +101,41 @@ def test_m7_r2_provider_url_float_and_int_bounds(tmp_path: Path) -> None:
             update_provider(conn, p["id"], {"balance_api_path": "//evil.com"})
         with pytest.raises(CatalogValidationError):
             update_provider(conn, p["id"], {"poll_interval_sec": -1})
+
+
+def test_rem02_empty_str_fields_none_coercion_and_type_validation(tmp_path: Path) -> None:
+    db = tmp_path / "prov_rem02.db"
+    init_database(db)
+    base = {
+        "name": "Rem02",
+        "prefix": "R",
+        "base_url": "https://api.example.com",
+        "protocol": "openai",
+        "auth_mode": "api_key",
+        "billing_mode": "topup",
+    }
+    nullable_cols = ("plan_name", "last_balance_raw", "quota_source_note", "last_ping_status")
+    with transaction(db) as conn:
+        p = create_provider(conn, {**base, **{k: None for k in nullable_cols}})
+        for k in nullable_cols:
+            assert p[k] == ""
+        upd = update_provider(
+            conn,
+            p["id"],
+            {
+                "plan_name": " Pro ",
+                "last_balance_raw": None,
+                "quota_source_note": " manual ",
+                "last_ping_status": None,
+            },
+        )
+        assert upd["plan_name"] == "Pro"
+        assert upd["last_balance_raw"] == ""
+        assert upd["quota_source_note"] == "manual"
+        assert upd["last_ping_status"] == ""
+        for k in nullable_cols:
+            for bad in (True, 123):
+                with pytest.raises(CatalogValidationError):
+                    create_provider(conn, {**base, k: bad})
+                with pytest.raises(CatalogValidationError):
+                    update_provider(conn, p["id"], {k: bad})

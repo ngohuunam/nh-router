@@ -70,6 +70,9 @@ export class NhMaskedSecret extends LitElement {
     if (this._revealed) {
       this._revealed = false;
       this._clearMaskTimer();
+      if (this.kind === "secret") {
+        this.dispatchEvent(new CustomEvent("nh-secret-hide", { bubbles: true }));
+      }
       return;
     }
     if (this.kind === "secret") {

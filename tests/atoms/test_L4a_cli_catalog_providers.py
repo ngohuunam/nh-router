@@ -140,3 +140,91 @@ def test_catalog_providers_probe_success_and_validation(
     res = _cmd_provider_probe(argparse.Namespace(provider_id="prov-prb", cred_id=None, timeout=5.0), CLI_ADMIN_CONTEXT)
     assert res.data["ok"] is True
     assert res.data["models"] == ["gpt-5"]
+
+
+def test_rem15_provider_add_and_update_invalid_base_url_exit_validation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from app.atoms.L4a_cli.cli_runtime import EXIT_OK, EXIT_VALIDATION, run_cli
+
+    monkeypatch.setenv("NH_ROUTER_DB", str(tmp_path / "rem15_prov_val.db"))
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-secret-rem15-prov")
+    monkeypatch.delenv("NH_ALLOW_LOOPBACK_UPSTREAM", raising=False)
+
+    rc_ok, _ = run_cli(
+        [
+            "provider", "add", "--id", "prov-r15", "--name", "Good", "--prefix", "G",
+            "--base-url", "https://api.openai.com/v1", "--protocol", "openai", "--json",
+        ],
+        emit=False,
+    )
+    assert rc_ok == EXIT_OK
+
+    for bad_url in ("not-a-url", "ftp://bad.example.com", "http://", "   "):
+        rc_add, env_add = run_cli(
+            [
+                "provider", "add", "--id", "prov-bad", "--name", "Bad", "--prefix", "B",
+                "--base-url", bad_url, "--protocol", "openai", "--json",
+            ],
+            emit=False,
+        )
+        assert rc_add == EXIT_VALIDATION
+        assert env_add["error"]["code"] == "VALIDATION_ERROR"
+
+        rc_upd, env_upd = run_cli(
+            ["provider", "update", "prov-r15", "--base-url", bad_url, "--json"],
+            emit=False,
+        )
+        assert rc_upd == EXIT_VALIDATION
+        assert env_upd["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_rem15_provider_add_update_and_probe_ssrf_exit_network(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from app.atoms.L0_foundation.ssrf_net_guard import SsrfBlockedError
+    import app.atoms.L4a_cli.cli_catalog_providers.atom as cli_prov_mod
+    from app.atoms.L4a_cli.cli_runtime import EXIT_NETWORK, EXIT_OK, run_cli
+
+    monkeypatch.setenv("NH_ROUTER_DB", str(tmp_path / "rem15_prov_ssrf.db"))
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-secret-rem15-ssrf")
+    monkeypatch.delenv("NH_ALLOW_LOOPBACK_UPSTREAM", raising=False)
+
+    rc_ok, _ = run_cli(
+        [
+            "provider", "add", "--id", "prov-ssrf", "--name", "Good", "--prefix", "S",
+            "--base-url", "https://api.openai.com/v1", "--protocol", "openai", "--json",
+        ],
+        emit=False,
+    )
+    assert rc_ok == EXIT_OK
+
+    ssrf_urls = (
+        "http://127.0.0.1:8000/v1",
+        "http://169.254.169.254/latest/meta-data",
+        "http://user:pass@api.openai.com/v1",
+        "https://api.openai.com/v1#frag",
+    )
+    for ssrf_url in ssrf_urls:
+        rc_add, _ = run_cli(
+            [
+                "provider", "add", "--id", "prov-blocked", "--name", "Blocked", "--prefix", "X",
+                "--base-url", ssrf_url, "--protocol", "openai", "--json",
+            ],
+            emit=False,
+        )
+        assert rc_add == EXIT_NETWORK
+
+        rc_upd, _ = run_cli(
+            ["provider", "update", "prov-ssrf", "--base-url", ssrf_url, "--json"],
+            emit=False,
+        )
+        assert rc_upd == EXIT_NETWORK
+
+    monkeypatch.setattr(
+        cli_prov_mod,
+        "probe_target_sync",
+        lambda *_a, **_kw: (_ for _ in ()).throw(SsrfBlockedError("Blocked private IP")),
+    )
+    rc_prb, _ = run_cli(["provider", "probe", "prov-ssrf", "--json"], emit=False)
+    assert rc_prb == EXIT_NETWORK

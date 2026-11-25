@@ -37,7 +37,7 @@
 | **Backend (Logging Plan)** | Kế hoạch Triển khai Micro-Atom Hệ thống Log (`B1–B10`, **`IMPLEMENTED`**) | Lộ trình phân rã atom `L0–L4b` + `app/main.py` + `app/cli/tray.py`, chữ ký, ngân sách dòng, TDD & cập nhật guard `schema_ddl` | `d:\Code\nh-router\docs\backend\LOGGING-IMPLEMENTATION-PLAN.md` |
 | **Skill Agent** | Skill `nhctl` & Routing Studio (`v1.0.0`) | Quy trình 9 bước, đủ `22` tools + quản trị catalog/client/logs qua `nhctl ... --json` | `d:\Code\nh-router\skills\routing-studio-agent\SKILL.md` |
 | **Tổng thể** | Đặc tả tổng thể & Bug Fix Matrix | Tổng quan kiến trúc `v0.3.0-greenfield`, danh mục docs Agent & Human | `d:\Code\nh-router\SPEC.md` |
-| **Frontend (Hoàn thiện)** | **Bắt đầu phiên UI (`"dev ui tiếp"`)** | **Web UI đã hoàn chỉnh (`30/30 APPROVED` · `102/102` Vitest PASS · `ui/dist/` đã build — CẤM sửa khi chỉ dev Backend)** | `d:\Code\nh-router\ui\AGENTS.md` |
+| **Frontend (Hoàn thiện)** | **Bắt đầu phiên UI (`"dev ui tiếp"`)** | **Web UI đã hoàn chỉnh (`v0.3.9`, `30/30 APPROVED` · `129/129` Vitest PASS · `ui/dist/` đã build — CẤM sửa khi chỉ dev Backend)** | `d:\Code\nh-router\ui\AGENTS.md` |
 | **Frontend (Specs)** | Đặc tả UI, Components & Dev Guide | Thông số 5 màn hình, ⌘K, `32` mục components (`§A–§AF`), quy trình Light DOM | `d:\Code\nh-router\docs\design\UI-SPEC.md`, `COMPONENTS.md`, `COMPONENT-DEV-GUIDE.md` |
 | **Human Docs** | Tài liệu Người dùng & Vận hành | Quickstart, kết nối coding agents, sổ tay `nhctl`, cấu hình bảo mật & xử lý sự cố | `d:\Code\nh-router\README.md`, `d:\Code\nh-router\docs\guides\` |
 | **Legacy (`0.2.0`)** | Docs Backend `0.2.0` cũ `[SUPERSEDED]` | Chỉ giữ để tra lịch sử & kiểm thử thiết kế (`tests/test_design_spec.py`) — không dùng để code BE mới | `d:\Code\nh-router\docs\BACKEND-PLAN.md`, `BACKEND-SPEC.md`, `ATOMIC-ARCHITECTURE-RULES.md` |
@@ -97,18 +97,18 @@ C:\Python314\python.exe -m app.cli --json map
 
 ---
 
-## 4. Kiểm Thử Dự Án & Trạng Thái Hiện Tại (`2026-11-24`)
+## 4. Kiểm Thử Dự Án & Trạng Thái Hiện Tại (`2026-11-25`)
 
-- **Hiện trạng (`2026-11-24`):**
-  - **Frontend `ui/`:** Đã hoàn chỉnh (`v0.3.7`, `110/110` Vitest PASS, `npm run build` → `ui/dist/`): `30/30` components `APPROVED`, Form Leg/Gate (`GATE-UX-01`), Providers Clone UX, Dashboard v5 + căn cột `Hoạt động trực tiếp`, Clients Copy URL, bảng Logs/Turns với cột `Loại`, `Tokens In | Out | Cache | %`, `Nguồn lỗi` / `⚠ Wire`, panel `Kiểm tra Wire 4 chặng (Zero-Content)` & `.nh-version-badge` nhúng `UI_VERSION` (`v0.3.7`). (Chỉ áp dụng `Rule B10` khóa `ui/` khi dev thuần Backend).
-  - **Backend `v0.3.7-greenfield`:** **Hoàn tất M0–M6 + M7 Rounds 1–2 + Đồng bộ `protocol-bridge` (`41` exports + `wire_trace`) + Đấu nối `client_sim` + System Tray & Logo + Hệ thống Ghi Log Khoa học `v0.4.0` + `300s` Read Timeout & 4-Stage Wire Trace `0.3.7`** (`100/100` Micro-Atoms `APPROVED`, `677/679` Full Suite baseline trước đợt `0.3.1`). **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`** (xem `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV).
+- **Hiện trạng (`2026-11-25`):**
+  - **Frontend `ui/`:** Đã hoàn chỉnh (`v0.3.9`, `129/129` Vitest PASS across `35` files, `npm run build` → `ui/dist/`): `30/30` components `APPROVED`, Form Leg/Gate (`GATE-UX-01`), Providers Clone UX, Dashboard v5 + căn cột `Hoạt động trực tiếp`, Clients Copy URL, bảng Logs/Turns với cột `Loại`, `Tokens In | Out | Cache | %`, `Nguồn lỗi` / `⚠ Wire`, panel `Kiểm tra Wire 4 chặng (Zero-Content)`, bản vá `UI-01..UI-09` (`REM-21..REM-25`) + `EX-01` & `.nh-version-badge` nhúng `UI_VERSION` (`v0.3.9`). (Chỉ áp dụng `Rule B10` khóa `ui/` khi dev thuần Backend).
+  - **Backend `v0.3.9-greenfield`:** **Hoàn tất M0–M6 + M7 Rounds 1–2 + Đồng bộ `protocol-bridge` (`41` exports + `wire_trace`) + Đấu nối `client_sim` + System Tray & Logo + Hệ thống Ghi Log Khoa học `v0.4.0` + `300s` Read Timeout & 4-Stage Wire Trace `0.3.7` + Kiểm toán `0.3.8` (`20` bug `BUG-01..BUG-20`) + Backlog `0.3.9` (`20` bug `REM-01..REM-20` + `EX-04`)** (`100/100` Micro-Atoms `APPROVED`, `765/766` Full Suite — `765/765` ngoài `test_b10_ui_untouched`). **M7 Rounds 3–5 và `EX-02, EX-03` đang ở trạng thái `DEFERRED / OPTIONAL`** (xem `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV).
 
 ```powershell
 # Kiểm tra nhanh Guard Kiến trúc B1–B10 & Đặc tả UI/Docs (< 10s)
 cd d:\Code\nh-router
 C:\Python314\python.exe -m pytest -v tests/test_design_spec.py tests/atoms/test_arch_guard.py
 
-# Kiểm tra CLI map (99/99) & schema (22/22)
+# Kiểm tra CLI map (100/100) & schema (22/22)
 C:\Python314\python.exe -m app.cli --json map
 C:\Python314\python.exe -m app.cli --json schema
 
@@ -118,7 +118,7 @@ cd d:\Code\nh-router\ui; npx vitest run; npm run build; cd d:\Code\nh-router
 # Chạy khi sửa 1 atom cụ thể (< 5s)
 C:\Python314\python.exe -m pytest -v tests/atoms/test_<layer>_<atom>.py tests/atoms/test_arch_guard.py
 
-# Chạy toàn bộ 679 tests (Atoms + Integration + Design Spec + E2E Tiers 1–5)
+# Chạy toàn bộ 766 tests (Atoms + Integration + Design Spec + E2E Tiers 1–5)
 C:\Python314\python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/
 ```
 

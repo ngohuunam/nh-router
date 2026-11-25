@@ -5,7 +5,7 @@ Layer: L4a_cli
 Tx: owner
 CLI: nhctl leg|key | Tool: get_leg_stats
 Test File: tests/atoms/test_L4a_cli_catalog_legs_keys.py
-Verified At: 2026-11-23 09:15
+Verified At: 2026-11-25 09:26
 
 ## 1. Trách Nhiệm Nguyên Tử
 Handler lệnh CLI cho quản trị nút định tuyến (`leg list|add|update|delete|stats`) và thông tin xác thực (`key add|test|reveal|delete`).
@@ -16,8 +16,9 @@ Handler lệnh CLI cho quản trị nút định tuyến (`leg list|add|update|d
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
 - `Tx: owner`: dùng `transaction(conn)` / `read_transaction(conn)`; kiểm tra `protocol_capabilities` qua `make_catalog_caps_validator`.
+- `leg update` đồng bộ `allow_context_up_to` / `allow_output_up_to` khi sửa `max_context` / `max_output` mà không truyền cờ `allow_*` tương ứng, và đồng bộ `supported: True` từ `capabilities_json` vào `catalog_capabilities` khi thiếu cờ `--catalog-capabilities-json` (parity với `PATCH /api/legs/{leg_id}`).
 - `key reveal` yêu cầu RBAC `KEY_REVEAL` và `--confirmed`; mọi lỗi bí mật đều đi qua `redact_secrets()`.
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_catalog_legs_keys.py`
-- Passed: `2/2` PASS (`atom.py`: `198` lines)
+- Passed: `3/3` PASS (`atom.py`: `215` lines)

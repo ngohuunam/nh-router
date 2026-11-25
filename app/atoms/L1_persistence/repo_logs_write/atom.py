@@ -104,6 +104,21 @@ def _norm_path(s: str) -> str:
     return s.replace(" → ", " -> ").strip()
 
 
+def _att_int(att: Mapping[str, Any], key: str, default: int = 0) -> int:
+    val = att.get(key)
+    return default if val is None else int(val)
+
+
+def _att_flt(att: Mapping[str, Any], key: str, default: float = 0.0) -> float:
+    val = att.get(key)
+    return default if val is None else float(val)
+
+
+def _att_str(att: Mapping[str, Any], key: str, default: str = "") -> str:
+    val = att.get(key)
+    return default if val is None else str(val)
+
+
 def upsert_session(
     conn: sqlite3.Connection,
     *,
@@ -193,21 +208,21 @@ def record_request_log(
         conn.execute(
             _INSERT_ATTEMPT_SQL,
             (
-                log_pk, int(att.get("attempt_no", idx)), str(att.get("leg_id", "")),
-                str(att.get("provider_id", "")), str(att.get("model_id", "")),
-                str(att.get("key_fingerprint", "")), str(att.get("key_masked", "")),
-                str(att.get("attempt_kind", "upstream_call")), str(att.get("gate_reason", "")),
-                int(att.get("status_code", 0)), str(att.get("error_class", "")), err_msg,
-                str(att.get("script_action", "")), int(att.get("input_tokens", 0)),
-                int(att.get("cached_tokens", 0)), int(att.get("cache_write_tokens", 0)),
-                int(att.get("reasoning_tokens", 0)), int(att.get("output_tokens", 0)),
-                float(att.get("cost_vnd", 0.0)), float(att.get("official_cost_vnd", 0.0)),
-                float(att.get("saved_vnd", 0.0)), ap_str, str(att.get("provider_request_id", "")),
-                str(att.get("billing_certainty", "exact")), float(att.get("latency_ms", 0.0)),
-                float(att.get("timestamp", ts)), str(att.get("attempt_uid", "")),
-                str(att.get("dst_proto", "")), str(att.get("error_code", "")), ews_str,
-                int(att.get("warnings_count", 0)), 1 if att.get("cap_reached") else 0,
-                str(att.get("matched_window_id", "")), 1 if att.get("recovered") else 0,
+                log_pk, _att_int(att, "attempt_no", idx), _att_str(att, "leg_id"),
+                _att_str(att, "provider_id"), _att_str(att, "model_id"),
+                _att_str(att, "key_fingerprint"), _att_str(att, "key_masked"),
+                _att_str(att, "attempt_kind", "upstream_call"), _att_str(att, "gate_reason"),
+                _att_int(att, "status_code"), _att_str(att, "error_class"), err_msg,
+                _att_str(att, "script_action"), _att_int(att, "input_tokens"),
+                _att_int(att, "cached_tokens"), _att_int(att, "cache_write_tokens"),
+                _att_int(att, "reasoning_tokens"), _att_int(att, "output_tokens"),
+                _att_flt(att, "cost_vnd"), _att_flt(att, "official_cost_vnd"),
+                _att_flt(att, "saved_vnd"), ap_str, _att_str(att, "provider_request_id"),
+                _att_str(att, "billing_certainty", "exact"), _att_flt(att, "latency_ms"),
+                _att_flt(att, "timestamp", ts), _att_str(att, "attempt_uid"),
+                _att_str(att, "dst_proto"), _att_str(att, "error_code"), ews_str,
+                _att_int(att, "warnings_count"), 1 if att.get("cap_reached") else 0,
+                _att_str(att, "matched_window_id"), 1 if att.get("recovered") else 0,
             ),
         )
     prev_err = conn.execute("SELECT consecutive_errors FROM sessions WHERE session_id = ?", (sid,)).fetchone()

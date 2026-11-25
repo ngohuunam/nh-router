@@ -84,3 +84,62 @@ def test_m7_r2_agent_auth_local_csrf_and_agent_id_validation(monkeypatch: pytest
         r_dup = client.post("/agent-local", headers=[("X-Agent-Id", "a1"), ("X-Agent-Id", "a2")])
         assert r_dup.status_code == 400
 
+
+def test_agent_ctx_rejects_conflicting_duplicate_auth_headers_and_logs_rejection(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from app.atoms.L1_persistence.repo_logs_diagnostics import query_diagnostic_events
+    from app.atoms.L1_persistence.sqlite_tx import read_connection
+
+    db_path = tmp_path / "agent_auth_diag.db"
+    init_database(db_path)
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-secret-agent-diag")
+    app = FastAPI()
+    app.state.db_path = db_path
+
+    @app.post("/agent-check")
+    def _chk(request: Request) -> dict[str, str]:
+        ctx = require_agent_ctx(request, "get_route_state")
+        return {"actor_id": ctx.actor_id}
+
+    client = TestClient(app)
+    monkeypatch.setenv("NH_AGENT_TOKEN", "ag-secret-123")
+    monkeypatch.delenv("NH_ADMIN_TOKEN", raising=False)
+
+    assert client.post(
+        "/agent-check",
+        headers=[("X-Agent-Token", "ag-secret-123"), ("X-Agent-Token", "bogus")],
+    ).status_code == 403
+    assert client.post(
+        "/agent-check",
+        headers=[("X-Agent-Token", "ag-secret-123"), ("Authorization", "Bearer bogus")],
+    ).status_code == 403
+    assert client.post(
+        "/agent-check",
+        headers=[("Authorization", "Bearer ag-secret-123"), ("Authorization", "Bearer bogus")],
+    ).status_code == 403
+    assert client.post(
+        "/agent-check",
+        headers=[("X-Agent-Token", "ag-secret-123"), ("X-Agent-Token", "ag-secret-123")],
+    ).status_code == 200
+    assert client.post(
+        "/agent-check",
+        headers=[("X-Agent-Token", "ag-secret-123"), ("Authorization", "Bearer ag-secret-123")],
+    ).status_code == 200
+
+    monkeypatch.delenv("NH_AGENT_TOKEN", raising=False)
+    monkeypatch.setenv("NH_ADMIN_TOKEN", "adm-secret-456")
+    assert client.post(
+        "/agent-check",
+        headers=[("X-Admin-Token", "adm-secret-456"), ("X-Admin-Token", "bogus")],
+    ).status_code == 403
+    assert client.post(
+        "/agent-check",
+        headers=[("X-Agent-Token", "adm-secret-456"), ("X-Admin-Token", "bogus")],
+    ).status_code == 403
+
+    with read_connection(db_path) as rx:
+        ev = query_diagnostic_events(rx, event_code="NH_HTTP_CTRL_REJECTED")
+    assert ev["total"] == 5
+    assert all(it["source"] == "http_agent_auth" and it["context"]["status_code"] == 403 for it in ev["items"])
+

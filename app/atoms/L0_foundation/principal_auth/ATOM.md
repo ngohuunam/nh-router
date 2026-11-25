@@ -17,7 +17,7 @@ Verified At: 2026-11-23 09:15
   - `ControlPlanePermissionError(PermissionError)`, `SseTicketError(ControlPlanePermissionError)`
   - `InvocationContext(principal, actor_id, csrf_verified=False)`
   - `has_permission`, `require_permission`, `require_tool_permission`, `require_draft_access`, `requires_strict_draft_revision`
-  - `is_loopback_client`, `verify_same_origin_csrf`, `build_ui_admin_context`, `require_daemon_token`, `validate_agent_id`
+  - `is_loopback_client`, `verify_same_origin_csrf`, `build_ui_admin_context`, `require_daemon_token`, `validate_agent_id`, `_hdr`
   - `SseTicketRecord`, `SseTicketStore`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi

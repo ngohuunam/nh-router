@@ -43,11 +43,12 @@ class StreamPreByteFailure(StreamBridgeError):
     def __init__(
         self, message: str, *, error_class: str = "stream_error", status_code: int = 502,
         terminal_error: dict[str, Any] | None = None, warnings: tuple[DiagnosticWarning, ...] = (),
-        error_wire_shape: Any = None,
+        error_wire_shape: Any = None, wire_trace: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(message)
         self.error_class, self.status_code = error_class, status_code
-        self.terminal_error, self.warnings, self.error_wire_shape = terminal_error, warnings, error_wire_shape
+        self.terminal_error, self.warnings = terminal_error, warnings
+        self.error_wire_shape, self.wire_trace = error_wire_shape, wire_trace
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,9 +74,7 @@ class BridgedResponse:
 
 
 def _f(obj: Any, name: str, default: Any = None) -> Any:
-    if obj is None:
-        return default
-    return obj.get(name, default) if isinstance(obj, Mapping) else getattr(obj, name, default)
+    return default if obj is None else (obj.get(name, default) if isinstance(obj, Mapping) else getattr(obj, name, default))
 
 
 def _merge_hdrs(rh: Mapping[str, str] | None, extra: Mapping[str, str]) -> dict[str, str]:
@@ -143,18 +142,16 @@ class ShieldedLogFlusher:
     async def _persist_and_notify(self) -> int | None:
         if self.db_path is not None:
             writer = get_active_log_writer()
-            if (
-                not isinstance(self.db_path, sqlite3.Connection)
-                and writer is not None
-                and resolve_db_path(writer.db_path) == resolve_db_path(self.db_path)
-            ):
+            if (not isinstance(self.db_path, sqlite3.Connection) and writer is not None
+                    and resolve_db_path(writer.db_path) == resolve_db_path(self.db_path)):
                 fut = asyncio.get_running_loop().create_future()
                 if writer.enqueue_request_bundle(
                     self.log_data, self.attempts, self.diagnostic_events,
                     known_secrets=self.known_secrets, on_request_logged=self.on_request_logged, done_fut=fut,
                 ):
                     self.log_pk = await fut
-                    return self.log_pk
+                    if self.log_pk is not None:
+                        return self.log_pk
             try:
                 self.log_pk = flush_proxy_log_sync(
                     self.db_path, self.log_data, self.attempts,

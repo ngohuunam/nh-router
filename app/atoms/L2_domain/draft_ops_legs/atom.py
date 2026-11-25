@@ -185,17 +185,26 @@ def set_error_script(
     rules: Any = None, rules_json: Any = None, expected_revision: int | None = None, now: float | None = None,
 ) -> dict[str, Any]:
     eff_preset = str(preset or "").strip() or "standard"
-    try:
-        norm = normalize_error_script(rules if rules is not None else rules_json, preset=eff_preset)
-    except ErrorScriptValidationError as exc:
-        raise RoutingRepoError(str(exc)) from exc
-    if errs := validate_error_script(norm)[0]:
-        raise RoutingRepoError("; ".join(errs))
+    raw_rules = rules if rules is not None else rules_json
+    if isinstance(raw_rules, str) and not raw_rules.strip():
+        raw_rules = None
     if not (lid := str((leg_id or leg) or "").strip()):
         raise RoutingRepoError("leg_id is required")
+    try:
+        normalize_error_script(raw_rules, preset=eff_preset, fill_missing=False)
+    except ErrorScriptValidationError as exc:
+        raise RoutingRepoError(str(exc)) from exc
     with transaction(conn) as tx:
         d, st = _load_draft(tx, ctx, draft_id, "set_error_script")
-        _, ov = _load_leg_ov(tx, st, lid, expected_revision)
+        lg, ov = _load_leg_ov(tx, st, lid, expected_revision)
+        ov_es = ov.get("fields", {}).get("error_script")
+        base = (ov_es or lg.get("error_script")) if (eff_preset == "custom" and raw_rules is not None) else None
+        try:
+            norm = normalize_error_script(raw_rules, preset=eff_preset, base_script=base)
+        except ErrorScriptValidationError as exc:
+            raise RoutingRepoError(str(exc)) from exc
+        if errs := validate_error_script(norm)[0]:
+            raise RoutingRepoError("; ".join(errs))
         ov.setdefault("fields", {}).update({"error_script_preset": eff_preset, "error_script": norm})
         upd = _save_op(tx, d, st, "set_error_script", {"leg_id": lid, "preset": eff_preset}, now)
     return {

@@ -1164,3 +1164,212 @@ def test_attempt_trace_preserves_invalid_payload_error_code_on_failover(monkeypa
     assert out.attempts[0].error_code == "missing_choices"
     assert out.attempts[0].error_wire_shape is not None
     assert out.attempts[1].error_code == ""
+
+
+def test_bug08_executor_binds_active_secrets_for_jsonl_and_capture_redaction(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import logging
+
+    from app.atoms.L0_foundation.log_correlation import LogCorrelationContext, RequestEventCollector, bind_log_context
+    from app.atoms.L3_protocol_bridge.log_event_pipeline import (
+        BridgeRecordCaptureHandler,
+        attach_runtime_file_handlers,
+        detach_runtime_file_handlers,
+    )
+
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key = Fernet.generate_key()
+    custom_sec = "custom-tok-99887766"
+    snap, cli = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[{
+            "leg_id": "leg-b8",
+            "base_url": "http://127.0.0.1:9175",
+            "protocol": "openai",
+            "model_id": "gpt-4o",
+            "secrets": [custom_sec],
+        }],
+    )
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions",
+        headers={},
+        payload={"model": "gpt-4o", "messages": [{"role": "user", "content": "hi"}]},
+        client_id=cli.id,
+        request_id="req-b8-redact",
+    )
+    sel = select_candidate_legs(snap, inbound.profile, client_id=cli.id)
+
+    def _handler(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"id": "c1", "model": "gpt-4o", "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "ok"}}]})
+
+    main_jsonl, _err_jsonl = attach_runtime_file_handlers(tmp_path, level="DEBUG")
+    cap_handler = BridgeRecordCaptureHandler()
+    app_logger = logging.getLogger("app")
+    prev_level = app_logger.level
+    app_logger.setLevel(logging.DEBUG)
+    app_logger.addHandler(cap_handler)
+    col = RequestEventCollector()
+
+    def _warn_translator(raw_d: dict[str, Any], _rb: Any, _tx: Any) -> StreamConsumerResult:
+        logging.getLogger("app.test_b8").warning("upstream echo %s", custom_sec)
+        return StreamConsumerResult(True, 200, body=raw_d)
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_handler), follow_redirects=False) as client:
+            with bind_log_context(LogCorrelationContext(request_id="req-b8-redact", trace_id="trc-b8"), collector=col):
+                return await execute_upstream_request(
+                    inbound, sel, http_client=client, sidecar=InMemoryLRUSidecar(),
+                    options=ExecutionOptions(aead_key=key), non_stream_translator=_warn_translator,
+                )
+
+    try:
+        out = asyncio.run(_run())
+        assert out.ok is True
+        jsonl_text = main_jsonl.read_text(encoding="utf-8")
+        events_dump = json.dumps(col.snapshot())
+        assert custom_sec not in jsonl_text and "[REDACTED]" in jsonl_text
+        assert custom_sec not in events_dump and "[REDACTED]" in events_dump
+    finally:
+        app_logger.removeHandler(cap_handler)
+        app_logger.setLevel(prev_level)
+        detach_runtime_file_handlers()
+
+
+def test_rem09_buffered_stream_timeout_includes_stream_duration_in_attempt_latency(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.atoms.L3_protocol_bridge.bridge_client_pool import resolve_client_capabilities
+    from app.atoms.L3_protocol_bridge.stream_sse_consumer import consume_upstream_stream
+
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key = Fernet.generate_key()
+    snap, cli = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[{
+            "leg_id": "leg-slow-st",
+            "base_url": "http://127.0.0.1:9181",
+            "protocol": "openai",
+            "model_id": "gpt-4o",
+            "error_script": {c: [{"action": "stop"}] for c in ("5xx", "429", "timeout", "stream_error", "key_exhausted", "4xx")},
+        }],
+    )
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions",
+        headers={},
+        payload={"model": "gpt-4o", "messages": [{"role": "user", "content": "hi"}], "stream": True},
+        client_id=cli.id,
+        request_id="req-rem09-buf",
+    )
+    sel = select_candidate_legs(snap, inbound.profile, client_id=cli.id)
+
+    class _DelayedTimeoutStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b'data: {"id":"1","choices":[{"index":0,"delta":{"content":"hi"}}]}\n\n'
+            await asyncio.sleep(0.035)
+            raise httpx.ReadTimeout("stream body timed out")
+
+    def _handler(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=_DelayedTimeoutStream())
+
+    async def _buf(os_obj: OpenUpstreamStream) -> StreamConsumerResult:
+        return await consume_upstream_stream(
+            os_obj, src_proto="openai", session_id="s-rem09", sidecar=None,
+            client_caps=resolve_client_capabilities("openai"), bridge_to_json=True,
+        )
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_handler), follow_redirects=False) as client:
+            return await execute_upstream_request(
+                inbound, sel, http_client=client, sidecar=InMemoryLRUSidecar(),
+                options=ExecutionOptions(aead_key=key), stream_consumer=_buf,
+            )
+
+    out = asyncio.run(_run())
+    assert out.ok is False and out.status_code == 504
+    assert len(out.attempts) == 1
+    assert out.attempts[0].status_code == 504
+    assert out.attempts[0].error_class == "timeout"
+    assert out.attempts[0].latency_ms >= 20.0
+    assert out.stream_wire_trace is not None
+
+
+def test_rem13_rc11_retry_followed_by_cap_reached_preserves_attempt_no(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.atoms.L0_foundation.log_correlation import LogCorrelationContext, RequestEventCollector, bind_log_context
+
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key = Fernet.generate_key()
+    snap, cli = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[{
+            "leg_id": "leg-rc11-cap",
+            "base_url": "http://127.0.0.1:9182",
+            "protocol": "anthropic",
+            "model_id": "claude-sonnet-4",
+            "provider_pcaps": {
+                "origin_protocol": "anthropic",
+                "thinking_api_style": "anthropic_between_tools",
+                "anthropic_api_version": "2026-10-21",
+            },
+            "error_script": {
+                "5xx": [{"action": "retry", "times": 10}, {"action": "stop"}],
+                **{c: [{"action": "stop"}] for c in ("429", "timeout", "stream_error", "key_exhausted", "4xx")},
+            },
+        }],
+    )
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/messages",
+        headers={},
+        payload={
+            "model": "claude-sonnet-4",
+            "max_tokens": 1024,
+            "thinking": {"type": "enabled", "budget_tokens": 512},
+            "messages": [
+                {"role": "user", "content": "Go."},
+                {"role": "assistant", "content": [{"type": "thinking", "thinking": "t", "signature": "sig_bad"}, {"type": "text", "text": "x"}]},
+                {"role": "user", "content": "Next."},
+            ],
+        },
+        client_id=cli.id,
+        request_id="req-rem13-rc11",
+    )
+    sel = select_candidate_legs(snap, inbound.profile, client_id=cli.id)
+    calls = {"n": 0}
+
+    def _handler(_req: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return httpx.Response(
+                400,
+                json={"type": "error", "error": {"type": "invalid_request_error", "message": "thinking or redacted_thinking blocks cannot be modified"}},
+            )
+        if calls["n"] == 2:
+            # Post-RC11 retry returns HTTP 200 non-JSON -> handle_non_stream_response emits NH_UPSTREAM_INVALID_PAYLOAD
+            return httpx.Response(200, content=b"<html>bad gateway</html>")
+        return httpx.Response(500, json={"type": "error", "error": {"type": "api_error", "message": "upstream 500"}})
+
+    col = RequestEventCollector()
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_handler), follow_redirects=False) as client:
+            with bind_log_context(LogCorrelationContext(request_id="req-rem13-rc11", trace_id="trc-rem13"), collector=col):
+                return await execute_upstream_request(
+                    inbound, sel, http_client=client, sidecar=InMemoryLRUSidecar(),
+                    options=ExecutionOptions(aead_key=key),
+                )
+
+    out = asyncio.run(_run())
+    assert out.ok is False and out.status_code == 502
+    assert len(out.attempts) == 7
+    assert out.attempts[0].attempt_no == 1 and out.attempts[0].script_action == "rc11_retry"
+    assert out.attempts[1].attempt_no == 2 and out.attempts[1].recovered is True
+    assert out.attempts[-1].attempt_no == 7 and out.attempts[-1].cap_reached is True
+    evs = col.snapshot()
+    rc11_ev = next(e for e in evs if e["event_code"] == "NH_RC11_RECOVERY_APPLIED")
+    inv_ev = next(e for e in evs if e["event_code"] == "NH_UPSTREAM_INVALID_PAYLOAD")
+    cap_ev = next(e for e in evs if e["event_code"] == "NH_ES_CAP_REACHED")
+    assert rc11_ev["attempt_no"] == 1 and rc11_ev["attempt_uid"] == "req-rem13-rc11:a1"
+    assert inv_ev["attempt_no"] == 2 and inv_ev["attempt_uid"] == "req-rem13-rc11:a2"
+    assert cap_ev["attempt_no"] == 7 and cap_ev["attempt_uid"] == "req-rem13-rc11:a7"

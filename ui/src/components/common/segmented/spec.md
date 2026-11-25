@@ -16,11 +16,12 @@
 |---|---|---|---|
 | `variant` | `'default' \| 'allow-block'` | `'default'` | Chế độ hiển thị và mặc định tùy chọn |
 | `options` | `NhSegmentedOption[]` | `[]` | Danh sách `{ value, label, disabled?, tone? }`; nếu rỗng ở `allow-block` sẽ tự dùng `Allow` / `Block` |
-| `value` | `string` | `''` | Giá trị đang chọn; nếu rỗng hoặc không khớp tùy chọn nào sẽ hiển thị mục đầu tiên để luôn có đúng 1 mục được chọn |
+| `value` | `string` | `''` | Giá trị đang chọn; nếu rỗng hoặc không khớp tùy chọn nào sẽ hiển thị mục đầu tiên để luôn có đúng 1 mục được chọn (trừ khi `allow-unmatched` bật) |
 | `label` | `string` | `''` | Nhãn truy cập (`aria-label`) cho `role="radiogroup"` |
 | `hint` | `string` | `''` | Nhãn phụ hiển thị bên phải cụm segmented (ví dụ: `"mặc định từ catalog"`, `"đang chặn (khác mặc định)"`) |
 | `disabled` | `boolean` | `false` | Vô hiệu hóa tương tác toàn bộ cụm |
 | `size` | `'md' \| 'sm'` | `'md'` | Kích thước khung (`md`: 30px / 28px cho `allow-block`; `sm`: 26px) |
+| `allowUnmatched` (`allow-unmatched`) | `boolean` | `false` | Khi `true` và `value` không khớp tùy chọn nào, không tự chọn mục đầu tiên (`aria-checked="false"` toàn bộ) để cho phép người dùng bấm quay lại mục đầu tiên; giữ `tabindex="0"` trên mục hợp lệ đầu tiên |
 
 ## Events phát (bubbles)
 

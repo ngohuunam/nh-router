@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 import app.atoms.L4a_cli.cli_tray_app.atom as tray_app_mod
-from app.atoms.L4a_cli.cli_runtime import EXIT_OK, build_parser, run_cli
+from app.atoms.L4a_cli.cli_runtime import EXIT_CONFLICT, EXIT_OK, build_parser, run_cli
 from app.atoms.L4a_cli.cli_tray_app import TrayAppController, run_tray
 from app.atoms.L4a_cli.cli_tray_daemon import TrayConfig, load_tray_config
 from app.config import get_settings
@@ -238,3 +238,17 @@ def test_tray_poll_updates_menu_on_version_change_and_shows_mismatch(tmp_path: P
 
     ctrl.on_doctor()
     assert any(f"v{tray_ver}" in title and "Server v9.9.9 ≠ Tray" in msg for title, msg in notices)
+
+
+def test_nhctl_tray_exits_conflict_when_run_tray_returns_nonzero(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(tray_app_mod, "run_tray", lambda *_a, **_kw: 1)
+    code_fail, env_fail = run_cli(["--json", "tray"], emit=False)
+    assert code_fail == EXIT_CONFLICT
+    assert env_fail["ok"] is False
+    assert env_fail["error"]["code"] == "TRAY_START_FAILED"
+
+    monkeypatch.setattr(tray_app_mod, "run_tray", lambda *_a, **_kw: 0)
+    code_ok, env_ok = run_cli(["--json", "tray"], emit=False)
+    assert code_ok == EXIT_OK
+    assert env_ok["ok"] is True
+    assert env_ok["data"]["exit_code"] == 0

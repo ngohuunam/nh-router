@@ -72,9 +72,13 @@ async def probe_provider(
     if not res["ok"]:
         run_rw(
             request,
-            lambda tx: _repo.update_provider(tx, provider_id, {"last_ping_status": "error", "last_ping_at": time.time()}),
+            lambda tx: _repo.update_provider(
+                tx,
+                provider_id,
+                {"last_ping_status": "error", "last_ping_ms": res["latency_ms"], "last_ping_at": time.time()},
+            ),
         )
-        return {"ok": False, "provider_id": provider_id, "models": [], "error": res["error"]}
+        return {"ok": False, "provider_id": provider_id, "models": [], "latency_ms": res["latency_ms"], "error": res["error"]}
     bal_vnd, bal_err = res["balance_vnd"], res["balance_error"]
 
     def _ok_tx(tx: Any) -> None:

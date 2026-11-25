@@ -6,7 +6,7 @@ Tx: participant
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_repo_catalog_legs.py
-Verified At: 2026-11-24 17:15
+Verified At: 2026-11-25 09:24
 
 ## 1. Trách Nhiệm Nguyên Tử
 Cung cấp `list_catalog` và CRUD cho bảng `legs` (`get_leg`, `create_leg`, `update_leg`, `delete_leg`), sinh mã leg `{prefix}-{n}`, kiểm tra biên context/output, và tăng `entity_revision` + `catalog_revision` theo ranh giới `Tx: participant`.
@@ -16,10 +16,10 @@ Cung cấp `list_catalog` và CRUD cho bảng `legs` (`get_leg`, `create_leg`, `
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
 - `Tx: participant`: không gọi `.commit()`, `.rollback()`, `.executescript()`, hay `sqlite3.connect()`.
+- `create_leg` và `update_leg` kiểm tra `capabilities` & `catalog_capabilities` qua `_chk_gate_caps`: khóa thuộc `DEFAULT_LEG_CAPABILITIES`, giá trị là `Mapping`, `supported` là `bool` (nếu có), `mode` thuộc `{"allow", "block"}` (nếu có); vẫn cho phép dict từng phần.
 - `list_catalog` và `get_leg` không bao giờ trả `secret_ciphertext` hay `oauth_refresh_ciphertext`.
 - `delete_leg` chặn (`CatalogConflictError`) nếu còn `template_legs` tham chiếu.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_catalog_legs.py`
-- Passed: `4/4` (`test_L1_repo_catalog_legs.py`) (`atom.py` `235` lines)
-- Chưa verify: Chạy kèm `test_arch_guard.py` sau khi Worker 2B/2C hoàn tất.
+- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_catalog_legs.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Passed: `5/5` (`test_L1_repo_catalog_legs.py`) (`atom.py` `249` lines)

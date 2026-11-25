@@ -170,3 +170,59 @@ def test_catalog_keys_add_test_reveal_delete(monkeypatch: pytest.MonkeyPatch, tm
 
     deleted = _cmd_key_delete(argparse.Namespace(cred_id="cred-k1"), CLI_ADMIN_CONTEXT)
     assert deleted.data["deleted"] is True
+
+
+def test_rem14_leg_update_bounds_and_catalog_caps_parity(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from app.atoms.L4a_cli.cli_runtime import EXIT_OK, EXIT_VALIDATION, run_cli
+
+    _seed_provider(monkeypatch, tmp_path)
+    c_add, _ = run_cli(
+        ["leg", "add", "--id", "leg-r14", "--provider", "prov-lk", "--model", "gpt-5", "--json"],
+        emit=False,
+    )
+    assert c_add == EXIT_OK
+
+    # Lower max_context from default 128000 -> 64000 without --allow-context-up-to
+    c_low, e_low = run_cli(["leg", "update", "leg-r14", "--max-context", "64000", "--json"], emit=False)
+    assert c_low == EXIT_OK and e_low["data"]["leg"]["allow_context_up_to"] == 64000
+
+    # Raise max_context 64000 -> 200000 when allow == max
+    c_hi, e_hi = run_cli(["leg", "update", "leg-r14", "--max-context", "200000", "--json"], emit=False)
+    assert c_hi == EXIT_OK and e_hi["data"]["leg"]["allow_context_up_to"] == 200000
+
+    # Preserve tighter allow_context_up_to when raising max_context
+    assert run_cli(["leg", "update", "leg-r14", "--allow-context-up-to", "64000", "--json"], emit=False)[0] == EXIT_OK
+    c_keep, e_keep = run_cli(["leg", "update", "leg-r14", "--max-context", "256000", "--json"], emit=False)
+    assert c_keep == EXIT_OK and e_keep["data"]["leg"]["allow_context_up_to"] == 64000
+
+    # Lower then raise max_output (default 8192)
+    c_mo1, e_mo1 = run_cli(["leg", "update", "leg-r14", "--max-output", "4096", "--json"], emit=False)
+    assert c_mo1 == EXIT_OK and e_mo1["data"]["leg"]["allow_output_up_to"] == 4096
+    c_mo2, e_mo2 = run_cli(["leg", "update", "leg-r14", "--max-output", "65536", "--json"], emit=False)
+    assert c_mo2 == EXIT_OK and e_mo2["data"]["leg"]["allow_output_up_to"] == 65536
+
+    # Sync capabilities_json -> catalog_capabilities when --catalog-capabilities-json omitted
+    c_cap, e_cap = run_cli(
+        ["leg", "update", "leg-r14", "--capabilities-json", '{"VISION": {"supported": true, "mode": "allow"}}', "--json"],
+        emit=False,
+    )
+    assert c_cap == EXIT_OK and e_cap["data"]["leg"]["catalog_capabilities"]["VISION"]["supported"] is True
+
+    # Explicit --catalog-capabilities-json overrides auto-sync
+    c_ov, e_ov = run_cli(
+        [
+            "leg", "update", "leg-r14",
+            "--capabilities-json", '{"VISION": {"supported": true, "mode": "allow"}}',
+            "--catalog-capabilities-json", '{"VISION": {"supported": false, "mode": "block"}}',
+            "--json",
+        ],
+        emit=False,
+    )
+    assert c_ov == EXIT_OK and e_ov["data"]["leg"]["catalog_capabilities"]["VISION"]["supported"] is False
+
+    # Invalid bounds fail with EXIT_VALIDATION
+    assert run_cli(["leg", "update", "leg-r14", "--max-context", "0", "--json"], emit=False)[0] == EXIT_VALIDATION
+    assert run_cli(
+        ["leg", "update", "leg-r14", "--max-context", "64000", "--allow-context-up-to", "100000", "--json"],
+        emit=False,
+    )[0] == EXIT_VALIDATION

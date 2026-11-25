@@ -297,3 +297,13 @@ def test_v040_redacts_query_apikey_auth_short_bearer_and_extended_dict_keys() ->
         assert raw not in scrubbed
     assert scrubbed.count("[REDACTED]") == 4
 
+
+def test_redact_secrets_escaped_quotes_in_header_values() -> None:
+    assert redact_secrets('x-api-key="sec\\"ret123"') == 'x-api-key="[REDACTED]"'
+    assert "ret123" not in redact_secrets('x-api-key="sec\\"ret123"')
+    assert redact_secrets("x-api-key='sec\\'ret456'") == "x-api-key='[REDACTED]'"
+    assert redact_secrets('x-api-key="sec\\"ret123", note="public"') == 'x-api-key="[REDACTED]", note="public"'
+    assert redact_secrets(r'x-api-key=\"secret123\", note=\"ok\"') == r'x-api-key=\"[REDACTED]\", note=\"ok\"'
+    assert redact_secrets('Authorization: Bearer "tok\\"abc123"') == 'Authorization: Bearer "[REDACTED]"'
+
+

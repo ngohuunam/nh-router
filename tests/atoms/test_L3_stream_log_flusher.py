@@ -53,3 +53,103 @@ def test_shielded_log_flusher_idempotent_and_event_builder() -> None:
     built = build_request_logged_sse_event(flusher.log_data, log_pk=9)
     assert built["event"] == "request_logged"
     assert built["data"]["id"] == 9
+
+
+def test_rem12_fut_none_falls_back_sync_notifies_callback_and_raises_on_non200_db_fail(tmp_path) -> None:
+    import sqlite3
+    import pytest
+    from app.atoms.L1_persistence.schema_ddl import init_database
+    from app.atoms.L1_persistence.sqlite_log_writer import AsyncSqliteLogWriter, register_loop_writer
+
+    db_ok = tmp_path / "rem12_ok.db"
+    init_database(db_ok)
+    base_ld = {
+        "request_id": "req-rem12-1",
+        "session_id": "s1",
+        "turn_id": "t1",
+        "client_id": "cli-1",
+        "outcome_category": "final_error",
+        "status_code": 502,
+        "cost_vnd": 0.0,
+    }
+
+    async def _run_ok() -> tuple[int | None, list[dict[str, object]]]:
+        loop = asyncio.get_running_loop()
+        writer = AsyncSqliteLogWriter(db_ok, batch_size=64, flush_interval_ms=5000)
+        await writer.start()
+        register_loop_writer(loop, writer)
+        events: list[dict[str, object]] = []
+        flusher = ShieldedLogFlusher(
+            db_path=db_ok,
+            log_data=dict(base_ld),
+            attempts=[],
+            on_request_logged=lambda ev: events.append(ev),
+            _best_effort=False,
+        )
+        try:
+            task = asyncio.create_task(flusher.flush_once())
+            await asyncio.sleep(0.01)
+            # Stop worker before batch flushes -> _resolve_pending_futs sets done_fut to None
+            await writer.flush_and_close(timeout_s=2.0)
+            pk = await task
+            return pk, events
+        finally:
+            register_loop_writer(loop, None)
+
+    pk_ok, events_ok = asyncio.run(_run_ok())
+    assert pk_ok is not None and pk_ok >= 1
+    assert len(events_ok) == 1
+    assert events_ok[0]["data"]["id"] == pk_ok  # type: ignore[index]
+    with sqlite3.connect(db_ok) as rconn:
+        row = rconn.execute("SELECT status_code FROM request_logs WHERE id = ?", (pk_ok,)).fetchone()
+    assert row is not None and row[0] == 502
+
+    # Broken DB + non-200 + _best_effort=False: when fut resolves None, fallback raises sqlite error
+    db_broken = tmp_path / "rem12_broken.db"
+    db_broken.write_text("", encoding="utf-8")  # 0-table DB -> flush fails
+
+    async def _run_broken_non200() -> None:
+        loop = asyncio.get_running_loop()
+        writer = AsyncSqliteLogWriter(db_broken, batch_size=1, flush_interval_ms=10)
+        await writer.start()
+        register_loop_writer(loop, writer)
+        flusher = ShieldedLogFlusher(
+            db_path=db_broken,
+            log_data={**base_ld, "request_id": "req-rem12-fail", "status_code": 502},
+            attempts=[],
+            _best_effort=False,
+        )
+        try:
+            await flusher.flush_once()
+        finally:
+            register_loop_writer(loop, None)
+            await writer.flush_and_close(timeout_s=2.0)
+
+    with pytest.raises(sqlite3.Error):
+        asyncio.run(_run_broken_non200())
+
+    # Broken DB + status_code=200 + _best_effort=False: does NOT raise and still notifies callback with id=None
+    async def _run_broken_200() -> tuple[int | None, list[dict[str, object]]]:
+        loop = asyncio.get_running_loop()
+        writer = AsyncSqliteLogWriter(db_broken, batch_size=1, flush_interval_ms=10)
+        await writer.start()
+        register_loop_writer(loop, writer)
+        events2: list[dict[str, object]] = []
+        flusher = ShieldedLogFlusher(
+            db_path=db_broken,
+            log_data={**base_ld, "request_id": "req-rem12-200", "status_code": 200, "outcome_category": "success"},
+            attempts=[],
+            on_request_logged=lambda ev: events2.append(ev),
+            _best_effort=False,
+        )
+        try:
+            pk2 = await flusher.flush_once()
+            return pk2, events2
+        finally:
+            register_loop_writer(loop, None)
+            await writer.flush_and_close(timeout_s=2.0)
+
+    pk2, events2 = asyncio.run(_run_broken_200())
+    assert pk2 is None
+    assert len(events2) == 1
+    assert events2[0]["data"]["id"] is None  # type: ignore[index]

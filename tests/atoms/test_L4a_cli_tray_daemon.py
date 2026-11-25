@@ -5,6 +5,7 @@ import sys
 import time
 from pathlib import Path
 
+import httpx
 import pytest
 from cryptography.fernet import Fernet
 
@@ -127,3 +128,22 @@ def test_format_tray_status_and_version_line_match_mismatch_offline() -> None:
     assert off_title == "NH Router v0.3.1 — Đã dừng (:8000)"
     off_line = format_tray_version_line({"state": "stopped", "health": None}, "0.3.1")
     assert "Tray v0.3.1 (Server ngoại tuyến)" in off_line
+
+
+def test_managed_process_ipv6_ui_url_and_uvicorn_host(tmp_path: Path) -> None:
+    p1 = ManagedRouterProcess(TrayConfig(host="::1", port=8000), tmp_path)
+    assert p1.ui_url == "http://[::1]:8000"
+    assert p1.proxy_url == "http://[::1]:8000/v1"
+    assert str(httpx.URL(p1.ui_url)) == "http://[::1]:8000"
+    cmd1 = p1.build_uvicorn_cmd()
+    assert cmd1[cmd1.index("--host") + 1] == "::1"
+
+    p2 = ManagedRouterProcess(TrayConfig(host="[::1]", port=8000), tmp_path)
+    assert p2.ui_url == "http://[::1]:8000"
+    cmd2 = p2.build_uvicorn_cmd()
+    assert cmd2[cmd2.index("--host") + 1] == "::1"
+
+    p3 = ManagedRouterProcess(TrayConfig(host="[::]", port=8000), tmp_path)
+    assert p3.ui_url == "http://127.0.0.1:8000"
+    cmd3 = p3.build_uvicorn_cmd()
+    assert cmd3[cmd3.index("--host") + 1] == "::"

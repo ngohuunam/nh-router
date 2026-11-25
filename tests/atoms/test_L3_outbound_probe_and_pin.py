@@ -90,3 +90,32 @@ def test_m7_r2_bug9_and_imp6_sync_pinning_timeout_and_byte_cap(monkeypatch: pyte
     with pytest.raises(httpx.HTTPStatusError) as exc_info:
         probe_target_sync("https://api.example.com/v1/models", {}, 5.0, boundary_secret)
     assert boundary_secret not in str(exc_info.value)
+
+
+def test_bug09_pinned_https_sets_connection_close_to_prevent_sni_pool_coalescing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import socket
+
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "0")
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda host, port, *a, **kw: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("104.16.1.1", port))],
+    )
+    pinned_a = prepare_pinned_target("https://a.example.com/v1/chat/completions", resolve_dns=True)
+    pinned_b = prepare_pinned_target("https://b.example.com/v1/chat/completions", resolve_dns=True)
+
+    url_a, hdrs_a, ext_a = build_pinned_request_args(
+        pinned_a, {"connection": "keep-alive", "Host": "stale"}, pin_dns_ip=True
+    )
+    url_b, hdrs_b, ext_b = build_pinned_request_args(pinned_b, {}, pin_dns_ip=True)
+    assert url_a == "https://104.16.1.1/v1/chat/completions" and url_b == "https://104.16.1.1/v1/chat/completions"
+    assert hdrs_a["Host"] == "a.example.com" and hdrs_b["Host"] == "b.example.com"
+    assert ext_a == {"sni_hostname": "a.example.com"} and ext_b == {"sni_hostname": "b.example.com"}
+    assert hdrs_a.get("Connection") == "close" and "connection" not in hdrs_a
+    assert hdrs_b.get("Connection") == "close"
+
+    # Non-pinned HTTPS does not force Connection: close
+    _, unpinned_hdrs, unpinned_ext = build_pinned_request_args(pinned_a, {"Connection": "keep-alive"}, pin_dns_ip=False)
+    assert unpinned_hdrs["Connection"] == "keep-alive" and unpinned_ext is None

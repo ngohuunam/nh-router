@@ -128,3 +128,55 @@ def test_wal_checkpoint_outside_tx_and_size_cap_purge(tmp_path: Path) -> None:
         assert len(res) == 3 and res[0] == 0
     finally:
         auto_conn.close()
+
+
+def test_rem04_purge_routing_versions_deletes_oldest_ordered_with_fold(tmp_path: Path) -> None:
+    import json
+
+    from app.atoms.L1_persistence.repo_catalog_legs import create_leg
+    from app.atoms.L1_persistence.repo_catalog_providers import create_provider
+    from app.atoms.L1_persistence.repo_routing_drafts import apply_routing_snapshot
+
+    db = tmp_path / "purge_rem04.db"
+    init_database(db)
+    now_ts = 200.0 * 86400.0
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "gpt-4o"})
+        old_snaps = [
+            (2, 100000, 128000, 10.0),
+            (3, 80000, 100000, 20.0),
+            (4, 60000, 80000, 30.0),
+            (5, 40000, 60000, 40.0),
+        ]
+        for ver, new_ctx, prev_ctx, cat_ts in old_snaps:
+            snap = {
+                "templates": [{"id": "t1", "name": "T1", "sort_order": 0, "leg_ids": ["P-1"]}],
+                "leg_overrides": {"P-1": {"fields": {"allow_context_up_to": new_ctx}}},
+                "client_assignments": {},
+                "prev_leg_states": {"P-1": {"enabled": True, "allow_context_up_to": prev_ctx, "allow_output_up_to": 8192}},
+            }
+            apply_routing_snapshot(conn, snapshot=snap, new_version=ver, diff_summary=f"v{ver}", committed_by="ui:local", now=cat_ts)
+        conn.executemany(
+            "INSERT INTO routing_versions (version, snapshot_json, diff_summary, diff_lines_json, committed_by, committed_at) "
+            "VALUES (?, '{}', 'pad', '[]', 'ui:local', ?)",
+            [(v, now_ts) for v in range(6, 1007)],
+        )
+        conn.execute("UPDATE routing_state_meta SET current_version = 1006 WHERE id = 1")
+
+        sqls: list[str] = []
+        conn.set_trace_callback(sqls.append)
+        try:
+            res = purge_expired_logs(conn, audit_retention_days=1, batch_size=1, max_batches=2, now=now_ts)
+        finally:
+            conn.set_trace_callback(None)
+
+        assert res["routing_versions"] == 2
+        rem_old = [r[0] for r in conn.execute("SELECT version FROM routing_versions WHERE version BETWEEN 2 AND 5 ORDER BY version ASC").fetchall()]
+        assert rem_old == [4, 5]
+        v1_snap = json.loads(conn.execute("SELECT snapshot_json FROM routing_versions WHERE version = 1").fetchone()[0])
+        assert v1_snap["leg_states"]["P-1"]["allow_context_up_to"] == 128000
+        assert any("DELETE FROM routing_versions" in s and "ORDER BY version ASC" in s for s in sqls)

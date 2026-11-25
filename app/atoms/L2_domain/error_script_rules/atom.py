@@ -6,6 +6,7 @@ Tx: none | Inputs: raw rules, preset, script mapping -> Outputs: normalized scri
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -109,7 +110,7 @@ def _norm_step(raw: Any) -> dict[str, Any]:
             return {"action": act, "times": max(1, int(float(num))) if num else 1}
         if act == "cooldown_key":
             secs = float(num) if num else 15
-            if secs <= 0:
+            if not math.isfinite(secs) or secs <= 0:
                 raise ErrorScriptValidationError(f"cooldown_key.seconds must be > 0, got {secs!r}")
             return {"action": act, "seconds": secs}
         return {"action": act}
@@ -125,9 +126,15 @@ def _norm_step(raw: Any) -> dict[str, Any]:
         return {"action": "retry", "times": t}
     if act == "cooldown_key":
         s = raw.get("seconds", 15)
-        if isinstance(s, bool) or not isinstance(s, (int, float)) or float(s) <= 0:
+        if isinstance(s, bool) or not isinstance(s, (int, float)):
             raise ErrorScriptValidationError(f"cooldown_key.seconds must be > 0, got {s!r}")
-        return {"action": "cooldown_key", "seconds": int(s) if isinstance(s, int) else float(s)}
+        try:
+            f = float(s)
+        except OverflowError as exc:
+            raise ErrorScriptValidationError(f"cooldown_key.seconds overflows float: {s!r}") from exc
+        if not math.isfinite(f) or f <= 0:
+            raise ErrorScriptValidationError(f"cooldown_key.seconds must be > 0, got {s!r}")
+        return {"action": "cooldown_key", "seconds": int(s) if isinstance(s, int) else f}
     return {"action": act}
 
 

@@ -2,10 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import "../components/app/command-palette";
 import type { NhCommandPalette } from "../components/app/command-palette";
 import type { NhButton } from "../components/common/button";
+import { getActiveDraft, setActiveDraft } from "../lib/draft-store";
 
 describe("<nh-command-palette> (§AB)", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    setActiveDraft(null);
+    sessionStorage.clear();
     document.body.innerHTML = "";
   });
 
@@ -106,5 +110,91 @@ describe("<nh-command-palette> (§AB)", () => {
     await vi.waitFor(() => {
       expect(el.textContent).toContain("Định tuyến tới leg A-1");
     });
+  });
+
+  it("clears empty cached draft on commit while preserving dirty draft (REM-24)", async () => {
+    const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/api/assistant/ask")) {
+        return {
+          ok: true,
+          json: async () => ({
+            kind: "draft_proposal",
+            message: "Đề xuất cập nhật Chuẩn",
+            draft_id: "dr-cmd",
+            base_version: 2,
+            validation: { valid: true, errors: [], warnings: [] },
+            diff: { summary_lines: ["Thêm leg A-1"], affected_templates: ["tpl-chuan"], affected_clients: [] },
+          }),
+        };
+      }
+      if (url.includes("/api/routing/drafts/dr-cmd/commit")) {
+        return { ok: true, json: async () => ({ version: 3 }) };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    // Case A: empty cached draft ("dr-sim") -> cleared after commit
+    setActiveDraft({
+      draft_id: "dr-sim",
+      base_version: 2,
+      draft_revision: 1,
+      changes_count: 0,
+      summary_lines: [],
+      is_destructive: false,
+      state: { templates: [], leg_overrides: {}, client_assignments: {} },
+    });
+
+    const el = document.createElement("nh-command-palette") as NhCommandPalette;
+    el.open = true;
+    document.body.appendChild(el);
+    await el.updateComplete;
+
+    const input = el.querySelector<HTMLInputElement>("search input")!;
+    input.value = "Thêm leg A-1";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await el.updateComplete;
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: false, bubbles: true }));
+    await vi.waitFor(() => {
+      expect(el.querySelector(".nh-cp__steps")?.textContent).toContain("Thêm leg A-1");
+    });
+
+    const applyBtn = Array.from(el.querySelectorAll<NhButton>("nh-button")).find((b) => b.label === "Xác nhận áp dụng nháp")!;
+    applyBtn.querySelector("button")!.click();
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith("/api/routing/drafts/dr-cmd/commit", expect.anything());
+      expect(getActiveDraft()).toBeNull();
+      expect(sessionStorage.getItem("nh_active_draft_session_v1")).toBeNull();
+    });
+
+    // Case B: dirty cached draft ("dr-dirty", changes_count: 1) -> preserved after commit
+    setActiveDraft({
+      draft_id: "dr-dirty",
+      base_version: 2,
+      draft_revision: 2,
+      changes_count: 1,
+      summary_lines: ["+ leg"],
+      is_destructive: false,
+      state: { templates: [], leg_overrides: {}, client_assignments: {} },
+    });
+
+    el.open = true;
+    await el.updateComplete;
+    input.value = "Thêm leg B-1";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await el.updateComplete;
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: false, bubbles: true }));
+    await vi.waitFor(() => {
+      expect(el.querySelector(".nh-cp__steps")?.textContent).toContain("Thêm leg A-1");
+    });
+
+    const applyBtn2 = Array.from(el.querySelectorAll<NhButton>("nh-button")).find((b) => b.label === "Xác nhận áp dụng nháp")!;
+    applyBtn2.querySelector("button")!.click();
+    await vi.waitFor(() => {
+      expect(el.open).toBe(false);
+    });
+    expect(getActiveDraft()?.draft_id).toBe("dr-dirty");
+    expect(getActiveDraft()?.changes_count).toBe(1);
   });
 });

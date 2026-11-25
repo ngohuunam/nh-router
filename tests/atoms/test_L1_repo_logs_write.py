@@ -124,3 +124,56 @@ def test_record_request_log_persists_v040_metadata_columns(tmp_path: Path) -> No
             (pk,),
         ).fetchone()
         assert tuple(a) == ("req-v040:a1", "anthropic", "rate_limit", '{"http_status": 429}', 2, 1, "win_peak", 1)
+
+
+def test_rem01_attempt_none_values_coerce_safely(tmp_path: Path) -> None:
+    db = tmp_path / "logs_rem01.db"
+    init_database(db)
+    with transaction(db) as conn:
+        pk = record_request_log(
+            conn,
+            {"request_id": "req-rem01", "timestamp": 1234.5},
+            attempts=[
+                {
+                    "attempt_no": None,
+                    "leg_id": None,
+                    "provider_id": None,
+                    "model_id": None,
+                    "key_fingerprint": None,
+                    "key_masked": None,
+                    "attempt_kind": None,
+                    "gate_reason": None,
+                    "status_code": None,
+                    "error_class": None,
+                    "error_message": None,
+                    "script_action": None,
+                    "input_tokens": None,
+                    "cached_tokens": None,
+                    "cache_write_tokens": None,
+                    "reasoning_tokens": None,
+                    "output_tokens": None,
+                    "cost_vnd": None,
+                    "official_cost_vnd": None,
+                    "saved_vnd": None,
+                    "applied_pricing_json": None,
+                    "provider_request_id": None,
+                    "billing_certainty": None,
+                    "latency_ms": None,
+                    "timestamp": None,
+                    "attempt_uid": None,
+                    "dst_proto": None,
+                    "error_code": None,
+                    "error_wire_shape_json": None,
+                    "warnings_count": None,
+                    "cap_reached": None,
+                    "matched_window_id": None,
+                    "recovered": None,
+                }
+            ],
+        )
+        row = conn.execute(
+            "SELECT attempt_no, leg_id, attempt_kind, status_code, error_class, input_tokens, output_tokens, "
+            "cost_vnd, billing_certainty, latency_ms, timestamp, warnings_count FROM request_attempts WHERE request_log_id = ?",
+            (pk,),
+        ).fetchone()
+        assert tuple(row) == (1, "", "upstream_call", 0, "", 0, 0, 0.0, "exact", 0.0, 1234.5, 0)

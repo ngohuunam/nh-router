@@ -1,6 +1,7 @@
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { apiDelete, apiPost } from "../../../api/client";
+import { clearEmptyActiveDraft, getActiveDraft, setActiveDraft } from "../../../lib/draft-store";
 import { commandShortcutHint } from "../../../lib/format-vi";
 import { icons } from "../../../lib/icons";
 import "../../common/button";
@@ -114,6 +115,8 @@ export class NhCommandPalette extends LitElement {
         base_version: this.result.base_version,
         summary: `⌘K: ${this.result.message}`,
       });
+      if (getActiveDraft()?.draft_id === this.result.draft_id) setActiveDraft(null);
+      else clearEmptyActiveDraft();
       this.dispatchEvent(new CustomEvent("committed", { bubbles: true }));
       this.result = null;
       this.simResult = null;

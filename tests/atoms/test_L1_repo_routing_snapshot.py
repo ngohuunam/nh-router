@@ -104,3 +104,39 @@ def test_m7_r2_bug10_snapshot_overrides_strict_bool_preset_and_client_rename_cha
                 _apply_leg_overrides(conn, {"P-1": {"fields": bad_fields}}, check_rev=False, ignore_missing=False, ts=106.0)
         with pytest.raises(RoutingRepoError):
             _apply_client_mutations(conn, {"client_renames": {"c1": "bad\nname"}}, 107.0)
+
+
+def test_apply_leg_overrides_deep_merges_capabilities_preserving_supported(tmp_path: Path) -> None:
+    from app.atoms.L1_persistence.repo_catalog_legs import get_leg
+
+    db = tmp_path / "rsnap_caps.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        create_leg(
+            conn,
+            {
+                "id": "P-1",
+                "provider_id": "p1",
+                "name": "Fast",
+                "model_id": "gpt-4o",
+                "capabilities": {
+                    "TEXT": {"supported": True, "mode": "allow"},
+                    "VISION": {"supported": False, "mode": "block"},
+                },
+            },
+        )
+        _apply_leg_overrides(
+            conn,
+            {"P-1": {"fields": {"capabilities": {"VISION": {"mode": "allow"}}}}},
+            check_rev=False,
+            ignore_missing=False,
+            ts=110.0,
+        )
+        caps = get_leg(conn, "P-1", include_credentials=False)["capabilities"]
+        assert caps["TEXT"] == {"supported": True, "mode": "allow"}
+        assert caps["VISION"] == {"supported": False, "mode": "allow"}
+

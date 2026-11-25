@@ -99,3 +99,54 @@ def test_validate_state_allows_blocked_cap_when_catalog_unsupported_but_rejects_
     )
     assert bad_val.valid is False
     assert any("không hỗ trợ VISION nhưng đang bật allow" in e for e in bad_val.errors)
+
+
+def test_rem07_validate_state_error_script_none_matches_overlay_draft_state(tmp_path: Path) -> None:
+    from app.atoms.L2_domain.error_script_rules import PRESET_SCRIPTS
+    from app.atoms.L2_domain.routing_overlay_view import overlay_draft_state
+
+    db = tmp_path / "dval_rem07.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {
+                "id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com",
+                "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+            },
+        )
+        leg = create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "m1"})
+    cat = {"providers": [{"id": "p1", "status": "active", "billing_mode": "topup"}], "legs": [leg]}
+    base_tpl = [{"id": "t1", "name": "T1", "sort_order": 0, "leg_ids": ["P-1"]}]
+
+    st1 = {"templates": base_tpl, "leg_overrides": {"P-1": {"base_entity_revision": 1, "fields": {"error_script": None}}}}
+    val1, _ = _validate_state(st1, cat, [], check_rev=True, allow_empty_baseline=True)
+    assert val1.valid is True and val1.errors == ()
+
+    st2 = {
+        "templates": base_tpl,
+        "leg_overrides": {"P-1": {"base_entity_revision": 1, "fields": {"error_script_preset": "persistent", "error_script": None}}},
+    }
+    val2, _ = _validate_state(st2, cat, [], check_rev=True, allow_empty_baseline=True)
+    assert val2.valid is True and val2.errors == ()
+    ov2 = overlay_draft_state(st2, cat, [])
+    assert ov2["legs_by_id"]["P-1"]["error_script"] == PRESET_SCRIPTS["persistent"]
+
+    st3 = {
+        "templates": base_tpl,
+        "leg_overrides": {"P-1": {"base_entity_revision": 1, "fields": {"error_script_preset": "custom", "error_script": None}}},
+    }
+    val3, _ = _validate_state(st3, cat, [], check_rev=True, allow_empty_baseline=True)
+    assert val3.valid is True and val3.errors == ()
+
+    leg_no_es = {**leg, "error_script": None, "error_script_preset": "custom"}
+    cat_no_es = {"providers": cat["providers"], "legs": [leg_no_es]}
+    val4, _ = _validate_state(st3, cat_no_es, [], check_rev=True, allow_empty_baseline=True)
+    assert val4.valid is False and any("P-1.error_script:" in e for e in val4.errors)
+
+    st5 = {
+        "templates": base_tpl,
+        "leg_overrides": {"P-1": {"base_entity_revision": 1, "fields": {"error_script": {"5xx": [{"action": "bogus"}]}}}},
+    }
+    val5, _ = _validate_state(st5, cat, [], check_rev=True, allow_empty_baseline=True)
+    assert val5.valid is False and any("P-1.error_script:" in e for e in val5.errors)

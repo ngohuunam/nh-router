@@ -29,7 +29,7 @@ def ask_natural_language(
     conn: DbPath | sqlite3.Connection | None,
     prompt: str,
     *,
-    actor_id: str = "assistant:cmdk",
+    actor_id: str | None = None,
     ctx: InvocationContext | None = None,
     db_path: DbPath | None = None,
     now: float | None = None,
@@ -44,7 +44,13 @@ def ask_natural_language(
         raise AssistantValidationError("Prompt exceeds maximum length (8192 characters)")
     if (target := conn if conn is not None else db_path) is None:
         raise AssistantValidationError("conn or db_path is required")
-    asst_ctx = InvocationContext(principal="internal_assistant", actor_id=actor_id)
+    if actor_id is not None:
+        eff_actor = actor_id
+    elif ctx is not None and ctx.principal in ("external_agent", "internal_assistant"):
+        eff_actor = ctx.actor_id
+    else:
+        eff_actor = "assistant:cmdk"
+    asst_ctx = InvocationContext(principal="internal_assistant", actor_id=eff_actor)
     with read_transaction(target) as rx:
         live, cat = get_live_routing_state(rx), list_catalog(rx)
         if _FORBIDDEN_RE.search(clean):

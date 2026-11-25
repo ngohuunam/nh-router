@@ -226,10 +226,10 @@ def export_logs(
     items: list[dict[str, Any]] = []
     pg, lim = 1, max(1, int(max_rows))
     while len(items) < lim:
-        res = fn(conn, page=pg, page_size=min(200, lim - len(items)), **filters)
+        res = fn(conn, page=pg, page_size=200, **filters)
         if not res["items"]:
             break
-        items.extend(res["items"])
+        items.extend(res["items"][: lim - len(items)])
         if len(items) >= res["total"]:
             break
         pg += 1

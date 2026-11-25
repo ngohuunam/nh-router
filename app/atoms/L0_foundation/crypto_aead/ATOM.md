@@ -6,7 +6,7 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L0_crypto_aead.py
-Verified At: 2026-11-24 10:55
+Verified At: 2026-11-25 00:44
 
 ## 1. Trách Nhiệm Nguyên Tử
 Cung cấp mã hóa/giải mã AEAD bằng Fernet (`NH_ROUTER_SECRET_KEY` / `NH_MASTER_KEY` / `ROUTER_MASTER_KEY` từ `app.config.get_settings()`, fallback ephemeral trong RAM), băm token SHA-256 (`hash_token`, `fingerprint_secret`), che bí mật chuẩn UI (`mask_secret` với `••••••••`), và xóa bí mật khỏi chuỗi log/lỗi (`redact_secrets`). Được gọi bởi `L0/principal_auth`, `L1/schema_ddl`, `L1/repo_catalog_clients`, `L1/repo_logs_metrics`, `L3`, `L4a_cli`, `L4b_http`.
@@ -33,5 +33,5 @@ Cung cấp mã hóa/giải mã AEAD bằng Fernet (`NH_ROUTER_SECRET_KEY` / `NH_
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L0_crypto_aead.py tests/atoms/test_arch_guard.py`
-- Passed: 15/15 (`test_L0_crypto_aead.py`) + 10/10 (`test_arch_guard.py`) = 25/25 PASS (`atom.py` <= 250 lines)
-- Ghi chú: Đã mở rộng `_RE_QUERY_SECRET` (`api[-_]?key`, `auth`), `_DICT_KEYS`, và `_is_cred_like` cho bearer token ngắn.
+- Passed: 16/16 (`test_L0_crypto_aead.py`) (`atom.py` 248 lines)
+- Ghi chú: Đã mở rộng `_RE_QUERY_SECRET` (`api[-_]?key`, `auth`, chặn `(?!\\[\"'])`) và `_RE_HEADER_SECRET` hỗ trợ ký tự thoát `\\.` (kể cả `\"` / `\'`) trong giá trị bọc ngoặc kép/đơn.

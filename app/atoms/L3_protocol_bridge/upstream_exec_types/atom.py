@@ -21,14 +21,11 @@ from app.atoms.L3_protocol_bridge.bridge_client_pool import ResolvedLegBridge
 from app.atoms.L3_protocol_bridge.log_event_pipeline import serialize_attempt_for_db
 from app.config import get_settings
 
-_HOP_BY_HOP = frozenset(
-    {
-        "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
-        "te", "trailers", "transfer-encoding", "upgrade", "content-length", "content-encoding",
-        "set-cookie", "set-cookie2", "www-authenticate", "clear-site-data", "alt-svc", "location",
-        "authorization", "x-api-key", "x-goog-api-key", "x-auth-token",
-    }
-)
+_HOP_BY_HOP = frozenset({
+    "connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers", "transfer-encoding",
+    "upgrade", "content-length", "content-encoding", "set-cookie", "set-cookie2", "www-authenticate", "clear-site-data",
+    "alt-svc", "location", "authorization", "x-api-key", "x-goog-api-key", "x-auth-token",
+})
 _SEM_LOCK = threading.Lock()
 _ACTIVE_STREAMS = 0
 _SEMAPHORES: dict[tuple[int, int], tuple[asyncio.AbstractEventLoop | None, asyncio.Semaphore]] = {}
@@ -147,6 +144,8 @@ class StreamConsumerResult:
     live_iter: AsyncIterator[bytes] | None = None
     error_wire_shape: Any = None
     wire_trace: dict[str, Any] | None = None
+    error_class: str = ""
+    terminal_error: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -171,12 +170,11 @@ class UpstreamExecutionOutcome:
     known_secrets: tuple[str, ...] = field(default=(), repr=False)
     warnings: tuple[DiagnosticWarning, ...] = ()
     error_wire_shape: Any = None
+    stream_wire_trace: dict[str, Any] | None = None
 
 
 def _f(obj: Any, name: str, default: Any = None) -> Any:
-    if obj is None:
-        return default
-    return obj.get(name, default) if isinstance(obj, Mapping) else getattr(obj, name, default)
+    return default if obj is None else (obj.get(name, default) if isinstance(obj, Mapping) else getattr(obj, name, default))
 
 
 def _cid(c: Any) -> str:

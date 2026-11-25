@@ -63,4 +63,88 @@ describe("<nh-error-script-dialog> (§P)", () => {
     saveBtn.click();
     expect(saved).toHaveBeenCalledWith(expect.objectContaining({ legId: "A-1" }));
   });
+
+  it("allows returning from dirty custom state to Chuẩn, preserves custom on Giữ lại, and applies on confirm", async () => {
+    const el = document.createElement("nh-error-script-dialog") as NhErrorScriptDialog;
+    el.open = true;
+    el.legId = "A-1";
+    el.preset = "standard";
+    document.body.appendChild(el);
+    await settleDialog(el);
+
+    // Edit 5xx to enter dirty "custom" state
+    const row5xx = el.querySelector('[data-error-class="5xx"]')!;
+    const addPopover = row5xx.querySelector("nh-popover")!;
+    addPopover.dispatchEvent(new CustomEvent("nh-popover-select", { detail: { id: "stop" }, bubbles: true }));
+    await settleDialog(el);
+
+    const seg = el.querySelector("nh-segmented")!;
+    expect(seg.querySelector(".nh-segmented__hint")?.textContent?.trim()).toBe("Đang tùy chỉnh thủ công");
+    let radios = Array.from(seg.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+    expect(radios.every((r) => r.getAttribute("aria-checked") === "false")).toBe(true);
+
+    // Click "Chuẩn" -> confirmation banner appears
+    radios[0]!.click();
+    await settleDialog(el);
+    expect(el.querySelector(".nh-esd__confirm-preset")).not.toBeNull();
+
+    // Click "Giữ lại" -> banner closes, custom stays unselected
+    const keepBtn = Array.from(el.querySelectorAll<HTMLElement>(".nh-esd__confirm-preset nh-button")).find(
+      (b) => b.getAttribute("label") === "Giữ lại",
+    )!;
+    keepBtn.querySelector("button")!.click();
+    await settleDialog(el);
+    expect(el.querySelector(".nh-esd__confirm-preset")).toBeNull();
+    radios = Array.from(seg.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+    expect(radios.every((r) => r.getAttribute("aria-checked") === "false")).toBe(true);
+
+    // Click "Chuẩn" again -> banner MUST appear again, then click "Áp dụng preset"
+    radios[0]!.click();
+    await settleDialog(el);
+    expect(el.querySelector(".nh-esd__confirm-preset")).not.toBeNull();
+    const applyBtn = Array.from(el.querySelectorAll<HTMLElement>(".nh-esd__confirm-preset nh-button")).find(
+      (b) => b.getAttribute("label") === "Áp dụng preset",
+    )!;
+    applyBtn.querySelector("button")!.click();
+    await settleDialog(el);
+
+    expect(el.querySelector(".nh-esd__confirm-preset")).toBeNull();
+    radios = Array.from(seg.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+    expect(radios[0]!.getAttribute("aria-checked")).toBe("true");
+    expect(seg.querySelector(".nh-segmented__hint")).toBeNull();
+  });
+
+  it("immediately switches non-dirty custom dialog to Chuẩn without confirm banner and emits preset='standard'", async () => {
+    const el = document.createElement("nh-error-script-dialog") as NhErrorScriptDialog;
+    el.open = true;
+    el.legId = "A-1";
+    el.preset = "custom";
+    el.script = {
+      "429": [{ action: "next_leg" }],
+      "5xx": [{ action: "stop" }],
+      timeout: [{ action: "next_leg" }],
+      network: [{ action: "next_leg" }],
+      "401_403": [{ action: "next_leg" }],
+      other: [{ action: "next_leg" }],
+    };
+    document.body.appendChild(el);
+    await settleDialog(el);
+
+    const radios = Array.from(el.querySelectorAll<HTMLButtonElement>('nh-segmented [role="radio"]'));
+    expect(radios.every((r) => r.getAttribute("aria-checked") === "false")).toBe(true);
+
+    radios[0]!.click();
+    await settleDialog(el);
+
+    expect(el.querySelector(".nh-esd__confirm-preset")).toBeNull();
+    expect(radios[0]!.getAttribute("aria-checked")).toBe("true");
+
+    const saved = vi.fn();
+    el.addEventListener("save-script", (e) => saved((e as CustomEvent).detail));
+    const saveBtn = Array.from(el.querySelectorAll<HTMLElement>("nh-button"))
+      .find((b) => b.getAttribute("label") === "Lưu kịch bản")!
+      .querySelector("button")!;
+    saveBtn.click();
+    expect(saved).toHaveBeenCalledWith(expect.objectContaining({ legId: "A-1", preset: "standard" }));
+  });
 });

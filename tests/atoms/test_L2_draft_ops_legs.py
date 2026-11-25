@@ -104,3 +104,44 @@ def test_set_attribute_respects_catalog_capabilities_supported_flag(tmp_path: Pa
     did = create_draft(db, ctx)["draft_id"]
     ov = set_attribute(db, ctx, did, leg_id="P-1", attr="VISION", value="block")
     assert ov["leg_override"]["fields"]["capabilities"]["VISION"] == {"supported": False, "mode": "block"}
+
+
+def test_set_error_script_custom_merges_existing_leg_and_draft_script(tmp_path: Path) -> None:
+    from app.atoms.L2_domain.error_script_rules import PRESET_SCRIPTS
+
+    db = tmp_path / "dops_es_custom.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {
+                "id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com",
+                "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+            },
+        )
+        create_leg(
+            conn,
+            {
+                "id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "m1",
+                "error_script_preset": "persistent",
+                "error_script": PRESET_SCRIPTS["persistent"],
+            },
+        )
+    ctx = InvocationContext("ui_admin", "ui:local", csrf_verified=True)
+    did = create_draft(db, ctx)["draft_id"]
+
+    res1 = set_error_script(db, ctx, did, leg_id="P-1", preset="custom", rules={"5xx": [{"action": "stop"}]})
+    assert res1["error_script_preset"] == "custom"
+    assert res1["error_script"]["5xx"] == [{"action": "stop"}]
+    assert res1["error_script"]["429"] == PRESET_SCRIPTS["persistent"]["429"]
+
+    res2 = set_error_script(
+        db, ctx, did, leg_id="P-1", preset="custom", rules=[{"on": "timeout", "action": "stop"}],
+    )
+    assert res2["error_script"]["5xx"] == [{"action": "stop"}]
+    assert res2["error_script"]["429"] == PRESET_SCRIPTS["persistent"]["429"]
+    assert res2["error_script"]["timeout"] == [{"action": "stop"}]
+
+    with pytest.raises(RoutingRepoError):
+        set_error_script(db, ctx, did, leg_id="P-1", preset="custom", rules=None)
+

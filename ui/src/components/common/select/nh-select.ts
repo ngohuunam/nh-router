@@ -89,6 +89,11 @@ export class NhSelect extends LitElement {
     this._syncValidity(e.target as HTMLSelectElement);
   };
 
+  protected updated(): void {
+    const sel = this.querySelector<HTMLSelectElement>("select");
+    if (sel && sel.value !== this.value) sel.value = this.value;
+  }
+
   render() {
     const id = this._controlId;
     const hintId = `${id}-hint`;

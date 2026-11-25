@@ -6,6 +6,7 @@ Tx: owner | Inputs: OpenUpstreamStream / raw_d, failure metadata -> Outputs: Ups
 from __future__ import annotations
 
 import copy
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from typing import Any
@@ -16,26 +17,15 @@ from protocol_bridge import DiagnosticWarning, RequestTranslation
 from app.atoms.L0_foundation.log_correlation import get_log_context, record_context_event
 from app.atoms.L0_foundation.ssrf_net_guard import SsrfBlockedError
 from app.atoms.L2_domain.error_script_engine import (
-    ErrorScriptCursor,
-    ErrorScriptDecision,
-    FailureClassification,
-    classify_upstream_failure,
-    persist_credential_success,
-    persist_script_mutations,
-    read_live_key_generation,
-    sanitize_error_message,
-    step_error_script,
+    ErrorScriptCursor, ErrorScriptDecision, FailureClassification, classify_upstream_failure,
+    persist_credential_success, persist_script_mutations, read_live_key_generation,
+    sanitize_error_message, step_error_script,
 )
 from app.atoms.L3_protocol_bridge.bridge_client_pool import ResolvedLegBridge
 from app.atoms.L3_protocol_bridge.bridge_diagnostics import serialize_warnings, summarize_upstream_error
 from app.atoms.L3_protocol_bridge.upstream_exec_types import (
-    AttemptTrace,
-    ExecutionOptions,
-    OpenUpstreamStream,
-    StreamConsumerResult,
-    UpstreamExecutionOutcome,
-    _f,
-    _req_id_hdr,
+    AttemptTrace, ExecutionOptions, OpenUpstreamStream, StreamConsumerResult,
+    UpstreamExecutionOutcome, _f, _req_id_hdr,
 )
 
 
@@ -130,7 +120,7 @@ async def handle_stream_success(
     rel: Callable[[], None],
     stream_consumer: Callable[[OpenUpstreamStream], Awaitable[StreamConsumerResult]] | None,
     att_warnings: tuple[DiagnosticWarning, ...] = (),
-) -> tuple[bool, UpstreamExecutionOutcome | None, int, str, BaseException | None, Any]:
+) -> tuple[bool, UpstreamExecutionOutcome | None, int, str, BaseException | None, Any, dict[str, Any] | None, float]:
     lid, pid, mid = str(_f(cand.leg, "id", "")), str(_f(cand.provider, "id", "")), str(_f(cand.leg, "model_id", ""))
     eff_iid = eff_tx.issuer_id or eff_iid
     os_obj = OpenUpstreamStream(
@@ -160,7 +150,7 @@ async def handle_stream_success(
             cred=cred, gate=cand.gate, resolved_bridge=rb, effective_tx=eff_tx,
             attempts=tuple(attempts), known_secrets=tuple(secrets), warnings=tuple(warnings),
         )
-        return True, out, 0, "", None, None
+        return True, out, 0, "", None, None, None, ms
 
     ano = len(attempts) + 1
     uid, wid = _att_meta(cand, ano)
@@ -172,6 +162,7 @@ async def handle_stream_success(
         attempt_uid=uid, matched_window_id=wid,
     )
     os_obj.attempts = (*attempts, prov_t)
+    t_s0 = time.perf_counter()
     try:
         cres = await stream_consumer(os_obj)
     except BaseException:
@@ -179,11 +170,13 @@ async def handle_stream_success(
         raise
     if cres.live_iter is None or not cres.ok:
         await os_obj.aclose()
+    total_ms = ms + (time.perf_counter() - t_s0) * 1000.0
     warnings.extend(cres.warnings)
     if cres.ok:
         try:
             persist_credential_success(opts.db_path, cid, ts)
-            attempts.append(replace(prov_t, warnings=tuple(serialize_warnings((*att_warnings, *cres.warnings)))))
+            w_all = tuple(serialize_warnings((*att_warnings, *cres.warnings)))
+            attempts.append(replace(prov_t, latency_ms=total_ms, warnings=w_all))
         except BaseException:
             await os_obj.aclose()
             raise
@@ -193,11 +186,14 @@ async def handle_stream_success(
             cred=cred, gate=cand.gate, resolved_bridge=rb, effective_tx=eff_tx,
             attempts=tuple(attempts), known_secrets=tuple(secrets), warnings=tuple(warnings),
         )
-        return True, out, 0, "", None, None
+        return True, out, 0, "", None, None, None, total_ms
     st = cres.status_code or 502
     err_txt = cres.error_message or "Upstream stream incomplete"
-    net_exc = TimeoutError(cres.error_message) if cres.status_code == 504 else None
-    return False, None, st, err_txt, net_exc, cres.error_wire_shape
+    net_exc = TimeoutError(err_txt) if (st == 504 or cres.error_class == "timeout") else None
+    err_ws = cres.error_wire_shape
+    if err_ws is None and cres.terminal_error is not None:
+        err_ws = summarize_upstream_error(st, cres.terminal_error, dst_proto=dst_p, known_secrets=secrets)
+    return False, None, st, err_txt, net_exc, err_ws, cres.wire_trace, total_ms
 
 
 def handle_attempt_failure(

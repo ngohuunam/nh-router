@@ -59,8 +59,25 @@ export function setActiveDraft(session: ActiveDraftSession | null): void {
   window.dispatchEvent(new CustomEvent("nh-draft-updated", { detail: session }));
 }
 
+export function clearEmptyActiveDraft(): void {
+  if (!cachedSession || cachedSession.changes_count > 0) return;
+  const sid = cachedSession.draft_id;
+  setActiveDraft(null);
+  void apiDelete(`/api/routing/drafts/${encodeURIComponent(sid)}`).catch(() => {});
+}
+
 export async function ensureActiveDraft(baseVersion?: number): Promise<ActiveDraftSession> {
-  if (cachedSession) return cachedSession;
+  if (cachedSession) {
+    if (
+      cachedSession.changes_count === 0 &&
+      baseVersion !== undefined &&
+      cachedSession.base_version !== baseVersion
+    ) {
+      clearEmptyActiveDraft();
+    } else {
+      return cachedSession;
+    }
+  }
   const ver =
     baseVersion ??
     (await apiGet<{ version: number }>("/api/routing/state")).version;

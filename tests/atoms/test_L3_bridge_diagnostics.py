@@ -188,3 +188,41 @@ def test_error_wire_shape_redaction_and_content_type_guards() -> None:
     assert err_ws["content_type"] == "application/json"
     assert sec not in json.dumps(warn.to_dict())
     assert isinstance(BridgeJsonFormatter(), logging.Formatter)
+
+
+def test_rem13_emit_attempt_bridge_warnings_preserves_per_attempt_context_and_no_dedupe_collision() -> None:
+    from app.atoms.L0_foundation.log_correlation import (
+        LogCorrelationContext,
+        RequestEventCollector,
+        bind_log_context,
+    )
+    from app.atoms.L3_protocol_bridge.bridge_diagnostics import emit_attempt_bridge_warnings
+    from app.atoms.L3_protocol_bridge.upstream_exec_types import AttemptTrace
+
+    w = DiagnosticWarning(
+        code="effort_clamped",
+        message="Clamped reasoning effort to high",
+        field="output_config.effort",
+        spec_ref="VENDOR-PROTOCOL-RULES#S04",
+    )
+    a1 = AttemptTrace(
+        attempt_no=1, leg_id="L1", provider_id="P1", model_id="claude-sonnet-4",
+        dst_proto="anthropic", status_code=502, attempt_uid="req-r13:a1",
+        warnings=(serialize_warning(w),),
+    )
+    a2 = AttemptTrace(
+        attempt_no=2, leg_id="L2", provider_id="P2", model_id="claude-sonnet-4",
+        dst_proto="anthropic", status_code=200, attempt_uid="req-r13:a2",
+        warnings=(serialize_warning(w),),
+    )
+    col = RequestEventCollector()
+    logger = logging.getLogger("test.bridge_diagnostics.rem13")
+    with bind_log_context(LogCorrelationContext(request_id="req-r13", trace_id="trc-r13"), collector=col):
+        emitted = emit_attempt_bridge_warnings(
+            logger, (a1, a2), request_id="req-r13", default_stage="response",
+        )
+    assert len(emitted) == 2
+    evs = col.snapshot()
+    assert len(evs) == 2
+    assert evs[0]["attempt_no"] == 1 and evs[0]["leg_id"] == "L1" and evs[0]["provider_id"] == "P1"
+    assert evs[1]["attempt_no"] == 2 and evs[1]["leg_id"] == "L2" and evs[1]["provider_id"] == "P2"

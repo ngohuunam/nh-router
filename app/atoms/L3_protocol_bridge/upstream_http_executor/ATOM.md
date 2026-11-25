@@ -6,7 +6,7 @@ Tx: owner
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_upstream_http_executor.py
-Verified At: 2026-11-24 11:38
+Verified At: 2026-11-25
 
 ## 1. Trách Nhiệm Nguyên Tử
 Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x credential)` (`RC04`) cùng `L2/error_script_engine`, bảo vệ SSRF & DNS-TOCTOU IP pinning (`L0/ssrf_net_guard`, `follow_redirects=False`), phục hồi đơn-lần HTTP 400 (`RC11`) cho cả non-stream lẫn stream pre-byte (`await resp.aread()` + đóng stream cũ trước khi retry), điều phối semaphore đồng thời cho SSE stream (`stream_max_concurrency` / `stream_slot_wait_sec` -> `503 StreamConcurrencyError`) với `OpenUpstreamStream.aclose()` giải phóng idempotent, đồng bộ SQLite credential/provider quota (`Tx: owner`) + `refresh_snapshot_from_db`, và passthrough JSON cho `/v1/images/generations`, `/v1/videos/generations`.
@@ -32,7 +32,7 @@ Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x crede
 - Mọi URL outbound (bao gồm retry `RC11` và `execute_media_passthrough`) đi qua `inspect_outbound_url(..., resolve_dns=opts.ssrf_resolve_dns)` và `follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS` (`False`). `SsrfBlockedError` chuyển thẳng `next_leg` (không retry trên cùng leg).
 - Khi `http_client._transport` là `httpx.AsyncHTTPTransport` (không có `_mounts`) hoặc `pin_dns_ip=True`, URL được ghim về IP đã kiểm tra (`pinned_url`) kèm `Host: host_header` và `extensions={"sni_hostname": ...}` để triệt tiêu DNS rebinding TOCTOU.
 - `OutboundClientError` dừng ngay (`400`, `outcome_category="client_4xx"`, không failover); `OutboundLegPolicyError` chuyển sang leg tiếp theo (theo dõi `any_leg_dispatched` + `last_resp_err_body` để lỗi `502`/upstream từ leg đã gọi thật không bị che bởi `CapabilityViolationError` từ leg bị skip trước đó; chỉ khi mọi leg đều từ chối bởi policy mới trả `last_cap_err.http_status` + `to_error_dict()`); `OutboundCredentialError` kích hoạt `ErrorScriptCursor`.
-- Truyền `warnings=rec_warnings` vào `build_recovery_request(..., err_raw)` (giữ nguyên raw `str`/`bytes` khi HTTP 400 non-JSON / JSON array) và gộp vào `att_w0` cùng `UpstreamExecutionOutcome.error_wire_shape`.
+- Truyền `warnings=rec_warnings` vào `build_recovery_request(..., err_raw)` (giữ nguyên raw `str`/`bytes` khi HTTP 400 non-JSON / JSON array), đồng bộ lại `ctx.attempt_no` qua `sync_attempt_log_context(len(attempts) + 1)` sau khi `send_upstream_attempt` (kể cả RC11 retry) trả về, re-slice `att_w` sau `handle_stream_success` để giữ `cres.warnings` trên nhánh lỗi, cộng thời gian `stream_consumer` vào `ms`, và truyền `stream_wire_trace` vào `UpstreamExecutionOutcome`.
 - Khi `non_stream_translator` ném `InvalidProtocolPayloadError` trên HTTP 200 thiếu container, không gọi `_persist_2xx` mà phân loại `502`/`5xx` để failover và giữ `wire_shape` nếu mọi leg thất bại.
 - `ErrorScriptCursor` luôn được seed `tried_key_ids=(c0_id,)`, kiểm tra `key_generation` từ DB (nếu có `db_path`) để bỏ qua mutation cũ (`skipped_stale_generation`), ghi mutation/quota trong `sqlite_tx.transaction(db_path)` rồi gọi ngay `refresh_snapshot_from_db(db_path)`.
 - Khi 2xx và có `db_path`, cập nhật `last_used_at` + `inc_requests=1` trong `sqlite_tx.transaction(db_path)`; mọi lỗi quanh `_persist_2xx` hoặc `resp.aread()` đều đóng stream (`aclose()`) an toàn.
@@ -40,5 +40,5 @@ Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x crede
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_upstream_http_executor.py tests/atoms/test_arch_guard.py`
-- Passed: `16/16` (`test_L3_upstream_http_executor.py`) PASS (`2026-11-24 11:38`), `atom.py` `250` dòng (`<= 250`).
+- Passed: `19/19` (`test_L3_upstream_http_executor.py`) PASS (`2026-11-25`), `atom.py` `247` dòng (`<= 250`).
 - Đã verify: Live TCP `AsyncHTTPTransport` với `mock_lab` External (`39/39`) và `RouterConformanceHarness` (`7/7 + RC11`).

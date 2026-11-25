@@ -3,10 +3,11 @@ export function handleChainPointerDown(
   chainEl: HTMLElement,
   onReorder: (legId: string, targetIndex: number) => void,
 ): void {
-  const handle = (downEv.target as HTMLElement | null)?.closest(".nh-leg-card__drag");
+  const handle = (downEv.target as HTMLElement | null)?.closest(".nh-leg-card__handle");
   if (!handle) return;
   const draggedItem = handle.closest<HTMLElement>(".nh-studio-chain-item");
-  const legId = draggedItem?.querySelector("nh-leg-card")?.getAttribute("leg-id") ?? "";
+  const card = draggedItem?.querySelector<HTMLElement & { legId?: string }>("nh-leg-card");
+  const legId = card?.getAttribute("leg-id") || card?.legId || "";
   if (!draggedItem || !legId) return;
 
   downEv.preventDefault();
@@ -30,24 +31,17 @@ export function handleChainPointerDown(
     draggedItem.style.zIndex = "";
 
     const oldIdx = items.indexOf(draggedItem);
-    let targetIdx = items.length - 1;
+    let slot = items.length;
     for (let i = 0; i < rects.length; i += 1) {
       if (upEv.clientX < rects[i].left + rects[i].width / 2) {
-        targetIdx = i;
+        slot = i;
         break;
       }
     }
-    if (targetIdx === oldIdx) return;
+    if (oldIdx < 0 || slot === oldIdx || slot === oldIdx + 1) return;
 
-    const refNode = items[targetIdx > oldIdx ? targetIdx + 1 : targetIdx] ?? null;
-    const parentAny = chainEl as HTMLElement & { moveBefore?: (node: Node, child: Node | null) => void };
-    try {
-      if (typeof parentAny.moveBefore === "function") parentAny.moveBefore(draggedItem, refNode);
-      else chainEl.insertBefore(draggedItem, refNode);
-    } catch {
-      // ignore if DOM moved concurrently
-    }
-    onReorder(legId, targetIdx > oldIdx ? targetIdx - 1 : targetIdx);
+    const finalIdx = slot > oldIdx ? slot - 1 : slot;
+    onReorder(legId, finalIdx);
   };
 
   window.addEventListener("pointermove", onMove);

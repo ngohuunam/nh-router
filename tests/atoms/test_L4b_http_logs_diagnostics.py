@@ -182,3 +182,39 @@ def test_mounted_under_dashboard_router_with_new_log_filters(tmp_path: Path, mon
         r_exp = client.get("/api/logs/export?format=json&trace_id=trc-flt1&error_class=rate_limit", headers=HDR)
         assert r_exp.status_code == 200 and "req-f1" in r_exp.text
         assert client.get("/api/logs/requests?since_ts=nan", headers=HDR).status_code == 400
+
+
+def test_list_diagnostic_and_system_events_iso_since_utc_offset_and_millis(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app, db_path = _setup(tmp_path, monkeypatch)
+    with transaction(db_path) as tx:
+        insert_diagnostic_events(
+            tx,
+            [
+                {"ts_utc": "2026-11-24T23:59:59.000Z", "severity": "INFO", "category": "general", "event_code": "EV0"},
+                {"ts_utc": "2026-11-25T00:00:00.500Z", "severity": "INFO", "category": "general", "event_code": "EV1"},
+                {"ts_utc": "2026-11-25T00:10:00.000Z", "severity": "INFO", "category": "general", "event_code": "EV2"},
+            ],
+        )
+        insert_system_events(
+            tx,
+            [
+                {"ts_utc": "2026-11-24T23:59:59.000Z", "severity": "INFO", "category": "lifecycle", "event_code": "SYS0"},
+                {"ts_utc": "2026-11-25T00:00:00.500Z", "severity": "INFO", "category": "lifecycle", "event_code": "SYS1"},
+            ],
+        )
+    with TestClient(app) as client:
+        r_z = client.get("/api/logs/diagnostics?since_ts=2026-11-25T00:00:00Z", headers=HDR)
+        assert r_z.status_code == 200
+        assert [it["event_code"] for it in r_z.json()["items"]] == ["EV2", "EV1"]
+
+        r_tz = client.get("/api/logs/diagnostics?since_ts=2026-11-25T07:00:00%2B07:00", headers=HDR)
+        assert r_tz.status_code == 200
+        assert [it["event_code"] for it in r_tz.json()["items"]] == ["EV2", "EV1"]
+
+        r_sys = client.get("/api/logs/system?since_ts=2026-11-25T07:00:00%2B07:00", headers=HDR)
+        assert r_sys.status_code == 200
+        assert [it["event_code"] for it in r_sys.json()["items"]] == ["SYS1"]
+
+        assert client.get("/api/logs/diagnostics?since_ts=1969-12-31T23:59:59Z", headers=HDR).status_code == 400

@@ -9,6 +9,7 @@ import type { NhScreenStudio } from "../screens/screen-studio";
 import type { NhScreenProviders } from "../screens/screen-providers";
 import type { NhScreenClients } from "../screens/screen-clients";
 import type { NhScreenLogs } from "../screens/screen-logs";
+import { setActiveDraft } from "../lib/draft-store";
 
 function mockScreenFetch() {
   return vi.fn(async (url: string) => {
@@ -123,6 +124,7 @@ function mockScreenFetch() {
 describe("Production Screens (§10–§17)", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    setActiveDraft(null);
     document.body.innerHTML = "";
     sessionStorage.clear();
   });
@@ -540,5 +542,66 @@ describe("Production Screens (§10–§17)", () => {
       expect(turnText).toContain("Cache 400");
       expect(turnText).toContain("25%");
     });
+  });
+
+  it("supports openai_responses, gemini_v1beta, and legacy protocol fallback in Provider edit dialog (REM-23)", async () => {
+    const providers = [
+      { id: "p-resp", name: "OpenAI Resp", prefix: "OR", base_url: "https://api.openai.com/v1", protocol: "openai_responses", auth_mode: "api_key", billing_mode: "topup", status: "active" },
+      { id: "p-gem", name: "Gemini Beta", prefix: "GB", base_url: "https://generativelanguage.googleapis.com", protocol: "gemini_v1beta", auth_mode: "api_key", billing_mode: "topup", status: "active" },
+      { id: "p-leg", name: "Legacy Anthropic", prefix: "LA", base_url: "https://api.anthropic.com", protocol: "anthropic_messages", auth_mode: "api_key", billing_mode: "topup", status: "active" },
+    ];
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/api/routing/catalog") && (!init?.method || init.method === "GET")) {
+        return { ok: true, json: async () => ({ providers, legs: [] }) };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const el = document.createElement("nh-screen-providers") as NhScreenProviders;
+    document.body.appendChild(el);
+    await vi.waitFor(() => {
+      expect(el.textContent).toContain("OpenAI Resp");
+      expect(el.textContent).toContain("Gemini Beta");
+      expect(el.textContent).toContain("Legacy Anthropic");
+    });
+
+    for (const p of providers) {
+      const editBtns = Array.from(el.querySelectorAll<HTMLElement>("nh-button")).filter((b) => b.getAttribute("label") === "Sửa");
+      const idx = providers.findIndex((x) => x.id === p.id);
+      editBtns[idx]!.querySelector("button")!.click();
+      await el.updateComplete;
+
+      const provDlg = el.querySelector("#prov-dlg")! as HTMLElement & { updateComplete: Promise<boolean> };
+      await provDlg.updateComplete;
+      const protoSelectHost = Array.from(provDlg.querySelectorAll<HTMLElement>("nh-select")).find(
+        (s) => s.getAttribute("label") === "Giao thức",
+      )!;
+      await (protoSelectHost as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+      const nativeSelect = protoSelectHost.querySelector<HTMLSelectElement>("select")!;
+      expect(nativeSelect.value).toBe(p.protocol);
+
+      const saveBtn = Array.from(provDlg.querySelectorAll<HTMLElement>("nh-button")).find(
+        (b) => b.getAttribute("label") === "Lưu Provider",
+      )! as HTMLElement & { loading?: boolean; disabled?: boolean; updateComplete: Promise<boolean> };
+      await vi.waitFor(async () => {
+        await saveBtn.updateComplete;
+        expect(saveBtn.loading).toBe(false);
+        expect(saveBtn.disabled).toBe(false);
+      });
+      saveBtn.querySelector("button")!.click();
+      await vi.waitFor(() => {
+        const patchCall = fetchMock.mock.calls.find(
+          ([u, init]) => String(u).includes(`/api/providers/${p.id}`) && init?.method === "PATCH",
+        );
+        expect(patchCall).toBeDefined();
+        const body = JSON.parse(String(patchCall![1]!.body));
+        expect(body.protocol).toBe(p.protocol);
+      });
+      await vi.waitFor(() => {
+        expect(provDlg.querySelector("dialog")?.hasAttribute("open")).toBe(false);
+      });
+      await el.updateComplete;
+    }
   });
 });

@@ -2,6 +2,7 @@ import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { apiDelete, apiGet, apiPatch, apiPost } from "../api/client";
 import "../components/clients/assign-cell";
+import type { NhAssignCell } from "../components/clients/assign-cell";
 import "../components/common/badge";
 import "../components/common/button";
 import type { NhDialog } from "../components/common/dialog";
@@ -10,11 +11,13 @@ import "../components/common/form-field";
 import "../components/common/loading";
 import "../components/common/note-box";
 import "../components/common/process-bar";
+import type { NhSelect } from "../components/common/select";
 import "../components/common/table";
 import "../components/providers/masked-secret";
 import { writeClipboardText } from "../components/providers/masked-secret/nh-masked-secret.helpers";
 import {
   applyDraftOpWithState,
+  clearEmptyActiveDraft,
   commitActiveDraft,
   discardActiveDraft,
   getActiveDraft,
@@ -181,6 +184,7 @@ export class NhScreenClients extends LitElement {
   private _onSse = (e: Event) => {
     const det = (e as CustomEvent<{ ev: string }>).detail;
     if (det?.ev === "snapshot_reloaded" || det?.ev === "routing_committed") {
+      clearEmptyActiveDraft();
       void this._load(false);
     }
   };
@@ -252,6 +256,17 @@ export class NhScreenClients extends LitElement {
       );
       pushToast({ variant: "info", title: `Đã ghi nhận thay đổi ${rtype} cho ${c.name}` });
     } catch (err) {
+      const revertVal = this._effectiveSlotTpl(c, rtype as ReqType);
+      const cell = Array.from(this.querySelectorAll<NhAssignCell>("nh-assign-cell")).find(
+        (el) => el.clientId === c.id && el.requestType === rtype,
+      );
+      if (cell) {
+        cell.value = revertVal;
+        const nhSel = cell.querySelector<NhSelect>("nh-select");
+        if (nhSel) nhSel.value = revertVal;
+        const nativeSel = cell.querySelector<HTMLSelectElement>("select");
+        if (nativeSel) nativeSel.value = revertVal;
+      }
       pushToast({ variant: "error", title: "Lỗi gán template", description: err instanceof Error ? err.message : String(err) });
     }
   }

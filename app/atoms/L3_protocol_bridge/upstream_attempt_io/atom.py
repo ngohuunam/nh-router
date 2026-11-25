@@ -6,15 +6,15 @@ Tx: none | Inputs: InboundContext, RouteSelection candidate, httpx.Response -> O
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Iterable, Mapping
-from contextlib import suppress
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextlib import contextmanager, suppress
 from typing import Any
 
 import httpx
 from protocol_bridge import DiagnosticWarning, InvalidProtocolPayloadError, RequestTranslation, SidecarStore
 
 from app.atoms.L0_foundation.crypto_aead import redact_secrets
-from app.atoms.L0_foundation.log_correlation import record_context_event
+from app.atoms.L0_foundation.log_correlation import LogCorrelationContext, bind_log_context, get_log_context, record_context_event
 from app.atoms.L3_protocol_bridge.bridge_client_pool import ResolvedLegBridge
 from app.atoms.L3_protocol_bridge.bridge_diagnostics import redact_nested_secrets, summarize_upstream_error
 from app.atoms.L3_protocol_bridge.inbound_adapter import InboundContext
@@ -28,6 +28,38 @@ from app.atoms.L3_protocol_bridge.outbound_translator import (
 from app.atoms.L3_protocol_bridge.upstream_exec_types import ExecutionOptions, StreamConsumerResult
 
 LOGGER = logging.getLogger(__name__)
+
+
+@contextmanager
+def bind_attempt_log_context(
+    attempt_no: int,
+    leg_id: str,
+    provider_id: str,
+    cred: Any,
+    aead_key: bytes | str | None,
+    secrets: list[str],
+) -> Iterator[LogCorrelationContext]:
+    with suppress(OutboundCredentialError):
+        if (sec := decrypt_credential_secret(cred, aead_key=aead_key)) and sec not in secrets:
+            secrets.append(sec)
+    with bind_log_context(
+        attempt_no=attempt_no,
+        leg_id=leg_id,
+        provider_id=provider_id,
+        stage="upstream",
+        active_secrets=secrets,
+    ) as ctx:
+        yield ctx
+
+
+@contextmanager
+def sync_attempt_log_context(attempt_no: int) -> Iterator[LogCorrelationContext | None]:
+    cur = get_log_context()
+    if cur is None or cur.attempt_no == attempt_no:
+        yield cur
+        return
+    with bind_log_context(attempt_no=attempt_no) as updated:
+        yield updated
 
 
 def prepare_attempt_wire(

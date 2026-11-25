@@ -9,7 +9,7 @@
 - **QUY TẮC BẮT BUỘC NÂNG VERSION (`MANDATORY VERSION BUMP RULE` — xem `d:\Code\nh-router\AGENTS.md` §0):** Bất kỳ chỉnh sửa mã nguồn UI nào (`ui/src/**`, `ui/package.json`) **PHẢI** nâng `SemVer` đồng bộ ở `ui/package.json` + `app/__init__.py` + `pyproject.toml`, chạy **`npm run build`** (`ui/dist/` nhúng `__NH_UI_VERSION__` vào `.nh-version-badge`), cập nhật docs và pass `tests/test_design_spec.py::test_version_single_source_of_truth_synced`.
 - Web UI là **BỀ MẶT PHỤ** của nh-router. Bề mặt chính là CLI `nhctl`. UI không chứa logic nghiệp vụ —
   nó gọi REST API `/api/*` cùng origin (dev: Vite proxy sang `http://127.0.0.1:8000`).
-- **HIỆN TRẠNG PHÁT TRIỂN (chốt 2026-11-22): ĐÃ HOÀN TẤT 30/30 COMPONENTS `APPROVED` (§A–§AF), TRANG SHOWCASE (`showcase.html`) VÀ ĐẦY ĐỦ 5 MÀN HÌNH CHÍNH + `<nh-app>` SHELL.** Toàn bộ scaffolding tạm đã được thay thế bằng component chuẩn (Light DOM, CSS tokens + `animation.css`, `adoptedStyleSheets`), kết nối REST + SSE (`/api/events`) và kiểm chứng trực quan bằng Playwright Chromium (Chrome DevTools MCP không khả dụng do `DevToolsActivePort ENOENT`).
+- **HIỆN TRẠNG PHÁT TRIỂN (chốt 2026-11-25, `v0.3.9`):** ĐÃ HOÀN TẤT `30/30` COMPONENTS `APPROVED` (`§A–§AF`), TRANG SHOWCASE (`showcase.html`) VÀ ĐẦY ĐỦ 5 MÀN HÌNH CHÍNH + `<nh-app>` SHELL (kèm bản vá `UI-01..UI-09` + `EX-01` ở `v0.3.9`). Toàn bộ scaffolding tạm đã được thay thế bằng component chuẩn (Light DOM, CSS tokens + `animation.css`, `adoptedStyleSheets`), kết nối REST + SSE (`/api/events`) và kiểm chứng trực quan bằng Playwright Chromium (Chrome DevTools MCP không khả dụng do `DevToolsActivePort ENOENT`).
 - Stack: **Lit 3 + TypeScript + Vite 6**, **Light DOM bắt buộc** (`createRenderRoot() { return this; }` —
   cấm Shadow DOM), tokens thuần CSS (`src/styles/tokens.css` + `src/styles/animation.css`, không Tailwind/framework).
 - Backend FastAPI phục vụ sản phẩm build từ `ui/dist/`; `npm run build` = `tsc && vite build` (type-check
@@ -35,8 +35,8 @@ cd d:\Code\nh-router\ui
 npm install                # chỉ lần đầu / khi đổi package.json
 npm run dev                # dev server http://localhost:5173 (showcase tại /showcase.html; proxy /api, /health -> 127.0.0.1:8000)
 npx vitest run src/__tests__/nh-<tên>.test.ts  # chạy nhanh 1 atom lúc dev (B2/B4)
-npx vitest run             # đo 2026-11-24 (singleThread jsdom): 34 files / 110 tests PASS
-npm run build              # đo 2026-11-24: PASS ~2.8s -> ui/dist/ (tsc + vite)
+npx vitest run             # đo 2026-11-25 (singleThread jsdom): 35 files / 129 tests PASS
+npm run build              # đo 2026-11-25: PASS 3.29s -> ui/dist/ (tsc + vite, UI_VERSION 0.3.9)
 python -m pytest tests/test_design_spec.py     # CHẠY TỪ GỐC REPO — quét docs/tokens: 14/14 PASS
 python -m pytest -v        # Toàn bộ backend + benchmark 300k — chỉ chạy khi sửa app/ hoặc lúc commit
 ```

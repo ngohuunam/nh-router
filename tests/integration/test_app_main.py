@@ -486,3 +486,88 @@ def test_lifespan_configures_opt_in_protocol_bridge_logger_idempotently(
         teardown_bridge_observability()
         reset_bridge_pool()
 
+
+def test_rem11_lifespan_cleans_up_on_startup_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import logging
+    from protocol_bridge import LOGGER_NAME
+
+    import app.main as app_main
+    from app.atoms.L1_persistence.sqlite_log_writer.atom import _LOOP_WRITERS
+    from app.atoms.L3_protocol_bridge.bridge_diagnostics import BridgeManagedLogHandler, teardown_bridge_observability
+    from app.atoms.L3_protocol_bridge.log_event_pipeline.atom import _NhManagedFileHandler
+    from app.atoms.L3_protocol_bridge.log_event_pipeline import detach_runtime_file_handlers
+
+    data_dir = tmp_path / "rem11-fail"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    db_path = data_dir / "rem11_fail.db"
+    monkeypatch.setenv("NH_ROUTER_DATA_DIR", str(data_dir))
+    monkeypatch.setenv("NH_ROUTER_DB", str(db_path))
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "rem11-test-secret-0123456789abcdef")
+    monkeypatch.setenv("NH_BRIDGE_LOG_LEVEL", "DEBUG")
+
+    app_lgr = logging.getLogger("app")
+    pb_lgr = logging.getLogger(LOGGER_NAME)
+    orig_app_lvl = app_lgr.level
+    orig_pb_lvl = pb_lgr.level
+    orig_pb_prop = pb_lgr.propagate
+    detach_runtime_file_handlers()
+    teardown_bridge_observability()
+
+    async def _boom_warmup() -> None:
+        raise RuntimeError("simulated warmup failure")
+
+    monkeypatch.setattr(app_main, "warmup_bridge_pool", _boom_warmup)
+    fastapi_app = create_app(db_path=db_path, ui_dist_dir=UI_DIST_DIR, retention_interval_sec=3600.0)
+    try:
+        with pytest.raises(RuntimeError, match="simulated warmup failure"):
+            with TestClient(fastapi_app):
+                pass
+        assert not any(isinstance(h, _NhManagedFileHandler) for h in app_lgr.handlers)
+        assert not any(isinstance(h, _NhManagedFileHandler) for h in pb_lgr.handlers)
+        assert not any(isinstance(h, BridgeManagedLogHandler) for h in pb_lgr.handlers)
+        assert app_lgr.level == orig_app_lvl
+        assert pb_lgr.level == orig_pb_lvl
+        assert pb_lgr.propagate == orig_pb_prop
+        assert not _LOOP_WRITERS
+        assert not (data_dir / "daemon.json").exists()
+    finally:
+        detach_runtime_file_handlers()
+        teardown_bridge_observability()
+        reset_bridge_pool()
+
+
+def test_rem11_lifespan_app_debug_logs_written_when_root_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+    import logging
+
+    data_dir = tmp_path / "rem11-dbg"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    db_path = data_dir / "rem11_dbg.db"
+    monkeypatch.setenv("NH_ROUTER_DATA_DIR", str(data_dir))
+    monkeypatch.setenv("NH_ROUTER_DB", str(db_path))
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "rem11-dbg-secret-0123456789abcdef")
+    monkeypatch.setenv("NH_BRIDGE_LOG_LEVEL", "DEBUG")
+
+    root_lgr = logging.getLogger()
+    app_lgr = logging.getLogger("app")
+    orig_root = root_lgr.level
+    orig_app = app_lgr.level
+    root_lgr.setLevel(logging.WARNING)
+    app_lgr.setLevel(logging.NOTSET)
+    fastapi_app = create_app(db_path=db_path, ui_dist_dir=UI_DIST_DIR, retention_interval_sec=3600.0)
+    try:
+        with TestClient(fastapi_app):
+            logging.getLogger("app.rem11_probe").debug("rem11 lifespan debug message")
+        assert app_lgr.level == logging.NOTSET
+        jsonl_path = data_dir / "logs" / "nh-router.jsonl"
+        recs = [json.loads(ln) for ln in jsonl_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        assert any(r.get("logger") == "app.rem11_probe" and r.get("level") == "DEBUG" for r in recs)
+    finally:
+        root_lgr.setLevel(orig_root)
+        app_lgr.setLevel(orig_app)
+        reset_bridge_pool()
+

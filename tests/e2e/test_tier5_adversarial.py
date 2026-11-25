@@ -315,15 +315,18 @@ def test_tier5_catalog_blank_update_and_null_bounds_rejected_400(app_client, run
     assert l_cur["name"] == "KeepLeg" and l_cur["model_id"] == "gpt-5"
 
 
-def test_tier5_gate_nan_time_window_and_falsy_supported_zero_blocked(app_client, mock_upstream) -> None:
+def test_tier5_gate_nan_time_window_and_falsy_supported_zero_blocked(app_client, isolated_env, mock_upstream) -> None:
     prov = seed_provider_http(app_client, name="GateProv", prefix="GP", base_url=mock_upstream.base_url)
     pid = extract_id(prov, "provider")
-    leg = seed_leg_http(
-        app_client,
-        provider_id=pid,
-        model_id="gpt-5",
-        capabilities={"TEXT": {"supported": 0, "mode": "allow"}, "TOOL": {"supported": True, "mode": "allow"}},
+    zero_caps = {"TEXT": {"supported": 0, "mode": "allow"}, "TOOL": {"supported": True, "mode": "allow"}}
+    r_bad_caps = app_client.post(
+        "/api/legs",
+        json={"provider_id": pid, "name": "gpt-5", "model_id": "gpt-5", "capabilities_json": zero_caps},
     )
+    assert r_bad_caps.status_code == 400
+    assert "boolean" in r_bad_caps.json()["detail"]
+
+    leg = seed_leg_http(app_client, provider_id=pid, model_id="gpt-5")
     lid = extract_id(leg, "leg")
     seed_key_http(app_client, leg_id=lid, secret="sk-gate-1111")
 
@@ -336,6 +339,12 @@ def test_tier5_gate_nan_time_window_and_falsy_supported_zero_blocked(app_client,
     )
     cli = seed_client_http(app_client, name="GateZeroCli", text_tool_template="tpl-gate0")
 
+    with sqlite3.connect(isolated_env.db_path) as conn:
+        conn.execute("UPDATE legs SET capabilities_json = ? WHERE id = ?", (json.dumps(zero_caps), lid))
+        conn.commit()
+    rel = app_client.post("/api/internal/reload-snapshot", headers={"X-Daemon-Token": isolated_env.daemon_token}, json={})
+    assert rel.status_code == 200, rel.text
+
     mock_upstream.clear()
     pr = app_client.post(
         "/v1/chat/completions",
@@ -347,9 +356,6 @@ def test_tier5_gate_nan_time_window_and_falsy_supported_zero_blocked(app_client,
     assert mock_upstream.requests == []
 
     # Invalid time_window modifiers ("NaN", -1.0) rejected eagerly by set_attribute AND by draft validate if seeded directly
-    import json as _json
-    import sqlite3 as _sqlite3
-
     st = app_client.get("/api/routing/state").json()
     did = app_client.post("/api/routing/drafts", json={"base_version": st["version"]}).json()["draft_id"]
     bad_tw = [{"start_hour": 1, "end_hour": 2, "modifier": "NaN"}]
@@ -358,12 +364,12 @@ def test_tier5_gate_nan_time_window_and_falsy_supported_zero_blocked(app_client,
         json={"tool": "set_attribute", "args": {"leg_id": lid, "attr": "time_windows", "value": bad_tw}},
     )
     assert r_bad_op.status_code == 400
-    with _sqlite3.connect(app_client.app.state.db_path) as _conn:
-        row = _conn.execute("SELECT state_json FROM routing_drafts WHERE draft_id = ?", (did,)).fetchone()
-        st_d = _json.loads(row[0])
+    with sqlite3.connect(isolated_env.db_path) as conn:
+        row = conn.execute("SELECT state_json FROM routing_drafts WHERE draft_id = ?", (did,)).fetchone()
+        st_d = json.loads(row[0])
         st_d.setdefault("leg_overrides", {}).setdefault(lid, {})["time_windows"] = bad_tw
-        _conn.execute("UPDATE routing_drafts SET state_json = ? WHERE draft_id = ?", (_json.dumps(st_d), did))
-        _conn.commit()
+        conn.execute("UPDATE routing_drafts SET state_json = ? WHERE draft_id = ?", (json.dumps(st_d), did))
+        conn.commit()
     val = app_client.post(f"/api/routing/drafts/{did}/validate", json={}).json()
     assert val["valid"] is False and val["errors"]
 

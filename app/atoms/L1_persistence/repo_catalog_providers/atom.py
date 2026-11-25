@@ -71,18 +71,10 @@ _PROV_JSON = {"protocol_capabilities_json": ("protocol_capabilities", {}), "extr
 _PROV_REQ = frozenset({"name", "prefix"})
 _PROV_ENUMS = frozenset({"protocol", "auth_mode", "billing_mode", "status", "quota_unit"})
 _PROV_INT = frozenset({"poll_interval_sec", "reset_day"})
-_PROV_FLT = frozenset(
-    {
-        "quota_limit",
-        "quota_exhausted_until",
-        "last_balance_vnd",
-        "last_balance_at",
-        "quota_used_api",
-        "quota_used_at",
-        "last_ping_ms",
-        "last_ping_at",
-    }
-)
+_PROV_FLT = frozenset({
+    "quota_limit", "quota_exhausted_until", "last_balance_vnd", "last_balance_at",
+    "quota_used_api", "quota_used_at", "last_ping_ms", "last_ping_at",
+})
 
 
 def _ts(now: float | None) -> float:
@@ -167,7 +159,7 @@ def create_provider(
         "created_at": ts,
         "updated_at": ts,
     }
-    for k in ("status", "quota_unit", *_PROV_INT, *_PROV_FLT, "topup_url", "manage_url", "balance_api_path"):
+    for k in ("status", "quota_unit", *_PROV_INT, *_PROV_FLT, *_PROV_EMPTY_STR):
         row[k] = _coerce_prov_scalar(k, row[k])
     insert_catalog_row(conn, "providers", row, "Provider", ts)
     return get_provider(conn, pid)
@@ -180,6 +172,12 @@ def _coerce_prov_scalar(k: str, v: Any) -> Any:
         return opt_http_url(v, k)
     if k == "balance_api_path":
         return _chk_balance_path(v)
+    if k in _PROV_EMPTY_STR:
+        if v is None:
+            return ""
+        if isinstance(v, bool) or not isinstance(v, str):
+            raise CatalogValidationError(f"{k} must be a string")
+        return v.strip()
     if k in _PROV_REQ:
         return req_str_field(v, k)
     if k in _PROV_ENUMS:

@@ -5,7 +5,7 @@ Layer: L4a_cli
 Tx: owner
 CLI: nhctl logs|dashboard|ask | Tool: none
 Test File: tests/atoms/test_L4a_cli_logs_ask.py
-Verified At: 2026-11-24 11:52
+Verified At: 2026-11-25 09:26
 
 ## 1. Trách Nhiệm Nguyên Tử
 Nhóm lệnh CLI tra cứu nhật ký request/turn, gắn/gỡ nhãn log, xuất báo cáo (`jsonl`/`csv`/`json`), đọc chỉ số Dashboard và hỏi trợ lý ngôn ngữ tự nhiên (`nhctl ask`):
@@ -36,11 +36,11 @@ Nhóm lệnh CLI tra cứu nhật ký request/turn, gắn/gỡ nhãn log, xuất
   - `dashboard metrics` -> `Permission.DASHBOARD_READ` (`proxy_client` -> exit `5`).
   - `ask` -> `Permission.ASSISTANT_ASK` (`proxy_client` -> exit `5`).
 - Validation & Not Found:
-  - `--limit <= 0`, `--page <= 0`, `--max-rows <= 0`, `--window <= 0`, `--cache-status` ngoài `{"", "hit", "miss"}`, `--tag` rỗng, `ask` prompt rỗng -> exit `2`.
+  - `--limit <= 0`, `--page <= 0`, `--max-rows <= 0`, `--window <= 0`, `--cache-status` ngoài `{"", "hit", "miss"}`, `--since < 0` / non-finite / ISO trước 1970, `--tag` rỗng, `ask` prompt rỗng -> exit `2`.
   - `logs show` hoặc `logs tag` (`target_type="request"`) với `request_id` không tồn tại -> exit `3`.
   - `logs export` không có `--json` và không có `--out` khi dữ liệu rỗng trả `text="\n"` để không rò metadata JSON ra stdout.
 
 ## 4. Kết Quả Kiểm Chứng (Cập nhật tại Bước 5)
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_logs_ask.py tests/atoms/test_arch_guard.py`
-- Passed: `5/5` (`test_L4a_cli_logs_ask.py`) PASS (`atom.py`: `245` lines)
+- Passed: `6/6` (`test_L4a_cli_logs_ask.py`) PASS (`atom.py`: `245` lines)
 - Chưa verify: Tương tác với Daemon live `L4b_http` và live LLM/proxy traffic logs.

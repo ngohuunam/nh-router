@@ -355,3 +355,335 @@ def test_iter_live_sse_stream_non_sse_content_type_and_tap_mode_drift_logging(
     assert delta_rec.get("wire_shape") is not None
     dumped = json.dumps(drifts)
     assert sec not in dumped and prompt_canary not in dumped
+
+
+def test_bug06_live_sse_enables_verify_outbound_wire_trace_and_self_heal(tmp_path) -> None:
+    import json
+    import sqlite3
+    from app.atoms.L0_foundation.log_correlation import LogCorrelationContext, RequestEventCollector, bind_log_context
+    from app.atoms.L1_persistence.repo_logs_diagnostics import get_request_diagnostics_bundle
+    from app.atoms.L1_persistence.schema_ddl import init_database
+
+    db_path = tmp_path / "b6_live.db"
+    init_database(db_path)
+    prov = {"id": "p-ant", "protocol": "anthropic"}
+    leg = {"id": "l-ant", "provider_id": "p-ant", "model_id": "claude-sonnet-4"}
+    rb = resolve_leg_capabilities(prov, leg)
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions",
+        headers={},
+        payload={"model": "claude-sonnet-4", "messages": [{"role": "user", "content": "hi"}], "stream": True},
+        client_id="cli-1",
+        request_id="req-live-b6",
+    )
+    tx = translate_request(
+        inbound.original_payload, "openai", "anthropic",
+        target_model="claude-sonnet-4", issuer_id="l-ant:c1", session_id=inbound.session_id,
+    )
+    anth_sse = (
+        b'event: message_start\ndata: {"type":"message_start","message":{"id":"m1","type":"message","role":"assistant","model":"claude-sonnet-4","content":[],"usage":{"input_tokens":4,"output_tokens":0}}}\n\n'
+        b'event: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}\n\n'
+        b'event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"hi"}}\n\n'
+        b'event: content_block_stop\ndata: {"type":"content_block_stop","index":0}\n\n'
+        b'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":2}}\n\n'
+        b'event: message_stop\ndata: {"type":"message_stop"}\n\n'
+    )
+    req = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    os_obj = OpenUpstreamStream(
+        response=httpx.Response(200, headers={"content-type": "text/event-stream"}, content=anth_sse, request=req),
+        leg=leg, provider=prov, cred={"id": "c1"}, gate=GateResult(True), resolved_bridge=rb,
+        effective_tx=tx, issuer_id="l-ant:c1", attempts=(), known_secrets=(),
+    )
+
+    async def _run() -> bytes:
+        with bind_log_context(LogCorrelationContext(request_id="req-live-b6", trace_id="trc-b6"), collector=RequestEventCollector()):
+            gen = iter_live_sse_stream(
+                os_obj, inbound=inbound, selection=None, client_caps=resolve_client_capabilities("openai"),
+                sidecar=None, db_path=db_path,
+            )
+            return b"".join([ch async for ch in gen])
+
+    out = asyncio.run(_run())
+    assert b"hi" in out
+    with sqlite3.connect(db_path) as rconn:
+        rconn.row_factory = sqlite3.Row
+        bundle = get_request_diagnostics_bundle(rconn, "req-live-b6")
+    wt = next(e for e in bundle["diagnostics"] if e["event_code"] in ("NH_WIRE_TRACE", "NH_WIRE_ANOMALY"))
+    ws = wt["wire_shape"] if isinstance(wt["wire_shape"], dict) else json.loads(wt["wire_shape"])
+    assert ws["stages"]["upstream_res"].get("skipped") is not True
+    assert ws["stages"]["client_res"].get("skipped") is not True
+    assert ws["stages"]["upstream_res"]["terminal_seen"] is True
+    assert ws["stages"]["client_res"]["terminal_seen"] is True
+
+
+def test_bug10_split_err_terminator_and_eof_truncation_pending_separator(tmp_path) -> None:
+    import json
+    import sqlite3
+    from app.atoms.L0_foundation.log_correlation import LogCorrelationContext, RequestEventCollector, bind_log_context
+    from app.atoms.L1_persistence.repo_logs_diagnostics import get_request_diagnostics_bundle
+    from app.atoms.L1_persistence.schema_ddl import init_database
+
+    db_path = tmp_path / "b10_live.db"
+    init_database(db_path)
+
+    # (a) Chunk 1 ends with single '\n' on terminal error, Chunk 2 provides terminating '\n'
+    prov_r = {"id": "p-r", "protocol": "openai_responses"}
+    leg_r = {"id": "l-r", "provider_id": "p-r", "model_id": "gpt-5"}
+    rb_r = resolve_leg_capabilities(prov_r, leg_r)
+    pay_r = {"model": "gpt-5", "store": False, "stream": True, "input": [{"type": "message", "role": "user", "content": [{"type": "input_text", "text": "hi"}]}]}
+    inb_r = adapt_inbound_request(endpoint_path="/v1/responses", headers={}, payload=pay_r, client_id="cli-1", request_id="req-b10-a")
+    tx_r = translate_request(inb_r.original_payload, "openai_responses", "openai_responses", target_model="gpt-5", issuer_id="l-r:c1", session_id=inb_r.session_id)
+
+    class _SplitErrStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield (
+                b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r1","model":"gpt-5","status":"in_progress"}}\n\n'
+                b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","sequence_number":1,"output_index":0,"delta":"ok"}\n\n'
+            )
+            yield b'event: error\ndata: {"type":"error","error":{"type":"server_error","message":"split boom"}}\n'
+            yield b"\n"
+
+    req_r = httpx.Request("POST", "https://api.openai.com/v1/responses")
+    os_a = OpenUpstreamStream(
+        response=httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=_SplitErrStream(), request=req_r),
+        leg=leg_r, provider=prov_r, cred={"id": "c1"}, gate=GateResult(True), resolved_bridge=rb_r,
+        effective_tx=tx_r, issuer_id="l-r:c1", attempts=(), known_secrets=(),
+    )
+
+    async def _run_a() -> bytes:
+        with bind_log_context(LogCorrelationContext(request_id="req-b10-a", trace_id="trc-b10-a"), collector=RequestEventCollector()):
+            gen = iter_live_sse_stream(
+                os_a, inbound=inb_r, selection=None, client_caps=resolve_client_capabilities("openai_responses"),
+                sidecar=None, db_path=db_path,
+            )
+            return b"".join([ch async for ch in gen])
+
+    out_a = asyncio.run(_run_a())
+    assert out_a.endswith(b'event: error\ndata: {"type":"error","error":{"type":"server_error","message":"split boom"}}\n\n')
+    with sqlite3.connect(db_path) as rconn:
+        rconn.row_factory = sqlite3.Row
+        b_a = get_request_diagnostics_bundle(rconn, "req-b10-a")
+    wt_a = next(e for e in b_a["diagnostics"] if e["event_code"] in ("NH_WIRE_TRACE", "NH_WIRE_ANOMALY"))
+    ws_a = wt_a["wire_shape"] if isinstance(wt_a["wire_shape"], dict) else json.loads(wt_a["wire_shape"])
+    assert ws_a["stages"]["upstream_res"]["terminal_seen"] is True
+
+    # (b) EOF truncation with unterminated pending lines must emit '\n' separator before format_sse_error_event
+    prov_a = {"id": "p-a", "protocol": "anthropic"}
+    leg_a = {"id": "l-a", "provider_id": "p-a", "model_id": "claude-sonnet-4"}
+    rb_a = resolve_leg_capabilities(prov_a, leg_a)
+    pay_a = {"model": "claude-sonnet-4", "max_tokens": 64, "stream": True, "messages": [{"role": "user", "content": "hi"}]}
+    inb_a = adapt_inbound_request(endpoint_path="/v1/messages", headers={}, payload=pay_a, client_id="cli-1", request_id="req-b10-b")
+    tx_a = translate_request(inb_a.original_payload, "anthropic", "anthropic", target_model="claude-sonnet-4", issuer_id="l-a:c1", session_id=inb_a.session_id)
+
+    class _TruncPendingStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield (
+                b'event: message_start\ndata: {"type":"message_start","message":{"id":"m1","type":"message","role":"assistant","model":"claude-sonnet-4","content":[],"usage":{"input_tokens":1,"output_tokens":0}}}\n\n'
+                b'event: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}\n\n'
+            )
+            yield b'event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"half"}}\n'
+
+    req_a = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    os_b = OpenUpstreamStream(
+        response=httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=_TruncPendingStream(), request=req_a),
+        leg=leg_a, provider=prov_a, cred={"id": "c1"}, gate=GateResult(True), resolved_bridge=rb_a,
+        effective_tx=tx_a, issuer_id="l-a:c1", attempts=(), known_secrets=(),
+    )
+
+    async def _run_b() -> bytes:
+        gen = iter_live_sse_stream(
+            os_b, inbound=inb_a, selection=None, client_caps=resolve_client_capabilities("anthropic"), sidecar=None,
+        )
+        return b"".join([ch async for ch in gen])
+
+    out_b = asyncio.run(_run_b()).decode("utf-8")
+    frames = [f for f in out_b.split("\n\n") if f.strip()]
+    last_frame = frames[-1]
+    data_lines = [ln[5:].lstrip() for ln in last_frame.splitlines() if ln.startswith("data:")]
+    assert len(data_lines) == 1
+    parsed_err = json.loads(data_lines[0])
+    assert parsed_err["type"] == "error" and "truncated" in parsed_err["error"]["message"].lower()
+
+
+def test_rem10_midstream_timeout_logs_504_and_stream_ok_merges_tr_warnings(tmp_path) -> None:
+    import sqlite3
+    from app.atoms.L1_persistence.repo_logs_metrics import get_request_detail
+    from app.atoms.L1_persistence.schema_ddl import init_database
+    from app.atoms.L3_protocol_bridge.upstream_exec_types import AttemptTrace
+
+    db_path = tmp_path / "rem10.db"
+    init_database(db_path)
+
+    # Subcase A: mid-stream timeout after >= 1 frame -> logs 504 on request_logs and request_attempts
+    prov = {"id": "p1", "protocol": "openai"}
+    leg = {"id": "l1", "provider_id": "p1", "model_id": "gpt-5"}
+    rb = resolve_leg_capabilities(prov, leg)
+    inb_a = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions", headers={},
+        payload={"model": "gpt-5", "messages": [{"role": "user", "content": "hi"}], "stream": True},
+        client_id="cli-1", request_id="req-rem10-to",
+    )
+    tx_a = translate_request(
+        inb_a.original_payload, "openai", "openai", target_model="gpt-5", issuer_id="l1:c1", session_id=inb_a.session_id,
+    )
+
+    class _MidTimeoutStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b'data: {"id":"1","object":"chat.completion.chunk","model":"gpt-5","choices":[{"index":0,"delta":{"role":"assistant","content":"hi "},"finish_reason":null}]}\n\n'
+            raise httpx.ReadTimeout("midstream read timeout")
+
+    req_a = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+    att_a = AttemptTrace(attempt_no=1, leg_id="l1", provider_id="p1", model_id="gpt-5", status_code=200, stream=True)
+    os_a = OpenUpstreamStream(
+        response=httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=_MidTimeoutStream(), request=req_a),
+        leg=leg, provider=prov, cred={"id": "c1"}, gate=GateResult(True), resolved_bridge=rb,
+        effective_tx=tx_a, issuer_id="l1:c1", attempts=(att_a,), known_secrets=(),
+    )
+
+    async def _run_a() -> bytes:
+        gen = iter_live_sse_stream(
+            os_a, inbound=inb_a, selection=None, client_caps=resolve_client_capabilities("openai"),
+            sidecar=None, db_path=db_path,
+        )
+        return b"".join([ch async for ch in gen])
+
+    out_a = asyncio.run(_run_a())
+    assert b"hi " in out_a
+    with sqlite3.connect(db_path) as rconn:
+        rconn.row_factory = sqlite3.Row
+        det_a = get_request_detail(rconn, "req-rem10-to")
+    assert det_a is not None
+    assert det_a["status_code"] == 504
+    assert det_a["final_error_class"] == "timeout"
+    assert det_a["attempts"][0]["status_code"] == 504
+    assert det_a["attempts"][0]["error_class"] == "timeout"
+
+    # Subcase B: stream_ok=True with tr.warnings merges warnings into AttemptTrace (warnings_count >= 1)
+    prov_g = {"id": "p-g", "protocol": "gemini_v1beta"}
+    leg_g = {"id": "l-g", "provider_id": "p-g", "model_id": "gemini-3-pro"}
+    rb_g = resolve_leg_capabilities(prov_g, leg_g)
+    inb_b = adapt_inbound_request(
+        endpoint_path="/v1beta/models/gemini-3-pro:streamGenerateContent", headers={},
+        payload={"contents": [{"role": "user", "parts": [{"text": "hi"}]}]},
+        client_id="cli-1", request_id="req-rem10-warn",
+    )
+    tx_b = translate_request(
+        inb_b.original_payload, "gemini_v1beta", "gemini_v1beta",
+        target_model="gemini-3-pro", issuer_id="l-g:c1", session_id=inb_b.session_id, stream=True,
+    )
+    drifted_sse = (
+        b'data: {"candidates":[{"index":0,"finishReason":"STOP","content":{"role":"model","parts":[{"text":"ok","thought_signature":"sig_1"}]}}],"usageMetadata":{"promptTokenCount":5,"candidatesTokenCount":2,"totalTokenCount":7}}\n\n'
+    )
+    req_g = httpx.Request("POST", "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro:streamGenerateContent?alt=sse")
+    att_b = AttemptTrace(attempt_no=1, leg_id="l-g", provider_id="p-g", model_id="gemini-3-pro", status_code=200, stream=True)
+    os_b = OpenUpstreamStream(
+        response=httpx.Response(200, headers={"content-type": "text/event-stream"}, content=drifted_sse, request=req_g),
+        leg=leg_g, provider=prov_g, cred={"id": "c1"}, gate=GateResult(True), resolved_bridge=rb_g,
+        effective_tx=tx_b, issuer_id="l-g:c1", attempts=(att_b,), known_secrets=(),
+    )
+
+    async def _run_b() -> bytes:
+        gen = iter_live_sse_stream(
+            os_b, inbound=inb_b, selection=None, client_caps=resolve_client_capabilities("gemini_v1beta"),
+            sidecar=None, db_path=db_path,
+        )
+        return b"".join([ch async for ch in gen])
+
+    out_b = asyncio.run(_run_b())
+    assert b"ok" in out_b
+    with sqlite3.connect(db_path) as rconn:
+        rconn.row_factory = sqlite3.Row
+        det_b = get_request_detail(rconn, "req-rem10-warn")
+    assert det_b is not None
+    assert det_b["status_code"] == 200
+    assert det_b["attempts"][0]["warnings_count"] >= 1
+
+
+def test_rem08_pre_byte_term_error_redacts_nested_secrets_and_rem09_live_latency(tmp_path) -> None:
+    import json
+    import sqlite3
+    import time
+    from app.atoms.L1_persistence.repo_logs_metrics import get_request_detail
+    from app.atoms.L1_persistence.schema_ddl import init_database
+    from app.atoms.L3_protocol_bridge.stream_live_sse.atom import _pre_byte_term_error
+    from app.atoms.L3_protocol_bridge.upstream_exec_types import AttemptTrace
+
+    sec = "sk-rem08-nested-live-secret-999"
+
+    class _FakeNestedTr:
+        terminal_error = {
+            "type": "error",
+            "message": f"top {sec}",
+            "error": {"type": "api_error", "message": f"nested {sec}"},
+            "nested_list": [f"item {sec}", {"deep": f"deep {sec}"}],
+        }
+        warnings = ()
+
+        def wire_trace_summary(self):
+            return {"upstream_stream": {"terminal_seen": True}}
+
+    err_msg, exc = _pre_byte_term_error(_FakeNestedTr(), (sec,))
+    assert sec not in err_msg
+    assert exc.terminal_error is not None
+    dumped = json.dumps(exc.terminal_error)
+    assert sec not in dumped
+    assert exc.terminal_error["error"]["message"] == "nested [REDACTED]"
+    assert exc.terminal_error["nested_list"][0] == "item [REDACTED]"
+    assert exc.terminal_error["nested_list"][1]["deep"] == "deep [REDACTED]"
+
+    class _FakeNoneTr:
+        terminal_error = None
+        warnings = ()
+
+        def wire_trace_summary(self):
+            return None
+
+    _, exc_none = _pre_byte_term_error(_FakeNoneTr(), (sec,))
+    assert exc_none.terminal_error is None
+
+    # REM-09: live SSE stream_ok=True updates request_attempts.latency_ms to include stream duration
+    db_path = tmp_path / "rem09_live.db"
+    init_database(db_path)
+    prov = {"id": "p1", "protocol": "openai"}
+    leg = {"id": "l1", "provider_id": "p1", "model_id": "gpt-5"}
+    rb = resolve_leg_capabilities(prov, leg)
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions", headers={},
+        payload={"model": "gpt-5", "messages": [{"role": "user", "content": "hi"}], "stream": True},
+        client_id="cli-1", request_id="req-rem09-live",
+    )
+    tx = translate_request(
+        inbound.original_payload, "openai", "openai", target_model="gpt-5", issuer_id="l1:c1", session_id=inbound.session_id,
+    )
+
+    class _SlowLiveStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b'data: {"id":"1","object":"chat.completion.chunk","model":"gpt-5","choices":[{"index":0,"delta":{"role":"assistant","content":"hi"},"finish_reason":null}]}\n\n'
+            await asyncio.sleep(0.03)
+            yield b'data: {"id":"1","object":"chat.completion.chunk","model":"gpt-5","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n'
+            yield b"data: [DONE]\n\n"
+
+    req = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+    att = AttemptTrace(attempt_no=1, leg_id="l1", provider_id="p1", model_id="gpt-5", status_code=200, stream=True, latency_ms=1.0)
+    os_obj = OpenUpstreamStream(
+        response=httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=_SlowLiveStream(), request=req),
+        leg=leg, provider=prov, cred={"id": "c1"}, gate=GateResult(True), resolved_bridge=rb,
+        effective_tx=tx, issuer_id="l1:c1", attempts=(att,), known_secrets=(),
+    )
+
+    async def _run_live() -> bytes:
+        t0 = time.perf_counter()
+        gen = iter_live_sse_stream(
+            os_obj, inbound=inbound, selection=None, client_caps=resolve_client_capabilities("openai"),
+            sidecar=None, db_path=db_path, start_mono=t0,
+        )
+        return b"".join([ch async for ch in gen])
+
+    out = asyncio.run(_run_live())
+    assert b"hi" in out
+    with sqlite3.connect(db_path) as rconn:
+        rconn.row_factory = sqlite3.Row
+        det = get_request_detail(rconn, "req-rem09-live")
+    assert det is not None
+    assert det["status_code"] == 200
+    assert det["attempts"][0]["latency_ms"] >= 20.0
