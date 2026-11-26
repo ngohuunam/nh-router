@@ -14,7 +14,7 @@ from app.atoms.L1_persistence.repo_routing_drafts import opt_int, req_str
 from app.atoms.L2_domain.assistant_ask_nl import ask_natural_language
 from app.atoms.L2_domain.draft_ops_engine import get_route_state
 from app.atoms.L2_domain.draft_verify_commit import undo_version
-from app.atoms.L4b_http.http_agent_auth import wrap_routing_repo_call
+from app.atoms.L4b_http.http_agent_auth import run_sim_ro, wrap_routing_repo_call
 from app.atoms.L4b_http.http_agent_gateway import router as agent_router
 from app.atoms.L4b_http.http_health_sse import audit_mutation, get_db_path, require_control_ctx, run_ro, run_rw, to_http_error
 from app.atoms.L4b_http.http_routing_drafts import router as drafts_router
@@ -32,6 +32,11 @@ def api_get_routing_state(
 ) -> dict[str, Any]:
     ctx = require_control_ctx(request, Permission.STATE_READ)
     return run_ro(request, lambda rx: get_route_state(rx, template_id=template_id, template=template, ctx=ctx))
+
+
+@router.post("/api/routing/simulate")
+def api_post_routing_simulate(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    return run_sim_ro(request, require_control_ctx(request, Permission.STATE_READ), None, body)
 
 
 @router.post("/api/routing/undo")

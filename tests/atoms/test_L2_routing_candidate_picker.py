@@ -106,17 +106,43 @@ def test_select_candidate_legs_stop_on_turn_limit_returns_400_without_failover()
     view["legs_by_id"]["L-1"]["max_requests_per_turn"] = 5
     view["legs_by_id"]["L-1"]["allow_requests_per_turn"] = 3
     view["legs_by_id"]["L-2"]["provider_id"] = "p2"
+
+    # Legacy template-level stop_on_turn_limit alone fails over when leg error_script["turn_limit"] is next_leg
     view["templates"][0]["stop_on_turn_limit"] = True
     view["templates_by_id"]["tpl-1"]["stop_on_turn_limit"] = True
-
     tu_hit = TurnUsageSnapshot(leg_counts={"L-1": 3})
+    sel_fo = select_client_route(view, "Claude", profile_for_request_type("TEXT_TOOL"), turn_usage=tu_hit)
+    assert sel_fo.status_code == 200 and [c.leg["id"] for c in sel_fo.usable_legs] == ["L-2"]
+
+    # Per-leg error_script["turn_limit"] = [{"action": "stop"}] stops with 400 without failover
+    view["legs_by_id"]["L-1"]["error_script"] = {"turn_limit": [{"action": "stop"}]}
     sel_400 = select_client_route(view, "Claude", profile_for_request_type("TEXT_TOOL"), turn_usage=tu_hit)
     assert sel_400.blocked_status == 400
     assert sel_400.outcome_category == "client_4xx"
     assert len(sel_400.candidates) == 1
     assert sel_400.usable_legs == ()
 
-    # Non-turn-limit gate block (L-1 disabled) must still advance to L-2 even with stop_on_turn_limit=True
+    # Non-turn-limit gate block (L-1 disabled) must still advance to L-2 even with turn_limit -> stop
     view["legs_by_id"]["L-1"]["enabled"] = False
     sel_ok = select_client_route(view, "Claude", profile_for_request_type("TEXT_TOOL"), turn_usage=TurnUsageSnapshot())
     assert sel_ok.status_code == 200 and [c.leg["id"] for c in sel_ok.usable_legs] == ["L-2"]
+
+
+def test_select_candidate_legs_expands_hooks_and_diamond_subchains() -> None:
+    view = _view()
+    view["templates_by_id"]["tpl-leaf"] = {"id": "tpl-leaf", "name": "Leaf", "items": [{"type": "leg", "leg_id": "L-1"}]}
+    view["templates_by_id"]["tpl-top"] = {
+        "id": "tpl-top", "name": "Top",
+        "items": [
+            {"type": "hook", "id": "hk-1", "hook_type": "override_ua", "ua_mode": "override", "user_agent": "TopUA/1.0", "headers": {"X-Top": "1"}},
+            {"type": "template", "template_id": "tpl-leaf"},
+            {"type": "hook", "id": "hk-2", "hook_type": "set_headers", "headers": {"X-Top": "2"}},
+            {"type": "template", "template_id": "tpl-leaf"},
+            {"type": "leg", "leg_id": "L-2"},
+        ],
+    }
+    sel = select_candidate_legs(view, profile_for_request_type("TEXT_TOOL"), template_id="tpl-top")
+    assert [c.leg["id"] for c in sel.candidates] == ["L-1", "L-1", "L-2"]
+    assert sel.candidates[0].hook_user_agent == "TopUA/1.0" and dict(sel.candidates[0].hook_headers) == {"X-Top": "1"}
+    assert sel.candidates[1].hook_ids == ("hk-1", "hk-2") and dict(sel.candidates[1].hook_headers) == {"X-Top": "2"}
+    assert sel.candidates[2].hook_user_agent == "TopUA/1.0"

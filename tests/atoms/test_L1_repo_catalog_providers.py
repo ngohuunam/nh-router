@@ -160,3 +160,75 @@ def test_provider_turn_limit_and_patterns_crud(tmp_path: Path) -> None:
         assert (p2["max_requests_per_turn"], p2["allow_requests_per_turn"]) == (30, 28)
         p3 = update_provider(conn, p["id"], {"max_requests_per_turn": None})
         assert (p3["max_requests_per_turn"], p3["allow_requests_per_turn"]) == (None, None)
+
+
+def test_provider_ua_extra_partial_merge_and_turn_limit_scope(tmp_path: Path) -> None:
+    db = tmp_path / "prov_ua.db"
+    init_database(db)
+    with transaction(db) as conn:
+        p = create_provider(
+            conn,
+            {
+                "name": "Xingchi",
+                "prefix": "X",
+                "base_url": "https://api.example.com",
+                "protocol": "openai",
+                "auth_mode": "api_key",
+                "billing_mode": "topup",
+                "turn_limit_scope": "session",
+                "extra": {"issuer_scope": "org-a"},
+                "ua_mode": "fallback",
+                "user_agent": "HermesAgent/1.0",
+                "extra_headers": {"X-App": "nh", "Authorization": "Bearer leak"},
+            },
+        )
+        assert p["turn_limit_scope"] == "session"
+        assert p["extra"] == {
+            "issuer_scope": "org-a",
+            "ua_mode": "fallback",
+            "user_agent": "HermesAgent/1.0",
+            "extra_headers": {"X-App": "nh"},
+        }
+        upd = update_provider(conn, p["id"], {"extra": {"ua_mode": "override"}, "turn_limit_scope": "turn"})
+        assert upd["turn_limit_scope"] == "turn"
+        assert upd["extra"]["issuer_scope"] == "org-a"
+        assert upd["extra"]["ua_mode"] == "override"
+        assert upd["extra"]["user_agent"] == "HermesAgent/1.0"
+        with pytest.raises(CatalogValidationError):
+            update_provider(conn, p["id"], {"ua_mode": "bad"})
+        with pytest.raises(CatalogValidationError):
+            update_provider(conn, p["id"], {"turn_limit_scope": "bogus"})
+
+
+def test_update_provider_blocks_clearing_ceiling_when_child_leg_has_turn_limit_stop(tmp_path: Path) -> None:
+    from app.atoms.L1_persistence.repo_catalog_creds import add_leg_credential
+    from app.atoms.L1_persistence.repo_catalog_legs import DEFAULT_ERROR_SCRIPT, create_leg, update_leg
+
+    db = tmp_path / "prov_stop_guard.db"
+    init_database(db)
+    stop_es = {**DEFAULT_ERROR_SCRIPT, "turn_limit": [{"action": "stop"}]}
+    with transaction(db) as conn:
+        p = create_provider(
+            conn,
+            {
+                "id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com",
+                "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+                "max_requests_per_turn": 10,
+            },
+        )
+        leg = create_leg(conn, {"id": "P-1", "provider_id": p["id"], "name": "L1", "model_id": "m1", "error_script": stop_es})
+        with pytest.raises(CatalogValidationError):
+            update_provider(conn, p["id"], {"max_requests_per_turn": None})
+
+        # Allowed when a credential on the child leg holds a ceiling > 0
+        cred = add_leg_credential(conn, leg["id"], {"label": "K1", "secret": "sk-123456", "max_requests_per_turn": 5})
+        upd_with_cred = update_provider(conn, p["id"], {"max_requests_per_turn": None})
+        assert upd_with_cred["max_requests_per_turn"] is None
+
+        # Also allowed when the child leg itself holds a ceiling > 0
+        update_provider(conn, p["id"], {"max_requests_per_turn": 10})
+        update_leg(conn, leg["id"], {"max_requests_per_turn": 8})
+        from app.atoms.L1_persistence.repo_catalog_creds import delete_leg_credential
+        delete_leg_credential(conn, cred["id"])
+        upd_with_leg = update_provider(conn, p["id"], {"max_requests_per_turn": None})
+        assert upd_with_leg["max_requests_per_turn"] is None

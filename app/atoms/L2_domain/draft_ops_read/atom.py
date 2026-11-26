@@ -32,7 +32,7 @@ _LEG_PUBLIC_KEYS = (
     "id", "provider_id", "name", "model_id", "enabled", "entity_revision",
     "capabilities", "catalog_capabilities", "max_context", "allow_context_up_to",
     "max_output", "allow_output_up_to", "max_requests_per_turn", "allow_requests_per_turn",
-    "time_windows", "error_script_preset", "error_script",
+    "turn_limit_scope", "time_windows", "error_script_preset", "error_script",
 )
 
 

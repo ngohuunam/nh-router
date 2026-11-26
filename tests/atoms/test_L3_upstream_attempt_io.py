@@ -195,3 +195,101 @@ def test_rem13_sync_attempt_log_context_updates_and_resets() -> None:
             assert get_log_context() is ctx_upd
         restored = get_log_context()
         assert restored is not None and restored.attempt_no == 1 and restored.attempt_uid == "req-sync:a1"
+
+
+def test_prepare_attempt_wire_forwards_hook_ua_and_headers() -> None:
+    key = "test-secret-attempt-hook"
+    ct = encrypt_secret("sk-hook-secret", key=key)
+    prov = {
+        "id": "p1",
+        "protocol": "openai",
+        "base_url": "https://api.openai.com/v1",
+        "auth_mode": "api_key",
+        "extra": {"ua_mode": "fallback", "user_agent": "ProvUA/1.0", "extra_headers": {"X-Prov": "p"}},
+    }
+    leg = {"id": "l1", "provider_id": "p1", "model_id": "gpt-5"}
+    cred = {"id": "c1", "secret_ciphertext": ct, "cred_type": "api_key"}
+    cand = type(
+        "Cand",
+        (),
+        {
+            "leg": leg,
+            "provider": prov,
+            "hook_ua_mode": "override",
+            "hook_user_agent": "HookUA/2.0",
+            "hook_headers": {"X-Prov": "hook", "X-Hook": "yes"},
+        },
+    )()
+    rb = resolve_leg_capabilities(prov, leg)
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions",
+        headers={"User-Agent": "Cursor/0.45"},
+        payload={"model": "gpt-5", "messages": [{"role": "user", "content": "hi"}]},
+        client_id="cli-1",
+        request_id="req-hook-1",
+    )
+    opts = ExecutionOptions(aead_key=key, inbound_headers={"User-Agent": "Cursor/0.45"})
+    _tr, _url, hdrs, _pay, _us, _dp, bh, _iid = prepare_attempt_wire(
+        inbound=inbound, rb=rb, cand=cand, cred=cred, endpoint_path="/v1/chat/completions",
+        media_payload=None, sc=None, opts=opts, secrets=[], warnings=[], eff_iid="l1:c1",
+    )
+    assert hdrs["User-Agent"] == "HookUA/2.0"
+    assert bh["User-Agent"] == "HookUA/2.0"
+    assert hdrs["X-Prov"] == "hook" and hdrs["X-Hook"] == "yes"
+
+    _tr_m, _url_m, hdrs_m, _pay_m, _us_m, _dp_m, _bh_m, _iid_m = prepare_attempt_wire(
+        inbound=None, rb=None, cand=cand, cred=cred, endpoint_path="/v1/images/generations",
+        media_payload={"model": "alias", "prompt": "cat"}, sc=None, opts=opts, secrets=[], warnings=[], eff_iid="l1:c1",
+    )
+    assert hdrs_m["User-Agent"] == "HookUA/2.0"
+    assert hdrs_m["X-Hook"] == "yes"
+
+
+def test_turn_limit_session_scope_gate_filter_and_reactive_mark() -> None:
+    from types import SimpleNamespace
+    from app.atoms.L0_foundation.log_correlation import LogCorrelationContext, RequestEventCollector, bind_log_context
+    from app.atoms.L1_persistence.turn_usage_tracker import get_turn_usage, reset_turn_usage_store
+    from app.atoms.L3_protocol_bridge.upstream_attempt_io import (
+        check_cand_turn_gate,
+        classify_and_record_turn_failure,
+        filter_cand_turn_creds,
+    )
+
+    reset_turn_usage_store()
+    prov_sess = {"id": "p-sess", "allow_requests_per_turn": 5, "turn_limit_scope": "session"}
+    leg_sess = {"id": "l-sess", "provider_id": "p-sess"}
+    cred_sess = {"cred_id": "c-sess", "allow_requests_per_turn": 2, "turn_limit_scope": "session"}
+    cand = SimpleNamespace(provider=prov_sess, leg=leg_sess, credentials=(cred_sess,))
+    opts_fb = ExecutionOptions(session_id="sess-fb-1", turn_id="", turn_source="fallback")
+    col = RequestEventCollector()
+    with bind_log_context(LogCorrelationContext(request_id="req-sess-io"), collector=col):
+        cls = classify_and_record_turn_failure(
+            cand=cand, cid="c-sess", st=429, clean_err="session turn limit reached",
+            net_exc=None, ctype="api_key", ts=100.0, opts=opts_fb,
+        )
+    assert cls.failure_kind == "turn_limit_reached"
+    tu = get_turn_usage(None, "sess-fb-1", "any-other-turn", turn_source="header:x-turn-id", now=101.0)
+    assert tu.is_provider_exhausted("p-sess", scope="session") is True
+    assert any(e["event_code"] == "NH_TURN_LIMIT_REACTIVE" and e["context"]["limit_scope"] == "session" for e in col.snapshot())
+
+    # Even with turn_source="fallback", session-scoped gate & cred filter still block
+    ok_g, reason_g = check_cand_turn_gate(cand, opts_fb, 102.0)
+    assert ok_g is False and "hết lượt phiên" in reason_g.lower()
+
+    prov_cred_only = {"id": "p-c", "allow_requests_per_turn": None, "turn_limit_scope": "turn"}
+    cand_c = SimpleNamespace(provider=prov_cred_only, leg={"id": "l-c"}, credentials=(cred_sess,))
+    with bind_log_context(LogCorrelationContext(request_id="req-sess-cred")):
+        classify_and_record_turn_failure(
+            cand=cand_c, cid="c-sess", st=429, clean_err="session turn limit reached",
+            net_exc=None, ctype="api_key", ts=100.0, opts=opts_fb,
+        )
+    assert filter_cand_turn_creds(cand_c, opts_fb, 102.0) == ()
+
+    # Turn-scoped provider is NOT blocked when turn_source="fallback"
+    cand_turn = SimpleNamespace(
+        provider={"id": "p-t", "allow_requests_per_turn": 1, "turn_limit_scope": "turn"},
+        leg={"id": "l-t"},
+        credentials=({"cred_id": "c-t"},),
+    )
+    assert check_cand_turn_gate(cand_turn, opts_fb, 102.0) == (True, "")
+    reset_turn_usage_store()

@@ -6,7 +6,7 @@ Tx: owner
 CLI: nhctl draft template*|assign|client
 Tool: create_template, clone_template, rename_template, reorder_templates, delete_template, assign_template, stage_client_changes
 Test File: tests/atoms/test_L2_draft_ops_templates.py
-Verified At: 2026-11-23 09:15
+Verified At: 2026-11-25 19:50
 
 ## 1. Trách Nhiệm Nguyên Tử
 Thực thi 7 công cụ nháp ở cấp template & client (`create_template`, `clone_template`, `rename_template`, `reorder_templates`, `delete_template`, `assign_template`, `stage_client_changes`) với chuẩn hóa alias tham số FE/Agent.
@@ -20,5 +20,5 @@ Thực thi 7 công cụ nháp ở cấp template & client (`create_template`, `c
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_draft_ops_templates.py`
-- Passed: `2/2` (`test_L2_draft_ops_templates.py`) (`atom.py` 217` lines)
-- Chưa verify: Chạy kèm `test_arch_guard.py` sau khi Worker 2B/2C hoàn tất.
+- Passed: `2/2` (`test_L2_draft_ops_templates.py`) (`atom.py` `227` lines)
+- Chưa verify: Chạy kèm `test_arch_guard.py` sau khi M2/M3/M4 hoàn tất.

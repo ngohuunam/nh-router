@@ -12,6 +12,7 @@ from .atom import (
     _empty_snapshot,
     _freeze_value,
     _parse_json_frozen,
+    freeze_template_item,
 )
 
 __all__ = [
@@ -25,4 +26,5 @@ __all__ = [
     "_freeze_value",
     "_parse_json_frozen",
     "_empty_snapshot",
+    "freeze_template_item",
 ]

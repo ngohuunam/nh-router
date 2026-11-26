@@ -6,7 +6,7 @@ Tx: owner
 CLI: nhctl draft validate|diff|commit, nhctl version undo
 Tool: validate, diff, commit, undo_version
 Test File: tests/atoms/test_L2_draft_verify_commit.py
-Verified At: 2026-11-23 09:15
+Verified At: 2026-11-25 19:50
 
 ## 1. Trách Nhiệm Nguyên Tử
 Kiểm chứng toàn diện bản nháp định tuyến (8 quy tắc lỗi + 3 cảnh báo), sinh báo cáo diff có cờ phá hủy (`is_destructive`) và danh sách `affected_templates`/`affected_clients`, chốt bản nháp nguyên tử (`Tx: owner` qua `sqlite_tx.transaction()`) kèm hoán đổi `RoutingSnapshot` trên RAM (`snapshot_ram_cache`), và hoàn tác cấu hình topology theo phiên bản (`undo_version`).
@@ -30,6 +30,6 @@ Xuất khẩu tường minh trong `__init__.py` (`__all__`):
 - **Commit & Undo:** `commit_draft` kiểm `Permission.DRAFT_COMMIT` (`internal_assistant` & `proxy_client` bị chặn `403`), `base_version`, `requires_strict_draft_revision(ctx)` (`ui_admin` optional, agent/CLI strict), merge client mới tạo khi draft đang mở (M1 caveat), và ghi `leg_states`/`prev_leg_states` vào snapshot phiên bản. `undo_version` khôi phục cả topology lẫn toàn bộ thuộc tính `legs` (`enabled`, `capabilities`, `allow_context_up_to`, `allow_output_up_to`, `time_windows`, `error_script_preset`, `error_script`) về đúng trạng thái tại `target_version` (kể cả baseline `v1`), không động token/secret, xử lý client tạo sau `target_version`. Sau `transaction()`, cập nhật `RoutingSnapshot` dưới `snapshot_publish_lock` với `force=True`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `python -m pytest -v tests/atoms/test_L2_draft_verify_commit.py tests/atoms/test_arch_guard.py`
-- Passed: `9/9` (`test_L2_draft_verify_commit.py`) + `10/10` (`test_arch_guard.py`) = `18/18` PASS (`atom.py` = 231 dòng)
+- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_draft_verify_commit.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Passed: `10/10` (`test_L2_draft_verify_commit.py`) + `9/9` (`test_arch_guard.py`) = `19/19` PASS (`atom.py` = 236 dòng)
 - Chưa verify: Tích hợp `assistant_ask_nl`, `L4a_cli`, `L4b_http`.

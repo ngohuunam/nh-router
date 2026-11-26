@@ -28,7 +28,7 @@ from app.atoms.L2_domain.error_script_engine import (
 def test_presets_and_constants_match_ui_and_repo() -> None:
     assert MAX_ATTEMPTS_PER_LEG == 6
     assert MAX_TOTAL_ATTEMPTS == 24
-    assert ERROR_CLASSES == ("5xx", "429", "4xx", "timeout", "stream_error", "key_exhausted")
+    assert ERROR_CLASSES == ("5xx", "429", "4xx", "timeout", "stream_error", "key_exhausted", "turn_limit")
     assert STEP_ACTIONS == ("retry", "cooldown_key", "mark_key_dead", "next_key", "next_leg", "stop")
     assert VALID_PRESETS == ("standard", "persistent", "fail_fast", "custom")
     assert PRESET_SCRIPTS["standard"] == DEFAULT_ERROR_SCRIPT
@@ -223,3 +223,30 @@ def test_step_error_script_records_cap_reached_on_final_next_leg_step() -> None:
     dec = step_error_script(cur, classify_upstream_failure(status_code=500), PRESET_SCRIPTS["standard"], keys)
     assert dec.directive == "next_leg"
     assert dec.cap_reached == "max_attempts_per_leg"
+
+
+def test_step_error_script_turn_limit_force_next_leg_respects_stop_and_safe_fallback() -> None:
+    from app.atoms.L2_domain.error_script_classifier import classify_upstream_failure as classify_tl
+
+    keys = [_cred("k1", gen=1), _cred("k2", gen=1)]
+    cur = ErrorScriptCursor("leg-1", "k1", 1, ("k1",))
+    cls = classify_tl(status_code=429, body_text="max turns exceeded", turn_limit_force_next_leg=True)
+    assert cls.error_class == "turn_limit" and cls.force_next_leg is True
+
+    dec_stop = step_error_script(cur, cls, {"turn_limit": [{"action": "stop"}]}, keys, current_key_generation=1, now=100.0)
+    assert dec_stop.directive == "stop"
+    assert dec_stop.script_action == "stop"
+    assert dec_stop.mutations == ()
+
+    dec_next = step_error_script(cur, cls, {"turn_limit": [{"action": "next_leg"}]}, keys, current_key_generation=1, now=100.0)
+    assert dec_next.directive == "next_leg"
+    assert dec_next.script_action == "next_leg"
+    assert dec_next.mutations == ()
+
+    dec_safe = step_error_script(
+        cur, cls, {"turn_limit": [{"action": "cooldown_key", "seconds": 15}, {"action": "next_key"}]},
+        keys, current_key_generation=1, now=100.0,
+    )
+    assert dec_safe.directive == "next_leg"
+    assert dec_safe.script_action == "next_leg"
+    assert dec_safe.mutations == ()

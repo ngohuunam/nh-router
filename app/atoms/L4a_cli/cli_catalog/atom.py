@@ -49,10 +49,14 @@ def _add_prov_flags(p: argparse.ArgumentParser, req: bool) -> None:
         ("reset-day", int),
         ("max-requests-per-turn", str),
         ("allow-requests-per-turn", str),
+        ("turn-limit-scope", str),
+        ("ua-mode", str),
+        ("user-agent", str),
         ("extra-json", str),
     )
     for f, t in opts:
         p.add_argument(f"--{f}", type=t, default=None)
+    p.add_argument("--headers-json", "--extra-headers-json", dest="extra_headers_json", default=None)
     p.add_argument(
         "--turn-limit-patterns-json", "--turn-limit-error-patterns-json",
         dest="turn_limit_error_patterns_json", default=None,
@@ -75,6 +79,7 @@ def _add_leg_flags(p: argparse.ArgumentParser, req: bool) -> None:
         ("allow-output-up-to", int),
         ("max-requests-per-turn", str),
         ("allow-requests-per-turn", str),
+        ("turn-limit-scope", str),
         ("capabilities-json", str),
         ("catalog-capabilities-json", str),
         ("time-windows-json", str),
@@ -105,7 +110,7 @@ def register_commands(subparsers: Any, common: argparse.ArgumentParser) -> None:
         parser_class=pcls,
     )
     pr.add_parser("list", parents=[common]).set_defaults(handler=_cmd_provider_list, command_name="provider list")
-    pa = pr.add_parser("add", parents=[common])
+    pa = pr.add_parser("add", aliases=["create"], parents=[common])
     pa.add_argument("--id", default=None)
     _add_prov_flags(pa, True)
     pa.set_defaults(handler=_cmd_provider_add, command_name="provider add")
@@ -165,13 +170,16 @@ def register_commands(subparsers: Any, common: argparse.ArgumentParser) -> None:
     ka.add_argument("--sort-order", type=int, default=None)
     ka.add_argument("--max-requests-per-turn", default=None)
     ka.add_argument("--allow-requests-per-turn", default=None)
+    ka.add_argument("--turn-limit-scope", default=None)
     ka.set_defaults(handler=_cmd_key_add, command_name="key add")
     ku = ky.add_parser("update", parents=[common])
     ku.add_argument("cred_id")
     ku.add_argument("--label", default=None)
+    ku.add_argument("--status", default=None)
     ku.add_argument("--sort-order", type=int, default=None)
     ku.add_argument("--max-requests-per-turn", default=None)
     ku.add_argument("--allow-requests-per-turn", default=None)
+    ku.add_argument("--turn-limit-scope", default=None)
     ku.set_defaults(handler=_cmd_key_update, command_name="key update")
     kt = ky.add_parser("test", parents=[common])
     kt.add_argument("cred_id")

@@ -603,3 +603,59 @@ def test_snapshot_projects_turn_limit_fields(tmp_path: Path, monkeypatch: pytest
     assert prov.turn_limit_error_patterns == ("turn limit",)
     assert (leg.max_requests_per_turn, leg.allow_requests_per_turn) == (12, 10)
     assert (leg.credentials[0].max_requests_per_turn, leg.credentials[0].allow_requests_per_turn) == (6, 5)
+
+
+def test_snapshot_hydrates_template_items_deep_immutability_and_turn_limit_scope(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "snapshot-chain-secret")
+    from app.atoms.L1_persistence.repo_catalog_clients import add_leg_credential, create_leg, create_provider
+    from app.atoms.L1_persistence.repo_routing_snapshot import _replace_templates_and_assignments
+
+    db_file = tmp_path / "snap_chains.db"
+    init_database(db_file)
+    with transaction(db_file) as conn:
+        create_provider(
+            conn,
+            {
+                "id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com",
+                "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+                "turn_limit_scope": "session",
+            },
+        )
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "gpt-5", "turn_limit_scope": "session"})
+        add_leg_credential(
+            conn, "P-1",
+            {"id": "c1", "cred_type": "api_key", "label": "K1", "secret": "sk-1111", "turn_limit_scope": "session"},
+        )
+        _replace_templates_and_assignments(
+            conn,
+            {
+                "templates": [
+                    {
+                        "id": "tpl-main", "name": "Main", "sort_order": 0,
+                        "items": [
+                            {"type": "hook", "hook_type": "override_ua", "ua_mode": "override", "user_agent": "Hermes/1", "headers": {"X-T": "v"}},
+                            {"type": "template", "template_id": "tpl-sub"},
+                            {"type": "leg", "leg_id": "P-1"},
+                        ],
+                    },
+                    {"id": "tpl-sub", "name": "Sub", "sort_order": 1, "leg_ids": ["P-1"]},
+                ],
+                "client_assignments": {},
+            },
+            {ASSISTANT_CLIENT_ID},
+            100.0,
+        )
+        snap = rebuild_snapshot_from_db(conn)
+
+    assert snap.providers_by_id["p1"].turn_limit_scope == "session"
+    assert snap.legs_by_id["P-1"].turn_limit_scope == "session"
+    assert snap.credentials_by_id["c1"].turn_limit_scope == "session"
+    tpl = snap.templates_by_id["tpl-main"]
+    assert tpl.leg_ids == ("P-1",)
+    assert len(tpl.items) == 3
+    assert isinstance(snap.template_items, MappingProxyType)
+    assert isinstance(tpl.items[0]["headers"], MappingProxyType)
+    with pytest.raises(TypeError):
+        tpl.items[0]["headers"]["X-T"] = "mutated"  # type: ignore[index]

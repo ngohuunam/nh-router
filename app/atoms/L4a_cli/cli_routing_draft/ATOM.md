@@ -5,7 +5,7 @@ Layer: L4a_cli
 Tx: none
 CLI: nhctl state|draft|version | Tool: get_route_state, list_catalog, get_leg_stats, create_draft, create_template, clone_template, rename_template, reorder_templates, delete_template, assign_template, stage_client_changes, add_leg, remove_leg, move_leg, set_attribute, set_error_script, discard_draft, validate, simulate, diff, commit, undo_version
 Test File: tests/atoms/test_L4a_cli_routing_draft.py
-Verified At: 2026-11-25 13:45
+Verified At: 2026-11-25 21:40
 
 ## 1. Trách Nhiệm Nguyên Tử
 Nhóm lệnh CLI Agent-First (`nhctl state|draft|version`) phục vụ đọc trạng thái định tuyến, thao tác 14 công cụ trên bản nháp (`draft_*`), kiểm chứng/mô phỏng/so sánh/commit/undo và thực thi hàng loạt (`draft apply -f`), bảo đảm `22/22` tool parity (`Rule B7`) với `skills/routing-studio-agent/SKILL.md`:
@@ -53,5 +53,5 @@ Nhóm lệnh CLI Agent-First (`nhctl state|draft|version`) phục vụ đọc tr
 
 ## 4. Kết Quả Kiểm Chứng (Cập nhật tại Bước 5)
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_routing_draft.py tests/atoms/test_arch_guard.py`
-- Passed: `6/6` (`test_L4a_cli_routing_draft.py`) PASS (`atom.py`: `204` lines)
+- Passed: `6/6` (`test_L4a_cli_routing_draft.py`) PASS (`atom.py`: `214` lines)
 - Chưa verify: Tương tác với Daemon live `L4b_http` (kiểm bằng `httpx.MockTransport`).

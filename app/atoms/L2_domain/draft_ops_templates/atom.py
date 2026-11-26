@@ -20,6 +20,7 @@ from app.atoms.L1_persistence.repo_routing_drafts import (
 )
 from app.atoms.L1_persistence.repo_row_codec import CatalogValidationError, validate_entity_id
 from app.atoms.L1_persistence.sqlite_tx import DbPath, transaction
+from app.atoms.L2_domain.draft_ops_chains import ensure_tpl_items
 from app.atoms.L2_domain.draft_ops_read import (
     _UNSET,
     _find_tpl,
@@ -50,7 +51,8 @@ def _insert_tpl(
         d, st = _load_draft(tx, ctx, draft_id, tool)
         tpls: list[dict[str, Any]] = st.setdefault("templates", [])
         src_tpl = _find_tpl(tpls, from_ref)[1] if is_clone else None
-        legs = list(src_tpl["leg_ids"]) if src_tpl is not None else []
+        items = copy.deepcopy(ensure_tpl_items(src_tpl)) if src_tpl is not None else []
+        legs = [str(it["leg_id"]) for it in items if it.get("type") == "leg"]
         stop_tl = bool(src_tpl.get("stop_on_turn_limit", False)) if src_tpl is not None else False
         if any(t["name"] == clean for t in tpls):
             raise RoutingRepoError(f"Duplicate template name: {clean}")
@@ -60,7 +62,10 @@ def _insert_tpl(
             raise RoutingRepoError(str(exc)) from exc
         if any(t["id"] == tid for t in tpls):
             raise RoutingConflictError(f"Duplicate template id: {tid}")
-        tpl = {"id": tid, "name": clean, "sort_order": 0, "leg_ids": legs, "new_leg_ids": [], "stop_on_turn_limit": stop_tl}
+        tpl = {
+            "id": tid, "name": clean, "sort_order": 0, "leg_ids": legs,
+            "items": items, "new_leg_ids": [], "stop_on_turn_limit": stop_tl,
+        }
         tpls.insert(0, tpl)
         _reidx(tpls)
         op_args = {"template_id": tid, "name": clean, **({"from_template": from_ref} if is_clone else {})}
@@ -138,6 +143,11 @@ def delete_template(
         eff.update({cid: sl for cid, sl in (st.get("client_assignments") or {}).items() if cid in live_cids})
         if any(tpl["id"] in sl.values() for sl in eff.values()):
             raise RoutingConflictError(f"Template {tpl['id']} is still assigned to a client")
+        for other in st["templates"]:
+            if other["id"] != tpl["id"] and any(
+                it.get("type") == "template" and it.get("template_id") == tpl["id"] for it in ensure_tpl_items(other)
+            ):
+                raise RoutingConflictError(f"Template {tpl['id']} is referenced as a sub-chain by {other['id']}")
         st["templates"].pop(idx)
         _reidx(st["templates"])
         upd = _save_op(tx, d, st, "delete_template", {"template_id": tpl["id"]}, now)

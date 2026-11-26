@@ -1,12 +1,100 @@
 import { ApiError, apiDelete, apiGet, apiPost } from "../api/client";
 
+export interface ChainLegItem {
+  type: "leg";
+  leg_id: string;
+}
+
+export interface ChainHookItem {
+  type: "hook";
+  hook_type: "override_ua" | "set_headers";
+  id?: string;
+  ua_mode?: "passthrough" | "fallback" | "override";
+  user_agent?: string;
+  headers?: Record<string, string>;
+}
+
+export interface ChainTemplateItem {
+  type: "template";
+  template_id: string;
+}
+
+export type ChainItem = ChainLegItem | ChainHookItem | ChainTemplateItem;
+
 export interface DraftTemplate {
   id: string;
   name: string;
   sort_order: number;
   leg_ids: string[];
+  items?: ChainItem[];
   new_leg_ids?: string[];
-  stop_on_turn_limit?: boolean;
+}
+
+export type ChainTemplateLike = Pick<DraftTemplate, "id" | "leg_ids" | "items"> | {
+  id: string;
+  leg_ids?: string[];
+  items?: ChainItem[];
+};
+
+export function getChainItems(
+  tpl: { leg_ids?: string[]; items?: ChainItem[] } | null | undefined,
+): ChainItem[] {
+  if (!tpl) return [];
+  if (Array.isArray(tpl.items)) return tpl.items;
+  return (tpl.leg_ids ?? []).map((leg_id) => ({ type: "leg" as const, leg_id }));
+}
+
+export function extractLegIds(items: ChainItem[]): string[] {
+  return items
+    .filter((item): item is ChainLegItem => item.type === "leg" && Boolean(item.leg_id))
+    .map((item) => item.leg_id);
+}
+
+export function setTemplateItems(tpl: DraftTemplate, items: ChainItem[]): void {
+  tpl.items = items;
+  tpl.leg_ids = extractLegIds(items);
+}
+
+export function wouldSubchainCreateCycle(
+  templates: ChainTemplateLike[],
+  parentTplId: string,
+  candidateSubTplId: string,
+): boolean {
+  if (!parentTplId || !candidateSubTplId || candidateSubTplId === parentTplId) return true;
+  const byId = Object.fromEntries(templates.map((t) => [t.id, t]));
+  const dfs = (curId: string, visited: Set<string>): boolean => {
+    if (curId === parentTplId) return true;
+    if (visited.has(curId)) return false;
+    const nextVisited = new Set(visited);
+    nextVisited.add(curId);
+    const tpl = byId[curId];
+    if (!tpl) return false;
+    for (const item of getChainItems(tpl)) {
+      if (item.type === "template" && dfs(item.template_id, nextVisited)) return true;
+    }
+    return false;
+  };
+  return dfs(candidateSubTplId, new Set<string>());
+}
+
+export function expandTemplateLegIds(
+  tplId: string,
+  templates: ChainTemplateLike[],
+  visited: Set<string> = new Set(),
+): string[] {
+  if (!tplId || visited.has(tplId)) return [];
+  const tpl = templates.find((t) => t.id === tplId);
+  if (!tpl) return [];
+  const nextVisited = new Set(visited);
+  nextVisited.add(tplId);
+  const out: string[] = [];
+  for (const item of getChainItems(tpl)) {
+    if (item.type === "leg" && item.leg_id) out.push(item.leg_id);
+    else if (item.type === "template" && item.template_id) {
+      out.push(...expandTemplateLegIds(item.template_id, templates, nextVisited));
+    }
+  }
+  return out;
 }
 
 export interface DraftStatePayload {

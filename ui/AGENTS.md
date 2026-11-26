@@ -9,7 +9,7 @@
 - **QUY TẮC BẮT BUỘC NÂNG VERSION (`MANDATORY VERSION BUMP RULE` — xem `d:\Code\nh-router\AGENTS.md` §0):** Bất kỳ chỉnh sửa mã nguồn UI nào (`ui/src/**`, `ui/package.json`) **PHẢI** nâng `SemVer` đồng bộ ở `ui/package.json` + `app/__init__.py` + `pyproject.toml`, chạy **`npm run build`** (`ui/dist/` nhúng `__NH_UI_VERSION__` vào `.nh-version-badge`), cập nhật docs và pass `tests/test_design_spec.py::test_version_single_source_of_truth_synced`.
 - Web UI là **BỀ MẶT PHỤ** của nh-router. Bề mặt chính là CLI `nhctl`. UI không chứa logic nghiệp vụ —
   nó gọi REST API `/api/*` cùng origin (dev: Vite proxy sang `http://127.0.0.1:8000`).
-- **HIỆN TRẠNG PHÁT TRIỂN (chốt 2026-11-25, `v0.4.7`):** ĐÃ HOÀN TẤT `30/30` COMPONENTS `APPROVED` (`§A–§AF`), TRANG SHOWCASE (`showcase.html`) VÀ ĐẦY ĐỦ 5 MÀN HÌNH CHÍNH + `<nh-app>` SHELL (kèm bản vá `UI-01..UI-09` + `EX-01` ở `v0.3.9`, UI Giới hạn lượt 3 cấp + Key edit + Simulator `turn_request_count` + nhãn `Hết lượt prompt` ở `v0.4.0–0.4.1`, bản vá sâu `BUG-78..88` với `0` cảnh báo Lit ở `v0.4.2`, tinh gọn thẻ Provider + `<nh-quota-bar>` ở `v0.4.3`, minh bạch giao thức + URL/Header preview ở `v0.4.4`, ngày/giờ đầy đủ + màu In/Out/Cache ở `v0.4.5`, nút sao chép nhanh Turn ID & Request ID ở `v0.4.6`, và toggle theo dây `stop_on_turn_limit` ở Studio Inspector trong `v0.4.7`). Toàn bộ scaffolding tạm đã được thay thế bằng component chuẩn (Light DOM, CSS tokens + `animation.css`, `adoptedStyleSheets`), kết nối REST + SSE (`/api/events`) và kiểm chứng trực quan bằng Playwright Chromium (Chrome DevTools MCP không khả dụng do `DevToolsActivePort ENOENT`).
+- **HIỆN TRẠNG PHÁT TRIỂN (chốt 2026-11-25, `v0.4.8`):** ĐÃ HOÀN TẤT `30/30` COMPONENTS `APPROVED` (`§A–§AF`), TRANG SHOWCASE (`showcase.html`) VÀ ĐẦY ĐỦ 5 MÀN HÌNH CHÍNH + `<nh-app>` SHELL (kèm các tính năng M5 `v0.4.8`: Provider UA 3-mode + custom headers trong `#prov-dlg`, badge trạng thái/`last_error` + nút "Kích hoạt lại" API key, Chain Hook nodes & Composable Sub-chains với lọc vòng lặp trong Studio & `screen-clients`, chuyển `turn_limit` vào `<nh-error-script-dialog>` 7 lớp khóa theo active-ceiling thay thế toggle template `stop_on_turn_limit`, và `<nh-segmented>` `turn_limit_scope` `Theo lượt prompt`/`Theo phiên` trên Provider/Leg/Key/Simulator; kế thừa `UI-01..UI-09`, `EX-01`, `BUG-78..88`, thẻ Provider gọn, URL/Header preview, ngày/giờ + màu In/Out/Cache, và nút copy nhanh ID). Toàn bộ scaffolding tạm đã được thay thế bằng component chuẩn (Light DOM, CSS tokens + `animation.css`, `adoptedStyleSheets`), kết nối REST + SSE (`/api/events`) và kiểm chứng trực quan bằng Playwright Chromium (Chrome DevTools MCP không khả dụng do `DevToolsActivePort ENOENT`).
 - Stack: **Lit 3 + TypeScript + Vite 6**, **Light DOM bắt buộc** (`createRenderRoot() { return this; }` —
   cấm Shadow DOM), tokens thuần CSS (`src/styles/tokens.css` + `src/styles/animation.css`, không Tailwind/framework).
 - Backend FastAPI phục vụ sản phẩm build từ `ui/dist/`; `npm run build` = `tsc && vite build` (type-check
@@ -35,8 +35,8 @@ cd d:\Code\nh-router\ui
 npm install                # chỉ lần đầu / khi đổi package.json
 npm run dev                # dev server http://localhost:5173 (showcase tại /showcase.html; proxy /api, /health -> 127.0.0.1:8000)
 npx vitest run src/__tests__/nh-<tên>.test.ts  # chạy nhanh 1 atom lúc dev (B2/B4)
-npx vitest run             # đo 2026-11-25 (singleThread jsdom): 38 files / 144 tests PASS (0 Lit warnings)
-npm run build              # đo 2026-11-25: PASS -> ui/dist/ (tsc + vite, UI_VERSION 0.4.7)
+npx vitest run             # đo 2026-11-26 (singleThread jsdom): 39 files / 155 tests PASS (0 Lit warnings)
+npm run build              # đo 2026-11-26: PASS -> ui/dist/ (tsc + vite, UI_VERSION 0.4.8)
 python -m pytest tests/test_design_spec.py     # CHẠY TỪ GỐC REPO — quét docs/tokens: 14/14 PASS
 python -m pytest -v        # Toàn bộ backend + benchmark 300k — chỉ chạy khi sửa app/ hoặc lúc commit
 ```

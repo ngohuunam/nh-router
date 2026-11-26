@@ -48,13 +48,13 @@ describe("NH Router App Shell & Core Dialogs", () => {
     expect(el.open).toBe(true);
   });
 
-  it("renders 6 error classes in error script dialog", async () => {
+  it("renders 7 error classes in error script dialog", async () => {
     const el = document.createElement("nh-error-script-dialog") as HTMLElement & { open: boolean; legId: string; updateComplete: Promise<boolean> };
     el.open = true;
     el.legId = "A-1";
     document.body.appendChild(el);
     await el.updateComplete;
-    expect(el.querySelectorAll("[data-error-class]").length).toBe(6);
+    expect(el.querySelectorAll("[data-error-class]").length).toBe(7);
   });
 
   it("mounts <nh-app> with 5 desktop/mobile nav tabs, 3-state theme switcher, and Ctrl+K shortcut", async () => {

@@ -6,7 +6,7 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_outbound_translator.py
-Verified At: 2026-11-24 11:38
+Verified At: 2026-11-25
 
 ## 1. Trách Nhiệm Nguyên Tử
 Dịch request theo từng cặp `(leg x credential)` bên trong vòng lặp failover (`RC04`), dựng `issuer_id` (`RC02`: mặc định `f"{leg_id}:{cred_id}"`, hoặc `f"{provider_id}:shared"` khi `provider.extra.issuer_scope == "provider"` kèm `@<X-Mock-Org>` khi `NH_PASSTHROUGH_MOCK_HEADERS=1`), phân loại lỗi dịch giao thức (`OutboundClientError` 400 dừng ngay vs `OutboundLegPolicyError` chuyển leg), giải mã AEAD secret credential và dựng auth headers, dựng URL đích (`RC07` tương thích cả root URL lẫn `/v1` và Gemini `action_suffix`), hợp nhất headers không phân biệt hoa thường (`Anthropic-Version` ghi đè, `anthropic-beta` union không trùng, `X-Mock-Org`/`X-Mock-Scenario` theo `NH_PASSTHROUGH_MOCK_HEADERS`), và hỗ trợ dựng lại wire cho retry `RC11`. Được gọi bởi `L3/upstream_http_executor` (M4.2).
@@ -34,5 +34,5 @@ Dịch request theo từng cặp `(leg x credential)` bên trong vòng lặp fai
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_outbound_translator.py tests/atoms/test_arch_guard.py`
-- Passed: `22/22` (`test_L3_outbound_translator.py`, 15 test functions incl. 8 parametrized cases, gồm regression `B-R6-1`/`B-R6-2`) PASS (`2026-11-24 11:38`, `atom.py` `232` dòng)
+- Passed: `23/23` (`test_L3_outbound_translator.py`, 16 test functions incl. 8 parametrized cases, gồm regression `B-R6-1`/`B-R6-2` & UA/hook/RC11) PASS (`2026-11-25`, `atom.py` `198` dòng)
 - Đã verify tích hợp runtime với `L3/upstream_http_executor`, `RouterConformanceHarness`, và `mock_lab` external (`39/39`).

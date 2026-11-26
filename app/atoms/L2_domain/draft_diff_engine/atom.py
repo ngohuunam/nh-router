@@ -19,6 +19,7 @@ from app.atoms.L1_persistence.repo_routing_drafts import (
     get_live_routing_state,
 )
 from app.atoms.L1_persistence.sqlite_tx import DbPath, read_transaction
+from app.atoms.L2_domain.chain_expander import expand_template_chain, template_items_of
 from app.atoms.L2_domain.draft_validator import _merge_live_clients, _uniq
 
 
@@ -45,6 +46,30 @@ class DiffResult:
             "affected_templates": list(self.affected_templates),
             "affected_clients": list(self.affected_clients),
         }
+
+
+def _item_sig(it: Mapping[str, Any]) -> str:
+    itype = str(it.get("type") or "")
+    if itype == "leg":
+        return str(it.get("leg_id") or "")
+    if itype == "template":
+        return f"@{it.get('template_id') or it.get('sub_template_id') or ''}"
+    return f"hook:{it.get('id') or it.get('hook_type') or 'hook'}"
+
+
+def _norm_items_cmp(items: Any) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for it in items:
+        if not isinstance(it, Mapping):
+            continue
+        itype = str(it.get("type") or "")
+        if itype == "leg":
+            out.append({"type": "leg", "leg_id": str(it.get("leg_id") or "")})
+        elif itype == "template":
+            out.append({"type": "template", "template_id": str(it.get("template_id") or it.get("sub_template_id") or "")})
+        else:
+            out.append({k: v for k, v in it.items()})
+    return out
 
 
 def _compute_diff(
@@ -75,11 +100,12 @@ def _compute_diff(
             if str(t["name"]) != lt.name:
                 aff_tpls.append(tid)
                 lines.append(f"Đổi tên template {tid}: '{lt.name}' -> '{t['name']}'")
-            t_legs = list(t.get("leg_ids") or ())
-            if t_legs != list(lt.leg_ids):
+            d_items, l_items = _norm_items_cmp(template_items_of(t)), _norm_items_cmp(template_items_of(lt))
+            if d_items != l_items:
                 aff_tpls.append(tid)
-                lines.append(f"Sửa chuỗi leg của '{t['name']}': {list(lt.leg_ids)} -> {t_legs}")
-                if len(t_legs) == 0 and len(lt.leg_ids) > 0:
+                l_sigs, d_sigs = [_item_sig(it) for it in l_items], [_item_sig(it) for it in d_items]
+                lines.append(f"Sửa chuỗi của '{t['name']}': {l_sigs} -> {d_sigs}")
+                if len(d_items) == 0 and len(l_items) > 0:
                     destr = True
             new_stop = bool(t.get("stop_on_turn_limit", False))
             if new_stop != bool(getattr(lt, "stop_on_turn_limit", False)):
@@ -93,6 +119,7 @@ def _compute_diff(
     if len(live_common) >= 2 and live_common != draft_common:
         lines.append("Thay đổi thứ tự hiển thị các template")
 
+    exp_legs_map = {tid: {s.leg_id for s in expand_template_chain(t, dtpls).steps} for tid, t in dtpls.items()}
     llegs = {str(lg["id"]): lg for lg in (catalog.get("legs") or ())}
     for lid, ov in (state.get("leg_overrides") or {}).items():
         if not isinstance(ov, Mapping) or lid not in llegs:
@@ -118,13 +145,13 @@ def _compute_diff(
                 destr = destr or (bool(live_sup) and not bool(new_sup))
         for k in (
             "allow_context_up_to", "allow_output_up_to", "max_requests_per_turn",
-            "allow_requests_per_turn", "time_windows", "error_script_preset", "error_script",
+            "allow_requests_per_turn", "turn_limit_scope", "time_windows", "error_script_preset", "error_script",
         ):
             if k in f and f[k] != lg.get(k):
                 ch.append(k)
         if ch:
             lines.append(f"Sửa thuộc tính leg {lid} ({', '.join(ch)})")
-            aff_tpls.extend(str(t["id"]) for t in (state.get("templates") or ()) if lid in (t.get("leg_ids") or ()))
+            aff_tpls.extend(tid for tid, lset in exp_legs_map.items() if lid in lset)
 
     deleted = {str(x) for x in (state.get("deleted_client_ids") or ())}
     for c in live.clients:

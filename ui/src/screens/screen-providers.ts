@@ -20,13 +20,18 @@ import { getProtocolDisplayInfo, previewProviderUrls } from "../lib/provider-pro
 import { pushToast } from "../lib/toast-bus";
 import {
   LEG_CAP_KEYS,
+  formatExtraHeadersText,
+  parseExtraHeadersText,
   renderProviderDialogs,
   syncTurnLimitPair,
   type LegCapKey,
   type LegCapsMap,
   type LegFieldKey,
   type LegFormState,
+  type ProviderFieldKey,
   type ProviderFormState,
+  type TurnLimitScope,
+  type UaMode,
 } from "./screen-providers-dialogs";
 
 interface ProviderItem {
@@ -48,7 +53,9 @@ interface ProviderItem {
   last_balance_vnd?: number | null;
   max_requests_per_turn?: number | null;
   allow_requests_per_turn?: number | null;
+  turn_limit_scope?: TurnLimitScope;
   turn_limit_error_patterns?: string[];
+  extra?: Record<string, unknown>;
 }
 
 interface CredItem {
@@ -59,8 +66,11 @@ interface CredItem {
   key_fingerprint?: string;
   oauth_email?: string;
   status: string;
+  last_error?: string;
+  cooldown_until?: number | null;
   max_requests_per_turn?: number | null;
   allow_requests_per_turn?: number | null;
+  turn_limit_scope?: TurnLimitScope;
 }
 
 interface LegItem {
@@ -75,6 +85,7 @@ interface LegItem {
   allow_output_up_to?: number;
   max_requests_per_turn?: number | null;
   allow_requests_per_turn?: number | null;
+  turn_limit_scope?: TurnLimitScope;
   capabilities?: Record<string, { supported?: boolean; mode?: string }>;
   catalog_capabilities?: Record<string, { supported?: boolean; mode?: string }>;
   credentials?: CredItem[];
@@ -114,7 +125,12 @@ const EMPTY_PROV: ProviderFormState = {
   quota_limit: "0",
   max_requests_per_turn: "",
   allow_requests_per_turn: "",
+  turn_limit_scope: "turn",
   turn_limit_error_patterns: "",
+  ua_mode: "passthrough",
+  user_agent: "",
+  extra_headers_text: "",
+  raw_extra: {},
 };
 const EMPTY_LEG: LegFormState = {
   id: "",
@@ -128,6 +144,7 @@ const EMPTY_LEG: LegFormState = {
   allow_output_up_to: "65536",
   max_requests_per_turn: "",
   allow_requests_per_turn: "",
+  turn_limit_scope: "turn",
   capabilities: defaultLegCaps(),
   copy_keys_from_leg_id: "",
   copy_provider_keys: false,
@@ -157,6 +174,7 @@ export class NhScreenProviders extends LitElement {
   @state() private keySecret = "";
   @state() private keyMaxTurns = "";
   @state() private keyAllowTurns = "";
+  @state() private keyTurnLimitScope: TurnLimitScope = "turn";
   @state() private keyCopyFromId = "";
   @state() private pendingDeleteCred: CredItem | null = null;
 
@@ -255,11 +273,45 @@ export class NhScreenProviders extends LitElement {
 
   private async _testKey(credId: string): Promise<void> {
     try {
-      const res = await apiPost<{ ok?: boolean; error?: string; latency_ms?: number }>(`/api/keys/${encodeURIComponent(credId)}/test`, {});
-      pushToast({ variant: res.ok ? "success" : "warning", title: res.ok ? "Key hoạt động bình thường" : `Kết quả probe: ${res.error || "cần kiểm tra"}` });
+      const res = await apiPost<{ ok?: boolean; reactivated?: boolean; error?: string; latency_ms?: number }>(`/api/keys/${encodeURIComponent(credId)}/test`, {});
+      pushToast({
+        variant: res.ok ? "success" : "warning",
+        title: res.ok
+          ? (res.reactivated ? "Key hoạt động bình thường (đã tự kích hoạt lại)" : "Key hoạt động bình thường")
+          : `Kết quả probe: ${res.error || "cần kiểm tra"}`,
+      });
+      if (res.ok) await this._load(false);
     } catch (err) {
       pushToast({ variant: "error", title: "Test key thất bại", description: err instanceof Error ? err.message : String(err) });
     }
+  }
+
+  private async _reactivateKey(credId: string): Promise<void> {
+    this.busy = true;
+    try {
+      await apiPatch(`/api/keys/${encodeURIComponent(credId)}`, { status: "active" });
+      pushToast({ variant: "success", title: "Đã kích hoạt lại API Key" });
+      await this._load(false);
+    } catch (err) {
+      pushToast({ variant: "error", title: "Kích hoạt lại Key thất bại", description: err instanceof Error ? err.message : String(err) });
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private _renderCredStatusBadge(c: CredItem) {
+    const st = (c.status || "active").toLowerCase();
+    if (st === "active") return html`<nh-badge size="xs" variant="success" dot label="Active"></nh-badge>`;
+    if (st === "cooldown") {
+      const rem = c.cooldown_until ? Math.max(0, Math.ceil(c.cooldown_until - Date.now() / 1000)) : 0;
+      return rem > 0
+        ? html`<nh-badge size="xs" variant="warning" dot label="Cooldown" cooldown-seconds=${rem} active-label="Active"></nh-badge>`
+        : html`<nh-badge size="xs" variant="warning" dot label="Cooldown"></nh-badge>`;
+    }
+    if (st === "dead") return html`<nh-badge size="xs" variant="error" dot label="Dead"></nh-badge>`;
+    if (st === "disabled") return html`<nh-badge size="xs" variant="neutral" dot label="Đã tắt"></nh-badge>`;
+    if (st === "reauth_required") return html`<nh-badge size="xs" variant="warning" dot label="Cần đăng nhập lại"></nh-badge>`;
+    return html`<nh-badge size="xs" variant="neutral" dot label=${c.status}></nh-badge>`;
   }
 
   private async _probeProvider(pid: string): Promise<void> {
@@ -283,7 +335,7 @@ export class NhScreenProviders extends LitElement {
     };
   }
 
-  private _updateProvField(k: keyof ProviderFormState, v: string): void {
+  private _updateProvField(k: ProviderFieldKey, v: string): void {
     const prev = this.provForm;
     const next = { ...prev, [k]: v };
     if (k === "max_requests_per_turn") {
@@ -296,6 +348,16 @@ export class NhScreenProviders extends LitElement {
     this.busy = true;
     try {
       const pf = this.provForm;
+      const parsedHeaders = parseExtraHeadersText(pf.extra_headers_text);
+      if (parsedHeaders.error) throw new Error(parsedHeaders.error);
+      const extra: Record<string, unknown> = { ...(pf.raw_extra ?? {}) };
+      extra.ua_mode = pf.ua_mode || "passthrough";
+      const uaTrim = pf.user_agent.trim();
+      if (uaTrim) extra.user_agent = uaTrim;
+      else delete extra.user_agent;
+      delete extra.headers;
+      if (Object.keys(parsedHeaders.headers).length > 0) extra.extra_headers = parsedHeaders.headers;
+      else delete extra.extra_headers;
       const body: Record<string, unknown> = {
         name: pf.name,
         prefix: pf.prefix,
@@ -307,7 +369,9 @@ export class NhScreenProviders extends LitElement {
         manage_url: pf.manage_url,
         plan_name: pf.plan_name,
         quota_limit: Number(pf.quota_limit || 0),
+        turn_limit_scope: pf.turn_limit_scope === "session" ? "session" : "turn",
         turn_limit_error_patterns: pf.turn_limit_error_patterns.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+        extra,
         ...this._turnLimitBody(pf.max_requests_per_turn, pf.allow_requests_per_turn),
       };
       if (this.provIsEdit) body.status = pf.status || "active";
@@ -361,6 +425,7 @@ export class NhScreenProviders extends LitElement {
       allow_output_up_to: String(ao),
       max_requests_per_turn: l.max_requests_per_turn != null ? String(l.max_requests_per_turn) : "",
       allow_requests_per_turn: l.allow_requests_per_turn != null ? String(l.allow_requests_per_turn) : "",
+      turn_limit_scope: l.turn_limit_scope === "session" ? "session" : "turn",
       capabilities: defaultLegCaps(l.capabilities, l.catalog_capabilities),
       copy_keys_from_leg_id: cloneMode ? l.id : "",
       copy_provider_keys: cloneMode && (l.credentials?.length ?? 0) > 0,
@@ -383,6 +448,7 @@ export class NhScreenProviders extends LitElement {
         allow_output_up_to: Number(lf.allow_output_up_to || mo),
         capabilities: lf.capabilities,
         catalog_capabilities: lf.capabilities,
+        turn_limit_scope: lf.turn_limit_scope === "session" ? "session" : "turn",
         ...this._turnLimitBody(lf.max_requests_per_turn, lf.allow_requests_per_turn),
       };
       if (this.legIsEdit) body.enabled = lf.enabled;
@@ -464,7 +530,7 @@ export class NhScreenProviders extends LitElement {
                     <strong>${p.name}</strong>
                     <nh-badge size="sm" variant="neutral" label=${billingLabel}></nh-badge>
                     <nh-badge size="sm" variant=${p.status === "active" ? "success" : "warning"} dot label=${p.status === "active" ? "Đang chạy" : "Tạm dừng"}></nh-badge>
-                    ${p.allow_requests_per_turn != null ? html`<nh-badge size="sm" variant="info" label=${`≤${p.allow_requests_per_turn}/${p.max_requests_per_turn ?? p.allow_requests_per_turn} lượt`}></nh-badge>` : nothing}
+                    ${p.allow_requests_per_turn != null ? html`<nh-badge size="sm" variant="info" label=${`≤${p.allow_requests_per_turn}/${p.max_requests_per_turn ?? p.allow_requests_per_turn} ${p.turn_limit_scope === "session" ? "phiên" : "lượt"}`}></nh-badge>` : nothing}
                   </div>
                   <div class="nh-provider-card__meta" title=${metaTooltip}>
                     <span class="nh-provider-card__proto">${protoInfo.shortName}</span>
@@ -487,6 +553,9 @@ export class NhScreenProviders extends LitElement {
                     this._showDlg("leg-dlg");
                   }}></nh-button>
                   <nh-button size="sm" variant="ghost" label="Sửa" @nh-click=${() => {
+                    const ex = p.extra && typeof p.extra === "object" && !Array.isArray(p.extra) ? p.extra : {};
+                    const uaRaw = String(ex.ua_mode || "passthrough");
+                    const uaMode: UaMode = uaRaw === "fallback" || uaRaw === "override" ? uaRaw : "passthrough";
                     this.provForm = {
                       id: p.id, name: p.name, prefix: p.prefix, base_url: p.base_url, protocol: p.protocol,
                       auth_mode: p.auth_mode, billing_mode: p.billing_mode, status: p.status || "active",
@@ -494,7 +563,12 @@ export class NhScreenProviders extends LitElement {
                       quota_limit: String(p.quota_limit ?? 0),
                       max_requests_per_turn: p.max_requests_per_turn != null ? String(p.max_requests_per_turn) : "",
                       allow_requests_per_turn: p.allow_requests_per_turn != null ? String(p.allow_requests_per_turn) : "",
+                      turn_limit_scope: p.turn_limit_scope === "session" ? "session" : "turn",
                       turn_limit_error_patterns: Array.isArray(p.turn_limit_error_patterns) ? p.turn_limit_error_patterns.join("\n") : "",
+                      ua_mode: uaMode,
+                      user_agent: typeof ex.user_agent === "string" ? ex.user_agent : "",
+                      extra_headers_text: formatExtraHeadersText(ex.extra_headers ?? ex.headers),
+                      raw_extra: { ...ex },
                     };
                     this.provIsEdit = true;
                     this._showDlg("prov-dlg");
@@ -519,7 +593,7 @@ export class NhScreenProviders extends LitElement {
                     ? ` · out ${formatTokens(l.allow_output_up_to ?? l.max_output)}/${formatTokens(l.max_output)}`
                     : "";
                   const turnMeta = l.allow_requests_per_turn != null
-                    ? ` · ≤${l.allow_requests_per_turn}/${l.max_requests_per_turn ?? l.allow_requests_per_turn} lượt`
+                    ? ` · ≤${l.allow_requests_per_turn}/${l.max_requests_per_turn ?? l.allow_requests_per_turn} ${l.turn_limit_scope === "session" ? "phiên" : "lượt"}`
                     : "";
                   const legTitle = l.name && l.name !== l.model_id ? `${l.name} (${l.id}) · ${l.model_id}` : `${l.id} · ${l.model_id}`;
                   return html`<nh-collapsible
@@ -529,7 +603,7 @@ export class NhScreenProviders extends LitElement {
                   badge-variant=${l.enabled ? "success" : "neutral"}
                   summary-meta=${`${ctxMeta}${outMeta}${turnMeta} · ${allowedCaps.join("+") || "block hết"} · ${l.credentials?.length ?? 0} key`}
                   .actions=${html`
-                    <nh-button size="sm" variant="ghost" label="+ Key" @nh-click=${() => { this.keyTargetLegId = l.id; this.keyEditCredId = ""; this.keyLabel = ""; this.keySecret = ""; this.keyMaxTurns = ""; this.keyAllowTurns = ""; this.keyCopyFromId = ""; this._showDlg("key-dlg"); }}></nh-button>
+                    <nh-button size="sm" variant="ghost" label="+ Key" @nh-click=${() => { this.keyTargetLegId = l.id; this.keyEditCredId = ""; this.keyLabel = ""; this.keySecret = ""; this.keyMaxTurns = ""; this.keyAllowTurns = ""; this.keyTurnLimitScope = "turn"; this.keyCopyFromId = ""; this._showDlg("key-dlg"); }}></nh-button>
                     <nh-button size="sm" variant="ghost" label="Nhân bản" .icon=${icons.copy(13)} @nh-click=${() => {
                       this.legCopyCredIds = (l.credentials ?? []).map((c) => c.id);
                       this.legForm = this._buildLegFormFromItem(l, true);
@@ -549,35 +623,43 @@ export class NhScreenProviders extends LitElement {
                       ? html`<span class="nh-kpi-sub">Chưa gắn API key hoặc OAuth nào.</span>`
                       : (l.credentials ?? []).map((c) => c.cred_type === "oauth"
                           ? html`<nh-oauth-row provider-name=${p.name} account-email=${c.oauth_email || c.label} status=${c.status === "active" ? "connected" : "expired"} @nh-oauth-action=${() => void this._probeProvider(p.id)}></nh-oauth-row>`
-                          : html`<div class="nh-between">
-                              <div class="nh-row-wrap">
-                                <span style="font-size:0.75rem;font-weight:600;">${c.label}</span>
-                                ${c.allow_requests_per_turn != null ? html`<nh-badge size="xs" variant="info" label=${`≤${c.allow_requests_per_turn}/${c.max_requests_per_turn ?? c.allow_requests_per_turn} lượt`}></nh-badge>` : nothing}
-                                <nh-masked-secret
-                                  kind="secret"
-                                  server-reveal
-                                  label=${c.label}
-                                  .masked=${c.masked_value}
-                                  .value=${this.revealed[c.id] || ""}
-                                  @nh-secret-reveal-request=${() => void this._revealKey(c.id)}
-                                  @nh-secret-copy-request=${() => void this._copyKey(c.id)}
-                                  @nh-secret-hide=${() => this._clearRevealed(c.id)}
-                                ></nh-masked-secret>
+                          : html`<div class="nh-key-item" data-cred-id=${c.id} data-cred-status=${c.status || "active"}>
+                              <div class="nh-between">
+                                <div class="nh-row-wrap">
+                                  <span style="font-size:0.75rem;font-weight:600;">${c.label}</span>
+                                  ${this._renderCredStatusBadge(c)}
+                                  ${c.allow_requests_per_turn != null ? html`<nh-badge size="xs" variant="info" label=${`≤${c.allow_requests_per_turn}/${c.max_requests_per_turn ?? c.allow_requests_per_turn} ${c.turn_limit_scope === "session" ? "phiên" : "lượt"}`}></nh-badge>` : nothing}
+                                  <nh-masked-secret
+                                    kind="secret"
+                                    server-reveal
+                                    label=${c.label}
+                                    .masked=${c.masked_value}
+                                    .value=${this.revealed[c.id] || ""}
+                                    @nh-secret-reveal-request=${() => void this._revealKey(c.id)}
+                                    @nh-secret-copy-request=${() => void this._copyKey(c.id)}
+                                    @nh-secret-hide=${() => this._clearRevealed(c.id)}
+                                  ></nh-masked-secret>
+                                </div>
+                                <div class="nh-row-wrap">
+                                  ${(c.status || "active") !== "active"
+                                    ? html`<nh-button size="sm" variant="secondary" label="Kích hoạt lại" ?disabled=${this.busy} @nh-click=${() => void this._reactivateKey(c.id)}></nh-button>`
+                                    : nothing}
+                                  <nh-button size="sm" variant="ghost" label="Sửa" @nh-click=${() => {
+                                    this.keyTargetLegId = l.id;
+                                    this.keyEditCredId = c.id;
+                                    this.keyLabel = c.label;
+                                    this.keySecret = "";
+                                    this.keyCopyFromId = "";
+                                    this.keyMaxTurns = c.max_requests_per_turn != null ? String(c.max_requests_per_turn) : "";
+                                    this.keyAllowTurns = c.allow_requests_per_turn != null ? String(c.allow_requests_per_turn) : "";
+                                    this.keyTurnLimitScope = c.turn_limit_scope === "session" ? "session" : "turn";
+                                    this._showDlg("key-dlg");
+                                  }}></nh-button>
+                                  <nh-button size="sm" variant="ghost" label="Test" @nh-click=${() => void this._testKey(c.id)}></nh-button>
+                                  <nh-button size="sm" variant="ghost" .icon=${icons.trash(13)} icon-only aria-label=${`Xóa key ${c.label}`} @nh-click=${() => { this.pendingDeleteCred = c; this._showDlg("key-del-dlg"); }}></nh-button>
+                                </div>
                               </div>
-                              <div class="nh-row-wrap">
-                                <nh-button size="sm" variant="ghost" label="Sửa" @nh-click=${() => {
-                                  this.keyTargetLegId = l.id;
-                                  this.keyEditCredId = c.id;
-                                  this.keyLabel = c.label;
-                                  this.keySecret = "";
-                                  this.keyCopyFromId = "";
-                                  this.keyMaxTurns = c.max_requests_per_turn != null ? String(c.max_requests_per_turn) : "";
-                                  this.keyAllowTurns = c.allow_requests_per_turn != null ? String(c.allow_requests_per_turn) : "";
-                                  this._showDlg("key-dlg");
-                                }}></nh-button>
-                                <nh-button size="sm" variant="ghost" label="Test" @nh-click=${() => void this._testKey(c.id)}></nh-button>
-                                <nh-button size="sm" variant="ghost" .icon=${icons.trash(13)} icon-only aria-label=${`Xóa key ${c.label}`} @nh-click=${() => { this.pendingDeleteCred = c; this._showDlg("key-del-dlg"); }}></nh-button>
-                              </div>
+                              ${c.last_error?.trim() ? html`<div class="nh-key-item__error">${c.last_error}</div>` : nothing}
                             </div>`)}
                   </div>`}
                 ></nh-collapsible>`;
@@ -602,6 +684,7 @@ export class NhScreenProviders extends LitElement {
         keySecret: this.keySecret,
         keyMaxTurns: this.keyMaxTurns,
         keyAllowTurns: this.keyAllowTurns,
+        keyTurnLimitScope: this.keyTurnLimitScope,
         keyCopyFromId: this.keyCopyFromId,
         deleteConfirmTitle: this.pendingDeleteCred?.label ?? "",
         busy: this.busy,
@@ -659,6 +742,7 @@ export class NhScreenProviders extends LitElement {
         onKeyField: (k, v) => {
           if (k === "label") this.keyLabel = v;
           else if (k === "secret") this.keySecret = v;
+          else if (k === "turn_limit_scope") this.keyTurnLimitScope = v === "session" ? "session" : "turn";
           else if (k === "max_requests_per_turn") {
             this.keyAllowTurns = syncTurnLimitPair(this.keyMaxTurns, this.keyAllowTurns, v);
             this.keyMaxTurns = v;
@@ -671,7 +755,11 @@ export class NhScreenProviders extends LitElement {
             this.busy = true;
             try {
               if (this.keyEditCredId) {
-                const patch = { label: this.keyLabel.trim() || "Key", ...this._turnLimitBody(this.keyMaxTurns, this.keyAllowTurns) };
+                const patch = {
+                  label: this.keyLabel.trim() || "Key",
+                  turn_limit_scope: this.keyTurnLimitScope === "session" ? "session" : "turn",
+                  ...this._turnLimitBody(this.keyMaxTurns, this.keyAllowTurns),
+                };
                 await apiPatch(`/api/keys/${encodeURIComponent(this.keyEditCredId)}`, patch);
                 this.querySelector<NhDialog>("#key-dlg")?.close();
                 pushToast({ variant: "success", title: "Đã cập nhật API Key" });
@@ -679,7 +767,13 @@ export class NhScreenProviders extends LitElement {
                 const trimLabel = this.keyLabel.trim();
                 const payload = this.keyCopyFromId
                   ? { copy_from_cred_id: this.keyCopyFromId, ...(trimLabel ? { label: trimLabel } : {}) }
-                  : { cred_type: "api_key", label: trimLabel || "Key mới", secret: this.keySecret, ...this._turnLimitBody(this.keyMaxTurns, this.keyAllowTurns) };
+                  : {
+                      cred_type: "api_key",
+                      label: trimLabel || "Key mới",
+                      secret: this.keySecret,
+                      turn_limit_scope: this.keyTurnLimitScope === "session" ? "session" : "turn",
+                      ...this._turnLimitBody(this.keyMaxTurns, this.keyAllowTurns),
+                    };
                 await apiPost(`/api/legs/${encodeURIComponent(this.keyTargetLegId)}/keys`, payload);
                 this.querySelector<NhDialog>("#key-dlg")?.close();
                 pushToast({ variant: "success", title: this.keyCopyFromId ? "Đã chép API Key" : "Đã lưu API Key" });

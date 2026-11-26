@@ -137,3 +137,35 @@ def test_build_probe_request_strips_full_endpoint_paths() -> None:
     for base_url, proto, expected in cases:
         url, _ = build_probe_request({"base_url": base_url, "protocol": proto, "auth_mode": "api_key"}, "sk-test")
         assert url == expected
+
+
+def test_build_probe_request_injects_ua_and_sanitized_headers() -> None:
+    prov = {
+        "base_url": "https://api.xingchiapi.com",
+        "protocol": "openai",
+        "auth_mode": "api_key",
+        "extra": {
+            "ua_mode": "passthrough",
+            "user_agent": "  HermesAgent/1.0  ",
+            "headers": {"X-Legacy": "1", "User-Agent": "LegacyHeader/0.1"},
+            "extra_headers": {
+                "X-Custom": "ok",
+                "Authorization": "Bearer rogue",
+                "Host": "evil.example",
+                "X-Bad": "bad\ncrlf",
+            },
+        },
+    }
+    url, hdrs = build_probe_request(prov, "sk-real-secret")
+    assert url == "https://api.xingchiapi.com/v1/models"
+    assert hdrs["User-Agent"] == "HermesAgent/1.0"
+    assert hdrs["X-Legacy"] == "1"
+    assert hdrs["X-Custom"] == "ok"
+    assert hdrs["Authorization"] == "Bearer sk-real-secret"
+    assert "Host" not in hdrs and "X-Bad" not in hdrs
+
+    same_url, same_hdrs = resolve_balance_probe_target("https://api.xingchiapi.com/v1", "/v1/dashboard/billing", hdrs)
+    assert same_url == "https://api.xingchiapi.com/v1/dashboard/billing"
+    assert same_hdrs["User-Agent"] == "HermesAgent/1.0"
+    _, cross_hdrs = resolve_balance_probe_target("https://api.xingchiapi.com/v1", "https://other.example/bal", hdrs)
+    assert cross_hdrs == {}

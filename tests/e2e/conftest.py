@@ -126,6 +126,12 @@ def run_nhctl_subprocess(
     return proc.returncode, parsed, proc.stdout, proc.stderr
 
 
+def _find_free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
 @pytest.fixture
 def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> IsolatedEnv:
     """Create an isolated temp DB/data_dir/daemon_file and clean env vars per test."""
@@ -133,12 +139,14 @@ def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> IsolatedEnv
     data_dir = tmp_path / "data"
     daemon_file = data_dir / "daemon.json"
     data_dir.mkdir(parents=True, exist_ok=True)
+    ephemeral_port = _find_free_port()
 
     env_map = {
         "NH_ROUTER_DB": str(db_path),
         "NH_ROUTER_DB_PATH": str(db_path),
         "NH_ROUTER_DATA_DIR": str(data_dir),
         "NH_ROUTER_DAEMON_FILE": str(daemon_file),
+        "NH_ROUTER_PORT": str(ephemeral_port),
         "NH_ROUTER_SECRET_KEY": _DETERMINISTIC_FERNET_KEY,
         "NH_ROUTER_DAEMON_TOKEN": "test-daemon-token",
         "NH_ALLOW_LOOPBACK_UPSTREAM": "1",
@@ -157,7 +165,6 @@ def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> IsolatedEnv
         "ALLOW_INSECURE_LOCAL_UPSTREAM",
         "ALLOWED_LOCAL_UPSTREAM_HOSTS",
         "NH_ROUTER_HOST",
-        "NH_ROUTER_PORT",
     ):
         monkeypatch.delenv(k, raising=False)
 
@@ -273,7 +280,7 @@ def _extract_org_key(headers_lower: Mapping[str, str], query: Mapping[str, list[
 def _classify_upstream_route(method: str, path: str, query: Mapping[str, list[str]]) -> tuple[str, str, bool]:
     """Return (route_key, gemini_model, is_gemini_stream)."""
     norm = path
-    if norm == "/models" or norm == "/v1/models":
+    if norm in ("/models", "/v1/models", "/v1beta/models"):
         return "models", "", False
     if norm in ("/v1/chat/completions", "/chat/completions"):
         return "openai", "", False
@@ -835,6 +842,11 @@ class MockUpstreamController:
 
         if spec.get("status_code") and int(spec["status_code"]) != 200:
             st = int(spec["status_code"])
+            if "raw_body" in spec:
+                raw_val = spec["raw_body"]
+                payload_bytes = raw_val.encode("utf-8") if isinstance(raw_val, str) else bytes(raw_val)
+                extra_hdrs = {"Content-Type": "text/plain; charset=utf-8", **dict(spec.get("headers") or {})}
+                return st, extra_hdrs, payload_bytes, spec
             err_body = spec.get("json_body") or {"error": {"message": f"Injected HTTP {st}", "type": "upstream_error", "code": str(st)}}
             extra_hdrs = {"Content-Type": "application/json", **dict(spec.get("headers") or {})}
             return st, extra_hdrs, json.dumps(err_body, ensure_ascii=False).encode("utf-8"), spec
@@ -966,25 +978,38 @@ def app_client(isolated_env: IsolatedEnv):
         yield client
 
 
-def _find_free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
+@contextlib.contextmanager
+def open_fresh_app_client(isolated_env: IsolatedEnv):
+    """Open a fresh TestClient against `isolated_env` to simulate app restart."""
+    _ = isolated_env
+    from fastapi.testclient import TestClient
+    import app.main as app_mod
+
+    app_obj = app_mod.create_app() if hasattr(app_mod, "create_app") else importlib.reload(app_mod).app
+    with TestClient(app_obj) as client:
+        client.headers["Origin"] = "http://127.0.0.1:8000"
+        yield client
 
 
-@pytest.fixture
-def live_daemon(isolated_env: IsolatedEnv, monkeypatch: pytest.MonkeyPatch):
-    """Spawn a real uvicorn daemon on a free 127.0.0.1 port for SSE/Dual-Mode/UI tests."""
+@contextlib.contextmanager
+def open_live_daemon_process(
+    isolated_env: IsolatedEnv,
+    *,
+    monkeypatch: pytest.MonkeyPatch | None = None,
+    log_name: str = "live_daemon_uvicorn.log",
+):
+    """Spawn a real uvicorn daemon subprocess against `isolated_env` and yield `(base_url, port)`."""
     port = _find_free_port()
-    monkeypatch.setenv("NH_ROUTER_HOST", "127.0.0.1")
-    monkeypatch.setenv("NH_ROUTER_PORT", str(port))
+    if monkeypatch is not None:
+        monkeypatch.setenv("NH_ROUTER_HOST", "127.0.0.1")
+        monkeypatch.setenv("NH_ROUTER_PORT", str(port))
 
     env = dict(os.environ)
     env.update(isolated_env.env)
     env["NH_ROUTER_HOST"] = "127.0.0.1"
     env["NH_ROUTER_PORT"] = str(port)
 
-    uvicorn_log_path = isolated_env.tmp_path / "live_daemon_uvicorn.log"
+    uvicorn_log_path = isolated_env.tmp_path / log_name
     proc: subprocess.Popen[str] | None = None
     uvicorn_log_fp: Any = None
     base_url = f"http://127.0.0.1:{port}"
@@ -1047,6 +1072,14 @@ def live_daemon(isolated_env: IsolatedEnv, monkeypatch: pytest.MonkeyPatch):
                 proc.wait(timeout=2.0)
         if uvicorn_log_fp is not None:
             uvicorn_log_fp.close()
+        isolated_env.daemon_file.unlink(missing_ok=True)
+
+
+@pytest.fixture
+def live_daemon(isolated_env: IsolatedEnv, monkeypatch: pytest.MonkeyPatch):
+    """Spawn a real uvicorn daemon on a free 127.0.0.1 port for SSE/Dual-Mode/UI tests."""
+    with open_live_daemon_process(isolated_env, monkeypatch=monkeypatch) as daemon_info:
+        yield daemon_info
 
 
 # ---------------------------------------------------------------------------
@@ -1141,10 +1174,15 @@ def seed_key_http(
     secret: str = "sk-e2e-upstream-secret-1234",
     label: str = "Primary",
     cred_type: str = "api_key",
+    status: str | None = None,
+    **extra: Any,
 ) -> dict[str, Any]:
+    body: dict[str, Any] = {"cred_type": cred_type, "label": label, "secret": secret, **extra}
+    if status is not None:
+        body["status"] = status
     resp = client.post(
         f"/api/legs/{leg_id}/keys",
-        json={"cred_type": cred_type, "label": label, "secret": secret},
+        json=body,
     )
     assert resp.status_code in (200, 201), f"seed_key_http failed: {resp.status_code} {resp.text}"
     return resp.json()
@@ -1284,3 +1322,89 @@ def seed_proxy_route_http(
         "client_name": client_name,
         "secret": secret,
     }
+
+
+def assert_cli_envelope(
+    code: int,
+    payload: dict[str, Any] | None,
+    stdout: str,
+    stderr: str,
+    *,
+    expected_ok: bool = True,
+    expected_exit: int | tuple[int, ...] | None = None,
+) -> dict[str, Any]:
+    """Assert standard `nhctl --json` envelope structure and exit code."""
+    assert payload is not None, f"Expected JSON envelope, got code={code} stdout={stdout!r} stderr={stderr!r}"
+    for key in ("ok", "command", "data", "error", "next_suggested_commands"):
+        assert key in payload, f"Missing envelope key {key!r} in {payload}"
+    assert isinstance(payload["next_suggested_commands"], list)
+    if expected_exit is not None:
+        allowed = (expected_exit,) if isinstance(expected_exit, int) else tuple(expected_exit)
+        assert code in allowed, f"Expected exit {allowed}, got {code}: payload={payload} stderr={stderr!r}"
+    if expected_ok:
+        if expected_exit is None:
+            assert code == 0, f"Expected exit 0, got {code}: payload={payload} stderr={stderr!r}"
+        assert payload["ok"] is True, payload
+        assert payload["error"] is None, payload
+    else:
+        if expected_exit is None:
+            assert code != 0, f"Expected non-zero exit, got 0: payload={payload}"
+        assert payload["ok"] is False, payload
+        assert isinstance(payload["error"], dict) and payload["error"].get("code"), payload
+    return payload
+
+
+def reload_app_snapshot(client: Any, isolated_env: IsolatedEnv) -> dict[str, Any]:
+    """Refresh `app_client`'s RAM RoutingSnapshot after out-of-band CLI mutations."""
+    resp = client.post(
+        "/api/internal/reload-snapshot",
+        headers={"X-Daemon-Token": isolated_env.daemon_token},
+        json={},
+    )
+    assert resp.status_code == 200, f"reload_app_snapshot failed: {resp.status_code} {resp.text}"
+    return resp.json()
+
+
+def send_chat_proxy_http(
+    client: Any,
+    token: str,
+    *,
+    prompt: str = "hi",
+    model: str = "gpt-5",
+    session_id: str | None = None,
+    turn_id: str | None = None,
+    user_agent: str | None = None,
+    omit_user_agent: bool = False,
+    extra_headers: Mapping[str, str] | None = None,
+    stream: bool = False,
+    path: str = "/v1/chat/completions",
+) -> Any:
+    """Send an OpenAI-compatible chat request via proxy with optional session/turn/UA headers."""
+    headers: dict[str, str] = {"Authorization": f"Bearer {token}"}
+    if session_id is not None:
+        headers["X-Session-Id"] = session_id
+    if turn_id is not None:
+        headers["X-Turn-Id"] = turn_id
+    if user_agent is not None:
+        headers["User-Agent"] = user_agent
+    if extra_headers:
+        headers.update(dict(extra_headers))
+
+    body: dict[str, Any] = {
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "stream": stream,
+    }
+    saved_ua: str | None = None
+    had_ua = False
+    if omit_user_agent and hasattr(client, "headers"):
+        for k in list(client.headers.keys()):
+            if k.lower() == "user-agent":
+                had_ua = True
+                saved_ua = client.headers.pop(k)
+                break
+    try:
+        return client.post(path, headers=headers, json=body)
+    finally:
+        if had_ua and saved_ua is not None and hasattr(client, "headers"):
+            client.headers["user-agent"] = saved_ua

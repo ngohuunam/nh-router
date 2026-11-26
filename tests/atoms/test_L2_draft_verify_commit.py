@@ -491,3 +491,33 @@ def test_m7_r2_bug10_commit_and_undo_reject_bool_and_non_int_versions(tmp_path: 
             undo_version(db_file, admin, target_version=bad_ver, db_path=db_file)  # type: ignore[arg-type]
     with read_connection(db_file) as conn:
         assert get_live_routing_state(conn).meta.current_version == 1
+
+
+def test_commit_and_undo_hooks_subchains_and_turn_limit_scope(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.atoms.L2_domain.draft_ops_engine import add_hook, add_subchain
+
+    db_file = _setup_db(tmp_path, monkeypatch)
+    admin = _admin()
+
+    d1 = create_draft(db_file, admin, base_version=1)["draft_id"]
+    create_template(db_file, admin, d1, id="tpl-leaf", name="Leaf")
+    add_leg(db_file, admin, d1, template_id="tpl-leaf", leg_id="A-1")
+    commit_draft(db_file, admin, d1, base_version=1, db_path=db_file, now=110.0)
+
+    d2 = create_draft(db_file, admin, base_version=2)["draft_id"]
+    create_template(db_file, admin, d2, id="tpl-root", name="Root")
+    add_hook(db_file, admin, d2, template_id="tpl-root", hook_id="hk-1", ua_mode="override", user_agent="ChainUA/1.0")
+    add_subchain(db_file, admin, d2, template_id="tpl-root", sub_template_id="tpl-leaf")
+    set_attribute(db_file, admin, d2, leg_id="A-1", attr="max_requests_per_turn", value=4)
+    set_attribute(db_file, admin, d2, leg_id="A-1", attr="turn_limit_scope", value="session")
+    set_error_script(db_file, admin, d2, leg_id="A-1", preset="custom", rules={"turn_limit": [{"action": "stop"}]})
+    commit_draft(db_file, admin, d2, base_version=2, db_path=db_file, now=120.0)
+
+    snap = get_current_snapshot()
+    assert snap.legs_by_id["A-1"].turn_limit_scope == "session"
+    assert [it["type"] for it in snap.templates_by_id["tpl-root"].items] == ["hook", "template"]
+
+    undo_version(db_file, admin, target_version=2, db_path=db_file, now=130.0)
+    snap_u = get_current_snapshot()
+    assert snap_u.legs_by_id["A-1"].turn_limit_scope == "turn"
+    assert "tpl-root" not in snap_u.templates_by_id

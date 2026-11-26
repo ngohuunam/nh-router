@@ -344,10 +344,13 @@ def test_rbac_strict_revision_and_schema_map_parity(monkeypatch: pytest.MonkeyPa
     assert c_sch == EXIT_OK
     top_subs = e_sch["data"]["commands"]["subcommands"]
     assert {"state", "draft", "version"} <= set(top_subs.keys())
+    assert {"hook", "subchain"} <= set(top_subs["draft"]["subcommands"].keys())
+    assert "create" in top_subs["provider"]["subcommands"]
     assert len(e_sch["data"]["skill_tools_22"]) == 22
 
     c_map, e_map = run_cli(["map", "--json"], emit=False)
     assert c_map == EXIT_OK and any(a["atom"] == "cli_routing_draft" for a in e_map["data"]["atoms"])
+    assert any(a["atom"] == "cli_routing_draft_chains" for a in e_map["data"]["atoms"])
 
 
 def test_draft_simulate_model_flag_and_apply_directory_exit_validation(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -369,22 +372,40 @@ def test_draft_simulate_model_flag_and_apply_directory_exit_validation(monkeypat
 def test_draft_simulate_turn_requests_flag(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed_env(monkeypatch, tmp_path)
     _mock_reload(monkeypatch, online=True)
-    assert run_cli(["leg", "update", "A-1", "--max-requests-per-turn", "5", "--json"], emit=False)[0] == EXIT_OK
+    assert (
+        run_cli(["leg", "update", "A-1", "--max-requests-per-turn", "5", "--turn-limit-scope", "session", "--json"], emit=False)[0]
+        == EXIT_OK
+    )
     did = run_cli(["draft", "create", "--base-version", "2", "--json"], emit=False)[1]["data"]["draft_id"]
-    c_under, e_under = run_cli(["draft", "simulate", did, "--client", "cli-main", "--turn-requests", "2", "--json"], emit=False)
-    assert c_under == EXIT_OK and e_under["data"]["leg_id"] == "A-1"
-    c_over, e_over = run_cli(["draft", "simulate", did, "--client", "cli-main", "--turn-requests", "3", "--json"], emit=False)
-    assert c_over == EXIT_OK and e_over["data"]["leg_id"] == "A-2"
-
-    c_ta, e_ta = run_cli(
-        ["draft", "template", "attr", did, "--id", "tpl-chuan", "--attr", "stop_on_turn_limit", "--value", "true", "--json"],
+    c_under, e_under = run_cli(
+        ["draft", "simulate", did, "--client", "cli-main", "--turn-requests", "2", "--turn-limit-scope", "session", "--json"],
         emit=False,
     )
-    assert c_ta == EXIT_OK and e_ta["data"]["template"]["stop_on_turn_limit"] is True
+    assert c_under == EXIT_OK and e_under["data"]["leg_id"] == "A-1"
+    c_over, e_over = run_cli(
+        ["draft", "simulate", did, "--client", "cli-main", "--turn-requests", "3", "--turn-limit-scope", "session", "--json"],
+        emit=False,
+    )
+    assert c_over == EXIT_OK and e_over["data"]["leg_id"] == "A-2"
+
+    assert (
+        run_cli(["draft", "simulate", did, "--client", "cli-main", "--turn-limit-scope", "global", "--json"], emit=False)[0]
+        == EXIT_VALIDATION
+    )
+
+    c_es, e_es = run_cli(
+        [
+            "draft", "leg", "error-script", did, "--leg", "A-1", "--preset", "custom",
+            "--rules-json", '[{"on":"turn_limit","action":"stop"}]', "--json",
+        ],
+        emit=False,
+    )
+    assert c_es == EXIT_OK and e_es["data"]["error_script"]["turn_limit"] == [{"action": "stop"}]
     c_400, e_400 = run_cli(["draft", "simulate", did, "--client", "cli-main", "--turn-requests", "3", "--json"], emit=False)
     assert c_400 == EXIT_OK and e_400["data"]["final_status"] == 400
     assert e_400["data"]["outcome_category"] == "client_4xx"
     c_cm, _ = run_cli(["draft", "commit", did, "--base-version", "2", "--summary", "Enable stop 400", "--json"], emit=False)
     assert c_cm == EXIT_OK
     st_after = run_cli(["state", "show", "--template", "tpl-chuan", "--json"], emit=False)[1]["data"]
-    assert st_after["templates"][0]["stop_on_turn_limit"] is True
+    leg_a1 = next(x for x in st_after["legs"] if x["id"] == "A-1")
+    assert leg_a1["error_script"]["turn_limit"] == [{"action": "stop"}]

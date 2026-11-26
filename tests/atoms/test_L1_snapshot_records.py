@@ -8,10 +8,14 @@ import pytest
 from app.atoms.L1_persistence.snapshot_records import (
     RoutingSnapshot,
     SnapshotClient,
+    SnapshotCredential,
+    SnapshotLeg,
+    SnapshotProvider,
     SnapshotTemplate,
     _empty_snapshot,
     _freeze_value,
     _parse_json_frozen,
+    freeze_template_item,
 )
 
 
@@ -54,3 +58,25 @@ def test_empty_snapshot_and_resolution_helpers() -> None:
     assert snap.get_template_for_client("cli-1", "TEXT_TOOL") is tpl
     assert snap.resolve_template("Primary") is tpl
     assert snap.resolve_client("Claude") is cli
+    assert tpl.items == ()
+    assert snap.template_items == MappingProxyType({})
+
+
+def test_snapshot_turn_limit_scope_and_freeze_template_item() -> None:
+    cred = SnapshotCredential("c1", "L-1", "api_key", "K", "enc", "sk-1", "fp", 1, "", "", 0.0, "active", 0.0, 0)
+    prov = SnapshotProvider("p1", "P1", "P", "https://api.example.com", "openai", "api_key", "topup", "active", "", 300, None, "tokens", 0.0, 1, 0.0, MappingProxyType({}), MappingProxyType({}))
+    leg = SnapshotLeg("L-1", "p1", "L", "m", True, 1, 1, MappingProxyType({}), MappingProxyType({}), MappingProxyType({}), 1000, 1000, 100, 100, (), "standard", MappingProxyType({}), MappingProxyType({}), (cred,))
+    assert (cred.turn_limit_scope, prov.turn_limit_scope, leg.turn_limit_scope) == ("turn", "turn", "turn")
+
+    hk = freeze_template_item("hook", None, None, '{"hook_type":"override_ua","headers":{"X-A":"1"}}')
+    assert isinstance(hk, MappingProxyType)
+    assert isinstance(hk["headers"], MappingProxyType)
+    assert hk["headers"]["X-A"] == "1"
+    with pytest.raises(TypeError):
+        hk["headers"]["X-A"] = "2"  # type: ignore[index]
+
+
+def test_freeze_template_item_overrides_corrupt_hook_type_in_config_json() -> None:
+    hk = freeze_template_item("hook", None, None, '{"type":"leg","hook_type":"set_headers"}')
+    assert hk["type"] == "hook"
+    assert hk["hook_type"] == "set_headers"

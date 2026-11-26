@@ -103,3 +103,32 @@ def test_is_template_stop_on_turn_limit_and_400_payload() -> None:
     assert "400" in msg and "XING-1" == body["error"]["leg_id"] and body["error"]["template"] == "AntiFlash"
     assert body["error"]["code"] == "session_turn_limit_exceeded"
     assert "/compress" in msg and "/new" in msg
+
+
+def test_session_scope_and_per_leg_error_script_turn_limit_policy() -> None:
+    from app.atoms.L2_domain.turn_limit_policy import (
+        is_leg_stop_on_turn_limit,
+        resolve_reactive_exhaust_target,
+        with_reactive_exhaust,
+    )
+
+    assert is_leg_stop_on_turn_limit({"error_script": {"turn_limit": [{"action": "stop"}]}}) is True
+    assert is_leg_stop_on_turn_limit({"error_script": {"turn_limit": [{"action": "return_400"}]}}) is True
+    assert is_leg_stop_on_turn_limit({"error_script": {"turn_limit": [{"action": "next_leg"}]}}) is False
+    assert is_leg_stop_on_turn_limit({}) is False
+
+    prov = {"id": "p1", "max_requests_per_turn": 5, "allow_requests_per_turn": 3, "turn_limit_scope": "session"}
+    leg = {"id": "L1", "provider_id": "p1", "max_requests_per_turn": 4, "allow_requests_per_turn": 2, "turn_limit_scope": "session"}
+    cred = {"id": "c1", "allow_requests_per_turn": 2, "turn_limit_scope": "session"}
+    assert resolve_reactive_exhaust_target(prov, leg, cred) == ("provider", "p1", "session")
+    assert resolve_reactive_exhaust_target({"id": "p1"}, leg, {"id": "c1"}) == ("leg", "L1", "session")
+
+    snap_s = TurnUsageSnapshot(session_leg_counts={"L1": 2}, provider_counts={"p1": 0})
+    ok, reason = evaluate_turn_limit_gate(leg, {"id": "p1"}, snap_s)
+    assert ok is False and "phiên" in reason
+    assert classify_turn_limit_gate_reason(reason) == "leg"
+    assert is_credential_turn_usable(cred, "L1", TurnUsageSnapshot(session_cred_counts={"c1": 2})) is False
+
+    ex_snap = with_reactive_exhaust(None, "provider", "p1", limit_scope="session")
+    assert ex_snap.is_provider_exhausted("p1", scope="session") is True
+    assert ex_snap.is_provider_exhausted("p1", scope="turn") is False

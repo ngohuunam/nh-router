@@ -69,7 +69,7 @@ def test_legacy_db_migration_retention_size_cap_wal_and_nhctl(
         raw.close()
 
     mig_res = init_database(legacy_db)
-    assert mig_res.tables_count == 19
+    assert mig_res.tables_count == 20
     assert "request_logs.trace_id" in mig_res.applied_migrations
 
     with read_connection(legacy_db) as rx:

@@ -639,8 +639,8 @@ def test_simulate_template_stop_on_turn_limit_returns_400_for_proactive_and_reac
     cat = _base_catalog()
     cat["legs"][0]["max_requests_per_turn"] = 5
     cat["legs"][0]["allow_requests_per_turn"] = 3
+    cat["legs"][0]["error_script"] = {**cat["legs"][0]["error_script"], "turn_limit": [{"action": "stop"}]}
     draft = _base_draft_state()
-    draft["templates"][0]["stop_on_turn_limit"] = True
     view = overlay_draft_state(draft, cat, _base_clients())
 
     res_pro = simulate(view, client="MainClient", turn_request_count=3)
@@ -658,3 +658,84 @@ def test_simulate_template_stop_on_turn_limit_returns_400_for_proactive_and_reac
     assert res_react.outcome_category == "client_4xx"
     assert res_react.leg_id == "A-1"
     assert "400" in res_react.error_reason
+
+
+def test_simulate_hooks_subchains_diamond_and_turn_limit_scope() -> None:
+    cat = _base_catalog()
+    cat["legs"][0]["max_requests_per_turn"] = 3
+    cat["legs"][0]["allow_requests_per_turn"] = 1
+    cat["legs"][0]["turn_limit_scope"] = "turn"
+    cat["legs"][1]["max_requests_per_turn"] = 5
+    cat["legs"][1]["allow_requests_per_turn"] = 3
+    cat["legs"][1]["turn_limit_scope"] = "session"
+    draft = {
+        "templates": [
+            {"id": "tpl-leaf", "name": "Leaf", "sort_order": 0, "items": [{"type": "leg", "leg_id": "A-1"}]},
+            {
+                "id": "tpl-root", "name": "Root", "sort_order": 1,
+                "items": [
+                    {"type": "hook", "id": "hk-sim", "hook_type": "override_ua", "ua_mode": "override", "user_agent": "SimHookUA/3.0"},
+                    {"type": "template", "template_id": "tpl-leaf"},
+                    {"type": "leg", "leg_id": "A-2"},
+                    {"type": "leg", "leg_id": "S-1"},
+                ],
+            },
+        ],
+        "leg_overrides": {}, "client_assignments": {}, "client_renames": {}, "deleted_client_ids": [],
+    }
+    view = overlay_draft_state(draft, cat, _base_clients())
+
+    res_h = simulate(view, template_id="tpl-root", turn_request_count=0)
+    assert res_h.final_status == 200 and res_h.leg_id == "A-1"
+    assert any(s["result"] == "hook" and "SimHookUA/3.0" in s["reason"] for s in res_h.steps)
+
+    res_mid = simulate(view, template_id="tpl-root", turn_request_count=1, turn_limit_scope="session")
+    assert res_mid.final_status == 200 and res_mid.leg_id == "A-2"
+
+    res_fin = simulate(view, template_id="tpl-root", turn_request_count=3, turn_limit_scope="session")
+    assert res_fin.final_status == 200 and res_fin.leg_id == "S-1"
+
+    with pytest.raises(SelectorValidationError):
+        simulate(view, template_id="tpl-root", turn_limit_scope="invalid_scope")
+
+
+def test_simulate_reactive_turn_limit_stop_on_leg_or_provider_ceiling_records_stop() -> None:
+    for owner in ("leg", "provider"):
+        cat = _base_catalog()
+        if owner == "provider":
+            cat["providers"][0]["max_requests_per_turn"] = 5
+            cat["providers"][0]["allow_requests_per_turn"] = 3
+        else:
+            cat["legs"][0]["max_requests_per_turn"] = 5
+            cat["legs"][0]["allow_requests_per_turn"] = 3
+        cat["legs"][0]["error_script"] = {**cat["legs"][0]["error_script"], "turn_limit": [{"action": "stop"}]}
+        view = overlay_draft_state(_base_draft_state(), cat, _base_clients())
+
+        res = simulate(
+            view,
+            client="MainClient",
+            simulated_failures=[{"leg_id": "A-1", "status_code": 429, "body_text": "max turns exceeded"}],
+        )
+        assert res.final_status == 400
+        assert res.outcome_category == "client_4xx"
+        assert res.steps[-1]["result"] == "turn_limit"
+        assert res.steps[-1]["reason"].endswith("-> stop")
+        assert "(stop)" in res.path_full
+
+
+def test_simulate_turn_limit_scope_turn_vs_session_diverges_on_session_leg() -> None:
+    cat = _base_catalog()
+    cat["legs"][2]["max_requests_per_turn"] = 4
+    cat["legs"][2]["allow_requests_per_turn"] = 2
+    cat["legs"][2]["turn_limit_scope"] = "session"
+    draft = {
+        "templates": [{"id": "tpl-s", "name": "SessScope", "sort_order": 0, "leg_ids": ["S-1", "S-2"], "new_leg_ids": []}],
+        "leg_overrides": {}, "client_assignments": {}, "client_renames": {}, "deleted_client_ids": [],
+    }
+    view = overlay_draft_state(draft, cat, _base_clients())
+
+    res_turn = simulate(view, template_id="tpl-s", turn_request_count=2, turn_limit_scope="turn")
+    assert res_turn.final_status == 200 and res_turn.leg_id == "S-1"
+
+    res_sess = simulate(view, template_id="tpl-s", turn_request_count=2, turn_limit_scope="session")
+    assert res_sess.final_status == 200 and res_sess.leg_id == "S-2"

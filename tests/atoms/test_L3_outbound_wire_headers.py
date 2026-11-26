@@ -85,3 +85,36 @@ def test_m7_r2_bug2_and_imp2_anthropic_mock_ascii_and_extra_headers_strip() -> N
         }
     }
     assert extract_provider_headers(prov) == {"X-Good": "ok-1"}
+
+
+def test_merge_upstream_headers_ua_policy_hook_and_legacy_compat() -> None:
+    # Legacy caller (provider=None, no UA kwargs) does NOT inject inbound User-Agent
+    legacy = merge_upstream_headers(
+        {"Authorization": "Bearer k"},
+        {},
+        inbound_headers={"User-Agent": "python-httpx/0.27", "anthropic-version": "2023-06-01"},
+    )
+    assert "User-Agent" not in legacy and "user-agent" not in legacy
+    assert legacy["anthropic-version"] == "2023-06-01"
+
+    prov = {
+        "extra": {
+            "ua_mode": "fallback",
+            "user_agent": "HermesAgent/1.0",
+            "extra_headers": {"X-Prov": "1", "User-Agent": "LegacyUA/0"},
+        }
+    }
+    merged = merge_upstream_headers(
+        {"Authorization": "Bearer real-k"},
+        {"Anthropic-Beta": "b-tx"},
+        inbound_headers={"User-Agent": "python-httpx/0.27", "Anthropic-Beta": "b-in"},
+        provider=prov,
+        hook_ua_mode="override",
+        hook_user_agent="HookUA/2.0",
+        hook_headers={"X-Hook": "h1", "Authorization": "Bearer rogue"},
+    )
+    assert merged["User-Agent"] == "HookUA/2.0"
+    assert merged["X-Prov"] == "1"
+    assert merged["X-Hook"] == "h1"
+    assert merged["Authorization"] == "Bearer real-k"
+    assert merged["Anthropic-Beta"] == "b-in,b-tx"

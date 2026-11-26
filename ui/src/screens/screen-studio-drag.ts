@@ -1,14 +1,13 @@
-export function handleChainPointerDown(
+function attachChainDrag(
   downEv: PointerEvent,
   chainEl: HTMLElement,
-  onReorder: (legId: string, targetIndex: number) => void,
+  handleSelector: string,
+  onSlotResolved: (draggedItem: HTMLElement, oldIdx: number, finalIdx: number) => void,
 ): () => void {
-  const handle = (downEv.target as HTMLElement | null)?.closest(".nh-leg-card__handle");
+  const handle = (downEv.target as HTMLElement | null)?.closest(handleSelector);
   if (!handle) return () => {};
   const draggedItem = handle.closest<HTMLElement>(".nh-studio-chain-item");
-  const card = draggedItem?.querySelector<HTMLElement & { legId?: string }>("nh-leg-card");
-  const legId = card?.getAttribute("leg-id") || card?.legId || "";
-  if (!draggedItem || !legId) return () => {};
+  if (!draggedItem) return () => {};
 
   downEv.preventDefault();
   const startX = downEv.clientX;
@@ -54,11 +53,35 @@ export function handleChainPointerDown(
     if (oldIdx < 0 || slot === oldIdx || slot === oldIdx + 1) return;
 
     const finalIdx = slot > oldIdx ? slot - 1 : slot;
-    onReorder(legId, finalIdx);
+    onSlotResolved(draggedItem, oldIdx, finalIdx);
   };
 
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onUp);
   return cleanup;
+}
+
+export function handleChainPointerDown(
+  downEv: PointerEvent,
+  chainEl: HTMLElement,
+  onReorder: (legId: string, targetIndex: number) => void,
+): () => void {
+  const draggedItem = (downEv.target as HTMLElement | null)?.closest(".nh-leg-card__handle")?.closest<HTMLElement>(".nh-studio-chain-item");
+  const card = draggedItem?.querySelector<HTMLElement & { legId?: string }>("nh-leg-card");
+  const legId = card?.getAttribute("leg-id") || card?.legId || "";
+  if (!legId) return () => {};
+  return attachChainDrag(downEv, chainEl, ".nh-leg-card__handle", (_item, _oldIdx, finalIdx) => {
+    onReorder(legId, finalIdx);
+  });
+}
+
+export function handleChainItemPointerDown(
+  downEv: PointerEvent,
+  chainEl: HTMLElement,
+  onReorderIndex: (fromIndex: number, toIndex: number) => void,
+): () => void {
+  return attachChainDrag(downEv, chainEl, ".nh-leg-card__handle, .nh-chain-node__handle", (_item, oldIdx, finalIdx) => {
+    onReorderIndex(oldIdx, finalIdx);
+  });
 }

@@ -37,10 +37,22 @@ def test_scalar_coercion_and_validation_errors() -> None:
 
 def test_records_and_row_decoders() -> None:
     tpl = TemplateRecord("tpl-1", "Main", 0, ("L-1",), 1.0, 2.0)
+    assert tpl.items == ()
+    assert tpl.to_dict()["items"] == [{"type": "leg", "leg_id": "L-1"}]
     meta = RoutingStateMeta(1, 2, 3.0, "sys", "init")
     live = LiveRoutingState(meta, (tpl,), ({"id": "c1", "name": "C1"},), {"c1": {"TEXT_TOOL": "tpl-1"}})
     assert live.to_api_dict()["version"] == 1
     assert live.to_draft_state()["templates"][0]["new_leg_ids"] == []
+    assert live.to_draft_state()["templates"][0]["items"] == [{"type": "leg", "leg_id": "L-1"}]
+
+    mixed_items = (
+        {"type": "hook", "hook_type": "override_ua", "ua_mode": "override", "user_agent": "Bot/1"},
+        {"type": "leg", "leg_id": "L-1"},
+        {"type": "template", "template_id": "tpl-2"},
+    )
+    tpl_mix = TemplateRecord("tpl-mix", "Mix", 1, ("L-1",), 1.0, 2.0, items=mixed_items)
+    live_mix = LiveRoutingState(meta, (tpl_mix,), (), {})
+    assert live_mix.to_draft_state()["templates"][0]["items"] == list(mixed_items)
 
     draft = _to_draft(("d1", 1, 2, "ui_admin", '{"templates": []}', '[]', "open", "ui", 10.0, 11.0))
     ver = _to_version((2, '{"templates": []}', "summary", '["line1"]', "ui", 12.0))

@@ -69,6 +69,58 @@ export const nhErrorScriptDialogStyles = /* css */ `
   color: var(--warning-strong);
 }
 
+.nh-esd__row-lock {
+  font-size: 0.625rem;
+  font-weight: 600;
+  color: var(--error-strong);
+}
+
+.nh-esd__turn-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-inline-start: auto;
+}
+
+.nh-esd__turn-btn {
+  min-block-size: 1.75rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control, 8px);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+
+.nh-esd__turn-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.nh-esd__turn-btn--active {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: #ffffff;
+}
+
+.nh-esd__turn-btn--active:hover:not(:disabled) {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+  color: #ffffff;
+}
+
+.nh-esd__turn-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
 .nh-esd__chain {
   display: flex;
   flex-wrap: wrap;
@@ -189,11 +241,18 @@ export const nhErrorScriptDialogStyles = /* css */ `
 
 @media (pointer: coarse) {
   .nh-esd__chip,
-  .nh-esd__chip-btn {
+  .nh-esd__chip-btn,
+  .nh-esd__turn-btn {
     min-block-size: 2.75rem;
   }
   .nh-esd__chip-btn {
     min-inline-size: 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nh-esd__turn-btn {
+    transition: none;
   }
 }
 

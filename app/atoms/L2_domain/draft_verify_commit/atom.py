@@ -218,7 +218,7 @@ def undo_version(
             if sk in live_legs and sk not in target_attrs:
                 ov_map[sk] = copy.deepcopy(v)
         for lid, raw_tgt in target_attrs.items():
-            tgt = {"max_requests_per_turn": None, "allow_requests_per_turn": None, **raw_tgt}
+            tgt = {"max_requests_per_turn": None, "allow_requests_per_turn": None, "turn_limit_scope": "turn", **raw_tgt}
             if _leg_attrs(live_legs[lid]) != tgt:
                 ov_map[lid] = {"fields": tgt}
         restored = {"templates": tpl_list, "leg_overrides": ov_map, "client_assignments": assigns}

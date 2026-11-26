@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "../components/studio/error-script-dialog";
-import type { NhErrorScriptDialog } from "../components/studio/error-script-dialog";
+import { validateErrorScriptMap, type NhErrorScriptDialog } from "../components/studio/error-script-dialog";
 
 async function settleDialog(el: NhErrorScriptDialog): Promise<void> {
   await el.updateComplete;
@@ -15,7 +15,7 @@ describe("<nh-error-script-dialog> (§P)", () => {
     document.body.innerHTML = "";
   });
 
-  it("renders native <nh-dialog>, 6 error classes, preset segmented, and step chips in Light DOM", async () => {
+  it("renders native <nh-dialog>, 7 error classes, preset segmented, and step chips in Light DOM", async () => {
     const el = document.createElement("nh-error-script-dialog") as NhErrorScriptDialog;
     el.setAttribute("leg-id", "A-1");
     el.open = true;
@@ -27,7 +27,8 @@ describe("<nh-error-script-dialog> (§P)", () => {
     expect(el.shadowRoot).toBeNull();
     expect(el.legId).toBe("A-1");
     expect(el.querySelector("nh-dialog dialog")?.hasAttribute("open")).toBe(true);
-    expect(el.querySelectorAll("[data-error-class]").length).toBe(6);
+    expect(el.querySelectorAll("[data-error-class]").length).toBe(7);
+    expect(el.querySelector('[data-error-class="turn_limit"]')).not.toBeNull();
     expect(el.querySelector(".nh-esd__chip--stop")).not.toBeNull();
   });
 
@@ -146,5 +147,57 @@ describe("<nh-error-script-dialog> (§P)", () => {
       .querySelector("button")!;
     saveBtn.click();
     expect(saved).toHaveBeenCalledWith(expect.objectContaining({ legId: "A-1", preset: "standard" }));
+  });
+
+  it("enforces strict ceiling lock on turn_limit -> stop when turnLimitEligible=false and unlocks when true", async () => {
+    const el = document.createElement("nh-error-script-dialog") as NhErrorScriptDialog;
+    el.open = true;
+    el.legId = "A-1";
+    el.turnLimitEligible = false;
+    el.script = { turn_limit: [{ action: "stop" }] };
+    document.body.appendChild(el);
+    await settleDialog(el);
+
+    const turnRow = el.querySelector('[data-error-class="turn_limit"]')!;
+    expect(turnRow.querySelector(".nh-esd__row-lock")?.textContent).toContain("Đã khóa");
+    const stopQuickBtn = Array.from(turnRow.querySelectorAll<HTMLButtonElement>(".nh-esd__turn-btn")).find((b) =>
+      b.textContent?.includes("Dừng (HTTP 400)"),
+    )!;
+    expect(stopQuickBtn.disabled).toBe(true);
+
+    // Invalid script with turn_limit: stop while !turnLimitEligible blocks Save
+    expect(el.querySelector(".nh-esd__validation--err")).not.toBeNull();
+    const saveBtn = Array.from(el.querySelectorAll<HTMLElement>("nh-button"))
+      .find((b) => b.getAttribute("label") === "Lưu kịch bản")!
+      .querySelector("button")!;
+    expect(saveBtn.disabled).toBe(true);
+
+    expect(validateErrorScriptMap({ turn_limit: [{ action: "stop" }] }, false).errors.length).toBeGreaterThan(0);
+
+    // Switch to turnLimitEligible = true -> unlocks Dừng (HTTP 400)
+    el.turnLimitEligible = true;
+    await settleDialog(el);
+    expect(turnRow.querySelector(".nh-esd__row-lock")).toBeNull();
+    expect(stopQuickBtn.disabled).toBe(false);
+    expect(saveBtn.disabled).toBe(false);
+
+    // Reset to next_leg then click quick button to pick stop cleanly
+    const nextLegBtn = Array.from(turnRow.querySelectorAll<HTMLButtonElement>(".nh-esd__turn-btn")).find((b) =>
+      b.textContent?.includes("Leg kế"),
+    )!;
+    nextLegBtn.click();
+    await settleDialog(el);
+    stopQuickBtn.click();
+    await settleDialog(el);
+
+    const saved = vi.fn();
+    el.addEventListener("save-script", (e) => saved((e as CustomEvent).detail));
+    saveBtn.click();
+    expect(saved).toHaveBeenCalledWith(
+      expect.objectContaining({
+        legId: "A-1",
+        script: expect.objectContaining({ turn_limit: [{ action: "stop" }] }),
+      }),
+    );
   });
 });

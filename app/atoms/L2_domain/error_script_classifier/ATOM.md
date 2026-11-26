@@ -6,10 +6,10 @@ Tx: owner
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L2_error_script_classifier.py
-Verified At: 2026-11-25 13:35
+Verified At: 2026-11-25 19:50
 
 ## 1. Trách Nhiệm Nguyên Tử
-Phân loại lỗi upstream thành các lớp (`5xx`, `429`, `turn_limit`, `4xx`, `timeout`, `stream_error`, `key_exhausted`), nhận diện hết số dư/subscription quota/turn limit (`turn_limit_reached`), khử bí mật trong thông điệp lỗi (`sanitize_error_message`), đọc `key_generation` hiện hành và lưu đột biến credential/provider xuống SQLite (`Tx: owner`).
+Phân loại lỗi upstream thành các lớp (`5xx`, `429`, `turn_limit`, `4xx`, `timeout`, `stream_error`, `key_exhausted`), tách riêng `403 client_not_allowed` thành lỗi chính sách `force_next_leg=True` không giết key, nhận diện hết số dư/subscription quota/turn limit (`turn_limit_reached`), khử bí mật trong thông điệp lỗi (`sanitize_error_message`), đọc `key_generation` hiện hành và lưu đột biến credential/provider xuống SQLite (`Tx: owner`).
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
 - Export trong `__init__.py` (`__all__`): `is_insufficient_funds`, `next_reset_ts`, `classify_upstream_failure`, `sanitize_error_message`, `read_live_key_generation`, `persist_script_mutations`, `persist_credential_success`.
@@ -17,8 +17,8 @@ Phân loại lỗi upstream thành các lớp (`5xx`, `429`, `turn_limit`, `4xx`
 ## 3. Bất Biến & Các Trường Hợp Lỗi
 - `Tx: owner`: sử dụng `sqlite_tx.transaction(db_path)` và `read_transaction(db_path)`.
 - Chỉ cập nhật credential khớp `expected_key_generation`; xóa `known_secrets` trước khi lưu `last_error`.
+- HTTP `403` chứa `client_not_allowed` (không phân biệt hoa thường) đi nhánh `4xx`/`client_not_allowed` với `is_client_4xx=False`, `force_next_leg=True` trước `401/403 -> key_exhausted`; `401` và `500` không bị phân loại nhầm.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_error_script_classifier.py`
-- Passed: `3/3` (`test_L2_error_script_classifier.py`) (`atom.py` `189` lines)
-- Chưa verify: Chạy kèm `test_arch_guard.py` sau khi Worker 2B/2C hoàn tất.
+- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_error_script_classifier.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Passed: `4/4` (`test_L2_error_script_classifier.py`) (`atom.py` `199` lines)

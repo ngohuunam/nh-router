@@ -52,3 +52,27 @@ def test_rem05_norm_step_rejects_non_finite_and_invalid_cooldown_seconds() -> No
     res_int = _norm_step({"action": "cooldown_key", "seconds": 15})
     assert res_int == {"action": "cooldown_key", "seconds": 15} and type(res_int["seconds"]) is int
     assert _norm_step({"action": "cooldown_key", "seconds": 0.5}) == {"action": "cooldown_key", "seconds": 0.5}
+
+
+def test_turn_limit_class_return_400_alias_and_legacy_6_class_compat() -> None:
+    from app.atoms.L2_domain.error_script_rules import ERROR_CLASSES, PRESET_SCRIPTS
+
+    assert "turn_limit" in ERROR_CLASSES and len(ERROR_CLASSES) == 7
+    for p_name in ("standard", "persistent", "fail_fast"):
+        assert PRESET_SCRIPTS[p_name]["turn_limit"] == [{"action": "next_leg"}]
+
+    norm_alias = normalize_error_script({"turn_limit": [{"action": "return_400"}]}, preset="standard")
+    assert norm_alias["turn_limit"] == [{"action": "stop"}]
+    assert normalize_error_script({"turn_limit": ["return_400"]}, preset="standard")["turn_limit"] == [{"action": "stop"}]
+    with pytest.raises(ErrorScriptValidationError):
+        normalize_error_script({"4xx": [{"action": "return_400"}]}, preset="standard")
+
+    legacy_6 = {c: [{"action": "next_leg"}] for c in ("5xx", "429", "4xx", "timeout", "stream_error", "key_exhausted")}
+    assert validate_error_script(legacy_6)[0] == []
+    assert normalize_error_script(legacy_6, preset="custom")["turn_limit"] == [{"action": "next_leg"}]
+
+    norm_empty = normalize_error_script({"turn_limit": []}, preset="standard")
+    assert norm_empty["turn_limit"] == []
+    assert validate_error_script(norm_empty)[0] != []
+    for bad_act in ("retry", "cooldown_key", "mark_key_dead", "next_key"):
+        assert validate_error_script({**legacy_6, "turn_limit": [{"action": bad_act}]})[0] != []

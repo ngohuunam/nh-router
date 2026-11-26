@@ -227,3 +227,55 @@ def test_patch_leg_syncs_catalog_caps_and_raises_bounds_when_unrestricted(monkey
         assert r_tight.status_code == 200
         assert r_tight.json()["allow_context_up_to"] == 500000
 
+
+def test_leg_error_script_preset_rules_wrapper_and_turn_limit_scope(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    db_file = tmp_path / "legs_v048.db"
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-secret-legs-v048")
+    monkeypatch.delenv("NH_ADMIN_TOKEN", raising=False)
+    init_database(db_file)
+    with transaction(db_file) as tx:
+        create_provider(
+            tx,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.openai.com/v1", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+
+    app = FastAPI()
+    app.state.db_path = db_file
+    app.include_router(router)
+    hdr = {"Origin": "http://127.0.0.1:8000"}
+    with TestClient(app) as client:
+        # Without ceiling, turn_limit -> stop must fail 400
+        l_no = client.post("/api/legs", headers=hdr, json={"id": "P-NO", "provider_id": "p1", "model_id": "gpt-5"}).json()
+        assert client.patch(
+            f"/api/legs/{l_no['id']}",
+            headers=hdr,
+            json={"error_script": {"preset": "custom", "rules": {"turn_limit": [{"action": "stop"}]}}},
+        ).status_code == 400
+
+        # With ceiling + turn_limit_scope session -> succeeds
+        l_yes = client.post(
+            "/api/legs",
+            headers=hdr,
+            json={"id": "P-YES", "provider_id": "p1", "model_id": "gpt-5", "max_requests_per_turn": 4, "turn_limit_scope": "session"},
+        )
+        assert l_yes.status_code == 200 and l_yes.json()["turn_limit_scope"] == "session"
+        r_es = client.patch(
+            "/api/legs/P-YES",
+            headers=hdr,
+            json={"error_script": {"preset": "custom", "rules": {"turn_limit": [{"action": "stop"}]}}},
+        )
+        assert r_es.status_code == 200
+        assert r_es.json()["error_script"]["turn_limit"] == [{"action": "stop"}]
+        assert client.patch("/api/legs/P-YES", headers=hdr, json={"turn_limit_scope": "weekly"}).status_code == 400
+        assert (
+            client.post(
+                "/api/legs",
+                headers=hdr,
+                json={"provider_id": "p1", "model_id": "gpt-5", "error_script_preset": "custom", "error_script": {}},
+            ).status_code
+            == 400
+        )
+
+

@@ -11,15 +11,22 @@ from app.atoms.L1_persistence.schema_ddl import init_database
 from app.atoms.L4b_http.http_agent_auth import parse_opt_args, require_agent_ctx
 
 
-def test_parse_opt_args_and_agent_ctx_auth_modes(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_parse_opt_args_and_agent_ctx_auth_modes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     assert parse_opt_args(None) == {}
     assert parse_opt_args({"a": 1}) == {"a": 1}
     with pytest.raises(HTTPException) as exc_info:
         parse_opt_args(["not-dict"])
     assert exc_info.value.status_code == 400
 
+    db_path = tmp_path / "agent_auth_modes.db"
+    init_database(db_path)
+    monkeypatch.setenv("NH_ROUTER_DB_PATH", str(db_path))
+    monkeypatch.setenv("NH_ROUTER_DB", str(db_path))
     monkeypatch.setenv("NH_AGENT_TOKEN", "ag-secret-123")
     app = FastAPI()
+    app.state.db_path = db_path
 
     @app.post("/agent-check")
     def _chk(request: Request) -> dict[str, str]:
@@ -43,8 +50,12 @@ def test_agent_ctx_blocks_reserved_prefix_and_proxy_headers(
 ) -> None:
     monkeypatch.setenv("NH_AGENT_TOKEN", "ag-secret-123")
     monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-secret-agent-auth")
-    init_database(tmp_path / "agent_auth.db")
+    db_path = tmp_path / "agent_auth.db"
+    init_database(db_path)
+    monkeypatch.setenv("NH_ROUTER_DB_PATH", str(db_path))
+    monkeypatch.setenv("NH_ROUTER_DB", str(db_path))
     app = FastAPI()
+    app.state.db_path = db_path
 
     @app.post("/agent-check")
     def _chk(request: Request) -> dict[str, str]:
@@ -65,10 +76,17 @@ def test_agent_ctx_blocks_reserved_prefix_and_proxy_headers(
     assert r_proxy.status_code == 403
 
 
-def test_m7_r2_agent_auth_local_csrf_and_agent_id_validation(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_m7_r2_agent_auth_local_csrf_and_agent_id_validation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    db_path = tmp_path / "agent_auth_local.db"
+    init_database(db_path)
+    monkeypatch.setenv("NH_ROUTER_DB_PATH", str(db_path))
+    monkeypatch.setenv("NH_ROUTER_DB", str(db_path))
     monkeypatch.delenv("NH_AGENT_TOKEN", raising=False)
     monkeypatch.delenv("NH_ADMIN_TOKEN", raising=False)
     app = FastAPI()
+    app.state.db_path = db_path
 
     @app.post("/agent-local")
     def _chk(request: Request) -> dict[str, str]:
@@ -93,6 +111,8 @@ def test_agent_ctx_rejects_conflicting_duplicate_auth_headers_and_logs_rejection
 
     db_path = tmp_path / "agent_auth_diag.db"
     init_database(db_path)
+    monkeypatch.setenv("NH_ROUTER_DB_PATH", str(db_path))
+    monkeypatch.setenv("NH_ROUTER_DB", str(db_path))
     monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-secret-agent-diag")
     app = FastAPI()
     app.state.db_path = db_path

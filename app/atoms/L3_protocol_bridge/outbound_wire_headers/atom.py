@@ -13,25 +13,19 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from protocol_bridge import InvalidProtocolPayloadError, ProtocolBridgeError
 
 from app.atoms.L0_foundation.crypto_aead import CryptoError, decrypt_secret
+from app.atoms.L3_protocol_bridge.outbound_ua_policy import (
+    AUTH_HEADER_KEYS as _AUTH_HEADER_KEYS,
+    extract_provider_headers,
+    is_clean_ascii as _is_clean_ascii,
+    resolve_effective_ua_policy,
+    sanitize_custom_headers,
+    set_header_ci as _set_header_ci,
+    val as _val,
+)
 from app.config import get_settings
 
 _GEMINI_MODEL_ACTION_RE = re.compile(r"^(.*?/models/[^/:]+)(?::[^/]*)?$")
 _STATIC_URL_PATHS = {"openai": "/chat/completions", "anthropic": "/messages", "openai_responses": "/responses"}
-_AUTH_HEADER_KEYS = frozenset({"authorization", "x-api-key", "x-goog-api-key"})
-_STRIP_PROV_HDRS = _AUTH_HEADER_KEYS | frozenset(
-    {
-        "host", "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
-        "te", "trailers", "transfer-encoding", "upgrade", "content-length",
-        "x-auth-token", "anthropic-api-key", "openai-api-key",
-    }
-)
-
-
-_HDR_TOKEN_RE = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
-
-
-def _is_clean_ascii(val: str) -> bool:
-    return not any(ord(c) < 32 or ord(c) >= 127 for c in val)
 
 
 def _chk_inbound_hdr(name: str, val: str) -> None:
@@ -64,12 +58,6 @@ class OutboundLegPolicyError(_TranslatedBridgeError):
 
 class OutboundCredentialError(ValueError):
     """Missing or undecryptable upstream credential secret."""
-
-
-def _val(obj: Any, name: str, default: Any = None) -> Any:
-    if obj is None:
-        return default
-    return obj.get(name, default) if isinstance(obj, Mapping) else getattr(obj, name, default)
 
 
 def build_issuer_id(leg_id: str, cred_id: str) -> str:
@@ -152,39 +140,6 @@ def build_upstream_url(base_url: str, dst_proto: str, target_model: str, action_
     raise ValueError(f"Unsupported dst_proto: {dst_proto!r}")
 
 
-def _set_header_ci(merged: dict[str, str], key_by_lower: dict[str, str], raw_k: str, raw_v: str) -> None:
-    lk = raw_k.lower()
-    if lk == "anthropic-beta":
-        old_key = key_by_lower.get(lk)
-        existing = merged.pop(old_key, "") if old_key is not None else ""
-        deduped = list(
-            dict.fromkeys(t.strip() for part in (existing, raw_v) for t in str(part).split(",") if t.strip())
-        )
-        if deduped:
-            key_by_lower[lk], merged[raw_k] = raw_k, ",".join(deduped)
-        else:
-            key_by_lower.pop(lk, None)
-        return
-    if (old_key := key_by_lower.get(lk)) is not None and old_key != raw_k:
-        merged.pop(old_key, None)
-    key_by_lower[lk], merged[raw_k] = raw_k, str(raw_v)
-
-
-def extract_provider_headers(provider: Any) -> dict[str, str]:
-    prov_extra = _val(provider, "extra", {})
-    prov_hdrs: dict[str, str] = {}
-    prov_keys: dict[str, str] = {}
-    if isinstance(prov_extra, Mapping):
-        for hk in ("extra_headers", "headers"):
-            if isinstance((sub := prov_extra.get(hk)), Mapping):
-                for rk, rv in sub.items():
-                    sk, sv = str(rk).strip(), "" if rv is None else str(rv)
-                    ok_name = sk and sk.lower() not in _STRIP_PROV_HDRS and _is_clean_ascii(sk) and _HDR_TOKEN_RE.fullmatch(sk)
-                    if rv is not None and ok_name and _is_clean_ascii(sv):
-                        _set_header_ci(prov_hdrs, prov_keys, sk, sv)
-    return prov_hdrs
-
-
 def _resolve_mock_headers(inbound_headers: Mapping[str, str] | None, allow_mock: bool) -> dict[str, str]:
     if not (allow_mock and inbound_headers):
         return {}
@@ -222,6 +177,12 @@ def merge_upstream_headers(
     inbound_headers: Mapping[str, str] | None = None,
     passthrough_mock_headers: bool | None = None,
     include_anthropic_inbound: bool = True,
+    provider: Any = None,
+    ua_mode: str | None = None,
+    user_agent: str | None = None,
+    hook_ua_mode: str | None = None,
+    hook_user_agent: str | None = None,
+    hook_headers: Mapping[str, Any] | None = None,
 ) -> dict[str, str]:
     allow_mock = (
         get_settings().passthrough_mock_headers
@@ -243,6 +204,23 @@ def merge_upstream_headers(
                 _set_header_ci(merged, key_by_lower, lk, val)
     for mk, mv in mock_hdrs.items():
         _set_header_ci(merged, key_by_lower, mk, mv)
+    if provider is not None:
+        for rk, rv in extract_provider_headers(provider).items():
+            _set_header_ci(merged, key_by_lower, rk, rv)
+    if any(x is not None for x in (provider, ua_mode, user_agent, hook_ua_mode, hook_user_agent)):
+        resolved_ua = resolve_effective_ua_policy(
+            provider=provider,
+            ua_mode=ua_mode,
+            user_agent=user_agent,
+            hook_ua_mode=hook_ua_mode,
+            hook_user_agent=hook_user_agent,
+            inbound_headers=inbound_headers,
+        )
+        if resolved_ua:
+            _set_header_ci(merged, key_by_lower, "User-Agent", resolved_ua)
+    if hook_headers:
+        for rk, rv in sanitize_custom_headers(hook_headers).items():
+            _set_header_ci(merged, key_by_lower, rk, rv)
     for layer in (base_headers, extra_headers):
         for raw_k, raw_v in layer.items():
             if raw_v is not None:

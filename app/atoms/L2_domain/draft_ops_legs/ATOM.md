@@ -19,4 +19,4 @@ Thực thi 6 công cụ nháp trên chuỗi leg, thuộc tính leg và hủy b�
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_draft_ops_legs.py`
-- Passed: `6/6` (`test_L2_draft_ops_legs.py`) (`atom.py` `243` lines)
+- Passed: `7/7` (`test_L2_draft_ops_legs.py`) (`atom.py` `245` lines)

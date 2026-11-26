@@ -157,8 +157,9 @@ describe("turn-limit UI & helpers (v0.4.0)", () => {
     expect(simBodies[0].turn_request_count).toBe(18);
   });
 
-  it("nh-screen-studio Inspector toggles per-template stop_on_turn_limit via set_attribute", async () => {
-    const opCalls: Array<{ tool: string; args: Record<string, unknown> }> = [];
+  it("nh-screen-studio removes template stop_on_turn_limit toggle, wires turnLimitEligible to error-script-dialog, and supports turn_limit_scope across modals & simulator", async () => {
+    const simBodies: Array<Record<string, unknown>> = [];
+    const patchBodies: Array<{ url: string; body: Record<string, unknown> }> = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (url.includes("/api/routing/state")) {
         return {
@@ -166,8 +167,7 @@ describe("turn-limit UI & helpers (v0.4.0)", () => {
           json: async () => ({
             version: 5,
             templates: [
-              { id: "tpl-1", name: "Main", sort_order: 0, leg_ids: ["A-1"], stop_on_turn_limit: false },
-              { id: "tpl-2", name: "Strict", sort_order: 1, leg_ids: ["B-1"], stop_on_turn_limit: true },
+              { id: "tpl-1", name: "Main", sort_order: 0, leg_ids: ["A-1", "B-1"] },
             ],
             clients: [{ id: "c1", name: "Bot" }],
           }),
@@ -177,83 +177,164 @@ describe("turn-limit UI & helpers (v0.4.0)", () => {
         return {
           ok: true,
           json: async () => ({
-            providers: [{ id: "p1", name: "ProvA", status: "active" }],
+            providers: [
+              { id: "p1", name: "ProvA", prefix: "A", base_url: "https://api.a.com", protocol: "openai", auth_mode: "api_key", billing_mode: "topup", status: "active", max_requests_per_turn: 20, allow_requests_per_turn: 18, turn_limit_scope: "session" },
+              { id: "p2", name: "ProvB", prefix: "B", base_url: "https://api.b.com", protocol: "openai", auth_mode: "api_key", billing_mode: "topup", status: "active" },
+            ],
             legs: [
               {
                 id: "A-1", name: "LegA1", provider_id: "p1", model_id: "gpt-5", enabled: true,
                 max_context: 200000, allow_context_up_to: 200000, max_output: 8192, allow_output_up_to: 8192,
+                max_requests_per_turn: 10, allow_requests_per_turn: 8, turn_limit_scope: "session",
                 capabilities: { TEXT: { supported: true, mode: "allow" } },
-                error_script_preset: "standard", error_script: {}, credentials: [{ id: "k1", status: "active" }],
+                error_script_preset: "standard", error_script: {}, credentials: [{ id: "k1", cred_type: "api_key", label: "K1", masked_value: "sk-••1", status: "active", max_requests_per_turn: 5, allow_requests_per_turn: 3, turn_limit_scope: "session" }],
               },
               {
-                id: "B-1", name: "LegB1", provider_id: "p1", model_id: "gpt-5-mini", enabled: true,
+                id: "B-1", name: "LegB1", provider_id: "p2", model_id: "gpt-5-mini", enabled: true,
                 max_context: 200000, allow_context_up_to: 200000, max_output: 8192, allow_output_up_to: 8192,
                 capabilities: { TEXT: { supported: true, mode: "allow" } },
-                error_script_preset: "standard", error_script: {}, credentials: [{ id: "k2", status: "active" }],
+                error_script_preset: "standard", error_script: {}, credentials: [{ id: "k2", cred_type: "api_key", label: "K2", masked_value: "sk-••2", status: "active" }],
               },
             ],
           }),
         };
       }
-      if (url.includes("/api/routing/drafts") && init?.method === "POST" && url.endsWith("/ops")) {
-        const body = JSON.parse(String(init.body || "{}"));
-        opCalls.push(body);
-        return { ok: true, json: async () => ({ draft_revision: 2, template_id: "tpl-1" }) };
+      if (init?.method === "PATCH") {
+        patchBodies.push({ url, body: JSON.parse(String(init.body || "{}")) });
+        return { ok: true, json: async () => ({ ok: true }) };
       }
-      if (url.includes("/api/routing/drafts") && init?.method === "POST" && !url.includes("/diff")) {
+      if (url.includes("/api/routing/drafts") && init?.method === "POST" && !url.includes("/simulate") && !url.includes("/ops")) {
         return {
           ok: true,
           json: async () => ({
             draft_id: "d-tpl-1", base_version: 5, draft_revision: 1,
-            state: {
-              templates: [
-                { id: "tpl-1", name: "Main", sort_order: 0, leg_ids: ["A-1"], stop_on_turn_limit: false },
-                { id: "tpl-2", name: "Strict", sort_order: 1, leg_ids: ["B-1"], stop_on_turn_limit: true },
-              ],
-              leg_overrides: {}, client_assignments: {}, client_renames: {}, deleted_client_ids: [],
-            },
+            state: { templates: [{ id: "tpl-1", name: "Main", sort_order: 0, leg_ids: ["A-1", "B-1"] }], leg_overrides: {}, client_assignments: {}, client_renames: {}, deleted_client_ids: [] },
           }),
         };
       }
-      if (url.includes("/diff")) {
-        return { ok: true, json: async () => ({ draft_revision: 2, changes_count: 1, summary_lines: ["Dừng 400"] }) };
+      if (url.includes("/simulate")) {
+        simBodies.push(JSON.parse(String(init?.body || "{}")));
+        return { ok: true, json: async () => ({ final_status: 200, leg_id: "A-1", path_summary: "A-1", steps: [] }) };
       }
-      return { ok: true, json: async () => ({}) };
+      return { ok: true, json: async () => ({ ok: true }) };
     }));
 
-    const el = document.createElement("nh-screen-studio") as NhScreenStudio;
-    document.body.appendChild(el);
-    await el.updateComplete;
-    await new Promise((r) => setTimeout(r, 15));
-    await el.updateComplete;
+    const studio = document.createElement("nh-screen-studio") as NhScreenStudio;
+    document.body.appendChild(studio);
+    await vi.waitFor(() => {
+      expect(studio.querySelector("nh-leg-card")).not.toBeNull();
+    });
 
-    const insp = el.querySelector(".nh-studio-inspector")!;
-    const sw1 = insp.querySelector('nh-form-field[label="Trả HTTP 400 khi hết lượt (dừng dây)"]') as HTMLElement & { checked: boolean };
-    expect(sw1).toBeTruthy();
-    expect(sw1.checked).toBe(false);
+    // Template-level stop_on_turn_limit switch & badge must be gone
+    const insp = studio.querySelector(".nh-studio-inspector")!;
+    expect(insp.querySelector('nh-form-field[label="Trả HTTP 400 khi hết lượt (dừng dây)"]')).toBeNull();
+    expect(studio.textContent || "").not.toContain("Hết lượt → 400");
+    expect(insp.textContent || "").toContain("Theo phiên");
 
-    // Selecting template 2 updates Inspector switch to checked=true
-    const sel = insp.querySelector('select[aria-label="Chọn dây định tuyến"]') as HTMLSelectElement;
-    expect(sel).toBeTruthy();
-    sel.value = "tpl-2";
-    sel.dispatchEvent(new Event("change"));
-    await el.updateComplete;
-    const sw2 = insp.querySelector('nh-form-field[label="Trả HTTP 400 khi hết lượt (dừng dây)"]') as HTMLElement & { checked: boolean };
-    expect(sw2.checked).toBe(true);
+    // Leg A-1 has ceiling -> error script dialog gets turnLimitEligible = true
+    const esd = studio.querySelector("nh-error-script-dialog") as HTMLElement & { turnLimitEligible: boolean };
+    expect(esd.turnLimitEligible).toBe(true);
 
-    // Switch back to tpl-1 and toggle ON
-    sel.value = "tpl-1";
-    sel.dispatchEvent(new Event("change"));
-    await el.updateComplete;
-    const swToggle = insp.querySelector('nh-form-field[label="Trả HTTP 400 khi hết lượt (dừng dây)"]')!;
-    swToggle.dispatchEvent(new CustomEvent("nh-change", { detail: { checked: true } }));
-    await new Promise((r) => setTimeout(r, 15));
-    await el.updateComplete;
+    // Select Leg B-1 (no ceiling on leg, provider, or credential) -> turnLimitEligible = false
+    const cards = Array.from(studio.querySelectorAll("nh-leg-card"));
+    cards[1]!.dispatchEvent(new CustomEvent("nh-leg-select", { bubbles: true }));
+    await studio.updateComplete;
+    expect(esd.turnLimitEligible).toBe(false);
 
-    expect(opCalls.length).toBe(1);
-    expect(opCalls[0]).toEqual({
-      tool: "set_attribute",
-      args: { template_id: "tpl-1", attr: "stop_on_turn_limit", value: true },
+    // Simulator turn_limit_scope toggle forwards "session"
+    const simDlg = studio.querySelector<HTMLElement>("#studio-sim-dlg")!;
+    const simScopeSeg = simDlg.querySelector("nh-segmented")!;
+    await (simScopeSeg as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+    const simSessionRadio = Array.from(simScopeSeg.querySelectorAll<HTMLButtonElement>('[role="radio"]')).find((r) =>
+      r.textContent?.includes("Theo phiên"),
+    )!;
+    simSessionRadio.click();
+    await studio.updateComplete;
+    const runBtn = Array.from(simDlg.querySelectorAll("nh-button")).find((b) => b.getAttribute("label") === "Chạy mô phỏng")!;
+    runBtn.dispatchEvent(new CustomEvent("nh-click"));
+    await vi.waitFor(() => {
+      expect(simBodies.length).toBe(1);
+    });
+    expect(simBodies[0].turn_limit_scope).toBe("session");
+
+    // Verify #prov-dlg, #leg-dlg, #key-dlg turn_limit_scope switches in nh-screen-providers
+    studio.remove();
+    const provScreen = document.createElement("nh-screen-providers") as NhScreenProviders;
+    document.body.appendChild(provScreen);
+    await vi.waitFor(() => {
+      expect(provScreen.textContent).toContain("≤18/20 phiên");
+      expect(provScreen.textContent).toContain("≤3/5 phiên");
+    });
+
+    // Edit Provider B and switch turn_limit_scope to "session"
+    const editProvBtns = Array.from(provScreen.querySelectorAll("nh-button")).filter((b) => b.getAttribute("label") === "Sửa");
+    // Find provider Sửa button (in .nh-toolbar, not key row)
+    const provBEdit = editProvBtns.find((b) => b.closest(".nh-provider-card__header")?.textContent?.includes("ProvB"))!;
+    provBEdit.querySelector("button")!.click();
+    await provScreen.updateComplete;
+    const provDlg = provScreen.querySelector("#prov-dlg")!;
+    const provScopeSeg = provDlg.querySelector('nh-segmented[label="Phạm vi giới hạn lượt"]')!;
+    await (provScopeSeg as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+    Array.from(provScopeSeg.querySelectorAll<HTMLButtonElement>('[role="radio"]'))
+      .find((r) => r.textContent?.includes("Theo phiên"))!
+      .click();
+    await provScreen.updateComplete;
+    const saveProvBtn = Array.from(provDlg.querySelectorAll("nh-button")).find((b) => b.getAttribute("label") === "Lưu Provider")! as HTMLElement & { loading?: boolean; disabled?: boolean; updateComplete: Promise<boolean> };
+    await vi.waitFor(async () => {
+      await saveProvBtn.updateComplete;
+      expect(saveProvBtn.loading).toBe(false);
+      expect(saveProvBtn.disabled).toBe(false);
+    });
+    saveProvBtn.querySelector("button")!.click();
+    await vi.waitFor(() => {
+      expect(patchBodies.some((c) => c.url.includes("/api/providers/p2") && c.body.turn_limit_scope === "session")).toBe(true);
+      expect(provDlg.querySelector("dialog")?.hasAttribute("open")).toBe(false);
+    });
+
+    // Edit Leg B-1 and switch turn_limit_scope to "session"
+    const editLegBtns = Array.from(provScreen.querySelectorAll("nh-button")).filter((b) => b.getAttribute("label") === "Sửa Leg");
+    editLegBtns[1]!.querySelector("button")!.click();
+    await provScreen.updateComplete;
+    const legDlg = provScreen.querySelector("#leg-dlg")!;
+    const legScopeSeg = legDlg.querySelector('nh-segmented[label="Phạm vi giới hạn lượt"]')!;
+    await (legScopeSeg as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+    Array.from(legScopeSeg.querySelectorAll<HTMLButtonElement>('[role="radio"]'))
+      .find((r) => r.textContent?.includes("Theo phiên"))!
+      .click();
+    await provScreen.updateComplete;
+    const saveLegBtn = Array.from(legDlg.querySelectorAll("nh-button")).find((b) => b.getAttribute("label") === "Lưu Leg")! as HTMLElement & { loading?: boolean; disabled?: boolean; updateComplete: Promise<boolean> };
+    await vi.waitFor(async () => {
+      await saveLegBtn.updateComplete;
+      expect(saveLegBtn.loading).toBe(false);
+      expect(saveLegBtn.disabled).toBe(false);
+    });
+    saveLegBtn.querySelector("button")!.click();
+    await vi.waitFor(() => {
+      expect(patchBodies.some((c) => c.url.includes("/api/legs/B-1") && c.body.turn_limit_scope === "session")).toBe(true);
+      expect(legDlg.querySelector("dialog")?.hasAttribute("open")).toBe(false);
+    });
+
+    // Edit Key K2 and switch turn_limit_scope to "session"
+    const keyRowK2 = provScreen.querySelector('[data-cred-id="k2"]')!;
+    const editK2Btn = Array.from(keyRowK2.querySelectorAll("nh-button")).find((b) => b.getAttribute("label") === "Sửa")!;
+    editK2Btn.querySelector("button")!.click();
+    await provScreen.updateComplete;
+    const keyDlg = provScreen.querySelector("#key-dlg")!;
+    const keyScopeSeg = keyDlg.querySelector('nh-segmented[label="Phạm vi giới hạn lượt"]')!;
+    await (keyScopeSeg as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+    Array.from(keyScopeSeg.querySelectorAll<HTMLButtonElement>('[role="radio"]'))
+      .find((r) => r.textContent?.includes("Theo phiên"))!
+      .click();
+    await provScreen.updateComplete;
+    const saveKeyBtn = Array.from(keyDlg.querySelectorAll("nh-button")).find((b) => b.getAttribute("label") === "Lưu thay đổi")! as HTMLElement & { loading?: boolean; disabled?: boolean; updateComplete: Promise<boolean> };
+    await vi.waitFor(async () => {
+      await saveKeyBtn.updateComplete;
+      expect(saveKeyBtn.loading).toBe(false);
+      expect(saveKeyBtn.disabled).toBe(false);
+    });
+    saveKeyBtn.querySelector("button")!.click();
+    await vi.waitFor(() => {
+      expect(patchBodies.some((c) => c.url.includes("/api/keys/k2") && c.body.turn_limit_scope === "session")).toBe(true);
     });
   });
 });

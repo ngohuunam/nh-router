@@ -22,17 +22,33 @@ import {
   commitActiveDraft,
   discardActiveDraft,
   ensureActiveDraft,
+  expandTemplateLegIds,
+  extractLegIds,
   getActiveDraft,
+  getChainItems,
   setActiveDraft,
+  setTemplateItems,
+  wouldSubchainCreateCycle,
   type ActiveDraftSession,
+  type ChainHookItem,
+  type ChainItem,
   type DraftTemplate,
 } from "../lib/draft-store";
 import { formatTokens } from "../lib/format-vi";
 import { icons } from "../lib/icons";
 import { navigateTo, pushToast } from "../lib/toast-bus";
-import { LEG_CAP_META } from "./screen-providers-dialogs";
+import { LEG_CAP_META, parseExtraHeadersText, type TurnLimitScope } from "./screen-providers-dialogs";
+import {
+  HOOK_ADD_ITEMS,
+  hookToFormDraft,
+  renderHookChainNode,
+  renderHookInspector,
+  renderSubchainInspector,
+  renderSubchainNode,
+  type HookFormDraft,
+} from "./screen-studio-chain";
 import { renderStudioDialogs } from "./screen-studio-dialogs";
-import { handleChainPointerDown } from "./screen-studio-drag";
+import { handleChainItemPointerDown } from "./screen-studio-drag";
 
 interface StudioLeg {
   id: string;
@@ -48,9 +64,15 @@ interface StudioLeg {
   allow_output_up_to?: number;
   max_requests_per_turn?: number | null;
   allow_requests_per_turn?: number | null;
+  turn_limit_scope?: TurnLimitScope;
   error_script_preset: ErrorPresetKey;
   error_script: NhErrorScriptMap;
-  credentials?: Array<{ id?: string; status?: string }>;
+  credentials?: Array<{
+    id?: string;
+    status?: string;
+    max_requests_per_turn?: number | null;
+    turn_limit_scope?: TurnLimitScope;
+  }>;
 }
 
 interface StudioClientInfo {
@@ -73,11 +95,13 @@ export class NhScreenStudio extends LitElement {
   @state() private legs: StudioLeg[] = [];
   @state() private providersMap: Record<string, string> = {};
   @state() private providersStatusMap: Record<string, string> = {};
-  @state() private providersTurnMap: Record<string, { max?: number | null; allow?: number | null }> = {};
+  @state() private providersTurnMap: Record<string, { max?: number | null; allow?: number | null; scope?: TurnLimitScope }> = {};
   @state() private clients: StudioClientInfo[] = [];
   @state() private draft: ActiveDraftSession | null = getActiveDraft();
   @state() private selectedLegId = "";
   @state() private selectedTplId = "";
+  @state() private selectedChainNode: { tplId: string; index: number } | null = null;
+  @state() private hookDraft: HookFormDraft | null = null;
   @state() private loading = true;
   @state() private error = "";
   @state() private busy = false;
@@ -94,6 +118,7 @@ export class NhScreenStudio extends LitElement {
   @state() private simMaxContext = "";
   @state() private simMaxOutput = "";
   @state() private simTurnRequests = "";
+  @state() private simTurnLimitScope: TurnLimitScope = "turn";
   @state() private simResult: Record<string, unknown> | null = null;
 
   private _dragCleanup: (() => void) | null = null;
@@ -120,7 +145,15 @@ export class NhScreenStudio extends LitElement {
     if (changed.has("refreshTick") && changed.get("refreshTick") !== undefined) void this._load(false);
   }
 
-  private _onDraftSync = (e: CustomEvent<ActiveDraftSession | null>) => { this.draft = e.detail; };
+  private _onDraftSync = (e: CustomEvent<ActiveDraftSession | null>) => {
+    const prev = this.draft;
+    const next = e.detail;
+    this.draft = next;
+    if (prev !== null && next === null) {
+      this.selectedChainNode = null;
+      this.hookDraft = null;
+    }
+  };
 
   private _onSse = (e: Event) => {
     const det = (e as CustomEvent<{ ev?: string }>).detail;
@@ -133,10 +166,17 @@ export class NhScreenStudio extends LitElement {
   private async _load(showSkeleton: boolean): Promise<void> {
     if (showSkeleton) this.loading = true;
     this.error = "";
+    const prevTpls = this._templates();
+    const prevNodeItem = this.selectedChainNode
+      ? (() => {
+          const pt = prevTpls.find((t) => t.id === this.selectedChainNode!.tplId);
+          return pt ? getChainItems(pt)[this.selectedChainNode!.index] : undefined;
+        })()
+      : undefined;
     try {
       const [sRes, cRes] = await Promise.all([
         apiGet<{ version: number; templates: DraftTemplate[]; clients: StudioClientInfo[] }>("/api/routing/state"),
-        apiGet<{ providers: Array<{ id: string; name: string; status?: string; max_requests_per_turn?: number | null; allow_requests_per_turn?: number | null }>; legs: StudioLeg[] }>("/api/routing/catalog"),
+        apiGet<{ providers: Array<{ id: string; name: string; status?: string; max_requests_per_turn?: number | null; allow_requests_per_turn?: number | null; turn_limit_scope?: TurnLimitScope }>; legs: StudioLeg[] }>("/api/routing/catalog"),
       ]);
       this.version = sRes.version ?? 1;
       const active = getActiveDraft();
@@ -148,13 +188,25 @@ export class NhScreenStudio extends LitElement {
       this.legs = cRes.legs ?? [];
       this.providersMap = Object.fromEntries((cRes.providers ?? []).map((p) => [p.id, p.name]));
       this.providersStatusMap = Object.fromEntries((cRes.providers ?? []).map((p) => [p.id, p.status ?? "active"]));
-      this.providersTurnMap = Object.fromEntries((cRes.providers ?? []).map((p) => [p.id, { max: p.max_requests_per_turn, allow: p.allow_requests_per_turn }]));
+      this.providersTurnMap = Object.fromEntries((cRes.providers ?? []).map((p) => [p.id, { max: p.max_requests_per_turn, allow: p.allow_requests_per_turn, scope: p.turn_limit_scope }]));
       if (!this.legs.some((l) => l.id === this.selectedLegId)) {
         const nextLeg = this.focusLegId && this.legs.some((l) => l.id === this.focusLegId) ? this.focusLegId : this.legs[0]?.id;
         this.selectedLegId = nextLeg || "";
       }
       const curTpls = this._templates();
       if (!curTpls.some((t) => t.id === this.selectedTplId)) this.selectedTplId = curTpls[0]?.id || "";
+      if (this.selectedChainNode) {
+        const nodeTpl = curTpls.find((t) => t.id === this.selectedChainNode!.tplId);
+        const nodeItem = nodeTpl ? getChainItems(nodeTpl)[this.selectedChainNode.index] : undefined;
+        if (!nodeItem || (nodeItem.type !== "hook" && nodeItem.type !== "template")) {
+          this.selectedChainNode = null;
+          this.hookDraft = null;
+        } else if (nodeItem.type === "template") {
+          this.hookDraft = null;
+        } else if (JSON.stringify(prevNodeItem) !== JSON.stringify(nodeItem)) {
+          this.hookDraft = hookToFormDraft(nodeItem);
+        }
+      }
       if (!this.clients.some((c) => c.name === this.simClient || c.id === this.simClient)) {
         this.simClient = this.clients[0]?.name || "";
       }
@@ -184,7 +236,51 @@ export class NhScreenStudio extends LitElement {
     if (dlg) { if (dlg.hasUpdated) dlg.show(); else void dlg.updateComplete.then(() => dlg.show()); }
   }
 
+  private _remapSelectionAfterMove(tplId: string, fromIdx: number, toIdx: number): void {
+    const sel = this.selectedChainNode;
+    if (!sel || sel.tplId !== tplId) return;
+    let nextIdx = sel.index;
+    if (sel.index === fromIdx) nextIdx = toIdx;
+    else if (fromIdx < sel.index && sel.index <= toIdx) nextIdx = sel.index - 1;
+    else if (toIdx <= sel.index && sel.index < fromIdx) nextIdx = sel.index + 1;
+    if (nextIdx !== sel.index) this.selectedChainNode = { tplId, index: nextIdx };
+  }
+
+  private _remapSelectionAfterRemove(tplId: string, removedIdx: number): void {
+    const sel = this.selectedChainNode;
+    if (!sel || sel.tplId !== tplId || removedIdx < 0) return;
+    if (sel.index === removedIdx) {
+      this.selectedChainNode = null;
+      this.hookDraft = null;
+    } else if (sel.index > removedIdx) {
+      this.selectedChainNode = { tplId, index: sel.index - 1 };
+    }
+  }
+
+  private async _commitChainItems(tplId: string, nextItems: ChainItem[], errTitle: string): Promise<boolean> {
+    try {
+      await applyDraftOpWithState(
+        "set_attribute",
+        { template_id: tplId, attr: "items", value: nextItems },
+        (prev) => {
+          const t = prev.templates.find((x) => x.id === tplId);
+          if (t) setTemplateItems(t, nextItems);
+          return prev;
+        },
+        this.version,
+      );
+      return true;
+    } catch (err) {
+      pushToast({ variant: "error", title: errTitle, description: err instanceof Error ? err.message : String(err) });
+      return false;
+    }
+  }
+
   private async _moveLeg(tplId: string, legId: string, toIndex: number): Promise<void> {
+    const tpl = this._templates().find((t) => t.id === tplId);
+    const preItems = tpl ? getChainItems(tpl) : [];
+    const fromIdx = preItems.findIndex((x) => x.type === "leg" && x.leg_id === legId);
+    const clampedTo = Math.max(0, Math.min(toIndex, Math.max(0, preItems.length - 1)));
     try {
       await applyDraftOpWithState(
         "move_leg",
@@ -192,17 +288,37 @@ export class NhScreenStudio extends LitElement {
         (prev) => {
           const t = prev.templates.find((x) => x.id === tplId);
           if (t) {
-            const items = t.leg_ids.filter((x) => x !== legId);
-            items.splice(Math.max(0, Math.min(toIndex, items.length)), 0, legId);
-            t.leg_ids = items;
+            const items = getChainItems(t).filter((x) => !(x.type === "leg" && x.leg_id === legId));
+            items.splice(Math.max(0, Math.min(toIndex, items.length)), 0, { type: "leg", leg_id: legId });
+            setTemplateItems(t, items);
           }
           return prev;
         },
         this.version,
       );
+      if (fromIdx >= 0) this._remapSelectionAfterMove(tplId, fromIdx, clampedTo);
     } catch (err) {
       pushToast({ variant: "error", title: "Không di chuyển được leg", description: err instanceof Error ? err.message : String(err) });
     }
+  }
+
+  private async _moveChainItem(tplId: string, fromIdx: number, toIdx: number): Promise<void> {
+    const tpl = this._templates().find((t) => t.id === tplId);
+    if (!tpl) return;
+    const items = [...getChainItems(tpl)];
+    if (fromIdx < 0 || fromIdx >= items.length) return;
+    const clampedTo = Math.max(0, Math.min(toIdx, items.length - 1));
+    if (clampedTo === fromIdx) return;
+    const item = items[fromIdx]!;
+    if (item.type === "leg" && items.every((x) => x.type === "leg")) {
+      await this._moveLeg(tplId, item.leg_id, clampedTo);
+      return;
+    }
+    items.splice(fromIdx, 1);
+    items.splice(clampedTo, 0, item);
+    const ok = await this._commitChainItems(tplId, items, "Không di chuyển được mục trong dây");
+    if (!ok) return;
+    this._remapSelectionAfterMove(tplId, fromIdx, clampedTo);
   }
 
   private async _addLeg(tplId: string, legId: string): Promise<void> {
@@ -212,50 +328,122 @@ export class NhScreenStudio extends LitElement {
         { template_id: tplId, leg_id: legId },
         (prev) => {
           const t = prev.templates.find((x) => x.id === tplId);
-          if (t && !t.leg_ids.includes(legId)) { t.leg_ids.push(legId); t.new_leg_ids = [...(t.new_leg_ids || []), legId]; }
+          if (t && !t.leg_ids.includes(legId)) {
+            const nextItems = [...getChainItems(t), { type: "leg" as const, leg_id: legId }];
+            setTemplateItems(t, nextItems);
+            t.new_leg_ids = [...(t.new_leg_ids || []), legId];
+          }
           return prev;
         },
         this.version,
       );
       this.selectedLegId = legId;
       this.selectedTplId = tplId;
+      this.selectedChainNode = null;
+      this.hookDraft = null;
     } catch (err) {
       pushToast({ variant: "error", title: "Không thêm được leg", description: err instanceof Error ? err.message : String(err) });
     }
   }
 
-  private async _setTplAttr(tplId: string, attr: "stop_on_turn_limit", value: boolean): Promise<void> {
-    try {
-      await applyDraftOpWithState(
-        "set_attribute",
-        { template_id: tplId, attr, value },
-        (prev) => {
-          const t = prev.templates.find((x) => x.id === tplId);
-          if (t) t[attr] = value;
-          return prev;
-        },
-        this.version,
-      );
-    } catch (err) {
-      pushToast({ variant: "error", title: "Cập nhật chính sách dây thất bại", description: err instanceof Error ? err.message : String(err) });
-    }
-  }
-
   private async _removeLeg(tplId: string, legId: string): Promise<void> {
+    const tpl = this._templates().find((t) => t.id === tplId);
+    const removedIdx = tpl ? getChainItems(tpl).findIndex((x) => x.type === "leg" && x.leg_id === legId) : -1;
     try {
       await applyDraftOpWithState(
         "remove_leg",
         { template_id: tplId, leg_id: legId },
         (prev) => {
           const t = prev.templates.find((x) => x.id === tplId);
-          if (t) t.leg_ids = t.leg_ids.filter((x) => x !== legId);
+          if (t) {
+            const nextItems = getChainItems(t).filter((x) => !(x.type === "leg" && x.leg_id === legId));
+            setTemplateItems(t, nextItems);
+          }
           return prev;
         },
         this.version,
       );
+      this._remapSelectionAfterRemove(tplId, removedIdx);
     } catch (err) {
       pushToast({ variant: "error", title: "Không gỡ được leg", description: err instanceof Error ? err.message : String(err) });
     }
+  }
+
+  private async _addHook(tplId: string, presetId: string): Promise<void> {
+    const tpl = this._templates().find((t) => t.id === tplId);
+    if (!tpl) return;
+    const isHeaders = presetId.startsWith("set_headers");
+    const atStart = presetId.endsWith("_start");
+    const hook: ChainHookItem = isHeaders
+      ? { type: "hook", hook_type: "set_headers", id: `hook-${Date.now()}`, headers: {} }
+      : { type: "hook", hook_type: "override_ua", id: `hook-${Date.now()}`, ua_mode: "override", user_agent: "" };
+    const items = [...getChainItems(tpl)];
+    const insertIdx = atStart ? 0 : items.length;
+    items.splice(insertIdx, 0, hook);
+    const ok = await this._commitChainItems(tplId, items, "Không thêm được Hook");
+    if (!ok) return;
+    this.selectedTplId = tplId;
+    this.selectedChainNode = { tplId, index: insertIdx };
+    this.hookDraft = hookToFormDraft(hook);
+  }
+
+  private async _saveHook(tplId: string, index: number): Promise<void> {
+    const tpl = this._templates().find((t) => t.id === tplId);
+    const hd = this.hookDraft;
+    if (!tpl || !hd) return;
+    const parsedHeaders = parseExtraHeadersText(hd.headers_text);
+    if (parsedHeaders.error) {
+      pushToast({ variant: "error", title: parsedHeaders.error });
+      return;
+    }
+    const items = [...getChainItems(tpl)];
+    const prev = items[index];
+    if (!prev || prev.type !== "hook") return;
+    const nextHook: ChainHookItem = {
+      type: "hook",
+      hook_type: hd.hook_type,
+      id: prev.id || `hook-${Date.now()}`,
+      ...(hd.hook_type === "override_ua"
+        ? { ua_mode: hd.ua_mode, ...(hd.user_agent.trim() ? { user_agent: hd.user_agent.trim() } : {}) }
+        : {}),
+      ...(Object.keys(parsedHeaders.headers).length > 0 ? { headers: parsedHeaders.headers } : {}),
+    };
+    items[index] = nextHook;
+    const ok = await this._commitChainItems(tplId, items, "Lưu Hook thất bại");
+    if (!ok) return;
+    pushToast({ variant: "success", title: "Đã lưu Hook vào bản nháp" });
+  }
+
+  private async _addSubchain(tplId: string, subTplId: string): Promise<void> {
+    const tpls = this._templates();
+    if (wouldSubchainCreateCycle(tpls, tplId, subTplId)) {
+      pushToast({ variant: "error", title: "Không thể chèn dây con vì sẽ tạo vòng lặp" });
+      return;
+    }
+    const tpl = tpls.find((t) => t.id === tplId);
+    if (!tpl) return;
+    const items = [...getChainItems(tpl), { type: "template" as const, template_id: subTplId }];
+    const ok = await this._commitChainItems(tplId, items, "Không thêm được dây con");
+    if (!ok) return;
+    this.selectedTplId = tplId;
+    this.selectedChainNode = { tplId, index: items.length - 1 };
+    this.hookDraft = null;
+  }
+
+  private async _removeChainItem(tplId: string, index: number): Promise<void> {
+    const tpl = this._templates().find((t) => t.id === tplId);
+    if (!tpl) return;
+    const items = [...getChainItems(tpl)];
+    const target = items[index];
+    if (!target) return;
+    if (target.type === "leg") {
+      await this._removeLeg(tplId, target.leg_id);
+      return;
+    }
+    items.splice(index, 1);
+    const ok = await this._commitChainItems(tplId, items, "Không xóa được bước trong dây");
+    if (!ok) return;
+    this._remapSelectionAfterRemove(tplId, index);
   }
 
   private async _setLegAttr(legId: string, attr: string, value: unknown): Promise<void> {
@@ -286,6 +474,7 @@ export class NhScreenStudio extends LitElement {
     this.busy = true;
     try {
       const res = await commitActiveDraft("Studio: lưu thay đổi cấu hình");
+      this.hookDraft = null;
       this.querySelector<NhDialog>("#studio-diff-dlg")?.close();
       pushToast({ variant: "success", title: "Đã áp dụng cấu hình mới" });
       const warns = Array.isArray(res?.warnings) ? (res.warnings as string[]) : [];
@@ -298,10 +487,23 @@ export class NhScreenStudio extends LitElement {
     } finally { this.busy = false; }
   }
 
+  private async _discardDraft(): Promise<void> {
+    try {
+      await discardActiveDraft();
+    } catch (err) {
+      pushToast({ variant: "error", title: "Hủy bản nháp thất bại", description: err instanceof Error ? err.message : String(err) });
+    } finally {
+      this.selectedChainNode = null;
+      this.hookDraft = null;
+    }
+  }
+
   private async _undo(): Promise<void> {
     try {
       await apiPost("/api/routing/undo", {});
       clearEmptyActiveDraft();
+      this.selectedChainNode = null;
+      this.hookDraft = null;
       pushToast({ variant: "success", title: "Đã hoàn tác 1 phiên bản" });
       await this._load(false);
     } catch (err) {
@@ -322,44 +524,79 @@ export class NhScreenStudio extends LitElement {
 
   private _renderInspector() {
     const tpls = this._templates();
+    const selNode = this.selectedChainNode;
+    const nodeTpl = selNode ? tpls.find((t) => t.id === selNode.tplId) : undefined;
+    const nodeItem = selNode && nodeTpl ? getChainItems(nodeTpl)[selNode.index] : undefined;
+
     const leg = this._effectiveLeg(this.selectedLegId);
-    const tpl = tpls.find((t) => t.id === this.selectedTplId)
-      ?? tpls.find((t) => t.leg_ids.includes(this.selectedLegId))
+    const tpl = nodeTpl
+      ?? tpls.find((t) => t.id === this.selectedTplId)
+      ?? tpls.find((t) => getChainItems(t).some((it) => it.type === "leg" && it.leg_id === this.selectedLegId))
       ?? tpls[0];
-    const tplStop = Boolean(tpl?.stop_on_turn_limit);
-    const tplPolicyBlock = tpl
-      ? html`<div class="nh-inspector-bounds nh-stack" data-tpl-policy=${tpl.id}>
-          <div class="nh-between" style="gap:0.5rem;flex-wrap:wrap;">
-            <div class="nh-row-wrap" style="gap:0.375rem;">
-              <span class="nh-kpi-sub" style="font-weight:600;">Dây:</span>
-              ${tpls.length > 1
-                ? html`<select
-                    class="nh-select"
-                    style="width:auto;min-width:8rem;"
-                    aria-label="Chọn dây định tuyến"
-                    .value=${tpl.id}
-                    @change=${(e: Event) => { this.selectedTplId = (e.target as HTMLSelectElement).value; }}
-                  >
-                    ${tpls.map((t) => html`<option value=${t.id} ?selected=${t.id === tpl.id}>${t.name}</option>`)}
-                  </select>`
-                : html`<strong>${tpl.name}</strong>`}
-            </div>
-            <nh-badge size="xs" variant=${tplStop ? "warning" : "neutral"} label=${tplStop ? "Hết lượt → 400" : "Hết lượt → Failover"}></nh-badge>
+    const tplHeader = tpl
+      ? html`<div class="nh-inspector-bounds" data-tpl-header=${tpl.id}>
+          <div class="nh-row-wrap" style="gap:0.375rem;">
+            <span class="nh-kpi-sub" style="font-weight:600;">Dây:</span>
+            ${tpls.length > 1
+              ? html`<select
+                  class="nh-select"
+                  style="width:auto;min-width:8rem;"
+                  aria-label="Chọn dây định tuyến"
+                  .value=${tpl.id}
+                  @change=${(e: Event) => {
+                    this.selectedTplId = (e.target as HTMLSelectElement).value;
+                    this.selectedChainNode = null;
+                    this.hookDraft = null;
+                  }}
+                >
+                  ${tpls.map((t) => html`<option value=${t.id} ?selected=${t.id === tpl.id}>${t.name}</option>`)}
+                </select>`
+              : html`<strong>${tpl.name}</strong>`}
           </div>
-          <nh-form-field
-            kind="switch"
-            label="Trả HTTP 400 khi hết lượt (dừng dây)"
-            hint=${tplStop
-              ? "Bật: gặp giới hạn lượt sẽ dừng ngay và trả HTTP 400 về client (không nhảy leg)."
-              : "Tắt: tự nhảy sang leg tiếp theo và đánh dấu bỏ qua tới khi bộ đếm reset."}
-            .checked=${tplStop}
-            @nh-change=${(e: CustomEvent) => void this._setTplAttr(tpl.id, "stop_on_turn_limit", Boolean(e.detail.checked))}
-          ></nh-form-field>
         </div>`
       : nothing;
+
+    if (selNode && nodeTpl && nodeItem?.type === "hook") {
+      const draft = this.hookDraft ?? hookToFormDraft(nodeItem);
+      return html`<div class="nh-stack">
+        ${tplHeader}
+        ${renderHookInspector({
+          tpl: nodeTpl,
+          index: selNode.index,
+          hookDraft: draft,
+          busy: this.busy,
+          onChange: (patch) => { this.hookDraft = { ...(this.hookDraft ?? draft), ...patch }; },
+          onSave: () => void this._saveHook(nodeTpl.id, selNode.index),
+          onRemove: () => void this._removeChainItem(nodeTpl.id, selNode.index),
+        })}
+      </div>`;
+    }
+
+    if (selNode && nodeTpl && nodeItem?.type === "template") {
+      return html`<div class="nh-stack">
+        ${tplHeader}
+        ${renderSubchainInspector({
+          tpl: nodeTpl,
+          item: nodeItem,
+          index: selNode.index,
+          templates: tpls,
+          busy: this.busy,
+          onOpenSubtemplate: (subId) => {
+            this.selectedTplId = subId;
+            this.selectedChainNode = null;
+            this.hookDraft = null;
+            const sub = tpls.find((x) => x.id === subId);
+            const firstLeg = sub ? getChainItems(sub).find((x) => x.type === "leg") : undefined;
+            if (firstLeg && firstLeg.type === "leg") this.selectedLegId = firstLeg.leg_id;
+          },
+          onRemove: () => void this._removeChainItem(nodeTpl.id, selNode.index),
+        })}
+      </div>`;
+    }
+
     if (!leg) {
       return html`<div class="nh-stack">
-        ${tplPolicyBlock}
+        ${tplHeader}
         <nh-empty-state heading="Chọn 1 Leg" description="Bấm vào thẻ leg trên canvas để chỉnh cổng và kịch bản lỗi."></nh-empty-state>
       </div>`;
     }
@@ -369,9 +606,16 @@ export class NhScreenStudio extends LitElement {
     const maxOut = Number(leg.max_output || 8192);
     const allowOut = Number(leg.allow_output_up_to ?? maxOut);
     const pTurn = this.providersTurnMap[leg.provider_id];
+    const hasLegTurn = leg.allow_requests_per_turn != null || (leg.max_requests_per_turn ?? 0) > 0;
+    const effScope: TurnLimitScope = hasLegTurn
+      ? (leg.turn_limit_scope === "session" ? "session" : "turn")
+      : (pTurn?.scope === "session" ? "session" : "turn");
+    const scopeLabel = effScope === "session" ? "Theo phiên" : "Theo lượt prompt";
     const legTurnTxt = leg.allow_requests_per_turn != null
-      ? `≤ ${leg.allow_requests_per_turn}/${leg.max_requests_per_turn ?? leg.allow_requests_per_turn} lượt`
-      : (pTurn?.allow != null ? `theo Provider (≤ ${pTurn.allow}/${pTurn.max ?? pTurn.allow})` : "Không giới hạn");
+      ? `≤ ${leg.allow_requests_per_turn}/${leg.max_requests_per_turn ?? leg.allow_requests_per_turn} ${effScope === "session" ? "phiên" : "lượt"} · ${scopeLabel}`
+      : (pTurn?.allow != null
+          ? `theo Provider (≤ ${pTurn.allow}/${pTurn.max ?? pTurn.allow} ${effScope === "session" ? "phiên" : "lượt"} · ${scopeLabel})`
+          : "Không giới hạn");
     const clientGaps: string[] = [];
     if (tpl) {
       for (const rt of ["VISION", "IMAGE", "VIDEO"] as const) {
@@ -384,7 +628,7 @@ export class NhScreenStudio extends LitElement {
       }
     }
     return html`<div class="nh-stack">
-      ${tplPolicyBlock}
+      ${tplHeader}
       <div class="nh-between" style="align-items:flex-start;">
         <div>
           <div class="nh-row-wrap" style="gap:0.375rem;">
@@ -429,17 +673,24 @@ export class NhScreenStudio extends LitElement {
       </div>
       <div class="nh-inspector-bounds">
         <div class="nh-between">
-          <span class="nh-kpi-sub">Context ≤ <strong>${formatTokens(allowCtx)}</strong>/${formatTokens(maxCtx)} · Output ≤ <strong>${formatTokens(allowOut)}</strong>/${formatTokens(maxOut)} · Lượt/prompt: <strong>${legTurnTxt}</strong></span>
+          <span class="nh-kpi-sub">Context ≤ <strong>${formatTokens(allowCtx)}</strong>/${formatTokens(maxCtx)} · Output ≤ <strong>${formatTokens(allowOut)}</strong>/${formatTokens(maxOut)} · Giới hạn: <strong>${legTurnTxt}</strong></span>
           <button type="button" class="nh-link-btn" @click=${() => navigateTo({ tab: "providers" })}>Sửa ở Providers →</button>
         </div>
       </div>
-      <nh-button size="sm" variant="secondary" label="Cấu hình kịch bản lỗi 6 lớp…" .icon=${icons.sliders(13)} @nh-click=${() => { this.scriptDlgOpen = true; }}></nh-button>
+      <nh-button size="sm" variant="secondary" label="Cấu hình kịch bản lỗi 7 lớp…" .icon=${icons.sliders(13)} @nh-click=${() => { this.scriptDlgOpen = true; }}></nh-button>
     </div>`;
   }
 
   render() {
     const tpls = this._templates();
     const selLeg = this._effectiveLeg(this.selectedLegId);
+    const turnLimitEligible = Boolean(
+      selLeg && (
+        (selLeg.max_requests_per_turn ?? 0) > 0 ||
+        (this.providersTurnMap[selLeg.provider_id]?.max ?? 0) > 0 ||
+        selLeg.credentials?.some((c) => (c.max_requests_per_turn ?? 0) > 0)
+      ),
+    );
 
     return html`<div class="nh-stack">
       <div class="nh-page-header">
@@ -460,7 +711,7 @@ export class NhScreenStudio extends LitElement {
             summary=${this.draft.summary_lines.slice(0, 2).join(" · ")}
             .actions=${html`
               <nh-button size="sm" variant="secondary" label="Xem thay đổi" @nh-click=${() => this._showDlg("studio-diff-dlg")}></nh-button>
-              <nh-button size="sm" variant="secondary-danger" label="Hủy thay đổi" @nh-click=${() => void discardActiveDraft()}></nh-button>
+              <nh-button size="sm" variant="secondary-danger" label="Hủy thay đổi" @nh-click=${() => void this._discardDraft()}></nh-button>
               <nh-button size="sm" variant="primary" label="Áp dụng" ?loading=${this.busy} @nh-click=${() => void this._commit()}></nh-button>
             `}
           ></nh-process-bar>`
@@ -472,14 +723,27 @@ export class NhScreenStudio extends LitElement {
       <div class="nh-grid-main-side">
         <div class="nh-stack">
           ${tpls.map((tpl) => {
-            const availLegs = this.legs.filter((l) => !tpl.leg_ids.includes(l.id));
+            const chainItems = getChainItems(tpl);
+            const directLegIds = new Set(
+              chainItems.filter((it): it is Extract<ChainItem, { type: "leg" }> => it.type === "leg").map((it) => it.leg_id),
+            );
+            const availLegs = this.legs.filter((l) => !directLegIds.has(l.id));
+            const availSubchains = tpls.filter((t2) => !wouldSubchainCreateCycle(tpls, tpl.id, t2.id));
+            const hookCount = chainItems.filter((it) => it.type === "hook").length;
+            const subCount = chainItems.filter((it) => it.type === "template").length;
+            const metaParts = [`${directLegIds.size} leg`];
+            if (hookCount > 0) metaParts.push(`${hookCount} hook`);
+            if (subCount > 0) metaParts.push(`${subCount} dây con`);
+
             return html`<nh-collapsible
               variant="lane"
               open
               heading=${`Template: ${tpl.name}`}
-              summary-meta=${tpl.stop_on_turn_limit ? `${tpl.leg_ids.length} leg · Hết lượt → 400` : `${tpl.leg_ids.length} leg`}
+              summary-meta=${metaParts.join(" · ")}
               .actions=${html`
                 <nh-popover mode="dropdown" trigger-label="+ Thêm leg" trigger-size="sm" searchable .items=${availLegs.map((l) => ({ id: l.id, label: l.name ? `${l.name} (${l.id})` : l.id, description: `${this.providersMap[l.provider_id] || ""} · ${l.model_id}` }))} @nh-popover-select=${(e: CustomEvent<{ id: string }>) => void this._addLeg(tpl.id, e.detail.id)}></nh-popover>
+                <nh-popover mode="dropdown" trigger-label="+ Hook" trigger-size="sm" .items=${HOOK_ADD_ITEMS} @nh-popover-select=${(e: CustomEvent<{ id: string }>) => void this._addHook(tpl.id, e.detail.id)}></nh-popover>
+                <nh-popover mode="dropdown" trigger-label="+ Dây con" trigger-size="sm" searchable ?disabled=${availSubchains.length === 0} .items=${availSubchains.map((t2) => ({ id: t2.id, label: t2.name, description: `${expandTemplateLegIds(t2.id, tpls).length} leg` }))} @nh-popover-select=${(e: CustomEvent<{ id: string }>) => void this._addSubchain(tpl.id, e.detail.id)}></nh-popover>
                 <nh-button size="sm" variant="ghost" label="Nhân bản" @nh-click=${() => { this.cloneSourceId = tpl.id; this.createName = `${tpl.name} (bản sao)`; this._showDlg("studio-create-tpl-dlg"); }}></nh-button>
                 <nh-button size="sm" variant="ghost" label="Đổi tên" @nh-click=${() => { this.renameTplId = tpl.id; this.renameName = tpl.name; this._showDlg("studio-rename-tpl-dlg"); }}></nh-button>
                 <nh-button size="sm" variant="ghost" label="Xóa" ?disabled=${tpls.length <= 1} @nh-click=${() => { this.deleteTplId = tpl.id; this.deleteTplName = tpl.name; this._showDlg("studio-del-tpl-dlg"); }}></nh-button>
@@ -489,13 +753,52 @@ export class NhScreenStudio extends LitElement {
                 @click=${() => { this.selectedTplId = tpl.id; }}
                 @pointerdown=${(e: PointerEvent) => {
                   this._dragCleanup?.();
-                  this._dragCleanup = handleChainPointerDown(e, e.currentTarget as HTMLElement, (lid, idx) => void this._moveLeg(tpl.id, lid, idx));
+                  this._dragCleanup = handleChainItemPointerDown(e, e.currentTarget as HTMLElement, (fromIdx, toIdx) => void this._moveChainItem(tpl.id, fromIdx, toIdx));
                 }}
               >
-                ${tpl.leg_ids.length === 0
-                  ? html`<nh-empty-state heading="Dây rỗng" description="Thêm ít nhất 1 leg để phục vụ route."></nh-empty-state>`
-                  : tpl.leg_ids.map((lid, idx) => {
-                      const leg = this._effectiveLeg(lid);
+                ${chainItems.length === 0
+                  ? html`<nh-empty-state heading="Dây rỗng" description="Thêm ít nhất 1 leg, hook hoặc dây con để phục vụ route."></nh-empty-state>`
+                  : chainItems.map((item, idx) => {
+                      const arrow = idx > 0 ? html`<span class="nh-studio-arrow" aria-hidden="true">${icons.arrowRight(15)}</span>` : nothing;
+                      const isNodeSelected = this.selectedChainNode?.tplId === tpl.id && this.selectedChainNode.index === idx;
+                      if (item.type === "hook") {
+                        return html`<div class="nh-studio-chain-item">
+                          ${arrow}
+                          ${renderHookChainNode({
+                            item,
+                            idx,
+                            total: chainItems.length,
+                            selected: isNodeSelected,
+                            onSelect: () => {
+                              this.selectedTplId = tpl.id;
+                              this.selectedChainNode = { tplId: tpl.id, index: idx };
+                              this.hookDraft = hookToFormDraft(item);
+                            },
+                            onMove: (delta) => void this._moveChainItem(tpl.id, idx, idx + delta),
+                            onRemove: () => void this._removeChainItem(tpl.id, idx),
+                          })}
+                        </div>`;
+                      }
+                      if (item.type === "template") {
+                        return html`<div class="nh-studio-chain-item">
+                          ${arrow}
+                          ${renderSubchainNode({
+                            item,
+                            templates: tpls,
+                            idx,
+                            total: chainItems.length,
+                            selected: isNodeSelected,
+                            onSelect: () => {
+                              this.selectedTplId = tpl.id;
+                              this.selectedChainNode = { tplId: tpl.id, index: idx };
+                              this.hookDraft = null;
+                            },
+                            onMove: (delta) => void this._moveChainItem(tpl.id, idx, idx + delta),
+                            onRemove: () => void this._removeChainItem(tpl.id, idx),
+                          })}
+                        </div>`;
+                      }
+                      const leg = this._effectiveLeg(item.leg_id);
                       if (!leg) return nothing;
                       const caps: NhLegCapChip[] = CAP_KEYS.map((k) => ({
                         key: k,
@@ -505,7 +808,7 @@ export class NhScreenStudio extends LitElement {
                       }));
                       const cardSt = this._legCardStatus(leg);
                       return html`<div class="nh-studio-chain-item">
-                        ${idx > 0 ? html`<span class="nh-studio-arrow" aria-hidden="true">${icons.arrowRight(15)}</span>` : nothing}
+                        ${arrow}
                         <nh-leg-card
                           leg-id=${leg.id}
                           name=${leg.name}
@@ -515,13 +818,13 @@ export class NhScreenStudio extends LitElement {
                           .capabilities=${caps}
                           status=${cardSt.status}
                           gate-reason=${cardSt.gateReason}
-                          ?selected=${this.selectedLegId === leg.id}
+                          ?selected=${!this.selectedChainNode && this.selectedLegId === leg.id}
                           ?draft-new=${(tpl.new_leg_ids || []).includes(leg.id)}
                           draggable
                           ?can-move-prev=${idx > 0}
-                          ?can-move-next=${idx < tpl.leg_ids.length - 1}
-                          @nh-leg-select=${() => { this.selectedLegId = leg.id; this.selectedTplId = tpl.id; }}
-                          @nh-leg-move=${(e: CustomEvent<{ direction: "prev" | "next" }>) => void this._moveLeg(tpl.id, leg.id, idx + (e.detail.direction === "prev" ? -1 : 1))}
+                          ?can-move-next=${idx < chainItems.length - 1}
+                          @nh-leg-select=${() => { this.selectedLegId = leg.id; this.selectedTplId = tpl.id; this.selectedChainNode = null; this.hookDraft = null; }}
+                          @nh-leg-move=${(e: CustomEvent<{ direction: "prev" | "next" }>) => void this._moveChainItem(tpl.id, idx, idx + (e.detail.direction === "prev" ? -1 : 1))}
                           @nh-leg-toggle=${() => void this._setLegAttr(leg.id, "enabled", !leg.enabled)}
                           @nh-leg-remove=${() => void this._removeLeg(tpl.id, leg.id)}
                         ></nh-leg-card>
@@ -550,6 +853,7 @@ export class NhScreenStudio extends LitElement {
         leg-id=${selLeg?.id || ""}
         provider-label=${selLeg ? (this.providersMap[selLeg.provider_id] || "") : ""}
         model-id=${selLeg?.model_id || ""}
+        ?turn-limit-eligible=${turnLimitEligible}
         .preset=${selLeg?.error_script_preset || "standard"}
         .script=${selLeg?.error_script || {}}
         @nh-close=${() => { this.scriptDlgOpen = false; }}
@@ -584,6 +888,7 @@ export class NhScreenStudio extends LitElement {
         simMaxContext: this.simMaxContext,
         simMaxOutput: this.simMaxOutput,
         simTurnRequests: this.simTurnRequests,
+        simTurnLimitScope: this.simTurnLimitScope,
         simResult: this.simResult,
         busy: this.busy,
         onCreateName: (v) => { this.createName = v; },
@@ -602,6 +907,7 @@ export class NhScreenStudio extends LitElement {
         onSimMaxContext: (v) => { this.simMaxContext = v; },
         onSimMaxOutput: (v) => { this.simMaxOutput = v; },
         onSimTurnRequests: (v) => { this.simTurnRequests = v; },
+        onSimTurnLimitScope: (v) => { this.simTurnLimitScope = v; },
         onSimRun: () => void this._runSim(),
         onSimClose: () => this.querySelector<NhDialog>("#studio-sim-dlg")?.close(),
       })}
@@ -614,12 +920,17 @@ export class NhScreenStudio extends LitElement {
       const tool = this.cloneSourceId ? "clone_template" : "create_template";
       const args = this.cloneSourceId ? { from_template: this.cloneSourceId, name: this.createName.trim() } : { name: this.createName.trim() };
       await applyDraftOpWithState(tool, args, (prev, res) => {
-        const tplObj = res.template as { id?: string; stop_on_turn_limit?: boolean } | undefined;
+        const tplObj = res.template as { id?: string; items?: ChainItem[] } | undefined;
         const id = String(tplObj?.id ?? res.template_id ?? `tpl-${Date.now()}`);
         const src = this.cloneSourceId ? prev.templates.find((t) => t.id === this.cloneSourceId) : undefined;
-        const legIds = src ? [...src.leg_ids] : [];
-        const stopOnTurnLimit = Boolean(tplObj?.stop_on_turn_limit ?? src?.stop_on_turn_limit ?? false);
-        prev.templates = [{ id, name: this.createName.trim(), sort_order: 0, leg_ids: legIds, stop_on_turn_limit: stopOnTurnLimit }, ...prev.templates].map((x, i) => ({ ...x, sort_order: i }));
+        const clonedItems = Array.isArray(tplObj?.items)
+          ? structuredClone(tplObj.items)
+          : (src ? structuredClone(getChainItems(src)) : []);
+        const legIds = extractLegIds(clonedItems);
+        prev.templates = [
+          { id, name: this.createName.trim(), sort_order: 0, leg_ids: legIds, items: clonedItems },
+          ...prev.templates,
+        ].map((x, i) => ({ ...x, sort_order: i }));
         return prev;
       }, this.version);
       this.querySelector<NhDialog>("#studio-create-tpl-dlg")?.close();
@@ -654,6 +965,13 @@ export class NhScreenStudio extends LitElement {
         p.templates = p.templates.filter((x) => x.id !== this.deleteTplId);
         return p;
       }, this.version);
+      if (this.selectedChainNode?.tplId === this.deleteTplId) {
+        this.selectedChainNode = null;
+        this.hookDraft = null;
+      }
+      if (this.selectedTplId === this.deleteTplId) {
+        this.selectedTplId = this._templates()[0]?.id || "";
+      }
       this.querySelector<NhDialog>("#studio-del-tpl-dlg")?.close();
       pushToast({ variant: "success", title: `Đã xóa Template "${this.deleteTplName}"` });
     } catch (err) {
@@ -685,6 +1003,7 @@ export class NhScreenStudio extends LitElement {
       if (maxOut !== undefined) body.requested_max_output = maxOut;
       const turnReq = parseNonNegInt(this.simTurnRequests, "Số lượt đã gọi");
       if (turnReq !== undefined) body.turn_request_count = turnReq;
+      body.turn_limit_scope = this.simTurnLimitScope;
 
       const d = await ensureActiveDraft(this.version);
       try {

@@ -1,0 +1,46 @@
+"""Public exports for L3_protocol_bridge/outbound_ua_policy."""
+from __future__ import annotations
+
+from .atom import (
+    AUTH_HEADER_KEYS,
+    HDR_TOKEN_RE,
+    RAW_SDK_UA_SUBSTRINGS,
+    STRIP_OUTBOUND_HDRS,
+    UA_MODES,
+    _HDR_TOKEN_RE,
+    _STRIP_PROV_HDRS,
+    build_attempt_base_headers,
+    extract_inbound_user_agent,
+    extract_provider_headers,
+    extract_provider_ua_config,
+    is_clean_ascii,
+    is_raw_sdk_user_agent,
+    resolve_effective_ua_policy,
+    resolve_outbound_ua,
+    resolve_probe_user_agent,
+    sanitize_custom_headers,
+    set_header_ci,
+    val,
+)
+
+__all__ = [
+    "AUTH_HEADER_KEYS",
+    "HDR_TOKEN_RE",
+    "RAW_SDK_UA_SUBSTRINGS",
+    "STRIP_OUTBOUND_HDRS",
+    "UA_MODES",
+    "_HDR_TOKEN_RE",
+    "_STRIP_PROV_HDRS",
+    "build_attempt_base_headers",
+    "extract_inbound_user_agent",
+    "extract_provider_headers",
+    "extract_provider_ua_config",
+    "is_clean_ascii",
+    "is_raw_sdk_user_agent",
+    "resolve_effective_ua_policy",
+    "resolve_outbound_ua",
+    "resolve_probe_user_agent",
+    "sanitize_custom_headers",
+    "set_header_ci",
+    "val",
+]

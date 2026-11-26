@@ -5,7 +5,7 @@ Layer: L4a_cli
 Tx: owner
 CLI: nhctl catalog|provider | Tool: list_catalog
 Test File: tests/atoms/test_L4a_cli_catalog_providers.py
-Verified At: 2026-11-25 10:08
+Verified At: 2026-11-25 21:40
 
 ## 1. Trách Nhiệm Nguyên Tử
 Các helper phân tích cờ/JSON/HTTP (`_parse_bool`, `_parse_json`, `_collect`, `_http_get_json`) và handler lệnh CLI cho `catalog list` và `provider list|add|update|delete|probe`.
@@ -21,4 +21,4 @@ Các helper phân tích cờ/JSON/HTTP (`_parse_bool`, `_parse_json`, `_collect`
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_catalog_providers.py`
-- Passed: `4/4` PASS (`atom.py`: `247` lines)
+- Passed: `5/5` PASS (`atom.py`: `250` lines)

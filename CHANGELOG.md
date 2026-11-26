@@ -2,6 +2,62 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.8] - 2026-11-25
+
+> Agent: **Antigravity** · Session Ref: `antigravity/e8c34aef-110b`
+
+### Added
+- **Chính sách `User-Agent` 3 chế độ & Custom Headers cho Provider:**
+  - `L3_protocol_bridge/outbound_ua_policy` (`atom.py`, `230L`): hỗ trợ `ua_mode` (`"passthrough"` | `"fallback"` nhận diện 10 raw SDK client như `python-httpx`, `openai/python`, `openai-python`, `python-requests`, `curl`, `axios`, `node-fetch`, `go-http-client`, `undici`, `aiohttp` | `"override"`), `user_agent`, và `extra_headers`/`headers` lưu trong `providers.extra_json` (bảo toàn khóa hiện có như `issuer_scope`), bóc tách header auth/hop-by-hop và nối gộp `anthropic-beta` không phân biệt hoa/thường.
+  - `L1_persistence/repo_catalog_policy` (`248L`): `merge_provider_extra` hợp nhất từng phần và chống trùng header.
+  - Tích hợp xuyên suốt `outbound_wire_headers`, `outbound_translator` (giữ UA/header qua retry `RC11`), `outbound_probe_and_pin` (`build_probe_request`), `POST/PATCH /api/providers`, `nhctl provider add|create|update --ua-mode --user-agent --headers-json/--extra-headers-json`, và form `#prov-dlg` (`ui/src/screens/screen-providers-dialogs.ts`).
+- **Kích hoạt lại Key (`dead`/`cooldown`/`disabled` → `active`) & Trạng thái `disabled`:**
+  - Migration idempotent tái dựng `leg_credentials` cho phép `status = 'disabled'` mà không mất dữ liệu.
+  - `PATCH /api/keys/{id}` và `nhctl key update <id> --status active|disabled` xóa sạch `last_error` & `cooldown_until`, nạp lại RAM snapshot; `POST /api/keys/{id}/test` và `nhctl key test <id>` (cùng enforce `Permission.CATALOG_MUTATE`) tự động chuyển key không-active về `active` khi probe HTTP `200`.
+  - Web UI `ui/src/screens/screen-providers.ts`: hiển thị badge trạng thái (`active` / đếm ngược `cooldown` / `dead` / `disabled` / `reauth_required`), `.nh-key-item__error` (`last_error`), và nút **"Kích hoạt lại"**.
+- **Chain Hook Nodes (`override_ua` / `set_headers`) & Composable Sub-Chains ("1 dây có thể là 1 leg"):**
+  - `L1_persistence/schema_chain_ddl` (`71L`) & `repo_template_chains` (`211L`): bảng `template_items` + 2 index (`idx_tpl_items_leg`, `idx_tpl_items_sub`), backfill tự động từ `template_legs`.
+  - `L2_domain/chain_expander` (`249L`) & `draft_ops_chains` (`249L`): duyệt `template_items` theo `sort_order`, Hook cập nhật ngữ cảnh `ua_mode`/`user_agent`/`headers` cho các leg đứng sau (hook sau ghi đè hook trước), mở rộng đệ quy sub-template hỗ trợ Diamond DAG đồng thời chặn chu trình tại `draft_validator` và runtime (`active_path`).
+  - `L4a_cli/cli_routing_draft_chains` (`207L`): thêm `nhctl draft hook add|update|move|remove` và `nhctl draft subchain add|move|remove` (giữ nguyên `22/22` tool parity `Rule B7` và hỗ trợ `set_attribute(attr="items")` cho UI).
+  - Web UI (`ui/src/lib/draft-store.ts`, `ui/src/screens/screen-studio-chain.ts`, `screen-studio.ts`, `screen-studio-dialogs.ts`, `screen-studio-drag.ts`, `screen-clients.ts`): thêm `+ Hook`, `+ Dây con` (lọc vòng lặp), Inspector hook/sub-chain, kéo thả/sắp xếp lại và kiểm tra `ClientGateTemplate` đệ quy.
+- **2 Phạm vi Giới hạn Lượt (`turn_limit_scope`: `turn` vs `session`):**
+  - `L1_persistence/turn_session_tracker` (`233L`) & `turn_usage_tracker` (`246L`): hỗ trợ `turn_limit_scope` (`"turn"` theo `(session_id, turn_id)` | `"session"` theo `session_id`), migration thêm cột `turn_limit_scope` trên `providers`, `legs`, `leg_credentials`, hoạt động cả khi `turn_source="fallback"`.
+  - CLI (`--turn-limit-scope` trên `provider`, `leg`, `key update`, `draft simulate`), HTTP (`POST/PATCH`, `POST /api/routing/simulate`), và UI `<nh-segmented>` chuyển đổi **"Theo lượt prompt"** / **"Theo phiên"** cạnh ngưỡng trong modal Provider/Leg/Key và Studio Simulator (`#studio-sim-dlg`).
+
+### Changed
+- **Chuyển `stop_on_turn_limit` từ Template-level sang Per-Leg `error_script["turn_limit"]`:**
+  - Bổ sung lớp thứ 7 `"turn_limit"` vào `ERROR_CLASSES` và các preset (`error_script_rules`, `<nh-error-script-dialog>`), mặc định `next_leg`, tùy chọn `stop` (`return_400` trả HTTP `400`).
+  - Thêm `L2_domain/turn_limit_validator` (`92L`), `L4a_cli/cli_catalog_validation` (`53L`), `L4b_http/http_catalog_validation` (`80L`), `L4b_http/http_routing_sim` (`107L`): chỉ cho phép cấu hình `turn_limit -> stop` (HTTP `400`) khi leg có ít nhất một ngưỡng `max_requests_per_turn > 0` ở bản thân leg, provider hoặc credential; khóa/giải thích rõ trên UI khi không đủ điều kiện.
+  - Gỡ switch `stop_on_turn_limit` khỏi Studio Inspector (giữ nguyên cột `templates.stop_on_turn_limit` trong SQLite để tương thích ngược) và thực thi `is_leg_stop_on_turn_limit(cand.leg)` trong `upstream_http_executor`, `routing_candidate_picker`, `routing_selector`.
+
+### Fixed
+- **Ngăn giết nhầm Key khỏe khi upstream trả `403 client_not_allowed`:**
+  - `L2_domain/error_script_classifier/atom.py`: phân loại HTTP `403` chứa `client_not_allowed` **trước** nhánh chung `401/403 -> key_exhausted`, trả về lỗi policy non-credential với `force_next_leg=True` và không ghi mutation lên key, giữ nguyên key #1/`#2` ở trạng thái `active` và chuyển thẳng sang leg tiếp theo.
+- **M7 Phase 2 Tier 5 Remediation (`A1–A6`):**
+  - `A1` (`L2_domain/chain_expander/atom.py`): `apply_hook_to_context` xóa header `User-Agent` cũ (không phân biệt hoa/thường) từ `set_headers` trước đó khi áp hook `override_ua` (hoặc hook có `ua_mode`/`user_agent` tường minh), bảo đảm thứ tự ưu tiên theo vị trí node trên dây.
+  - `A2` (`L3_protocol_bridge/upstream_http_executor/atom.py`): loại trừ các credential đã chuyển sang `dead`/`cooldown`/`reauth_required`/`disabled` hoặc cạn turn limit cấp credential trên nhánh trước khỏi các nhánh sau trong cùng một request Diamond DAG, đồng thời vẫn cho phép key khỏe bị `403 client_not_allowed` thử lại qua nhánh có hook UA khác (`B2`); bảo toàn ngữ cảnh hook truyền tuyến tính qua sub-chain theo hợp đồng hiện hữu.
+  - `A3` (`L2_domain/routing_selector/atom.py`): `simulate()` đặt `uniform_session_count=0` khi `turn_limit_scope="turn"` để tách biệt mô phỏng `"turn"` vs `"session"` (giữ tương thích leg mixed-scope khi `"session"`/`None`).
+  - `A4` (`L4b_http/http_catalog_keys/atom.py`): `POST /api/keys/{cred_id}/test` đọc lại trạng thái credential mới nhất trong `run_rw(...)` sau khi `await probe_target_http(...)` xong; hủy tự động kích hoạt lại nếu key bị `PATCH` sang `"disabled"` đồng thời trong lúc probe đang chạy (vẫn cho phép kích hoạt lại khi key vốn `"disabled"` từ trước `B5`).
+  - `A5` (`L1_persistence/repo_catalog_policy/atom.py`): `_error_script_wants_stop` chuẩn hóa `.strip().lower() in {"stop", "return_400"}` đồng bộ với `turn_limit_validator` & `draft_validator`.
+  - `A6` (`ui/src/screens/screen-studio.ts`): làm mới `hookDraft` (hoặc xóa nếu là node `template`) khi `_load` / SSE `routing_committed` cập nhật nội dung node đang chọn, tránh giữ nháp hook cũ.
+
+### Live Recovery & Probe Verification (`d:\Code\nh-router\data\nh_router.db`)
+- Tạo online SQLite backup `d:\Code\nh-router\data\nh_router.db.bak-20261125` (`1,232,896` bytes) qua `sqlite3.Connection.backup()` trước mọi thao tác ghi.
+- Chạy `init_database(r"d:\Code\nh-router\data\nh_router.db")` (`tables_count=20`, bảo toàn 100% số dòng ở mọi bảng cũ, backfill `template_items = 15 == template_legs`, áp `leg_credentials.status_disabled_check` và `*.turn_limit_scope`).
+- Cấu hình `prov-xingchi-api` (`extra_json`: `{"ua_mode": "override", "user_agent": "codex_cli_rs/0.39.0"}`), kích hoạt lại `cred-e04f23fcb6d7` (`sk-••••••••01f5`) và `cred-6e452901b1ec` (`sk-••••••••4df0`) về `status = "active"`, `last_error = ""`, `cooldown_until = 0.0`.
+- Probe trực tiếp `https://api.xingchiapi.com/v1/models` qua `python -m app.cli key test <id> --timeout 15 --json` (nạp `NH_ROUTER_SECRET_KEY` chỉ trong RAM từ `data\.secret_key` và xóa ngay trong `finally`, không ghi/in secret):
+  - `cred-e04f23fcb6d7`: `"ok": true`, `"models": ["gpt-6.1-sol"]`, `"models_count": 1`, `"latency_ms": 2705.31`, zero `client_not_allowed`.
+  - `cred-6e452901b1ec`: `"ok": true`, `"models": ["gpt-6.1-sol"]`, `"models_count": 1`, `"latency_ms": 4179.6`, zero `client_not_allowed`.
+
+### Tests & Docs
+- Nâng SemVer `0.4.7 → 0.4.8` tại `app/__init__.py`, `pyproject.toml`, `ui/package.json` và build lại `ui/dist/` (`UI_VERSION = "0.4.8"`).
+- **Frontend (`ui/`):** `npx vitest run` (`39` files / `155/155` tests PASS, `0` Lit warnings, thêm regression `A6`) + `npm run build` (`tsc && vite build` PASS).
+- **Backend, E2E & Integration (`M7 Phase 1 + Phase 2 Tier 5 PASS`):** `C:\Python314\python.exe -m app.cli --json map` (`114/114 APPROVED`: `L0: 6, L1: 26, L2: 25, L3: 22, L4a: 17, L4b: 18`), `app.cli --json schema` (`22/22` parity + các tùy chọn mới), `app.cli --json doctor` (`exit 0`), `tests/test_design_spec.py` (`14/14` PASS), `tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"` (`9/9` PASS), `tests/e2e/` (**`252/252` PASS**: `93/93` Tier 1 + `96/96` Tier 2 + `15/15` Tier 3 + `11/11` Tier 4 + `24/24` Tier 5 + `13/13` `test_v048_tier5_adversarial.py`, `144` existing + `108` `v0.4.8`), `tests/integration/` (**`22/22` PASS**).
+- **M7 Phase 2 Tier 5 Adversarial Suite:** Tạo `tests/e2e/test_v048_tier5_adversarial.py` (`13` kịch bản hộp đen cho `A1–A5` & `B1–B8`), bổ sung unit tests cho `chain_expander`, `upstream_http_executor`, `routing_selector`, `http_catalog_keys`, `repo_catalog_policy` và cập nhật `Passed: M/N` trong các `ATOM.md` liên quan.
+- **M7 Phase 1 Test & Isolation Fixes (không sửa `app/`/`ui/`):** Cập nhật 7 test setup/assertion lỗi thời/mock queue trong `tests/e2e/test_v048_tier{1_chains_and_turn_limits,2_chains_and_turn_limits_boundaries,3_pairwise}.py`, `tests/integration/{test_logging_migration_and_retention,test_turn_limit_e2e}.py`, `tests/atoms/test_L1_sqlite_log_writer.py`, và cô lập `NH_ROUTER_PORT` động trong `tests/e2e/conftest.py` (`isolated_env`) tránh đụng daemon live trên `:8000`.
+- **Docs đã cập nhật:** [`SPEC.md`](SPEC.md), [`CHANGELOG.md`](CHANGELOG.md), [`README.md`](README.md), [`AGENTS.md`](AGENTS.md), [`app/AGENTS.md`](app/AGENTS.md), [`ui/AGENTS.md`](ui/AGENTS.md), [`skills/routing-studio-agent/SKILL.md`](skills/routing-studio-agent/SKILL.md), [`docs/backend/TURN-LIMIT-SPEC.md`](docs/backend/TURN-LIMIT-SPEC.md), [`docs/guides/CLI-GUIDE.md`](docs/guides/CLI-GUIDE.md).
+- **Docs giữ nguyên (không bị ảnh hưởng trong phạm vi M6):** `docs/ATOMIC-ARCHITECTURE-RULES.md`, `docs/BACKEND-PLAN.md`, `docs/BACKEND-SPEC.md`, `docs/BACKEND-AUDIT-2026-11-20.md`, `docs/UI-AUDIT-2026-11-20.md`, `docs/design/COMPONENTS.md`, `docs/design/UI-SPEC.md`, `docs/guides/{USER-GUIDE,OPERATIONS}.md`, `docs/backend/{ATOM-DEV-GUIDE,LOGGING-SPEC,LOGGING-IMPLEMENTATION-PLAN,BUILD-AND-5-ROUND-AUDIT-REPORT}.md`.
+
 ## [0.4.7] - 2026-11-25
 
 > Agent: **Antigravity** · Session Ref: `antigravity/e8c34aef-110b`

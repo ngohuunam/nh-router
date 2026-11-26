@@ -20,6 +20,70 @@ export const LEG_CAP_META: Record<LegCapKey, { name: string; desc: string }> = {
   VIDEO: { name: "VIDEO", desc: "Sinh video" },
 };
 
+export type UaMode = "passthrough" | "fallback" | "override";
+export type TurnLimitScope = "turn" | "session";
+
+export const UA_MODE_OPTIONS: Array<{ value: UaMode; label: string }> = [
+  { value: "passthrough", label: "Passthrough (giữ UA client)" },
+  { value: "fallback", label: "Fallback (thay khi thiếu / SDK thô)" },
+  { value: "override", label: "Override (luôn gửi UA cấu hình)" },
+];
+
+export const TURN_SCOPE_OPTIONS: Array<{ value: TurnLimitScope; label: string }> = [
+  { value: "turn", label: "Theo lượt prompt" },
+  { value: "session", label: "Theo phiên" },
+];
+
+export function formatExtraHeadersText(rawObj: unknown): string {
+  if (!rawObj || typeof rawObj !== "object" || Array.isArray(rawObj)) return "";
+  return Object.entries(rawObj as Record<string, unknown>)
+    .filter(([k, v]) => k.trim() !== "" && v !== undefined && v !== null && typeof v !== "object")
+    .map(([k, v]) => `${k.trim()}: ${String(v).trim()}`)
+    .join("\n");
+}
+
+export function parseExtraHeadersText(raw: string): { headers: Record<string, string>; error: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { headers: {}, error: "" };
+  if (trimmed.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(trimmed) as unknown;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return { headers: {}, error: "JSON headers phải là object dạng {\"Tên-Header\": \"giá trị\"}." };
+      }
+      const out: Record<string, string> = {};
+      for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+        const key = k.trim();
+        if (!key || /\s/.test(key)) {
+          return { headers: {}, error: `Tên header "${key || k}" không hợp lệ (không chứa khoảng trắng).` };
+        }
+        if (v === null || v === undefined || typeof v === "object") {
+          return { headers: {}, error: `Giá trị header "${key}" phải là chuỗi hoặc số.` };
+        }
+        out[key] = String(v).trim();
+      }
+      return { headers: out, error: "" };
+    } catch {
+      return { headers: {}, error: "JSON headers không hợp lệ." };
+    }
+  }
+  const out: Record<string, string> = {};
+  for (const line of raw.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const idx = line.indexOf(":");
+    if (idx <= 0) {
+      return { headers: {}, error: "Mỗi dòng header cần dạng Tên-Header: giá trị" };
+    }
+    const name = line.slice(0, idx).trim();
+    const val = line.slice(idx + 1).trim();
+    if (!name || /\s/.test(name)) {
+      return { headers: {}, error: `Tên header "${name || line}" không hợp lệ (không chứa khoảng trắng).` };
+    }
+    out[name] = val;
+  }
+  return { headers: out, error: "" };
+}
+
 export interface ProviderFormState {
   id: string;
   name: string;
@@ -35,8 +99,15 @@ export interface ProviderFormState {
   quota_limit: string;
   max_requests_per_turn: string;
   allow_requests_per_turn: string;
+  turn_limit_scope: TurnLimitScope;
   turn_limit_error_patterns: string;
+  ua_mode: UaMode;
+  user_agent: string;
+  extra_headers_text: string;
+  raw_extra: Record<string, unknown>;
 }
+
+export type ProviderFieldKey = Exclude<keyof ProviderFormState, "raw_extra">;
 
 export interface LegFormState {
   id: string;
@@ -50,6 +121,7 @@ export interface LegFormState {
   allow_output_up_to: string;
   max_requests_per_turn: string;
   allow_requests_per_turn: string;
+  turn_limit_scope: TurnLimitScope;
   capabilities: LegCapsMap;
   copy_keys_from_leg_id: string;
   copy_provider_keys: boolean;
@@ -63,7 +135,8 @@ export type LegFieldKey =
   | "max_output"
   | "allow_output_up_to"
   | "max_requests_per_turn"
-  | "allow_requests_per_turn";
+  | "allow_requests_per_turn"
+  | "turn_limit_scope";
 
 export function syncTurnLimitPair(prevMax: string, prevAllow: string, nextMax: string): string {
   const trimmed = nextMax.trim();
@@ -111,10 +184,11 @@ export function renderProviderDialogs(opts: {
   keySecret: string;
   keyMaxTurns?: string;
   keyAllowTurns?: string;
+  keyTurnLimitScope?: TurnLimitScope;
   keyCopyFromId: string;
   deleteConfirmTitle: string;
   busy: boolean;
-  onProvField: (k: keyof ProviderFormState, v: string) => void;
+  onProvField: (k: ProviderFieldKey, v: string) => void;
   onProvSave: () => void;
   onProvDelete: () => void;
   onProvClose: () => void;
@@ -126,7 +200,7 @@ export function renderProviderDialogs(opts: {
   onLegDelete: () => void;
   onLegClose: () => void;
   onProbeModels: () => void;
-  onKeyField: (k: "label" | "secret" | "max_requests_per_turn" | "allow_requests_per_turn", v: string) => void;
+  onKeyField: (k: "label" | "secret" | "max_requests_per_turn" | "allow_requests_per_turn" | "turn_limit_scope", v: string) => void;
   onKeyCopyFromChange: (credId: string) => void;
   onKeySave: () => void;
   onKeyClose: () => void;
@@ -138,6 +212,7 @@ export function renderProviderDialogs(opts: {
   const keyEditId = String(opts.keyEditCredId || "");
   const keyMax = String(opts.keyMaxTurns ?? "");
   const keyAllow = String(opts.keyAllowTurns ?? "");
+  const keyScope: TurnLimitScope = opts.keyTurnLimitScope === "session" ? "session" : "turn";
   const mc = Number(lf.max_context);
   const ac = Number(lf.allow_context_up_to);
   const mo = Number(lf.max_output);
@@ -153,7 +228,8 @@ export function renderProviderDialogs(opts: {
   const provTurnErr = validateTurnLimitPair(pf.max_requests_per_turn, pf.allow_requests_per_turn);
   const legTurnErr = validateTurnLimitPair(lf.max_requests_per_turn, lf.allow_requests_per_turn);
   const keyTurnErr = validateTurnLimitPair(keyMax, keyAllow);
-  const provInvalid = !pf.name.trim() || !pf.base_url.trim() || Boolean(provTurnErr.maxErr || provTurnErr.allowErr);
+  const headersParsed = parseExtraHeadersText(pf.extra_headers_text);
+  const provInvalid = !pf.name.trim() || !pf.base_url.trim() || Boolean(provTurnErr.maxErr || provTurnErr.allowErr || headersParsed.error);
   const legInvalid = !lf.model_id.trim() || Boolean(mcErr || acErr || moErr || aoErr || legTurnErr.maxErr || legTurnErr.allowErr);
   const keyInvalid = Boolean(keyTurnErr.maxErr || keyTurnErr.allowErr) || (!keyEditId && !opts.keyCopyFromId && !opts.keySecret.trim());
   const copySwitchLabel = lf.copy_keys_from_leg_id
@@ -181,9 +257,49 @@ export function renderProviderDialogs(opts: {
           ${pf.billing_mode === "subscription"
             ? html`<nh-form-field label="Hạn mức gói (số)" type="number" .value=${pf.quota_limit} @nh-input=${(e: CustomEvent) => opts.onProvField("quota_limit", e.detail.value)}></nh-form-field>`
             : nothing}
-          <nh-form-field label="Giới hạn lượt/prompt tối đa (max)" type="number" placeholder="Để trống = không giới hạn" hint="Ví dụ: 20 lượt" error=${provTurnErr.maxErr} .value=${pf.max_requests_per_turn} @nh-input=${(e: CustomEvent) => opts.onProvField("max_requests_per_turn", e.detail.value)}></nh-form-field>
-          <nh-form-field label="Ngưỡng xoay sớm (allow, mặc định max-2)" type="number" placeholder="Tự động max - 2" hint="Áp dụng chung toàn bộ leg thuộc Provider" error=${provTurnErr.allowErr} .value=${pf.allow_requests_per_turn} @nh-input=${(e: CustomEvent) => opts.onProvField("allow_requests_per_turn", e.detail.value)}></nh-form-field>
         </div>
+        <div class="nh-turn-limit-box">
+          <div class="nh-grid-2">
+            <nh-form-field label="Giới hạn lượt/prompt tối đa (max)" type="number" placeholder="Để trống = không giới hạn" hint="Ví dụ: 20 lượt" error=${provTurnErr.maxErr} .value=${pf.max_requests_per_turn} @nh-input=${(e: CustomEvent) => opts.onProvField("max_requests_per_turn", e.detail.value)}></nh-form-field>
+            <nh-form-field label="Ngưỡng xoay sớm (allow, mặc định max-2)" type="number" placeholder="Tự động max - 2" hint="Áp dụng chung toàn bộ leg thuộc Provider" error=${provTurnErr.allowErr} .value=${pf.allow_requests_per_turn} @nh-input=${(e: CustomEvent) => opts.onProvField("allow_requests_per_turn", e.detail.value)}></nh-form-field>
+          </div>
+          <div class="nh-turn-limit-box__scope">
+            <nh-segmented
+              size="sm"
+              label="Phạm vi giới hạn lượt"
+              .options=${TURN_SCOPE_OPTIONS}
+              .value=${pf.turn_limit_scope || "turn"}
+              @nh-change=${(e: CustomEvent<{ value: string }>) => opts.onProvField("turn_limit_scope", e.detail.value)}
+            ></nh-segmented>
+          </div>
+        </div>
+        <div class="nh-grid-2">
+          <nh-select
+            label="Chế độ User-Agent"
+            hint="passthrough: giữ UA client; fallback: thay khi thiếu/SDK thô; override: ép UA cấu hình"
+            .options=${UA_MODE_OPTIONS}
+            .value=${pf.ua_mode || "passthrough"}
+            @nh-change=${(e: CustomEvent<{ value: string }>) => opts.onProvField("ua_mode", e.detail.value)}
+          ></nh-select>
+          <nh-form-field
+            label="User-Agent cấu hình"
+            monospace
+            placeholder="vd: HermesAgent/1.0"
+            hint="Áp dụng khi chọn Override hoặc Fallback"
+            .value=${pf.user_agent}
+            @nh-input=${(e: CustomEvent) => opts.onProvField("user_agent", e.detail.value)}
+          ></nh-form-field>
+        </div>
+        <nh-form-field
+          kind="textarea"
+          monospace
+          label="Headers tùy chỉnh (mỗi dòng Tên: giá trị)"
+          placeholder="X-Custom-Header: value&#10;Accept-Language: vi-VN"
+          hint="Hỗ trợ từng dòng Tên: giá trị hoặc JSON object; auth/hop-by-hop headers bị bỏ qua ở backend"
+          error=${headersParsed.error}
+          .value=${pf.extra_headers_text}
+          @nh-input=${(e: CustomEvent) => opts.onProvField("extra_headers_text", e.detail.value)}
+        ></nh-form-field>
         <div class="nh-url-preview" aria-live="polite">
           <div class="nh-url-preview__head">
             <span>URL &amp; Header thực tế router sẽ gửi</span>
@@ -258,8 +374,21 @@ export function renderProviderDialogs(opts: {
           <nh-form-field label="Cổng cho phép context tới" type="number" hint="Request vượt ngưỡng sẽ bị chặn ở AND-Gate" error=${acErr} .value=${lf.allow_context_up_to} @nh-input=${(e: CustomEvent) => opts.onLegField("allow_context_up_to", e.detail.value)}></nh-form-field>
           <nh-form-field label="Max output tối đa (token)" type="number" error=${moErr} .value=${lf.max_output} @nh-input=${(e: CustomEvent) => opts.onLegField("max_output", e.detail.value)}></nh-form-field>
           <nh-form-field label="Cổng cho phép output tới" type="number" hint="Request đòi max_tokens vượt ngưỡng sẽ bị chặn" error=${aoErr} .value=${lf.allow_output_up_to} @nh-input=${(e: CustomEvent) => opts.onLegField("allow_output_up_to", e.detail.value)}></nh-form-field>
-          <nh-form-field label="Giới hạn lượt/prompt tối đa (max)" type="number" placeholder="Để trống = theo Provider/không giới hạn" error=${legTurnErr.maxErr} .value=${lf.max_requests_per_turn} @nh-input=${(e: CustomEvent) => opts.onLegField("max_requests_per_turn", e.detail.value)}></nh-form-field>
-          <nh-form-field label="Ngưỡng xoay sớm (allow, mặc định max-2)" type="number" placeholder="Tự động max - 2" error=${legTurnErr.allowErr} .value=${lf.allow_requests_per_turn} @nh-input=${(e: CustomEvent) => opts.onLegField("allow_requests_per_turn", e.detail.value)}></nh-form-field>
+        </div>
+        <div class="nh-turn-limit-box">
+          <div class="nh-grid-2">
+            <nh-form-field label="Giới hạn lượt/prompt tối đa (max)" type="number" placeholder="Để trống = theo Provider/không giới hạn" error=${legTurnErr.maxErr} .value=${lf.max_requests_per_turn} @nh-input=${(e: CustomEvent) => opts.onLegField("max_requests_per_turn", e.detail.value)}></nh-form-field>
+            <nh-form-field label="Ngưỡng xoay sớm (allow, mặc định max-2)" type="number" placeholder="Tự động max - 2" error=${legTurnErr.allowErr} .value=${lf.allow_requests_per_turn} @nh-input=${(e: CustomEvent) => opts.onLegField("allow_requests_per_turn", e.detail.value)}></nh-form-field>
+          </div>
+          <div class="nh-turn-limit-box__scope">
+            <nh-segmented
+              size="sm"
+              label="Phạm vi giới hạn lượt"
+              .options=${TURN_SCOPE_OPTIONS}
+              .value=${lf.turn_limit_scope || "turn"}
+              @nh-change=${(e: CustomEvent<{ value: string }>) => opts.onLegField("turn_limit_scope", e.detail.value)}
+            ></nh-segmented>
+          </div>
         </div>
         ${opts.legIsEdit
           ? html`<nh-form-field
@@ -333,9 +462,20 @@ export function renderProviderDialogs(opts: {
             </div>`
           : (!keyEditId ? html`<p class="nh-kpi-sub" style="margin:0;">Key sẽ được sao chép mã hóa trực tiếp trên server mà không cần nhập lại chuỗi bí mật.</p>` : nothing)}
         ${keyEditId || !opts.keyCopyFromId
-          ? html`<div class="nh-grid-2">
-              <nh-form-field label="Giới hạn lượt/prompt tối đa (max)" type="number" placeholder="Để trống = không giới hạn" error=${keyTurnErr.maxErr} .value=${keyMax} @nh-input=${(e: CustomEvent) => opts.onKeyField("max_requests_per_turn", e.detail.value)}></nh-form-field>
-              <nh-form-field label="Ngưỡng xoay sớm (allow, mặc định max-2)" type="number" placeholder="Tự động max - 2" error=${keyTurnErr.allowErr} .value=${keyAllow} @nh-input=${(e: CustomEvent) => opts.onKeyField("allow_requests_per_turn", e.detail.value)}></nh-form-field>
+          ? html`<div class="nh-turn-limit-box">
+              <div class="nh-grid-2">
+                <nh-form-field label="Giới hạn lượt/prompt tối đa (max)" type="number" placeholder="Để trống = không giới hạn" error=${keyTurnErr.maxErr} .value=${keyMax} @nh-input=${(e: CustomEvent) => opts.onKeyField("max_requests_per_turn", e.detail.value)}></nh-form-field>
+                <nh-form-field label="Ngưỡng xoay sớm (allow, mặc định max-2)" type="number" placeholder="Tự động max - 2" error=${keyTurnErr.allowErr} .value=${keyAllow} @nh-input=${(e: CustomEvent) => opts.onKeyField("allow_requests_per_turn", e.detail.value)}></nh-form-field>
+              </div>
+              <div class="nh-turn-limit-box__scope">
+                <nh-segmented
+                  size="sm"
+                  label="Phạm vi giới hạn lượt"
+                  .options=${TURN_SCOPE_OPTIONS}
+                  .value=${keyScope}
+                  @nh-change=${(e: CustomEvent<{ value: string }>) => opts.onKeyField("turn_limit_scope", e.detail.value)}
+                ></nh-segmented>
+              </div>
             </div>`
           : nothing}
       </div>`}

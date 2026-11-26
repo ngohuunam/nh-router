@@ -6,7 +6,7 @@ Tx: owner
 CLI: nhctl state|catalog|leg|draft create
 Tool: get_route_state, list_catalog, get_leg_stats, create_draft
 Test File: tests/atoms/test_L2_draft_ops_read.py
-Verified At: 2026-11-23 06:42
+Verified At: 2026-11-25 19:50
 
 ## 1. Trách Nhiệm Nguyên Tử
 Cung cấp 3 công cụ đọc (`get_route_state`, `list_catalog`, `get_leg_stats`), tạo bản nháp (`create_draft`), và các helper tải/lưu draft dùng chung cho `draft_ops_templates` và `draft_ops_legs`.
@@ -20,5 +20,5 @@ Cung cấp 3 công cụ đọc (`get_route_state`, `list_catalog`, `get_leg_stat
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_draft_ops_read.py`
-- Passed: `2/2` (`test_L2_draft_ops_read.py`) (`atom.py` 227` lines)
-- Chưa verify: Chạy kèm `test_arch_guard.py` sau khi Worker 2B/2C hoàn tất.
+- Passed: `2/2` (`test_L2_draft_ops_read.py`) (`atom.py` `247` lines)
+- Chưa verify: Chạy kèm `test_arch_guard.py` sau khi M2/M3/M4 hoàn tất.

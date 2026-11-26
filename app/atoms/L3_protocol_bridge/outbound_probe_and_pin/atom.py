@@ -22,6 +22,7 @@ from app.atoms.L0_foundation.ssrf_net_guard import (
     inspect_outbound_url,
 )
 from app.atoms.L3_protocol_bridge.bridge_client_pool import normalize_provider_protocol
+from app.atoms.L3_protocol_bridge.outbound_ua_policy import resolve_probe_user_agent, set_header_ci
 from app.atoms.L3_protocol_bridge.outbound_wire_headers import build_auth_headers, extract_provider_headers
 
 MAX_PROBE_BYTES = 5 * 1024 * 1024
@@ -60,18 +61,23 @@ def build_probe_request(
             np = f"{p}/models"
         else:
             np = f"{p}/v1/models"
-    hdrs = extract_provider_headers(prov)
+    hdrs: dict[str, str] = {}
+    key_by_lower: dict[str, str] = {}
+    for rk, rv in extract_provider_headers(prov).items():
+        set_header_ci(hdrs, key_by_lower, rk, rv)
+    if (probe_ua := resolve_probe_user_agent(prov)):
+        set_header_ci(hdrs, key_by_lower, "User-Agent", probe_ua)
     if require_secret or str(secret or "").strip():
-        hdrs.update(
-            build_auth_headers(
-                proto,
-                secret,
-                auth_mode=str(prov.get("auth_mode") or "api_key"),
-                cred_type=cred_type,
-            )
+        auth_hdrs = build_auth_headers(
+            proto,
+            secret,
+            auth_mode=str(prov.get("auth_mode") or "api_key"),
+            cred_type=cred_type,
         )
+        for rk, rv in auth_hdrs.items():
+            set_header_ci(hdrs, key_by_lower, rk, rv)
     if proto == "anthropic":
-        hdrs["anthropic-version"] = str(pcaps.get("anthropic_api_version") or "2023-06-01")
+        set_header_ci(hdrs, key_by_lower, "anthropic-version", str(pcaps.get("anthropic_api_version") or "2023-06-01"))
     return urlunsplit((sp.scheme, sp.netloc, np, sp.query, "")), hdrs
 
 

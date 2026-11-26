@@ -1,7 +1,7 @@
 # Sổ Tay CLI `nhctl` (CLI Guide)
 
-> **Cập nhật:** `2026-11-25` · **Đối tượng:** Người dùng kỹ thuật, DevOps automation & AI Coding Agents.  
-> **Lưu ý trạng thái:** CLI `nhctl` (`L4a_cli`, `22/22` tool parity + `nhctl tray` + chẩn đoán logging `trace` / `diagnostics` / `system` + Turn Limit `v0.4.0–0.4.7`: `--max-requests-per-turn`, `--allow-requests-per-turn`, `--turn-limit-patterns-json`, `nhctl key update`, `--turn-requests`, `nhctl draft template attr ... --attr stop_on_turn_limit`) đã được triển khai và kiểm chứng đầy đủ theo [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md), [`docs/backend/LOGGING-SPEC.md`](../backend/LOGGING-SPEC.md) và [`docs/backend/TURN-LIMIT-SPEC.md`](../backend/TURN-LIMIT-SPEC.md).
+> **Cập nhật:** `2026-11-26` · **Đối tượng:** Người dùng kỹ thuật, DevOps automation & AI Coding Agents.  
+> **Lưu ý trạng thái:** CLI `nhctl` (`L4a_cli`, `22/22` tool parity + `nhctl tray` + chẩn đoán logging `trace` / `diagnostics` / `system` + Turn Limit & Chain Hooks `v0.4.0–0.4.8`: `--ua-mode`, `--user-agent`, `--headers-json`, `--max-requests-per-turn`, `--allow-requests-per-turn`, `--turn-limit-scope`, `--turn-limit-patterns-json`, `nhctl key update --status`, `nhctl draft hook|subchain`, `--turn-requests`, và `error-script` lớp `turn_limit`) đã được triển khai và kiểm chứng đầy đủ theo [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md), [`docs/backend/LOGGING-SPEC.md`](../backend/LOGGING-SPEC.md) và [`docs/backend/TURN-LIMIT-SPEC.md`](../backend/TURN-LIMIT-SPEC.md).
 
 ---
 
@@ -83,9 +83,9 @@ nhctl provider probe prov-openai --json
 # Tạo Leg A-1 gắn với model gpt-5 và thêm API key
 nhctl leg add --id A-1 --provider prov-openai --name "GPT Main" --model gpt-5 --json
 nhctl key add --leg A-1 --type api_key --label "Primary" --secret "sk-..." --json
-nhctl key update <cred_id> --max-requests-per-turn 6 --json
-nhctl provider update prov-openai --max-requests-per-turn 20 --turn-limit-patterns-json '["max turns"]' --json
-nhctl leg update A-1 --max-requests-per-turn 12 --allow-requests-per-turn 10 --json
+nhctl key update <cred_id> --max-requests-per-turn 6 --turn-limit-scope session --status active --json
+nhctl provider update prov-openai --ua-mode override --user-agent "HermesAgent/1.0" --max-requests-per-turn 20 --turn-limit-scope turn --turn-limit-patterns-json '["max turns"]' --json
+nhctl leg update A-1 --max-requests-per-turn 12 --allow-requests-per-turn 10 --turn-limit-scope session --json
 nhctl key test <cred_id> --json
 ```
 
@@ -111,17 +111,18 @@ nhctl state show --json
 # Bước 2: Mở bản nháp từ version hiện tại (vd version 1)
 nhctl draft create --base-version 1 --json    # -> trả draft_id, vd d1
 
-# Bước 3: Thao tác trên nháp (tạo/nhân bản template, thêm/bỏ/dời leg, sửa gate & error script, gán client)
+# Bước 3: Thao tác trên nháp (tạo/nhân bản template, chèn hook/dây con, dời leg, sửa gate & error script, gán client)
 nhctl draft template clone d1 --source tpl-chuan --new-id tpl-economy --name "Tiết kiệm" --json
-# Bật/tắt trả HTTP 400 khi hết lượt cho riêng template (mặc định false = failover sang leg tiếp theo)
-nhctl draft template attr d1 --id tpl-economy --attr stop_on_turn_limit --value true --json
+# Chèn Hook đè User-Agent hoặc gắn dây con dùng chung, và cấu hình trả HTTP 400 ở bảng error_script của leg có trần
+nhctl draft hook add d1 --template tpl-economy --hook-type override_ua --ua-mode override --user-agent "codex_cli_rs/0.39.0" --pos 0 --json
+nhctl draft subchain add d1 --template tpl-economy --sub-template tpl-backup-group --pos 2 --json
 nhctl draft leg attr d1 --leg A-2 --attr TEXT --value block --json
-nhctl draft leg error-script d1 --leg A-2 --preset custom --rules-json '[{"on":"5xx","action":"retry","times":1,"then":"next_leg"}]' --json
+nhctl draft leg error-script d1 --leg A-2 --preset custom --rules-json '[{"on":"5xx","action":"retry","times":1,"then":"next_leg"},{"on":"turn_limit","action":"stop"}]' --json
 nhctl draft assign d1 --client cli-claude-code --type TEXT_TOOL --template tpl-economy --json
 
 # Bước 4: Kiểm chứng & Mô phỏng đường đi trước khi áp dụng
 nhctl draft validate d1 --json
-nhctl draft simulate d1 --client cli-claude-code --type TEXT_TOOL --turn-requests 18 --json
+nhctl draft simulate d1 --client cli-claude-code --type TEXT_TOOL --turn-requests 18 --turn-limit-scope session --json
 nhctl draft diff d1 --json
 
 # Bước 5: Lưu phiên bản mới (hoặc hủy nháp nếu đổi ý; hoàn tác nếu cần)

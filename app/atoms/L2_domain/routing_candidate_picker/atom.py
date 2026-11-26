@@ -18,6 +18,7 @@ from app.atoms.L2_domain.capability_and_gate import (
     GateResult,
     evaluate_leg_gate,
 )
+from app.atoms.L2_domain.chain_expander import expand_template_chain, reorder_steps_for_requested_model
 from app.atoms.L2_domain.request_classifier import RequestProfile
 from app.atoms.L2_domain.routing_overlay_view import (
     CandidateLegDecision,
@@ -34,7 +35,7 @@ from app.atoms.L2_domain.routing_overlay_view import (
 from app.atoms.L2_domain.turn_limit_policy import (
     classify_turn_limit_gate_reason,
     is_credential_turn_usable,
-    is_template_stop_on_turn_limit,
+    is_leg_stop_on_turn_limit,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -84,19 +85,23 @@ def select_candidate_legs(
     elif (tpl := resolve_template(source, str(t_target))) is None:
         raise SelectorNotFoundError(f"Template not found: {t_target}")
 
-    raw_ids = tuple(_v(tpl, "leg_ids", ()) or ())
-    if rm := str(requested_model or "").strip():
-        matched = [lid for lid in raw_ids if (lg := legs.get(str(lid))) is not None and _v(lg, "model_id", "") == rm]
-        if matched:
-            mset = set(matched)
-            raw_ids = (*matched, *(lid for lid in raw_ids if lid not in mset))
+    tmap = source.templates_by_id if isinstance(source, RoutingSnapshot) else source.get("templates_by_id", {})
+    if not tmap and tpl is not None:
+        tmap = {str(_v(tpl, "id") or ""): tpl}
+    exp = expand_template_chain(tpl, tmap)
+    steps = reorder_steps_for_requested_model(exp.steps, legs, requested_model)
     cands: list[CandidateLegDecision] = []
-    stop_on_tl = is_template_stop_on_turn_limit(tpl)
     tl_stopped_reason = ""
-    for lid in raw_ids:
-        lg = legs.get(str(lid))
+    for step in steps:
+        lid, hk = step.leg_id, step.hook_context
+        lg = legs.get(lid)
         if lg is None:
-            cands.append(CandidateLegDecision({"id": str(lid)}, None, GateResult(False, f"Leg {lid} không tồn tại"), None, ()))
+            cands.append(
+                CandidateLegDecision(
+                    {"id": lid}, None, GateResult(False, f"Leg {lid} không tồn tại"), None, (),
+                    hk.ua_mode, hk.user_agent, hk.headers, hk.hook_ids,
+                )
+            )
             continue
         prov = provs.get(str(_v(lg, "provider_id", "")))
         gate = evaluate_leg_gate(
@@ -116,8 +121,10 @@ def select_candidate_legs(
                     "source": "routing_candidate_picker", "leg_id": lid_s, "provider_id": pid_s, "field": tl_scope,
                     "message_redacted": gate.reason, "context": {"scope": tl_scope, "phase": "proactive", **(ctx or {})},
                 })
-                if stop_on_tl:
-                    cands.append(CandidateLegDecision(lg, prov, gate, None, ()))
+                if is_leg_stop_on_turn_limit(lg):
+                    cands.append(
+                        CandidateLegDecision(lg, prov, gate, None, (), hk.ua_mode, hk.user_agent, hk.headers, hk.hook_ids)
+                    )
                     tl_stopped_reason = gate.reason
                     break
             else:
@@ -150,7 +157,12 @@ def select_candidate_legs(
             if gate.allowed
             else ()
         )
-        cands.append(CandidateLegDecision(lg, prov, gate, creds[0] if creds else None, creds))
+        cands.append(
+            CandidateLegDecision(
+                lg, prov, gate, creds[0] if creds else None, creds,
+                hk.ua_mode, hk.user_agent, hk.headers, hk.hook_ids,
+            )
+        )
     if tl_stopped_reason:
         return RouteSelection(tpl, cli, tuple(cands), 400, "client_4xx", tl_stopped_reason)
     usable = any(c.gate.allowed for c in cands)

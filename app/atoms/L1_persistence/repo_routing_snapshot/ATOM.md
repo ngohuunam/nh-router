@@ -6,7 +6,7 @@ Tx: participant
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_repo_routing_snapshot.py
-Verified At: 2026-11-25 00:44
+Verified At: 2026-11-25 18:20
 
 ## 1. Trách Nhiệm Nguyên Tử
 Truy vấn trạng thái định tuyến live (`get_routing_state_meta`, `list_templates`, `get_live_routing_state`, `build_initial_draft_state`), lịch sử phiên bản (`get_version`, `get_previous_version`, `list_recent_versions`, `list_versions_after`), và thực thi các bước ghi đè snapshot an toàn FK (`_apply_client_mutations`, `_replace_templates_and_assignments`, `_apply_leg_overrides`) theo ranh giới `Tx: participant`.
@@ -19,5 +19,5 @@ Truy vấn trạng thái định tuyến live (`get_routing_state_meta`, `list_t
 - `_apply_leg_overrides` kiểm tra `base_entity_revision` khi `check_rev=True` và merge `capabilities` từng phần vào JSON hiện có của leg.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_routing_snapshot.py`
-- Passed: `4/4` (`test_L1_repo_routing_snapshot.py`) (`atom.py` `248` lines)
+- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_routing_snapshot.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Passed: `5/5` (`test_L1_repo_routing_snapshot.py`)

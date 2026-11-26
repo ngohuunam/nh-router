@@ -6,6 +6,7 @@ import type { NhSegmentedOption } from "../../common/segmented";
 import {
   ERROR_CLASSES,
   STEP_OPTIONS,
+  TURN_LIMIT_STEP_OPTIONS,
   type ErrorClassKey,
   type ErrorScriptStep,
   type NhErrorScriptMap,
@@ -23,6 +24,7 @@ export interface ErrorScriptRowHandlers {
   onRemoveStep: (errClass: ErrorClassKey, idx: number) => void;
   onSetParam: (errClass: ErrorClassKey, idx: number, key: "times" | "seconds", val: number) => void;
   onAddStep: (errClass: ErrorClassKey, action: StepActionKey) => void;
+  onSetTurnLimitAction: (action: "next_leg" | "stop") => void;
 }
 
 export function renderStepChip(
@@ -77,15 +79,34 @@ export function renderStepChip(
   </li>`;
 }
 
-export function renderErrorClassRows(draftScript: NhErrorScriptMap, h: ErrorScriptRowHandlers) {
+export function renderErrorClassRows(
+  draftScript: NhErrorScriptMap,
+  h: ErrorScriptRowHandlers,
+  turnLimitEligible = false,
+) {
+  const lockReason = "Cần đặt giới hạn lượt > 0 ở Leg, Provider hoặc Key trước.";
   return html`<div class="nh-esd__rows">
     ${ERROR_CLASSES.map((ec) => {
       const steps = draftScript[ec.key] || [];
+      const isTurnLimit = ec.key === "turn_limit";
+      const popoverItems = isTurnLimit
+        ? TURN_LIMIT_STEP_OPTIONS.map((o) => ({
+            id: o.id,
+            label: o.label,
+            description: o.description,
+            disabled: o.id === "stop" && !turnLimitEligible,
+            disabledReason: o.id === "stop" && !turnLimitEligible ? lockReason : "",
+          }))
+        : STEP_OPTIONS.map((o) => ({ id: o.id, label: o.label, description: o.description }));
+      const curTurnAct = steps[steps.length - 1]?.action === "stop" ? "stop" : "next_leg";
       return html`<div class="nh-esd__row" data-error-class=${ec.key}>
         <div class="nh-esd__row-meta">
           <div><nh-badge size="sm" variant=${ec.severity} label=${ec.label}></nh-badge></div>
           <span class="nh-esd__row-desc">${ec.desc}</span>
           ${ec.note ? html`<span class="nh-esd__row-note">${ec.note}</span>` : nothing}
+          ${isTurnLimit && !turnLimitEligible
+            ? html`<span class="nh-esd__row-lock">Đã khóa "Dừng (HTTP 400)" — ${lockReason}</span>`
+            : nothing}
         </div>
         <ol class="nh-esd__chain" aria-label=${`Chuỗi bước cho lớp ${ec.label}`}>
           ${steps.map((st, idx) => renderStepChip(ec.key, st, idx, steps.length, h))}
@@ -94,10 +115,26 @@ export function renderErrorClassRows(draftScript: NhErrorScriptMap, h: ErrorScri
               mode="menu"
               trigger-label="+ bước"
               trigger-size="sm"
-              .items=${STEP_OPTIONS.map((o) => ({ id: o.id, label: o.label, description: o.description }))}
+              .items=${popoverItems}
               @nh-popover-select=${(e: CustomEvent<{ id: string }>) => h.onAddStep(ec.key, e.detail.id as StepActionKey)}
             ></nh-popover>
           </li>
+          ${isTurnLimit
+            ? html`<li class="nh-esd__turn-actions" role="group" aria-label="Chọn nhanh xử lý hết lượt">
+                <button
+                  type="button"
+                  class=${`nh-esd__turn-btn ${curTurnAct === "next_leg" ? "nh-esd__turn-btn--active" : ""}`}
+                  @click=${() => h.onSetTurnLimitAction("next_leg")}
+                >Leg kế (Failover)</button>
+                <button
+                  type="button"
+                  class=${`nh-esd__turn-btn ${curTurnAct === "stop" ? "nh-esd__turn-btn--active" : ""}`}
+                  ?disabled=${!turnLimitEligible}
+                  title=${turnLimitEligible ? "Dừng dây và trả HTTP 400 về client" : lockReason}
+                  @click=${() => h.onSetTurnLimitAction("stop")}
+                >Dừng (HTTP 400)</button>
+              </li>`
+            : nothing}
         </ol>
       </div>`;
     })}

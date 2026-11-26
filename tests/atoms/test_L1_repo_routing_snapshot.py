@@ -140,3 +140,48 @@ def test_apply_leg_overrides_deep_merges_capabilities_preserving_supported(tmp_p
         assert caps["TEXT"] == {"supported": True, "mode": "allow"}
         assert caps["VISION"] == {"supported": False, "mode": "allow"}
 
+
+def test_replace_templates_roundtrips_hooks_subchains_and_override_turn_limit_scope(tmp_path: Path) -> None:
+    from app.atoms.L1_persistence.repo_catalog_legs import get_leg
+    from app.atoms.L1_persistence.repo_routing_records import RoutingRepoError
+    from app.atoms.L1_persistence.repo_routing_snapshot import list_templates
+
+    db = tmp_path / "rsnap_chains.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "m1"})
+        create_leg(conn, {"id": "P-2", "provider_id": "p1", "name": "L2", "model_id": "m2"})
+        _replace_templates_and_assignments(
+            conn,
+            {
+                "templates": [
+                    {
+                        "id": "tpl-parent", "name": "Parent", "sort_order": 0,
+                        "items": [
+                            {"type": "hook", "hook_type": "set_headers", "headers": {"X-Chain": "1"}},
+                            {"type": "template", "template_id": "tpl-child"},
+                            {"type": "leg", "leg_id": "P-1"},
+                        ],
+                    },
+                    {"id": "tpl-child", "name": "Child", "sort_order": 1, "leg_ids": ["P-2"]},
+                ],
+                "client_assignments": {},
+            },
+            {ASSISTANT_CLIENT_ID},
+            200.0,
+        )
+        tpls = {t.id: t for t in list_templates(conn)}
+        assert tpls["tpl-parent"].leg_ids == ("P-1",)
+        assert tpls["tpl-parent"].items[0] == {"type": "hook", "hook_type": "set_headers", "headers": {"X-Chain": "1"}}
+        assert tpls["tpl-parent"].items[1] == {"type": "template", "template_id": "tpl-child"}
+        assert tpls["tpl-child"].items == ({"type": "leg", "leg_id": "P-2"},)
+
+        _apply_leg_overrides(conn, {"P-1": {"fields": {"turn_limit_scope": "session"}}}, check_rev=False, ignore_missing=False, ts=201.0)
+        assert get_leg(conn, "P-1", include_credentials=False)["turn_limit_scope"] == "session"
+        with pytest.raises(RoutingRepoError):
+            _apply_leg_overrides(conn, {"P-1": {"fields": {"turn_limit_scope": "bogus"}}}, check_rev=False, ignore_missing=False, ts=202.0)
+

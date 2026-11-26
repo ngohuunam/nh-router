@@ -188,7 +188,7 @@ describe("Production Screens (§10–§17)", () => {
       expect(el.textContent).toContain("Nhân bản");
     });
     const legDlg = el.querySelector("#leg-dlg");
-    expect(legDlg?.querySelectorAll("nh-segmented").length).toBe(5);
+    expect(legDlg?.querySelectorAll("nh-segmented").length).toBe(6);
     const ms = el.querySelector("nh-masked-secret");
     ms?.dispatchEvent(new CustomEvent("nh-secret-copy-request", { bubbles: true }));
     await vi.waitFor(() => {

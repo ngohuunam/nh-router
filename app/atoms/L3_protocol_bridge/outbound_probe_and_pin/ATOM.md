@@ -5,7 +5,7 @@ Layer: L3_protocol_bridge
 Tx: none
 CLI: none | Tool: none
 Test File: tests/atoms/test_L3_outbound_probe_and_pin.py
-Verified At: 2026-11-25 21:15
+Verified At: 2026-11-25
 
 ## 1. Trách Nhiệm Nguyên Tử
 Dựng request probe `/models` & `balance_api_path`, trích xuất danh sách model và số dư hữu hạn (`math.isfinite`), cùng cơ chế ghim IP chống DNS-rebinding TOCTOU (`prepare_pinned_target`, `build_pinned_request_args`, gắn `Connection: close` khi ghim HTTPS với `sni_hostname` để chặn `httpcore` gộp socket keep-alive khác SNI).
@@ -22,4 +22,4 @@ Dựng request probe `/models` & `balance_api_path`, trích xuất danh sách mo
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_outbound_probe_and_pin.py`
-- Passed: `5/5` PASS (`2026-11-25 21:15`, `atom.py`: `234` lines)
+- Passed: `6/6` PASS (`2026-11-25`, `atom.py`: `240` lines)

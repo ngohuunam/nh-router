@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 from typing import Any
 
+from app.atoms.L4a_cli.cli_routing_draft_chains import register_chain_commands
 from app.atoms.L4a_cli.cli_routing_draft_handlers import (
     _add,
     _cmd_draft_apply,
@@ -165,6 +166,7 @@ def register_commands(subparsers: Any, common: argparse.ArgumentParser) -> None:
         has_id=False,
     )
     _register_template_and_leg_cmds(dr, common, pcls)
+    register_chain_commands(dr, common, pcls)
 
     _add(
         dr, common, "assign", _cmd_draft_op, "draft assign",
@@ -192,6 +194,7 @@ def register_commands(subparsers: Any, common: argparse.ArgumentParser) -> None:
         (("--context-tokens",), {"type": int, "default": 0}),
         (("--max-output",), {"type": int, "default": None}),
         (("--turn-requests", "--turn-request-count"), {"dest": "turn_requests", "type": int, "default": 0}),
+        (("--turn-limit-scope",), {"dest": "turn_limit_scope", "default": None}),
         (("--failures-json",), {"default": None}),
     )
     _add(dr, common, "diff", _cmd_draft_diff, "draft diff")

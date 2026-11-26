@@ -554,3 +554,93 @@ def test_m7_r2_cli_catalog_rejects_bad_probe_timeout_and_leg_scripts(monkeypatch
     )
     assert c_es == EXIT_VALIDATION
 
+
+def test_v048_cli_provider_ua_key_reactivation_and_turn_limit_scope(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    db_file = _setup_env(monkeypatch, tmp_path)
+    import socket
+
+    monkeypatch.setattr(socket, "getaddrinfo", lambda host, port, *a, **kw: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))])
+    reload_hits: list[str] = []
+
+    def _handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/api/internal/reload-snapshot":
+            reload_hits.append("reload")
+            return httpx.Response(200, json={"ok": True})
+        if req.url.path.endswith("/models"):
+            return httpx.Response(200, json={"data": [{"id": "gpt-5"}]})
+        return httpx.Response(404)
+
+    _mock_httpx(monkeypatch, _handler)
+
+    # provider create alias + UA 3-mode + headers + turn-limit-scope
+    c_cr, e_cr = run_cli(
+        [
+            "provider", "create", "--id", "prov-ua", "--name", "UAProv", "--prefix", "UA",
+            "--base-url", "https://api.openai.com/v1", "--protocol", "openai",
+            "--ua-mode", "fallback", "--user-agent", "CliAgent/1.0",
+            "--headers-json", '{"X-Cli":"1"}', "--turn-limit-scope", "session", "--json",
+        ],
+        emit=False,
+    )
+    assert c_cr == EXIT_OK
+    assert e_cr["data"]["provider"]["extra"]["ua_mode"] == "fallback"
+    assert e_cr["data"]["provider"]["extra"]["extra_headers"] == {"X-Cli": "1"}
+    assert e_cr["data"]["provider"]["turn_limit_scope"] == "session"
+
+    # provider update --extra-headers-json & invalid flags
+    c_up, e_up = run_cli(
+        [
+            "provider", "update", "prov-ua", "--ua-mode", "override", "--user-agent", "CliAgent/2.0",
+            "--extra-headers-json", '{"X-Cli":"2"}', "--json",
+        ],
+        emit=False,
+    )
+    assert c_up == EXIT_OK and e_up["data"]["provider"]["extra"]["extra_headers"] == {"X-Cli": "2"}
+    assert run_cli(["provider", "update", "prov-ua", "--ua-mode", "bogus", "--json"], emit=False)[0] == EXIT_VALIDATION
+    assert run_cli(["provider", "update", "prov-ua", "--headers-json", "{bad", "--json"], emit=False)[0] == EXIT_VALIDATION
+    assert run_cli(["provider", "update", "prov-ua", "--turn-limit-scope", "global", "--json"], emit=False)[0] == EXIT_VALIDATION
+
+    # leg turn_limit_scope + turn_limit=stop ceiling enforcement
+    c_lg, e_lg = run_cli(
+        [
+            "leg", "add", "--id", "UA-1", "--provider", "prov-ua", "--model", "gpt-5",
+            "--max-requests-per-turn", "5", "--turn-limit-scope", "session",
+            "--error-script-preset", "custom", "--error-script-json", '{"5xx":[{"action":"next_leg"}],"429":[{"action":"next_leg"}],"timeout":[{"action":"next_leg"}],"stream_error":[{"action":"stop"}],"key_exhausted":[{"action":"next_leg"}],"turn_limit":[{"action":"stop"}],"4xx":[{"action":"stop"}]}',
+            "--json",
+        ],
+        emit=False,
+    )
+    assert c_lg == EXIT_OK and e_lg["data"]["leg"]["turn_limit_scope"] == "session"
+    assert run_cli(["leg", "update", "UA-1", "--max-requests-per-turn", "null", "--json"], emit=False)[0] == EXIT_VALIDATION
+
+    # key add/update status & turn_limit_scope + key test auto-reactivation
+    _, e_ka = run_cli(
+        [
+            "key", "add", "--id", "cred-ua1", "--leg", "UA-1", "--label", "K1", "--secret", "sk-ua-1111",
+            "--turn-limit-scope", "turn", "--json",
+        ],
+        emit=False,
+    )
+    assert e_ka["data"]["credential"]["turn_limit_scope"] == "turn"
+    assert run_cli(["key", "update", "cred-ua1", "--status", "dead", "--json"], emit=False)[0] == EXIT_VALIDATION
+    assert run_cli(["key", "update", "cred-ua1", "--status", "disabled", "--turn-limit-scope", "session", "--json"], emit=False)[0] == EXIT_OK
+
+    # Mark dead in DB to verify key test auto-reactivation clears last_error/cooldown_until and reloads
+    with closing(open_cli_db(db_file)) as conn:
+        with transaction(conn) as tx:
+            tx.execute("UPDATE leg_credentials SET status='dead', last_error='401', cooldown_until=9999.0 WHERE id='cred-ua1'")
+    reload_hits.clear()
+    c_kt1, e_kt1 = run_cli(["key", "test", "cred-ua1", "--json"], emit=False)
+    assert c_kt1 == EXIT_OK and e_kt1["data"]["reactivated"] is True and len(reload_hits) == 1
+    with closing(open_cli_db(db_file)) as conn:
+        row = conn.execute("SELECT status, last_error, cooldown_until FROM leg_credentials WHERE id='cred-ua1'").fetchone()
+        assert row[0] == "active" and (row[1] or "") == "" and float(row[2] or 0.0) <= 0.0
+
+    # Active key test -> reactivated: False, no extra reload
+    reload_hits.clear()
+    c_kt2, e_kt2 = run_cli(["key", "test", "cred-ua1", "--json"], emit=False)
+    assert c_kt2 == EXIT_OK and e_kt2["data"]["reactivated"] is False and reload_hits == []
+
+

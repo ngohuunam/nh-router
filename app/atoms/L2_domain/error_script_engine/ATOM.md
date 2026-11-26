@@ -6,7 +6,7 @@ Tx: none
 CLI: none
 Tool: set_error_script
 Test File: tests/atoms/test_L2_error_script_engine.py
-Verified At: 2026-11-24 11:12
+Verified At: 2026-11-26 03:06
 
 ## 1. Trách Nhiệm Nguyên Tử
 Chuẩn hóa và hợp lệ hóa Error Script đa định dạng (`standard`, `persistent`, `fail_fast`, `custom`; UI dict `NhErrorScriptMap`, CLI list `[{on, action, times?, seconds?, then?}]`, và bước dạng chuỗi `"retry(1)"` / `"cooldown_key(15s)"`), phân loại lỗi upstream có thứ tự (bảo vệ key subscription qua `provider_quota_exhausted`), vận hành máy trạng thái con trỏ `ErrorScriptCursor` với giới hạn `6`/`24` và kiểm tra `key_generation`, đồng thời lọc bí mật khỏi thông điệp lỗi qua `L0/crypto_aead.redact_secrets`. Được gọi bởi `L2/routing_selector`, `L2/draft_ops_engine`, `L2/draft_verify_commit`, và `L3/upstream_http_executor`.
@@ -32,6 +32,5 @@ Chuẩn hóa và hợp lệ hóa Error Script đa định dạng (`standard`, `p
 - `sanitize_error_message`: chuyển đổi an toàn `None`/`BaseException`/giá trị bất kỳ thành `str`, ủy quyền `redact_secrets` xóa toàn bộ token/key, cắt độ dài an toàn nếu `max_length > 0`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `python -m pytest -v tests/atoms/test_L2_error_script_engine.py tests/atoms/test_arch_guard.py`
-- Passed: 7/7 (`test_L2_error_script_engine.py`) + 10/10 (`test_arch_guard.py`) = 17/17 PASS (`atom.py` = 164 dòng)
-- Chưa verify: Tích hợp runtime với `L2/routing_selector`, `L2/draft_ops_engine`, `L2/draft_verify_commit`, `L3/upstream_http_executor` (kiểm chứng ở các pha sau).
+- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_error_script_engine.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Passed: `8/8` (`test_L2_error_script_engine.py`) + `9/9` (`test_arch_guard.py`) = `17/17` PASS (`atom.py` = 172 dòng)

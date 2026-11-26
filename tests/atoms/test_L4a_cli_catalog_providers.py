@@ -228,3 +228,14 @@ def test_rem15_provider_add_update_and_probe_ssrf_exit_network(
     )
     rc_prb, _ = run_cli(["provider", "probe", "prov-ssrf", "--json"], emit=False)
     assert rc_prb == EXIT_NETWORK
+
+
+def test_collect_remaps_extra_headers_and_ua_scope(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("NH_ROUTER_DB", str(tmp_path / "cat_prov_ua.db"))
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-secret-cat-prov-ua")
+    from app.atoms.L4a_cli.cli_catalog_providers import _collect
+
+    ns = argparse.Namespace(ua_mode="override", user_agent="TestUA/1.0", turn_limit_scope="session", extra_headers_json='{"X-A":"1"}')
+    collected = _collect(ns, ("ua_mode", "user_agent", "turn_limit_scope"), ("extra_headers_json",))
+    assert collected == {"ua_mode": "override", "user_agent": "TestUA/1.0", "turn_limit_scope": "session", "extra_headers": {"X-A": "1"}}
+

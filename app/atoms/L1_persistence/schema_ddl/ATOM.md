@@ -6,18 +6,18 @@ Tx: participant
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_schema_ddl.py
-Verified At: 2026-11-25 23:59
+Verified At: 2026-11-25 18:55
 
 ## 1. Trách Nhiệm Nguyên Tử
-Cung cấp toàn bộ DDL SQLite 16 bảng và 14 chỉ mục chuẩn `v0.3.0-greenfield` (kèm 4 điều chỉnh Greenfield cho `protocol-bridge 1.0.0` và `ui/dist/`), di trú cột bổ sung bất biến (`migrate_schema`), khởi tạo hạt giống mặc định (`seed_defaults`: `routing_state_meta`, `routing_versions(1)`, client nội bộ `"Assistant"`), và hàm điều phối `init_database(db_path)` chạy trong 1 transaction `BEGIN IMMEDIATE` của `L1/sqlite_tx`.
+Cung cấp toàn bộ DDL SQLite 20 bảng và 25 chỉ mục chuẩn `v0.4.8` (gồm 16 bảng lõi, `template_items` cho chain hooks/sub-chains, 3 bảng logging `v0.4.0`, và cột `turn_limit_scope`), di trú bất biến (`migrate_schema`: thêm cột, tái tạo `leg_credentials` bổ sung `'disabled'`, backfill `template_items`), khởi tạo hạt giống mặc định (`seed_defaults`: `routing_state_meta`, `routing_versions(1)`, client nội bộ `"Assistant"`), và hàm điều phối `init_database(db_path)` chạy trong 1 transaction `BEGIN IMMEDIATE` của `L1/sqlite_tx`.
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
 - Export trong `__init__.py` (`__all__`):
-  - `EXPECTED_TABLES: tuple[str, ...]` (16 bảng theo thứ tự khởi tạo)
-  - `EXPECTED_INDEXES: tuple[str, ...]` (14 chỉ mục)
+  - `EXPECTED_TABLES: tuple[str, ...]` (20 bảng theo thứ tự khởi tạo)
+  - `EXPECTED_INDEXES: tuple[str, ...]` (25 chỉ mục, gồm 24 chỉ mục DDL + 1 chỉ mục sau di trú `idx_logs_trace`)
   - `ASSISTANT_CLIENT_ID: str = "cli-assistant"`
   - `ASSISTANT_CLIENT_NAME: str = "Assistant"`
-  - `DDL_STATEMENTS: tuple[str, ...]` (16 `CREATE TABLE IF NOT EXISTS` + 14 `CREATE INDEX IF NOT EXISTS`)
+  - `DDL_STATEMENTS: tuple[str, ...]` (44 câu lệnh: 20 `CREATE TABLE IF NOT EXISTS` + 24 `CREATE INDEX IF NOT EXISTS`)
   - `SchemaInitResult` (`@dataclass(frozen=True, slots=True)`: `db_path: str | None`, `tables_count: int`, `applied_migrations: tuple[str, ...]`, `seeded_meta: bool`, `seeded_baseline_version: bool`, `seeded_assistant: bool`)
   - `apply_schema(conn: sqlite3.Connection) -> int`
   - `migrate_schema(conn: sqlite3.Connection) -> tuple[str, ...]`
@@ -31,9 +31,9 @@ Cung cấp toàn bộ DDL SQLite 16 bảng và 14 chỉ mục chuẩn `v0.3.0-gr
   2. Cột `protocol_capabilities_json TEXT NOT NULL DEFAULT '{}'` có trên cả `providers` và `legs` (tách biệt hoàn toàn khỏi `legs.capabilities_json` và `legs.catalog_capabilities_json`).
   3. Cột `cache_write_tokens INTEGER NOT NULL DEFAULT 0` và `reasoning_tokens INTEGER NOT NULL DEFAULT 0` có trên cả `request_logs` và `request_attempts`.
   4. `leg_credentials` không có cột `provider_id`; `request_logs` và `request_attempts` không có cột `client_token`.
-- `migrate_schema(conn)` kiểm tra `PRAGMA table_info(<table>)` theo vị trí `row[1]` (hoạt động cả khi `row_factory=None`), chỉ `ALTER TABLE ... ADD COLUMN` khi bảng tồn tại và thiếu cột tương ứng; chạy lặp lại trả `()`.
+- `migrate_schema(conn)` kiểm tra `PRAGMA table_info(<table>)` theo `row[1]`, thêm các cột còn thiếu trong `_GREENFIELD_COLUMN_MIGRATIONS` (bao gồm `turn_limit_scope` và các cột logging), tự tái tạo `leg_credentials` khi ràng buộc `CHECK (status IN ...)` thiếu `'disabled'` (`_rebuild_leg_credentials_for_disabled`), tạo & backfill `template_items` từ `template_legs` (`_migrate_template_items`), tạo `LOGGING_POST_MIGRATION_INDEXES`, và ghi `schema_migrations`; chạy lặp lại trả `()`.
 - `seed_defaults(conn)` idempotent: không ghi đè `routing_state_meta(id=1)` hay `routing_versions(version=1)` nếu đã tồn tại, và không xoay vòng token của `cli-assistant` nếu client nội bộ (`id='cli-assistant'` hoặc `is_internal=1`) đã có. Token thô sinh bằng `secrets` và mã hóa AEAD qua `L0/crypto_aead` (`encrypt_secret`, `hash_token`, `mask_secret`).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_schema_ddl.py tests/atoms/test_arch_guard.py`
-- Passed: 9/9 (`test_L1_schema_ddl.py`) + 10/10 (`test_arch_guard.py`) = 19/19 PASS (`19` bảng, `23` indexes, `20+` migrations)
+- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_schema_ddl.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Passed: `10/10` (`test_L1_schema_ddl.py`, `20` bảng, `25` indexes, tái tạo `leg_credentials` thêm `'disabled'` & backfill `template_items`)

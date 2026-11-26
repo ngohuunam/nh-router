@@ -46,6 +46,17 @@ def _parse_json_frozen(raw: Any, expected: type) -> Any:
     return _freeze_value(parsed)
 
 
+def freeze_template_item(
+    item_type: str, leg_id: str | None, sub_tpl_id: str | None, config_json: str,
+) -> Mapping[str, Any]:
+    if item_type == "leg":
+        return _freeze_value({"type": "leg", "leg_id": str(leg_id or "")})
+    if item_type == "template":
+        return _freeze_value({"type": "template", "template_id": str(sub_tpl_id or "")})
+    cfg = _parse_json_frozen(config_json, dict)
+    return MappingProxyType({**cfg, "type": "hook"})
+
+
 @dataclass(frozen=True, slots=True)
 class SnapshotCredential:
     cred_id: str
@@ -64,6 +75,7 @@ class SnapshotCredential:
     sort_order: int
     max_requests_per_turn: int | None = None
     allow_requests_per_turn: int | None = None
+    turn_limit_scope: str = "turn"
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +100,7 @@ class SnapshotProvider:
     max_requests_per_turn: int | None = None
     allow_requests_per_turn: int | None = None
     turn_limit_error_patterns: tuple[str, ...] = ()
+    turn_limit_scope: str = "turn"
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,6 +126,7 @@ class SnapshotLeg:
     credentials: tuple[SnapshotCredential, ...]
     max_requests_per_turn: int | None = None
     allow_requests_per_turn: int | None = None
+    turn_limit_scope: str = "turn"
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,6 +136,7 @@ class SnapshotTemplate:
     sort_order: int
     leg_ids: tuple[str, ...]
     stop_on_turn_limit: bool = False
+    items: tuple[Mapping[str, Any], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,6 +165,7 @@ class RoutingSnapshot:
     clients_by_id: Mapping[str, SnapshotClient]
     token_hash_map: Mapping[str, str]
     assignments: Mapping[tuple[str, str], str]
+    template_items: Mapping[str, tuple[Mapping[str, Any], ...]] = _EMPTY_MAP
 
     def get_client_by_token_hash(self, token_hash: str) -> SnapshotClient | None:
         cid = self.token_hash_map.get(token_hash)
@@ -187,4 +203,5 @@ def _empty_snapshot(built_at: float | None = None) -> RoutingSnapshot:
         clients_by_id=_EMPTY_MAP,
         token_hash_map=_EMPTY_MAP,
         assignments=_EMPTY_MAP,
+        template_items=_EMPTY_MAP,
     )

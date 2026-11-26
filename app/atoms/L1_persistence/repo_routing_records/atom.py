@@ -5,6 +5,7 @@ Tx: participant | Inputs: raw SQLite rows / scalars -> Outputs: Routing records 
 """
 from __future__ import annotations
 
+import copy
 import json
 import time
 from dataclasses import dataclass
@@ -55,13 +56,20 @@ class TemplateRecord:
     created_at: float
     updated_at: float
     stop_on_turn_limit: bool = False
+    items: tuple[dict[str, Any], ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
+        items_out = (
+            [copy.deepcopy(it) for it in self.items]
+            if self.items
+            else [{"type": "leg", "leg_id": lid} for lid in self.leg_ids]
+        )
         return {
             "id": self.id,
             "name": self.name,
             "sort_order": self.sort_order,
             "leg_ids": list(self.leg_ids),
+            "items": items_out,
             "stop_on_turn_limit": self.stop_on_turn_limit,
         }
 

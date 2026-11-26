@@ -20,7 +20,7 @@ from app.atoms.L0_foundation.ssrf_net_guard import SsrfBlockedError
 from app.atoms.L1_persistence.turn_usage_tracker import get_turn_usage, mark_turn_exhausted, record_turn_success
 from app.atoms.L2_domain.error_script_engine import FailureClassification, classify_upstream_failure
 from app.atoms.L2_domain.turn_limit_policy import (
-    classify_turn_limit_gate_reason, evaluate_turn_limit_gate, is_credential_turn_usable, resolve_reactive_exhaust_scope,
+    classify_turn_limit_gate_reason, evaluate_turn_limit_gate, is_credential_turn_usable, resolve_reactive_exhaust_target,
 )
 from app.atoms.L3_protocol_bridge.bridge_client_pool import ResolvedLegBridge
 from app.atoms.L3_protocol_bridge.bridge_diagnostics import redact_nested_secrets, summarize_upstream_error
@@ -70,22 +70,15 @@ def prepare_attempt_wire(
     endpoint_path: str, media_payload: Mapping[str, Any] | None, sc: SidecarStore | None,
     opts: ExecutionOptions, secrets: list[str], warnings: list[DiagnosticWarning], eff_iid: str,
 ) -> tuple[OutboundTranslation | None, str, dict[str, str], dict[str, Any], bool, str, dict[str, str], str]:
+    hk_um, hk_ua, hk_hdrs = _f(cand, "hook_ua_mode"), _f(cand, "hook_user_agent"), _f(cand, "hook_headers")
     if inbound is not None and rb is not None:
         tr = translate_for_attempt(
-            original_payload=inbound.original_payload,
-            src_proto=inbound.src_proto,
-            up_proto=rb.up_proto,
-            leg=cand.leg,
-            provider=cand.provider,
-            cred=cred,
-            session_id=inbound.session_id,
-            sidecar=sc,
-            capabilities=rb.capabilities,
-            route_stream_flag=inbound.route_stream_flag,
-            include_stream_usage=opts.include_stream_usage,
-            inbound_headers=opts.inbound_headers,
-            passthrough_mock_headers=opts.passthrough_mock_headers,
-            aead_key=opts.aead_key,
+            original_payload=inbound.original_payload, src_proto=inbound.src_proto, up_proto=rb.up_proto,
+            leg=cand.leg, provider=cand.provider, cred=cred, session_id=inbound.session_id, sidecar=sc,
+            capabilities=rb.capabilities, route_stream_flag=inbound.route_stream_flag,
+            include_stream_usage=opts.include_stream_usage, inbound_headers=opts.inbound_headers,
+            passthrough_mock_headers=opts.passthrough_mock_headers, aead_key=opts.aead_key,
+            hook_ua_mode=hk_um, hook_user_agent=hk_ua, hook_headers=hk_hdrs,
         )
         new_iid = tr.issuer_id or eff_iid
         warnings.extend(tr.warnings)
@@ -94,14 +87,10 @@ def prepare_attempt_wire(
                 secrets.append(sec)
         return tr, tr.url, tr.headers, tr.tx.payload, tr.upstream_stream, tr.dst_proto, tr.base_headers, new_iid
     url, hdrs, pay, sec = build_media_wire(
-        endpoint_path,
-        media_payload or {},
-        cand.provider,
-        cand.leg,
-        cred,
-        aead_key=opts.aead_key,
-        inbound_headers=opts.inbound_headers,
+        endpoint_path, media_payload or {}, cand.provider, cand.leg, cred,
+        aead_key=opts.aead_key, inbound_headers=opts.inbound_headers,
         passthrough_mock_headers=opts.passthrough_mock_headers,
+        hook_ua_mode=hk_um, hook_user_agent=hk_ua, hook_headers=hk_hdrs,
     )
     if sec not in secrets:
         secrets.append(sec)
@@ -173,7 +162,7 @@ def resolve_turn_opts(opts: ExecutionOptions, inbound: InboundContext | None) ->
 
 def filter_cand_turn_creds(cand: Any, opts: ExecutionOptions, ts: float) -> tuple[Any, ...]:
     creds = tuple(getattr(cand, "credentials", ()) or ())
-    if not creds or not (opts.session_id and opts.turn_id) or opts.turn_source == "fallback":
+    if not creds or not opts.session_id:
         return creds
     lid = str(_f(cand.leg, "id", "") or "")
     tu = get_turn_usage(opts.db_path, opts.session_id, opts.turn_id, turn_source=opts.turn_source, now=ts)
@@ -181,7 +170,7 @@ def filter_cand_turn_creds(cand: Any, opts: ExecutionOptions, ts: float) -> tupl
 
 
 def check_cand_turn_gate(cand: Any, opts: ExecutionOptions, ts: float) -> tuple[bool, str]:
-    if not (opts.session_id and opts.turn_id) or opts.turn_source == "fallback":
+    if not opts.session_id:
         return True, ""
     tu = get_turn_usage(opts.db_path, opts.session_id, opts.turn_id, turn_source=opts.turn_source, now=ts)
     ok, reason = evaluate_turn_limit_gate(cand.leg, cand.provider, tu)
@@ -220,7 +209,7 @@ def classify_and_record_turn_failure(
         return FailureClassification("ssrf_blocked", "ssrf_blocked", 502, force_next_leg=True, reason=clean_err)
     active_c = next((c for c in cand.credentials if _cid(c) == cid), cand.credentials[0] if cand.credentials else None)
     tl_pats = _f(cand.provider, "turn_limit_error_patterns", ()) or ()
-    tl_scope, tl_eid = resolve_reactive_exhaust_scope(cand.provider, cand.leg, active_c)
+    tl_scope, tl_eid, tl_limit_scope = resolve_reactive_exhaust_target(cand.provider, cand.leg, active_c)
     cls = classify_upstream_failure(
         status_code=st or None, body_text=clean_err, exc=net_exc, stream_started=False,
         billing_mode=str(_f(cand.provider, "billing_mode", "topup")),
@@ -232,7 +221,7 @@ def classify_and_record_turn_failure(
         lid, pid = str(_f(cand.leg, "id", "")), str(_f(cand.provider, "id", ""))
         mark_turn_exhausted(
             opts.db_path, opts.session_id, opts.turn_id, scope=tl_scope,
-            entity_id=tl_eid, turn_source=opts.turn_source, now=ts,
+            entity_id=tl_eid, turn_source=opts.turn_source, limit_scope=tl_limit_scope, now=ts,
         )
         LOGGER.warning(
             "Upstream turn limit hit leg=%s provider=%s scope=%s entity=%s status=%s",
@@ -242,6 +231,6 @@ def classify_and_record_turn_failure(
             "severity": "WARNING", "category": "routing_gate", "event_code": "NH_TURN_LIMIT_REACTIVE",
             "source": "upstream_attempt_io", "leg_id": lid, "provider_id": pid, "field": tl_scope,
             "message_redacted": f"Upstream turn limit hit ({tl_scope}={tl_eid})",
-            "context": {"scope": tl_scope, "entity_id": tl_eid, "status_code": st},
+            "context": {"scope": tl_scope, "entity_id": tl_eid, "limit_scope": tl_limit_scope, "status_code": st},
         })
     return cls

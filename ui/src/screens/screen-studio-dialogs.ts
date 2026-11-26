@@ -4,8 +4,10 @@ import "../components/common/button";
 import "../components/common/dialog";
 import "../components/common/form-field";
 import "../components/common/note-box";
+import "../components/common/segmented";
 import "../components/common/select";
 import type { ActiveDraftSession } from "../lib/draft-store";
+import { TURN_SCOPE_OPTIONS, type TurnLimitScope } from "./screen-providers-dialogs";
 
 export function renderStudioDialogs(opts: {
   createName: string;
@@ -20,6 +22,7 @@ export function renderStudioDialogs(opts: {
   simMaxContext: string;
   simMaxOutput: string;
   simTurnRequests?: string;
+  simTurnLimitScope?: TurnLimitScope;
   simResult: Record<string, unknown> | null;
   busy: boolean;
   onCreateName: (v: string) => void;
@@ -38,6 +41,7 @@ export function renderStudioDialogs(opts: {
   onSimMaxContext: (v: string) => void;
   onSimMaxOutput: (v: string) => void;
   onSimTurnRequests?: (v: string) => void;
+  onSimTurnLimitScope?: (v: TurnLimitScope) => void;
   onSimRun: () => void;
   onSimClose: () => void;
 }) {
@@ -114,6 +118,13 @@ export function renderStudioDialogs(opts: {
           <nh-form-field label="Context ước lượng (token)" type="number" placeholder="vd: 32000" .value=${opts.simMaxContext} @nh-input=${(e: CustomEvent) => opts.onSimMaxContext(e.detail.value)}></nh-form-field>
           <nh-form-field label="Max output yêu cầu (token)" type="number" placeholder="vd: 128000" .value=${opts.simMaxOutput} @nh-input=${(e: CustomEvent) => opts.onSimMaxOutput(e.detail.value)}></nh-form-field>
           <nh-form-field label="Số lượt đã gọi trong prompt" type="number" placeholder="vd: 18 (mặc định 0)" .value=${opts.simTurnRequests ?? ""} @nh-input=${(e: CustomEvent) => opts.onSimTurnRequests?.(e.detail.value)}></nh-form-field>
+          <nh-segmented
+            size="sm"
+            label="Phạm vi giới hạn lượt"
+            .options=${TURN_SCOPE_OPTIONS}
+            .value=${opts.simTurnLimitScope ?? "turn"}
+            @nh-change=${(e: CustomEvent<{ value: string }>) => opts.onSimTurnLimitScope?.(e.detail.value === "session" ? "session" : "turn")}
+          ></nh-segmented>
         </div>
         ${opts.simType === "TEXT_TOOL"
           ? html`<nh-form-field kind="switch" label="Request có kèm Tool / Function calling" .checked=${opts.simHasTool} @nh-change=${(e: CustomEvent<{ checked: boolean }>) => opts.onSimHasTool(Boolean(e.detail.checked))}></nh-form-field>`

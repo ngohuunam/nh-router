@@ -26,4 +26,4 @@ Chuẩn bị ngữ cảnh correlation kèm `active_secrets` đã giải mã (`bi
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_upstream_attempt_io.py tests/atoms/test_L3_upstream_http_executor.py`
-- Passed: `6/6` (`test_L3_upstream_attempt_io.py`) + `20/20` (`test_L3_upstream_http_executor.py`) PASS (`2026-11-25`, `atom.py`: `237` lines)
+- Passed: `8/8` (`test_L3_upstream_attempt_io.py`) + `23/23` (`test_L3_upstream_http_executor.py`) PASS (`2026-11-25`, `atom.py`: `236` lines)

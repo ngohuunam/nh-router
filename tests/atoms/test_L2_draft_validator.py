@@ -150,3 +150,56 @@ def test_rem07_validate_state_error_script_none_matches_overlay_draft_state(tmp_
     }
     val5, _ = _validate_state(st5, cat, [], check_rev=True, allow_empty_baseline=True)
     assert val5.valid is False and any("P-1.error_script:" in e for e in val5.errors)
+
+
+def test_validate_state_chains_cycles_diamond_and_turn_limit_ceiling(tmp_path: Path) -> None:
+    db = tmp_path / "dval_v048.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {
+                "id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com",
+                "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+            },
+        )
+        leg = create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "m1"})
+    cat = {"providers": [{"id": "p1", "status": "active", "billing_mode": "topup"}], "legs": [leg]}
+
+    # Cycle rejected, Diamond accepted
+    cyc_st = {
+        "templates": [
+            {"id": "a", "name": "A", "sort_order": 0, "items": [{"type": "template", "template_id": "b"}]},
+            {"id": "b", "name": "B", "sort_order": 1, "items": [{"type": "template", "template_id": "a"}]},
+        ],
+        "leg_overrides": {},
+    }
+    v_cyc, _ = _validate_state(cyc_st, cat, [], check_rev=False, allow_empty_baseline=True)
+    assert v_cyc.valid is False and any("vòng lặp" in e for e in v_cyc.errors)
+
+    dia_st = {
+        "templates": [
+            {"id": "leaf", "name": "Leaf", "sort_order": 0, "items": [{"type": "leg", "leg_id": "P-1"}]},
+            {"id": "sa", "name": "SA", "sort_order": 1, "items": [{"type": "template", "template_id": "leaf"}]},
+            {"id": "sb", "name": "SB", "sort_order": 2, "items": [{"type": "template", "template_id": "leaf"}]},
+            {"id": "top", "name": "Top", "sort_order": 3, "items": [{"type": "template", "template_id": "sa"}, {"type": "template", "template_id": "sb"}]},
+        ],
+        "leg_overrides": {},
+    }
+    v_dia, _ = _validate_state(dia_st, cat, [], check_rev=False, allow_empty_baseline=True)
+    assert v_dia.valid is True
+
+    # turn_limit=stop rejected when ceiling absent, allowed when ceiling added in draft override
+    bad_tl = {
+        "templates": [{"id": "t1", "name": "T1", "sort_order": 0, "leg_ids": ["P-1"]}],
+        "leg_overrides": {"P-1": {"base_entity_revision": 1, "fields": {"error_script": {"turn_limit": [{"action": "stop"}]}}}},
+    }
+    v_bad_tl, _ = _validate_state(bad_tl, cat, [], check_rev=True, allow_empty_baseline=True)
+    assert v_bad_tl.valid is False and any("stop/400" in e for e in v_bad_tl.errors)
+
+    good_tl = {
+        "templates": [{"id": "t1", "name": "T1", "sort_order": 0, "leg_ids": ["P-1"]}],
+        "leg_overrides": {"P-1": {"base_entity_revision": 1, "fields": {"max_requests_per_turn": 4, "turn_limit_scope": "session", "error_script": {"turn_limit": [{"action": "stop"}]}}}},
+    }
+    v_good_tl, _ = _validate_state(good_tl, cat, [], check_rev=True, allow_empty_baseline=True)
+    assert v_good_tl.valid is True

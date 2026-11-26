@@ -34,6 +34,7 @@ from app.atoms.L3_protocol_bridge.outbound_probe_and_pin import (
     prepare_pinned_target,
     resolve_balance_probe_target,
 )
+from app.atoms.L3_protocol_bridge.outbound_ua_policy import build_attempt_base_headers
 from app.atoms.L3_protocol_bridge.outbound_wire_headers import (
     _AUTH_HEADER_KEYS,
     OutboundClientError,
@@ -67,22 +68,12 @@ class OutboundTranslation:
 
 
 def translate_for_attempt(
-    *,
-    original_payload: Mapping[str, Any],
-    src_proto: str,
-    up_proto: str,
-    leg: Any,
-    provider: Any,
-    cred: Any,
-    session_id: str,
-    sidecar: SidecarStore | None,
-    capabilities: ProtocolCapabilities | None = None,
-    route_stream_flag: bool | None = None,
-    include_stream_usage: bool = True,
-    inbound_headers: Mapping[str, str] | None = None,
-    extra_base_headers: Mapping[str, str] | None = None,
-    passthrough_mock_headers: bool | None = None,
-    aead_key: str | bytes | None = None,
+    *, original_payload: Mapping[str, Any], src_proto: str, up_proto: str, leg: Any, provider: Any, cred: Any,
+    session_id: str, sidecar: SidecarStore | None, capabilities: ProtocolCapabilities | None = None,
+    route_stream_flag: bool | None = None, include_stream_usage: bool = True,
+    inbound_headers: Mapping[str, str] | None = None, extra_base_headers: Mapping[str, str] | None = None,
+    passthrough_mock_headers: bool | None = None, aead_key: str | bytes | None = None,
+    hook_ua_mode: str | None = None, hook_user_agent: str | None = None, hook_headers: Mapping[str, Any] | None = None,
 ) -> OutboundTranslation:
     leg_id = str(_val(leg, "id", "") or "")
     target_model = str(_val(leg, "model_id", "") or "")
@@ -137,85 +128,60 @@ def translate_for_attempt(
         raise OutboundLegPolicyError(err) from err
     secret = decrypt_credential_secret(cred, aead_key=aead_key)
     auth_hdrs = build_auth_headers(tx.dst_proto, secret, auth_mode=auth_mode, cred_type=cred_type)
-    base_headers = merge_upstream_headers(
-        extract_provider_headers(provider),
-        {**(extra_base_headers or {}), **auth_hdrs},
-        passthrough_mock_headers=False,
-        include_anthropic_inbound=False,
+    base_headers = build_attempt_base_headers(
+        provider=provider, auth_headers=auth_hdrs, extra_base_headers=extra_base_headers,
+        inbound_headers=inbound_headers, hook_ua_mode=hook_ua_mode,
+        hook_user_agent=hook_user_agent, hook_headers=hook_headers,
     )
     headers = merge_upstream_headers(
-        base_headers,
-        tx.extra_headers,
-        inbound_headers=inbound_headers,
-        passthrough_mock_headers=passthrough_mock_headers,
-        include_anthropic_inbound=(tx.dst_proto == "anthropic"),
+        base_headers, tx.extra_headers, inbound_headers=inbound_headers,
+        passthrough_mock_headers=passthrough_mock_headers, include_anthropic_inbound=(tx.dst_proto == "anthropic"),
     )
     url = build_upstream_url(base_url, tx.dst_proto, target_model, tx.action_suffix)
     upstream_stream = bool(
-        (route_stream_flag is True)
-        or (tx.payload.get("stream") is True)
-        or tx.upstream_stream_required
-        or tx.action_suffix.startswith(":streamGenerateContent")
+        (route_stream_flag is True) or (tx.payload.get("stream") is True)
+        or tx.upstream_stream_required or tx.action_suffix.startswith(":streamGenerateContent")
     )
     return OutboundTranslation(
-        tx=tx,
-        issuer_id=issuer_id,
-        dst_proto=tx.dst_proto,
-        target_model=target_model,
-        leg_id=leg_id,
-        cred_id=cred_id,
-        url=url,
-        headers=headers,
-        base_headers=base_headers,
-        upstream_stream=upstream_stream,
-        warnings=tuple(tx.warnings),
+        tx=tx, issuer_id=issuer_id, dst_proto=tx.dst_proto, target_model=target_model,
+        leg_id=leg_id, cred_id=cred_id, url=url, headers=headers, base_headers=base_headers,
+        upstream_stream=upstream_stream, warnings=tuple(tx.warnings),
     )
 
 
 def rebuild_translation_wire(
-    tx: RequestTranslation,
-    *,
-    base_url: str,
-    target_model: str,
-    base_headers: Mapping[str, str],
-    inbound_headers: Mapping[str, str] | None = None,
-    passthrough_mock_headers: bool | None = None,
+    tx: RequestTranslation, *, base_url: str, target_model: str, base_headers: Mapping[str, str],
+    inbound_headers: Mapping[str, str] | None = None, passthrough_mock_headers: bool | None = None,
+    provider: Any = None, hook_ua_mode: str | None = None, hook_user_agent: str | None = None,
+    hook_headers: Mapping[str, Any] | None = None,
 ) -> tuple[str, dict[str, str]]:
     url = build_upstream_url(base_url, tx.dst_proto, target_model, tx.action_suffix)
     headers = merge_upstream_headers(
-        base_headers,
-        tx.extra_headers,
-        inbound_headers=inbound_headers,
-        passthrough_mock_headers=passthrough_mock_headers,
-        include_anthropic_inbound=(tx.dst_proto == "anthropic"),
+        base_headers, tx.extra_headers, inbound_headers=inbound_headers,
+        passthrough_mock_headers=passthrough_mock_headers, include_anthropic_inbound=(tx.dst_proto == "anthropic"),
+        provider=provider, hook_ua_mode=hook_ua_mode, hook_user_agent=hook_user_agent, hook_headers=hook_headers,
     )
     return url, headers
 
 
 def build_media_wire(
-    endpoint_path: str,
-    payload: Mapping[str, Any],
-    provider: Any,
-    leg: Any,
-    cred: Any,
-    *,
-    aead_key: str | bytes | None = None,
-    inbound_headers: Mapping[str, str] | None = None,
-    passthrough_mock_headers: bool | None = None,
+    endpoint_path: str, payload: Mapping[str, Any], provider: Any, leg: Any, cred: Any, *,
+    aead_key: str | bytes | None = None, inbound_headers: Mapping[str, str] | None = None,
+    passthrough_mock_headers: bool | None = None, hook_ua_mode: str | None = None,
+    hook_user_agent: str | None = None, hook_headers: Mapping[str, Any] | None = None,
 ) -> tuple[str, dict[str, str], dict[str, Any], str]:
     sec = decrypt_credential_secret(cred, aead_key=aead_key)
     ah = build_auth_headers(
-        "openai",
-        sec,
-        auth_mode=str(_val(provider, "auth_mode", "api_key")),
+        "openai", sec, auth_mode=str(_val(provider, "auth_mode", "api_key")),
         cred_type=str(_val(cred, "cred_type", "api_key")),
     )
+    bh = build_attempt_base_headers(
+        provider=provider, auth_headers=ah, inbound_headers=inbound_headers,
+        hook_ua_mode=hook_ua_mode, hook_user_agent=hook_user_agent, hook_headers=hook_headers,
+    )
     hdrs = merge_upstream_headers(
-        {**extract_provider_headers(provider), **ah},
-        {},
-        inbound_headers=inbound_headers,
-        passthrough_mock_headers=passthrough_mock_headers,
-        include_anthropic_inbound=False,
+        bh, {}, inbound_headers=inbound_headers,
+        passthrough_mock_headers=passthrough_mock_headers, include_anthropic_inbound=False,
     )
     parts = urlsplit(str(_val(provider, "base_url", "")).strip())
     tail = "images/generations" if "images" in endpoint_path else "videos/generations"

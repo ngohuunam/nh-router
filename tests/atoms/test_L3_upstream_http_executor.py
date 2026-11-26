@@ -1458,3 +1458,320 @@ def test_turn_limit_reactive_provider_skip_and_no_cooldown(tmp_path: Path, monke
         st1 = conn.execute("SELECT status FROM leg_credentials WHERE id = 'c-p1-1'").fetchone()[0]
     assert st1 == "active"  # NEVER punished with global cooldown/dead
     reset_turn_usage_store()
+
+
+def test_executor_hook_ua_override_and_rc11_continuity(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key = Fernet.generate_key()
+    snap, cli = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[{
+            "leg_id": "leg-hk-rc11",
+            "base_url": "http://127.0.0.1:9195",
+            "protocol": "anthropic",
+            "model_id": "claude-sonnet-4",
+            "provider_extra": {"ua_mode": "fallback", "user_agent": "ProvFallback/1.0", "extra_headers": {"X-Layer": "prov"}},
+            "provider_pcaps": {"origin_protocol": "anthropic", "thinking_api_style": "anthropic_adaptive", "anthropic_api_version": "2026-10-21"},
+        }],
+    )
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/messages",
+        headers={"User-Agent": "python-httpx/0.27.0"},
+        payload={
+            "model": "claude-sonnet-4",
+            "max_tokens": 512,
+            "thinking": {"type": "adaptive"},
+            "messages": [
+                {"role": "user", "content": "Go."},
+                {"role": "assistant", "content": [{"type": "thinking", "thinking": "t", "signature": "bad"}, {"type": "text", "text": "x"}]},
+                {"role": "user", "content": "Continue."},
+            ],
+        },
+        client_id=cli.id,
+        request_id="req-hk-rc11",
+    )
+    sel = select_candidate_legs(snap, inbound.profile, client_id=cli.id)
+    hooked_cands = tuple(
+        CandidateLegDecision(
+            leg=c.leg, provider=c.provider, gate=c.gate, initial_cred=c.initial_cred, credentials=c.credentials,
+            hook_ua_mode="override", hook_user_agent="ChainHookUA/3.0", hook_headers={"X-Layer": "hook"}, hook_ids=("hk-1",),
+        )
+        for c in sel.candidates
+    )
+    sel_hook = RouteSelection(template=sel.template, client=sel.client, candidates=hooked_cands)
+    seen: list[dict[str, str]] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append({k.lower(): v for k, v in req.headers.items()})
+        if len(seen) == 1:
+            return httpx.Response(400, json={"type": "error", "error": {"type": "invalid_request_error", "message": "thinking or redacted_thinking blocks cannot be modified"}})
+        return httpx.Response(200, json={"id": "m_hk", "type": "message", "role": "assistant", "model": "claude-sonnet-4", "content": [{"type": "text", "text": "ok"}], "stop_reason": "end_turn", "usage": {"input_tokens": 5, "output_tokens": 2}})
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False) as client:
+            return await execute_upstream_request(
+                inbound, sel_hook, http_client=client, sidecar=InMemoryLRUSidecar(),
+                options=ExecutionOptions(aead_key=key, inbound_headers={"User-Agent": "python-httpx/0.27.0"}),
+            )
+
+    out = asyncio.run(_run())
+    assert out.ok is True and len(seen) == 2
+    assert seen[0]["user-agent"] == "ChainHookUA/3.0" and seen[0]["x-layer"] == "hook"
+    assert seen[1]["user-agent"] == "ChainHookUA/3.0" and seen[1]["x-layer"] == "hook"
+
+
+def test_executor_per_leg_turn_limit_stop_vs_failover_and_session_scope(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.atoms.L1_persistence.turn_usage_tracker import reset_turn_usage_store
+
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key = Fernet.generate_key()
+    reset_turn_usage_store()
+
+    # 1) Legacy template.stop_on_turn_limit=True does NOT stop when leg turn_limit is next_leg; per-leg stop DOES return 400
+    snap_leg, cli_leg = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[
+            {
+                "provider_id": "p-tl1", "leg_id": "leg-tl1", "base_url": "http://127.0.0.1:9196",
+                "provider_extra": {},
+                "error_script": {**PRESET_SCRIPTS["standard"], "turn_limit": [{"action": "next_leg"}]},
+            },
+            {
+                "provider_id": "p-tl2", "leg_id": "leg-tl2", "base_url": "http://127.0.0.1:9197",
+                "error_script": {**PRESET_SCRIPTS["standard"], "turn_limit": [{"action": "stop"}]},
+            },
+        ],
+    )
+    tpl_legacy = SnapshotTemplate(
+        id=snap_leg.templates[0].id, name=snap_leg.templates[0].name, sort_order=0,
+        leg_ids=snap_leg.templates[0].leg_ids, stop_on_turn_limit=True,
+    )
+    inb1 = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions", headers={},
+        payload={"model": "router", "messages": [{"role": "user", "content": "hi"}]},
+        client_id=cli_leg.id, request_id="req-tl-leg",
+    )
+    sel_base = select_candidate_legs(snap_leg, inb1.profile, client_id=cli_leg.id)
+    sel_legacy = RouteSelection(template=tpl_legacy, client=sel_base.client, candidates=sel_base.candidates)
+
+    def _tl_handler(req: httpx.Request) -> httpx.Response:
+        if req.url.port == 9196:
+            return httpx.Response(429, json={"error": {"message": "turn limit reached on leg 1"}})
+        return httpx.Response(429, json={"error": {"message": "turn limit reached on leg 2"}})
+
+    async def _run_tl():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_tl_handler), follow_redirects=False) as client:
+            return await execute_upstream_request(
+                inb1, sel_legacy, http_client=client, sidecar=InMemoryLRUSidecar(),
+                options=ExecutionOptions(aead_key=key, session_id="s-leg-stop", turn_id="t-1", turn_source="header"),
+            )
+
+    res_tl = asyncio.run(_run_tl())
+    assert res_tl.ok is False and res_tl.status_code == 400
+    assert res_tl.error_body is not None and res_tl.error_body["error"]["code"] == "session_turn_limit_exceeded"
+    assert [a.leg_id for a in res_tl.attempts] == ["leg-tl1", "leg-tl2"]
+
+    # 2) Session-scoped reactive exhaustion blocks across different turn_ids + proactive leg stop returns 400
+    db_path = tmp_path / "sess_scope.db"
+    init_database(db_path)
+    with transaction(db_path) as conn:
+        create_provider(conn, {
+            "id": "ps1", "name": "PS1", "prefix": "PS1", "base_url": "http://127.0.0.1:9198",
+            "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+            "max_requests_per_turn": 105, "turn_limit_scope": "session",
+        })
+        create_leg(conn, {
+            "id": "PS1-1", "provider_id": "ps1", "name": "L1", "model_id": "gpt-4o",
+            "error_script": {**PRESET_SCRIPTS["standard"], "turn_limit": [{"action": "stop"}]},
+        })
+        add_leg_credential(conn, "PS1-1", {"id": "c-ps1", "cred_type": "api_key", "label": "k1", "secret": "sk-ps1-secret"})
+        ctx = build_ui_admin_context({"origin": "http://127.0.0.1", "host": "127.0.0.1"}, method="POST", client_host="127.0.0.1")
+        d = create_draft(conn, ctx)
+        create_template(conn, ctx, d["draft_id"], name="T-S", id="tpl-s")
+        add_leg(conn, ctx, d["draft_id"], template_id="tpl-s", leg_id="PS1-1")
+        assign_template(conn, ctx, d["draft_id"], client_id="cli-assistant", request_type="TEXT_TOOL", template_id="tpl-s")
+        commit_draft(conn, ctx, d["draft_id"], base_version=d["base_version"])
+
+    snap_s = refresh_snapshot_from_db(db_path, force=True)
+    inb_s1 = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions", headers={},
+        payload={"model": "router", "messages": [{"role": "user", "content": "1"}]},
+        client_id="cli-assistant", request_id="req-s1",
+    )
+    sel_s1 = select_candidate_legs(snap_s, inb_s1.profile, client_id="cli-assistant")
+    calls = {"n": 0}
+
+    def _sess_handler(_req: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        return httpx.Response(429, json={"error": {"message": "prompt turn limit exceeded"}})
+
+    async def _run_s(sel_arg, tid):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_sess_handler), follow_redirects=False) as client:
+            return await execute_upstream_request(
+                inb_s1, sel_arg, http_client=client, sidecar=InMemoryLRUSidecar(),
+                options=ExecutionOptions(db_path=db_path, session_id="sess-xc-1", turn_id=tid, turn_source="header"),
+            )
+
+    r1 = asyncio.run(_run_s(sel_s1, "t-1"))
+    assert r1.status_code == 400 and calls["n"] == 1
+    # Turn 2 in same session_id is blocked proactively by session scope (0 upstream calls)
+    r2 = asyncio.run(_run_s(sel_s1, "t-2"))
+    assert r2.status_code == 400 and calls["n"] == 1
+    assert r2.attempts[0].attempt_kind == "gate_blocked" and "hết lượt phiên" in r2.attempts[0].gate_reason.lower()
+    reset_turn_usage_store()
+
+
+def test_executor_403_client_not_allowed_fails_over_without_killing_keys(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    aead_key = Fernet.generate_key().decode()
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", aead_key)
+    db_path = tmp_path / "client_not_allowed.db"
+    reset_snapshot_store()
+    init_database(db_path)
+    with transaction(db_path) as conn:
+        create_provider(conn, {
+            "id": "p-xc", "name": "XC", "prefix": "XC", "base_url": "http://127.0.0.1:9199",
+            "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+        })
+        create_leg(conn, {"id": "XC-1", "provider_id": "p-xc", "name": "XC1", "model_id": "gpt-5"})
+        add_leg_credential(conn, "XC-1", {"id": "k-xc-1", "cred_type": "api_key", "label": "k1", "secret": "sk-xc-key-one-1111"})
+        add_leg_credential(conn, "XC-1", {"id": "k-xc-2", "cred_type": "api_key", "label": "k2", "secret": "sk-xc-key-two-2222"})
+        create_provider(conn, {
+            "id": "p-bak", "name": "BAK", "prefix": "BK", "base_url": "http://127.0.0.1:9200",
+            "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+        })
+        create_leg(conn, {"id": "BK-1", "provider_id": "p-bak", "name": "BK1", "model_id": "gpt-5"})
+        add_leg_credential(conn, "BK-1", {"id": "k-bak-1", "cred_type": "api_key", "label": "bk", "secret": "sk-bak-key-3333"})
+        ctx = build_ui_admin_context({"origin": "http://127.0.0.1", "host": "127.0.0.1"}, method="POST", client_host="127.0.0.1")
+        d = create_draft(conn, ctx)
+        create_template(conn, ctx, d["draft_id"], name="T-403", id="tpl-403")
+        add_leg(conn, ctx, d["draft_id"], template_id="tpl-403", leg_id="XC-1")
+        add_leg(conn, ctx, d["draft_id"], template_id="tpl-403", leg_id="BK-1")
+        assign_template(conn, ctx, d["draft_id"], client_id="cli-assistant", request_type="TEXT_TOOL", template_id="tpl-403")
+        commit_draft(conn, ctx, d["draft_id"], base_version=d["base_version"])
+
+    snap = refresh_snapshot_from_db(db_path, force=True)
+    inb = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions", headers={},
+        payload={"model": "router", "messages": [{"role": "user", "content": "hi"}]},
+        client_id="cli-assistant", request_id="req-403-cna",
+    )
+    sel = select_candidate_legs(snap, inb.profile, client_id="cli-assistant")
+    called: list[tuple[int, str]] = []
+
+    def _handler(req: httpx.Request) -> httpx.Response:
+        called.append((req.url.port or 0, req.headers.get("Authorization", "")))
+        if req.url.port == 9199:
+            return httpx.Response(403, json={"error": {"message": "client_not_allowed"}})
+        return httpx.Response(200, json={
+            "id": "ok-403", "model": "gpt-5",
+            "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "backup"}}],
+            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+        })
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_handler), follow_redirects=False) as client:
+            return await execute_upstream_request(inb, sel, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(db_path=db_path))
+
+    out = asyncio.run(_run())
+    assert out.ok is True and out.leg.id == "BK-1"
+    # k-xc-2 was NEVER burned on leg XC-1; moved directly to BK-1
+    assert len(called) == 2 and called[0][0] == 9199 and called[1][0] == 9200
+    assert "1111" in called[0][1] and "3333" in called[1][1]
+    assert out.attempts[0].error_class == "4xx" and out.attempts[0].status_code == 403
+    assert "client_not_allowed" in out.attempts[0].error_message and out.attempts[0].script_action == "next_leg"
+    with sqlite3.connect(db_path) as conn:
+        rows = conn.execute("SELECT id, status, last_error FROM leg_credentials WHERE id IN ('k-xc-1', 'k-xc-2') ORDER BY id").fetchall()
+    assert rows == [("k-xc-1", "active", ""), ("k-xc-2", "active", "")]
+    assert get_current_snapshot().credentials_by_id["k-xc-1"].status == "active"
+    assert get_current_snapshot().credentials_by_id["k-xc-2"].status == "active"
+
+
+def test_diamond_dag_skips_dead_cred_across_branches_but_allows_403_cna_retry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key = Fernet.generate_key()
+    snap, cli = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[
+            {
+                "leg_id": "leg-shared", "base_url": "http://127.0.0.1:9201", "model_id": "gpt-4o",
+                "secrets": ["sk-shared-1111"],
+            },
+            {
+                "leg_id": "leg-bak", "base_url": "http://127.0.0.1:9202", "model_id": "gpt-4o",
+                "secrets": ["sk-bak-2222"],
+            },
+        ],
+    )
+    cand_shared = CandidateLegDecision(
+        snap.legs_by_id["leg-shared"], snap.providers_by_id["prov-0"], GateResult(True, ""),
+        snap.legs_by_id["leg-shared"].credentials[0], snap.legs_by_id["leg-shared"].credentials,
+        hook_ua_mode="override", hook_user_agent="BranchA/1.0",
+    )
+    cand_shared_b = CandidateLegDecision(
+        snap.legs_by_id["leg-shared"], snap.providers_by_id["prov-0"], GateResult(True, ""),
+        snap.legs_by_id["leg-shared"].credentials[0], snap.legs_by_id["leg-shared"].credentials,
+        hook_ua_mode="override", hook_user_agent="BranchB/1.0",
+    )
+    cand_bak = CandidateLegDecision(
+        snap.legs_by_id["leg-bak"], snap.providers_by_id["prov-1"], GateResult(True, ""),
+        snap.legs_by_id["leg-bak"].credentials[0], snap.legs_by_id["leg-bak"].credentials,
+    )
+    sel = RouteSelection(
+        template=snap.templates[0], client=cli, candidates=(cand_shared, cand_shared_b, cand_bak),
+    )
+    inb = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions", headers={},
+        payload={"model": "router", "messages": [{"role": "user", "content": "hi"}]},
+        client_id=cli.id, request_id="req-dia-a2",
+    )
+
+    # 1) Branch A gets 401 (kills sk-shared-1111) -> Branch B skips sk-shared-1111 -> Branch C (sk-bak-2222) succeeds
+    seen_dead: list[tuple[str, str]] = []
+
+    def _h_dead(req: httpx.Request) -> httpx.Response:
+        seen_dead.append((req.headers.get("Authorization", ""), req.headers.get("User-Agent", "")))
+        if "1111" in req.headers.get("Authorization", ""):
+            return httpx.Response(401, json={"error": {"message": "invalid api key"}})
+        return httpx.Response(200, json={
+            "id": "ok1", "model": "gpt-4o",
+            "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "bak"}}],
+            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+        })
+
+    async def _run_dead():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_h_dead), follow_redirects=False) as hc:
+            return await execute_upstream_request(inb, sel, http_client=hc, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(aead_key=key))
+
+    out_dead = asyncio.run(_run_dead())
+    assert out_dead.ok is True and out_dead.leg.id == "leg-bak"
+    assert [a[0] for a in seen_dead] == ["Bearer sk-shared-1111", "Bearer sk-bak-2222"]
+    assert seen_dead[0][1] == "BranchA/1.0"
+
+    # 2) Branch A gets 403 client_not_allowed (key stays active!) -> Branch B with BranchB/1.0 STILL retries sk-shared-1111 -> 200
+    seen_cna: list[tuple[str, str]] = []
+
+    def _h_cna(req: httpx.Request) -> httpx.Response:
+        ua = req.headers.get("User-Agent", "")
+        seen_cna.append((req.headers.get("Authorization", ""), ua))
+        if ua == "BranchA/1.0":
+            return httpx.Response(403, json={"error": {"message": "client_not_allowed"}})
+        return httpx.Response(200, json={
+            "id": "ok2", "model": "gpt-4o",
+            "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "branch-b"}}],
+            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+        })
+
+    async def _run_cna():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_h_cna), follow_redirects=False) as hc:
+            return await execute_upstream_request(inb, sel, http_client=hc, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(aead_key=key))
+
+    out_cna = asyncio.run(_run_cna())
+    assert out_cna.ok is True and out_cna.leg.id == "leg-shared"
+    assert seen_cna == [("Bearer sk-shared-1111", "BranchA/1.0"), ("Bearer sk-shared-1111", "BranchB/1.0")]

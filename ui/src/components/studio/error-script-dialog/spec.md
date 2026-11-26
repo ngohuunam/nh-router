@@ -1,12 +1,12 @@
-# spec.md — nh-error-script-dialog (Kịch bản lỗi 6 lớp & Step chain editor) — mục P
+# spec.md — nh-error-script-dialog (Kịch bản lỗi 7 lớp & Step chain editor) — mục P
 
 **Tag:** `<nh-error-script-dialog>` · **Class:** `NhErrorScriptDialog`
-**Trạng thái:** `APPROVED` — 2026-11-22 (Vitest + tsc/build + Playwright Chromium Light/Dark & Mobile 390px + Showcase <nh-table> integration PASS)
+**Trạng thái:** `APPROVED` — 2026-11-22 (cập nhật 7 lớp `turn_limit` + `turn-limit-eligible` 2026-11-25)
 **Nguồn hình thức:** `docs/design/COMPONENTS.md` §P · `docs/design/UI-SPEC.md` §11 · `design.svg` (snapshot `step-chain-editor/design.svg`) + `design-light.svg` / `design-dark.svg`
 
 ## Mục đích & phạm vi
 
-Dialog rộng `720–900px` mở từ Inspector của leg → tab Kịch bản lỗi → Sửa, hoặc từ form Leg (§13.2). Sửa chuỗi xử lý cho 6 lớp lỗi (`5xx`, `429`, `timeout`, `stream_error`, `key_exhausted`, `4xx`) trên **một leg**, lưu vào bản nháp Studio.
+Dialog rộng `720–900px` mở từ Inspector của leg → tab Kịch bản lỗi → Sửa, hoặc từ form Leg (§13.2). Sửa chuỗi xử lý cho 7 lớp lỗi (`5xx`, `429`, `timeout`, `stream_error`, `key_exhausted`, `4xx`, `turn_limit`) trên **một leg**, lưu vào bản nháp Studio.
 
 ## Props & Public API
 
@@ -17,8 +17,9 @@ Dialog rộng `720–900px` mở từ Inspector của leg → tab Kịch bản l
 | `providerLabel` | `string` | `''` | Tên provider hiển thị ở phụ đề |
 | `modelId` | `string` | `''` | Mã model hiển thị ở phụ đề |
 | `preset` | `'standard' \| 'persistent' \| 'fail_fast' \| 'custom'` | `'standard'` | Preset hiện hành |
-| `script` | `NhErrorScriptMap` | `{}` | Bản đồ 6 lớp lỗi → danh sách bước `{ action, times?, seconds? }` |
+| `script` | `NhErrorScriptMap` | `{}` | Bản đồ 7 lớp lỗi → danh sách bước `{ action, times?, seconds? }` |
 | `otherLegs` | `NhErrorScriptDonor[]` | `[]` | Danh sách leg khác để "Sao chép từ leg khác" |
+| `turnLimitEligible` (`turn-limit-eligible`) | `boolean` | `false` | Chỉ bật `Dừng (HTTP 400)` ở lớp `turn_limit` khi Leg, Provider hoặc ít nhất 1 Key có `max_requests_per_turn > 0`; khi `false` khóa `stop` kèm giải thích tiếng Việt |
 
 ## Events phát (`bubbles: true`)
 

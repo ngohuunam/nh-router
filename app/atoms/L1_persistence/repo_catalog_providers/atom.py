@@ -12,39 +12,35 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from app.atoms.L0_foundation.ssrf_net_guard import SsrfBlockedError, validate_provider_base_url
+from app.atoms.L1_persistence.repo_catalog_policy import (
+    _ENUMS, _enum, merge_provider_extra, validate_provider_turn_limit_ceiling_update,
+)
 from app.atoms.L1_persistence.repo_row_codec import (
     CatalogConflictError, CatalogValidationError, apply_catalog_patch, bump_catalog_revision,
     insert_catalog_row, next_slug, one_row, opt_http_url, parse_catalog_float,
     parse_catalog_int, pick_json_field, req_str_field, validate_entity_id,
 )
-from app.atoms.L1_persistence.turn_usage_tracker import normalize_turn_limit_pair, normalize_turn_limit_patterns
+from app.atoms.L1_persistence.turn_usage_tracker import (
+    normalize_turn_limit_pair, normalize_turn_limit_patterns, normalize_turn_limit_scope,
+)
 
-_ENUMS = {
-    "protocol": ("openai", "anthropic", "openai_responses", "gemini", "gemini_v1beta", "other"),
-    "auth_mode": ("api_key", "oauth", "both"),
-    "billing_mode": ("topup", "subscription"),
-    "status": ("active", "paused"),
-    "quota_unit": ("requests", "tokens"),
-    "error_script_preset": ("standard", "persistent", "fail_fast", "custom"),
-    "cred_type": ("api_key", "oauth"),
-    "cred_status": ("active", "cooldown", "dead", "reauth_required"),
-}
 _UI_GATE = frozenset({"TEXT", "TOOL", "VISION", "IMAGE", "VIDEO"})
 _PROV_EMPTY_STR = ("balance_api_path", "topup_url", "last_balance_raw", "plan_name", "quota_source_note", "manage_url", "last_ping_status")
 _PROV_NONE_FIELDS = ("last_balance_vnd", "last_balance_at", "quota_used_api", "quota_used_at", "last_ping_ms", "last_ping_at")
 _PROV_DEFAULTS: dict[str, Any] = {
     **dict.fromkeys(_PROV_EMPTY_STR, ""), **dict.fromkeys(_PROV_NONE_FIELDS, None),
     "status": "active", "poll_interval_sec": 300, "quota_unit": "tokens",
-    "quota_limit": 0.0, "reset_day": 1, "quota_exhausted_until": 0.0,
+    "quota_limit": 0.0, "reset_day": 1, "quota_exhausted_until": 0.0, "turn_limit_scope": "turn",
 }
 _PROV_SCALAR = set(_PROV_DEFAULTS) | {"name", "prefix", "base_url", "protocol", "auth_mode", "billing_mode"}
+_PROV_EXTRA_TOP = frozenset({"ua_mode", "user_agent", "extra_headers", "headers"})
 _PROV_JSON = {
     "protocol_capabilities_json": ("protocol_capabilities", {}),
     "extra_json": ("extra", {}),
     "turn_limit_error_patterns_json": ("turn_limit_error_patterns", []),
 }
 _PROV_REQ = frozenset({"name", "prefix"})
-_PROV_ENUMS = frozenset({"protocol", "auth_mode", "billing_mode", "status", "quota_unit"})
+_PROV_ENUMS = frozenset({"protocol", "auth_mode", "billing_mode", "status", "quota_unit", "turn_limit_scope"})
 _PROV_INT = frozenset({"poll_interval_sec", "reset_day"})
 _PROV_FLT = frozenset({
     "quota_limit", "quota_exhausted_until", "last_balance_vnd", "last_balance_at",
@@ -54,13 +50,6 @@ _PROV_FLT = frozenset({
 
 def _ts(now: float | None) -> float:
     return time.time() if now is None else float(now)
-
-
-def _enum(v: Any, k: str, ek: str | None = None) -> str:
-    s = str(v or "").strip()
-    if s not in _ENUMS[ek or k]:
-        raise CatalogValidationError(f"Invalid {k}: {s!r}")
-    return s
 
 
 def _chk_url(url: str) -> str:
@@ -128,6 +117,7 @@ def create_provider(
         data["turn_limit_error_patterns"] if "turn_limit_error_patterns" in data
         else data.get("turn_limit_error_patterns_json")
     )
+    extra_obj, _ = merge_provider_extra({}, data, is_update=False)
     row = {
         "id": pid,
         "name": name,
@@ -137,10 +127,11 @@ def create_provider(
         "auth_mode": _enum(data.get("auth_mode"), "auth_mode"),
         "billing_mode": _enum(data.get("billing_mode"), "billing_mode"),
         **{k: data.get(k, v) for k, v in _PROV_DEFAULTS.items()},
+        "turn_limit_scope": normalize_turn_limit_scope(data.get("turn_limit_scope")),
         "max_requests_per_turn": mt,
         "allow_requests_per_turn": at,
         "turn_limit_error_patterns_json": json.dumps(tpats),
-        "extra_json": json.dumps(pick_json_field(data, "extra", {}, dict)),
+        "extra_json": json.dumps(extra_obj),
         "protocol_capabilities_json": json.dumps(pcaps),
         "created_at": ts,
         "updated_at": ts,
@@ -167,7 +158,7 @@ def _coerce_prov_scalar(k: str, v: Any) -> Any:
     if k in _PROV_REQ:
         return req_str_field(v, k)
     if k in _PROV_ENUMS:
-        return _enum(v, k)
+        return normalize_turn_limit_scope(v, default=None) if k == "turn_limit_scope" else _enum(v, k)
     if k in _PROV_INT:
         n = parse_catalog_int(v, k)
         if k == "poll_interval_sec" and n < 1:
@@ -196,25 +187,32 @@ def update_provider(
     args: list[Any] = []
     has_pcaps = "protocol_capabilities" in patch or "protocol_capabilities_json" in patch
     for k, v in patch.items():
+        if k in _PROV_EXTRA_TOP:
+            continue
         if k in _PROV_SCALAR:
             sets.append(f"{k} = ?")
             args.append(_coerce_prov_scalar(k, v))
             continue
         base_k = k[:-5] if k.endswith("_json") else k
-        if base_k in {"protocol_capabilities", "extra"}:
+        if base_k == "protocol_capabilities":
             obj = pick_json_field({k: v}, base_k, {}, dict)
-            val = _chk_pcaps(obj, proto, caps_validator) if base_k == "protocol_capabilities" else obj
-            sets.append(f"{base_k}_json = ?")
-            args.append(json.dumps(val))
+            sets.append("protocol_capabilities_json = ?")
+            args.append(json.dumps(_chk_pcaps(obj, proto, caps_validator)))
         elif base_k == "turn_limit_error_patterns":
             sets.append("turn_limit_error_patterns_json = ?")
             args.append(json.dumps(normalize_turn_limit_patterns(v)))
+    extra_obj, extra_changed = merge_provider_extra(cur.get("extra") or {}, patch, is_update=True)
+    if extra_changed:
+        sets.append("extra_json = ?")
+        args.append(json.dumps(extra_obj))
     if "max_requests_per_turn" in patch or "allow_requests_per_turn" in patch:
         mt, at = normalize_turn_limit_pair(
             patch.get("max_requests_per_turn"), patch.get("allow_requests_per_turn"),
             has_max="max_requests_per_turn" in patch, has_allow="allow_requests_per_turn" in patch,
             cur_max=cur.get("max_requests_per_turn"), cur_allow=cur.get("allow_requests_per_turn"),
         )
+        if mt is None or mt <= 0:
+            validate_provider_turn_limit_ceiling_update(conn, provider_id, mt)
         sets.extend(["max_requests_per_turn = ?", "allow_requests_per_turn = ?"])
         args.extend([mt, at])
     cur_pcaps = cur.get("protocol_capabilities")

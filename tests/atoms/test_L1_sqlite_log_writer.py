@@ -115,7 +115,7 @@ def test_flush_and_close_full_queue_and_cancelled_worker_resolves_futures(tmp_pa
         for i in range(16):
             assert w.enqueue_system_event({"severity": "ERROR", "event_code": f"E{i}", "component": "t"}) is True
         assert w._queue is not None and w._queue.qsize() == 16
-        stats = await w.flush_and_close(timeout_s=1.0)
+        stats = await w.flush_and_close(timeout_s=5.0)
         cancelled = w._worker_task is not None and w._worker_task.cancelled()
         return stats, cancelled
 

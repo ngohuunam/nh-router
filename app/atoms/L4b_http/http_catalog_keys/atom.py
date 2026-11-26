@@ -14,6 +14,7 @@ from app.atoms.L0_foundation.principal_auth import Permission
 from app.atoms.L1_persistence import repo_catalog_clients as _repo
 from app.atoms.L3_protocol_bridge.upstream_http_executor import probe_target_http
 from app.atoms.L4b_http.http_catalog_probe import parse_probe_timeout
+from app.atoms.L4b_http.http_catalog_validation import validate_key_patch_body
 from app.atoms.L4b_http.http_health_sse import audit_mutation, require_control_ctx, run_ro, run_rw, to_http_error
 
 router = APIRouter()
@@ -32,15 +33,10 @@ def post_leg_key(request: Request, leg_id: str, body: dict[str, Any] = Body(...)
     if src_id := str(body.get("copy_from_cred_id") or "").strip():
         lbl = str(body.get("label") or "").strip() or None
         res = run_rw(
-            request,
-            lambda tx: _repo.clone_leg_credential(tx, leg_id, src_id, label=lbl),
-            sse_event="snapshot_reloaded",
+            request, lambda tx: _repo.clone_leg_credential(tx, leg_id, src_id, label=lbl), sse_event="snapshot_reloaded",
         )
-        audit_mutation(
-            request, ctx, "clone_key", "key",
-            str(res.get("cred_id") or res.get("id") or ""),
-            {"leg_id": leg_id, "source_cred_id": src_id},
-        )
+        cid_new = str(res.get("cred_id") or res.get("id") or "")
+        audit_mutation(request, ctx, "clone_key", "key", cid_new, {"leg_id": leg_id, "source_cred_id": src_id})
         return res
     res = run_rw(request, lambda tx: _repo.add_leg_credential(tx, leg_id, body), sse_event="snapshot_reloaded")
     audit_mutation(request, ctx, "add_key", "key", str(res.get("cred_id") or res.get("id") or ""), {"leg_id": leg_id})
@@ -50,10 +46,12 @@ def post_leg_key(request: Request, leg_id: str, body: dict[str, Any] = Body(...)
 @router.patch("/api/keys/{cred_id}")
 def update_key(request: Request, cred_id: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     ctx = require_control_ctx(request, Permission.CATALOG_MUTATE)
-    if not body:
-        raise to_http_error(_repo.CatalogValidationError("Patch body cannot be empty"))
-    res = run_rw(request, lambda tx: _repo.update_leg_credential(tx, cred_id, body), sse_event="snapshot_reloaded")
-    audit_mutation(request, ctx, "update_key", "key", cred_id, {"fields": sorted(body)})
+    try:
+        patch = validate_key_patch_body(body)
+    except _repo.CatalogValidationError as exc:
+        raise to_http_error(exc) from exc
+    res = run_rw(request, lambda tx: _repo.update_leg_credential(tx, cred_id, patch), sse_event="snapshot_reloaded")
+    audit_mutation(request, ctx, "update_key", "key", cred_id, {"fields": sorted(patch)})
     return {"ok": True, "credential": res}
 
 
@@ -66,40 +64,43 @@ def remove_key(request: Request, cred_id: str) -> dict[str, Any]:
 
 
 @router.post("/api/keys/{cred_id}/reveal")
-def post_reveal_key(
-    request: Request,
-    cred_id: str,
-    body: dict[str, Any] = Body(default_factory=dict),
-) -> JSONResponse:
+def post_reveal_key(request: Request, cred_id: str, body: dict[str, Any] = Body(default_factory=dict)) -> JSONResponse:
     ctx = require_control_ctx(request, Permission.KEY_REVEAL)
     secret = run_rw(
-        request,
-        lambda tx: _repo.reveal_api_key(tx, ctx, cred_id, confirmed=(body.get("confirmed") is True)),
-        refresh=False,
+        request, lambda tx: _repo.reveal_api_key(tx, ctx, cred_id, confirmed=(body.get("confirmed") is True)), refresh=False,
     )
     audit_mutation(request, ctx, "reveal_key", "key", cred_id, {"confirmed": True})
     return JSONResponse({"cred_id": cred_id, "secret": secret}, headers={"Cache-Control": "no-store"})
 
 
+def _try_reactivate_after_probe(tx: Any, cred_id: str, prior_status: str) -> tuple[bool, str]:
+    try:
+        fresh, _ = _repo.get_credential_secret_for_runtime(tx, cred_id)
+    except _repo.CatalogNotFoundError:
+        return False, prior_status
+    cur_st = str(fresh.get("status") or "active").strip().lower()
+    if cur_st == "active" or (cur_st == "disabled" and prior_status != "disabled"):
+        return False, cur_st
+    _repo.update_leg_credential(tx, cred_id, {"status": "active"})
+    return True, cur_st
+
+
 @router.post("/api/keys/{cred_id}/test")
-async def post_test_key(
-    request: Request,
-    cred_id: str,
-    body: dict[str, Any] = Body(default_factory=dict),
-) -> dict[str, Any]:
-    require_control_ctx(request, Permission.CATALOG_MUTATE)
+async def post_test_key(request: Request, cred_id: str, body: dict[str, Any] = Body(default_factory=dict)) -> dict[str, Any]:
+    ctx = require_control_ctx(request, Permission.CATALOG_MUTATE)
     timeout_s = parse_probe_timeout(body)
     cr, secret, prov = run_ro(request, lambda rx: _load_key_probe_ctx(rx, cred_id))
     res = await probe_target_http(prov, secret, str(cr.get("cred_type") or "api_key"), timeout_s)
-    tail: dict[str, Any] = (
-        {"leg_id": cr["leg_id"], "models_count": res["models_count"]}
-        if res["ok"]
-        else {"error": res["error"]}
-    )
+    prior_status = str(cr.get("status") or "active").strip().lower()
+    reactivated, prev_st = (False, prior_status)
+    if bool(res["ok"]) and prior_status != "active":
+        reactivated, prev_st = run_rw(
+            request, lambda tx: _try_reactivate_after_probe(tx, cred_id, prior_status), sse_event="snapshot_reloaded",
+        )
+        if reactivated:
+            audit_mutation(request, ctx, "reactivate_key", "key", cred_id, {"via": "test", "previous_status": prev_st})
+    tail: dict[str, Any] = {"leg_id": cr["leg_id"], "models_count": res["models_count"]} if res["ok"] else {"error": res["error"]}
     return {
-        "cred_id": cred_id,
-        "ok": res["ok"],
-        "models": res["models"],
-        "latency_ms": res["latency_ms"],
-        **tail,
+        "cred_id": cred_id, "ok": res["ok"], "reactivated": reactivated,
+        "models": res["models"], "latency_ms": res["latency_ms"], **tail,
     }

@@ -12,6 +12,11 @@ from dataclasses import dataclass
 
 from app.atoms.L0_foundation.crypto_aead import encrypt_secret, hash_token, mask_secret
 from app.atoms.L0_foundation.log_correlation import utc_iso_ms
+from app.atoms.L1_persistence.schema_chain_ddl import (
+    CHAIN_DDL_STATEMENTS,
+    LEG_CREDENTIALS_REBUILD_SQL,
+    LEG_CREDENTIALS_TARGET_COLS,
+)
 from app.atoms.L1_persistence.schema_logging_ddl import LOGGING_MIGRATION_VERSION, LOGGING_POST_MIGRATION_INDEXES
 from app.atoms.L1_persistence.schema_statements import (
     _BASELINE_SNAPSHOT_JSON,
@@ -35,14 +40,53 @@ class SchemaInitResult:
 
 
 def apply_schema(conn: sqlite3.Connection) -> int:
-    """Create all 19 tables and 22 non-migrated indexes on an active connection without committing."""
+    """Create all 20 tables and 24 non-migrated indexes on an active connection without committing."""
     for stmt in DDL_STATEMENTS:
         conn.execute(stmt)
     return len(EXPECTED_TABLES)
 
 
+def _rebuild_leg_credentials_for_disabled(conn: sqlite3.Connection, applied: list[str]) -> None:
+    sql_row = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='leg_credentials'").fetchone()
+    if sql_row is None or not sql_row[0]:
+        return
+    cred_cols = [str(row[1]) for row in conn.execute("PRAGMA table_info(leg_credentials)").fetchall()]
+    if "status" not in cred_cols or "'disabled'" in str(sql_row[0]).lower():
+        return
+    copy_cols = [c for c in LEG_CREDENTIALS_TARGET_COLS if c in cred_cols]
+    cols_csv = ", ".join(copy_cols)
+    conn.execute("DROP TABLE IF EXISTS leg_credentials__new")
+    conn.execute(LEG_CREDENTIALS_REBUILD_SQL)
+    conn.execute(f"INSERT INTO leg_credentials__new ({cols_csv}) SELECT {cols_csv} FROM leg_credentials")
+    conn.execute("DROP TABLE leg_credentials")
+    conn.execute("ALTER TABLE leg_credentials__new RENAME TO leg_credentials")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_creds_leg ON leg_credentials(leg_id, sort_order)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_creds_fp ON leg_credentials(key_fingerprint)")
+    applied.append("leg_credentials.status_disabled_check")
+
+
+def _migrate_template_items(conn: sqlite3.Connection, applied: list[str]) -> None:
+    has_tpl = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='templates'").fetchone() is not None
+    has_tlegs = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='template_legs'").fetchone() is not None
+    if not (has_tpl and has_tlegs):
+        return
+    had_items = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='template_items'").fetchone() is not None
+    for stmt in CHAIN_DDL_STATEMENTS:
+        conn.execute(stmt)
+    if not had_items:
+        applied.append("template_items")
+    cur = conn.execute(
+        "INSERT OR IGNORE INTO template_items (template_id, position, item_type, leg_id, sub_template_id, config_json) "
+        "SELECT tl.template_id, ROW_NUMBER() OVER (PARTITION BY tl.template_id ORDER BY tl.position ASC, tl.rowid ASC) - 1, "
+        "'leg', tl.leg_id, NULL, '{}' FROM template_legs tl "
+        "WHERE NOT EXISTS (SELECT 1 FROM template_items ti WHERE ti.template_id = tl.template_id)"
+    )
+    if int(cur.rowcount or 0) > 0:
+        applied.append("template_items.backfill")
+
+
 def migrate_schema(conn: sqlite3.Connection) -> tuple[str, ...]:
-    """Idempotently add missing columns, post-migration indexes, scrub prompts, and record schema_migrations."""
+    """Idempotently add missing columns, rebuild cred CHECK, backfill template_items, and record migrations."""
     applied: list[str] = []
     cols_cache: dict[str, set[str]] = {}
     for table, col, definition in _GREENFIELD_COLUMN_MIGRATIONS:
@@ -54,6 +98,8 @@ def migrate_schema(conn: sqlite3.Connection) -> tuple[str, ...]:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {definition}")
             cols.add(col)
             applied.append(f"{table}.{col}")
+    _rebuild_leg_credentials_for_disabled(conn, applied)
+    _migrate_template_items(conn, applied)
     req_cols = cols_cache.get("request_logs", set())
     if "trace_id" in req_cols:
         for _, idx_sql in LOGGING_POST_MIGRATION_INDEXES:

@@ -252,3 +252,99 @@ def test_cli_turn_limit_flags_and_key_update(monkeypatch: pytest.MonkeyPatch, tm
     assert c_ku == EXIT_OK and e_ku["data"]["credential"]["label"] == "K1-v2" and e_ku["data"]["credential"]["allow_requests_per_turn"] == 5
     c_clr, e_clr = run_cli(["key", "update", "c-tl1", "--max-requests-per-turn", "null", "--json"], emit=False)
     assert c_clr == EXIT_OK and e_clr["data"]["credential"]["allow_requests_per_turn"] is None
+
+    from app.atoms.L4a_cli.cli_runtime import EXIT_VALIDATION
+
+    assert run_cli(["key", "update", "c-tl1", "--status", "dead", "--json"], emit=False)[0] == EXIT_VALIDATION
+    c_dis, e_dis = run_cli(["key", "update", "c-tl1", "--status", "disabled", "--turn-limit-scope", "session", "--json"], emit=False)
+    assert c_dis == EXIT_OK and e_dis["data"]["credential"]["status"] == "disabled"
+    assert e_dis["data"]["credential"]["turn_limit_scope"] == "session"
+
+
+def test_key_test_requires_catalog_mutate_and_blocks_non_admin(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    import socket
+    from contextlib import closing
+    from app.atoms.L1_persistence.sqlite_tx import transaction
+    from app.atoms.L4a_cli.cli_runtime import EXIT_AUTH, EXIT_OK, open_cli_db, run_cli
+
+    _seed_provider(monkeypatch, tmp_path)
+    monkeypatch.setattr(socket, "getaddrinfo", lambda host, port, *a, **kw: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))])
+    assert run_cli(["leg", "add", "--id", "leg-rbac", "--provider", "prov-lk", "--model", "gpt-5", "--json"], emit=False)[0] == EXIT_OK
+    assert run_cli(["key", "add", "--id", "cred-rbac", "--leg", "leg-rbac", "--label", "K", "--secret", "sk-rbac-1111", "--json"], emit=False)[0] == EXIT_OK
+
+    with closing(open_cli_db()) as conn:
+        with transaction(conn) as tx:
+            tx.execute("UPDATE leg_credentials SET status='dead', last_error='401', cooldown_until=999.0 WHERE id='cred-rbac'")
+
+    for principal in ("external_agent", "internal_assistant"):
+        monkeypatch.setenv("NH_CLI_DEFAULT_PRINCIPAL", principal)
+        code, env = run_cli(["key", "test", "cred-rbac", "--json"], emit=False)
+        assert code == EXIT_AUTH
+        assert env["error"]["code"] == "PERMISSION_DENIED"
+        with closing(open_cli_db()) as conn:
+            row = conn.execute("SELECT status, last_error FROM leg_credentials WHERE id='cred-rbac'").fetchone()
+            assert row[0] == "dead" and row[1] == "401"
+
+
+def test_leg_add_update_error_script_json_parity(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from app.atoms.L4a_cli.cli_runtime import EXIT_OK, EXIT_VALIDATION, run_cli
+
+    _seed_provider(monkeypatch, tmp_path)
+    c1, e1 = run_cli(
+        [
+            "leg", "add", "--id", "leg-es1", "--provider", "prov-lk", "--model", "gpt-5",
+            "--max-requests-per-turn", "5",
+            "--error-script-json", '{"preset": "custom", "rules": {"turn_limit": [{"action": "stop"}]}}',
+            "--json",
+        ],
+        emit=False,
+    )
+    assert c1 == EXIT_OK
+    assert e1["data"]["leg"]["error_script_preset"] == "custom"
+    assert e1["data"]["leg"]["error_script"]["turn_limit"] == [{"action": "stop"}]
+    assert "5xx" in e1["data"]["leg"]["error_script"]
+
+    c2, e2 = run_cli(
+        [
+            "leg", "update", "leg-es1",
+            "--error-script-json", '{"preset": "custom", "rules": {"5xx": [{"action": "stop"}]}}',
+            "--json",
+        ],
+        emit=False,
+    )
+    assert c2 == EXIT_OK
+    assert e2["data"]["leg"]["error_script"]["5xx"] == [{"action": "stop"}]
+    assert e2["data"]["leg"]["error_script"]["turn_limit"] == [{"action": "stop"}]
+
+    c3, e3 = run_cli(
+        [
+            "leg", "add", "--id", "leg-es2", "--provider", "prov-lk", "--model", "gpt-5",
+            "--max-requests-per-turn", "5",
+            "--error-script-preset", "custom",
+            "--error-script-json", '{"turn_limit": [{"action": "stop"}]}',
+            "--json",
+        ],
+        emit=False,
+    )
+    assert c3 == EXIT_OK
+    assert e3["data"]["leg"]["error_script"]["turn_limit"] == [{"action": "stop"}]
+
+    c4, e4 = run_cli(
+        [
+            "leg", "update", "leg-es2",
+            "--error-script-preset", "custom",
+            "--error-script-json", '{"5xx": [{"action": "stop"}]}',
+            "--json",
+        ],
+        emit=False,
+    )
+    assert c4 == EXIT_OK
+    assert e4["data"]["leg"]["error_script"]["5xx"] == [{"action": "stop"}]
+    assert e4["data"]["leg"]["error_script"]["turn_limit"] == [{"action": "stop"}]
+
+    assert run_cli(["leg", "add", "--provider", "prov-lk", "--model", "gpt-5", "--error-script-json", '{"bogus": []}', "--json"], emit=False)[0] == EXIT_VALIDATION
+    assert run_cli(["leg", "update", "leg-es1", "--error-script-json", '{"bogus": []}', "--json"], emit=False)[0] == EXIT_VALIDATION
+    assert run_cli(["leg", "add", "--provider", "prov-lk", "--model", "gpt-5", "--error-script-preset", "custom", "--error-script-json", "{}", "--json"], emit=False)[0] == EXIT_VALIDATION
+    assert run_cli(["leg", "update", "leg-es1", "--error-script-preset", "custom", "--error-script-json", "{}", "--json"], emit=False)[0] == EXIT_VALIDATION
+    assert run_cli(["leg", "update", "leg-es1", "--error-script-json", '{"preset": "custom", "rules": {}}', "--json"], emit=False)[0] == EXIT_VALIDATION
+

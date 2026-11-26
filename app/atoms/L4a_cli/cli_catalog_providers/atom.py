@@ -49,6 +49,22 @@ from app.atoms.L4a_cli.cli_runtime import (
 )
 
 _URL_SYNTAX_CODES = frozenset({"blocked_scheme", "missing_host"})
+_JSON_DST = {
+    "turn_limit_error_patterns_json": "turn_limit_error_patterns",
+    "extra_headers_json": "extra_headers",
+}
+_PROV_SCALARS = (
+    "name", "prefix", "base_url", "protocol", "auth_mode", "billing_mode", "status",
+    "balance_api_path", "poll_interval_sec", "topup_url", "manage_url", "plan_name",
+    "quota_unit", "quota_limit", "reset_day", "max_requests_per_turn", "allow_requests_per_turn",
+    "turn_limit_scope", "ua_mode", "user_agent",
+)
+_PROV_JSONS = (
+    "protocol_capabilities_json",
+    "extra_json",
+    "turn_limit_error_patterns_json",
+    "extra_headers_json",
+)
 
 
 def _parse_bool(raw: Any) -> bool:
@@ -73,8 +89,7 @@ def _collect(ns: argparse.Namespace, scalars: tuple[str, ...], jsons: tuple[str,
     out: dict[str, Any] = {k: getattr(ns, k) for k in scalars if getattr(ns, k, None) is not None}
     for k in jsons:
         if (v := getattr(ns, k, None)) is not None:
-            dst = "turn_limit_error_patterns" if k == "turn_limit_error_patterns_json" else k
-            out[dst] = _parse_json(v, k)
+            out[_JSON_DST.get(k, k)] = _parse_json(v, k)
     return out
 
 
@@ -120,13 +135,7 @@ def _cmd_provider_list(_ns: argparse.Namespace, ctx: InvocationContext) -> CliRe
 
 def _cmd_provider_add(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
     require_permission(ctx, Permission.CATALOG_MUTATE)
-    scalars = (
-        "id", "name", "prefix", "base_url", "protocol", "auth_mode",
-        "billing_mode", "status", "balance_api_path", "poll_interval_sec",
-        "topup_url", "manage_url", "plan_name", "quota_unit", "quota_limit",
-        "reset_day", "max_requests_per_turn", "allow_requests_per_turn",
-    )
-    data = _collect(ns, scalars, ("protocol_capabilities_json", "extra_json", "turn_limit_error_patterns_json"))
+    data = _collect(ns, ("id", *_PROV_SCALARS), _PROV_JSONS)
     try:
         with closing(open_cli_db()) as conn:
             with transaction(conn) as tx:
@@ -145,13 +154,7 @@ def _cmd_provider_add(ns: argparse.Namespace, ctx: InvocationContext) -> CliResu
 
 def _cmd_provider_update(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
     require_permission(ctx, Permission.CATALOG_MUTATE)
-    scalars = (
-        "name", "prefix", "base_url", "protocol", "auth_mode",
-        "billing_mode", "status", "balance_api_path", "poll_interval_sec",
-        "topup_url", "manage_url", "plan_name", "quota_unit", "quota_limit",
-        "reset_day", "max_requests_per_turn", "allow_requests_per_turn",
-    )
-    patch = _collect(ns, scalars, ("protocol_capabilities_json", "extra_json", "turn_limit_error_patterns_json"))
+    patch = _collect(ns, _PROV_SCALARS, _PROV_JSONS)
     if not patch:
         raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", "At least one update flag is required")
     try:

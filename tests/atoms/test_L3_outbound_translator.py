@@ -860,3 +860,91 @@ def test_b_r6_1_and_b_r6_2_route_stream_and_cross_protocol_include_usage_without
     assert "stream_options" not in out_oai_same.tx.payload
     assert gem_payload == gem_snapshot
     assert oai_payload == oai_snapshot
+
+
+def test_outbound_translator_ua_modes_hooks_media_and_rc11_continuity() -> None:
+    from app.atoms.L3_protocol_bridge.outbound_translator import build_media_wire
+
+    key = "test-master-key"
+    sidecar = InMemoryLRUSidecar()
+    payload = {"model": "gpt-5", "messages": [{"role": "user", "content": "hi"}]}
+    leg = _leg(id="leg-ua", model_id="gpt-5")
+    cred = _cred(leg_id="leg-ua", cred_id="c-ua", key=key)
+
+    # 1) fallback replaces raw SDK UA, preserves coding-client UA
+    prov_fb = _prov(extra={"ua_mode": "fallback", "user_agent": "HermesAgent/1.0", "extra_headers": {"X-Prov": "p1"}})
+    out_raw = translate_for_attempt(
+        original_payload=payload,
+        src_proto="openai",
+        up_proto="openai",
+        leg=leg,
+        provider=prov_fb,
+        cred=cred,
+        session_id="s-ua-1",
+        sidecar=sidecar,
+        inbound_headers={"User-Agent": "python-httpx/0.27.0"},
+        aead_key=key,
+    )
+    assert out_raw.headers["User-Agent"] == "HermesAgent/1.0"
+    assert out_raw.headers["X-Prov"] == "p1"
+
+    out_coder = translate_for_attempt(
+        original_payload=payload,
+        src_proto="openai",
+        up_proto="openai",
+        leg=leg,
+        provider=prov_fb,
+        cred=cred,
+        session_id="s-ua-2",
+        sidecar=sidecar,
+        inbound_headers={"User-Agent": "Cursor/0.45"},
+        aead_key=key,
+    )
+    assert out_coder.headers["User-Agent"] == "Cursor/0.45"
+
+    # 2) Hook overrides provider UA & custom headers, and survives rebuild_translation_wire (RC11)
+    out_hook = translate_for_attempt(
+        original_payload=payload,
+        src_proto="openai",
+        up_proto="openai",
+        leg=leg,
+        provider=prov_fb,
+        cred=cred,
+        session_id="s-ua-3",
+        sidecar=sidecar,
+        inbound_headers={"User-Agent": "Cursor/0.45"},
+        hook_ua_mode="override",
+        hook_user_agent="codex_cli_rs/0.39.0",
+        hook_headers={"X-Prov": "hook-won", "Authorization": "Bearer rogue"},
+        aead_key=key,
+    )
+    assert out_hook.headers["User-Agent"] == "codex_cli_rs/0.39.0"
+    assert out_hook.headers["X-Prov"] == "hook-won"
+    assert out_hook.headers["Authorization"].startswith("Bearer sk-upstream-secret")
+
+    _, rc11_hdrs = rebuild_translation_wire(
+        out_hook.tx,
+        base_url="https://api.example.com/v1",
+        target_model="gpt-5",
+        base_headers=out_hook.base_headers,
+        inbound_headers={"User-Agent": "Cursor/0.45"},
+    )
+    assert rc11_hdrs["User-Agent"] == "codex_cli_rs/0.39.0"
+    assert rc11_hdrs["X-Prov"] == "hook-won"
+
+    # 3) build_media_wire forwards provider + hook UA/headers
+    _, media_hdrs, _, _ = build_media_wire(
+        "/v1/images/generations",
+        {"model": "gpt-image-1", "prompt": "cat"},
+        prov_fb,
+        leg,
+        cred,
+        aead_key=key,
+        inbound_headers={"User-Agent": "curl/8.4.0"},
+        hook_ua_mode="override",
+        hook_user_agent="MediaHook/1.0",
+        hook_headers={"X-Media-Hook": "yes"},
+    )
+    assert media_hdrs["User-Agent"] == "MediaHook/1.0"
+    assert media_hdrs["X-Media-Hook"] == "yes"
+    assert media_hdrs["X-Prov"] == "p1"

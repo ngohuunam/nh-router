@@ -20,7 +20,7 @@ from app.atoms.L2_domain.error_script_engine import (MAX_TOTAL_ATTEMPTS, PRESET_
     FailureClassification, sanitize_error_message)
 from app.atoms.L2_domain.routing_selector import RouteSelection
 from app.atoms.L2_domain.turn_limit_policy import (build_turn_limit_400_payload,
-    classify_turn_limit_gate_reason, is_template_stop_on_turn_limit)
+    classify_turn_limit_gate_reason, is_leg_stop_on_turn_limit, resolve_reactive_exhaust_target)
 from app.atoms.L3_protocol_bridge.bridge_client_pool import (ResolvedLegBridge, get_async_http_client,
     get_protocol_sidecar, resolve_leg_capabilities)
 from app.atoms.L0_foundation.log_correlation import get_log_context, record_context_event
@@ -50,16 +50,11 @@ async def _run_route(
     client = http_client or get_async_http_client()
     sc = sidecar if sidecar is not None else get_protocol_sidecar()
     ts = time.time() if opts.now_ts is None else float(opts.now_ts)
-    attempts: list[AttemptTrace] = []
-    warnings: list[DiagnosticWarning] = []
-    secrets: list[str] = []
+    attempts, warnings, secrets = [], [], []
     total_att, had_err, last_st, last_err = 0, False, 502, ""
-    last_cls: FailureClassification | None = None
-    last_body: dict[str, Any] | None = None
-    last_cap_err: OutboundLegPolicyError | None = None
-    any_leg_dispatched = False
-    last_resp_err_body: dict[str, Any] | None = None
-    last_stream_wt: dict[str, Any] | None = None
+    last_cls, last_body, last_cap_err = None, None, None
+    any_leg_dispatched, last_resp_err_body, last_stream_wt = False, None, None
+    excluded_creds: set[str] = set()
 
     def _fail(
         st: int, cat: str, ec: str, em: str, body: dict[str, Any] | None = None,
@@ -73,27 +68,30 @@ async def _run_route(
         )
 
     ctx = get_log_context()
-    stop_on_tl = is_template_stop_on_turn_limit(selection.template)
     tpl_name = str(_f(selection.template, "name", ""))
     for cand in selection.candidates:
         lid, pid, mid = str(_f(cand.leg, "id", "")), str(_f(cand.provider, "id", "")), str(_f(cand.leg, "model_id", ""))
         wid = str(cand.gate.matched_window_id or "")
         tl_ok, tl_msg = check_cand_turn_gate(cand, opts, ts) if cand.gate.allowed else (True, "")
-        usable_creds = filter_cand_turn_creds(cand, opts, ts) if (cand.gate.allowed and tl_ok) else ()
+        usable_creds = (
+            tuple(c for c in filter_cand_turn_creds(cand, opts, ts) if _cid(c) not in excluded_creds)
+            if (cand.gate.allowed and tl_ok) else ()
+        )
         if not cand.gate.allowed or not tl_ok or cand.provider is None or not usable_creds:
             reason = tl_msg if not tl_ok else (cand.gate.reason if not cand.gate.allowed else "No usable credentials")
             ano = len(attempts) + 1
             uid = f"{ctx.request_id}:a{ano}" if ctx is not None and ctx.request_id else ""
             attempts.append(AttemptTrace(ano, lid, pid, mid, attempt_kind="gate_blocked", gate_reason=reason,
                 timestamp=ts, attempt_uid=uid, matched_window_id=wid))
-            if stop_on_tl and (not tl_ok or classify_turn_limit_gate_reason(reason)):
+            if is_leg_stop_on_turn_limit(cand.leg) and (not tl_ok or classify_turn_limit_gate_reason(reason)):
                 m400, b400 = build_turn_limit_400_payload(reason, leg_id=lid, template_name=tpl_name)
                 return _fail(400, "client_4xx", "turn_limit", m400, b400)
             continue
         if len(usable_creds) < len(cand.credentials):
             cand = replace(cand, credentials=usable_creds) if is_dataclass(cand) else SimpleNamespace(
                 leg=cand.leg, provider=cand.provider, gate=cand.gate, credentials=usable_creds,
-            )
+                hook_ua_mode=_f(cand, "hook_ua_mode"), hook_user_agent=_f(cand, "hook_user_agent"),
+                hook_headers=_f(cand, "hook_headers", {}), hook_ids=_f(cand, "hook_ids", ()))
         if total_att >= MAX_TOTAL_ATTEMPTS:
             break
         try:
@@ -180,36 +178,42 @@ async def _run_route(
                                 err_body = {"error": {"message": err_txt, "code": wcode}, "wire_shape": err_wire}
                         else:
                             ok_ns, raw_d, bs_res, st, err_txt, net_exc, err_body = handle_non_stream_response(
-                                resp, rb, eff_tx, non_stream_translator, known_secrets=secrets
-                            )
+                                resp, rb, eff_tx, non_stream_translator, known_secrets=secrets)
                             if ok_ns and raw_d is not None:
                                 return handle_non_stream_success(
-                                    st=st, raw_d=raw_d, bs_res=bs_res, cand=cand, cred=cred, rb=rb, eff_tx=eff_tx, eff_iid=eff_iid,
-                                    attempts=attempts, secrets=secrets, warnings=warnings, had_err=had_err, rc11=rc11, e_url=e_url,
-                                    e_hdrs=e_hdrs, pay=pay, rh=rh, ms=ms, dst_p=dst_p, cid=cid, kfp=kfp, kmask=kmask, ts=ts,
-                                    opts=opts, att_warnings=att_w,
-                                )
+                                    st=st, raw_d=raw_d, bs_res=bs_res, cand=cand, cred=cred, rb=rb, eff_tx=eff_tx,
+                                    eff_iid=eff_iid, attempts=attempts, secrets=secrets, warnings=warnings, had_err=had_err,
+                                    rc11=rc11, e_url=e_url, e_hdrs=e_hdrs, pay=pay, rh=rh, ms=ms, dst_p=dst_p, cid=cid,
+                                    kfp=kfp, kmask=kmask, ts=ts, opts=opts, att_warnings=att_w)
                             if err_body is not None:
                                 err_wire = err_body.get("wire_shape")
                                 if isinstance(net_exc, InvalidProtocolPayloadError):
                                     last_resp_err_body = err_body
                     att_w = tuple(warnings[att_w0:])
                     dec, cls, clean_err, last_st, fail_trace = handle_attempt_failure(
-                        attempt_no=len(attempts) + 1, cand=cand, cid=cid, eff_iid=eff_iid, kfp=kfp, kmask=kmask, ctype=ctype,
-                        gen0=cur.attempt_key_generation, cur=cur, script=script, st=st, err_txt=err_txt, net_exc=net_exc, rh=rh,
-                        e_url=e_url, eff_tx=eff_tx, e_hdrs=e_hdrs, pay=pay, up_st=up_st, ms=ms, dst_p=dst_p, ts=ts,
-                        secrets=secrets, opts=opts, rc11=rc11, att_warnings=att_w, error_wire_shape=err_wire,
-                    )
+                        attempt_no=len(attempts) + 1, cand=cand, cid=cid, eff_iid=eff_iid, kfp=kfp, kmask=kmask,
+                        ctype=ctype, gen0=cur.attempt_key_generation, cur=cur, script=script, st=st, err_txt=err_txt,
+                        net_exc=net_exc, rh=rh, e_url=e_url, eff_tx=eff_tx, e_hdrs=e_hdrs, pay=pay, up_st=up_st,
+                        ms=ms, dst_p=dst_p, ts=ts, secrets=secrets, opts=opts, rc11=rc11, att_warnings=att_w,
+                        error_wire_shape=err_wire)
                     attempts.append(fail_trace)
             total_att, had_err, last_cls, last_err = dec.cursor.total_attempts, True, cls, clean_err
             last_body, last_stream_wt = err_body, stream_wt
+            for mut in dec.mutations:
+                if mut.applied and mut.target_status in ("dead", "cooldown", "reauth_required", "disabled"):
+                    excluded_creds.add(mut.cred_id)
+            if (cls.failure_kind == "turn_limit_reached"
+                    and resolve_reactive_exhaust_target(cand.provider, cand.leg, cred)[0] == "credential"):
+                excluded_creds.add(cid)
             if dec.directive in ("retry", "next_key"):
                 cur = dec.cursor
                 continue
+            if cls.failure_kind == "turn_limit_reached" and (
+                is_leg_stop_on_turn_limit(cand.leg) or (dec.directive == "stop" and dec.script_action == "stop")
+            ):
+                m400, b400 = build_turn_limit_400_payload(clean_err, leg_id=lid, template_name=tpl_name)
+                return _fail(400, "client_4xx", "turn_limit", m400, b400, rh=rh, stream_wire_trace=stream_wt)
             if dec.directive == "next_leg":
-                if stop_on_tl and cls.failure_kind == "turn_limit_reached":
-                    m400, b400 = build_turn_limit_400_payload(clean_err, leg_id=lid, template_name=tpl_name)
-                    return _fail(400, "client_4xx", "turn_limit", m400, b400, rh=rh, stream_wire_trace=stream_wt)
                 break
             cat = "client_4xx" if cls.is_client_4xx else "final_error"
             return _fail(last_st, cat, cls.error_class, clean_err, err_body, rh=rh, stream_wire_trace=stream_wt)
@@ -232,13 +236,14 @@ async def execute_upstream_request(
     stream_consumer: Callable[[OpenUpstreamStream], Awaitable[StreamConsumerResult]] | None = None,
     non_stream_translator: Callable[[dict[str, Any], ResolvedLegBridge, RequestTranslation], StreamConsumerResult] | None = None,
 ) -> UpstreamExecutionOutcome:
-    return await _run_route(selection, inbound=inbound, endpoint_path=inbound.endpoint_path, media_payload=None, http_client=http_client,
-        sidecar=sidecar, options=options, stream_consumer=stream_consumer, non_stream_translator=non_stream_translator)
+    return await _run_route(selection, inbound=inbound, endpoint_path=inbound.endpoint_path, media_payload=None,
+        http_client=http_client, sidecar=sidecar, options=options, stream_consumer=stream_consumer,
+        non_stream_translator=non_stream_translator)
 
 
 async def execute_media_passthrough(
     endpoint_path: str, payload: Mapping[str, Any], selection: RouteSelection,
     *, http_client: httpx.AsyncClient | None = None, options: ExecutionOptions | None = None,
 ) -> UpstreamExecutionOutcome:
-    return await _run_route(selection, inbound=None, endpoint_path=endpoint_path, media_payload=payload, http_client=http_client,
-        sidecar=None, options=options, stream_consumer=None)
+    return await _run_route(selection, inbound=None, endpoint_path=endpoint_path, media_payload=payload,
+        http_client=http_client, sidecar=None, options=options, stream_consumer=None)

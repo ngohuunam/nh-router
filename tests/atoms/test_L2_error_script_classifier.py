@@ -73,10 +73,13 @@ def test_classify_and_step_turn_limit_reactive_no_key_mutation() -> None:
 
     cur = ErrorScriptCursor("P-1", "k1", 1, ("k1",))
     keys = [{"id": "k1", "status": "active", "key_generation": 1}, {"id": "k2", "status": "active", "key_generation": 1}]
-    dec_key = step_error_script(cur, cls_key, None, available_keys=keys, now=100.0)
-    assert dec_key.directive == "next_key"
-    assert dec_key.cursor.current_cred_id == "k2"
-    assert dec_key.mutations == ()
+    dec_def = step_error_script(cur, cls_key, None, available_keys=keys, now=100.0)
+    assert dec_def.directive == "next_leg"
+    assert dec_def.mutations == ()
+
+    dec_stop = step_error_script(cur, cls_key, {"turn_limit": [{"action": "stop"}]}, available_keys=keys, now=100.0)
+    assert dec_stop.directive == "stop"
+    assert dec_stop.mutations == ()
 
     cls_prov = classify_upstream_failure(
         status_code=429, body_text="custom provider cap", turn_limit_patterns=["provider cap"], turn_limit_force_next_leg=True,
@@ -84,3 +87,26 @@ def test_classify_and_step_turn_limit_reactive_no_key_mutation() -> None:
     dec_prov = step_error_script(cur, cls_prov, None, available_keys=keys, now=100.0)
     assert cls_prov.error_class == "turn_limit" and cls_prov.failure_kind == "turn_limit_reached"
     assert dec_prov.directive == "next_leg" and dec_prov.mutations == ()
+
+
+def test_classify_403_client_not_allowed_fails_over_without_killing_keys() -> None:
+    from app.atoms.L2_domain.error_script_engine import step_error_script
+
+    for body in ('{"error":{"code":"client_not_allowed"}}', "Client_Not_Allowed by upstream"):
+        cls = classify_upstream_failure(status_code=403, body_text=body)
+        assert cls.error_class == "4xx"
+        assert cls.failure_kind == "client_not_allowed"
+        assert cls.status_code == 403
+        assert cls.is_client_4xx is False
+        assert cls.force_next_leg is True
+
+        cur = ErrorScriptCursor("P-1", "k1", 1, ("k1",))
+        keys = [{"id": "k1", "status": "active", "key_generation": 1}, {"id": "k2", "status": "active", "key_generation": 1}]
+        dec = step_error_script(cur, cls, None, available_keys=keys, now=100.0)
+        assert dec.directive == "next_leg"
+        assert dec.mutations == ()
+
+    cls_401 = classify_upstream_failure(status_code=401, body_text="client_not_allowed")
+    assert cls_401.error_class == "key_exhausted" and cls_401.failure_kind == "credential_failure"
+    cls_500 = classify_upstream_failure(status_code=500, body_text="client_not_allowed")
+    assert cls_500.error_class == "5xx"

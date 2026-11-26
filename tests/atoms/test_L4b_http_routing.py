@@ -438,3 +438,57 @@ def test_m7_r1_routing_strict_bool_optional_strings_and_post_commit_snapshot(
         assert cm.status_code == 200 and store.get_current_snapshot().version == 2
         un = client.post("/api/routing/undo", headers=HDR, json={"target_version": 1})
         assert un.status_code == 200 and store.get_current_snapshot().version == 3
+
+
+def test_http_routing_live_simulate_hooks_subchains_and_turn_limit_scope(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app, db_path, _, _, _ = _seed_app(tmp_path, monkeypatch)
+    with transaction(db_path) as tx:
+        from app.atoms.L1_persistence.repo_catalog_clients import update_leg
+
+        update_leg(tx, "leg-oa-1", {"max_requests_per_turn": 3, "turn_limit_scope": "session"})
+
+    with TestClient(app) as client:
+        # Live POST /api/routing/simulate
+        r_live = client.post(
+            "/api/routing/simulate",
+            headers=HDR,
+            json={"template_id": "tpl-main", "turn_request_count": 2, "turn_limit_scope": "session"},
+        )
+        assert r_live.status_code == 200 and r_live.json()["leg_id"] == "leg-oa-2"
+        assert client.post(
+            "/api/routing/simulate",
+            headers=HDR,
+            json={"template_id": "tpl-main", "turn_limit_scope": "global"},
+        ).status_code == 400
+
+        # Draft hook + subchain via /ops + simulate
+        did = client.post("/api/routing/drafts", headers=HDR, json={}).json()["draft_id"]
+        assert client.post(
+            f"/api/routing/drafts/{did}/ops",
+            headers=HDR,
+            json={"tool": "create_template", "args": {"id": "tpl-par", "name": "Parent"}},
+        ).status_code == 200
+        assert client.post(
+            f"/api/routing/drafts/{did}/ops",
+            headers=HDR,
+            json={
+                "tool": "set_attribute",
+                "args": {
+                    "template_id": "tpl-par",
+                    "attr": "items",
+                    "value": [
+                        {"type": "hook", "hook_type": "override_ua", "id": "hk-1", "ua_mode": "override", "user_agent": "SimHook/1.0"},
+                        {"type": "template", "template_id": "tpl-main"},
+                    ],
+                },
+            },
+        ).status_code == 200
+        r_dsim = client.post(
+            f"/api/routing/drafts/{did}/simulate",
+            headers=HDR,
+            json={"template_id": "tpl-par", "turn_request_count": 0, "turn_limit_scope": "session"},
+        )
+        assert r_dsim.status_code == 200 and r_dsim.json()["leg_id"] == "leg-oa-1"
+

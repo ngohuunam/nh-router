@@ -15,21 +15,16 @@ from app.atoms.L0_foundation.crypto_aead import (
 )
 from app.atoms.L0_foundation.principal_auth import InvocationContext, Permission, require_permission
 from app.atoms.L1_persistence.repo_catalog_legs import _CRED_COLS, get_leg
+from app.atoms.L1_persistence.repo_catalog_policy import validate_cred_turn_limit_ceiling_removal
 from app.atoms.L1_persistence.repo_catalog_providers import _enum, _ts
 from app.atoms.L1_persistence.repo_row_codec import (
     CatalogNotFoundError, CatalogValidationError, bump_catalog_revision, insert_catalog_row,
     one_row, parse_catalog_float, parse_catalog_int, req_str_field, rows_to_dicts, validate_entity_id,
 )
-from app.atoms.L1_persistence.turn_usage_tracker import normalize_turn_limit_pair
+from app.atoms.L1_persistence.turn_usage_tracker import normalize_turn_limit_pair, normalize_turn_limit_scope
 
 
-def _insert_cred_row(
-    conn: sqlite3.Connection,
-    leg_id: str,
-    row: Mapping[str, Any],
-    new_gen: int,
-    ts: float,
-) -> dict[str, Any]:
+def _insert_cred_row(conn: sqlite3.Connection, leg_id: str, row: Mapping[str, Any], new_gen: int, ts: float) -> dict[str, Any]:
     insert_catalog_row(conn, "leg_credentials", row, "Credential")
     conn.execute(
         "UPDATE legs SET key_generation = ?, entity_revision = entity_revision + 1, updated_at = ? WHERE id = ?",
@@ -68,7 +63,9 @@ def add_leg_credential(conn: sqlite3.Connection, leg_id: str, data: Mapping[str,
         "status": _enum(data.get("status", "active"), "status", "cred_status"),
         "cooldown_until": parse_catalog_float(data.get("cooldown_until", 0.0), "cooldown_until"),
         "sort_order": parse_catalog_int(data.get("sort_order", 0), "sort_order"),
-        "max_requests_per_turn": mt, "allow_requests_per_turn": at, "created_at": ts,
+        "max_requests_per_turn": mt, "allow_requests_per_turn": at,
+        "turn_limit_scope": normalize_turn_limit_scope(data.get("turn_limit_scope")),
+        "created_at": ts,
     }
     return _insert_cred_row(conn, leg_id, row, new_gen, ts)
 
@@ -81,7 +78,7 @@ def clone_leg_credential(
         conn,
         "SELECT leg_id, cred_type, label, secret_ciphertext, masked_value, key_fingerprint, "
         "oauth_email, oauth_refresh_ciphertext, oauth_expires_at, sort_order, "
-        "max_requests_per_turn, allow_requests_per_turn FROM leg_credentials WHERE id = ?",
+        "max_requests_per_turn, allow_requests_per_turn, turn_limit_scope FROM leg_credentials WHERE id = ?",
         (source_cred_id,),
         f"Credential not found: {source_cred_id}",
     )
@@ -97,7 +94,8 @@ def clone_leg_credential(
         "oauth_email": src["oauth_email"], "oauth_refresh_ciphertext": src["oauth_refresh_ciphertext"],
         "oauth_expires_at": src["oauth_expires_at"], "status": "active", "cooldown_until": 0.0,
         "sort_order": src["sort_order"], "max_requests_per_turn": src["max_requests_per_turn"],
-        "allow_requests_per_turn": src["allow_requests_per_turn"], "created_at": ts,
+        "allow_requests_per_turn": src["allow_requests_per_turn"],
+        "turn_limit_scope": src.get("turn_limit_scope") or "turn", "created_at": ts,
     }
     return _insert_cred_row(conn, leg_id, row, new_gen, ts)
 
@@ -107,25 +105,36 @@ def update_leg_credential(
 ) -> dict[str, Any]:
     cur = one_row(
         conn,
-        "SELECT id, leg_id, label, sort_order, max_requests_per_turn, allow_requests_per_turn "
-        "FROM leg_credentials WHERE id = ?",
-        (cred_id,),
-        f"Credential not found: {cred_id}",
+        "SELECT id, leg_id, label, status, sort_order, max_requests_per_turn, allow_requests_per_turn, "
+        "turn_limit_scope FROM leg_credentials WHERE id = ?",
+        (cred_id,), f"Credential not found: {cred_id}",
     )
     sets: list[str] = []
     args: list[Any] = []
     if "label" in patch:
         sets.append("label = ?")
         args.append(req_str_field(patch["label"], "label"))
+    if "status" in patch:
+        st = _enum(patch["status"], "status", "cred_status")
+        sets.append("status = ?")
+        args.append(st)
+        if st == "active":
+            sets.extend(["last_error = ?", "cooldown_until = ?"])
+            args.extend(["", 0.0])
     if "sort_order" in patch:
         sets.append("sort_order = ?")
         args.append(parse_catalog_int(patch["sort_order"], "sort_order"))
+    if "turn_limit_scope" in patch:
+        sets.append("turn_limit_scope = ?")
+        args.append(normalize_turn_limit_scope(patch["turn_limit_scope"], default=None))
     if "max_requests_per_turn" in patch or "allow_requests_per_turn" in patch:
         mt, at = normalize_turn_limit_pair(
             patch.get("max_requests_per_turn"), patch.get("allow_requests_per_turn"),
             has_max="max_requests_per_turn" in patch, has_allow="allow_requests_per_turn" in patch,
             cur_max=cur.get("max_requests_per_turn"), cur_allow=cur.get("allow_requests_per_turn"),
         )
+        if mt is None or mt <= 0:
+            validate_cred_turn_limit_ceiling_removal(conn, str(cur["leg_id"]), cred_id)
         sets.extend(["max_requests_per_turn = ?", "allow_requests_per_turn = ?"])
         args.extend([mt, at])
     if patch and not sets:
@@ -139,11 +148,7 @@ def update_leg_credential(
 
 
 def clone_leg_credentials_from_leg(
-    conn: sqlite3.Connection,
-    target_leg_id: str,
-    source_leg_id: str,
-    *,
-    now: float | None = None,
+    conn: sqlite3.Connection, target_leg_id: str, source_leg_id: str, *, now: float | None = None,
 ) -> list[dict[str, Any]]:
     tgt = get_leg(conn, target_leg_id, include_credentials=False)
     src = get_leg(conn, source_leg_id, include_credentials=False)
@@ -199,6 +204,7 @@ def delete_leg_credential(conn: sqlite3.Connection, cred_id: str, *, now: float 
     r = conn.execute("SELECT leg_id FROM leg_credentials WHERE id = ?", (cred_id,)).fetchone()
     if r is None:
         raise CatalogNotFoundError(f"Credential not found: {cred_id}")
+    validate_cred_turn_limit_ceiling_removal(conn, str(r[0]), cred_id)
     ts = _ts(now)
     conn.execute("DELETE FROM leg_credentials WHERE id = ?", (cred_id,))
     conn.execute(

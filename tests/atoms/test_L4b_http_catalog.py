@@ -397,3 +397,55 @@ def test_m7_r2_catalog_rejects_invalid_leg_scripts_and_bad_provider_urls(tmp_pat
         )
         assert client.post(f"/api/providers/{pid}/probe", headers=HDR, json={"timeout": 301}).status_code == 400
 
+
+def test_provider_ua_headers_and_turn_limit_scope_crud_and_probe(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    app, _, _ = _setup(tmp_path, monkeypatch)
+    captured_hdrs: list[dict[str, str]] = []
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        captured_hdrs.append({k.lower(): v for k, v in request.headers.items()})
+        return httpx.Response(200, json={"data": [{"id": "gpt-5"}]})
+
+    init_bridge_pool(transport=httpx.MockTransport(_handler))
+    try:
+        with TestClient(app) as client:
+            r_bad_ua = client.post(
+                "/api/providers",
+                headers=HDR,
+                json={"name": "BadUA", "base_url": "https://93.184.216.34", "protocol": "openai", "ua_mode": "bogus"},
+            )
+            assert r_bad_ua.status_code == 400
+
+            r_ok = client.post(
+                "/api/providers",
+                headers=HDR,
+                json={
+                    "name": "GoodUA",
+                    "base_url": "https://93.184.216.34",
+                    "protocol": "openai",
+                    "auth_mode": "api_key",
+                    "billing_mode": "topup",
+                    "ua_mode": "override",
+                    "user_agent": "ProbeUA/1.0",
+                    "extra_headers": {"X-Prov-Custom": "yes", "Authorization": "Bearer rogue"},
+                    "turn_limit_scope": "session",
+                },
+            )
+            assert r_ok.status_code == 200
+            p = r_ok.json()
+            assert p["turn_limit_scope"] == "session"
+            assert p["extra"]["ua_mode"] == "override"
+            assert p["extra"]["extra_headers"] == {"X-Prov-Custom": "yes"}
+
+            leg = client.post("/api/legs", headers=HDR, json={"provider_id": p["id"], "model_id": "gpt-5"}).json()
+            client.post(f"/api/legs/{leg['id']}/keys", headers=HDR, json={"label": "K1", "secret": "sk-probe-ua-1111"})
+
+            pr = client.post(f"/api/providers/{p['id']}/probe", headers=HDR, json={})
+            assert pr.status_code == 200 and pr.json()["ok"] is True
+            assert captured_hdrs[-1]["user-agent"] == "ProbeUA/1.0"
+            assert captured_hdrs[-1]["x-prov-custom"] == "yes"
+            assert captured_hdrs[-1]["authorization"] == "Bearer sk-probe-ua-1111"
+    finally:
+        reset_bridge_pool()
+
+

@@ -5,7 +5,7 @@ Layer: L4a_cli
 Tx: owner
 CLI: nhctl state|draft|version | Tool: none
 Test File: tests/atoms/test_L4a_cli_routing_draft_handlers.py
-Verified At: 2026-11-23 06:17
+Verified At: 2026-11-25 21:40
 
 ## 1. Trách Nhiệm Nguyên Tử
 Các handler thực thi cho `nhctl state show`, `draft create`, 13 thao tác nháp (`_cmd_draft_op`), `draft validate`, `draft simulate`, `draft diff`, `draft commit`, `draft apply -f`, `version undo`, cùng `_DRAFT_OP_KEYS`, `_parse_json_arg`, và helper `_add`.
@@ -20,4 +20,4 @@ Các handler thực thi cho `nhctl state show`, `draft create`, 13 thao tác nh�
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_routing_draft_handlers.py`
-- Passed: `2/2` PASS (`atom.py`: `242` lines)
+- Passed: `2/2` PASS (`atom.py`: `244` lines)

@@ -20,8 +20,10 @@ import {
   clearEmptyActiveDraft,
   commitActiveDraft,
   discardActiveDraft,
+  expandTemplateLegIds,
   getActiveDraft,
   type ActiveDraftSession,
+  type ChainItem,
 } from "../lib/draft-store";
 import { icons } from "../lib/icons";
 import { truncateMiddle } from "../lib/format-vi";
@@ -44,6 +46,7 @@ export interface ClientGateTemplate {
   id: string;
   name: string;
   leg_ids?: string[];
+  items?: ChainItem[];
 }
 
 export interface ClientSlotGateStatus {
@@ -93,7 +96,9 @@ export function analyzeClientSlotGate(
 
   if (effectiveTplId) {
     const tpl = tplById[effectiveTplId];
-    const tplLegs = (tpl?.leg_ids ?? []).map((id) => legsById[id]).filter((x): x is ClientGateLeg => Boolean(x));
+    const tplLegs = expandTemplateLegIds(effectiveTplId, templates)
+      .map((id) => legsById[id])
+      .filter((x): x is ClientGateLeg => Boolean(x));
     if (!tpl || tplLegs.length === 0) {
       return { kind: "blocked_all_legs", tone: "error", message: "Template rỗng hoặc chưa có leg" };
     }
@@ -117,7 +122,7 @@ export function analyzeClientSlotGate(
       ...templates.filter((t) => t.id !== effectiveTextToolTplId),
     ];
     const match = candidates.find((t) =>
-      (t.leg_ids ?? []).some((id) => {
+      expandTemplateLegIds(t.id, templates).some((id) => {
         const lg = legsById[id];
         return Boolean(lg && _legRunnable(lg, providersStatus) && _legCapOk(lg, mainCap));
       }),

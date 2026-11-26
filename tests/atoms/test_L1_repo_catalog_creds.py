@@ -153,3 +153,75 @@ def test_cred_turn_limit_add_clone_and_update(tmp_path: Path) -> None:
         assert (upd["max_requests_per_turn"], upd["allow_requests_per_turn"]) == (15, 14)
         cleared = update_leg_credential(conn, c1["id"], {"max_requests_per_turn": None})
         assert (cleared["max_requests_per_turn"], cleared["allow_requests_per_turn"]) == (None, None)
+
+
+def test_cred_status_disabled_reactivation_and_turn_limit_scope(tmp_path: Path) -> None:
+    from app.atoms.L1_persistence.repo_catalog_creds import update_leg_credential
+    from app.atoms.L1_persistence.repo_catalog_legs import get_leg
+
+    db = tmp_path / "creds_v048.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "m1"})
+        create_leg(conn, {"id": "P-2", "provider_id": "p1", "name": "L2", "model_id": "m2"})
+        c1 = add_leg_credential(
+            conn, "P-1",
+            {"label": "K1", "secret": "sk-key-123456", "status": "disabled", "turn_limit_scope": "session"},
+        )
+        assert c1["status"] == "disabled"
+        assert c1["turn_limit_scope"] == "session"
+        cloned = clone_leg_credential(conn, "P-2", c1["id"])
+        assert cloned["turn_limit_scope"] == "session"
+
+        update_credential_status(conn, c1["id"], status="dead", cooldown_until=9999.0, last_error="HTTP 403 client_not_allowed")
+        rev_before = get_leg(conn, "P-1", include_credentials=False)["entity_revision"]
+        cat_before = conn.execute("SELECT catalog_revision FROM routing_state_meta WHERE id = 1").fetchone()[0]
+        reactivated = update_leg_credential(conn, c1["id"], {"status": "active", "turn_limit_scope": "turn"})
+        assert reactivated["status"] == "active"
+        assert reactivated["last_error"] == ""
+        assert reactivated["cooldown_until"] == 0.0
+        assert reactivated["turn_limit_scope"] == "turn"
+        assert get_leg(conn, "P-1", include_credentials=False)["entity_revision"] == rev_before + 1
+        assert conn.execute("SELECT catalog_revision FROM routing_state_meta WHERE id = 1").fetchone()[0] == cat_before + 1
+
+
+def test_cred_ceiling_removal_and_delete_blocked_when_leg_has_turn_limit_stop(tmp_path: Path) -> None:
+    from app.atoms.L1_persistence.repo_catalog_creds import update_leg_credential
+    from app.atoms.L1_persistence.repo_catalog_legs import DEFAULT_ERROR_SCRIPT, create_leg, update_leg
+    from app.atoms.L1_persistence.repo_catalog_providers import update_provider
+    from app.atoms.L1_persistence.repo_row_codec import CatalogValidationError
+
+    db = tmp_path / "creds_stop_guard.db"
+    init_database(db)
+    stop_es = {**DEFAULT_ERROR_SCRIPT, "turn_limit": [{"action": "stop"}]}
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "m1"})
+        c1 = add_leg_credential(conn, "P-1", {"label": "K1", "secret": "sk-111111", "max_requests_per_turn": 10})
+        update_leg(conn, "P-1", {"error_script": stop_es})
+
+        with pytest.raises(CatalogValidationError):
+            update_leg_credential(conn, c1["id"], {"max_requests_per_turn": None})
+        with pytest.raises(CatalogValidationError):
+            delete_leg_credential(conn, c1["id"])
+
+        # Allowed when another cred on the same leg still has a ceiling > 0
+        c2 = add_leg_credential(conn, "P-1", {"label": "K2", "secret": "sk-222222", "max_requests_per_turn": 6})
+        cleared_c1 = update_leg_credential(conn, c1["id"], {"max_requests_per_turn": None})
+        assert cleared_c1["max_requests_per_turn"] is None
+        delete_leg_credential(conn, c1["id"])
+
+        # Now c2 is sole ceiling -> blocked until provider or leg holds a ceiling
+        with pytest.raises(CatalogValidationError):
+            delete_leg_credential(conn, c2["id"])
+        update_provider(conn, "p1", {"max_requests_per_turn": 12})
+        cleared_c2 = update_leg_credential(conn, c2["id"], {"max_requests_per_turn": None})
+        assert cleared_c2["max_requests_per_turn"] is None
+        delete_leg_credential(conn, c2["id"])

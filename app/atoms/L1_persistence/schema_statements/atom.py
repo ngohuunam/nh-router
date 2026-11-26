@@ -1,4 +1,4 @@
-"""[ATOM] L1_persistence/schema_statements — 19-table SQLite DDL statements, indexes, and column migrations
+"""[ATOM] L1_persistence/schema_statements — 20-table SQLite DDL statements, indexes, and column migrations
 Layer: L1_persistence
 CLI: none | Tool: none
 Tx: none | Inputs: none -> Outputs: DDL tuples and migration specs
@@ -7,6 +7,12 @@ from __future__ import annotations
 
 import json
 
+from app.atoms.L1_persistence.schema_chain_ddl import (
+    CHAIN_DDL_STATEMENTS,
+    CHAIN_INDEXES,
+    CHAIN_TABLES,
+    TURN_LIMIT_SCOPE_MIGRATIONS,
+)
 from app.atoms.L1_persistence.schema_logging_ddl import (
     LOGGING_COLUMN_MIGRATIONS,
     LOGGING_DDL_STATEMENTS,
@@ -23,39 +29,16 @@ _BASELINE_SNAPSHOT_JSON = json.dumps(
 )
 
 EXPECTED_TABLES: tuple[str, ...] = (
-    "providers",
-    "legs",
-    "leg_credentials",
-    "key_reveal_logs",
-    "wallet_snapshots",
-    "templates",
-    "template_legs",
-    "clients",
-    "client_assignments",
-    "routing_state_meta",
-    "routing_drafts",
-    "routing_versions",
-    "sessions",
-    "request_logs",
-    "request_attempts",
-    "log_tags",
-    *LOGGING_TABLES,
+    "providers", "legs", "leg_credentials", "key_reveal_logs", "wallet_snapshots",
+    "templates", "template_legs", *CHAIN_TABLES, "clients", "client_assignments",
+    "routing_state_meta", "routing_drafts", "routing_versions",
+    "sessions", "request_logs", "request_attempts", "log_tags", *LOGGING_TABLES,
 )
 EXPECTED_INDEXES: tuple[str, ...] = (
-    "idx_legs_provider",
-    "idx_creds_leg",
-    "idx_creds_fp",
-    "idx_wallet_prov_ts",
-    "idx_tpl_legs_pos",
-    "idx_logs_ts",
-    "idx_logs_turn",
-    "idx_logs_client_ts",
-    "idx_logs_leg_ts",
-    "idx_logs_outcome_ts",
-    "idx_logs_vstatus",
-    "idx_attempts_log",
-    "idx_tags_target",
-    "idx_tags_tag",
+    "idx_legs_provider", "idx_creds_leg", "idx_creds_fp", "idx_wallet_prov_ts", "idx_tpl_legs_pos",
+    *CHAIN_INDEXES,
+    "idx_logs_ts", "idx_logs_turn", "idx_logs_client_ts", "idx_logs_leg_ts",
+    "idx_logs_outcome_ts", "idx_logs_vstatus", "idx_attempts_log", "idx_tags_target", "idx_tags_tag",
     *LOGGING_INDEXES,
     *(idx_name for idx_name, _ in LOGGING_POST_MIGRATION_INDEXES),
 )
@@ -80,6 +63,7 @@ DDL_STATEMENTS: tuple[str, ...] = (
     quota_exhausted_until REAL NOT NULL DEFAULT 0,
     last_ping_ms REAL, last_ping_status TEXT NOT NULL DEFAULT '', last_ping_at REAL,
     max_requests_per_turn INTEGER, allow_requests_per_turn INTEGER,
+    turn_limit_scope TEXT NOT NULL DEFAULT 'turn' CHECK (turn_limit_scope IN ('turn', 'session')),
     turn_limit_error_patterns_json TEXT NOT NULL DEFAULT '[]',
     protocol_capabilities_json TEXT NOT NULL DEFAULT '{}', extra_json TEXT NOT NULL DEFAULT '{}',
     created_at REAL NOT NULL, updated_at REAL NOT NULL)""",
@@ -92,6 +76,7 @@ DDL_STATEMENTS: tuple[str, ...] = (
     max_context INTEGER NOT NULL DEFAULT 128000, allow_context_up_to INTEGER NOT NULL DEFAULT 128000,
     max_output INTEGER NOT NULL DEFAULT 8192, allow_output_up_to INTEGER NOT NULL DEFAULT 8192,
     max_requests_per_turn INTEGER, allow_requests_per_turn INTEGER,
+    turn_limit_scope TEXT NOT NULL DEFAULT 'turn' CHECK (turn_limit_scope IN ('turn', 'session')),
     time_windows_json TEXT NOT NULL DEFAULT '[]',
     error_script_preset TEXT NOT NULL DEFAULT 'standard'
         CHECK (error_script_preset IN ('standard', 'persistent', 'fail_fast', 'custom')),
@@ -104,10 +89,12 @@ DDL_STATEMENTS: tuple[str, ...] = (
     secret_ciphertext TEXT NOT NULL, masked_value TEXT NOT NULL, key_fingerprint TEXT NOT NULL,
     key_generation INTEGER NOT NULL DEFAULT 1, oauth_email TEXT NOT NULL DEFAULT '',
     oauth_refresh_ciphertext TEXT NOT NULL DEFAULT '', oauth_expires_at REAL NOT NULL DEFAULT 0,
-    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'cooldown', 'dead', 'reauth_required')),
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'cooldown', 'dead', 'reauth_required', 'disabled')),
     cooldown_until REAL NOT NULL DEFAULT 0, last_used_at REAL, total_requests INTEGER NOT NULL DEFAULT 0,
     last_error TEXT NOT NULL DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0,
-    max_requests_per_turn INTEGER, allow_requests_per_turn INTEGER, created_at REAL NOT NULL)""",
+    max_requests_per_turn INTEGER, allow_requests_per_turn INTEGER,
+    turn_limit_scope TEXT NOT NULL DEFAULT 'turn' CHECK (turn_limit_scope IN ('turn', 'session')),
+    created_at REAL NOT NULL)""",
     "CREATE INDEX IF NOT EXISTS idx_creds_leg ON leg_credentials(leg_id, sort_order)",
     "CREATE INDEX IF NOT EXISTS idx_creds_fp ON leg_credentials(key_fingerprint)",
     """CREATE TABLE IF NOT EXISTS key_reveal_logs (
@@ -127,6 +114,7 @@ DDL_STATEMENTS: tuple[str, ...] = (
     leg_id TEXT NOT NULL REFERENCES legs(id) ON DELETE RESTRICT,
     position INTEGER NOT NULL, PRIMARY KEY (template_id, leg_id))""",
     "CREATE INDEX IF NOT EXISTS idx_tpl_legs_pos ON template_legs(template_id, position)",
+    *CHAIN_DDL_STATEMENTS,
     """CREATE TABLE IF NOT EXISTS clients (
     id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, token_hash TEXT UNIQUE NOT NULL,
     token_ciphertext TEXT NOT NULL, token_masked TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1,
@@ -242,5 +230,6 @@ _GREENFIELD_COLUMN_MIGRATIONS: tuple[tuple[str, str, str], ...] = (
     ("request_attempts", "cache_write_tokens", "INTEGER NOT NULL DEFAULT 0"),
     ("request_attempts", "reasoning_tokens", "INTEGER NOT NULL DEFAULT 0"),
     ("request_logs", "src_proto", "TEXT NOT NULL DEFAULT ''"),
+    *TURN_LIMIT_SCOPE_MIGRATIONS,
     *LOGGING_COLUMN_MIGRATIONS,
 )

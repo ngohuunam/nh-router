@@ -247,3 +247,117 @@ def test_patch_key_turn_limits_and_label(monkeypatch: pytest.MonkeyPatch, tmp_pa
         leg = get_leg(rx, "P-1")
     assert leg["credentials"][0]["label"] == "Primary v2"
 
+
+def test_patch_key_status_and_post_test_auto_reactivate(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from app.atoms.L1_persistence.repo_catalog_clients import add_leg_credential, get_leg, update_credential_status
+    from app.atoms.L1_persistence.sqlite_tx import read_connection
+
+    db_file = tmp_path / "keys_react.db"
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-secret-keys-react")
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    monkeypatch.delenv("NH_ADMIN_TOKEN", raising=False)
+    init_database(db_file)
+    with transaction(db_file) as tx:
+        create_provider(
+            tx,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.openai.com/v1", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        create_leg(tx, {"id": "P-1", "name": "L1", "provider_id": "p1", "model_id": "gpt-5"})
+        cred = add_leg_credential(tx, "P-1", {"label": "Primary", "secret": "sk-react-secret-1111"})
+        update_credential_status(tx, cred["id"], status="dead", cooldown_until=9999.0, last_error="401 unauthorized")
+
+    init_bridge_pool(
+        BridgePoolConfig(),
+        transport=httpx.MockTransport(lambda req: httpx.Response(200, json={"data": [{"id": "gpt-5"}]})),
+        reset_sidecar=True,
+    )
+    hdr = {"Origin": "http://127.0.0.1:8000"}
+    try:
+        app = FastAPI()
+        app.state.db_path = db_file
+        app.include_router(router)
+        with TestClient(app) as client:
+            for bad_st in ("dead", "cooldown", "reauth_required", "bogus"):
+                assert client.patch(f"/api/keys/{cred['id']}", headers=hdr, json={"status": bad_st}).status_code == 400
+
+            r_t1 = client.post(f"/api/keys/{cred['id']}/test", headers=hdr, json={})
+            assert r_t1.status_code == 200 and r_t1.json()["ok"] is True and r_t1.json()["reactivated"] is True
+
+            r_t2 = client.post(f"/api/keys/{cred['id']}/test", headers=hdr, json={})
+            assert r_t2.status_code == 200 and r_t2.json()["ok"] is True and r_t2.json()["reactivated"] is False
+
+            r_dis = client.patch(f"/api/keys/{cred['id']}", headers=hdr, json={"status": "disabled", "turn_limit_scope": "session"})
+            assert r_dis.status_code == 200 and r_dis.json()["credential"]["status"] == "disabled"
+            assert r_dis.json()["credential"]["turn_limit_scope"] == "session"
+
+            r_act = client.patch(f"/api/keys/{cred['id']}", headers=hdr, json={"status": "active"})
+            assert r_act.status_code == 200 and r_act.json()["credential"]["status"] == "active"
+
+        with read_connection(db_file) as rx:
+            c_after = get_leg(rx, "P-1")["credentials"][0]
+            assert c_after["status"] == "active" and (c_after["last_error"] or "") == "" and float(c_after["cooldown_until"] or 0.0) <= 0.0
+    finally:
+        reset_bridge_pool(reset_sidecar=True)
+
+
+def test_post_test_key_respects_concurrent_disabled_race_and_reactivates_prior_disabled(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    import asyncio
+    from concurrent.futures import ThreadPoolExecutor
+    from app.atoms.L1_persistence.repo_catalog_clients import add_leg_credential, get_leg, update_credential_status
+    from app.atoms.L1_persistence.sqlite_tx import read_connection
+
+    db_file = tmp_path / "keys_race.db"
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-secret-keys-race")
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    monkeypatch.delenv("NH_ADMIN_TOKEN", raising=False)
+    init_database(db_file)
+    with transaction(db_file) as tx:
+        create_provider(
+            tx,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.openai.com/v1", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        create_leg(tx, {"id": "P-1", "name": "L1", "provider_id": "p1", "model_id": "gpt-5"})
+        c_race = add_leg_credential(tx, "P-1", {"label": "Race", "secret": "sk-race-1111"})
+        update_credential_status(tx, c_race["id"], status="dead", last_error="401 dead")
+        c_dis = add_leg_credential(tx, "P-1", {"label": "PreDis", "secret": "sk-predis-2222", "status": "disabled"})
+
+    app = FastAPI()
+    app.state.db_path = db_file
+    app.include_router(router)
+    hdr = {"Origin": "http://127.0.0.1:8000"}
+
+    import app.atoms.L4b_http.http_catalog_keys.atom as keys_atom
+
+    orig_probe = keys_atom.probe_target_http
+    async def _slow_probe_race(*args, **kwargs):
+        with TestClient(app) as c_patch:
+            r_p = c_patch.patch(f"/api/keys/{c_race['id']}", headers=hdr, json={"status": "disabled"})
+            assert r_p.status_code == 200
+        return {"ok": True, "models": ["gpt-5"], "models_count": 1, "latency_ms": 5.0}
+
+    monkeypatch.setattr(keys_atom, "probe_target_http", _slow_probe_race)
+    with TestClient(app) as client:
+        r_race = client.post(f"/api/keys/{c_race['id']}/test", headers=hdr, json={})
+        assert r_race.status_code == 200 and r_race.json()["ok"] is True
+        assert r_race.json()["reactivated"] is False
+
+    with read_connection(db_file) as rx:
+        assert get_leg(rx, "P-1")["credentials"][0]["status"] == "disabled"
+
+    # Pre-existing disabled key (no concurrent change) still reactivates on HTTP 200
+    async def _ok_probe(*_a, **_kw):
+        return {"ok": True, "models": ["gpt-5"], "models_count": 1, "latency_ms": 5.0}
+
+    monkeypatch.setattr(keys_atom, "probe_target_http", _ok_probe)
+    with TestClient(app) as client:
+        r_dis = client.post(f"/api/keys/{c_dis['id']}/test", headers=hdr, json={})
+        assert r_dis.status_code == 200 and r_dis.json()["ok"] is True
+        assert r_dis.json()["reactivated"] is True
+
+    with read_connection(db_file) as rx:
+        assert get_leg(rx, "P-1")["credentials"][1]["status"] == "active"
+    _ = (asyncio, ThreadPoolExecutor, orig_probe)
+
+

@@ -20,5 +20,5 @@ Tính toán sai khác ngữ nghĩa (`DiffResult`: danh sách dòng tóm tắt ti
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_draft_diff_engine.py`
-- Passed: `3/3` (`test_L2_draft_diff_engine.py`) (`atom.py` `176` lines)
-- Chưa verify: Chạy kèm `test_arch_guard.py` sau khi Worker 2B/2C hoàn tất.
+- Passed: `4/4` (`test_L2_draft_diff_engine.py`) (`atom.py` `203` lines)
+- Chưa verify: Chạy kèm `test_arch_guard.py` sau khi M2/M3/M4 hoàn tất.

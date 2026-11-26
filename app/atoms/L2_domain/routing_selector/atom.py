@@ -11,9 +11,11 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
+from app.atoms.L1_persistence.repo_catalog_clients import CatalogValidationError
 from app.atoms.L1_persistence.snapshot_ram_cache import RoutingSnapshot
-from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot
+from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot, normalize_turn_limit_scope
 from app.atoms.L2_domain.capability_and_gate import DEFAULT_SHORT_COOLDOWN_WAIT_S, evaluate_leg_gate
+from app.atoms.L2_domain.chain_expander import format_cand_hook_steps
 from app.atoms.L2_domain.error_script_engine import (
     MAX_TOTAL_ATTEMPTS, PRESET_SCRIPTS, ErrorScriptCursor, classify_upstream_failure, step_error_script,
 )
@@ -24,8 +26,8 @@ from app.atoms.L2_domain.routing_overlay_view import (
     build_live_routing_view, format_path_summary, iter_usable_credentials, overlay_draft_state,
 )
 from app.atoms.L2_domain.turn_limit_policy import (
-    build_turn_limit_400_payload, classify_turn_limit_gate_reason, is_template_stop_on_turn_limit,
-    is_turn_limit_error, parse_sim_failure, resolve_reactive_exhaust_scope, with_reactive_exhaust,
+    build_turn_limit_400_payload, classify_turn_limit_gate_reason, is_leg_stop_on_turn_limit,
+    is_turn_limit_error, parse_sim_failure, resolve_reactive_exhaust_target, with_reactive_exhaust,
 )
 
 
@@ -82,7 +84,7 @@ def _simulate_leg_loop(
     lid: str, lg: dict[str, Any], prov: dict[str, Any] | None, gate: Any,
     queue: list[dict[str, Any]], steps: list[dict[str, str]], s_hops: list[str], f_hops: list[str],
     total_attempts: int, now_ts: float, short_cooldown_wait_s: float, tid: str | None, cid: str | None, rt: str,
-    turn_usage: TurnUsageSnapshot | None = None, stop_on_tl: bool = False,
+    turn_usage: TurnUsageSnapshot | None = None,
 ) -> tuple[SimResult | None, int, Any, bool, TurnUsageSnapshot | None]:
     usable_creds = iter_usable_credentials(lg, now_ts=now_ts, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=turn_usage)
     c0 = usable_creds[0]
@@ -99,16 +101,14 @@ def _simulate_leg_loop(
             steps.append({"leg_id": lid, "result": "200", "reason": ok_msg})
             s_hops.append(lid)
             f_hops.append(f"{lid} ✓")
-            ps, pf = format_path_summary(s_hops, f_hops)
-            r_ok = SimResult(
-                200, "recovered" if has_err else "success", ps, pf, steps, lid, f"Matched {lid} ({ok_msg})", False, "", tid, cid, rt,
-            )
+            r_ok = SimResult(200, "recovered" if has_err else "success", *format_path_summary(s_hops, f_hops),
+                steps, lid, f"Matched {lid} ({ok_msg})", False, "", tid, cid, rt)
             return r_ok, cur.total_attempts, last_cls, has_err, eff_tu
         has_err = True
         sc, ec_raw, tl_body = parse_sim_failure(fail)
         active_c = next((c for c in lg["credentials"] if _cid(c) == cur.current_cred_id), c0)
         tl_pats = prov.get("turn_limit_error_patterns", ()) if prov else ()
-        tl_scope, tl_eid = resolve_reactive_exhaust_scope(prov, lg, active_c)
+        tl_scope, tl_eid, tl_limit_scope = resolve_reactive_exhaust_target(prov, lg, active_c)
         tl_hit = is_turn_limit_error(sc, tl_body, tl_pats)
         cls = classify_upstream_failure(
             status_code=sc, body_text=tl_body,
@@ -120,7 +120,7 @@ def _simulate_leg_loop(
             turn_limit_patterns=tl_pats, turn_limit_force_next_leg=(tl_hit and tl_scope != "credential"), now=now_ts,
         )
         if cls.failure_kind == "turn_limit_reached":
-            eff_tu = with_reactive_exhaust(eff_tu, tl_scope, tl_eid)
+            eff_tu = with_reactive_exhaust(eff_tu, tl_scope, tl_eid, limit_scope=tl_limit_scope)
         script = lg.get("error_script") or PRESET_SCRIPTS.get(str(lg.get("error_script_preset") or "standard"))
         dec = step_error_script(
             cur, cls, script, available_keys=usable_creds,
@@ -138,14 +138,14 @@ def _simulate_leg_loop(
         if dec.directive in ("retry", "next_key"):
             cur = dec.cursor
             continue
+        if cls.failure_kind == "turn_limit_reached" and (dec.directive == "stop" or is_leg_stop_on_turn_limit(lg)):
+            msg400 = build_turn_limit_400_payload(cls.reason, leg_id=lid)[0]
+            r400 = SimResult(400, "client_4xx", *format_path_summary(s_hops, f_hops), steps, lid, "", False, msg400, tid, cid, rt)
+            return r400, total_attempts, last_cls, has_err, eff_tu
         if dec.directive == "next_leg":
-            if stop_on_tl and cls.failure_kind == "turn_limit_reached":
-                msg400 = build_turn_limit_400_payload(cls.reason, leg_id=lid)[0]
-                ps4, pf4 = format_path_summary(s_hops, f_hops)
-                r400 = SimResult(400, "client_4xx", ps4, pf4, steps, lid, "", False, msg400, tid, cid, rt)
-                return r400, total_attempts, last_cls, has_err, eff_tu
             return None, total_attempts, last_cls, has_err, eff_tu
-        return _fail_result(cls, *format_path_summary(s_hops, f_hops), steps, lid, tid, cid, rt), total_attempts, last_cls, has_err, eff_tu
+        ps_f, pf_f = format_path_summary(s_hops, f_hops)
+        return _fail_result(cls, ps_f, pf_f, steps, lid, tid, cid, rt), total_attempts, last_cls, has_err, eff_tu
 
 
 def simulate(
@@ -156,18 +156,22 @@ def simulate(
     estimated_context_tokens: int = 0, requested_max_output: int | None = None,
     simulated_failures: Sequence[Mapping[str, Any]] | Mapping[str, Any] | None = None,
     at_utc: datetime | float | int | None = None, short_cooldown_wait_s: float = DEFAULT_SHORT_COOLDOWN_WAIT_S,
-    turn_request_count: int = 0, turn_usage: TurnUsageSnapshot | None = None,
+    turn_request_count: int = 0, turn_usage: TurnUsageSnapshot | None = None, turn_limit_scope: str | None = None,
 ) -> SimResult:
-    if isinstance(estimated_context_tokens, bool) or not isinstance(estimated_context_tokens, int) or estimated_context_tokens < 0:
-        raise SelectorValidationError("estimated_context_tokens must be >= 0")
-    if isinstance(turn_request_count, bool) or not isinstance(turn_request_count, int) or turn_request_count < 0:
-        raise SelectorValidationError("turn_request_count must be >= 0")
-    eff_tu = turn_usage or (TurnUsageSnapshot(uniform_count=turn_request_count) if turn_request_count > 0 else None)
-    bad_max = requested_max_output is not None and (
-        isinstance(requested_max_output, bool) or not isinstance(requested_max_output, int) or requested_max_output < 0
+    for nm, val in (("estimated_context_tokens", estimated_context_tokens), ("turn_request_count", turn_request_count),
+                    ("requested_max_output", 0 if requested_max_output is None else requested_max_output)):
+        if isinstance(val, bool) or not isinstance(val, int) or val < 0:
+            raise SelectorValidationError(f"{nm} must be >= 0")
+    scope_norm = None
+    if turn_limit_scope is not None:
+        try:
+            scope_norm = normalize_turn_limit_scope(turn_limit_scope, default=None)
+        except CatalogValidationError as exc:
+            raise SelectorValidationError(str(exc)) from exc
+    eff_tu = turn_usage or (
+        TurnUsageSnapshot(uniform_count=turn_request_count, uniform_session_count=0 if scope_norm == "turn" else turn_request_count)
+        if turn_request_count > 0 else None
     )
-    if bad_max:
-        raise SelectorValidationError("requested_max_output must be >= 0")
     view = build_live_routing_view(source, draft_id=draft_id) if isinstance(source, sqlite3.Connection) else source
     try:
         prof = profile or profile_for_request_type(
@@ -178,8 +182,7 @@ def simulate(
         raise SelectorValidationError(str(exc)) from exc
     sel = select_candidate_legs(
         view, prof, client=client, client_id=client_id, template=template, template_id=template_id,
-        requested_model=requested_model, at_utc=at_utc, short_cooldown_wait_s=short_cooldown_wait_s,
-        turn_usage=eff_tu,
+        requested_model=requested_model, at_utc=at_utc, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=eff_tu,
     )
     cid = str(_v(sel.client, "id")) if sel.client is not None else None
     tid = str(_v(sel.template, "id")) if sel.template is not None else None
@@ -187,12 +190,11 @@ def simulate(
         return SimResult(sel.blocked_status, sel.outcome_category, "", "", [], None, "", False, sel.reason, tid, cid, prof.request_type)
     now_dt, now_ts = _ts(at_utc)
     provs_raw, legs_raw, _ = _src_maps(view)
-    sim_provs: dict[str, dict[str, Any]] = {}
-    queue = _norm_failures(simulated_failures)
+    sim_provs, queue = {}, _norm_failures(simulated_failures)
     steps, s_hops, f_hops, total_attempts, any_err, last_cls = [], [], [], 0, False, None
-    stop_on_tl = is_template_stop_on_turn_limit(sel.template)
     for cand in sel.candidates:
         lid = str(_v(cand.leg, "id", ""))
+        steps.extend(format_cand_hook_steps(cand))
         if (lg_raw := legs_raw.get(lid)) is None:
             msg = f"Leg {lid} không tồn tại"
             steps.append({"leg_id": lid, "result": "gate_blocked", "reason": msg})
@@ -207,18 +209,17 @@ def simulate(
             steps.append({"leg_id": lid, "result": "gate_blocked", "reason": gate.reason})
             s_hops.append(f"{lid} (gate)")
             f_hops.append(f"{lid} ⛔ cổng: {gate.reason}")
-            if stop_on_tl and classify_turn_limit_gate_reason(gate.reason):
-                msg400 = build_turn_limit_400_payload(gate.reason, leg_id=lid)[0]
+            if is_leg_stop_on_turn_limit(lg) and classify_turn_limit_gate_reason(gate.reason):
                 ps4, pf4 = format_path_summary(s_hops, f_hops)
+                msg400 = build_turn_limit_400_payload(gate.reason, leg_id=lid)[0]
                 return SimResult(400, "client_4xx", ps4, pf4, steps, None, "", True, msg400, tid, cid, prof.request_type)
             continue
         res, total_attempts, leg_cls, leg_err, eff_tu = _simulate_leg_loop(
             lid, lg, prov, gate, queue, steps, s_hops, f_hops, total_attempts,
-            now_ts, short_cooldown_wait_s, tid, cid, prof.request_type, turn_usage=eff_tu, stop_on_tl=stop_on_tl,
+            now_ts, short_cooldown_wait_s, tid, cid, prof.request_type, turn_usage=eff_tu,
         )
         any_err = any_err or leg_err
-        if leg_cls is not None:
-            last_cls = leg_cls
+        last_cls = leg_cls if leg_cls is not None else last_cls
         if res is not None:
             if res.final_status == 200 and any_err and res.outcome_category == "success":
                 return SimResult(200, "recovered", res.path_summary, res.path_full, res.steps,

@@ -115,3 +115,41 @@ def test_turn_usage_store_reactive_exhaust_and_lru_ttl(tmp_path: Path) -> None:
     record_turn_success(None, "s1", "t9", provider_id="p1", leg_id="L1")
     reset_turn_usage_store()
     assert get_turn_usage(None, "s1", "t9").leg_used("L1") == 0
+
+
+def test_turn_usage_store_combined_session_scope_and_fallback_turn(tmp_path: Path) -> None:
+    db = tmp_path / "sess_combo.db"
+    init_database(db)
+    with transaction(db) as conn:
+        for i, tid in enumerate(("t1", "t2")):
+            conn.execute(
+                "INSERT INTO request_logs (request_id, timestamp, session_id, turn_id, provider_id, leg_id, "
+                "key_fingerprint, request_type, outcome_category, status_code) "
+                "VALUES (?, ?, 's1', ?, 'p1', 'L1', 'fp1', 'TEXT_TOOL', 'success', 200)",
+                (f"req-c-{i}", 100.0 + i, tid),
+            )
+
+    store = TurnUsageStore(max_entries=16, ttl_sec=3600.0)
+    snap = store.get_turn_usage(db, "s1", "t2", turn_source="payload:user_turn")
+    assert snap.provider_used("p1", scope="turn") == 1
+    assert snap.provider_used("p1", scope="session") == 2
+
+    # turn_source == 'fallback' skips turn count, but still records session usage
+    fb = store.record_turn_success(
+        db, "s1", "single_x", provider_id="p1", leg_id="L1", cred_id="c1", key_fingerprint="fp1", turn_source="fallback",
+    )
+    assert fb.provider_used("p1", scope="turn") == 0
+    assert fb.provider_used("p1", scope="session") == 3
+    assert fb.cred_used("c1", leg_id="L1", key_fingerprint="fp1", scope="session") == 3
+
+    # Session exhaustion does not mark turn exhaustion, and vice versa
+    ex_s = store.mark_turn_exhausted(
+        db, "s1", "t2", scope="leg", entity_id="L1", turn_source="payload:user_turn", limit_scope="session",
+    )
+    assert ex_s.is_leg_exhausted("L1", scope="session") is True
+    assert ex_s.is_leg_exhausted("L1", scope="turn") is False
+
+    store.reset()
+    snap_after = store.get_turn_usage(db, "s1", "t2", turn_source="payload:user_turn")
+    assert snap_after.is_leg_exhausted("L1", scope="session") is False
+    assert snap_after.leg_used("L1", scope="session") == 2

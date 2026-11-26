@@ -180,3 +180,50 @@ def test_leg_turn_limit_crud_and_defaults(tmp_path: Path) -> None:
         assert (upd["max_requests_per_turn"], upd["allow_requests_per_turn"]) == (20, 19)
         upd2 = update_leg(conn, lg["id"], {"allow_requests_per_turn": None})
         assert (upd2["max_requests_per_turn"], upd2["allow_requests_per_turn"]) == (None, None)
+
+
+def test_leg_turn_limit_scope_strict_stop_rule_and_template_items_delete_guard(tmp_path: Path) -> None:
+    from app.atoms.L1_persistence.repo_catalog_creds import add_leg_credential
+    from app.atoms.L1_persistence.repo_catalog_legs import DEFAULT_ERROR_SCRIPT
+    from app.atoms.L1_persistence.repo_catalog_providers import update_provider
+    from app.atoms.L1_persistence.repo_row_codec import CatalogConflictError
+
+    assert DEFAULT_ERROR_SCRIPT["turn_limit"] == [{"action": "next_leg"}]
+    db = tmp_path / "legs_v048.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        stop_es = {**DEFAULT_ERROR_SCRIPT, "turn_limit": [{"action": "stop"}]}
+        with pytest.raises(CatalogValidationError):
+            create_leg(conn, {"provider_id": "p1", "name": "NoCeil", "model_id": "m1", "error_script": stop_es})
+
+        lg = create_leg(
+            conn,
+            {
+                "id": "P-1", "provider_id": "p1", "name": "WithCeil", "model_id": "m1",
+                "max_requests_per_turn": 10, "turn_limit_scope": "session", "error_script": stop_es,
+            },
+        )
+        assert lg["turn_limit_scope"] == "session"
+        with pytest.raises(CatalogValidationError):
+            update_leg(conn, "P-1", {"max_requests_per_turn": None})
+
+        # Cred ceiling permits turn_limit -> stop even if leg & provider have None
+        lg2 = create_leg(conn, {"id": "P-2", "provider_id": "p1", "name": "CredCeil", "model_id": "m1"})
+        add_leg_credential(conn, "P-2", {"label": "K1", "secret": "sk-1234567890", "max_requests_per_turn": 5})
+        upd = update_leg(conn, "P-2", {"error_script": stop_es})
+        assert upd["error_script"]["turn_limit"] == [{"action": "stop"}]
+
+        # Provider ceiling permits simultaneous leg update clearing max_requests_per_turn
+        update_provider(conn, "p1", {"max_requests_per_turn": 20})
+        upd_prov = update_leg(conn, "P-1", {"max_requests_per_turn": None, "turn_limit_scope": "turn"})
+        assert upd_prov["turn_limit_scope"] == "turn"
+
+        # delete_leg blocked by template_items reference
+        conn.execute("INSERT INTO templates (id, name, sort_order, created_at, updated_at) VALUES ('t1', 'T1', 0, 1.0, 1.0)")
+        conn.execute("INSERT INTO template_items (template_id, position, item_type, leg_id) VALUES ('t1', 0, 'leg', 'P-1')")
+        with pytest.raises(CatalogConflictError):
+            delete_leg(conn, "P-1")

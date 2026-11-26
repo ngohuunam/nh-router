@@ -13,7 +13,7 @@ from typing import Any
 
 from app.atoms.L0_foundation.principal_auth import InvocationContext, require_draft_access
 from app.atoms.L1_persistence.repo_catalog_clients import CatalogValidationError, list_catalog, list_clients
-from app.atoms.L1_persistence.turn_usage_tracker import normalize_turn_limit_pair
+from app.atoms.L1_persistence.turn_usage_tracker import normalize_turn_limit_pair, normalize_turn_limit_scope
 from app.atoms.L1_persistence.repo_routing_drafts import (
     REQUEST_TYPES,
     RoutingConflictError,
@@ -22,6 +22,7 @@ from app.atoms.L1_persistence.repo_routing_drafts import (
 )
 from app.atoms.L1_persistence.sqlite_tx import DbPath, read_transaction
 from app.atoms.L2_domain.capability_and_gate import CAPABILITY_KEYS, validate_time_windows
+from app.atoms.L2_domain.chain_expander import validate_templates_chains
 from app.atoms.L2_domain.draft_ops_read import validate_draft_client_mutations
 from app.atoms.L2_domain.error_script_engine import (
     VALID_PRESETS,
@@ -30,11 +31,13 @@ from app.atoms.L2_domain.error_script_engine import (
     validate_error_script,
 )
 from app.atoms.L2_domain.routing_selector import SelectorValidationError, overlay_draft_state
+from app.atoms.L2_domain.turn_limit_validator import validate_leg_turn_limit_script
 
 _SLOT_CAP = {"TEXT_TOOL": "TEXT", "VISION": "VISION", "IMAGE": "IMAGE", "VIDEO": "VIDEO"}
 _LEG_ATTR_KEYS = (
     "enabled", "capabilities", "allow_context_up_to", "allow_output_up_to",
-    "max_requests_per_turn", "allow_requests_per_turn", "time_windows", "error_script_preset", "error_script",
+    "max_requests_per_turn", "allow_requests_per_turn", "turn_limit_scope",
+    "time_windows", "error_script_preset", "error_script",
 )
 
 
@@ -137,6 +140,12 @@ def _validate_state(
             except CatalogValidationError as exc:
                 errors.append(f"{lid}: {exc}")
                 can_overlay = False
+        if "turn_limit_scope" in fields:
+            try:
+                normalize_turn_limit_scope(fields["turn_limit_scope"], default=None)
+            except CatalogValidationError as exc:
+                errors.append(f"{lid}: {exc}")
+                can_overlay = False
         if "error_script_preset" in fields and str(fields["error_script_preset"]) not in VALID_PRESETS:
             errors.append(f"{lid}.error_script_preset không hợp lệ: {fields['error_script_preset']!r}")
             can_overlay = False
@@ -163,25 +172,8 @@ def _validate_state(
     ))
     deleted = {str(x) for x in (state.get("deleted_client_ids") or ())}
     tpls, tpl_by_id = view["templates"], view["templates_by_id"]
-    seen_tids, seen_names, used_legs = set(), set(), set()
-    for t in tpls:
-        tid = str(t.get("id") or "")
-        nm = str(t.get("name") or "").strip()
-        lgs = [str(x) for x in (t.get("leg_ids") or ())]
-        if not tid or tid in seen_tids:
-            errors.append(f"Template ID trùng/rỗng: {tid!r}")
-        if not nm or nm in seen_names:
-            errors.append(f"Tên template trùng/rỗng: {nm!r}")
-        seen_tids.add(tid)
-        seen_names.add(nm)
-        if not lgs:
-            errors.append(f"Template '{nm or tid}' không có leg nào")
-        if len(set(lgs)) != len(lgs):
-            errors.append(f"Template '{nm or tid}' chứa leg trùng lặp")
-        for lid in lgs:
-            used_legs.add(lid)
-            if lid not in live_legs:
-                errors.append(f"Leg '{lid}' trong template '{nm or tid}' không tồn tại")
+    tpl_errs, used_legs, expanded_legs = validate_templates_chains(tpls, live_legs)
+    errors.extend(tpl_errs)
     for c in clients:
         cid = str(c["id"])
         if cid in deleted:
@@ -192,7 +184,7 @@ def _validate_state(
         for rt, tid in slots.items():
             if tid and str(tid) not in tpl_by_id:
                 errors.append(f"Client '{c['name']}' ({rt}) gán template không tồn tại: {tid}")
-            elif tid and (tlgs := [x for x in tpl_by_id[str(tid)].get("leg_ids") or () if str(x) in live_legs]):
+            elif tid and (tlgs := [x for x in expanded_legs.get(str(tid), ()) if str(x) in live_legs]):
                 bcap = _SLOT_CAP.get(rt, "TEXT")
                 all_blocked = all(
                     view["legs_by_id"][str(x)]["capabilities"].get(bcap, {}).get("supported") is False
@@ -204,6 +196,7 @@ def _validate_state(
 
     for lid in sorted((used_legs | {str(k) for k in (state.get("leg_overrides") or {})}) & set(live_legs)):
         lg = view["legs_by_id"][lid]
+        prov = view["providers_by_id"].get(str(lg.get("provider_id") or ""))
         for cap in CAPABILITY_KEYS:
             cat_sup = lg.get("catalog_capabilities", {}).get(cap, {}).get("supported", True)
             ecap = lg.get("capabilities", {}).get(cap, {})
@@ -221,11 +214,13 @@ def _validate_state(
         errors.extend(f"Leg {lid}: {e}" for e in validate_time_windows(lg.get("time_windows") or ()))
         if str(lg.get("error_script_preset") or "") not in VALID_PRESETS:
             errors.append(f"Leg {lid}: error_script_preset không hợp lệ")
+        if str(lg.get("turn_limit_scope") or "turn") not in {"turn", "session"}:
+            errors.append(f"Leg {lid}: turn_limit_scope không hợp lệ")
         se, sw = validate_error_script(lg.get("error_script") or {})
         errors.extend(f"Leg {lid}: {e}" for e in se)
         warnings.extend(f"Leg {lid}: {w}" for w in sw)
+        errors.extend(validate_leg_turn_limit_script(lg, prov, lg.get("error_script"), leg_id=lid))
         if lid in used_legs:
-            prov = view["providers_by_id"].get(str(lg.get("provider_id") or ""))
             has_act = any(cr.get("status") == "active" for cr in (lg.get("credentials") or ()))
             if not lg.get("enabled") or prov is None or prov.get("status") != "active" or not has_act:
                 warnings.append(f"Leg {lid} đang tắt, provider tạm dừng, hoặc chưa có key active")

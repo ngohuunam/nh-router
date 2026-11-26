@@ -18,5 +18,5 @@ Chọn chuỗi leg ứng viên (`select_candidate_legs`, `select_client_route`) 
 - Client tắt trả `403` (`client_disabled`); thiếu assignment trả `422` (`unassigned_type`); mọi leg bị chặn trả `503` (`gate_blocked_all`), tách riêng thông điệp `"Mọi leg trong chuỗi đều hết lượt prompt"` khi toàn bộ chuỗi cạn lượt.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_routing_candidate_picker.py tests/atoms/test_arch_guard.py -k "not test_b10"`
-- Passed: `5/5` (`test_L2_routing_candidate_picker.py`) + `9/9` (`test_arch_guard.py`) PASS (`atom.py` `207` lines)
+- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_routing_candidate_picker.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Passed: `6/6` (`test_L2_routing_candidate_picker.py`) + `9/9` (`test_arch_guard.py`) PASS (`atom.py` `219` lines)

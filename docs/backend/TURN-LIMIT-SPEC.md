@@ -1,32 +1,33 @@
-# TURN-LIMIT-SPEC.md — Đặc tả Giới Hạn Lượt Theo Prompt 3 Cấp & Chặn Theo Dây (`v0.4.7`)
+# TURN-LIMIT-SPEC.md — Đặc tả Giới Hạn Lượt 3 Cấp (`turn`/`session`) & `error_script["turn_limit"]` (`v0.4.8`)
 
 > **Tài liệu dành cho AI Agent & Kỹ sư vận hành `d:\Code\nh-router`.**  
-> **Cập nhật:** `2026-11-25` · **Trạng thái:** `APPROVED / IMPLEMENTED` (`v0.4.7`) · **Atoms chính:** `#101 L1_persistence/turn_usage_tracker`, `#102 L2_domain/turn_limit_policy`.
+> **Cập nhật:** `2026-11-26` · **Trạng thái:** `APPROVED / IMPLEMENTED` (`v0.4.8`) · **Atoms chính:** `#101 L1_persistence/turn_usage_tracker`, `L1_persistence/turn_session_tracker`, `#102 L2_domain/turn_limit_policy`, `L2_domain/turn_limit_validator`, `L1_persistence/repo_catalog_policy`.
 
 ---
 
 ## 1. Hợp đồng Kiến trúc & Ngữ nghĩa Cốt lõi
 
-- **Đơn vị tính:** Mỗi lần gọi hoàn tất mã HTTP `2xx` nằm trong cùng `(session_id, turn_id)` của cùng 1 prompt người dùng cộng `+1` cho cả `Provider`, `Leg`, và `Credential` (khớp theo `cred_id` và `(leg_id, key_fingerprint)`).
-- **Điều kiện bỏ qua (Stateless Fallback):** Không đếm và không chặn khi `turn_source == "fallback"` hoặc khi `session_id` / `turn_id` rỗng (bảo toàn 100% request đơn lẻ / stateless không gắn header phiên/lượt).
+- **2 Phạm vi đếm (`turn_limit_scope` — `v0.4.8`):**
+  - `"turn"` (mặc định, `max_requests_per_turn`): mỗi lần gọi hoàn tất mã HTTP `2xx` trong cùng `(session_id, turn_id)` cộng `+1` cho cả `Provider`, `Leg`, và `Credential` (bỏ qua khi `turn_source == "fallback"` hoặc thiếu `session_id`/`turn_id`).
+  - `"session"` (`session_turn_limit_exceeded`): đếm theo toàn bộ `session_id` (vd: ngưỡng 105 lượt/phiên của Xingchi) qua `L1_persistence/turn_session_tracker` — **hoạt động kể cả khi `turn_source == "fallback"`** miễn là có `session_id` hợp lệ.
 - **Công thức cặp ngưỡng (`max_requests_per_turn`, `allow_requests_per_turn`):**
   - Ràng buộc bất biến tại mọi API / CLI / Draft: `1 <= allow_requests_per_turn <= max_requests_per_turn`.
   - Khi người dùng chỉ truyền `max_requests_per_turn = M` (`M >= 1`) và bỏ trống `allow_requests_per_turn`: mặc định an toàn là `allow = max(1, M - 2)` (ví dụ `M=20 -> allow=18`, chừa `2` lượt đệm cho tool/substep cuối trước khi chạm trần upstream; `M=2 -> allow=1`, `M=1 -> allow=1`).
-  - Khi patch `max_requests_per_turn = None` (hoặc CLI `--max-requests-per-turn null`): tự động xóa `allow_requests_per_turn = None` về trạng thái không giới hạn.
+  - Khi patch `max_requests_per_turn = None` (hoặc CLI `--max-requests-per-turn null`): tự động xóa `allow_requests_per_turn = None` về trạng thái không giới hạn (và chặn giữ `error_script["turn_limit"]` ở chế độ `stop`/`return_400` nếu leg không còn ngưỡng hiệu lực nào ở 3 cấp).
 
 ---
 
 ## 2. Cấu trúc DB & RAM Counter
 
-- **8 cột trong SQLite (`app/atoms/L1_persistence/schema_statements/atom.py`):**
-  - `providers`: `max_requests_per_turn INTEGER`, `allow_requests_per_turn INTEGER`, `turn_limit_error_patterns_json TEXT NOT NULL DEFAULT '[]'`.
-  - `legs`: `max_requests_per_turn INTEGER`, `allow_requests_per_turn INTEGER`.
-  - `leg_credentials`: `max_requests_per_turn INTEGER`, `allow_requests_per_turn INTEGER`.
-  - `templates` (`v0.4.7`): `stop_on_turn_limit INTEGER NOT NULL DEFAULT 0` (cấu hình độc lập theo từng dây/template trong Routing Studio Inspector).
-  - Bảo toàn tổng số bảng (`19` tables, `23` indexes, `41` DDL statements); dùng lại chỉ mục `idx_logs_turn(session_id, turn_id, timestamp DESC)` hiện có trên `request_logs` (với điều kiện `status_code BETWEEN 200 AND 299`).
-- **Bộ đếm RAM + SQLite Lazy Hydration (`d:\Code\nh-router\app\atoms\L1_persistence\turn_usage_tracker\atom.py`):**
-  - `TurnUsageStore(max_entries=4096, ttl_sec=7200.0)` khóa `RLock`, giữ đếm theo `(db_key, session_id, turn_id)` cho `provider_counts`, `leg_counts`, `cred_counts`, `fp_counts`, và 3 tập reactive `exhausted_providers`, `exhausted_legs`, `exhausted_creds`.
-  - Khi cache miss (vd vừa restart daemon `nhctl serve`), `_hydrate_bucket` đọc `request_logs` trong `read_transaction` (`Tx: none`) để khôi phục ngay số lượt `2xx` đã dùng trong prompt.
+- **Cột trong SQLite (`app/atoms/L1_persistence/schema_statements/atom.py` + `schema_chain_ddl/atom.py`):**
+  - `providers`: `max_requests_per_turn INTEGER`, `allow_requests_per_turn INTEGER`, `turn_limit_error_patterns_json TEXT NOT NULL DEFAULT '[]'`, `turn_limit_scope TEXT NOT NULL DEFAULT 'turn'`.
+  - `legs`: `max_requests_per_turn INTEGER`, `allow_requests_per_turn INTEGER`, `turn_limit_scope TEXT NOT NULL DEFAULT 'turn'`.
+  - `leg_credentials`: `max_requests_per_turn INTEGER`, `allow_requests_per_turn INTEGER`, `turn_limit_scope TEXT NOT NULL DEFAULT 'turn'`.
+  - `templates.stop_on_turn_limit`: giữ lại cột trong SQLite để tương thích ngược dữ liệu cũ (không còn toggle cấp dây trên UI từ `v0.4.8`; hành vi dừng HTTP `400` chuyển sang `error_script["turn_limit"]` theo từng leg).
+  - Hệ thống có `20` bảng SQLite (gồm `template_items` cho hook & sub-chain); dùng `idx_logs_turn` cho `"turn"` và tra cứu `session_id` với `status_code BETWEEN 200 AND 299` cho `"session"`.
+- **Bộ đếm RAM + SQLite Lazy Hydration (`turn_usage_tracker` + `turn_session_tracker`):**
+  - `TurnUsageStore(max_entries=4096, ttl_sec=7200.0)` khóa `RLock`, giữ đếm riêng cho phạm vi `(db_key, session_id, turn_id)` và `(db_key, session_id)` cho `provider_counts`, `leg_counts`, `cred_counts`, `fp_counts`, cùng 3 tập reactive `exhausted_providers`, `exhausted_legs`, `exhausted_creds`.
+  - Khi cache miss (vd vừa restart daemon `nhctl serve`), `_hydrate_bucket` đọc `request_logs` trong `read_transaction` (`Tx: none`) để khôi phục ngay số lượt `2xx` đã dùng.
 
 ---
 
@@ -48,10 +49,10 @@
      - `NH_TURN_LIMIT_BLOCKED` (`WARNING`, `routing_gate`, `phase="proactive"` ở `routing_candidate_picker` hoặc `phase="failover"` ở `upstream_attempt_io`) vào cả `diagnostic_events` lẫn JSONL.
      - `NH_TURN_LIMIT_CRED_SKIPPED` (`INFO`, `routing_gate`) khi bỏ qua key hết lượt mà leg vẫn còn key khác, vào cả `diagnostic_events` lẫn `nh-router.jsonl`.
      - Wire Trace `error_stage`: tách riêng `"upstream_turn_limit"` (`"Hết lượt prompt (upstream)"`) và `"routing_turn_limit"` (`"Hết lượt prompt (Gate)"`).
-3. **Chính Sách Chặn Theo Dây (`templates.stop_on_turn_limit` — `v0.4.7`):**
-   - **Tắt (`False`, mặc định):** Khi leg/provider hết lượt (proactive hoặc reactive sau khi hết sibling key), nhảy sang leg tiếp theo trong dây và đánh dấu bỏ qua leg/provider/key đó trong RAM tới khi bộ đếm `(session_id, turn_id)` reset.
-   - **Bật (`True` trên Studio Inspector hoặc `nhctl draft template attr`):** Chạm giới hạn lượt ở bất kỳ chặng nào trong dây (sau khi đã xoay hết key khả dụng cùng leg nếu scoped `credential`) → **DỪNG NGAY và trả HTTP `400`** (`outcome_category="client_4xx"`, `error_class="turn_limit"`, `error.code="session_turn_limit_exceeded"`) kèm thông điệp hướng dẫn `/compress` hoặc `/new`, đồng thời vẫn giữ đánh dấu hết lượt trong RAM để các request tiếp theo trong cùng turn trả `400` ở `0 ms` mà không gọi upstream lại.
-   - Các lý do cổng khác không phải turn limit (vd: `enabled=False`, chặn `VISION`, vượt `max_context`) **không** bị dừng bởi cờ này và vẫn failover sang leg tiếp theo bình thường.
+3. **Chính Sách Khi Chạm Trần Theo Từng Leg (`error_script["turn_limit"]` — `v0.4.8`):**
+   - **Mặc định (`next_leg`):** Khi leg/provider hết lượt (proactive hoặc reactive sau khi hết sibling key), nhảy sang leg tiếp theo trong dây và đánh dấu bỏ qua leg/provider/key đó trong RAM tới khi bộ đếm đặt lại.
+   - **Bật dừng HTTP `400` (`stop` / `return_400` trên bảng `error_script` của leg):** Chạm giới hạn lượt ở leg đó → **DỪNG NGAY và trả HTTP `400`** (`outcome_category="client_4xx"`, `error_class="turn_limit"`, `error.code="session_turn_limit_exceeded"` ở scope `"session"` hoặc `"turn_limit_exceeded"`) kèm thông điệp hướng dẫn `/compress` hoặc `/new`, đồng thời giữ đánh dấu hết lượt trong RAM để các request tiếp theo trả `400` ở `0 ms` mà không gọi upstream lại.
+   - **Ràng buộc active-ceiling (`L2/turn_limit_validator` + `L1/repo_catalog_policy` + `<nh-error-script-dialog>`):** Chỉ cho phép cấu hình `turn_limit -> stop/return_400` nếu bản thân leg, provider của leg, hoặc ít nhất 1 credential thuộc leg đó đang đặt `max_requests_per_turn > 0`; nếu không, UI khóa trường cấu hình và API/CLI trả lỗi validation. (Cột `templates.stop_on_turn_limit` `v0.4.7` vẫn tồn tại trong DB để tương thích ngược nhưng đã gỡ khỏi Studio Inspector.)
 
 ---
 
@@ -60,26 +61,26 @@
 ```powershell
 cd d:\Code\nh-router
 
-# Cấu hình giới hạn ở 3 cấp qua CLI Agent-First
-C:\Python314\python.exe -m app.cli provider update <provider_id> --max-requests-per-turn 20 --turn-limit-patterns-json '["custom cap","re:turn=\\d+/\\d+"]' --json
-C:\Python314\python.exe -m app.cli leg update <leg_id> --max-requests-per-turn 12 --allow-requests-per-turn 10 --json
-C:\Python314\python.exe -m app.cli key update <cred_id> --max-requests-per-turn 6 --json
+# Cấu hình giới hạn & phạm vi (turn / session) ở 3 cấp qua CLI Agent-First
+C:\Python314\python.exe -m app.cli provider update <provider_id> --max-requests-per-turn 20 --turn-limit-scope session --turn-limit-patterns-json '["custom cap","re:turn=\\d+/\\d+"]' --json
+C:\Python314\python.exe -m app.cli leg update <leg_id> --max-requests-per-turn 12 --allow-requests-per-turn 10 --turn-limit-scope session --json
+C:\Python314\python.exe -m app.cli key update <cred_id> --max-requests-per-turn 6 --turn-limit-scope turn --status active --json
 
 # Gỡ giới hạn
 C:\Python314\python.exe -m app.cli key update <cred_id> --max-requests-per-turn null --json
 
-# Giả lập định tuyến tại lượt thứ N của prompt (CLI & HTTP)
-C:\Python314\python.exe -m app.cli draft simulate <draft_id> --client <client> --turn-requests 18 --json
+# Giả lập định tuyến tại lượt thứ N của prompt hoặc phiên (CLI & HTTP)
+C:\Python314\python.exe -m app.cli draft simulate <draft_id> --client <client> --turn-requests 18 --turn-limit-scope session --json
 
-# Bật / tắt chính sách trả HTTP 400 khi hết lượt cho riêng 1 template/dây
-C:\Python314\python.exe -m app.cli draft template attr <draft_id> --id <template_id> --attr stop_on_turn_limit --value true --json
+# Cấu hình error_script["turn_limit"] = stop (HTTP 400) cho leg có trần hiệu lực
+C:\Python314\python.exe -m app.cli draft leg error-script <draft_id> --leg <leg_id> --preset custom --rules-json '[{"on":"turn_limit","action":"stop"}]' --json
 
 # Kiểm thử riêng bộ Turn Limit (Backend + Integration + UI)
-C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_turn_usage_tracker.py tests/atoms/test_L2_turn_limit_policy.py tests/integration/test_turn_limit_e2e.py
-cd d:\Code\nh-router\ui; npx vitest run src/__tests__/turn-limit.test.ts; cd d:\Code\nh-router
+C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_turn_usage_tracker.py tests/atoms/test_L1_turn_session_tracker.py tests/atoms/test_L2_turn_limit_policy.py tests/atoms/test_L2_turn_limit_validator.py tests/integration/test_turn_limit_e2e.py
+cd d:\Code\nh-router\ui; npx vitest run src/__tests__/turn-limit.test.ts src/__tests__/m5-features.test.ts; cd d:\Code\nh-router
 ```
 
-- **HTTP Endpoints liên quan:** `POST/PATCH /api/providers/{id}`, `POST/PATCH /api/legs/{id}`, `POST /api/legs/{id}/keys`, `PATCH /api/keys/{cred_id}`, và `POST /api/routing/drafts/{id}/simulate` (`turn_request_count`).
+- **HTTP Endpoints liên quan:** `POST/PATCH /api/providers/{id}`, `POST/PATCH /api/legs/{id}`, `POST /api/legs/{id}/keys`, `PATCH /api/keys/{cred_id}`, và `POST /api/routing/drafts/{id}/simulate` (`turn_request_count`, `turn_limit_scope`).
 
 ---
 
@@ -91,10 +92,9 @@ cd d:\Code\nh-router\ui; npx vitest run src/__tests__/turn-limit.test.ts; cd d:\
 
 ---
 
-## 6. Kết Quả Kiểm Chứng & Phần Chưa Làm (`2026-11-25`)
+## 6. Kết Quả Kiểm Chứng & Phần Chưa Làm (`2026-11-26`)
 
-- **Đã verify (`2026-11-25`):**
-  - `tests/atoms/test_L1_turn_usage_tracker.py` (`5/5` PASS), `tests/atoms/test_L2_turn_limit_policy.py` (`7/7` PASS), `tests/integration/test_turn_limit_e2e.py` (`5/5` scenarios PASS gồm luồng log SQLite/Wire Trace/JSONL).
-  - `tests/atoms/test_L4b_http_catalog_keys.py` (`5/5` PASS), `tests/atoms/test_L4a_cli_catalog_legs_keys.py` (`4/4` PASS), `tests/atoms/test_L4a_cli_routing_draft.py` (`6/6` PASS).
-  - Web UI `d:\Code\nh-router\ui\src\__tests__\turn-limit.test.ts` (`4/4` PASS), toàn bộ Vitest (`36` files / `133/133` PASS) + `tsc --noEmit` + `npm run build` (`ui/dist/` nhúng `UI_VERSION = "0.4.1"`).
-- **Chưa làm / Chưa verify:** Chưa kiểm tra trực tiếp trình duyệt thật trên Playwright/Chromium sau thay đổi UI `0.4.0–0.4.1` (chỉ mới chạy jsdom Vitest + `tsc` + `vite build`); chưa `git commit` / `git push` theo chỉ thị.
+- **Đã verify (`2026-11-25..26` cho `v0.4.8`):**
+  - `tests/atoms/test_L1_turn_usage_tracker.py`, `tests/atoms/test_L1_turn_session_tracker.py`, `tests/atoms/test_L2_turn_limit_policy.py`, `tests/atoms/test_L2_turn_limit_validator.py`, `tests/integration/test_turn_limit_e2e.py` (`22/22` Integration PASS), và `tests/e2e/` (`252/252` PASS across Tiers 1–5 gồm `test_v048_tier5_adversarial.py`).
+  - Web UI `39` files / `155/155` Vitest PASS + `tsc --noEmit` + `npm run build` (`ui/dist/` nhúng `UI_VERSION = "0.4.8"`).
+- **Chưa làm / Chưa verify:** Chưa kiểm tra trực tiếp trình duyệt thật trên Playwright/Chromium sau thay đổi UI `0.4.8` (mới kiểm chứng qua jsdom Vitest + `tsc` + `vite build` + HTTP `200` sau khi khởi chạy daemon `v0.4.8`).

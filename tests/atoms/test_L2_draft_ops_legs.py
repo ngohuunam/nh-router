@@ -223,3 +223,48 @@ def test_set_attribute_template_stop_on_turn_limit_clone_commit_and_undo(tmp_pat
     assert snap_after.templates_by_id["tpl-1"].stop_on_turn_limit is False
     assert c2.version > c1.version
 
+
+def test_turn_limit_scope_items_and_strict_ceiling_guard(tmp_path: Path) -> None:
+    db = tmp_path / "dops_v048.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {
+                "id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com",
+                "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+            },
+        )
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "m1"})
+    ctx = InvocationContext("ui_admin", "ui:local", csrf_verified=True)
+    did = create_draft(db, ctx)["draft_id"]
+    tid = create_template(db, ctx, did, id="tpl-1", name="Main")["template_id"]
+
+    # Strict active-ceiling guard: stop/return_400 rejected without max_requests_per_turn > 0
+    with pytest.raises(RoutingRepoError, match="stop/400"):
+        set_error_script(db, ctx, did, leg_id="P-1", preset="custom", rules={"turn_limit": [{"action": "stop"}]})
+
+    set_attribute(db, ctx, did, leg_id="P-1", attr="max_requests_per_turn", value=4)
+    set_attribute(db, ctx, did, leg_id="P-1", attr="turn_limit_scope", value="session")
+    es_ok = set_error_script(db, ctx, did, leg_id="P-1", preset="custom", rules={"turn_limit": [{"action": "return_400"}]})
+    assert es_ok["error_script"]["turn_limit"] == [{"action": "stop"}]
+
+    # Cannot clear max_requests_per_turn while turn_limit -> stop is active
+    with pytest.raises(RoutingRepoError, match="stop/400"):
+        set_attribute(db, ctx, did, leg_id="P-1", attr="max_requests_per_turn", value=None)
+
+    with pytest.raises(RoutingRepoError):
+        set_attribute(db, ctx, did, leg_id="P-1", attr="turn_limit_scope", value="bad")
+
+    # set_attribute(template_id=..., attr="items") & add_leg(item=...)
+    r_items = set_attribute(
+        db, ctx, did, template_id=tid, attr="items",
+        value=[
+            {"type": "hook", "hook_type": "override_ua", "id": "hk-1", "ua_mode": "override", "user_agent": "UA/1"},
+            {"type": "leg", "leg_id": "P-1"},
+        ],
+    )
+    assert [it["type"] for it in r_items["items"]] == ["hook", "leg"] and r_items["leg_ids"] == ["P-1"]
+    r_hk = add_leg(db, ctx, did, template_id=tid, item={"type": "hook", "hook_type": "set_headers", "id": "hk-2", "headers": {"X-A": "1"}})
+    assert len(r_hk["items"]) == 3
+

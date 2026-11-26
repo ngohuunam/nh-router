@@ -2,13 +2,13 @@
 
 > **Phiên bản:** `1.0.0` | **Cập nhật:** `2026-11-25`  
 > **Mục tiêu:** Quy chuẩn thao tác cấu hình định tuyến, catalog, client và nhật ký của `nh-router` bằng **CLI `nhctl ... --json` (ưu tiên số 1)** hoặc HTTP JSON (`/api/agent/tool`), thay cho thao tác click giao diện.  
-> **Trạng thái triển khai (`2026-11-25`):** Đã triển khai hoàn tất trong `L2_domain` + `L4a_cli` + `L4b_http` (`v0.4.1`, **`102/102` atoms `APPROVED`**, **`22/22` tool parity** đã kiểm chứng bằng `nhctl schema --json` và `tests/e2e/`).
+> **Trạng thái triển khai (`2026-11-25`):** Đã triển khai hoàn tất trong `L2_domain` + `L4a_cli` + `L4b_http` (`v0.4.8`, **`114/114` atoms `APPROVED`**, **`22/22` tool parity** đã kiểm chứng bằng `nhctl schema --json` và `nhctl map --json`).
 
 ---
 
 ## 1. Mô hình miền — phải thuộc trước khi thao tác
 
-- **Template dây:** một template có tên (`Chuẩn`, `Tiết kiệm`, `Vision mạnh`...) = đúng **MỘT dây** (danh sách leg CÓ THỨ TỰ). Template không gắn cứng với loại request nào.
+- **Template dây:** một template có tên (`Chuẩn`, `Tiết kiệm`, `Vision mạnh`...) = đúng **MỘT dây** (danh sách bước CÓ THỨ TỰ trong `template_items`: `leg`, `hook` `override_ua`/`set_headers`, và composable `template` sub-chain có chống chu trình & hỗ trợ Diamond DAG). Template không gắn cứng với loại request nào.
 - **Client:** một ứng dụng gọi router (`Claude Code`, `Cursor`, `Cline`, `Codex`, `Gemini CLI`...). Mỗi client có tối đa `4` ô — một ô cho mỗi loại request; mỗi ô **gán (assign) đúng 1 template**. Ô `TEXT_TOOL` là **bắt buộc**; ba ô còn lại (`VISION`, `IMAGE`, `VIDEO`) để trống được — request thuộc loại chưa nối trả lỗi ngay.
 - **Loại request:** phân loại NGAY Ở ĐẦU VÀO theo endpoint + payload — `TEXT_TOOL` (chat không ảnh; tool là phụ kiện của chat), `VISION` (chat có ảnh; kể cả ảnh+tool), `IMAGE`, `VIDEO`.
 - **Leg (node):** một cặp `Provider + Model`, kèm credentials của nó. Một leg là thực thể độc lập: có thể nằm trong dây của nhiều template, sửa một chỗ ăn mọi nơi.
@@ -16,7 +16,7 @@
   - Capability Routing Gate (`legs.capabilities_json`): `TEXT`, `TOOL`, `VISION`, `IMAGE`, `VIDEO` (`allow`/`block`), `max_context` / `allow_context_up_to`, `max_output` / `allow_output_up_to`, khung giờ giá `time_windows` (`allow`/`block` + hệ số).
   - Năng lực dịch giao thức `protocol-bridge` (`protocol_capabilities_json` trên Provider & Leg): `origin_protocol`, `supported_protocols`, `thinking_api_style`, `supported_efforts`, `supports_sampling_params`, `native_tools_policy`, v.v. — **tách biệt hoàn toàn** với Capability Routing Gate.
 - **Cổng (AND Gate):** phép `AND` của mọi điều kiện thuộc tính. Trượt cổng → nhảy êm sang leg kế, không tính là lỗi.
-- **Kịch bản xử lý lỗi:** riêng từng leg, chạy khi đã gọi vào leg và thất bại (`5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted`) với chuỗi hành động (`retry(n)`, `next_key`, `next_leg`, `stop`).
+- **Kịch bản xử lý lỗi:** riêng từng leg, chạy khi đã gọi vào leg và thất bại (`5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted`, `turn_limit`) với chuỗi hành động (`retry(n)`, `next_key`, `next_leg`, `stop`). `turn_limit` mặc định `next_leg` và chỉ cho phép `stop` (`return_400`, HTTP `400`) khi leg có ngưỡng `max_requests_per_turn > 0` hiệu lực; lỗi `403 client_not_allowed` failover `force_next_leg=True` mà không đánh `dead` key.
 - **Bất biến:** thứ tự trong dây = thứ tự duyệt; chi phí không tham gia sắp xếp thứ tự dây.
 
 ---
@@ -51,36 +51,47 @@
 | `add_leg` | `nhctl draft leg add <draft_id> --template <tid> --leg <lid> [--pos <idx>] --json` | Leg phải tồn tại trong catalog |
 | `remove_leg` | `nhctl draft leg remove <draft_id> --template <tid> --leg <lid> --json` | Chỉ gỡ khỏi dây của template đó |
 | `move_leg` | `nhctl draft leg move <draft_id> --template <tid> --leg <lid> --pos <idx> --json` | Đổi thứ tự duyệt trong dây |
-| `set_attribute` | `nhctl draft leg attr <draft_id> --leg <lid> --attr <name> --value <val> [--expected-revision <r>] --json` | `enabled`, capability (`allow`/`block`), `max_context`, `max_output`, `time_windows`; hoặc `nhctl draft template attr <draft_id> --id <tid> --attr stop_on_turn_limit --value true\|false --json` |
-| `set_error_script` | `nhctl draft leg error-script <draft_id> --leg <lid> --preset <p> [--rules-json '<json>'] [--expected-revision <r>] --json` | Ghi đè kịch bản 6 lớp (`5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted`) |
+| `set_attribute` | `nhctl draft leg attr <draft_id> --leg <lid> --attr <name> --value <val> [--expected-revision <r>] --json` | `enabled`, capability (`allow`/`block`), `max_context`, `max_output`, `time_windows`, `turn_limit_scope` (`turn`/`session`); hoặc `attr=items` cho dây `template_items` (`leg`, `hook`, `template`) |
+| `set_error_script` | `nhctl draft leg error-script <draft_id> --leg <lid> --preset <p> [--rules-json '<json>'] [--expected-revision <r>] --json` | Ghi đè kịch bản 7 lớp (`5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted`, `turn_limit`: `stop` khóa theo ngưỡng hiệu lực) |
 | `discard_draft` | `nhctl draft discard <draft_id> --json` | Hủy nháp |
 
 ### 2.3. Kiểm chứng, Chốt & Hoàn tác (`Verify / Commit — 5 tools`) + Batch 1-Shot
 
 | Tool ID | Lệnh CLI `nhctl` tương ứng | Trả về / Ràng buộc |
 |---|---|---|
-| `validate` | `nhctl draft validate <draft_id> --json` | `{valid, errors, warnings}` — chặn thiếu `TEXT_TOOL`, dây rỗng, mâu thuẫn capability |
-| `simulate` | `nhctl draft simulate <draft_id> [--client <cid> \| --template <tid>] --type <rt> --json` | Đường đi từng bước (`steps[]`, `path_summary` ASCII `" -> "`, `final_status`) |
+| `validate` | `nhctl draft validate <draft_id> --json` | `{valid, errors, warnings}` — chặn thiếu `TEXT_TOOL`, dây rỗng, chu trình sub-chain, `turn_limit -> stop` không đủ ngưỡng, mâu thuẫn capability |
+| `simulate` | `nhctl draft simulate <draft_id> [--client <cid> \| --template <tid>] --type <rt> [--turn-requests <n>] [--turn-limit-scope turn\|session] --json` | Đường đi từng bước (`steps[]`, gồm hook & sub-chain mở rộng, `path_summary` ASCII `" -> "`, `final_status`) |
 | `diff` | `nhctl draft diff <draft_id> --json` | `summary_lines[]`, `is_destructive`, `affected_templates`, `affected_clients` |
 | `commit` | `nhctl draft commit <draft_id> --base-version <v> [--revision <r>] --summary "..." --json` | Version mới; trả exit `4` (`conflict`) nếu `base_version` hoặc `revision` lệch |
 | `undo_version` | `nhctl version undo [--target-version <v>] --json` | Hoàn tác bằng version mới; không khôi phục secret/token cũ |
 | *(Batch 1-Shot)* | `nhctl draft apply -f <plan.json> [--commit] --json` | Thực thi chuỗi ops → validate → diff → (tùy chọn) commit trong 1 lệnh |
 
-### 2.4. Lệnh Quản trị Catalog, Clients, Logs & Chẩn đoán (`nhctl` Only / Admin)
+### 2.4. Lệnh Quản trị Catalog, Hooks, Sub-Chains, Clients & Logs (`nhctl` Only / Admin)
 
 ```powershell
-# Provider (kèm protocol_capabilities cho protocol-bridge 1.0.0) & Probe
+# Provider (UA 3 chế độ, custom headers, turn_limit_scope & protocol_capabilities) & Probe
 nhctl provider list --json
-nhctl provider add --id prov-a --name "OpenAI Main" --prefix A --base-url https://api.openai.com/v1 --protocol openai --auth-mode api_key --billing-mode topup --protocol-caps-json '{"origin_protocol":"openai"}' --json
+nhctl provider add --id prov-a --name "OpenAI Main" --prefix A --base-url https://api.openai.com/v1 --protocol openai --auth-mode api_key --billing-mode topup --ua-mode fallback --user-agent "HermesAgent/1.0" --headers-json '{"X-Custom":"1"}' --turn-limit-scope turn --protocol-caps-json '{"origin_protocol":"openai"}' --json
+nhctl provider update prov-a --ua-mode override --user-agent "codex_cli_rs/0.39.0" --extra-headers-json '{"X-Client":"codex"}' --turn-limit-scope session --json
 nhctl provider probe <provider_id> --json
 
-# Leg & Credentials (secret được mã hóa AEAD; reveal có audit log)
+# Leg & Credentials (secret được mã hóa AEAD; status active/disabled; turn_limit_scope)
 nhctl leg list --json
-nhctl leg add --id A-1 --provider prov-a --name "GPT Main" --model gpt-5 --json
+nhctl leg add --id A-1 --provider prov-a --name "GPT Main" --model gpt-5 --turn-limit-scope turn --error-script-preset standard --json
+nhctl leg update A-1 --turn-limit-scope session --error-script-json '{"turn_limit":[{"action":"stop"}]}' --json
 nhctl key add --leg A-1 --type api_key --label "Primary" --secret "<SECRET>" --json
-nhctl key update <cred_id> --max-requests-per-turn 6 --json
+nhctl key update <cred_id> --status active --max-requests-per-turn 6 --turn-limit-scope session --json
 nhctl key test <cred_id> --json
-nhctl draft simulate <draft_id> --client <cid> --turn-requests 18 --json
+
+# Chain Hook Nodes & Composable Sub-Chains trong bản nháp
+nhctl draft hook add <draft_id> --template <tid> --hook-type override_ua --ua-mode override --user-agent "codex_cli_rs/0.39.0" --pos 0 --json
+nhctl draft hook update <draft_id> --template <tid> --index 0 --headers-json '{"X-App":"cli"}' --json
+nhctl draft hook move <draft_id> --template <tid> --index 0 --to-index 1 --json
+nhctl draft hook remove <draft_id> --template <tid> --index 1 --json
+nhctl draft subchain add <draft_id> --template <tid> --sub-template <sub_tid> --pos 1 --json
+nhctl draft subchain move <draft_id> --template <tid> --index 1 --to-index 0 --json
+nhctl draft subchain remove <draft_id> --template <tid> --sub-template <sub_tid> --json
+nhctl draft simulate <draft_id> --client <cid> --turn-requests 18 --turn-limit-scope session --json
 
 # Clients & Token
 nhctl client list --json

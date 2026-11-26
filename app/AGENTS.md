@@ -1,15 +1,15 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.4.7-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.4.8-greenfield`)
 
 > **Đọc file này ĐẦU TIÊN khi mở phiên `"dev be tiếp"` hoặc chạm vào `d:\Code\nh-router\app\`.**  
-> Đây là điểm vào điều phối triển khai Backend greenfield theo kiến trúc **102 Folder-per-Atom**, **Agent-First (`nhctl`)**, **100% tương thích FE đã build (`ui/dist/`)**, và **`protocol-bridge-conformant: 1.0.0`**.
+> Đây là điểm vào điều phối triển khai Backend greenfield theo kiến trúc **114 Folder-per-Atom**, **Agent-First (`nhctl`)**, **100% tương thích FE đã build (`ui/dist/`)**, và **`protocol-bridge-conformant: 1.0.0`**.
 
 ---
 
 ## 0. Bạn Đang Ở Đâu (Đọc 30 Giây — Cập Nhật `2026-11-25`)
 
 - **QUY TẮC BẮT BUỘC NÂNG VERSION (`MANDATORY VERSION BUMP RULE` — xem `d:\Code\nh-router\AGENTS.md` §0):** Mọi chỉnh sửa code (BE hoặc UI) đều PHẢI tăng `SemVer` đồng bộ trong `app/__init__.py` (`app/config.py` đọc trực tiếp), `pyproject.toml`, `ui/package.json`, build lại `ui/dist/` khi sửa UI, và đồng bộ docs để pass `tests/test_design_spec.py::test_version_single_source_of_truth_synced`.
-- **Phiên bản mục tiêu:** `0.4.7` (`v0.4.7-greenfield` — **`102/102` atoms `APPROVED`**, **Pha 0–6 (`M0–M6`) DONE** + **M7 Quality Rounds 1–2 DONE** + **Sync `protocol-bridge` (`41` exports, `wire_trace`)** + **System Tray** + **Logging `v0.4.0`** + **Wire Trace `0.3.7`** + **Audit `0.3.8` (`BUG-01..20`)** + **Backlog `0.3.9` (`REM-01..20`, `EX-04`)** + **Turn Limit 3 cấp `0.4.0–0.4.1/0.4.7`** + **Audit sâu `0.4.2` (`BUG-21..77`, đóng `D3`, `D4`, `EX-02`, `EX-03`)** + **Probe URL fix `0.4.4`**, `L0_foundation` `6`, `L1_persistence` `22`, `L2_domain` `22`, `L3_protocol_bridge` `21`, `L4a_cli` `15`, `L4b_http` `16`, cộng `app/main.py` & `app/cli/tray.py`; **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`**).
-- **Trạng thái Frontend (`ui/`):** Web UI (`30/30` component `APPROVED`, `38` file · `144/144` Vitest PASS với `0` cảnh báo Lit, `ui/dist/` đã build `v0.4.7`). **TUYỆT ĐỐI CẤM SỬA `d:\Code\nh-router\ui\`** khi chỉ dev Backend thuần túy (`Rule B10`). Backend phải mount `ui/dist/` tại `"/"` ở `app/main.py` và khớp 100% REST/SSE hợp đồng đã khóa.
+- **Phiên bản mục tiêu:** `0.4.8` (`v0.4.8-greenfield` — **`114/114` atoms `APPROVED`**, **Pha 0–6 (`M0–M6`) DONE** + **M7 Quality Rounds 1–2 DONE** + **Sync `protocol-bridge` (`41` exports, `wire_trace`)** + **System Tray** + **Logging `v0.4.0`** + **Wire Trace `0.3.7`** + **Audit `0.3.8` (`BUG-01..20`)** + **Backlog `0.3.9` (`REM-01..20`, `EX-04`)** + **Turn Limit 3 cấp `0.4.0–0.4.1/0.4.7`** + **Audit sâu `0.4.2` (`BUG-21..77`, đóng `D3`, `D4`, `EX-02`, `EX-03`)** + **Probe URL fix `0.4.4`** + **Nâng cấp `0.4.8` (`M1–M4 + M6`: UA 3-mode + custom headers, `403 client_not_allowed`, key reactivation + `disabled`, Hook nodes & Sub-chains + cycle detection, per-leg `error_script["turn_limit"]`, `turn_limit_scope` `turn`/`session`, live DB recovery & Xingchi HTTP `200` probe)**, `L0_foundation` `6`, `L1_persistence` `26`, `L2_domain` `25`, `L3_protocol_bridge` `22`, `L4a_cli` `17`, `L4b_http` `18`, cộng `app/main.py` & `app/cli/tray.py`; **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`**).
+- **Trạng thái Frontend (`ui/`):** Web UI (`30/30` component `APPROVED`, `39` file · `155/155` Vitest PASS với `0` cảnh báo Lit, `ui/dist/` đã build `v0.4.8`). **TUYỆT ĐỐI CẤM SỬA `d:\Code\nh-router\ui\`** khi chỉ dev Backend thuần túy (`Rule B10`). Backend phải mount `ui/dist/` tại `"/"` ở `app/main.py` và khớp 100% REST/SSE hợp đồng đã khóa.
 - **Hai bề mặt Backend:**
   1. **Bề mặt chính (Primary — Agent-First):** CLI `nhctl ... --json` (`L4a_cli`, xây ở **Pha 4A** ngay sau `L2_domain`, trước HTTP).
   2. **Bề mặt phụ (Secondary — UI & Proxy):** HTTP Proxy 4×4 + REST/SSE (`L4b_http`, xây ở **Pha 5**) phục vụ `ui/dist/` và coding agents từ xa.
@@ -35,7 +35,7 @@
 
 ---
 
-## 2. Cơ Chế `"dev be tiếp"` & Bảng Tiến Độ `102` Atom Folders (`102/102 APPROVED`)
+## 2. Cơ Chế `"dev be tiếp"` & Bảng Tiến Độ `114` Atom Folders (`114/114 APPROVED`)
 
 Khi người dùng nói **`"dev be tiếp"`** (hoặc bắt đầu phiên mới), chạy ngay 2 lệnh quét 1-hop sau để biết chính xác tiến độ thật trên đĩa:
 
@@ -49,112 +49,124 @@ Get-ChildItem d:\Code\nh-router\app\atoms -Recurse -Filter atom.py -ErrorAction 
 
 Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `0 → 1 → 2 → 3 → 4A → 4B → 5 → 6`:
 
-**Pha 0–6, System Tray, Logging `v0.4.0`, Wire Trace `0.3.7`, Audit `0.3.8`, Backlog `0.3.9` & Turn Limit `0.4.0` (`L0_foundation` 6/6, `L1_persistence` 22/22, `L2_domain` 22/22, `L3_protocol_bridge` 21/21, `L4a_cli` 15/15, `L4b_http` 16/16 + `app/main.py` & `app/cli/tray.py`):** `DONE` (`2026-11-25` — `102/102` atoms `APPROVED`, `0` `;`, `0` IIFE lambdas, `0` inline suites, `<= 140` body cols, `0` intra-layer cycles).
+**Pha 0–6, System Tray, Logging `v0.4.0`, Wire Trace `0.3.7`, Audit `0.3.8`, Backlog `0.3.9`, Turn Limit `0.4.0` & Nâng cấp `v0.4.8` M1–M4 (`L0_foundation` 6/6, `L1_persistence` 26/26, `L2_domain` 25/25, `L3_protocol_bridge` 22/22, `L4a_cli` 17/17, `L4b_http` 18/18 + `app/main.py` & `app/cli/tray.py`):** `DONE` (`2026-11-25` — `114/114` atoms `APPROVED`, `0` `;`, `0` IIFE lambdas, `0` inline suites, `<= 140` body cols, `0` intra-layer cycles).
 
 | Pha | Tầng (`Layer`) | # | Atom Folder (`app/atoms/<layer>/<atom>/`) | Test File (`tests/atoms/...`) | Trạng thái (`2026-11-25`) |
 |---|---|---:|---|---|---|
-| **Pha 1** | `L0_foundation` | 1 | `L0_foundation/crypto_aead` | `test_L0_crypto_aead.py` | `APPROVED` (`248L`, `16/16`) |
-| **Pha 1** | `L0_foundation` | 2 | `L0_foundation/principal_auth` | `test_L0_principal_auth.py` | `APPROVED` (`240L`, `13/13`) |
+| **Pha 1** | `L0_foundation` | 1 | `L0_foundation/crypto_aead` | `test_L0_crypto_aead.py` | `APPROVED` (`249L`, `16/16`) |
+| **Pha 1** | `L0_foundation` | 2 | `L0_foundation/principal_auth` | `test_L0_principal_auth.py` | `APPROVED` (`242L`, `13/13`) |
 | **Pha 1** | `L0_foundation` | 3 | `L0_foundation/principal_rbac` | `test_L0_principal_rbac.py` | `APPROVED` (`229L`, `3/3`) |
 | **Pha 1** | `L0_foundation` | 4 | `L0_foundation/ssrf_ip_policy` | `test_L0_ssrf_ip_policy.py` | `APPROVED` (`209L`, `2/2`) |
 | **Pha 1** | `L0_foundation` | 5 | `L0_foundation/ssrf_net_guard` | `test_L0_ssrf_net_guard.py` | `APPROVED` (`149L`, `10/10`) |
-| **Pha 2** | `L1_persistence` | 6 | `L1_persistence/repo_catalog_clients` | `test_L1_repo_catalog_clients.py` | `APPROVED` (`187L`, `9/9`) |
-| **Pha 2** | `L1_persistence` | 7 | `L1_persistence/repo_catalog_creds` | `test_L1_repo_catalog_creds.py` | `APPROVED` (`250L`, `4/4`) |
-| **Pha 2** | `L1_persistence` | 8 | `L1_persistence/repo_catalog_legs` | `test_L1_repo_catalog_legs.py` | `APPROVED` (`249L`, `5/5`) |
-| **Pha 2** | `L1_persistence` | 9 | `L1_persistence/repo_catalog_providers` | `test_L1_repo_catalog_providers.py` | `APPROVED` (`247L`, `4/4`) |
+| **Pha 2** | `L1_persistence` | 6 | `L1_persistence/repo_catalog_clients` | `test_L1_repo_catalog_clients.py` | `APPROVED` (`190L`, `9/9`) |
+| **Pha 2** | `L1_persistence` | 7 | `L1_persistence/repo_catalog_creds` | `test_L1_repo_catalog_creds.py` | `APPROVED` (`249L`, `7/7`) |
+| **Pha 2** | `L1_persistence` | 8 | `L1_persistence/repo_catalog_legs` | `test_L1_repo_catalog_legs.py` | `APPROVED` (`249L`, `7/7`) |
+| **Pha 2** | `L1_persistence` | 9 | `L1_persistence/repo_catalog_providers` | `test_L1_repo_catalog_providers.py` | `APPROVED` (`244L`, `7/7`) |
 | **Pha 2** | `L1_persistence` | 10 | `L1_persistence/repo_logs_metrics` | `test_L1_repo_logs_metrics.py` | `APPROVED` (`237L`, `5/5`) |
-| **Pha 2** | `L1_persistence` | 11 | `L1_persistence/repo_logs_query` | `test_L1_repo_logs_query.py` | `APPROVED` (`246L`, `6/6`) |
-| **Pha 2** | `L1_persistence` | 12 | `L1_persistence/repo_logs_tags_wallet` | `test_L1_repo_logs_tags_wallet.py` | `APPROVED` (`237L`, `5/5`) |
-| **Pha 2** | `L1_persistence` | 13 | `L1_persistence/repo_logs_write` | `test_L1_repo_logs_write.py` | `APPROVED` (`240L`, `5/5`) |
+| **Pha 2** | `L1_persistence` | 11 | `L1_persistence/repo_logs_query` | `test_L1_repo_logs_query.py` | `APPROVED` (`245L`, `6/6`) |
+| **Pha 2** | `L1_persistence` | 12 | `L1_persistence/repo_logs_tags_wallet` | `test_L1_repo_logs_tags_wallet.py` | `APPROVED` (`249L`, `5/5`) |
+| **Pha 2** | `L1_persistence` | 13 | `L1_persistence/repo_logs_write` | `test_L1_repo_logs_write.py` | `APPROVED` (`247L`, `5/5`) |
 | **Pha 2** | `L1_persistence` | 14 | `L1_persistence/repo_routing_drafts` | `test_L1_repo_routing_drafts.py` | `APPROVED` (`200L`, `5/5`) |
-| **Pha 2** | `L1_persistence` | 15 | `L1_persistence/repo_routing_records` | `test_L1_repo_routing_records.py` | `APPROVED` (`198L`, `2/2`) |
-| **Pha 2** | `L1_persistence` | 16 | `L1_persistence/repo_routing_snapshot` | `test_L1_repo_routing_snapshot.py` | `APPROVED` (`248L`, `4/4`) |
-| **Pha 2** | `L1_persistence` | 17 | `L1_persistence/repo_row_codec` | `test_L1_repo_row_codec.py` | `APPROVED` (`227L`, `3/3`) |
-| **Pha 2** | `L1_persistence` | 18 | `L1_persistence/schema_ddl` | `test_L1_schema_ddl.py` | `APPROVED` (`133L`, `8/8`) |
-| **Pha 2** | `L1_persistence` | 19 | `L1_persistence/schema_statements` | `test_L1_schema_statements.py` | `APPROVED` (`234L`, `2/2`) |
-| **Pha 2** | `L1_persistence` | 20 | `L1_persistence/snapshot_ram_cache` | `test_L1_snapshot_ram_cache.py` | `APPROVED` (`198L`, `13/13`) |
-| **Pha 2** | `L1_persistence` | 21 | `L1_persistence/snapshot_records` | `test_L1_snapshot_records.py` | `APPROVED` (`182L`, `2/2`) |
-| **Pha 2** | `L1_persistence` | 22 | `L1_persistence/sqlite_lock_registry` | `test_L1_sqlite_lock_registry.py` | `APPROVED` (`144L`, `2/2`) |
-| **Pha 2** | `L1_persistence` | 23 | `L1_persistence/sqlite_tx` | `test_L1_sqlite_tx.py` | `APPROVED` (`219L`, `12/12`) |
+| **Pha 2** | `L1_persistence` | 15 | `L1_persistence/repo_routing_records` | `test_L1_repo_routing_records.py` | `APPROVED` (`215L`, `2/2`) |
+| **Pha 2** | `L1_persistence` | 16 | `L1_persistence/repo_routing_snapshot` | `test_L1_repo_routing_snapshot.py` | `APPROVED` (`239L`, `5/5`) |
+| **Pha 2** | `L1_persistence` | 17 | `L1_persistence/repo_row_codec` | `test_L1_repo_row_codec.py` | `APPROVED` (`242L`, `3/3`) |
+| **Pha 2** | `L1_persistence` | 18 | `L1_persistence/schema_ddl` | `test_L1_schema_ddl.py` | `APPROVED` (`179L`, `10/10`) |
+| **Pha 2** | `L1_persistence` | 19 | `L1_persistence/schema_statements` | `test_L1_schema_statements.py` | `APPROVED` (`235L`, `2/2`) |
+| **Pha 2** | `L1_persistence` | 20 | `L1_persistence/snapshot_ram_cache` | `test_L1_snapshot_ram_cache.py` | `APPROVED` (`227L`, `15/15`) |
+| **Pha 2** | `L1_persistence` | 21 | `L1_persistence/snapshot_records` | `test_L1_snapshot_records.py` | `APPROVED` (`207L`, `4/4`) |
+| **Pha 2** | `L1_persistence` | 22 | `L1_persistence/sqlite_lock_registry` | `test_L1_sqlite_lock_registry.py` | `APPROVED` (`185L`, `2/2`) |
+| **Pha 2** | `L1_persistence` | 23 | `L1_persistence/sqlite_tx` | `test_L1_sqlite_tx.py` | `APPROVED` (`238L`, `12/12`) |
 | **Pha 3** | `L2_domain` | 24 | `L2_domain/assistant_ask_nl` | `test_L2_assistant_ask_nl.py` | `APPROVED` (`93L`, `7/7`) |
 | **Pha 3** | `L2_domain` | 25 | `L2_domain/assistant_nl_matchers` | `test_L2_assistant_nl_matchers.py` | `APPROVED` (`216L`, `2/2`) |
-| **Pha 3** | `L2_domain` | 26 | `L2_domain/assistant_nl_ops_parser` | `test_L2_assistant_nl_ops_parser.py` | `APPROVED` (`184L`, `2/2`) |
-| **Pha 3** | `L2_domain` | 27 | `L2_domain/billing_and_cost` | `test_L2_billing_and_cost.py` | `APPROVED` (`127L`, `8/8`) |
+| **Pha 3** | `L2_domain` | 26 | `L2_domain/assistant_nl_ops_parser` | `test_L2_assistant_nl_ops_parser.py` | `APPROVED` (`198L`, `2/2`) |
+| **Pha 3** | `L2_domain` | 27 | `L2_domain/billing_and_cost` | `test_L2_billing_and_cost.py` | `APPROVED` (`131L`, `8/8`) |
 | **Pha 3** | `L2_domain` | 28 | `L2_domain/billing_pricing_resolver` | `test_L2_billing_pricing_resolver.py` | `APPROVED` (`229L`, `3/3`) |
-| **Pha 3** | `L2_domain` | 29 | `L2_domain/capability_and_gate` | `test_L2_capability_and_gate.py` | `APPROVED` (`136L`, `9/9`) |
-| **Pha 3** | `L2_domain` | 30 | `L2_domain/draft_diff_engine` | `test_L2_draft_diff_engine.py` | `APPROVED` (`167L`, `2/2`) |
+| **Pha 3** | `L2_domain` | 29 | `L2_domain/capability_and_gate` | `test_L2_capability_and_gate.py` | `APPROVED` (`148L`, `10/10`) |
+| **Pha 3** | `L2_domain` | 30 | `L2_domain/draft_diff_engine` | `test_L2_draft_diff_engine.py` | `APPROVED` (`203L`, `4/4`) |
 | **Pha 3** | `L2_domain` | 31 | `L2_domain/draft_ops_engine` | `test_L2_draft_ops_engine.py` | `APPROVED` (`70L`, `6/6`) |
-| **Pha 3** | `L2_domain` | 32 | `L2_domain/draft_ops_legs` | `test_L2_draft_ops_legs.py` | `APPROVED` (`225L`, `4/4`) |
-| **Pha 3** | `L2_domain` | 33 | `L2_domain/draft_ops_read` | `test_L2_draft_ops_read.py` | `APPROVED` (`227L`, `2/2`) |
-| **Pha 3** | `L2_domain` | 34 | `L2_domain/draft_ops_templates` | `test_L2_draft_ops_templates.py` | `APPROVED` (`217L`, `2/2`) |
-| **Pha 3** | `L2_domain` | 35 | `L2_domain/draft_validator` | `test_L2_draft_validator.py` | `APPROVED` (`234L`, `4/4`) |
-| **Pha 3** | `L2_domain` | 36 | `L2_domain/draft_verify_commit` | `test_L2_draft_verify_commit.py` | `APPROVED` (`231L`, `9/9`) |
-| **Pha 3** | `L2_domain` | 37 | `L2_domain/error_script_classifier` | `test_L2_error_script_classifier.py` | `APPROVED` (`180L`, `2/2`) |
-| **Pha 3** | `L2_domain` | 38 | `L2_domain/error_script_engine` | `test_L2_error_script_engine.py` | `APPROVED` (`164L`, `7/7`) |
-| **Pha 3** | `L2_domain` | 39 | `L2_domain/error_script_rules` | `test_L2_error_script_rules.py` | `APPROVED` (`223L`, `3/3`) |
-| **Pha 3** | `L2_domain` | 40 | `L2_domain/request_classifier` | `test_L2_request_classifier.py` | `APPROVED` (`230L`, `9/9`) |
-| **Pha 3** | `L2_domain` | 41 | `L2_domain/routing_candidate_picker` | `test_L2_routing_candidate_picker.py` | `APPROVED` (`195L`, `4/4`) |
-| **Pha 3** | `L2_domain` | 42 | `L2_domain/routing_overlay_view` | `test_L2_routing_overlay_view.py` | `APPROVED` (`239L`, `3/3`) |
-| **Pha 3** | `L2_domain` | 43 | `L2_domain/routing_selector` | `test_L2_routing_selector.py` | `APPROVED` (`221L`, `13/13`) |
+| **Pha 3** | `L2_domain` | 32 | `L2_domain/draft_ops_legs` | `test_L2_draft_ops_legs.py` | `APPROVED` (`245L`, `7/7`) |
+| **Pha 3** | `L2_domain` | 33 | `L2_domain/draft_ops_read` | `test_L2_draft_ops_read.py` | `APPROVED` (`247L`, `2/2`) |
+| **Pha 3** | `L2_domain` | 34 | `L2_domain/draft_ops_templates` | `test_L2_draft_ops_templates.py` | `APPROVED` (`227L`, `2/2`) |
+| **Pha 3** | `L2_domain` | 35 | `L2_domain/draft_validator` | `test_L2_draft_validator.py` | `APPROVED` (`244L`, `5/5`) |
+| **Pha 3** | `L2_domain` | 36 | `L2_domain/draft_verify_commit` | `test_L2_draft_verify_commit.py` | `APPROVED` (`236L`, `10/10`) |
+| **Pha 3** | `L2_domain` | 37 | `L2_domain/error_script_classifier` | `test_L2_error_script_classifier.py` | `APPROVED` (`199L`, `4/4`) |
+| **Pha 3** | `L2_domain` | 38 | `L2_domain/error_script_engine` | `test_L2_error_script_engine.py` | `APPROVED` (`172L`, `8/8`) |
+| **Pha 3** | `L2_domain` | 39 | `L2_domain/error_script_rules` | `test_L2_error_script_rules.py` | `APPROVED` (`245L`, `4/4`) |
+| **Pha 3** | `L2_domain` | 40 | `L2_domain/request_classifier` | `test_L2_request_classifier.py` | `APPROVED` (`227L`, `9/9`) |
+| **Pha 3** | `L2_domain` | 41 | `L2_domain/routing_candidate_picker` | `test_L2_routing_candidate_picker.py` | `APPROVED` (`219L`, `6/6`) |
+| **Pha 3** | `L2_domain` | 42 | `L2_domain/routing_overlay_view` | `test_L2_routing_overlay_view.py` | `APPROVED` (`243L`, `4/4`) |
+| **Pha 3** | `L2_domain` | 43 | `L2_domain/routing_selector` | `test_L2_routing_selector.py` | `APPROVED` (`250L`, `18/18`) |
 | **Pha 3** | `L2_domain` | 44 | `L2_domain/time_window_schedule` | `test_L2_time_window_schedule.py` | `APPROVED` (`136L`, `2/2`) |
-| **Pha 4A** | `L4a_cli` | 45 | `L4a_cli/cli_catalog` | `test_L4a_cli_catalog.py` | `APPROVED` (`168L`, `9/9`) |
-| **Pha 4A** | `L4a_cli` | 46 | `L4a_cli/cli_catalog_legs_keys` | `test_L4a_cli_catalog_legs_keys.py` | `APPROVED` (`215L`, `3/3`) |
-| **Pha 4A** | `L4a_cli` | 47 | `L4a_cli/cli_catalog_providers` | `test_L4a_cli_catalog_providers.py` | `APPROVED` (`247L`, `4/4`) |
+| **Pha 4A** | `L4a_cli` | 45 | `L4a_cli/cli_catalog` | `test_L4a_cli_catalog.py` | `APPROVED` (`194L`, `10/10`) |
+| **Pha 4A** | `L4a_cli` | 46 | `L4a_cli/cli_catalog_legs_keys` | `test_L4a_cli_catalog_legs_keys.py` | `APPROVED` (`243L`, `6/6`) |
+| **Pha 4A** | `L4a_cli` | 47 | `L4a_cli/cli_catalog_providers` | `test_L4a_cli_catalog_providers.py` | `APPROVED` (`250L`, `5/5`) |
 | **Pha 4A** | `L4a_cli` | 48 | `L4a_cli/cli_clients` | `test_L4a_cli_clients.py` | `APPROVED` (`148L`, `3/3`) |
-| **Pha 4A** | `L4a_cli` | 49 | `L4a_cli/cli_logs_ask` | `test_L4a_cli_logs_ask.py` | `APPROVED` (`245L`, `6/6`) |
-| **Pha 4A** | `L4a_cli` | 50 | `L4a_cli/cli_routing_draft` | `test_L4a_cli_routing_draft.py` | `APPROVED` (`203L`, `5/5`) |
-| **Pha 4A** | `L4a_cli` | 51 | `L4a_cli/cli_routing_draft_handlers` | `test_L4a_cli_routing_draft_handlers.py` | `APPROVED` (`242L`, `2/2`) |
+| **Pha 4A** | `L4a_cli` | 49 | `L4a_cli/cli_logs_ask` | `test_L4a_cli_logs_ask.py` | `APPROVED` (`238L`, `6/6`) |
+| **Pha 4A** | `L4a_cli` | 50 | `L4a_cli/cli_routing_draft` | `test_L4a_cli_routing_draft.py` | `APPROVED` (`214L`, `6/6`) |
+| **Pha 4A** | `L4a_cli` | 51 | `L4a_cli/cli_routing_draft_handlers` | `test_L4a_cli_routing_draft_handlers.py` | `APPROVED` (`244L`, `2/2`) |
 | **Pha 4A** | `L4a_cli` | 52 | `L4a_cli/cli_runtime` | `test_L4a_cli_runtime.py` | `APPROVED` (`139L`, `14/14`) |
-| **Pha 4A** | `L4a_cli` | 53 | `L4a_cli/cli_runtime_core` | `test_L4a_cli_runtime_core.py` | `APPROVED` (`229L`, `3/3`) |
-| **Pha 4A** | `L4a_cli` | 54 | `L4a_cli/cli_system_commands` | `test_L4a_cli_system_commands.py` | `APPROVED` (`225L`, `4/4`) |
+| **Pha 4A** | `L4a_cli` | 53 | `L4a_cli/cli_runtime_core` | `test_L4a_cli_runtime_core.py` | `APPROVED` (`243L`, `3/3`) |
+| **Pha 4A** | `L4a_cli` | 54 | `L4a_cli/cli_system_commands` | `test_L4a_cli_system_commands.py` | `APPROVED` (`229L`, `4/4`) |
 | **Pha 4B** | `L3_protocol_bridge` | 55 | `L3_protocol_bridge/bridge_capability_resolver` | `test_L3_bridge_capability_resolver.py` | `APPROVED` (`216L`, `2/2`) |
 | **Pha 4B** | `L3_protocol_bridge` | 56 | `L3_protocol_bridge/bridge_client_pool` | `test_L3_bridge_client_pool.py` | `APPROVED` (`222L`, `14/14`) |
 | **Pha 4B** | `L3_protocol_bridge` | 57 | `L3_protocol_bridge/bridge_diagnostics` | `test_L3_bridge_diagnostics.py` | `APPROVED` (`247L`, `4/4`) |
 | **Pha 4B** | `L3_protocol_bridge` | 58 | `L3_protocol_bridge/inbound_adapter` | `test_L3_inbound_adapter.py` | `APPROVED` (`190L`, `17/17`) |
-| **Pha 4B** | `L3_protocol_bridge` | 59 | `L3_protocol_bridge/inbound_session_freeze` | `test_L3_inbound_session_freeze.py` | `APPROVED` (`236L`, `3/3`) |
-| **Pha 4B** | `L3_protocol_bridge` | 60 | `L3_protocol_bridge/outbound_probe_and_pin` | `test_L3_outbound_probe_and_pin.py` | `APPROVED` (`210L`, `4/4`) |
-| **Pha 4B** | `L3_protocol_bridge` | 61 | `L3_protocol_bridge/outbound_translator` | `test_L3_outbound_translator.py` | `APPROVED` (`232L`, `22/22`) |
-| **Pha 4B** | `L3_protocol_bridge` | 62 | `L3_protocol_bridge/outbound_wire_headers` | `test_L3_outbound_wire_headers.py` | `APPROVED` (`250L`, `3/3`) |
-| **Pha 4B** | `L3_protocol_bridge` | 63 | `L3_protocol_bridge/sse_event_hub` | `test_L3_sse_event_hub.py` | `APPROVED` (`112L`, `2/2`) |
-| **Pha 4B** | `L3_protocol_bridge` | 64 | `L3_protocol_bridge/stream_and_response_bridge` | `test_L3_stream_and_response_bridge.py` | `APPROVED` (`250L`, `21/21`) |
-| **Pha 4B** | `L3_protocol_bridge` | 65 | `L3_protocol_bridge/stream_live_sse` | `test_L3_stream_live_sse.py` | `APPROVED` (`240L`, `9/9`) |
-| **Pha 4B** | `L3_protocol_bridge` | 66 | `L3_protocol_bridge/stream_log_flusher` | `test_L3_stream_log_flusher.py` | `APPROVED` (`247L`, `3/3`) |
-| **Pha 4B** | `L3_protocol_bridge` | 67 | `L3_protocol_bridge/stream_sse_consumer` | `test_L3_stream_sse_consumer.py` | `APPROVED` (`236L`, `7/7`) |
-| **Pha 4B** | `L3_protocol_bridge` | 68 | `L3_protocol_bridge/upstream_attempt_io` | `test_L3_upstream_attempt_io.py` | `APPROVED` (`177L`, `6/6`) |
-| **Pha 4B** | `L3_protocol_bridge` | 69 | `L3_protocol_bridge/upstream_exec_types` | `test_L3_upstream_exec_types.py` | `APPROVED` (`247L`, `4/4`) |
-| **Pha 4B** | `L3_protocol_bridge` | 70 | `L3_protocol_bridge/upstream_http_executor` | `test_L3_upstream_http_executor.py` | `APPROVED` (`247L`, `19/19`) |
-| **Pha 4B** | `L3_protocol_bridge` | 71 | `L3_protocol_bridge/upstream_http_probe` | `test_L3_upstream_http_probe.py` | `APPROVED` (`200L`, `4/4`) |
-| **Pha 4B** | `L3_protocol_bridge` | 72 | `L3_protocol_bridge/upstream_stream_outcome` | `test_L3_upstream_stream_outcome.py` | `APPROVED` (`244L`, `3/3`) |
-| **Pha 5** | `L4b_http` | 73 | `L4b_http/http_agent_auth` | `test_L4b_http_agent_auth.py` | `APPROVED` (`117L`, `4/4`) |
+| **Pha 4B** | `L3_protocol_bridge` | 59 | `L3_protocol_bridge/inbound_session_freeze` | `test_L3_inbound_session_freeze.py` | `APPROVED` (`249L`, `3/3`) |
+| **Pha 4B** | `L3_protocol_bridge` | 60 | `L3_protocol_bridge/outbound_probe_and_pin` | `test_L3_outbound_probe_and_pin.py` | `APPROVED` (`240L`, `6/6`) |
+| **Pha 4B** | `L3_protocol_bridge` | 61 | `L3_protocol_bridge/outbound_translator` | `test_L3_outbound_translator.py` | `APPROVED` (`198L`, `23/23`) |
+| **Pha 4B** | `L3_protocol_bridge` | 62 | `L3_protocol_bridge/outbound_wire_headers` | `test_L3_outbound_wire_headers.py` | `APPROVED` (`228L`, `4/4`) |
+| **Pha 4B** | `L3_protocol_bridge` | 63 | `L3_protocol_bridge/sse_event_hub` | `test_L3_sse_event_hub.py` | `APPROVED` (`116L`, `2/2`) |
+| **Pha 4B** | `L3_protocol_bridge` | 64 | `L3_protocol_bridge/stream_and_response_bridge` | `test_L3_stream_and_response_bridge.py` | `APPROVED` (`250L`, `22/22`) |
+| **Pha 4B** | `L3_protocol_bridge` | 65 | `L3_protocol_bridge/stream_live_sse` | `test_L3_stream_live_sse.py` | `APPROVED` (`244L`, `9/9`) |
+| **Pha 4B** | `L3_protocol_bridge` | 66 | `L3_protocol_bridge/stream_log_flusher` | `test_L3_stream_log_flusher.py` | `APPROVED` (`248L`, `3/3`) |
+| **Pha 4B** | `L3_protocol_bridge` | 67 | `L3_protocol_bridge/stream_sse_consumer` | `test_L3_stream_sse_consumer.py` | `APPROVED` (`230L`, `7/7`) |
+| **Pha 4B** | `L3_protocol_bridge` | 68 | `L3_protocol_bridge/upstream_attempt_io` | `test_L3_upstream_attempt_io.py` | `APPROVED` (`236L`, `8/8`) |
+| **Pha 4B** | `L3_protocol_bridge` | 69 | `L3_protocol_bridge/upstream_exec_types` | `test_L3_upstream_exec_types.py` | `APPROVED` (`249L`, `4/4`) |
+| **Pha 4B** | `L3_protocol_bridge` | 70 | `L3_protocol_bridge/upstream_http_executor` | `test_L3_upstream_http_executor.py` | `APPROVED` (`249L`, `24/24`) |
+| **Pha 4B** | `L3_protocol_bridge` | 71 | `L3_protocol_bridge/upstream_http_probe` | `test_L3_upstream_http_probe.py` | `APPROVED` (`243L`, `4/4`) |
+| **Pha 4B** | `L3_protocol_bridge` | 72 | `L3_protocol_bridge/upstream_stream_outcome` | `test_L3_upstream_stream_outcome.py` | `APPROVED` (`235L`, `3/3`) |
+| **Pha 5** | `L4b_http` | 73 | `L4b_http/http_agent_auth` | `test_L4b_http_agent_auth.py` | `APPROVED` (`77L`, `4/4`) |
 | **Pha 5** | `L4b_http` | 74 | `L4b_http/http_agent_gateway` | `test_L4b_http_agent_gateway.py` | `APPROVED` (`76L`, `2/2`) |
-| **Pha 5** | `L4b_http` | 75 | `L4b_http/http_catalog` | `test_L4b_http_catalog.py` | `APPROVED` (`64L`, `6/6`) |
-| **Pha 5** | `L4b_http` | 76 | `L4b_http/http_catalog_keys` | `test_L4b_http_catalog_keys.py` | `APPROVED` (`95L`, `4/4`) |
-| **Pha 5** | `L4b_http` | 77 | `L4b_http/http_catalog_legs` | `test_L4b_http_catalog_legs.py` | `APPROVED` (`110L`, `5/5`) |
+| **Pha 5** | `L4b_http` | 75 | `L4b_http/http_catalog` | `test_L4b_http_catalog.py` | `APPROVED` (`64L`, `7/7`) |
+| **Pha 5** | `L4b_http` | 76 | `L4b_http/http_catalog_keys` | `test_L4b_http_catalog_keys.py` | `APPROVED` (`106L`, `7/7`) |
+| **Pha 5** | `L4b_http` | 77 | `L4b_http/http_catalog_legs` | `test_L4b_http_catalog_legs.py` | `APPROVED` (`114L`, `6/6`) |
 | **Pha 5** | `L4b_http` | 78 | `L4b_http/http_catalog_probe` | `test_L4b_http_catalog_probe.py` | `APPROVED` (`103L`, `3/3`) |
 | **Pha 5** | `L4b_http` | 79 | `L4b_http/http_clients` | `test_L4b_http_clients.py` | `APPROVED` (`104L`, `4/4`) |
-| **Pha 5** | `L4b_http` | 80 | `L4b_http/http_control_support` | `test_L4b_http_control_support.py` | `APPROVED` (`119L`, `3/3`) |
-| **Pha 5** | `L4b_http` | 81 | `L4b_http/http_health_sse` | `test_L4b_http_health_sse.py` | `APPROVED` (`97L`, `10/10`) |
+| **Pha 5** | `L4b_http` | 80 | `L4b_http/http_control_support` | `test_L4b_http_control_support.py` | `APPROVED` (`120L`, `3/3`) |
+| **Pha 5** | `L4b_http` | 81 | `L4b_http/http_health_sse` | `test_L4b_http_health_sse.py` | `APPROVED` (`112L`, `10/10`) |
 | **Pha 5** | `L4b_http` | 82 | `L4b_http/http_logs_dashboard` | `test_L4b_http_logs_dashboard.py` | `APPROVED` (`106L`, `3/3`) |
 | **Pha 5** | `L4b_http` | 83 | `L4b_http/http_logs_tags_export` | `test_L4b_http_logs_tags_export.py` | `APPROVED` (`117L`, `3/3`) |
 | **Pha 5** | `L4b_http` | 84 | `L4b_http/http_proxy` | `test_L4b_http_proxy.py` | `APPROVED` (`118L`, `12/12`) |
 | **Pha 5** | `L4b_http` | 85 | `L4b_http/http_proxy_auth` | `test_L4b_http_proxy_auth.py` | `APPROVED` (`119L`, `3/3`) |
-| **Pha 5** | `L4b_http` | 86 | `L4b_http/http_routing` | `test_L4b_http_routing.py` | `APPROVED` (`57L`, `10/10`) |
+| **Pha 5** | `L4b_http` | 86 | `L4b_http/http_routing` | `test_L4b_http_routing.py` | `APPROVED` (`62L`, `11/11`) |
 | **Pha 5** | `L4b_http` | 87 | `L4b_http/http_routing_drafts` | `test_L4b_http_routing_drafts.py` | `APPROVED` (`74L`, `2/2`) |
 | **Desktop** | `L4a_cli` | 88 | `L4a_cli/cli_tray_icon` | `test_L4a_cli_tray_icon.py` | `APPROVED` (`195L`, `3/3`) |
 | **Desktop** | `L4a_cli` | 89 | `L4a_cli/cli_tray_daemon` | `test_L4a_cli_tray_daemon.py` | `APPROVED` (`245L`, `5/5`) |
-| **Desktop** | `L4a_cli` | 90 | `L4a_cli/cli_tray_platform` | `test_L4a_cli_tray_platform.py` | `APPROVED` (`241L`, `8/8`) |
+| **Desktop** | `L4a_cli` | 90 | `L4a_cli/cli_tray_platform` | `test_L4a_cli_tray_platform.py` | `APPROVED` (`239L`, `8/8`) |
 | **Desktop** | `L4a_cli` | 91 | `L4a_cli/cli_tray_app` | `test_L4a_cli_tray_app.py` | `APPROVED` (`248L`, `5/5`) |
-| **Log v0.4.0** | `L0_foundation` | 92 | `L0_foundation/log_correlation` | `test_L0_log_correlation.py` | `APPROVED` (`225L`, `4/4`) |
+| **Log v0.4.0** | `L0_foundation` | 92 | `L0_foundation/log_correlation` | `test_L0_log_correlation.py` | `APPROVED` (`226L`, `4/4`) |
 | **Log v0.4.0** | `L1_persistence` | 93 | `L1_persistence/schema_logging_ddl` | `test_L1_schema_logging_ddl.py` | `APPROVED` (`97L`, `1/1`) |
-| **Log v0.4.0** | `L1_persistence` | 94 | `L1_persistence/repo_logs_diagnostics` | `test_L1_repo_logs_diagnostics.py` | `APPROVED` (`249L`, `3/3`) |
-| **Log v0.4.0** | `L1_persistence` | 95 | `L1_persistence/sqlite_log_writer` | `test_L1_sqlite_log_writer.py` | `APPROVED` (`249L`, `3/3`) |
-| **Log v0.4.0** | `L3_protocol_bridge` | 96 | `L3_protocol_bridge/log_event_codec` | `test_L3_log_event_codec.py` | `APPROVED` (`193L`, `2/2`) |
-| **Log v0.4.0** | `L3_protocol_bridge` | 97 | `L3_protocol_bridge/log_event_pipeline` | `test_L3_log_event_pipeline.py` | `APPROVED` (`203L`, `5/5`) |
-| **Log v0.4.0** | `L4a_cli` | 98 | `L4a_cli/cli_logs_diagnostics` | `test_L4a_cli_logs_diagnostics.py` | `APPROVED` (`145L`, `3/3`) |
-| **Log v0.4.0** | `L4b_http` | 99 | `L4b_http/http_logs_diagnostics` | `test_L4b_http_logs_diagnostics.py` | `APPROVED` (`106L`, `5/5`) |
-| **Wire 0.3.7** | `L3_protocol_bridge` | 100 | `L3_protocol_bridge/wire_trace_recorder` | `test_L3_wire_trace_recorder.py` | `APPROVED` (`220L`, `4/4`) |
-| **Turn 0.4.0** | `L1_persistence` | 101 | `L1_persistence/turn_usage_tracker` | `test_L1_turn_usage_tracker.py` | `APPROVED` (`249L`, `5/5`) |
-| **Turn 0.4.0–0.4.1** | `L2_domain` | 102 | `L2_domain/turn_limit_policy` | `test_L2_turn_limit_policy.py` | `APPROVED` (`135L`, `7/7`) |
+| **Log v0.4.0** | `L1_persistence` | 94 | `L1_persistence/repo_logs_diagnostics` | `test_L1_repo_logs_diagnostics.py` | `APPROVED` (`248L`, `3/3`) |
+| **Log v0.4.0** | `L1_persistence` | 95 | `L1_persistence/sqlite_log_writer` | `test_L1_sqlite_log_writer.py` | `APPROVED` (`250L`, `3/3`) |
+| **Log v0.4.0** | `L3_protocol_bridge` | 96 | `L3_protocol_bridge/log_event_codec` | `test_L3_log_event_codec.py` | `APPROVED` (`222L`, `2/2`) |
+| **Log v0.4.0** | `L3_protocol_bridge` | 97 | `L3_protocol_bridge/log_event_pipeline` | `test_L3_log_event_pipeline.py` | `APPROVED` (`237L`, `5/5`) |
+| **Log v0.4.0** | `L4a_cli` | 98 | `L4a_cli/cli_logs_diagnostics` | `test_L4a_cli_logs_diagnostics.py` | `APPROVED` (`132L`, `3/3`) |
+| **Log v0.4.0** | `L4b_http` | 99 | `L4b_http/http_logs_diagnostics` | `test_L4b_http_logs_diagnostics.py` | `APPROVED` (`93L`, `5/5`) |
+| **Wire 0.3.7** | `L3_protocol_bridge` | 100 | `L3_protocol_bridge/wire_trace_recorder` | `test_L3_wire_trace_recorder.py` | `APPROVED` (`242L`, `4/4`) |
+| **Turn 0.4.0** | `L1_persistence` | 101 | `L1_persistence/turn_usage_tracker` | `test_L1_turn_usage_tracker.py` | `APPROVED` (`246L`, `6/6`) |
+| **Turn 0.4.0–0.4.1** | `L2_domain` | 102 | `L2_domain/turn_limit_policy` | `test_L2_turn_limit_policy.py` | `APPROVED` (`240L`, `9/9`) |
+| **v0.4.8 M1** | `L1_persistence` | 103 | `L1_persistence/schema_chain_ddl` | `test_L1_schema_chain_ddl.py` | `APPROVED` (`71L`, `2/2`) |
+| **v0.4.8 M1** | `L1_persistence` | 104 | `L1_persistence/repo_catalog_policy` | `test_L1_repo_catalog_policy.py` | `APPROVED` (`248L`, `6/6`) |
+| **v0.4.8 M1** | `L1_persistence` | 105 | `L1_persistence/repo_template_chains` | `test_L1_repo_template_chains.py` | `APPROVED` (`211L`, `3/3`) |
+| **v0.4.8 M1** | `L1_persistence` | 106 | `L1_persistence/turn_session_tracker` | `test_L1_turn_session_tracker.py` | `APPROVED` (`233L`, `3/3`) |
+| **v0.4.8 M2** | `L2_domain` | 107 | `L2_domain/turn_limit_validator` | `test_L2_turn_limit_validator.py` | `APPROVED` (`92L`, `3/3`) |
+| **v0.4.8 M2** | `L2_domain` | 108 | `L2_domain/chain_expander` | `test_L2_chain_expander.py` | `APPROVED` (`248L`, `6/6`) |
+| **v0.4.8 M2** | `L2_domain` | 109 | `L2_domain/draft_ops_chains` | `test_L2_draft_ops_chains.py` | `APPROVED` (`249L`, `4/4`) |
+| **v0.4.8 M3** | `L3_protocol_bridge` | 110 | `L3_protocol_bridge/outbound_ua_policy` | `test_L3_outbound_ua_policy.py` | `APPROVED` (`230L`, `5/5`) |
+| **v0.4.8 M4** | `L4a_cli` | 111 | `L4a_cli/cli_catalog_validation` | `test_L4a_cli_catalog_validation.py` | `APPROVED` (`53L`, `2/2`) |
+| **v0.4.8 M4** | `L4a_cli` | 112 | `L4a_cli/cli_routing_draft_chains` | `test_L4a_cli_routing_draft_chains.py` | `APPROVED` (`207L`, `2/2`) |
+| **v0.4.8 M4** | `L4b_http` | 113 | `L4b_http/http_catalog_validation` | `test_L4b_http_catalog_validation.py` | `APPROVED` (`80L`, `3/3`) |
+| **v0.4.8 M4** | `L4b_http` | 114 | `L4b_http/http_routing_sim` | `test_L4b_http_routing_sim.py` | `APPROVED` (`107L`, `1/1`) |
 
 ---
 
@@ -241,5 +253,6 @@ cd d:\Code\nh-router\ui; npx vitest run; npm run build; cd d:\Code\nh-router
   - **Đợt Kiểm Toán & Vá 20 Bug `v0.3.8` (`2026-11-25`):** Vá đủ `BUG-01..BUG-16` Backend (`L0_foundation/crypto_aead`, `L1_persistence/{repo_logs_query,sqlite_log_writer,repo_routing_snapshot}`, `L2_domain/draft_ops_legs`, `L3_protocol_bridge/{stream_live_sse,stream_sse_consumer,upstream_attempt_io,upstream_http_executor,outbound_probe_and_pin,stream_and_response_bridge}`, `L4a_cli/{cli_logs_diagnostics,cli_tray_platform,cli_tray_daemon}`, `L4b_http/{http_logs_diagnostics,http_catalog_probe}`) + `BUG-17..BUG-20` UI (`ui/dist/` rebuild `0.3.8`, `114/114` Vitest PASS), đồng bộ `100/100` atoms `APPROVED` (`nhctl --json map`) & `733/734` Full Suite (`733/733` ngoài `test_b10_ui_untouched`).
   - **Xử lý Trọn Vẹn Backlog `0.3.8` (`v0.3.9`, `2026-11-25`):** Vá đủ `20` bug Backend `REM-01..REM-20` (`L1_persistence/{repo_logs_write,repo_catalog_providers,repo_catalog_legs,repo_logs_tags_wallet}`, `L2_domain/{error_script_rules,assistant_ask_nl,draft_validator}`, `L3_protocol_bridge/{upstream_exec_types,stream_log_flusher,stream_sse_consumer,stream_live_sse,stream_and_response_bridge,upstream_stream_outcome,upstream_http_executor,upstream_attempt_io,bridge_diagnostics,log_event_pipeline}`, `app/main.py`, `L4a_cli/{cli_catalog_legs_keys,cli_catalog_providers,cli_tray_app,cli_tray_platform,cli_logs_ask,cli_system_commands}`, `L4b_http/http_agent_auth`) + `5` bug Frontend `REM-21..REM-25` (`UI-04..UI-08`) + `EX-01` & `EX-04`, đồng bộ `tests/e2e/test_tier5_adversarial.py` với `REM-03` (`24/24` PASS), rebuild `ui/dist/` (`UI_VERSION = "0.3.9"`, `129/129` Vitest PASS across `35` files, `tsc` PASS), đồng bộ `100/100` atoms `APPROVED` & **`765/766` Full Suite (`765/765` ngoài `test_b10_ui_untouched`)**.
   - **Đợt Kiểm Toán Sâu 68 Bug `v0.4.2` (`2026-11-25`):** Vá đủ `BUG-21..BUG-77` Backend/Main/Config/Tray (đóng **`D3`** `split_sse_segments`, **`D4`** `read_bounded_bytes` + shielded `aclose`, **`EX-02`** `reset_day=None`, **`EX-03`** `SseHub` `default=str` & sentinel `None`) + `BUG-78..BUG-88` Web UI (`ui/dist/` rebuild `0.4.2`, **`37/37` files · `137/137` Vitest PASS**, `0` cảnh báo Lit), thêm [`docs/BUG-AUDIT-0.4.2.md`](../docs/BUG-AUDIT-0.4.2.md) & [`tests/atoms/test_bugfix_0_4_2.py`](../tests/atoms/test_bugfix_0_4_2.py) (`5/5` PASS), `786 passed, 1 failed` ở full E2E trước sửa `_db_space_metrics` và `6/6` re-verify PASS sau sửa cuối + `test_arch_guard` (`-k "not test_b10_ui_untouched"`) & `test_design_spec` PASS.
+  - **Nâng cấp `v0.4.8` M1–M6 & M7 Phase 2 (`2026-11-26`):** Bổ sung `12` atoms (`114/114` `APPROVED`: `L1/schema_chain_ddl`, `L1/repo_catalog_policy`, `L1/repo_template_chains`, `L1/turn_session_tracker`, `L2/turn_limit_validator`, `L2/chain_expander`, `L2/draft_ops_chains`, `L3/outbound_ua_policy`, `L4a/cli_catalog_validation`, `L4a/cli_routing_draft_chains`, `L4b/http_catalog_validation`, `L4b/http_routing_sim`) cho Provider UA 3 chế độ & custom headers, `403 client_not_allowed` failover non-credential, kích hoạt lại key & `disabled`, Hook nodes + Sub-chain lồng nhau chống chu trình (`template_items`), chuyển `turn_limit` (`next_leg`/`stop` HTTP `400` khóa theo active-ceiling) vào per-leg `error_script`, `turn_limit_scope` (`turn`/`session`), Web UI M5 (`39` files · `155/155` Vitest PASS, `npm run build` nhúng `UI_VERSION = "0.4.8"`), khôi phục `data/nh_router.db` (online backup + idempotent migration) & live probe `prov-xingchi-api` (`cred-e04f23fcb6d7`, `cred-6e452901b1ec`) HTTP `200`, cùng gói vá `M7 Phase 2` (`A1–A6` + `13/13` `tests/e2e/test_v048_tier5_adversarial.py`, `tests/e2e/` `252/252` PASS, `tests/integration/` `22/22` PASS).
 - **Chưa làm / Để ngỏ (`DEFERRED / OPTIONAL` theo chỉ thị `2026-11-23`, cập nhật `2026-11-25`):**
   - **M7 Rounds 3–5** (Round 3: Streaming/SSE/CDN SNI pool coalescing/WAL concurrency/bare `uvicorn --port` `daemon.json`; Round 4: Edge cases/CLI-HTTP `post_test_key` RBAC parity/CSV `\r\r\n`/billing/NL parser; Round 5: Adversarial E2E stress) được **tạm hoãn (DEFERRED / OUT-OF-SCOPE)** (`EX-02` và `EX-03` **ĐÃ ĐÓNG** trong `v0.4.2`) — xem chi tiết phạm vi & lệnh tiếp tục tại `d:\Code\nh-router\docs\backend\BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV và `d:\Code\nh-router\docs\BUG-AUDIT-0.4.2.md`.

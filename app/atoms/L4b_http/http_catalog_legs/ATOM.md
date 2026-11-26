@@ -5,7 +5,7 @@ Layer: L4b_http
 Tx: none
 CLI: none | Tool: none
 Test File: tests/atoms/test_L4b_http_catalog_legs.py
-Verified At: 2026-11-24 18:46
+Verified At: 2026-11-25 21:40
 
 ## 1. Trách Nhiệm Nguyên Tử
 Cung cấp helper `non_empty_patch` và các endpoint CRUD cho routing legs (`POST /api/legs` hỗ trợ `copy_keys_from_leg_id`/`copy_from_cred_ids`, `PATCH /api/legs/{leg_id}`, `DELETE /api/legs/{leg_id}`).
@@ -19,4 +19,4 @@ Cung cấp helper `non_empty_patch` và các endpoint CRUD cho routing legs (`PO
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_catalog_legs.py`
-- Passed: `5/5` PASS (`atom.py`: `110` lines)
+- Passed: `6/6` PASS (`atom.py`: `114` lines)

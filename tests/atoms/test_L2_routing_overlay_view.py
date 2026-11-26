@@ -52,6 +52,21 @@ def test_m7_r2_bug10_overlay_strict_bool_and_int() -> None:
     }
     view = overlay_draft_state({"templates": [], "leg_overrides": {"L-1": {"fields": {"enabled": "false"}}}}, catalog)
     assert view["legs_by_id"]["L-1"]["enabled"] is False
-    for bad in ({"enabled": "maybe"}, {"allow_context_up_to": "bad"}, {"allow_output_up_to": True}):
+    for bad in ({"enabled": "maybe"}, {"allow_context_up_to": "bad"}, {"allow_output_up_to": True}, {"turn_limit_scope": "bad"}):
         with pytest.raises(SelectorValidationError):
             overlay_draft_state({"templates": [], "leg_overrides": {"L-1": {"fields": bad}}}, catalog)
+
+
+def test_overlay_turn_limit_scope_and_candidate_decision_hook_defaults() -> None:
+    from app.atoms.L2_domain.capability_and_gate import GateResult
+    from app.atoms.L2_domain.routing_overlay_view import CandidateLegDecision
+
+    catalog = {
+        "providers": [{"id": "p1", "name": "P1", "status": "active", "billing_mode": "topup"}],
+        "legs": [{"id": "L-1", "provider_id": "p1", "enabled": True, "capabilities": {"TEXT": {"supported": True, "mode": "allow"}}}],
+    }
+    view = overlay_draft_state({"templates": [], "leg_overrides": {"L-1": {"fields": {"turn_limit_scope": "session"}}}}, catalog)
+    assert view["legs_by_id"]["L-1"]["turn_limit_scope"] == "session"
+
+    dec = CandidateLegDecision(view["legs_by_id"]["L-1"], view["providers_by_id"]["p1"], GateResult(True, ""), None, ())
+    assert dec.hook_ua_mode is None and dec.hook_user_agent is None and dict(dec.hook_headers) == {} and dec.hook_ids == ()

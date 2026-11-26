@@ -1,4 +1,4 @@
-export type ErrorClassKey = "5xx" | "429" | "timeout" | "stream_error" | "key_exhausted" | "4xx";
+export type ErrorClassKey = "5xx" | "429" | "timeout" | "stream_error" | "key_exhausted" | "4xx" | "turn_limit";
 export type StepActionKey = "retry" | "cooldown_key" | "mark_key_dead" | "next_key" | "next_leg" | "stop";
 export type ErrorPresetKey = "standard" | "persistent" | "fail_fast" | "custom";
 
@@ -42,6 +42,18 @@ export const ERROR_CLASSES: Array<{
     desc: "Lỗi request từ client (400/401/403...)",
     note: "Không failover vì lỗi do request",
   },
+  {
+    key: "turn_limit",
+    label: "Hết lượt",
+    severity: "warning",
+    desc: "Chạm giới hạn lượt ở Leg / Provider / Key",
+    note: "Mặc định nhảy leg kế; chỉ Dừng (HTTP 400) khi đã đặt giới hạn lượt > 0",
+  },
+];
+
+export const TURN_LIMIT_STEP_OPTIONS: Array<{ id: "next_leg" | "stop"; label: string; description: string }> = [
+  { id: "next_leg", label: "Leg kế (Failover)", description: "Bỏ qua leg này tới khi reset và nhảy sang leg sau" },
+  { id: "stop", label: "Dừng (HTTP 400)", description: "Dừng dây và trả HTTP 400 về client" },
 ];
 
 export const STEP_OPTIONS: Array<{ id: StepActionKey; label: string; description: string }> = [
@@ -61,6 +73,7 @@ export const PRESET_SCRIPTS: Record<Exclude<ErrorPresetKey, "custom">, NhErrorSc
     stream_error: [{ action: "stop" }],
     key_exhausted: [{ action: "mark_key_dead" }, { action: "next_key" }, { action: "next_leg" }],
     "4xx": [{ action: "stop" }],
+    turn_limit: [{ action: "next_leg" }],
   },
   persistent: {
     "5xx": [{ action: "retry", times: 2 }, { action: "next_key" }, { action: "next_leg" }],
@@ -69,6 +82,7 @@ export const PRESET_SCRIPTS: Record<Exclude<ErrorPresetKey, "custom">, NhErrorSc
     stream_error: [{ action: "stop" }],
     key_exhausted: [{ action: "mark_key_dead" }, { action: "next_key" }, { action: "next_leg" }],
     "4xx": [{ action: "stop" }],
+    turn_limit: [{ action: "next_leg" }],
   },
   fail_fast: {
     "5xx": [{ action: "stop" }],
@@ -77,6 +91,7 @@ export const PRESET_SCRIPTS: Record<Exclude<ErrorPresetKey, "custom">, NhErrorSc
     stream_error: [{ action: "stop" }],
     key_exhausted: [{ action: "stop" }],
     "4xx": [{ action: "stop" }],
+    turn_limit: [{ action: "next_leg" }],
   },
 };
 
@@ -91,7 +106,10 @@ export function cloneErrorScript(src: NhErrorScriptMap | undefined | null): NhEr
   return out;
 }
 
-export function validateErrorScriptMap(script: NhErrorScriptMap): { errors: string[]; warnings: string[] } {
+export function validateErrorScriptMap(
+  script: NhErrorScriptMap,
+  turnLimitEligible = true,
+): { errors: string[]; warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
   for (const ec of ERROR_CLASSES) {
@@ -106,6 +124,14 @@ export function validateErrorScriptMap(script: NhErrorScriptMap): { errors: stri
     }
     if (last === "mark_key_dead") {
       errors.push(`Lớp ${ec.label}: "Đánh dấu key chết" không thể đứng cuối chuỗi.`);
+    }
+    if (ec.key === "turn_limit") {
+      if (steps.some((s) => s.action !== "next_leg" && s.action !== "stop")) {
+        errors.push('Lớp Hết lượt chỉ hỗ trợ "Leg kế" hoặc "Dừng".');
+      }
+      if (!turnLimitEligible && steps.some((s) => s.action === "stop")) {
+        errors.push('Không thể chọn "Dừng (HTTP 400)" khi Leg, Provider và Key chưa đặt giới hạn lượt > 0.');
+      }
     }
     if (ec.key === "stream_error" && steps.some((s) => s.action === "retry")) {
       warnings.push("Stream đứt có bước Thử lại: có nguy cơ trả trùng nội dung.");

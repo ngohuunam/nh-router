@@ -5,7 +5,7 @@ Layer: L4a_cli
 Tx: none
 CLI: nhctl catalog|provider|leg|key | Tool: list_catalog, get_leg_stats
 Test File: tests/atoms/test_L4a_cli_catalog.py
-Verified At: 2026-11-23 09:15
+Verified At: 2026-11-25 21:40
 
 ## 1. Trách Nhiệm Nguyên Tử
 Đăng ký parser CLI cho danh mục nhà cung cấp (`provider`), nút định tuyến (`leg`), và thông tin xác thực (`key`) cùng tra cứu `catalog list` & `leg stats`, ủy quyền handler cho `cli_catalog_providers` và `cli_catalog_legs_keys`:
@@ -31,6 +31,6 @@ Verified At: 2026-11-23 09:15
 - Validation (`--timeout <= 0`, `protocol_capabilities_json` sai khóa hoặc sai `origin_protocol`, JSON lỗi, bounds sai, thiếu flag update, thiếu `--confirmed`) -> exit `2`; không tìm thấy ID -> exit `3`; xung đột xóa provider còn leg / xóa leg nằm trong `template_legs` / trùng tên -> exit `4`.
 
 ## 4. Kết Quả Kiểm Chứng (Cập nhật tại Bước 5)
-- Command: `python -m pytest -v tests/atoms/test_L4a_cli_catalog.py tests/atoms/test_arch_guard.py`
-- Passed: `9/9` (`test_L4a_cli_catalog.py`) PASS (`atom.py`: `168` lines)
+- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_catalog.py tests/atoms/test_arch_guard.py`
+- Passed: `10/10` (`test_L4a_cli_catalog.py`) PASS (`atom.py`: `194` lines)
 - Chưa verify: Tương tác với Daemon live `L4b_http` (kiểm bằng `httpx.MockTransport`).

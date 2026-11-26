@@ -9,8 +9,9 @@ import copy
 import sqlite3
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+from types import MappingProxyType
 from typing import Any
 
 from app.atoms.L1_persistence.repo_catalog_clients import CatalogValidationError, list_catalog, list_clients
@@ -18,7 +19,9 @@ from app.atoms.L1_persistence.repo_routing_drafts import (
     RoutingNotFoundError, RoutingRepoError, get_draft, get_live_routing_state, opt_bool, opt_int,
 )
 from app.atoms.L1_persistence.snapshot_ram_cache import RoutingSnapshot
-from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot, normalize_turn_limit_pair
+from app.atoms.L1_persistence.turn_usage_tracker import (
+    TurnUsageSnapshot, normalize_turn_limit_pair, normalize_turn_limit_scope,
+)
 from app.atoms.L2_domain.capability_and_gate import DEFAULT_SHORT_COOLDOWN_WAIT_S, GateResult
 from app.atoms.L2_domain.error_script_engine import ErrorScriptValidationError, normalize_error_script
 from app.atoms.L2_domain.turn_limit_policy import is_credential_turn_usable
@@ -38,6 +41,10 @@ class CandidateLegDecision:
     gate: GateResult
     initial_cred: Any | None
     credentials: tuple[Any, ...] = ()
+    hook_ua_mode: str | None = None
+    hook_user_agent: str | None = None
+    hook_headers: Mapping[str, str] = MappingProxyType({})
+    hook_ids: tuple[str, ...] = ()
 
 @dataclass(frozen=True, slots=True)
 class RouteSelection:
@@ -74,14 +81,7 @@ class SimResult:
     request_type: str = "TEXT_TOOL"
 
     def to_dict(self) -> dict[str, Any]:
-        return {
-            "final_status": self.final_status, "outcome_category": self.outcome_category,
-            "path_summary": self.path_summary, "path_full": self.path_full,
-            "steps": [dict(s) for s in self.steps], "leg_id": self.leg_id,
-            "route_reason": self.route_reason, "gate_blocked": self.gate_blocked,
-            "error_reason": self.error_reason, "template_id": self.template_id,
-            "client_id": self.client_id, "request_type": self.request_type,
-        }
+        return asdict(self)
 
 
 def _v(obj: Any, key: str, default: Any = None) -> Any:
@@ -138,47 +138,43 @@ def overlay_draft_state(
         if lid not in legs or not isinstance(ov, Mapping) or not isinstance((fields := ov.get("fields", ov)), Mapping):
             continue
         lg = legs[lid]
-        if "enabled" in fields:
-            try:
+        try:
+            if "enabled" in fields:
                 lg["enabled"] = opt_bool(fields["enabled"], "enabled")
-            except RoutingRepoError as exc:
-                raise SelectorValidationError(str(exc)) from exc
-        if isinstance(fields.get("capabilities"), Mapping):
-            caps = copy.deepcopy(dict(lg.get("capabilities") or {}))
-            for ck, cv in fields["capabilities"].items():
-                caps[ck] = {**caps[ck], **cv} if isinstance(cv, Mapping) and isinstance(caps.get(ck), Mapping) else copy.deepcopy(cv)
-            lg["capabilities"] = caps
-        for col in ("allow_context_up_to", "allow_output_up_to"):
-            if col in fields:
-                try:
-                    iv = opt_int(fields[col], col)
-                except RoutingRepoError as exc:
-                    raise SelectorValidationError(str(exc)) from exc
-                if iv is None:
-                    raise SelectorValidationError(f"{col} is required")
-                lg[col] = iv
-        if "max_requests_per_turn" in fields or "allow_requests_per_turn" in fields:
-            try:
+            if isinstance(fields.get("capabilities"), Mapping):
+                caps = copy.deepcopy(dict(lg.get("capabilities") or {}))
+                for ck, cv in fields["capabilities"].items():
+                    caps[ck] = (
+                        {**caps[ck], **cv}
+                        if isinstance(cv, Mapping) and isinstance(caps.get(ck), Mapping)
+                        else copy.deepcopy(cv)
+                    )
+                lg["capabilities"] = caps
+            for col in ("allow_context_up_to", "allow_output_up_to"):
+                if col in fields:
+                    if (iv := opt_int(fields[col], col)) is None:
+                        raise SelectorValidationError(f"{col} is required")
+                    lg[col] = iv
+            if "max_requests_per_turn" in fields or "allow_requests_per_turn" in fields:
                 mt, at = normalize_turn_limit_pair(
                     fields.get("max_requests_per_turn"), fields.get("allow_requests_per_turn"),
                     has_max="max_requests_per_turn" in fields, has_allow="allow_requests_per_turn" in fields,
                     cur_max=lg.get("max_requests_per_turn"), cur_allow=lg.get("allow_requests_per_turn"),
                 )
-            except (CatalogValidationError, RoutingRepoError) as exc:
-                raise SelectorValidationError(str(exc)) from exc
-            lg["max_requests_per_turn"], lg["allow_requests_per_turn"] = mt, at
-        if "time_windows" in fields:
-            lg["time_windows"] = copy.deepcopy(list(fields["time_windows"] or ()))
-        if "error_script_preset" in fields or "error_script" in fields:
-            prev_preset = str(lg.get("error_script_preset") or "")
-            preset = str(fields.get("error_script_preset") or prev_preset or "standard")
-            lg["error_script_preset"] = preset
-            reset_base = preset != "custom" and "error_script_preset" in fields and ("error_script" not in fields or preset != prev_preset)
-            base = None if reset_base else lg.get("error_script")
-            try:
+                lg["max_requests_per_turn"], lg["allow_requests_per_turn"] = mt, at
+            if "turn_limit_scope" in fields:
+                lg["turn_limit_scope"] = normalize_turn_limit_scope(fields["turn_limit_scope"], default=None)
+            if "time_windows" in fields:
+                lg["time_windows"] = copy.deepcopy(list(fields["time_windows"] or ()))
+            if "error_script_preset" in fields or "error_script" in fields:
+                prev_preset = str(lg.get("error_script_preset") or "")
+                preset = str(fields.get("error_script_preset") or prev_preset or "standard")
+                lg["error_script_preset"] = preset
+                reset_b = preset != "custom" and "error_script_preset" in fields and ("error_script" not in fields or preset != prev_preset)
+                base = None if reset_b else lg.get("error_script")
                 lg["error_script"] = normalize_error_script(fields.get("error_script"), preset=preset, base_script=base)
-            except ErrorScriptValidationError as exc:
-                raise SelectorValidationError(str(exc)) from exc
+        except (CatalogValidationError, ErrorScriptValidationError, RoutingRepoError) as exc:
+            raise SelectorValidationError(str(exc)) from exc
     deleted = {str(x) for x in (draft_state.get("deleted_client_ids") or ())}
     renames = {str(k): str(v) for k, v in (draft_state.get("client_renames") or {}).items()}
     d_assigns, c_by_id, assigns = (draft_state.get("client_assignments") or {}), {}, {}
@@ -206,14 +202,12 @@ def overlay_draft_state(
 
 def build_live_routing_view(conn: sqlite3.Connection, *, draft_id: str | None = None) -> dict[str, Any]:
     cat, clients = list_catalog(conn), list_clients(conn)
-    if draft_id is not None:
-        try:
-            state = get_draft(conn, draft_id).state
-        except RoutingNotFoundError as exc:
-            raise SelectorNotFoundError(str(exc)) from exc
-    else:
-        state = get_live_routing_state(conn).to_draft_state()
-    return overlay_draft_state(state, cat, clients)
+    if draft_id is None:
+        return overlay_draft_state(get_live_routing_state(conn).to_draft_state(), cat, clients)
+    try:
+        return overlay_draft_state(get_draft(conn, draft_id).state, cat, clients)
+    except RoutingNotFoundError as exc:
+        raise SelectorNotFoundError(str(exc)) from exc
 
 
 def iter_usable_credentials(

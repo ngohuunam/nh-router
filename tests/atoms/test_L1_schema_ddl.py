@@ -32,10 +32,10 @@ def test_init_database_creates_all_19_tables_and_23_indexes(
 
     result = init_database()
     assert isinstance(result, SchemaInitResult)
-    assert result.tables_count == 19
-    assert len(EXPECTED_TABLES) == 19
-    assert len(EXPECTED_INDEXES) == 23
-    assert len(DDL_STATEMENTS) == 41
+    assert result.tables_count == 20
+    assert len(EXPECTED_TABLES) == 20
+    assert len(EXPECTED_INDEXES) == 25
+    assert len(DDL_STATEMENTS) == 44
     assert result.seeded_meta is True
     assert result.seeded_baseline_version is True
     assert result.seeded_assistant is True
@@ -224,17 +224,20 @@ def test_migrate_schema_adds_missing_greenfield_columns_idempotently(tmp_path: P
         conn.commit()
 
         applied = migrate_schema(conn)
-        assert len(applied) == 28
+        assert len(applied) == 31
         assert {
             "providers.protocol_capabilities_json",
             "providers.max_requests_per_turn",
             "providers.allow_requests_per_turn",
             "providers.turn_limit_error_patterns_json",
+            "providers.turn_limit_scope",
             "legs.protocol_capabilities_json",
             "legs.max_requests_per_turn",
             "legs.allow_requests_per_turn",
+            "legs.turn_limit_scope",
             "leg_credentials.max_requests_per_turn",
             "leg_credentials.allow_requests_per_turn",
+            "leg_credentials.turn_limit_scope",
             "request_logs.src_proto",
             "request_logs.cache_write_tokens",
             "request_logs.reasoning_tokens",
@@ -280,7 +283,7 @@ def test_apply_and_seed_work_inside_caller_transaction_without_implicit_commit(
 
     with pytest.raises(RuntimeError):
         with transaction(db_file) as conn:
-            assert apply_schema(conn) == 19
+            assert apply_schema(conn) == 20
             assert migrate_schema(conn) == ()
             seeded = seed_defaults(conn, now=1234.5)
             assert seeded == (True, True, True)
@@ -337,7 +340,7 @@ def test_legacy_16_table_migration_creates_idx_logs_trace_and_scrubs_user_prompt
         conn.close()
 
     res = init_database(legacy_db)
-    assert res.tables_count == 19
+    assert res.tables_count == 20
     assert "request_logs.trace_id" in res.applied_migrations
     res2 = init_database(legacy_db)
     assert res2.applied_migrations == ()
@@ -349,3 +352,73 @@ def test_legacy_16_table_migration_creates_idx_logs_trace_and_scrubs_user_prompt
         assert "0001_logging_v040" in migs
         idxs = {r[0] for r in rconn.execute("SELECT name FROM sqlite_master WHERE type='index'").fetchall()}
         assert "idx_logs_trace" in idxs
+
+
+def test_migrate_rebuilds_leg_credentials_for_disabled_and_backfills_template_items(tmp_path: Path) -> None:
+    db_file = tmp_path / "upgrade_v048.db"
+    conn = sqlite3.connect(str(db_file))
+    try:
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.executescript(
+            """
+            CREATE TABLE providers (
+                id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, prefix TEXT NOT NULL, base_url TEXT NOT NULL,
+                protocol TEXT NOT NULL, auth_mode TEXT NOT NULL, billing_mode TEXT NOT NULL,
+                created_at REAL NOT NULL, updated_at REAL NOT NULL
+            );
+            CREATE TABLE legs (
+                id TEXT PRIMARY KEY, provider_id TEXT NOT NULL REFERENCES providers(id) ON DELETE RESTRICT,
+                name TEXT NOT NULL, model_id TEXT NOT NULL, catalog_capabilities_json TEXT NOT NULL,
+                capabilities_json TEXT NOT NULL, error_script_json TEXT NOT NULL,
+                created_at REAL NOT NULL, updated_at REAL NOT NULL
+            );
+            CREATE TABLE leg_credentials (
+                id TEXT PRIMARY KEY, leg_id TEXT NOT NULL REFERENCES legs(id) ON DELETE CASCADE,
+                cred_type TEXT NOT NULL CHECK (cred_type IN ('api_key', 'oauth')), label TEXT NOT NULL,
+                secret_ciphertext TEXT NOT NULL, masked_value TEXT NOT NULL, key_fingerprint TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'cooldown', 'dead', 'reauth_required')),
+                created_at REAL NOT NULL, max_requests_per_turn INTEGER, allow_requests_per_turn INTEGER
+            );
+            CREATE TABLE templates (
+                id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0,
+                created_at REAL NOT NULL, updated_at REAL NOT NULL
+            );
+            CREATE TABLE template_legs (
+                template_id TEXT NOT NULL REFERENCES templates(id) ON DELETE CASCADE,
+                leg_id TEXT NOT NULL REFERENCES legs(id) ON DELETE RESTRICT,
+                position INTEGER NOT NULL, PRIMARY KEY (template_id, leg_id)
+            );
+            INSERT INTO providers VALUES ('p1', 'P1', 'P', 'https://api.example.com', 'openai', 'api_key', 'topup', 1.0, 1.0);
+            INSERT INTO legs VALUES ('P-1', 'p1', 'L1', 'gpt-4o', '{}', '{}', '{}', 1.0, 1.0);
+            INSERT INTO leg_credentials VALUES ('c1', 'P-1', 'api_key', 'Main', 'enc', 'sk-1', 'fp1', 'dead', 1.0, 20, 18);
+            INSERT INTO templates VALUES ('tpl-1', 'Main', 0, 1.0, 1.0);
+            INSERT INTO template_legs VALUES ('tpl-1', 'P-1', 5);
+            """
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    with transaction(db_file) as tx:
+        applied = migrate_schema(tx)
+        assert "leg_credentials.status_disabled_check" in applied
+        assert "template_items" in applied
+        assert "template_items.backfill" in applied
+        assert "providers.turn_limit_scope" in applied
+        assert "legs.turn_limit_scope" in applied
+        assert "leg_credentials.turn_limit_scope" in applied
+        assert migrate_schema(tx) == ()
+
+        tx.execute("UPDATE leg_credentials SET status = 'disabled' WHERE id = 'c1'")
+        row = tx.execute("SELECT status, max_requests_per_turn, allow_requests_per_turn, turn_limit_scope FROM leg_credentials WHERE id = 'c1'").fetchone()
+        assert tuple(row) == ("disabled", 20, 18, "turn")
+        items = tx.execute("SELECT position, item_type, leg_id FROM template_items WHERE template_id = 'tpl-1'").fetchall()
+        assert [tuple(r) for r in items] == [(0, "leg", "P-1")]
+        idxs = {r[0] for r in tx.execute("SELECT name FROM sqlite_master WHERE type='index'").fetchall()}
+        assert {"idx_creds_leg", "idx_creds_fp", "idx_tpl_items_leg", "idx_tpl_items_sub"} <= idxs
+        with pytest.raises(sqlite3.IntegrityError):
+            tx.execute("UPDATE providers SET turn_limit_scope = 'bad' WHERE id = 'p1'")
+        with pytest.raises(sqlite3.IntegrityError):
+            tx.execute("UPDATE legs SET turn_limit_scope = 'bad' WHERE id = 'P-1'")
+        with pytest.raises(sqlite3.IntegrityError):
+            tx.execute("UPDATE leg_credentials SET turn_limit_scope = 'bad' WHERE id = 'c1'")

@@ -29,6 +29,7 @@ export class NhErrorScriptDialog extends LitElement {
   @property({ type: String }) preset: ErrorPresetKey = "standard";
   @property({ attribute: false }) script: NhErrorScriptMap = {};
   @property({ attribute: false }) otherLegs: NhErrorScriptDonor[] = [];
+  @property({ type: Boolean, attribute: "turn-limit-eligible" }) turnLimitEligible = false;
 
   @state() private _draftScript: NhErrorScriptMap = cloneErrorScript({});
   @state() private _draftPreset: ErrorPresetKey = "standard";
@@ -93,6 +94,11 @@ export class NhErrorScriptDialog extends LitElement {
 
   private readonly _handlers: ErrorScriptRowHandlers = {
     onAddStep: (errClass: ErrorClassKey, action: StepActionKey) => {
+      if (errClass === "turn_limit") {
+        if ((action !== "next_leg" && action !== "stop") || (action === "stop" && !this.turnLimitEligible)) return;
+        this._updateSteps("turn_limit", () => [{ action }]);
+        return;
+      }
       const step: ErrorScriptStep =
         action === "retry" ? { action, times: 1 } : action === "cooldown_key" ? { action, seconds: 15 } : { action };
       this._updateSteps(errClass, (s) => [...s, step]);
@@ -113,6 +119,10 @@ export class NhErrorScriptDialog extends LitElement {
       const clamped = Math.max(1, Math.min(key === "times" ? 5 : 3600, Math.round(val || 1)));
       this._updateSteps(errClass, (steps) => steps.map((st, i) => (i === idx ? { ...st, [key]: clamped } : st)));
     },
+    onSetTurnLimitAction: (action: "next_leg" | "stop") => {
+      if (action === "stop" && !this.turnLimitEligible) return;
+      this._updateSteps("turn_limit", () => [{ action }]);
+    },
   };
 
   private _copyFromDonor(donorId: string): void {
@@ -125,7 +135,7 @@ export class NhErrorScriptDialog extends LitElement {
   }
 
   private _save(): void {
-    const { errors } = validateErrorScriptMap(this._draftScript);
+    const { errors } = validateErrorScriptMap(this._draftScript, this.turnLimitEligible);
     if (errors.length > 0) return;
     const detail = { legId: this.legId, preset: this._draftPreset, script: cloneErrorScript(this._draftScript) };
     this.dispatchEvent(new CustomEvent("save-script", { bubbles: true, detail }));
@@ -134,7 +144,7 @@ export class NhErrorScriptDialog extends LitElement {
   }
 
   render() {
-    const validation = validateErrorScriptMap(this._draftScript);
+    const validation = validateErrorScriptMap(this._draftScript, this.turnLimitEligible);
     const body = html`<div>
       <p class="nh-esd__subtitle">
         Kịch bản xử lý lỗi áp dụng riêng cho leg <strong>${this.legId || "—"}</strong>${this.providerLabel ? ` (${this.providerLabel}${this.modelId ? ` · ${this.modelId}` : ""})` : ""}.
@@ -168,11 +178,11 @@ export class NhErrorScriptDialog extends LitElement {
             </div>
           </div>`
         : nothing}
-      ${renderErrorClassRows(this._draftScript, this._handlers)}
+      ${renderErrorClassRows(this._draftScript, this._handlers, this.turnLimitEligible)}
       <div class="nh-esd__validation ${validation.errors.length === 0 ? "nh-esd__validation--ok" : "nh-esd__validation--err"}" role="status">
         <span aria-hidden="true">${validation.errors.length === 0 ? icons.check(15) : icons.alertTriangle(15)}</span>
         <span>${validation.errors.length === 0
-          ? validation.warnings[0] || "Hợp lệ — tất cả 6 lớp lỗi đều kết thúc bằng Leg kế hoặc Dừng."
+          ? validation.warnings[0] || "Hợp lệ — tất cả 7 lớp lỗi đều kết thúc bằng Leg kế hoặc Dừng."
           : validation.errors.join(" ")}</span>
       </div>
     </div>`;

@@ -331,7 +331,7 @@ def test_e2e_turn_limit_full_logging_sqlite_wire_trace_and_jsonl(tmp_path: Path,
 
 
 def test_e2e_template_stop_on_turn_limit_returns_400_vs_failover(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.atoms.L2_domain.draft_ops_engine import set_attribute
+    from app.atoms.L2_domain.draft_ops_engine import set_error_script
 
     db_path = tmp_path / "e2e_stop_400.db"
     snap_off = _setup_chain(
@@ -353,7 +353,7 @@ def test_e2e_template_stop_on_turn_limit_returns_400_vs_failover(tmp_path: Path,
     ctx = build_ui_admin_context({"origin": "http://127.0.0.1", "host": "127.0.0.1"}, method="POST", client_host="127.0.0.1")
     with transaction(db_path) as conn:
         d = create_draft(conn, ctx, base_version=snap_off.version)
-        set_attribute(conn, ctx, d["draft_id"], template_id="tpl-main", attr="stop_on_turn_limit", value=True)
+        set_error_script(conn, ctx, d["draft_id"], leg_id="A-1", preset="custom", rules={"turn_limit": [{"action": "stop"}]})
         commit_draft(conn, ctx, d["draft_id"], base_version=d["base_version"])
     snap_on = refresh_snapshot_from_db(db_path, force=True)
 

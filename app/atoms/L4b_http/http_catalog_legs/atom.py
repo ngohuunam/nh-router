@@ -14,6 +14,7 @@ from app.atoms.L1_persistence import repo_catalog_clients as _repo
 from app.atoms.L2_domain.capability_and_gate import validate_time_windows
 from app.atoms.L2_domain.error_script_engine import validate_error_script
 from app.atoms.L3_protocol_bridge.bridge_client_pool import make_catalog_caps_validator
+from app.atoms.L4b_http.http_catalog_validation import normalize_leg_error_script_body
 from app.atoms.L4b_http.http_health_sse import audit_mutation, require_control_ctx, run_rw, to_http_error
 
 router = APIRouter()
@@ -37,23 +38,24 @@ def post_leg(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, An
         body["name"] = body.get("model_id")
 
     def _create(tx: Any) -> dict[str, Any]:
-        if "enabled" in body:
-            body["enabled"] = _repo.parse_catalog_bool(body["enabled"], "enabled")
-        if not (pid := str(body.get("provider_id") or "").strip()):
+        data = normalize_leg_error_script_body(body)
+        if "enabled" in data:
+            data["enabled"] = _repo.parse_catalog_bool(data["enabled"], "enabled")
+        if not (pid := str(data.get("provider_id") or "").strip()):
             raise _repo.CatalogValidationError("provider_id is required")
         prov = _repo.get_provider(tx, pid)
         caps_val = make_catalog_caps_validator(
-            str(body.get("model_id") or ""),
+            str(data.get("model_id") or ""),
             base_layers=(prov["protocol_capabilities"],),
         )
         leg = _repo.create_leg(
-            tx, body, caps_validator=caps_val,
+            tx, data, caps_validator=caps_val,
             time_windows_validator=validate_time_windows, error_script_validator=_chk_es,
         )
-        if src_leg := str(body.get("copy_keys_from_leg_id") or "").strip():
+        if src_leg := str(data.get("copy_keys_from_leg_id") or "").strip():
             _repo.clone_leg_credentials_from_leg(tx, leg["id"], src_leg)
             return _repo.get_leg(tx, leg["id"])
-        src_creds = body.get("copy_from_cred_ids")
+        src_creds = data.get("copy_from_cred_ids")
         if isinstance(src_creds, list) and src_creds:
             for cid in src_creds:
                 if clean_cid := str(cid or "").strip():
@@ -72,29 +74,30 @@ def patch_leg(request: Request, leg_id: str, body: dict[str, Any] = Body(...)) -
     non_empty_patch(body)
 
     def _upd(tx: Any) -> dict[str, Any]:
-        if "enabled" in body:
-            body["enabled"] = _repo.parse_catalog_bool(body["enabled"], "enabled")
         cur = _repo.get_leg(tx, leg_id, include_credentials=False)
+        data = normalize_leg_error_script_body(body, cur_leg=cur)
+        if "enabled" in data:
+            data["enabled"] = _repo.parse_catalog_bool(data["enabled"], "enabled")
         prov = _repo.get_provider(tx, cur["provider_id"])
         for mx, al in (("max_context", "allow_context_up_to"), ("max_output", "allow_output_up_to")):
-            if mx in body and al not in body:
-                new_mx = _repo.parse_catalog_int(body[mx], mx)
+            if mx in data and al not in data:
+                new_mx = _repo.parse_catalog_int(data[mx], mx)
                 cur_al, cur_mx = int(cur[al]), int(cur[mx])
-                body[al] = new_mx if cur_al == cur_mx else min(cur_al, new_mx)
-        if "capabilities" in body and "catalog_capabilities" not in body and "catalog_capabilities_json" not in body:
-            if isinstance(raw_caps := body["capabilities"], dict):
+                data[al] = new_mx if cur_al == cur_mx else min(cur_al, new_mx)
+        if "capabilities" in data and "catalog_capabilities" not in data and "catalog_capabilities_json" not in data:
+            if isinstance(raw_caps := data["capabilities"], dict):
                 cat_caps = dict(cur.get("catalog_capabilities") or {})
                 for ck, cv in raw_caps.items():
                     if isinstance(cv, dict) and isinstance(cv.get("supported"), bool):
                         prev = cat_caps.get(ck)
                         cat_caps[ck] = {**(prev if isinstance(prev, dict) else {}), "supported": cv["supported"]}
-                body["catalog_capabilities"] = cat_caps
+                data["catalog_capabilities"] = cat_caps
         caps_val = make_catalog_caps_validator(
-            str(body.get("model_id") or cur["model_id"]),
+            str(data.get("model_id") or cur["model_id"]),
             base_layers=(prov["protocol_capabilities"],),
         )
         return _repo.update_leg(
-            tx, leg_id, body, caps_validator=caps_val,
+            tx, leg_id, data, caps_validator=caps_val,
             time_windows_validator=validate_time_windows, error_script_validator=_chk_es,
         )
 

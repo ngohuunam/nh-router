@@ -67,7 +67,7 @@ def step_error_script(
     base_cur = replace(cursor, leg_attempts=new_leg, total_attempts=new_tot)
     if classification.force_stop:
         return ErrorScriptDecision("stop", base_cur, script_action="stop")
-    if classification.force_next_leg:
+    if classification.force_next_leg and classification.error_class != "turn_limit":
         cap = "max_total_attempts" if new_tot >= MAX_TOTAL_ATTEMPTS else None
         return ErrorScriptDecision(
             "stop" if cap else "next_leg",
@@ -84,10 +84,14 @@ def step_error_script(
         else []
     )
     key_dead = oauth_fail
-    if classification.failure_kind == "turn_limit_reached":
-        steps: Sequence[Mapping[str, Any]] = [{"action": "next_key"}, {"action": "next_leg"}]
-    else:
-        steps = (script or PRESET_SCRIPTS["standard"]).get(classification.error_class, [{"action": "next_leg"}])
+    eff_script = script or PRESET_SCRIPTS["standard"]
+    steps: Sequence[Mapping[str, Any]] = eff_script.get(
+        classification.error_class,
+        PRESET_SCRIPTS["standard"].get(classification.error_class, [{"action": "next_leg"}]),
+    )
+    if classification.error_class == "turn_limit" and classification.force_next_leg:
+        if not steps or any(s.get("action") not in ("next_leg", "stop") for s in steps):
+            steps = [{"action": "next_leg"}]
     for step in steps:
         act = step.get("action")
         if act in ("cooldown_key", "mark_key_dead") and not oauth_fail:

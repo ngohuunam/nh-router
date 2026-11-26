@@ -39,6 +39,7 @@ from app.atoms.L3_protocol_bridge.outbound_translator import (
     extract_probe_models,
 )
 from app.atoms.L4a_cli.cli_catalog_providers import _collect, _http_get_json, _parse_bool
+from app.atoms.L4a_cli.cli_catalog_validation import normalize_cli_leg_error_script
 from app.atoms.L4a_cli.cli_runtime import (
     EXIT_VALIDATION,
     CliCommandError,
@@ -65,7 +66,8 @@ def _cmd_leg_add(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
     require_permission(ctx, Permission.CATALOG_MUTATE)
     scalars = (
         "id", "provider_id", "name", "model_id", "max_context", "allow_context_up_to",
-        "max_output", "allow_output_up_to", "max_requests_per_turn", "allow_requests_per_turn", "error_script_preset",
+        "max_output", "allow_output_up_to", "max_requests_per_turn", "allow_requests_per_turn",
+        "turn_limit_scope", "error_script_preset",
     )
     jsons = (
         "capabilities_json", "catalog_capabilities_json", "protocol_capabilities_json",
@@ -75,13 +77,11 @@ def _cmd_leg_add(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
     data.setdefault("name", data["model_id"])
     if ns.enabled is not None:
         data["enabled"] = _parse_bool(ns.enabled)
+    data = normalize_cli_leg_error_script(data)
     with closing(open_cli_db()) as conn:
         with transaction(conn) as tx:
             prov = get_provider(tx, str(data["provider_id"]))
-            caps_val = make_catalog_caps_validator(
-                str(data["model_id"]),
-                base_layers=(prov["protocol_capabilities"],),
-            )
+            caps_val = make_catalog_caps_validator(str(data["model_id"]), base_layers=(prov["protocol_capabilities"],))
             leg = create_leg(
                 tx, data, caps_validator=caps_val,
                 time_windows_validator=validate_time_windows, error_script_validator=_chk_es_strict,
@@ -97,7 +97,8 @@ def _cmd_leg_update(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult
     require_permission(ctx, Permission.CATALOG_MUTATE)
     scalars = (
         "name", "model_id", "max_context", "allow_context_up_to", "max_output",
-        "allow_output_up_to", "max_requests_per_turn", "allow_requests_per_turn", "error_script_preset",
+        "allow_output_up_to", "max_requests_per_turn", "allow_requests_per_turn",
+        "turn_limit_scope", "error_script_preset",
     )
     jsons = (
         "capabilities_json", "catalog_capabilities_json", "protocol_capabilities_json",
@@ -111,6 +112,7 @@ def _cmd_leg_update(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult
     with closing(open_cli_db()) as conn:
         with transaction(conn) as tx:
             cur = get_leg(tx, ns.leg_id, include_credentials=False)
+            patch = normalize_cli_leg_error_script(patch, conn=tx, leg_id=ns.leg_id)
             for mx, al in (("max_context", "allow_context_up_to"), ("max_output", "allow_output_up_to")):
                 if mx in patch and al not in patch:
                     new_mx = parse_catalog_int(patch[mx], mx)
@@ -157,7 +159,8 @@ def _cmd_key_add(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
     require_permission(ctx, Permission.CATALOG_MUTATE)
     scalars = (
         "id", "cred_type", "label", "secret", "oauth_email", "oauth_refresh_token",
-        "oauth_expires_at", "status", "sort_order", "max_requests_per_turn", "allow_requests_per_turn",
+        "oauth_expires_at", "status", "sort_order", "max_requests_per_turn",
+        "allow_requests_per_turn", "turn_limit_scope",
     )
     data = _collect(ns, scalars, ())
     with closing(open_cli_db()) as conn:
@@ -168,9 +171,19 @@ def _cmd_key_add(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
 
 def _cmd_key_update(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
     require_permission(ctx, Permission.CATALOG_MUTATE)
-    patch = _collect(ns, ("label", "sort_order", "max_requests_per_turn", "allow_requests_per_turn"), ())
+    scalars = ("label", "status", "sort_order", "max_requests_per_turn", "allow_requests_per_turn", "turn_limit_scope")
+    patch = _collect(ns, scalars, ())
     if not patch:
         raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", "At least one update flag is required")
+    if "status" in patch:
+        st_val = "" if isinstance(patch["status"], bool) else str(patch["status"] or "").strip().lower()
+        if st_val not in {"active", "disabled"}:
+            raise CliCommandError(
+                EXIT_VALIDATION,
+                "VALIDATION_ERROR",
+                f"Invalid key status: {patch['status']!r}; expected active|disabled",
+            )
+        patch["status"] = st_val
     with closing(open_cli_db()) as conn:
         with transaction(conn) as tx:
             cred = update_leg_credential(tx, ns.cred_id, patch)
@@ -178,7 +191,7 @@ def _cmd_key_update(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult
 
 
 def _cmd_key_test(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
-    require_permission(ctx, Permission.CATALOG_READ)
+    require_permission(ctx, Permission.CATALOG_MUTATE)
     try:
         timeout_s = validate_probe_timeout(ns.timeout)
     except ValueError as exc:
@@ -188,25 +201,28 @@ def _cmd_key_test(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
             cr, secret = get_credential_secret_for_runtime(rx, ns.cred_id)
             prov = get_provider(rx, get_leg(rx, cr["leg_id"], include_credentials=False)["provider_id"])
     try:
-        url, hdrs = build_probe_request(
-            prov,
-            secret,
-            cred_type=str(cr.get("cred_type") or "api_key"),
-            require_secret=True,
-        )
+        url, hdrs = build_probe_request(prov, secret, cred_type=str(cr.get("cred_type") or "api_key"), require_secret=True)
     except (OutboundCredentialError, ProtocolBridgeError, ValueError) as exc:
         msg = redact_secrets(str(exc), known_secrets=(secret,) if secret else ())
         raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", msg, known_secrets=(secret,) if secret else ()) from exc
     body, ms = _http_get_json(url, hdrs, timeout_s, secret)
     models = extract_probe_models(body)
+    reactivated = False
+    if str(cr.get("status") or "").strip().lower() != "active":
+        with closing(open_cli_db()) as conn:
+            with transaction(conn) as tx:
+                update_leg_credential(tx, ns.cred_id, {"status": "active"})
+        reactivated = True
     return CliResult(
         data={
             "ok": True,
+            "reactivated": reactivated,
             "cred_id": ns.cred_id,
             "leg_id": cr["leg_id"],
             "models": models,
             "models_count": len(models),
             "latency_ms": ms,
+            **(notify_daemon_reload() if reactivated else {}),
         },
         command="key test",
     )

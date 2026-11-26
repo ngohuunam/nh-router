@@ -15,7 +15,8 @@ from app.atoms.L1_persistence.repo_routing_records import (
     _to_version, opt_bool, opt_int, req_str,
 )
 from app.atoms.L1_persistence.repo_row_codec import CatalogValidationError
-from app.atoms.L1_persistence.turn_usage_tracker import normalize_turn_limit_pair
+from app.atoms.L1_persistence.repo_template_chains import hydrate_template_items, replace_template_chains
+from app.atoms.L1_persistence.turn_usage_tracker import normalize_turn_limit_pair, normalize_turn_limit_scope
 
 
 def get_routing_state_meta(conn: sqlite3.Connection) -> RoutingStateMeta:
@@ -28,12 +29,12 @@ def get_routing_state_meta(conn: sqlite3.Connection) -> RoutingStateMeta:
 
 
 def list_templates(conn: sqlite3.Connection) -> tuple[TemplateRecord, ...]:
-    tlegs: dict[str, list[str]] = {}
-    for tid, lid in conn.execute("SELECT template_id, leg_id FROM template_legs ORDER BY template_id ASC, position ASC").fetchall():
-        tlegs.setdefault(tid, []).append(lid)
+    items_map, tlegs = hydrate_template_items(conn)
     q = "SELECT id, name, sort_order, stop_on_turn_limit, created_at, updated_at FROM templates ORDER BY sort_order ASC, id ASC"
     return tuple(
-        TemplateRecord(r[0], r[1], int(r[2]), tuple(tlegs.get(r[0], ())), float(r[4]), float(r[5]), bool(r[3]))
+        TemplateRecord(
+            r[0], r[1], int(r[2]), tlegs.get(r[0], ()), float(r[4]), float(r[5]), bool(r[3]), items_map.get(r[0], ()),
+        )
         for r in conn.execute(q).fetchall()
     )
 
@@ -120,23 +121,8 @@ def _replace_templates_and_assignments(
     live_cids: set[str],
     ts: float,
 ) -> None:
-    prev_created = {r[0]: float(r[1]) for r in conn.execute("SELECT id, created_at FROM templates").fetchall()}
     conn.execute("DELETE FROM client_assignments")
-    conn.execute("DELETE FROM template_legs")
-    conn.execute("DELETE FROM templates")
-    for idx, tpl in enumerate(snapshot.get("templates") or ()):
-        tid, name, sorder = str(tpl["id"]), str(tpl["name"]), int(tpl.get("sort_order", idx))
-        stop_tl = 1 if opt_bool(tpl.get("stop_on_turn_limit"), "stop_on_turn_limit", default=False) else 0
-        try:
-            sql = "INSERT INTO templates (id, name, sort_order, stop_on_turn_limit, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
-            conn.execute(sql, (tid, name, sorder, stop_tl, prev_created.get(tid, ts), ts))
-            for pos, lid in enumerate(tpl.get("leg_ids") or ()):
-                conn.execute(
-                    "INSERT INTO template_legs (template_id, leg_id, position) VALUES (?, ?, ?)",
-                    (tid, str(lid), pos),
-                )
-        except sqlite3.IntegrityError as exc:
-            raise RoutingConflictError(f"Template/leg reference conflict: {exc}") from exc
+    replace_template_chains(conn, snapshot.get("templates") or (), ts, opt_bool_fn=opt_bool)
     for cid, slots in (snapshot.get("client_assignments") or {}).items():
         if cid not in live_cids or not isinstance(slots, dict):
             continue
@@ -219,6 +205,13 @@ def _apply_leg_overrides(
         if "error_script" in fields:
             sets.append("error_script_json = ?")
             args.append(json.dumps(fields["error_script"]))
+        if "turn_limit_scope" in fields:
+            try:
+                tls = normalize_turn_limit_scope(fields["turn_limit_scope"], default=None)
+            except CatalogValidationError as exc:
+                raise RoutingRepoError(str(exc)) from exc
+            sets.append("turn_limit_scope = ?")
+            args.append(tls)
         if sets:
             sets.extend(["entity_revision = entity_revision + 1", "updated_at = ?"])
             args.extend([ts, lid])
