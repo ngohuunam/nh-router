@@ -110,3 +110,28 @@ def test_classify_403_client_not_allowed_fails_over_without_killing_keys() -> No
     assert cls_401.error_class == "key_exhausted" and cls_401.failure_kind == "credential_failure"
     cls_500 = classify_upstream_failure(status_code=500, body_text="client_not_allowed")
     assert cls_500.error_class == "5xx"
+
+
+def test_persist_credential_success_clears_stale_error_and_expired_cooldown(tmp_path: Path) -> None:
+    from app.atoms.L1_persistence.repo_catalog_creds import update_credential_status
+
+    db = tmp_path / "es_cls_clear.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "Fast", "model_id": "gpt-4o"})
+        c_act = add_leg_credential(conn, "P-1", {"label": "ActiveStale", "secret": "sk-act-111111"})
+        c_exp = add_leg_credential(conn, "P-1", {"label": "ExpiredCD", "secret": "sk-exp-222222"})
+        update_credential_status(conn, c_act["id"], status="active", last_error="stale 429")
+        update_credential_status(conn, c_exp["id"], status="cooldown", cooldown_until=90.0, last_error="429 cooldown")
+
+    persist_credential_success(db, c_act["id"], 100.0)
+    persist_credential_success(db, c_exp["id"], 100.0)
+    with transaction(db) as conn:
+        r_act = conn.execute("SELECT status, cooldown_until, last_error, total_requests FROM leg_credentials WHERE id = ?", (c_act["id"],)).fetchone()
+        r_exp = conn.execute("SELECT status, cooldown_until, last_error, total_requests FROM leg_credentials WHERE id = ?", (c_exp["id"],)).fetchone()
+        assert tuple(r_act) == ("active", 0.0, "", 1)
+        assert tuple(r_exp) == ("active", 0.0, "", 1)

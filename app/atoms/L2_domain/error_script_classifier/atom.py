@@ -19,6 +19,7 @@ from app.atoms.L1_persistence.repo_catalog_clients import (
 )
 from app.atoms.L1_persistence.snapshot_ram_cache import refresh_snapshot_from_db
 from app.atoms.L1_persistence.sqlite_tx import DbPath, read_transaction, transaction
+from app.atoms.L2_domain.error_script_custom_rules import reset_cred_failures
 from app.atoms.L2_domain.error_script_rules import (
     ErrorScriptDecision,
     FailureClassification,
@@ -175,6 +176,7 @@ def persist_script_mutations(
     with transaction(db_path) as conn:
         for m in dec.mutations:
             if m.applied:
+                reset_cred_failures(m.cred_id)
                 with suppress(CatalogNotFoundError):
                     update_credential_status(
                         conn,
@@ -192,8 +194,33 @@ def persist_script_mutations(
         refresh_snapshot_from_db(db_path, force=True)
 
 
-def persist_credential_success(db_path: DbPath | None, cred_id: str, ts: float) -> None:
-    if db_path is not None and cred_id:
-        with transaction(db_path) as conn:
-            with suppress(CatalogNotFoundError):
+def persist_credential_success(
+    db_path: DbPath | None, cred_id: str, ts: float, *, refresh: bool = True,
+) -> None:
+    if cred_id:
+        reset_cred_failures(cred_id)
+    if db_path is None or not cred_id:
+        return
+    expired_cd = False
+    with transaction(db_path) as conn:
+        row = conn.execute(
+            "SELECT status, cooldown_until, last_error FROM leg_credentials WHERE id = ?",
+            (cred_id,),
+        ).fetchone()
+        if row is None:
+            return
+        st = str(row[0] or "active").lower()
+        cd_until = float(row[1] or 0.0)
+        expired_cd = st == "cooldown" and cd_until > 0.0 and cd_until <= ts
+        with suppress(CatalogNotFoundError):
+            if expired_cd:
+                update_credential_status(
+                    conn, cred_id, status="active", cooldown_until=0.0, last_error="",
+                    last_used_at=ts, inc_requests=1, now=ts,
+                )
+            elif st == "active" and str(row[2] or ""):
+                update_credential_status(conn, cred_id, last_error="", last_used_at=ts, inc_requests=1, now=ts)
+            else:
                 update_credential_status(conn, cred_id, last_used_at=ts, inc_requests=1, now=ts)
+    if expired_cd and refresh:
+        refresh_snapshot_from_db(db_path, force=True)

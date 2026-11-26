@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 
 from app.atoms.L0_foundation.principal_auth import Permission
 from app.atoms.L1_persistence import repo_catalog_clients as _repo
+from app.atoms.L2_domain.error_script_custom_rules import reset_cred_failures
 from app.atoms.L3_protocol_bridge.upstream_http_executor import probe_target_http
 from app.atoms.L4b_http.http_catalog_probe import parse_probe_timeout
 from app.atoms.L4b_http.http_catalog_validation import validate_key_patch_body
@@ -51,6 +52,8 @@ def update_key(request: Request, cred_id: str, body: dict[str, Any] = Body(...))
     except _repo.CatalogValidationError as exc:
         raise to_http_error(exc) from exc
     res = run_rw(request, lambda tx: _repo.update_leg_credential(tx, cred_id, patch), sse_event="snapshot_reloaded")
+    if patch.get("status") == "active":
+        reset_cred_failures(cred_id)
     audit_mutation(request, ctx, "update_key", "key", cred_id, {"fields": sorted(patch)})
     return {"ok": True, "credential": res}
 
@@ -79,7 +82,11 @@ def _try_reactivate_after_probe(tx: Any, cred_id: str, prior_status: str) -> tup
     except _repo.CatalogNotFoundError:
         return False, prior_status
     cur_st = str(fresh.get("status") or "active").strip().lower()
-    if cur_st == "active" or (cur_st == "disabled" and prior_status != "disabled"):
+    if cur_st == "active":
+        if str(fresh.get("last_error") or "").strip():
+            _repo.update_credential_status(tx, cred_id, last_error="")
+        return False, cur_st
+    if cur_st == "disabled" and prior_status != "disabled":
         return False, cur_st
     _repo.update_leg_credential(tx, cred_id, {"status": "active"})
     return True, cur_st
@@ -92,8 +99,11 @@ async def post_test_key(request: Request, cred_id: str, body: dict[str, Any] = B
     cr, secret, prov = run_ro(request, lambda rx: _load_key_probe_ctx(rx, cred_id))
     res = await probe_target_http(prov, secret, str(cr.get("cred_type") or "api_key"), timeout_s)
     prior_status = str(cr.get("status") or "active").strip().lower()
+    prior_err = str(cr.get("last_error") or "").strip()
     reactivated, prev_st = (False, prior_status)
-    if bool(res["ok"]) and prior_status != "active":
+    if bool(res["ok"]):
+        reset_cred_failures(cred_id)
+    if bool(res["ok"]) and (prior_status != "active" or prior_err):
         reactivated, prev_st = run_rw(
             request, lambda tx: _try_reactivate_after_probe(tx, cred_id, prior_status), sse_event="snapshot_reloaded",
         )

@@ -10,6 +10,11 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
+from app.atoms.L2_domain.error_script_custom_rules import (
+    compute_retry_delay_ms,
+    match_custom_error_rule,
+    parse_retry_after_seconds,
+)
 from app.atoms.L2_domain.error_script_rules import (
     MAX_ATTEMPTS_PER_LEG,
     MAX_TOTAL_ATTEMPTS,
@@ -55,11 +60,14 @@ def _pick_next_key(
 def step_error_script(
     cursor: ErrorScriptCursor,
     classification: FailureClassification,
-    script: Mapping[str, Sequence[Mapping[str, Any]]] | None,
+    script: Mapping[str, Any] | None,
     available_keys: Sequence[Any] = (),
     *,
     current_key_generation: int | None = None,
     now: float | None = None,
+    response_headers: Mapping[str, str] | None = None,
+    body_text: str = "",
+    consecutive_failures: int = 1,
 ) -> ErrorScriptDecision:
     ts = time.time() if now is None else float(now)
     new_leg = cursor.leg_attempts + 1
@@ -67,7 +75,19 @@ def step_error_script(
     base_cur = replace(cursor, leg_attempts=new_leg, total_attempts=new_tot)
     if classification.force_stop:
         return ErrorScriptDecision("stop", base_cur, script_action="stop")
-    if classification.force_next_leg and classification.error_class != "turn_limit":
+    eff_script: Mapping[str, Any] = script or PRESET_SCRIPTS["standard"]
+    skip_custom = (
+        classification.error_class in ("ssrf_blocked", "turn_limit")
+        or classification.failure_kind == "provider_quota_exhausted"
+    )
+    custom_rule = (
+        None
+        if skip_custom
+        else match_custom_error_rule(eff_script, status_code=classification.status_code, body_text=body_text, stream_started=False)
+    )
+    r_id = str(custom_rule.get("id") or "") if custom_rule else ""
+    r_name = str(custom_rule.get("name") or "") if custom_rule else ""
+    if custom_rule is None and classification.force_next_leg and classification.error_class != "turn_limit":
         cap = "max_total_attempts" if new_tot >= MAX_TOTAL_ATTEMPTS else None
         return ErrorScriptDecision(
             "stop" if cap else "next_leg",
@@ -76,7 +96,7 @@ def step_error_script(
             cap_reached=cap,
             script_action="next_leg",
         )
-    oauth_fail = classification.failure_kind == "credential_failure" and classification.is_oauth
+    oauth_fail = custom_rule is None and classification.failure_kind == "credential_failure" and classification.is_oauth
     stale = current_key_generation is not None and int(current_key_generation) != cursor.attempt_key_generation
     muts: list[KeyMutation] = (
         [KeyMutation(cursor.current_cred_id, "reauth_required", 0.0, cursor.attempt_key_generation, not stale, stale)]
@@ -84,66 +104,77 @@ def step_error_script(
         else []
     )
     key_dead = oauth_fail
-    eff_script = script or PRESET_SCRIPTS["standard"]
-    steps: Sequence[Mapping[str, Any]] = eff_script.get(
-        classification.error_class,
-        PRESET_SCRIPTS["standard"].get(classification.error_class, [{"action": "next_leg"}]),
+    auto_lock = eff_script.get("auto_lock_keys", True) is not False
+    steps: Sequence[Mapping[str, Any]] = (
+        custom_rule["steps"]
+        if custom_rule is not None
+        else eff_script.get(
+            classification.error_class,
+            PRESET_SCRIPTS["standard"].get(classification.error_class, [{"action": "next_leg"}]),
+        )
     )
-    if classification.error_class == "turn_limit" and classification.force_next_leg:
+    if custom_rule is None and classification.error_class == "turn_limit" and classification.force_next_leg:
         if not steps or any(s.get("action") not in ("next_leg", "stop") for s in steps):
             steps = [{"action": "next_leg"}]
     for step in steps:
         act = step.get("action")
         if act in ("cooldown_key", "mark_key_dead") and not oauth_fail:
-            cd_ts = ts + float(step.get("seconds", 15)) if act == "cooldown_key" else 0.0
-            t_status = "cooldown" if act == "cooldown_key" else "dead"
-            muts.append(
-                KeyMutation(cursor.current_cred_id, t_status, cd_ts, cursor.attempt_key_generation, not stale, stale)
-            )
-            if act == "mark_key_dead":
-                key_dead = True
+            need = max(1, int(step.get("after_failures", 1) or 1))
+            if auto_lock and max(1, int(consecutive_failures)) >= need:
+                if act == "cooldown_key":
+                    cd_secs = float(step.get("seconds", 15))
+                    if step.get("respect_retry_after"):
+                        ra = parse_retry_after_seconds(response_headers, now=ts)
+                        if ra is not None:
+                            cd_secs = ra
+                    cd_ts = ts + cd_secs
+                    t_status: Any = "cooldown"
+                else:
+                    cd_ts = 0.0
+                    t_status = "reauth_required" if classification.is_oauth else "dead"
+                    key_dead = True
+                muts.append(
+                    KeyMutation(cursor.current_cred_id, t_status, cd_ts, cursor.attempt_key_generation, not stale, stale)
+                )
         elif act == "retry" and not key_dead and cursor.key_retry_count < int(step.get("times", 1)):
+            delay_ms = compute_retry_delay_ms(step, cursor.key_retry_count)
             if new_tot >= MAX_TOTAL_ATTEMPTS:
                 return ErrorScriptDecision(
-                    "stop", base_cur, mutations=tuple(muts), cap_reached="max_total_attempts", script_action="retry"
+                    "stop", base_cur, mutations=tuple(muts), cap_reached="max_total_attempts",
+                    script_action="retry", matched_rule_id=r_id, matched_rule_name=r_name,
                 )
             if new_leg >= MAX_ATTEMPTS_PER_LEG:
                 return ErrorScriptDecision(
-                    "next_leg", base_cur, mutations=tuple(muts), cap_reached="max_attempts_per_leg", script_action="retry"
+                    "next_leg", base_cur, mutations=tuple(muts), cap_reached="max_attempts_per_leg",
+                    script_action="retry", matched_rule_id=r_id, matched_rule_name=r_name,
                 )
             next_cur = replace(base_cur, key_retry_count=cursor.key_retry_count + 1)
-            return ErrorScriptDecision("retry", next_cur, mutations=tuple(muts), script_action="retry")
+            return ErrorScriptDecision(
+                "retry", next_cur, mutations=tuple(muts), script_action="retry",
+                retry_delay_ms=delay_ms, matched_rule_id=r_id, matched_rule_name=r_name,
+            )
         elif act == "next_key":
             picked = _pick_next_key(
-                available_keys,
-                set(cursor.tried_key_ids),
-                cursor.current_cred_id,
-                ts,
-                cursor.attempt_key_generation,
+                available_keys, set(cursor.tried_key_ids), cursor.current_cred_id, ts, cursor.attempt_key_generation,
             )
             if picked is not None:
                 if new_tot >= MAX_TOTAL_ATTEMPTS:
                     return ErrorScriptDecision(
-                        "stop",
-                        base_cur,
-                        mutations=tuple(muts),
-                        cap_reached="max_total_attempts",
-                        script_action="next_key",
+                        "stop", base_cur, mutations=tuple(muts), cap_reached="max_total_attempts",
+                        script_action="next_key", matched_rule_id=r_id, matched_rule_name=r_name,
                     )
                 if new_leg >= MAX_ATTEMPTS_PER_LEG:
                     return ErrorScriptDecision(
-                        "next_leg",
-                        base_cur,
-                        mutations=tuple(muts),
-                        cap_reached="max_attempts_per_leg",
-                        script_action="next_key",
+                        "next_leg", base_cur, mutations=tuple(muts), cap_reached="max_attempts_per_leg",
+                        script_action="next_key", matched_rule_id=r_id, matched_rule_name=r_name,
                     )
                 nid, ngen = picked
                 next_cur = ErrorScriptCursor(
                     cursor.leg_id, nid, ngen, (*cursor.tried_key_ids, nid), 0, new_leg, new_tot
                 )
                 return ErrorScriptDecision(
-                    "next_key", next_cur, next_cred_id=nid, mutations=tuple(muts), script_action="next_key"
+                    "next_key", next_cur, next_cred_id=nid, mutations=tuple(muts),
+                    script_action="next_key", matched_rule_id=r_id, matched_rule_name=r_name,
                 )
         elif act in ("next_leg", "stop"):
             cap = (
@@ -157,6 +188,8 @@ def step_error_script(
                 mutations=tuple(muts),
                 cap_reached=cap,
                 script_action=str(act),
+                matched_rule_id=r_id,
+                matched_rule_name=r_name,
             )
     cap = (
         "max_total_attempts"
@@ -169,4 +202,6 @@ def step_error_script(
         mutations=tuple(muts),
         cap_reached=cap,
         script_action="next_leg",
+        matched_rule_id=r_id,
+        matched_rule_name=r_name,
     )

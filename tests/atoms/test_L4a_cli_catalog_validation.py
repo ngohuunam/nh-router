@@ -99,3 +99,22 @@ def test_normalize_cli_leg_error_script_rejects_empty_custom_and_preserves_bogus
     # Bogus preset raises ErrorScriptValidationError (cli_exit_code=2)
     with pytest.raises(ErrorScriptValidationError):
         normalize_cli_leg_error_script({"error_script_json": {"preset": "bogus_preset", "rules": {}}})
+
+
+def test_normalize_cli_leg_error_script_full_script_without_preset_normalizes_custom_rules() -> None:
+    full = {
+        "error_script_json": {
+            "5xx": [{"action": "next_leg"}],
+            "429": [{"action": "next_leg"}],
+            "timeout": [{"action": "next_leg"}],
+            "stream_error": [{"action": "next_leg"}],
+            "key_exhausted": [{"action": "next_leg"}],
+            "4xx": [{"action": "next_leg"}],
+            "turn_limit": [{"action": "next_leg"}],
+            "custom_rules": [{"id": "r1", "status_codes": "402, 403", "steps": ["next_leg"]}],
+        }
+    }
+    res = normalize_cli_leg_error_script(full)
+    cr = res["error_script"]["custom_rules"][0]
+    assert cr["status_codes"] == [402, 403]
+    assert cr["steps"] == [{"action": "next_leg"}]

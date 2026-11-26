@@ -14,39 +14,21 @@ from protocol_bridge import ProtocolBridgeError
 from app.atoms.L0_foundation.crypto_aead import redact_secrets
 from app.atoms.L0_foundation.principal_auth import InvocationContext, Permission, require_permission
 from app.atoms.L1_persistence.repo_catalog_clients import (
-    CatalogValidationError,
-    add_leg_credential,
-    create_leg,
-    delete_leg,
-    delete_leg_credential,
-    get_credential_secret_for_runtime,
-    get_leg,
-    get_provider,
-    parse_catalog_int,
-    reveal_api_key,
-    update_leg,
-    update_leg_credential,
+    CatalogNotFoundError, CatalogValidationError, add_leg_credential, create_leg, delete_leg,
+    delete_leg_credential, get_credential_secret_for_runtime, get_leg, get_provider,
+    parse_catalog_int, reveal_api_key, update_credential_status, update_leg, update_leg_credential,
 )
 from app.atoms.L1_persistence.sqlite_tx import read_transaction, transaction
 from app.atoms.L2_domain.capability_and_gate import validate_time_windows
 from app.atoms.L2_domain.draft_ops_engine import get_leg_stats, list_catalog
+from app.atoms.L2_domain.error_script_custom_rules import reset_cred_failures
 from app.atoms.L2_domain.error_script_engine import validate_error_script
 from app.atoms.L3_protocol_bridge.bridge_client_pool import make_catalog_caps_validator
 from app.atoms.L3_protocol_bridge.outbound_probe_and_pin import validate_probe_timeout
-from app.atoms.L3_protocol_bridge.outbound_translator import (
-    OutboundCredentialError,
-    build_probe_request,
-    extract_probe_models,
-)
+from app.atoms.L3_protocol_bridge.outbound_translator import OutboundCredentialError, build_probe_request, extract_probe_models
 from app.atoms.L4a_cli.cli_catalog_providers import _collect, _http_get_json, _parse_bool
 from app.atoms.L4a_cli.cli_catalog_validation import normalize_cli_leg_error_script
-from app.atoms.L4a_cli.cli_runtime import (
-    EXIT_VALIDATION,
-    CliCommandError,
-    CliResult,
-    notify_daemon_reload,
-    open_cli_db,
-)
+from app.atoms.L4a_cli.cli_runtime import EXIT_VALIDATION, CliCommandError, CliResult, notify_daemon_reload, open_cli_db
 
 
 def _chk_es_strict(es: Any) -> None:
@@ -187,7 +169,26 @@ def _cmd_key_update(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult
     with closing(open_cli_db()) as conn:
         with transaction(conn) as tx:
             cred = update_leg_credential(tx, ns.cred_id, patch)
+    if patch.get("status") == "active":
+        reset_cred_failures(ns.cred_id)
     return CliResult(data={"credential": cred, **notify_daemon_reload()}, command="key update")
+
+
+def _try_cli_reactivate_after_probe(tx: Any, cred_id: str, prior_status: str) -> tuple[bool, bool]:
+    try:
+        fresh, _ = get_credential_secret_for_runtime(tx, cred_id)
+    except CatalogNotFoundError:
+        return False, False
+    cur_st = str(fresh.get("status") or "active").strip().lower()
+    if cur_st == "active":
+        if str(fresh.get("last_error") or "").strip():
+            update_credential_status(tx, cred_id, last_error="")
+            return False, True
+        return False, False
+    if cur_st == "disabled" and prior_status != "disabled":
+        return False, False
+    update_leg_credential(tx, cred_id, {"status": "active"})
+    return True, False
 
 
 def _cmd_key_test(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
@@ -207,22 +208,19 @@ def _cmd_key_test(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
         raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", msg, known_secrets=(secret,) if secret else ()) from exc
     body, ms = _http_get_json(url, hdrs, timeout_s, secret)
     models = extract_probe_models(body)
-    reactivated = False
-    if str(cr.get("status") or "").strip().lower() != "active":
+    reset_cred_failures(ns.cred_id)
+    prior_st = str(cr.get("status") or "active").strip().lower()
+    prior_err = str(cr.get("last_error") or "").strip()
+    reactivated, cleared_err = False, False
+    if prior_st != "active" or prior_err:
         with closing(open_cli_db()) as conn:
             with transaction(conn) as tx:
-                update_leg_credential(tx, ns.cred_id, {"status": "active"})
-        reactivated = True
+                reactivated, cleared_err = _try_cli_reactivate_after_probe(tx, ns.cred_id, prior_st)
     return CliResult(
         data={
-            "ok": True,
-            "reactivated": reactivated,
-            "cred_id": ns.cred_id,
-            "leg_id": cr["leg_id"],
-            "models": models,
-            "models_count": len(models),
-            "latency_ms": ms,
-            **(notify_daemon_reload() if reactivated else {}),
+            "ok": True, "reactivated": reactivated, "cred_id": ns.cred_id, "leg_id": cr["leg_id"],
+            "models": models, "models_count": len(models), "latency_ms": ms,
+            **(notify_daemon_reload() if (reactivated or cleared_err) else {}),
         },
         command="key test",
     )

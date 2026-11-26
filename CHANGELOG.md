@@ -2,6 +2,121 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.15] - 2026-11-26
+
+> Agent: **Antigravity** · Session Ref: `antigravity/534ee9e4-a79c`
+
+### Fixed
+- **Backend — Hardening Kịch bản lỗi tùy chỉnh (`custom_rules`), Meta Persistence, Streak & CLI/HTTP Parity (`11` atoms):**
+  - `L2_domain/error_script_custom_rules` (`249L`), `L2_domain/error_script_rules` (`248L`): Chống ReDoS nested quantifier (`re:...`), sửa `merge_error_script_meta` không hồi sinh `custom_rules` / `auto_lock_keys: False` đã xóa khi thay thế đủ `6/7` lớp lõi, đồng thời bảo toàn meta khi gọi `normalize_error_script(None|list, base_script=...)`.
+  - `L2_domain/error_script_engine` (`207L`): Bỏ qua `custom_rules` khi `ssrf_blocked`, `turn_limit` hoặc Subscription `provider_quota_exhausted` (giữ `provider_quota_until`), và ánh xạ `mark_key_dead` trên OAuth sang `reauth_required`.
+  - `L2_domain/error_script_classifier` (`226L`): Thêm `refresh: bool = True` cho `persist_credential_success` để tự gọi `refresh_snapshot_from_db(db_path, force=True)` khi mở khóa cooldown hết hạn.
+  - `L1_persistence/snapshot_records` (`207L`): Đổi kiểu `SnapshotLeg.error_script` sang `Mapping[str, Any]` cho phép lưu meta `auto_lock_keys`/`custom_rules`.
+  - `L4a_cli/cli_catalog_validation` (`66L`) & `L4b_http/http_catalog_validation` (`97L`): Chuẩn hóa mapping `6/7` lớp (kể cả `custom_rules` chuỗi/YAML) ngay cả khi không truyền `error_script_preset`.
+  - `L3_protocol_bridge/upstream_stream_outcome` (`242L`): Bỏ qua `record_cred_failure` với `ssrf_blocked`, `turn_limit`, `client_not_allowed`, `provider_quota_exhausted` và client `4xx` không khớp `custom_rules`; phát sự kiện `NH_ES_CUSTOM_RULE_MATCHED` khi khớp rule tùy chỉnh.
+  - `L4b_http/http_catalog_keys` (`116L`) & `L4a_cli/cli_catalog_legs_keys` (`241L`): Reset failure streak (`reset_cred_failures`) khi kích hoạt lại hoặc probe OK; đạt parity `_try_cli_reactivate_after_probe` (chống race `disabled`, xóa `last_error` không tăng `entity_revision`, gọi `notify_daemon_reload()`).
+  - `L2_domain/routing_selector` (`249L`): Simulator theo dõi `consecutive_failures` theo credential và truyền `response_headers` cho `Retry-After`.
+- **Frontend — Hardening `<nh-error-script-dialog>`, `screen-studio.ts` & `screen-providers.ts` (`8` files):**
+  - `ui/src/components/studio/error-script-dialog/` (`index.ts`, `nh-error-script-dialog.types.ts`, `nh-error-script-dialog.custom.ts`, `nh-error-script-dialog.ts`, `nh-error-script-dialog.styles.ts`): Guard `registerErrorScriptDialogStyles()`, thêm kiểm tra ReDoS + giới hạn `MAX_CUSTOM_RULES = 30` / `MAX_BODY_PATTERN_LEN = 256`, giữ `_statusDraftText` khi nhập mã HTTP sai và dọn `_statusErrors`/`_activeParamKey` khi xóa/di chuyển/copy donor, tự đặt `delay_ms = 500` khi bật `exponential` backoff, lọc bỏ leg `!turnLimitEligible` khỏi `targetLegIds` khi chọn `turn_limit -> stop`, khôi phục `@media (max-width: 640px)` `1rem` & `@media (forced-colors: active)`.
+  - `ui/src/screens/screen-studio.ts`: Dùng kết quả chuẩn hóa `res.error_script` / `res.error_script_preset` từ backend thay vì ghi thô payload nháp.
+  - `ui/src/screens/screen-providers.ts` & `ui/src/styles/app.css`: Ghim mở thẻ Provider (`expandedProviders`) và leg (`expandedLegs`) sau `Kích hoạt lại`, `Test` hoặc `@nh-cooldown-end`; ẩn border/padding trên `.nh-provider-card__body[hidden="until-found"]`.
+
+### Tests & Docs
+- Bổ sung tests hồi quy backend tại [`tests/atoms/test_L2_error_script_custom_rules.py`](tests/atoms/test_L2_error_script_custom_rules.py) (`7/7`), [`tests/atoms/test_L4b_http_catalog_validation.py`](tests/atoms/test_L4b_http_catalog_validation.py) (`4/4`), [`tests/atoms/test_L4a_cli_catalog_validation.py`](tests/atoms/test_L4a_cli_catalog_validation.py) (`3/3`), [`tests/atoms/test_L4a_cli_catalog_legs_keys.py`](tests/atoms/test_L4a_cli_catalog_legs_keys.py) (`7/7`), [`tests/atoms/test_L4b_http_catalog_keys.py`](tests/atoms/test_L4b_http_catalog_keys.py) (`9/9`), [`tests/atoms/test_L2_routing_selector.py`](tests/atoms/test_L2_routing_selector.py) (`19/19`), [`tests/atoms/test_L3_upstream_http_executor.py`](tests/atoms/test_L3_upstream_http_executor.py) (`25/25`) và UI tại [`ui/src/__tests__/nh-error-script-dialog.test.ts`](ui/src/__tests__/nh-error-script-dialog.test.ts) (`7/7`) & [`ui/src/__tests__/m5-features.test.ts`](ui/src/__tests__/m5-features.test.ts) (`15/15`, toàn suite `39/39` files · `163/163` Vitest PASS, `npm run build` → `ui/dist/` nhúng `UI_VERSION = "0.4.15"`).
+- Nâng SemVer `0.4.14 → 0.4.15` đồng bộ trên toàn bộ nguồn sự thật (`115/115` Micro-Atoms `APPROVED`), cập nhật [`spec.md`](ui/src/components/studio/error-script-dialog/spec.md), [`SPEC.md`](SPEC.md), [`README.md`](README.md), [`AGENTS.md`](AGENTS.md), [`app/AGENTS.md`](app/AGENTS.md), [`ui/AGENTS.md`](ui/AGENTS.md), và 12 `ATOM.md` liên quan. Các tài liệu [`docs/guides/*`](docs/guides/), [`docs/design/COMPONENTS.md`](docs/design/COMPONENTS.md) và [`skills/routing-studio-agent/SKILL.md`](skills/routing-studio-agent/SKILL.md) giữ nguyên vì không đổi cờ CLI, route HTTP hay hợp đồng public ngoài cấu trúc nội bộ `error_script`.
+
+## [0.4.14] - 2026-11-26
+
+> Agent: **Antigravity** · Session Ref: `antigravity/7e20c3b0-4ee3`
+
+### Added
+- **Kịch bản xử lý lỗi tùy chỉnh (`custom_rules`), Tham số bước nâng cao & Nâng cấp toàn diện `<nh-error-script-dialog>`:**
+  - **Atom mới `L2_domain/error_script_custom_rules` (#115) & Mở rộng `error_script_rules` / `error_script_engine` / `upstream_stream_outcome` / `upstream_http_executor`:**
+    - Hỗ trợ danh sách `custom_rules` lưu trực tiếp trong `legs.error_script_json` (khớp ưu tiên từ trên xuống `first-match wins` trước 7 lớp mặc định theo `status_codes` cụ thể hoặc dải `4xx`/`5xx` kết hợp `body_pattern` chuỗi chứa hoặc regex `re:...`).
+    - Mở rộng tham số bước: `retry` hỗ trợ `delay_ms` (`0..30000ms`) và `backoff` (`"fixed" | "exponential"`); `cooldown_key` hỗ trợ `respect_retry_after: true` (đọc header `Retry-After` dạng giây hoặc HTTP-date); `cooldown_key` và `mark_key_dead` hỗ trợ ngưỡng lỗi liên tiếp `after_failures` (`1..20`) kèm bộ đếm chuỗi lỗi đa luồng tự reset khi request `2xx` thành công hoặc sau khi khóa/mở khóa key.
+    - Thêm cờ cấp leg `auto_lock_keys: false` cho phép tắt toàn bộ tự động khóa key (`cooldown_key`/`mark_key_dead`) bằng 1 công tắc mà vẫn giữ nguyên chuỗi failover.
+  - **Thiết kế lại UI `<nh-error-script-dialog>` gọn gàng & Bổ sung 5 cải tiến ([`nh-error-script-dialog.ts`](ui/src/components/studio/error-script-dialog/nh-error-script-dialog.ts), [`nh-error-script-dialog.custom.ts`](ui/src/components/studio/error-script-dialog/nh-error-script-dialog.custom.ts), [`nh-error-script-dialog.matcher.ts`](ui/src/components/studio/error-script-dialog/nh-error-script-dialog.matcher.ts), [`nh-error-script-dialog.views.ts`](ui/src/components/studio/error-script-dialog/nh-error-script-dialog.views.ts), [`screen-studio.ts`](ui/src/screens/screen-studio.ts)):**
+    - Bố cục compact: các kịch bản tùy chỉnh hiển thị dạng 1 dòng tóm tắt gọn (chỉ bung form khi bấm sửa), các tham số bước nâng cao mở qua nút cài đặt trên từng chip, loại bỏ cụm chip trùng lặp ở dòng `Hết lượt`, và sửa rõ mô tả `4xx` vs `Key hết hạn mức (401/402/403)`.
+    - Bổ sung `+ Mẫu nhanh` (6 mẫu rule thực chiến), khay **Thử nhanh (Rule Tester)** tô sáng trực tiếp dòng rule khớp, bảng **Áp dụng nhiều Leg** (`Cùng Provider` / `Chọn tất cả`), và cảnh báo khi Leg chỉ có 1 key.
+
+### Tests & Docs
+- Thêm [`tests/atoms/test_L2_error_script_custom_rules.py`](tests/atoms/test_L2_error_script_custom_rules.py) (`5/5` PASS) và test Vitest mới trong [`ui/src/__tests__/nh-error-script-dialog.test.ts`](ui/src/__tests__/nh-error-script-dialog.test.ts) (`39/39` files / `161/161` Vitest PASS, `0` Lit warnings, `tsc && vite build` → `ui/dist/` nhúng `UI_VERSION = "0.4.14"`).
+- Nâng SemVer `0.4.13 → 0.4.14` đồng bộ trên toàn bộ nguồn sự thật (`115/115` Micro-Atoms `APPROVED`, `tests/test_design_spec.py` `14/14` PASS).
+
+## [0.4.13] - 2026-11-26
+
+> Agent: **Antigravity** · Session Ref: `antigravity/7e20c3b0-4ee3`
+
+### Fixed
+- **Tự xóa `last_error` khi API key hồi phục & Ẩn khung lỗi đỏ khi key đã mở khóa / hết `cooldown`:**
+  - **Backend (`L1/repo_catalog_creds`, `L2/error_script_classifier`, `L4b/http_catalog_keys`, `L4a/cli_catalog_legs_keys`):**
+    - `clean_expired_cooldowns` xóa thêm `last_error = ''` khi giải phóng credential hết `cooldown`.
+    - `persist_credential_success` kiểm tra trạng thái hiện tại để xóa `last_error = ''` khi key đang `active` hoặc tự mở `cooldown` đã hết hạn (`cooldown_until <= ts`), vẫn bảo toàn key `cooldown` còn hạn (`cooldown_until > ts`) tránh race condition.
+    - `POST /api/keys/{cred_id}/test` và `nhctl key test` khi probe thành công tự xóa `last_error` tồn đọng ngay cả khi key đã ở trạng thái `active`.
+  - **Frontend ([`screen-providers.ts`](ui/src/screens/screen-providers.ts), [`screen-studio.ts`](ui/src/screens/screen-studio.ts)):**
+    - `screen-providers.ts` dùng `_effectiveCredStatus` tính cả `cooldown` đã quá hạn (`cooldown_until > 0 && cooldown_until <= now`) và lắng nghe sự kiện `nh-cooldown-end` từ `<nh-badge>`: chỉ hiện khung lỗi đỏ `.nh-key-item__error` và nút `Kích hoạt lại` khi trạng thái hiệu lực khác `active`.
+    - `screen-studio.ts` bỏ qua key `cooldown` đã hết hạn trong danh sách "Key đang bị khóa / tạm ngưng" ở Inspector.
+
+### Tests & Docs
+- Bổ sung unit tests hồi quy trong [`tests/atoms/test_L1_repo_catalog_creds.py`](tests/atoms/test_L1_repo_catalog_creds.py), [`tests/atoms/test_L2_error_script_classifier.py`](tests/atoms/test_L2_error_script_classifier.py), [`tests/atoms/test_L4b_http_catalog_keys.py`](tests/atoms/test_L4b_http_catalog_keys.py) và [`ui/src/__tests__/m5-features.test.ts`](ui/src/__tests__/m5-features.test.ts) (`39/39` files / `160/160` Vitest PASS, `0` Lit warnings, `tsc && vite build` → `ui/dist/` nhúng `UI_VERSION = "0.4.13"`).
+- Nâng SemVer `0.4.12 → 0.4.13` đồng bộ trên `app/__init__.py`, `pyproject.toml`, `ui/package.json`, `SPEC.md`, `CHANGELOG.md`, `README.md`, `AGENTS.md`, `app/AGENTS.md`, `ui/AGENTS.md` (`tests/test_design_spec.py` `14/14` PASS).
+
+## [0.4.12] - 2026-11-26
+
+> Agent: **Antigravity** · Session Ref: `antigravity/e8c34aef-110b`
+
+### Added
+- **Thẻ Provider Thu Gọn / Mở Rộng (Desktop & Mobile) Kèm Tóm Tắt Nhanh & Nút `Mở hết / Thu gọn` ([`screen-providers.ts`](ui/src/screens/screen-providers.ts), [`app.css`](ui/src/styles/app.css)):**
+  - Mọi `.nh-provider-card` đều đóng/mở được qua nút `.nh-provider-card__toggle` (`aria-expanded`), giữ bảng danh sách leg bên trong `.nh-provider-card__body` với `hidden="until-found"` + `@beforematch` (tự mở khi tìm kiếm `Ctrl+F` hoặc khi Provider có key bị khóa / đang gõ tìm kiếm).
+  - Bổ sung ngay trên phần header tóm tắt khi đang thu gọn: độ trễ `Ping X ms` (`last_ping_ms`), chính sách `UA` + số `extra_headers`, tỷ lệ `active/total leg`, tỷ lệ `active/total key` (tô đỏ khi có key khóa), `ctx ≤...`, hợp năng lực (`TEXT+TOOL+VISION`), và tối đa 4 chip model + `+N`.
+  - Thêm nút **`Mở hết` / `Thu gọn`** ngay cạnh nút `+ Thêm Provider` để bung/thu toàn bộ các thẻ Provider bằng 1 chạm.
+
+### Tests & Docs
+- Bổ sung regression test trong [`ui/src/__tests__/m5-features.test.ts`](ui/src/__tests__/m5-features.test.ts) (`39/39` files / `159/159` Vitest PASS, `0` Lit warnings, `tsc && vite build` → `ui/dist/` nhúng `UI_VERSION = "0.4.12"`).
+- Nâng SemVer `0.4.11 → 0.4.12` đồng bộ trên `app/__init__.py`, `pyproject.toml`, `ui/package.json`, `SPEC.md`, `CHANGELOG.md`, `README.md`, `AGENTS.md`, `app/AGENTS.md`, `ui/AGENTS.md` (`tests/test_design_spec.py` `14/14` PASS).
+
+## [0.4.11] - 2026-11-26
+
+> Agent: **Antigravity** · Session Ref: `antigravity/e8c34aef-110b`
+
+### Added
+- **Hiện rõ & kích hoạt lại Key bị khóa xuyên suốt Providers, hộp thoại Sửa Key và Studio Inspector ([`screen-providers.ts`](ui/src/screens/screen-providers.ts), [`screen-providers-dialogs.ts`](ui/src/screens/screen-providers-dialogs.ts), [`screen-studio.ts`](ui/src/screens/screen-studio.ts)):**
+  - **Trang Providers:** Thẻ Provider hiện badge cảnh báo đỏ `N key bị khóa` ngay trên header; từng Leg chứa key không ở trạng thái `active` (`dead`/`cooldown`/`disabled`/`reauth_required`) tự động mở rộng (`?open=${blockedCreds.length > 0}`), đổi badge thành `"Key bị khóa"` / `"N key khóa"`, và hiển thị `active/total key hoạt động` trong `summary-meta` để nút **"Kích hoạt lại"** luôn lộ sẵn.
+  - **Hộp thoại Sửa API Key (`#key-dlg`):** Bổ sung công tắc trạng thái (`Key đang hoạt động`) kèm gợi ý trạng thái hiện tại, gửi `status: "active" | "disabled"` qua `PATCH /api/keys/{id}` khi thay đổi.
+  - **Routing Studio Inspector (`screen-studio.ts`):** Khi chọn Leg có key bị khóa, hiển thị trực tiếp danh sách key khóa (`Dead`/`Cooldown`/`Đã tắt`, `last_error`) và nút **"Kích hoạt lại"** ngay trong Inspector (tải lại state/catalog tức thì).
+
+### Tests & Docs
+- Bổ sung `2` test Vitest trong [`ui/src/__tests__/m5-features.test.ts`](ui/src/__tests__/m5-features.test.ts) (`39/39` files / `158/158` Vitest PASS, `0` Lit warnings, `tsc && vite build` → `ui/dist/` nhúng `UI_VERSION = "0.4.11"`).
+- Nâng SemVer `0.4.10 → 0.4.11` đồng bộ trên `app/__init__.py`, `pyproject.toml`, `ui/package.json`, `SPEC.md`, `CHANGELOG.md`, `README.md`, `AGENTS.md`, `app/AGENTS.md`, `ui/AGENTS.md` (`tests/test_design_spec.py` `14/14` PASS).
+
+## [0.4.10] - 2026-11-26
+
+> Agent: **Antigravity** · Session Ref: `antigravity/e8c34aef-110b`
+
+### Fixed
+- **Tái thiết kế CSS Grid `<nh-collapsible>` ghim Badge cố định & Khôi phục `summary-meta` ([`nh-collapsible.ts`](ui/src/components/common/collapsible/nh-collapsible.ts), [`nh-collapsible.styles.ts`](ui/src/components/common/collapsible/nh-collapsible.styles.ts), [`screen-providers.ts`](ui/src/screens/screen-providers.ts)):**
+  - Chuyển `.nh-collapsible__summary` và `.nh-collapsible__trigger` sang CSS Grid (`auto minmax(0, max-content) auto minmax(0, 1fr)` trên desktop; `auto minmax(0, 1fr) auto` trên `@media (max-width: 639px)`): giữ cố định badge `Bật`/`Tắt` ở cột 3 trên dòng đầu (ghim góc trên phải trên mobile) bất kể độ dài label của leg hoặc lane.
+  - Sửa bug `@property({ attribute: false }) summaryMeta` thành `@property({ attribute: "summary-meta" })` để thuộc tính HTML `summary-meta="..."` ở `screen-providers.ts`, `screen-studio.ts`, và showcase hiển thị đúng vào Hàng 2 (`grid-column: 2 / -1; grid-row: 2`).
+  - Rút gọn tiêu đề leg trên trang Providers thành `Tên (ID)` và chuyển `model_id` lên đầu dòng `summary-meta` để tiêu đề luôn gọn kể cả khi đặt tên dài.
+
+### Tests & Docs
+- Cập nhật regression test trong [`ui/src/__tests__/nh-collapsible.test.ts`](ui/src/__tests__/nh-collapsible.test.ts) (`39/39` files / `156/156` Vitest PASS, `0` Lit warnings, `tsc && vite build` → `ui/dist/` nhúng `UI_VERSION = "0.4.10"`).
+- Nâng SemVer `0.4.9 → 0.4.10` đồng bộ trên `app/__init__.py`, `pyproject.toml`, `ui/package.json`, `SPEC.md`, `CHANGELOG.md`, `README.md`, `AGENTS.md`, `app/AGENTS.md`, `ui/AGENTS.md` (`tests/test_design_spec.py` `14/14` PASS).
+
+## [0.4.9] - 2026-11-26
+
+> Agent: **Antigravity** · Session Ref: `antigravity/e8c34aef-110b`
+
+### Fixed
+- **Tối ưu bố cục Mobile trang Providers & Component dùng chung ([`nh-collapsible.styles.ts`](ui/src/components/common/collapsible/nh-collapsible.styles.ts), [`nh-masked-secret.styles.ts`](ui/src/components/providers/masked-secret/nh-masked-secret.styles.ts), [`screen-providers.ts`](ui/src/screens/screen-providers.ts), [`app.css`](ui/src/styles/app.css)):**
+  - `.nh-collapsible__trigger` chuyển từ `flex: 1` (gây bóp tiêu đề thành cột dọc trên viewport `~390px` và làm `<nh-badge>` đè lên nút `+ Key`) sang `flex: 1 1 16rem; flex-wrap: wrap;` (cùng `flex-wrap: wrap` trên `.nh-collapsible__summary` và `min-inline-size: 0; overflow-wrap: anywhere` trên `.nh-collapsible__title`).
+  - Bổ sung `@media (max-width: 639px)` xếp chồng `.nh-collapsible__meta` và `.nh-collapsible__actions` xuống dòng full-width có viền phân cách gọn gàng, đồng thời cho phép `<nh-masked-secret>` tự xuống dòng trên mobile.
+  - Cập nhật thẻ Provider (`.nh-provider-card__sep`, `.nh-provider-card__url`, `.nh-provider-card__actions`) và dòng API key (`.nh-key-item__row`, `.nh-key-item__actions`) để nhóm thông tin và nhóm nút tách tầng rõ ràng khi mở trên điện thoại.
+
+### Tests & Docs
+- Thêm regression test trong [`ui/src/__tests__/nh-collapsible.test.ts`](ui/src/__tests__/nh-collapsible.test.ts) (`39/39` files / `156/156` Vitest PASS, `0` Lit warnings, `tsc && vite build` → `ui/dist/` nhúng `UI_VERSION = "0.4.9"`).
+- Nâng SemVer `0.4.8 → 0.4.9` đồng bộ trên `app/__init__.py`, `pyproject.toml`, `ui/package.json`, `SPEC.md`, `CHANGELOG.md`, `README.md`, `AGENTS.md`, `app/AGENTS.md`, `ui/AGENTS.md` (`tests/test_design_spec.py` `14/14` PASS).
+
 ## [0.4.8] - 2026-11-25
 
 > Agent: **Antigravity** · Session Ref: `antigravity/e8c34aef-110b`

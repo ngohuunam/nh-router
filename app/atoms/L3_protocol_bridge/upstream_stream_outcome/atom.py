@@ -5,6 +5,7 @@ Tx: owner | Inputs: OpenUpstreamStream / raw_d, failure metadata -> Outputs: Ups
 """
 from __future__ import annotations
 
+import asyncio
 import copy
 import time
 from collections.abc import Awaitable, Callable
@@ -16,6 +17,7 @@ import httpx
 from protocol_bridge import DiagnosticWarning, RequestTranslation
 
 from app.atoms.L0_foundation.log_correlation import get_log_context, record_context_event
+from app.atoms.L2_domain.error_script_custom_rules import match_custom_error_rule, record_cred_failure
 from app.atoms.L2_domain.error_script_engine import (
     ErrorScriptCursor, ErrorScriptDecision, FailureClassification,
     persist_credential_success, persist_script_mutations, read_live_key_generation,
@@ -80,29 +82,10 @@ def handle_non_stream_success(
 
 
 async def handle_stream_success(
-    *,
-    resp: httpx.Response,
-    cand: Any,
-    cred: Any,
-    rb: ResolvedLegBridge,
-    eff_tx: RequestTranslation,
-    eff_iid: str,
-    attempts: list[AttemptTrace],
-    secrets: list[str],
-    warnings: list[DiagnosticWarning],
-    had_err: bool,
-    rc11: bool,
-    e_url: str,
-    e_hdrs: dict[str, str],
-    rh: dict[str, str],
-    ms: float,
-    dst_p: str,
-    cid: str,
-    kfp: str,
-    kmask: str,
-    ts: float,
-    opts: ExecutionOptions,
-    rel: Callable[[], None],
+    *, resp: httpx.Response, cand: Any, cred: Any, rb: ResolvedLegBridge, eff_tx: RequestTranslation, eff_iid: str,
+    attempts: list[AttemptTrace], secrets: list[str], warnings: list[DiagnosticWarning], had_err: bool, rc11: bool,
+    e_url: str, e_hdrs: dict[str, str], rh: dict[str, str], ms: float, dst_p: str, cid: str, kfp: str, kmask: str,
+    ts: float, opts: ExecutionOptions, rel: Callable[[], None],
     stream_consumer: Callable[[OpenUpstreamStream], Awaitable[StreamConsumerResult]] | None,
     att_warnings: tuple[DiagnosticWarning, ...] = (),
 ) -> tuple[bool, UpstreamExecutionOutcome | None, int, str, BaseException | None, Any, dict[str, Any] | None, float]:
@@ -208,8 +191,27 @@ def handle_attempt_failure(
         cand=cand, cid=cid, st=st, clean_err=clean_err, net_exc=net_exc, ctype=ctype, ts=ts, opts=opts,
     )
     live_gen = read_live_key_generation(opts.db_path, cid, gen0)
-    dec = step_error_script(cur, cls, script, available_keys=cand.credentials, current_key_generation=live_gen, now=ts)
+    skip_streak = (
+        cls.error_class in ("ssrf_blocked", "turn_limit")
+        or cls.failure_kind in ("client_not_allowed", "provider_quota_exhausted")
+        or (cls.is_client_4xx and match_custom_error_rule(script, status_code=cls.status_code, body_text=clean_err) is None)
+    )
+    streak = 1 if skip_streak else record_cred_failure(cid, lid)
+    dec = step_error_script(
+        cur, cls, script, available_keys=cand.credentials, current_key_generation=live_gen,
+        now=ts, response_headers=rh, body_text=clean_err, consecutive_failures=streak,
+    )
     persist_script_mutations(opts.db_path, dec, pid, clean_err, ts, opts.refresh_snapshot)
+    if dec.matched_rule_id:
+        record_context_event({
+            "severity": "INFO", "category": "error_script", "event_code": "NH_ES_CUSTOM_RULE_MATCHED",
+            "source": "upstream_stream_outcome", "leg_id": lid, "provider_id": pid,
+            "message_redacted": f"Custom error rule matched: {dec.matched_rule_name or dec.matched_rule_id}",
+            "context": {
+                "rule_id": dec.matched_rule_id, "rule_name": dec.matched_rule_name,
+                "directive": dec.directive, "retry_delay_ms": dec.retry_delay_ms,
+            },
+        })
     if dec.cap_reached:
         record_context_event({
             "severity": "WARNING", "category": "error_script", "event_code": "NH_ES_CAP_REACHED",
@@ -233,3 +235,8 @@ def handle_attempt_failure(
     )
     last_st = st if cls.is_client_4xx else (504 if cls.error_class == "timeout" else 502)
     return dec, cls, clean_err, last_st, trace
+
+
+async def maybe_sleep_retry(delay_ms: int) -> None:
+    if delay_ms > 0:
+        await asyncio.sleep(min(30.0, float(delay_ms) / 1000.0))

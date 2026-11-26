@@ -121,7 +121,7 @@ class SnapshotLeg:
     allow_output_up_to: int
     time_windows: tuple[Mapping[str, Any], ...]
     error_script_preset: str
-    error_script: Mapping[str, tuple[Mapping[str, Any], ...]]
+    error_script: Mapping[str, Any]
     pricing: Mapping[str, Any]
     credentials: tuple[SnapshotCredential, ...]
     max_requests_per_turn: int | None = None

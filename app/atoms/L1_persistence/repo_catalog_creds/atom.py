@@ -236,7 +236,7 @@ def reveal_api_key(
 def clean_expired_cooldowns(conn: sqlite3.Connection, now: float | None = None) -> int:
     ts = _ts(now)
     c1 = conn.execute(
-        "UPDATE leg_credentials SET status = 'active', cooldown_until = 0.0 "
+        "UPDATE leg_credentials SET status = 'active', cooldown_until = 0.0, last_error = '' "
         "WHERE status = 'cooldown' AND cooldown_until > 0 AND cooldown_until <= ?", (ts,),
     ).rowcount
     c2 = conn.execute(

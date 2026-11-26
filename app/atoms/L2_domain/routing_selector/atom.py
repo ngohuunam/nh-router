@@ -90,12 +90,12 @@ def _simulate_leg_loop(
     c0 = usable_creds[0]
     c0_id, gen0 = _cid(c0), int(c0.get("key_generation") or lg.get("key_generation") or 1)
     cur = ErrorScriptCursor(lid, c0_id, gen0, (c0_id,), 0, 0, total_attempts)
-    has_err, last_cls, eff_tu = False, None, turn_usage
+    has_err, last_cls, eff_tu, streaks = False, None, turn_usage, {}
     while True:
         if cur.total_attempts >= MAX_TOTAL_ATTEMPTS:
             ps, pf = format_path_summary(s_hops, f_hops)
-            r_cap = SimResult(502, "final_error", ps, pf, steps, lid, "", False, "MAX_TOTAL_ATTEMPTS reached", tid, cid, rt)
-            return r_cap, cur.total_attempts, last_cls, has_err, eff_tu
+            r_max = SimResult(502, "final_error", ps, pf, steps, lid, "", False, "MAX_TOTAL_ATTEMPTS reached", tid, cid, rt)
+            return r_max, cur.total_attempts, last_cls, has_err, eff_tu
         if (fail := _pop_failure(queue, lid, cur.current_cred_id)) is None:
             ok_msg = f"OK (x{gate.price_modifier:g})" if gate.price_modifier != 1.0 else "OK"
             steps.append({"leg_id": lid, "result": "200", "reason": ok_msg})
@@ -122,13 +122,21 @@ def _simulate_leg_loop(
         if cls.failure_kind == "turn_limit_reached":
             eff_tu = with_reactive_exhaust(eff_tu, tl_scope, tl_eid, limit_scope=tl_limit_scope)
         script = lg.get("error_script") or PRESET_SCRIPTS.get(str(lg.get("error_script_preset") or "standard"))
+        skip_s = cls.error_class == "turn_limit" or cls.failure_kind in ("client_not_allowed", "provider_quota_exhausted")
+        streak = 1 if skip_s else streaks.setdefault(cur.current_cred_id, 0) + 1
+        if not skip_s:
+            streaks[cur.current_cred_id] = streak
+        rh_s = fail.get("response_headers") or fail.get("headers")
+        rh_map = rh_s if isinstance(rh_s, Mapping) else None
+        kgen = int(active_c.get("key_generation") or gen0)
         dec = step_error_script(
-            cur, cls, script, available_keys=usable_creds,
-            current_key_generation=int(active_c.get("key_generation") or gen0), now=now_ts,
+            cur, cls, script, available_keys=usable_creds, current_key_generation=kgen,
+            now=now_ts, response_headers=rh_map, body_text=tl_body, consecutive_failures=streak,
         )
         for mut in dec.mutations:
             if mut.applied and (mc := next((c for c in lg["credentials"] if _cid(c) == mut.cred_id), None)) is not None:
                 mc["status"], mc["cooldown_until"] = mut.target_status, mut.cooldown_until
+                streaks.pop(mut.cred_id, None)
         if dec.provider_quota_until is not None and prov is not None:
             prov["quota_exhausted_until"] = dec.provider_quota_until
         total_attempts, last_cls = dec.cursor.total_attempts, cls
@@ -149,27 +157,25 @@ def _simulate_leg_loop(
 
 
 def simulate(
-    source: RoutingSnapshot | Mapping[str, Any] | sqlite3.Connection,
-    *, draft_id: str | None = None, client: str | None = None, client_id: str | None = None,
-    template: str | None = None, template_id: str | None = None, requested_model: str | None = None,
-    profile: RequestProfile | None = None, request_type: str = "TEXT_TOOL", has_tool: bool = False,
-    estimated_context_tokens: int = 0, requested_max_output: int | None = None,
-    simulated_failures: Sequence[Mapping[str, Any]] | Mapping[str, Any] | None = None,
-    at_utc: datetime | float | int | None = None, short_cooldown_wait_s: float = DEFAULT_SHORT_COOLDOWN_WAIT_S,
-    turn_request_count: int = 0, turn_usage: TurnUsageSnapshot | None = None, turn_limit_scope: str | None = None,
+    source: RoutingSnapshot | Mapping[str, Any] | sqlite3.Connection, *, draft_id: str | None = None,
+    client: str | None = None, client_id: str | None = None, template: str | None = None, template_id: str | None = None,
+    requested_model: str | None = None, profile: RequestProfile | None = None, request_type: str = "TEXT_TOOL",
+    has_tool: bool = False, estimated_context_tokens: int = 0, requested_max_output: int | None = None,
+    simulated_failures: Sequence[Mapping[str, Any]] | Mapping[str, Any] | None = None, at_utc: datetime | float | int | None = None,
+    short_cooldown_wait_s: float = DEFAULT_SHORT_COOLDOWN_WAIT_S, turn_request_count: int = 0,
+    turn_usage: TurnUsageSnapshot | None = None, turn_limit_scope: str | None = None,
 ) -> SimResult:
     for nm, val in (("estimated_context_tokens", estimated_context_tokens), ("turn_request_count", turn_request_count),
                     ("requested_max_output", 0 if requested_max_output is None else requested_max_output)):
         if isinstance(val, bool) or not isinstance(val, int) or val < 0:
             raise SelectorValidationError(f"{nm} must be >= 0")
-    scope_norm = None
-    if turn_limit_scope is not None:
-        try:
-            scope_norm = normalize_turn_limit_scope(turn_limit_scope, default=None)
-        except CatalogValidationError as exc:
-            raise SelectorValidationError(str(exc)) from exc
+    try:
+        scope_norm = normalize_turn_limit_scope(turn_limit_scope, default=None) if turn_limit_scope is not None else None
+    except CatalogValidationError as exc:
+        raise SelectorValidationError(str(exc)) from exc
+    u_sess = 0 if scope_norm == "turn" else turn_request_count
     eff_tu = turn_usage or (
-        TurnUsageSnapshot(uniform_count=turn_request_count, uniform_session_count=0 if scope_norm == "turn" else turn_request_count)
+        TurnUsageSnapshot(uniform_count=turn_request_count, uniform_session_count=u_sess)
         if turn_request_count > 0 else None
     )
     view = build_live_routing_view(source, draft_id=draft_id) if isinstance(source, sqlite3.Connection) else source
@@ -196,10 +202,9 @@ def simulate(
         lid = str(_v(cand.leg, "id", ""))
         steps.extend(format_cand_hook_steps(cand))
         if (lg_raw := legs_raw.get(lid)) is None:
-            msg = f"Leg {lid} không tồn tại"
-            steps.append({"leg_id": lid, "result": "gate_blocked", "reason": msg})
+            steps.append({"leg_id": lid, "result": "gate_blocked", "reason": f"Leg {lid} không tồn tại"})
             s_hops.append(f"{lid} (gate)")
-            f_hops.append(f"{lid} ⛔ cổng: {msg}")
+            f_hops.append(f"{lid} ⛔ cổng: Leg {lid} không tồn tại")
             continue
         pid = str(_v(lg_raw, "provider_id", ""))
         prov = sim_provs.setdefault(pid, _sim_copy(provs_raw[pid])) if pid in provs_raw else None
@@ -228,21 +233,17 @@ def simulate(
     ps, pf = format_path_summary(s_hops, f_hops)
     if any_err and last_cls is not None:
         return _fail_result(last_cls, ps, pf, steps, None, tid, cid, prof.request_type)
-    msg_all = sel.reason or "Mọi leg trong chuỗi đều bị cổng chặn"
-    return SimResult(503, "gate_blocked_all", ps, pf, steps, None, "", True, msg_all, tid, cid, prof.request_type)
-
+    all_blk = sel.reason or "Mọi leg trong chuỗi đều bị cổng chặn"
+    return SimResult(503, "gate_blocked_all", ps, pf, steps, None, "", True, all_blk, tid, cid, prof.request_type)
 
 def simulate_routing(
     *, snapshot: RoutingSnapshot | None = None, draft_state: Mapping[str, Any] | None = None,
     catalog: Mapping[str, Any] | None = None, clients: Sequence[Mapping[str, Any]] = (),
     conn: sqlite3.Connection | None = None, draft_id: str | None = None, **kwargs: Any,
 ) -> SimResult:
-    if snapshot is not None:
-        src: Any = snapshot
-    elif draft_state is not None and catalog is not None:
-        src = overlay_draft_state(draft_state, catalog, clients)
-    elif conn is not None:
-        src = conn
-    else:
+    src: Any = snapshot if snapshot is not None else (
+        overlay_draft_state(draft_state, catalog, clients) if (draft_state is not None and catalog is not None) else conn
+    )
+    if src is None:
         raise SelectorValidationError("simulate_routing requires snapshot, (draft_state and catalog), or conn")
     return simulate(src, draft_id=draft_id, **kwargs)

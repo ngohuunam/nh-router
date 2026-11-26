@@ -82,3 +82,24 @@ def test_normalize_leg_error_script_body_rejects_empty_custom_rules_expansion() 
     )
     assert "5xx" not in res_wrap["error_script"]
     assert validate_error_script(res_wrap["error_script"])[0]
+
+
+def test_normalize_leg_error_script_body_full_script_without_preset_normalizes_custom_rules() -> None:
+    full_body = {
+        "error_script": {
+            "5xx": [{"action": "next_leg"}],
+            "429": [{"action": "next_leg"}],
+            "timeout": [{"action": "next_leg"}],
+            "stream_error": [{"action": "next_leg"}],
+            "key_exhausted": [{"action": "next_leg"}],
+            "4xx": [{"action": "next_leg"}],
+            "turn_limit": [{"action": "next_leg"}],
+            "auto_lock_keys": False,
+            "custom_rules": [{"id": "r1", "status_codes": "402, 403", "steps": ["next_leg"]}],
+        }
+    }
+    res = normalize_leg_error_script_body(full_body)
+    es = res["error_script"]
+    assert es["auto_lock_keys"] is False
+    assert es["custom_rules"][0]["status_codes"] == [402, 403]
+    assert es["custom_rules"][0]["steps"] == [{"action": "next_leg"}]

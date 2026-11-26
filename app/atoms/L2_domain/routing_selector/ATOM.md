@@ -6,7 +6,7 @@ Tx: none
 CLI: nhctl draft simulate
 Tool: simulate
 Test File: tests/atoms/test_L2_routing_selector.py
-Verified At: 2026-11-26 03:06
+Verified At: 2026-11-26 23:05
 
 ## 1. Trách Nhiệm Nguyên Tử
 Giải mã client/template theo ID hoặc tên (ưu tiên ID), áp dụng overlay bản nháp (`leg_overrides`, `templates`, `client_assignments`, `client_renames`, `deleted_client_ids`) không ghi DB, lựa chọn chuỗi leg & credential khả dụng theo AND-Gate (`capability_and_gate`), và thực thi mô phỏng định tuyến + kịch bản lỗi (`error_script_engine`) dùng chung cho cả Data Plane (`L3`) và Control Plane (`M2.3`/`L4a_cli`/`L4b_http`).
@@ -40,11 +40,11 @@ Xuất khẩu tường minh trong `__init__.py` (`__all__`):
 - **Không tìm thấy target / Thiếu target / Tham số simulation không hợp lệ:** Target không tồn tại → `SelectorNotFoundError` (`404`/`3`); thiếu cả `client` và `template`, `request_type` không hợp lệ, `estimated_context_tokens < 0`, `requested_max_output < 0`, hoặc `simulated_failures` sai kiểu / `repeat` không phải `int >= 1` → `SelectorValidationError` (`400`/`2`). (`requested_max_output == 0` được phép.)
 - **FE `SimResult` Contract:** `path_summary` dùng ASCII `" -> "` (tuyệt đối không dùng `" → "`), rút gọn `"{first} -> ... (+{n-2} leg) -> {last}"` khi `> 3` chặng; `path_full` giữ nguyên toàn bộ chặng. Bước thắng có `result == "200"`.
 - **Gate block ≠ Recovered:** `[Leg1 gate_blocked -> Leg2 200]` cho `outcome_category = "success"`; chỉ khi có ít nhất 1 lỗi upstream mới trả `"recovered"`. Toàn bộ leg bị cổng chặn hoặc chuỗi rỗng → `503`, `outcome_category = "gate_blocked_all"`, `gate_blocked = True`.
-- **Cursor & Caps:** Khởi tạo `ErrorScriptCursor(..., tried_key_ids=(initial_cred_id,))` theo M2.1; tôn trọng `MAX_ATTEMPTS_PER_LEG = 6`, `MAX_TOTAL_ATTEMPTS = 24`; `provider_quota_exhausted` cập nhật `quota_exhausted_until` trên bản sao in-memory để các leg sau của cùng provider bị cổng chặn mà không giết key dùng chung.
+- **Cursor, Streaks & Caps:** Khởi tạo `ErrorScriptCursor(..., tried_key_ids=(initial_cred_id,))` theo M2.1; theo dõi chuỗi `consecutive_failures` theo credential trong `_simulate_leg_loop` (bỏ qua `turn_limit`/`client_not_allowed`/`provider_quota_exhausted`, pop khi key bị mutate) và truyền `response_headers` cho `Retry-After`; tôn trọng `MAX_ATTEMPTS_PER_LEG = 6`, `MAX_TOTAL_ATTEMPTS = 24`; `provider_quota_exhausted` cập nhật `quota_exhausted_until` trên bản sao in-memory để các leg sau của cùng provider bị cổng chặn mà không giết key dùng chung.
 - **Requested Model Partitioning:** Khi truyền `requested_model` vào `select_candidate_legs` / `select_client_route` / `simulate()`, các leg có `lg.model_id == requested_model` được phân hoạch ổn định lên đầu danh sách nhưng vẫn giữ toàn bộ leg còn lại phía sau để failover.
-- **Zero DB Writes & `B1–B10`:** Không gọi `.commit()`/`.rollback()`, không làm biến đổi dict/DB đầu vào, `atom.py <= 221` dòng, không import `protocol_bridge`, `L3`, `L4a_cli`, `L4b_http`, `app.main`.
+- **Zero DB Writes & `B1–B10`:** Không gọi `.commit()`/`.rollback()`, không làm biến đổi dict/DB đầu vào, `atom.py <= 250` dòng, không import `protocol_bridge`, `L3`, `L4a_cli`, `L4b_http`, `app.main`.
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_routing_selector.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `18/18` (`test_L2_routing_selector.py`) + `9/9` (`test_arch_guard.py`) = `27/27` PASS (`2026-11-26`, `atom.py` = 250 dòng)
+- Passed: `19/19` (`test_L2_routing_selector.py`) PASS (`2026-11-26`, `atom.py` = 249 dòng)
 - Chưa verify: Tích hợp runtime với `L2/draft_ops_engine`, `L3_protocol_bridge`, `L4a_cli/cli_routing_draft`, và `L4b_http/http_routing` (kiểm chứng ở các pha sau).

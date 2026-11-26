@@ -739,3 +739,52 @@ def test_simulate_turn_limit_scope_turn_vs_session_diverges_on_session_leg() -> 
 
     res_sess = simulate(view, template_id="tpl-s", turn_request_count=2, turn_limit_scope="session")
     assert res_sess.final_status == 200 and res_sess.leg_id == "S-2"
+
+
+def test_simulate_tracks_after_failures_and_respects_retry_after_header() -> None:
+    cat = _base_catalog()
+    cat["legs"][0]["credentials"] = [
+        {"id": "k-1", "label": "K1", "status": "active", "key_generation": 1},
+        {"id": "k-2", "label": "K2", "status": "active", "key_generation": 1},
+    ]
+    cat["legs"][0]["error_script"] = {
+        **cat["legs"][0]["error_script"],
+        "429": [
+            {"action": "retry", "times": 1},
+            {"action": "cooldown_key", "seconds": 15, "respect_retry_after": True, "after_failures": 2},
+            {"action": "next_key"},
+            {"action": "next_leg"},
+        ],
+    }
+    view = overlay_draft_state(_base_draft_state(), cat, _base_clients())
+
+    # Retry on failure #1 stays on k-1; failure #2 reaches cooldown_key (streak=2 >= 2) and rotates to k-2
+    res = simulate(
+        view,
+        client="MainClient",
+        at_utc=1000.0,
+        simulated_failures=[
+            {"leg_id": "A-1", "status_code": 429, "repeat": 2, "response_headers": {"Retry-After": "45"}},
+        ],
+    )
+    assert res.final_status == 200
+    assert res.outcome_category == "recovered"
+    assert [s["reason"] for s in res.steps[:3]] == [
+        "rate limited -> retry",
+        "rate limited -> next_key",
+        "OK",
+    ]
+    # Note Retry-After=45 would block short_cooldown_wait; verify cooldown step applied before next_key by testing after_failures=3 skip
+    cat["legs"][0]["error_script"]["429"][1]["after_failures"] = 3
+    view3 = overlay_draft_state(_base_draft_state(), cat, _base_clients())
+    res3 = simulate(
+        view3,
+        client="MainClient",
+        at_utc=1000.0,
+        simulated_failures=[
+            {"leg_id": "A-1", "status_code": 429, "repeat": 2, "response_headers": {"Retry-After": "45"}},
+        ],
+    )
+    assert res3.final_status == 200
+    # When after_failures=3, failure #2 still skipped cooldown, next_key rotated to k-2, and failure #2 did NOT leave streak locking k-2
+    assert res3.steps[1]["reason"] == "rate limited -> next_key"

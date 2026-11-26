@@ -1,5 +1,6 @@
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { ifDefined } from "lit/directives/if-defined.js";
 import { apiDelete, apiGet, apiPatch, apiPost } from "../api/client";
 import "../components/common/badge";
 import "../components/common/button";
@@ -51,6 +52,8 @@ interface ProviderItem {
   quota_used_api?: number | null;
   reset_day?: number;
   last_balance_vnd?: number | null;
+  last_ping_ms?: number | null;
+  last_ping_status?: string;
   max_requests_per_turn?: number | null;
   allow_requests_per_turn?: number | null;
   turn_limit_scope?: TurnLimitScope;
@@ -176,6 +179,11 @@ export class NhScreenProviders extends LitElement {
   @state() private keyAllowTurns = "";
   @state() private keyTurnLimitScope: TurnLimitScope = "turn";
   @state() private keyCopyFromId = "";
+  @state() private keyStatus = "active";
+  @state() private keyInitialStatus = "active";
+  @state() private expandedProviders: Record<string, boolean> = {};
+  @state() private expandedLegs: Record<string, boolean> = {};
+  @state() private expiredCooldownIds: Record<string, boolean> = {};
   @state() private pendingDeleteCred: CredItem | null = null;
 
   private _loadSeq = 0;
@@ -211,6 +219,7 @@ export class NhScreenProviders extends LitElement {
     try {
       const cat = await apiGet<{ providers: ProviderItem[]; legs: LegItem[] }>("/api/routing/catalog");
       if (seq !== this._loadSeq) return;
+      this.expiredCooldownIds = {};
       this.providers = cat.providers ?? [];
       this.legs = cat.legs ?? [];
     } catch (err) {
@@ -219,6 +228,29 @@ export class NhScreenProviders extends LitElement {
     } finally {
       if (seq === this._loadSeq) this.loading = false;
     }
+  }
+
+  private _isProviderOpen(pId: string, hasBlockedKeys: boolean, hasSearch: boolean): boolean {
+    return this.expandedProviders[pId] ?? (hasBlockedKeys || hasSearch);
+  }
+
+  private _isLegOpen(legId: string, hasBlockedKeys: boolean): boolean {
+    return this.expandedLegs[legId] ?? hasBlockedKeys;
+  }
+
+  private _pinOpen(pId?: string, lId?: string): void {
+    if (pId) this.expandedProviders = { ...this.expandedProviders, [pId]: true };
+    if (lId) this.expandedLegs = { ...this.expandedLegs, [lId]: true };
+  }
+
+  private _toggleProvider(pId: string, currentOpen: boolean): void {
+    this.expandedProviders = { ...this.expandedProviders, [pId]: !currentOpen };
+  }
+
+  private _setAllProvidersOpen(ids: string[], open: boolean): void {
+    const next = { ...this.expandedProviders };
+    for (const id of ids) next[id] = open;
+    this.expandedProviders = next;
   }
 
   private _showDlg(id: string): void {
@@ -271,7 +303,7 @@ export class NhScreenProviders extends LitElement {
     }
   }
 
-  private async _testKey(credId: string): Promise<void> {
+  private async _testKey(credId: string, pId?: string, lId?: string): Promise<void> {
     try {
       const res = await apiPost<{ ok?: boolean; reactivated?: boolean; error?: string; latency_ms?: number }>(`/api/keys/${encodeURIComponent(credId)}/test`, {});
       pushToast({
@@ -280,16 +312,20 @@ export class NhScreenProviders extends LitElement {
           ? (res.reactivated ? "Key hoạt động bình thường (đã tự kích hoạt lại)" : "Key hoạt động bình thường")
           : `Kết quả probe: ${res.error || "cần kiểm tra"}`,
       });
-      if (res.ok) await this._load(false);
+      if (res.ok) {
+        this._pinOpen(pId, lId);
+        await this._load(false);
+      }
     } catch (err) {
       pushToast({ variant: "error", title: "Test key thất bại", description: err instanceof Error ? err.message : String(err) });
     }
   }
 
-  private async _reactivateKey(credId: string): Promise<void> {
+  private async _reactivateKey(credId: string, pId?: string, lId?: string): Promise<void> {
     this.busy = true;
     try {
       await apiPatch(`/api/keys/${encodeURIComponent(credId)}`, { status: "active" });
+      this._pinOpen(pId, lId);
       pushToast({ variant: "success", title: "Đã kích hoạt lại API Key" });
       await this._load(false);
     } catch (err) {
@@ -299,13 +335,27 @@ export class NhScreenProviders extends LitElement {
     }
   }
 
-  private _renderCredStatusBadge(c: CredItem) {
+  private _effectiveCredStatus(c: { id?: string; status?: string; cooldown_until?: number | null }): string {
     const st = (c.status || "active").toLowerCase();
+    if (st === "cooldown") {
+      if (c.id && this.expiredCooldownIds[c.id]) return "active";
+      if (typeof c.cooldown_until === "number" && c.cooldown_until > 0 && c.cooldown_until <= Date.now() / 1000) {
+        return "active";
+      }
+    }
+    return st;
+  }
+
+  private _renderCredStatusBadge(c: CredItem, pId?: string, lId?: string) {
+    const st = this._effectiveCredStatus(c);
     if (st === "active") return html`<nh-badge size="xs" variant="success" dot label="Active"></nh-badge>`;
     if (st === "cooldown") {
       const rem = c.cooldown_until ? Math.max(0, Math.ceil(c.cooldown_until - Date.now() / 1000)) : 0;
       return rem > 0
-        ? html`<nh-badge size="xs" variant="warning" dot label="Cooldown" cooldown-seconds=${rem} active-label="Active"></nh-badge>`
+        ? html`<nh-badge size="xs" variant="warning" dot label="Cooldown" cooldown-seconds=${rem} active-label="Active" @nh-cooldown-end=${() => {
+            this._pinOpen(pId, lId);
+            if (c.id) this.expiredCooldownIds = { ...this.expiredCooldownIds, [c.id]: true };
+          }}></nh-badge>`
         : html`<nh-badge size="xs" variant="warning" dot label="Cooldown"></nh-badge>`;
     }
     if (st === "dead") return html`<nh-badge size="xs" variant="error" dot label="Dead"></nh-badge>`;
@@ -468,10 +518,17 @@ export class NhScreenProviders extends LitElement {
 
   render() {
     const q = this.query.trim().toLowerCase();
+    const hasSearch = Boolean(q);
     const filtered = this.providers.filter((p) => {
       if (this.billingFilter !== "all" && p.billing_mode !== this.billingFilter) return false;
       if (!q) return true;
       return p.name.toLowerCase().includes(q) || this.legs.some((l) => l.provider_id === p.id && l.model_id.toLowerCase().includes(q));
+    });
+    const filteredIds = filtered.map((p) => p.id);
+    const allExpanded = filtered.length > 0 && filtered.every((p) => {
+      const pLegs = this.legs.filter((l) => l.provider_id === p.id);
+      const hasBlocked = pLegs.some((lg) => (lg.credentials ?? []).some((c) => this._effectiveCredStatus(c) !== "active"));
+      return this._isProviderOpen(p.id, hasBlocked, hasSearch);
     });
     const keyTargetLeg = this.legs.find((l) => l.id === this.keyTargetLegId);
     const providerKeyOptions = keyTargetLeg
@@ -487,11 +544,16 @@ export class NhScreenProviders extends LitElement {
           <h1 class="nh-page-title" tabindex="-1">Nhà cung cấp &amp; Keys</h1>
           <p class="nh-page-subtitle">${this.providers.length} provider · ${this.legs.length} leg đã khai báo</p>
         </div>
-        <nh-button variant="primary" size="sm" label="Thêm Provider" .icon=${icons.plus(14)} @nh-click=${() => {
-          this.provForm = { ...EMPTY_PROV };
-          this.provIsEdit = false;
-          this._showDlg("prov-dlg");
-        }}></nh-button>
+        <div class="nh-toolbar">
+          ${filtered.length > 0
+            ? html`<nh-button variant="ghost" size="sm" label=${allExpanded ? "Thu gọn" : "Mở hết"} @nh-click=${() => this._setAllProvidersOpen(filteredIds, !allExpanded)}></nh-button>`
+            : nothing}
+          <nh-button variant="primary" size="sm" label="Thêm Provider" .icon=${icons.plus(14)} @nh-click=${() => {
+            this.provForm = { ...EMPTY_PROV };
+            this.provIsEdit = false;
+            this._showDlg("prov-dlg");
+          }}></nh-button>
+        </div>
       </div>
 
       <nh-quick-filter
@@ -513,6 +575,41 @@ export class NhScreenProviders extends LitElement {
         ? html`<nh-empty-state heading="Không có Provider phù hợp" description="Thử xóa bộ lọc hoặc tạo Provider mới." action-label="Thêm Provider" @nh-empty-state-action=${() => { this.provForm = { ...EMPTY_PROV }; this.provIsEdit = false; this._showDlg("prov-dlg"); }}></nh-empty-state>`
         : filtered.map((p) => {
             const pLegs = this.legs.filter((l) => l.provider_id === p.id);
+            const enabledLegs = pLegs.filter((l) => l.enabled !== false).length;
+            const totalCreds = pLegs.reduce((sum, lg) => sum + (lg.credentials?.length ?? 0), 0);
+            const provBlockedCount = pLegs.reduce(
+              (sum, lg) => sum + (lg.credentials ?? []).filter((c) => this._effectiveCredStatus(c) !== "active").length,
+              0,
+            );
+            const activeCreds = totalCreds - provBlockedCount;
+            const isOpen = this._isProviderOpen(p.id, provBlockedCount > 0, hasSearch);
+            const uniqueModels = Array.from(new Set(pLegs.map((l) => l.model_id).filter(Boolean)));
+            const visibleModels = uniqueModels.slice(0, 4);
+            const extraModelsCount = Math.max(0, uniqueModels.length - visibleModels.length);
+            const maxCtx = pLegs.reduce((m, l) => Math.max(m, Number(l.allow_context_up_to ?? l.max_context ?? 0)), 0);
+            const allowedCapSet = new Set<LegCapKey>();
+            for (const lg of pLegs) {
+              if (lg.enabled === false) continue;
+              const lc = defaultLegCaps(lg.capabilities, lg.catalog_capabilities);
+              for (const k of LEG_CAP_KEYS) {
+                if (lc[k].supported && lc[k].mode === "allow") allowedCapSet.add(k);
+              }
+            }
+            const capSummary = LEG_CAP_KEYS.filter((k) => allowedCapSet.has(k)).join("+");
+            const ex = p.extra && typeof p.extra === "object" && !Array.isArray(p.extra) ? p.extra : {};
+            const uaMode = String(ex.ua_mode || "passthrough");
+            const uaVal = typeof ex.user_agent === "string" ? ex.user_agent.trim() : "";
+            const hdrObj = (ex.extra_headers && typeof ex.extra_headers === "object" && !Array.isArray(ex.extra_headers))
+              ? ex.extra_headers as Record<string, unknown>
+              : ((ex.headers && typeof ex.headers === "object" && !Array.isArray(ex.headers)) ? ex.headers as Record<string, unknown> : {});
+            const hdrCount = Object.keys(hdrObj).length;
+            const uaParts: string[] = [];
+            if (uaMode === "override" || uaMode === "fallback") uaParts.push(`UA: ${uaMode}${uaVal ? ` (${uaVal})` : ""}`);
+            else if (uaVal) uaParts.push(`UA: ${uaVal}`);
+            if (hdrCount > 0) uaParts.push(`+${hdrCount} hdr`);
+            const uaSummary = uaParts.join(" · ");
+            const pingMs = typeof p.last_ping_ms === "number" && p.last_ping_ms > 0 ? Math.round(p.last_ping_ms) : null;
+            const pingErr = p.last_ping_status === "error";
             const billingLabel = p.billing_mode === "topup"
               ? "Top-up"
               : (p.plan_name ? `Sub · ${p.plan_name}` : "Subscription");
@@ -522,26 +619,52 @@ export class NhScreenProviders extends LitElement {
             const metaTooltip = urlPreview.invalidUrl
               ? `Giao thức: ${protoInfo.shortName} (${p.protocol})\nBase URL: ${p.base_url}`
               : `Giao thức: ${protoInfo.shortName} (${p.protocol})\nGọi model: POST ${urlPreview.requestUrl}\nProbe API: GET ${urlPreview.probeUrl}\nXác thực: ${urlPreview.authHeaderSummary}`;
-            return html`<section class="nh-card nh-provider-card">
+            return html`<section class="nh-card nh-provider-card ${isOpen ? "nh-provider-card--open" : ""}" data-provider-id=${p.id}>
               <div class="nh-card__header nh-provider-card__header">
-                <div class="nh-provider-card__identity">
-                  <div class="nh-row-wrap">
-                    <nh-badge size="sm" variant="info" label=${p.prefix}></nh-badge>
-                    <strong>${p.name}</strong>
-                    <nh-badge size="sm" variant="neutral" label=${billingLabel}></nh-badge>
-                    <nh-badge size="sm" variant=${p.status === "active" ? "success" : "warning"} dot label=${p.status === "active" ? "Đang chạy" : "Tạm dừng"}></nh-badge>
-                    ${p.allow_requests_per_turn != null ? html`<nh-badge size="sm" variant="info" label=${`≤${p.allow_requests_per_turn}/${p.max_requests_per_turn ?? p.allow_requests_per_turn} ${p.turn_limit_scope === "session" ? "phiên" : "lượt"}`}></nh-badge>` : nothing}
-                  </div>
-                  <div class="nh-provider-card__meta" title=${metaTooltip}>
-                    <span class="nh-provider-card__proto">${protoInfo.shortName}</span>
-                    <span aria-hidden="true">·</span>
-                    <code class="nh-provider-card__url">${resolvedUrl}</code>
-                    ${p.billing_mode === "topup" && typeof p.last_balance_vnd === "number"
-                      ? html`<span aria-hidden="true">·</span><span>Số dư ${formatVnd(p.last_balance_vnd)}</span>`
+                <button
+                  type="button"
+                  class="nh-provider-card__toggle"
+                  aria-expanded=${isOpen ? "true" : "false"}
+                  @click=${() => this._toggleProvider(p.id, isOpen)}
+                >
+                  <span class="nh-provider-card__chevron" aria-hidden="true">${icons.chevronRight(15)}</span>
+                  <div class="nh-provider-card__identity">
+                    <div class="nh-row-wrap">
+                      <nh-badge size="sm" variant="info" label=${p.prefix}></nh-badge>
+                      <strong>${p.name}</strong>
+                      <nh-badge size="sm" variant="neutral" label=${billingLabel}></nh-badge>
+                      <nh-badge size="sm" variant=${p.status === "active" ? "success" : "warning"} dot label=${p.status === "active" ? "Đang chạy" : "Tạm dừng"}></nh-badge>
+                      ${provBlockedCount > 0 ? html`<nh-badge size="sm" variant="error" dot label=${`${provBlockedCount} key bị khóa`}></nh-badge>` : nothing}
+                      ${p.allow_requests_per_turn != null ? html`<nh-badge size="sm" variant="info" label=${`≤${p.allow_requests_per_turn}/${p.max_requests_per_turn ?? p.allow_requests_per_turn} ${p.turn_limit_scope === "session" ? "phiên" : "lượt"}`}></nh-badge>` : nothing}
+                    </div>
+                    <div class="nh-provider-card__meta" title=${metaTooltip}>
+                      <span class="nh-provider-card__proto">${protoInfo.shortName}</span>
+                      <span class="nh-provider-card__sep" aria-hidden="true">·</span>
+                      <code class="nh-provider-card__url">${resolvedUrl}</code>
+                      ${p.billing_mode === "topup" && typeof p.last_balance_vnd === "number"
+                        ? html`<span aria-hidden="true">·</span><span>Số dư ${formatVnd(p.last_balance_vnd)}</span>`
+                        : nothing}
+                      ${pingMs !== null
+                        ? html`<span aria-hidden="true">·</span><span class=${pingErr ? "nh-provider-card__stat--err" : ""}>Ping ${pingMs} ms</span>`
+                        : nothing}
+                    </div>
+                    <div class="nh-provider-card__stats">
+                      <span>${enabledLegs}/${pLegs.length} leg</span>
+                      <span aria-hidden="true">·</span>
+                      <span class=${provBlockedCount > 0 ? "nh-provider-card__stat--err" : ""}>${activeCreds}/${totalCreds} key</span>
+                      ${maxCtx > 0 ? html`<span aria-hidden="true">·</span><span>ctx ≤${formatTokens(maxCtx)}</span>` : nothing}
+                      ${capSummary ? html`<span aria-hidden="true">·</span><span>${capSummary}</span>` : nothing}
+                      ${uaSummary ? html`<span aria-hidden="true">·</span><span class="nh-provider-card__stat-ua">${uaSummary}</span>` : nothing}
+                    </div>
+                    ${visibleModels.length > 0
+                      ? html`<div class="nh-provider-card__models">
+                          ${visibleModels.map((m) => html`<span class="nh-provider-card__model-chip">${m}</span>`)}
+                          ${extraModelsCount > 0 ? html`<span class="nh-provider-card__model-chip">+${extraModelsCount}</span>` : nothing}
+                        </div>`
                       : nothing}
                   </div>
-                </div>
-                <div class="nh-toolbar">
+                </button>
+                <div class="nh-toolbar nh-provider-card__actions">
                   <nh-external-link href=${p.billing_mode === "topup" ? (p.topup_url || "") : (p.manage_url || "")} label=${p.billing_mode === "topup" ? "Nạp tiền" : "Trang gói"}></nh-external-link>
                   <nh-button size="sm" variant="ghost" label="Probe API" .icon=${icons.refresh(13)} @nh-click=${() => void this._probeProvider(p.id)}></nh-button>
                   <nh-button size="sm" variant="secondary" label="+ Leg" @nh-click=${() => {
@@ -584,8 +707,15 @@ export class NhScreenProviders extends LitElement {
                     reset-text=${p.reset_day ? `Reset ngày ${p.reset_day}` : ""}
                   ></nh-quota-bar>`
                 : nothing}
-              <div class="nh-stack">
-                ${pLegs.map((l) => {
+              <div
+                class="nh-provider-card__body"
+                hidden=${ifDefined(!isOpen ? "until-found" : undefined)}
+                @beforematch=${() => { this.expandedProviders = { ...this.expandedProviders, [p.id]: true }; }}
+              >
+                <div class="nh-stack">
+                  ${pLegs.length === 0
+                    ? html`<span class="nh-kpi-sub">Chưa có leg nào — bấm + Leg để khai báo model.</span>`
+                    : pLegs.map((l) => {
                   const legCaps = defaultLegCaps(l.capabilities, l.catalog_capabilities);
                   const allowedCaps = LEG_CAP_KEYS.filter((k) => legCaps[k].supported && legCaps[k].mode === "allow");
                   const ctxMeta = `ctx ${formatTokens(l.allow_context_up_to ?? l.max_context)}/${formatTokens(l.max_context)}`;
@@ -595,15 +725,31 @@ export class NhScreenProviders extends LitElement {
                   const turnMeta = l.allow_requests_per_turn != null
                     ? ` · ≤${l.allow_requests_per_turn}/${l.max_requests_per_turn ?? l.allow_requests_per_turn} ${l.turn_limit_scope === "session" ? "phiên" : "lượt"}`
                     : "";
-                  const legTitle = l.name && l.name !== l.model_id ? `${l.name} (${l.id}) · ${l.model_id}` : `${l.id} · ${l.model_id}`;
+                  const creds = l.credentials ?? [];
+                  const blockedCreds = creds.filter((c) => this._effectiveCredStatus(c) !== "active");
+                  const activeCount = creds.length - blockedCreds.length;
+                  const legBadgeText = !l.enabled
+                    ? "Tắt"
+                    : (creds.length > 0 && activeCount === 0
+                        ? "Key bị khóa"
+                        : (blockedCreds.length > 0 ? `${blockedCreds.length} key khóa` : "Bật"));
+                  const legBadgeVariant = !l.enabled
+                    ? "neutral"
+                    : (creds.length > 0 && activeCount === 0 ? "error" : (blockedCreds.length > 0 ? "warning" : "success"));
+                  const keyCountTxt = blockedCreds.length > 0 ? `${activeCount}/${creds.length} key hoạt động` : `${creds.length} key`;
+                  const legTitle = l.name && l.name !== l.model_id ? `${l.name} (${l.id})` : l.id;
                   return html`<nh-collapsible
                   variant="lane"
+                  ?open=${this._isLegOpen(l.id, blockedCreds.length > 0)}
+                  @nh-toggle=${(e: CustomEvent<{ open: boolean }>) => {
+                    this.expandedLegs = { ...this.expandedLegs, [l.id]: Boolean(e.detail?.open) };
+                  }}
                   heading=${legTitle}
-                  badge-text=${l.enabled ? "Bật" : "Tắt"}
-                  badge-variant=${l.enabled ? "success" : "neutral"}
-                  summary-meta=${`${ctxMeta}${outMeta}${turnMeta} · ${allowedCaps.join("+") || "block hết"} · ${l.credentials?.length ?? 0} key`}
+                  badge-text=${legBadgeText}
+                  badge-variant=${legBadgeVariant}
+                  summary-meta=${`${l.model_id} · ${ctxMeta}${outMeta}${turnMeta} · ${allowedCaps.join("+") || "block hết"} · ${keyCountTxt}`}
                   .actions=${html`
-                    <nh-button size="sm" variant="ghost" label="+ Key" @nh-click=${() => { this.keyTargetLegId = l.id; this.keyEditCredId = ""; this.keyLabel = ""; this.keySecret = ""; this.keyMaxTurns = ""; this.keyAllowTurns = ""; this.keyTurnLimitScope = "turn"; this.keyCopyFromId = ""; this._showDlg("key-dlg"); }}></nh-button>
+                    <nh-button size="sm" variant="ghost" label="+ Key" @nh-click=${() => { this.keyTargetLegId = l.id; this.keyEditCredId = ""; this.keyLabel = ""; this.keySecret = ""; this.keyMaxTurns = ""; this.keyAllowTurns = ""; this.keyTurnLimitScope = "turn"; this.keyCopyFromId = ""; this.keyStatus = "active"; this.keyInitialStatus = "active"; this._showDlg("key-dlg"); }}></nh-button>
                     <nh-button size="sm" variant="ghost" label="Nhân bản" .icon=${icons.copy(13)} @nh-click=${() => {
                       this.legCopyCredIds = (l.credentials ?? []).map((c) => c.id);
                       this.legForm = this._buildLegFormFromItem(l, true);
@@ -621,13 +767,15 @@ export class NhScreenProviders extends LitElement {
                   .body=${html`<div class="nh-stack">
                     ${(l.credentials ?? []).length === 0
                       ? html`<span class="nh-kpi-sub">Chưa gắn API key hoặc OAuth nào.</span>`
-                      : (l.credentials ?? []).map((c) => c.cred_type === "oauth"
-                          ? html`<nh-oauth-row provider-name=${p.name} account-email=${c.oauth_email || c.label} status=${c.status === "active" ? "connected" : "expired"} @nh-oauth-action=${() => void this._probeProvider(p.id)}></nh-oauth-row>`
-                          : html`<div class="nh-key-item" data-cred-id=${c.id} data-cred-status=${c.status || "active"}>
-                              <div class="nh-between">
-                                <div class="nh-row-wrap">
+                      : (l.credentials ?? []).map((c) => {
+                          const effSt = this._effectiveCredStatus(c);
+                          return c.cred_type === "oauth"
+                          ? html`<nh-oauth-row provider-name=${p.name} account-email=${c.oauth_email || c.label} status=${effSt === "active" ? "connected" : "expired"} @nh-oauth-action=${() => void this._probeProvider(p.id)}></nh-oauth-row>`
+                          : html`<div class="nh-key-item" data-cred-id=${c.id} data-cred-status=${effSt}>
+                              <div class="nh-between nh-key-item__row">
+                                <div class="nh-row-wrap nh-key-item__info">
                                   <span style="font-size:0.75rem;font-weight:600;">${c.label}</span>
-                                  ${this._renderCredStatusBadge(c)}
+                                  ${this._renderCredStatusBadge(c, p.id, l.id)}
                                   ${c.allow_requests_per_turn != null ? html`<nh-badge size="xs" variant="info" label=${`≤${c.allow_requests_per_turn}/${c.max_requests_per_turn ?? c.allow_requests_per_turn} ${c.turn_limit_scope === "session" ? "phiên" : "lượt"}`}></nh-badge>` : nothing}
                                   <nh-masked-secret
                                     kind="secret"
@@ -640,9 +788,9 @@ export class NhScreenProviders extends LitElement {
                                     @nh-secret-hide=${() => this._clearRevealed(c.id)}
                                   ></nh-masked-secret>
                                 </div>
-                                <div class="nh-row-wrap">
-                                  ${(c.status || "active") !== "active"
-                                    ? html`<nh-button size="sm" variant="secondary" label="Kích hoạt lại" ?disabled=${this.busy} @nh-click=${() => void this._reactivateKey(c.id)}></nh-button>`
+                                <div class="nh-row-wrap nh-key-item__actions">
+                                  ${effSt !== "active"
+                                    ? html`<nh-button size="sm" variant="secondary" label="Kích hoạt lại" ?disabled=${this.busy} @nh-click=${() => void this._reactivateKey(c.id, p.id, l.id)}></nh-button>`
                                     : nothing}
                                   <nh-button size="sm" variant="ghost" label="Sửa" @nh-click=${() => {
                                     this.keyTargetLegId = l.id;
@@ -653,17 +801,21 @@ export class NhScreenProviders extends LitElement {
                                     this.keyMaxTurns = c.max_requests_per_turn != null ? String(c.max_requests_per_turn) : "";
                                     this.keyAllowTurns = c.allow_requests_per_turn != null ? String(c.allow_requests_per_turn) : "";
                                     this.keyTurnLimitScope = c.turn_limit_scope === "session" ? "session" : "turn";
+                                    this.keyStatus = effSt;
+                                    this.keyInitialStatus = effSt;
                                     this._showDlg("key-dlg");
                                   }}></nh-button>
-                                  <nh-button size="sm" variant="ghost" label="Test" @nh-click=${() => void this._testKey(c.id)}></nh-button>
+                                  <nh-button size="sm" variant="ghost" label="Test" @nh-click=${() => void this._testKey(c.id, p.id, l.id)}></nh-button>
                                   <nh-button size="sm" variant="ghost" .icon=${icons.trash(13)} icon-only aria-label=${`Xóa key ${c.label}`} @nh-click=${() => { this.pendingDeleteCred = c; this._showDlg("key-del-dlg"); }}></nh-button>
                                 </div>
                               </div>
-                              ${c.last_error?.trim() ? html`<div class="nh-key-item__error">${c.last_error}</div>` : nothing}
-                            </div>`)}
+                              ${effSt !== "active" && c.last_error?.trim() ? html`<div class="nh-key-item__error">${c.last_error}</div>` : nothing}
+                            </div>`;
+                        })}
                   </div>`}
                 ></nh-collapsible>`;
                 })}
+                </div>
               </div>
             </section>`;
           })}
@@ -686,6 +838,7 @@ export class NhScreenProviders extends LitElement {
         keyAllowTurns: this.keyAllowTurns,
         keyTurnLimitScope: this.keyTurnLimitScope,
         keyCopyFromId: this.keyCopyFromId,
+        keyStatus: this.keyStatus,
         deleteConfirmTitle: this.pendingDeleteCred?.label ?? "",
         busy: this.busy,
         onProvField: (k, v) => this._updateProvField(k, v),
@@ -749,6 +902,7 @@ export class NhScreenProviders extends LitElement {
           } else if (k === "allow_requests_per_turn") this.keyAllowTurns = v;
         },
         onKeyCopyFromChange: (credId: string) => { this.keyCopyFromId = credId; },
+        onKeyStatusToggle: (active: boolean) => { this.keyStatus = active ? "active" : "disabled"; },
         onKeySave: () => {
           if (this.busy) return;
           void (async () => {
@@ -758,6 +912,9 @@ export class NhScreenProviders extends LitElement {
                 const patch = {
                   label: this.keyLabel.trim() || "Key",
                   turn_limit_scope: this.keyTurnLimitScope === "session" ? "session" : "turn",
+                  ...(this.keyStatus !== this.keyInitialStatus
+                    ? { status: this.keyStatus === "active" ? "active" : "disabled" }
+                    : {}),
                   ...this._turnLimitBody(this.keyMaxTurns, this.keyAllowTurns),
                 };
                 await apiPatch(`/api/keys/${encodeURIComponent(this.keyEditCredId)}`, patch);
@@ -778,6 +935,9 @@ export class NhScreenProviders extends LitElement {
                 this.querySelector<NhDialog>("#key-dlg")?.close();
                 pushToast({ variant: "success", title: this.keyCopyFromId ? "Đã chép API Key" : "Đã lưu API Key" });
               }
+              const savedLegId = this.keyTargetLegId;
+              const savedProvId = this.legs.find((l) => l.id === savedLegId)?.provider_id;
+              this._pinOpen(savedProvId, savedLegId);
               await this._load(false);
             } catch (e) {
               pushToast({ variant: "error", title: this.keyEditCredId ? "Cập nhật Key thất bại" : "Lưu Key thất bại", description: e instanceof Error ? e.message : String(e) });

@@ -33,7 +33,9 @@ from app.atoms.L3_protocol_bridge.upstream_exec_types import (AttemptTrace, Exec
     StreamConcurrencyError, StreamConsumerResult, UpstreamExecutionOutcome, _cid, _f, acquire_stream_slot,
     get_active_stream_count, reset_stream_semaphores)
 from app.atoms.L3_protocol_bridge.upstream_http_probe import probe_http_get_json, probe_target_http, send_upstream_attempt
-from app.atoms.L3_protocol_bridge.upstream_stream_outcome import handle_attempt_failure, handle_non_stream_success, handle_stream_success
+from app.atoms.L3_protocol_bridge.upstream_stream_outcome import (
+    handle_attempt_failure, handle_non_stream_success, handle_stream_success, maybe_sleep_retry,
+)
 
 
 async def _run_route(
@@ -56,16 +58,12 @@ async def _run_route(
     any_leg_dispatched, last_resp_err_body, last_stream_wt = False, None, None
     excluded_creds: set[str] = set()
 
-    def _fail(
-        st: int, cat: str, ec: str, em: str, body: dict[str, Any] | None = None,
-        rh: dict[str, str] | None = None, stream_wire_trace: dict[str, Any] | None = None,
-    ) -> UpstreamExecutionOutcome:
+    def _fail(st: int, cat: str, ec: str, em: str, body: dict[str, Any] | None = None,
+              rh: dict[str, str] | None = None, stream_wire_trace: dict[str, Any] | None = None) -> UpstreamExecutionOutcome:
         err_ws = body.get("wire_shape") if isinstance(body, Mapping) else None
-        return UpstreamExecutionOutcome(
-            False, st, cat, ec, em, body or {"error": {"message": em, "type": ec}}, rh or {},
+        return UpstreamExecutionOutcome(False, st, cat, ec, em, body or {"error": {"message": em, "type": ec}}, rh or {},
             attempts=tuple(attempts), known_secrets=tuple(secrets), warnings=tuple(warnings),
-            error_wire_shape=err_ws, stream_wire_trace=stream_wire_trace,
-        )
+            error_wire_shape=err_ws, stream_wire_trace=stream_wire_trace)
 
     ctx = get_log_context()
     tpl_name = str(_f(selection.template, "name", ""))
@@ -206,6 +204,7 @@ async def _run_route(
                     and resolve_reactive_exhaust_target(cand.provider, cand.leg, cred)[0] == "credential"):
                 excluded_creds.add(cid)
             if dec.directive in ("retry", "next_key"):
+                await maybe_sleep_retry(dec.retry_delay_ms if dec.directive == "retry" else 0)
                 cur = dec.cursor
                 continue
             if cls.failure_kind == "turn_limit_reached" and (

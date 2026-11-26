@@ -361,3 +361,91 @@ def test_post_test_key_respects_concurrent_disabled_race_and_reactivates_prior_d
     _ = (asyncio, ThreadPoolExecutor, orig_probe)
 
 
+def test_post_test_key_clears_stale_last_error_when_already_active(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    from app.atoms.L1_persistence.repo_catalog_clients import add_leg_credential, get_leg, update_credential_status
+    from app.atoms.L1_persistence.sqlite_tx import read_connection
+
+    db_file = tmp_path / "keys_stale_active.db"
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-secret-keys-stale")
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    monkeypatch.delenv("NH_ADMIN_TOKEN", raising=False)
+    init_database(db_file)
+    with transaction(db_file) as tx:
+        create_provider(
+            tx,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.openai.com/v1", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        create_leg(tx, {"id": "P-1", "name": "L1", "provider_id": "p1", "model_id": "gpt-5"})
+        cred = add_leg_credential(tx, "P-1", {"label": "ActiveStale", "secret": "sk-stale-1111"})
+        update_credential_status(tx, cred["id"], status="active", last_error="429 RESOURCE_EXHAUSTED")
+
+    init_bridge_pool(
+        BridgePoolConfig(),
+        transport=httpx.MockTransport(lambda req: httpx.Response(200, json={"data": [{"id": "gpt-5"}]})),
+        reset_sidecar=True,
+    )
+    try:
+        app = FastAPI()
+        app.state.db_path = db_file
+        app.include_router(router)
+        with TestClient(app) as client:
+            res = client.post(f"/api/keys/{cred['id']}/test", headers={"Origin": "http://127.0.0.1:8000"}, json={})
+            assert res.status_code == 200
+            body = res.json()
+            assert body["ok"] is True and body["reactivated"] is False
+        with read_connection(db_file) as rx:
+            c_after = get_leg(rx, "P-1")["credentials"][0]
+            assert c_after["status"] == "active" and c_after["last_error"] == ""
+    finally:
+        reset_bridge_pool(reset_sidecar=True)
+
+
+def test_http_key_patch_active_and_probe_ok_reset_failure_streaks(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    from app.atoms.L1_persistence.repo_catalog_clients import add_leg_credential
+    from app.atoms.L2_domain.error_script_custom_rules import peek_cred_failures, record_cred_failure
+
+    db_file = tmp_path / "keys_streak_reset.db"
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-secret-keys-streak")
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    monkeypatch.delenv("NH_ADMIN_TOKEN", raising=False)
+    init_database(db_file)
+    with transaction(db_file) as tx:
+        create_provider(
+            tx,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.openai.com/v1", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        create_leg(tx, {"id": "P-1", "name": "L1", "provider_id": "p1", "model_id": "gpt-5"})
+        cred = add_leg_credential(tx, "P-1", {"label": "StreakKey", "secret": "sk-streak-1111"})
+
+    app = FastAPI()
+    app.state.db_path = db_file
+    app.include_router(router)
+    hdr = {"Origin": "http://127.0.0.1:8000"}
+
+    record_cred_failure(cred["id"], "P-1")
+    assert peek_cred_failures(cred["id"], "P-1") == 1
+    with TestClient(app) as client:
+        r_patch = client.patch(f"/api/keys/{cred['id']}", headers=hdr, json={"status": "active"})
+        assert r_patch.status_code == 200
+    assert peek_cred_failures(cred["id"], "P-1") == 0
+
+    record_cred_failure(cred["id"], "P-1")
+    assert peek_cred_failures(cred["id"], "P-1") == 1
+    init_bridge_pool(
+        BridgePoolConfig(),
+        transport=httpx.MockTransport(lambda req: httpx.Response(200, json={"data": [{"id": "gpt-5"}]})),
+        reset_sidecar=True,
+    )
+    try:
+        with TestClient(app) as client:
+            r_probe = client.post(f"/api/keys/{cred['id']}/test", headers=hdr, json={})
+            assert r_probe.status_code == 200 and r_probe.json()["ok"] is True
+        assert peek_cred_failures(cred["id"], "P-1") == 0
+    finally:
+        reset_bridge_pool(reset_sidecar=True)
+
+

@@ -1775,3 +1775,106 @@ def test_diamond_dag_skips_dead_cred_across_branches_but_allows_403_cna_retry(
     out_cna = asyncio.run(_run_cna())
     assert out_cna.ok is True and out_cna.leg.id == "leg-shared"
     assert seen_cna == [("Bearer sk-shared-1111", "BranchA/1.0"), ("Bearer sk-shared-1111", "BranchB/1.0")]
+
+
+def test_executor_custom_rule_event_retry_after_delay_and_after_failures_filter(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import time as _time
+    from app.atoms.L0_foundation.log_correlation import LogCorrelationContext, RequestEventCollector, bind_log_context
+    from app.atoms.L2_domain.error_script_custom_rules import clear_all_failure_streaks
+    from app.atoms.L3_protocol_bridge import upstream_stream_outcome as uso_pkg
+
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", Fernet.generate_key().decode())
+    clear_all_failure_streaks()
+    db_path = tmp_path / "es_exec_full.db"
+    reset_snapshot_store()
+    init_database(db_path)
+
+    es = {
+        "5xx": [{"action": "retry", "times": 1, "delay_ms": 10}, {"action": "next_leg"}],
+        "429": [{"action": "cooldown_key", "seconds": 15, "respect_retry_after": True, "after_failures": 2}, {"action": "next_key"}, {"action": "next_leg"}],
+        "timeout": [{"action": "next_leg"}],
+        "stream_error": [{"action": "next_leg"}],
+        "key_exhausted": [{"action": "next_leg"}],
+        "4xx": [{"action": "retry", "times": 1}, {"action": "next_leg"}],
+        "custom_rules": [{"id": "cr-waf", "name": "WAF451", "status_codes": [451], "body_pattern": "waf", "steps": [{"action": "next_leg"}]}],
+    }
+    with transaction(db_path) as conn:
+        create_provider(conn, {
+            "id": "p-es", "name": "PES", "prefix": "ES", "base_url": "http://127.0.0.1:9215",
+            "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+        })
+        create_leg(conn, {"id": "ES-1", "provider_id": "p-es", "name": "ES1", "model_id": "gpt-5", "error_script": es})
+        add_leg_credential(conn, "ES-1", {"id": "k-es-1", "cred_type": "api_key", "label": "k1", "secret": "sk-es-1-1111"})
+        add_leg_credential(conn, "ES-1", {"id": "k-es-2", "cred_type": "api_key", "label": "k2", "secret": "sk-es-2-2222"})
+        ctx = build_ui_admin_context({"origin": "http://127.0.0.1", "host": "127.0.0.1"}, method="POST", client_host="127.0.0.1")
+        d = create_draft(conn, ctx)
+        create_template(conn, ctx, d["draft_id"], name="T-ES", id="tpl-es")
+        add_leg(conn, ctx, d["draft_id"], template_id="tpl-es", leg_id="ES-1")
+        assign_template(conn, ctx, d["draft_id"], client_id="cli-assistant", request_type="TEXT_TOOL", template_id="tpl-es")
+        commit_draft(conn, ctx, d["draft_id"], base_version=d["base_version"])
+
+    snap = refresh_snapshot_from_db(db_path, force=True)
+    inb = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions", headers={},
+        payload={"model": "router", "messages": [{"role": "user", "content": "hi"}]},
+        client_id="cli-assistant", request_id="req-es-e2e",
+    )
+    sel = select_candidate_legs(snap, inb.profile, client_id="cli-assistant")
+
+    slept_ms: list[int] = []
+    orig_sleep = uso_pkg.atom.maybe_sleep_retry
+
+    async def _track_sleep(delay_ms: int) -> None:
+        if delay_ms > 0:
+            slept_ms.append(delay_ms)
+        await orig_sleep(delay_ms)
+
+    monkeypatch.setattr(uso_pkg.atom, "maybe_sleep_retry", _track_sleep)
+    monkeypatch.setattr("app.atoms.L3_protocol_bridge.upstream_http_executor.atom.maybe_sleep_retry", _track_sleep)
+
+    calls = {"n": 0}
+
+    def _handler(req: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        n = calls["n"]
+        # Req 1: k-es-1 -> 400 (client 4xx ignored for streak) -> retry -> k-es-1 -> 429 (streak=1 < 2, skip cooldown!) -> next_key k-es-2 -> 200
+        if n == 1:
+            return httpx.Response(400, json={"error": {"message": "bad_request"}})
+        if n == 2:
+            return httpx.Response(429, headers={"Retry-After": "45"}, json={"error": {"message": "rate limit 1"}})
+        if n == 3:
+            return httpx.Response(200, json={"id": "ok1", "model": "gpt-5", "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "r1"}}]})
+        # Req 2: k-es-1 still active -> 429 (streak=2 >= 2, cooldown Retry-After=45s!) -> next_key k-es-2 -> 500 (delay_ms=10) -> retry -> 200
+        if n == 4:
+            return httpx.Response(429, headers={"Retry-After": "45"}, json={"error": {"message": "rate limit 2"}})
+        if n == 5:
+            return httpx.Response(500, json={"error": {"message": "srv"}})
+        if n == 6:
+            return httpx.Response(200, json={"id": "ok2", "model": "gpt-5", "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "r2"}}]})
+        # Req 3: 451 custom rule WAF451
+        return httpx.Response(451, text="Blocked by WAF firewall")
+
+    async def _run(collector: RequestEventCollector):
+        with bind_log_context(LogCorrelationContext(request_id="req-es-e2e"), collector=collector):
+            async with httpx.AsyncClient(transport=httpx.MockTransport(_handler), follow_redirects=False) as client:
+                r1 = await execute_upstream_request(inb, sel, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(db_path=db_path))
+                r2 = await execute_upstream_request(inb, sel, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(db_path=db_path))
+                sel_waf = select_candidate_legs(refresh_snapshot_from_db(db_path, force=True), inb.profile, client_id="cli-assistant")
+                r3 = await execute_upstream_request(inb, sel_waf, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(db_path=db_path))
+                return r1, r2, r3
+
+    col = RequestEventCollector()
+    now_before = _time.time()
+    out1, out2, out3 = asyncio.run(_run(col))
+    assert out1.ok is True and out1.cred.cred_id == "k-es-2"
+    assert slept_ms == [10]
+    assert out2.ok is True and out2.cred.cred_id == "k-es-2"
+    assert out3.ok is False and out3.status_code == 451 and out3.attempts[0].script_action == "next_leg"
+    with sqlite3.connect(db_path) as conn:
+        st1, cd1 = conn.execute("SELECT status, cooldown_until FROM leg_credentials WHERE id = 'k-es-1'").fetchone()
+    assert st1 == "cooldown" and cd1 is not None and cd1 >= now_before + 35.0
+    assert any(ev.get("event_code") == "NH_ES_CUSTOM_RULE_MATCHED" and ev["context"]["rule_id"] == "cr-waf" for ev in col.events)
+    clear_all_failure_streaks()

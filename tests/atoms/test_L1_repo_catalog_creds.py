@@ -225,3 +225,24 @@ def test_cred_ceiling_removal_and_delete_blocked_when_leg_has_turn_limit_stop(tm
         cleared_c2 = update_leg_credential(conn, c2["id"], {"max_requests_per_turn": None})
         assert cleared_c2["max_requests_per_turn"] is None
         delete_leg_credential(conn, c2["id"])
+
+
+def test_clean_expired_cooldowns_clears_last_error_only_when_expired(tmp_path: Path) -> None:
+    db = tmp_path / "creds_cd_err.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "m1"})
+        c_exp = add_leg_credential(conn, "P-1", {"label": "Expired", "secret": "sk-exp-111111"})
+        c_live = add_leg_credential(conn, "P-1", {"label": "Unexpired", "secret": "sk-live-222222"})
+        update_credential_status(conn, c_exp["id"], status="cooldown", cooldown_until=100.0, last_error="429 rate_limit_exceeded")
+        update_credential_status(conn, c_live["id"], status="cooldown", cooldown_until=500.0, last_error="429 still waiting")
+
+        assert clean_expired_cooldowns(conn, now=200.0) == 1
+        row_exp = conn.execute("SELECT status, cooldown_until, last_error FROM leg_credentials WHERE id = ?", (c_exp["id"],)).fetchone()
+        row_live = conn.execute("SELECT status, cooldown_until, last_error FROM leg_credentials WHERE id = ?", (c_live["id"],)).fetchone()
+        assert tuple(row_exp) == ("active", 0.0, "")
+        assert tuple(row_live) == ("cooldown", 500.0, "429 still waiting")

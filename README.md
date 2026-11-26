@@ -4,10 +4,10 @@
 
 # nh-router
 
-![UI Tests](https://img.shields.io/badge/UI%20Vitest-155%2F155%20PASS-047857)
+![UI Tests](https://img.shields.io/badge/UI%20Vitest-163%2F163%20PASS-047857)
 ![UI Components](https://img.shields.io/badge/UI%20Components-30%2F30%20APPROVED-047857)
-![Backend Tests](https://img.shields.io/badge/Backend%20Tests-0.4.8%20Verified-047857)
-![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-114%2F114%20APPROVED-047857)
+![Backend Tests](https://img.shields.io/badge/Backend%20Tests-0.4.15%20Verified-047857)
+![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-115%2F115%20APPROVED-047857)
 
 **Proxy định tuyến AI đa giao thức 4×4, Agent-First & kiểm soát chi phí minh bạch** cho các coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Gemini CLI, Hermes...).  
 Nguyên tắc cốt lõi: **Router chỉ định tuyến, biên dịch giao thức chuẩn mực và ghi log siêu dữ liệu — không quản lý hay cắt xén context hội thoại của bạn.**
@@ -32,12 +32,12 @@ flowchart LR
 
 ---
 
-## Trạng thái dự án (cập nhật `2026-11-25`)
+## Trạng thái dự án (cập nhật `2026-11-26`)
 
 | Thành phần | Trạng thái hiện tại | Chi tiết |
 |---|---|---|
-| **Web UI (`ui/`)** | **Đã hoàn thiện (`v0.4.8`, `ui/dist/` sẵn sàng)** | `30/30` components `APPROVED`, `155/155` Vitest (`39` files, `0` cảnh báo Lit): cấu hình Provider UA 3-mode & custom headers (`#prov-dlg`), badge trạng thái/lỗi & nút **"Kích hoạt lại"** API key, Chain Hook nodes & Composable Sub-chains (lọc vòng lặp ở Studio & `screen-clients`, đồng bộ `hookDraft` qua SSE `A6`), `<nh-error-script-dialog>` 7 lớp chuyển `turn_limit` (`stop`/HTTP `400` khóa theo active-ceiling) từ template xuống leg, `<nh-segmented>` `turn_limit_scope` (`Theo lượt prompt` / `Theo phiên`) ở Provider/Leg/Key/Simulator, bản vá `UI-01..UI-09` (`REM-21..REM-25`), `EX-01`, `BUG-78..88`, URL/Header preview, ngày/giờ & copy ID, & badge `v0.4.8` (`tsc && vite build` PASS). |
-| **Backend (`v0.4.8`)** | **Hoàn tất `v0.4.8` (`M1–M4 + M6`) trên nền `M0–M6` + `M7 R1–R2` + System Tray + Logging + Wire Trace `0.3.7` + Audit `0.3.8–0.4.2` (`114/114` Micro-Atoms `APPROVED`)** | Đã triển khai hoàn chỉnh theo `B1–B10` (`114` Micro-Atoms `APPROVED`, SQLite WAL `20` bảng + `25` indexes + `44` DDL + `32` migrations, thêm `outbound_ua_policy`, `repo_catalog_policy`, `403 client_not_allowed` `force_next_leg=True`, key reactivation + `disabled`, `schema_chain_ddl` / `repo_template_chains` / `chain_expander` / `draft_ops_chains` + cycle guard, `turn_limit_validator` + per-leg `error_script["turn_limit"]`, `turn_session_tracker` `turn`/`session`), `protocol-bridge 1.0.0` (`41` exports + Wire Trace Self-Heal), System Tray + Tailscale Serve `--no-proxy-headers`, CLI `nhctl` `22/22` parity + `draft hook\|subchain` + `key update --status` + `provider create/update --ua-mode/--headers-json/--turn-limit-scope` + `draft simulate --turn-limit-scope`, và khôi phục + live probe Xingchi HTTP `200` trên `data/nh_router.db`. **M7 Rounds 3–5 để ngỏ (`DEFERRED / OPTIONAL`).** |
+| **Web UI (`ui/`)** | **Đã hoàn thiện (`v0.4.15`, `ui/dist/` sẵn sàng)** | `30/30` components `APPROVED`, `163/163` Vitest (`39` files, `0` cảnh báo Lit): bản vá audit `0.4.15` (`custom_rules` ReDoS/length/count, ghim mở Provider/Leg sau kích hoạt/probe/cooldown, giữ `_statusDraftText` & `res.error_script`, `@media` mobile/forced-colors) trên nền `<nh-error-script-dialog>` (`0.4.14`), ẩn `last_error` (`0.4.13`), Provider cards (`0.4.12`), auto-mở leg khóa (`0.4.11`), CSS Grid `<nh-collapsible>` (`0.4.10`), mobile Providers (`0.4.9`), M5 `0.4.8`, & badge `v0.4.15` (`tsc && vite build` PASS). |
+| **Backend (`v0.4.15`)** | **Hoàn tất `v0.4.15` trên nền `M0–M6` + `M7 R1–R2` + System Tray + Logging + Wire Trace `0.3.7` + Audit `0.3.8–0.4.2` + `0.4.8–0.4.15` (`115/115` Micro-Atoms `APPROVED`)** | Đã triển khai hoàn chỉnh theo `B1–B10` (`115` Micro-Atoms `APPROVED`, SQLite WAL `20` bảng + `25` indexes + `44` DDL + `32` migrations, gồm `error_script_custom_rules` #115, `outbound_ua_policy`, `repo_catalog_policy`, `403 client_not_allowed`, `schema_chain_ddl`/`chain_expander`/`draft_ops_chains`, `turn_limit_validator`/`turn_session_tracker`), `protocol-bridge 1.0.0` (`41` exports + Wire Trace Self-Heal), System Tray + Tailscale Serve `--no-proxy-headers`, và CLI `nhctl` `22/22` parity. **M7 Rounds 3–5 để ngỏ (`DEFERRED / OPTIONAL`).** |
 
 ---
 
@@ -108,8 +108,25 @@ Menu khay hệ thống hỗ trợ đầy đủ: **Mở Web UI** (click mặc đ�
 
 ---
 
-## Kiểm thử thực tế (`2026-11-25`)
+## Kiểm thử thực tế (`2026-11-26`)
 
+- **Phiên bản `0.4.14` — Kịch Bản Lỗi Tùy Chỉnh (`custom_rules`), Retry Backoff, `Retry-After`, Ngưỡng Khóa & Bảng UI Thu Gọn (`2026-11-26`):**
+  - **Backend & Web UI (`2026-11-26`):** **`115/115` Micro-Atoms `APPROVED`** (thêm `L2_domain/error_script_custom_rules`, `5/5` unit tests PASS) + **`161/161` Vitest PASS** (`39` files, **`0` cảnh báo Lit**) + `tsc && vite build` PASS (`ui/dist/` nhúng `UI_VERSION = "0.4.14"`).
+- **Phiên bản `0.4.13` — Xóa `last_error` Khi Key Hồi Phục & Ẩn Khung Lỗi Đỏ Khi Hết Khóa (`2026-11-26`):**
+  - **Backend & Web UI (`2026-11-26`):** **`160/160` Vitest PASS** (`39` files, **`0` cảnh báo Lit**) + `tsc && vite build` PASS (`ui/dist/` nhúng `UI_VERSION = "0.4.13"`); `clean_expired_cooldowns`, `persist_credential_success`, `POST /api/keys/{id}/test` và `nhctl key test` tự xóa `last_error` tồn đọng khi key hồi phục/probe OK, đồng thời `screen-providers.ts` & `screen-studio.ts` ẩn khung lỗi đỏ khi key ở trạng thái `active` hoặc hết hạn `cooldown`.
+  - **Backend Targeted & Guards (`2026-11-26`):** `tests/test_design_spec.py` **`14/14` PASS**, `tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"` **`9/9` PASS**, `test_L1_repo_catalog_creds.py` + `test_L2_error_script_classifier.py` + `test_L4b_http_catalog_keys.py` + `test_L4a_cli_catalog.py` PASS.
+- **Phiên bản `0.4.12` — Thẻ Provider Thu Gọn Giàu Thông Tin (Desktop & Mobile) (`2026-11-26`):**
+  - **Web UI (`2026-11-26`):** **`159/159` Vitest PASS** (`39` files, **`0` cảnh báo Lit**) + `tsc && vite build` PASS (`ui/dist/` nhúng `UI_VERSION = "0.4.12"`); mọi thẻ Provider thu gọn/mở rộng ở cả Desktop & Mobile, hiển thị tóm tắt ping, UA policy, số leg/key, max context, capabilities & chip model khi đóng, kèm nút `Mở hết / Thu gọn`.
+  - **Design Spec Guard (`2026-11-26`):** `tests/test_design_spec.py` **`14/14` PASS** (`test_version_single_source_of_truth_synced`).
+- **Phiên bản `0.4.11` — Hiện Rõ & Bật Lại Key Bị Khóa Xuyên Trang (`2026-11-26`):**
+  - **Web UI (`2026-11-26`):** **`158/158` Vitest PASS** (`39` files, **`0` cảnh báo Lit**) + `tsc && vite build` PASS (`ui/dist/` nhúng `UI_VERSION = "0.4.11"`); tự bung leg chứa key khóa + badge cảnh báo trên Providers, thêm công tắc trạng thái trong `#key-dlg`, và nút **"Kích hoạt lại"** ngay trong Studio Inspector.
+  - **Design Spec Guard (`2026-11-26`):** `tests/test_design_spec.py` **`14/14` PASS** (`test_version_single_source_of_truth_synced`).
+- **Phiên bản `0.4.10` — CSS Grid `<nh-collapsible>` & Khôi phục `summary-meta` (`2026-11-26`):**
+  - **Web UI (`2026-11-26`):** **`156/156` Vitest PASS** (`39` files, **`0` cảnh báo Lit**) + `tsc && vite build` PASS (`ui/dist/` nhúng `UI_VERSION = "0.4.10"`); dùng CSS Grid ghim badge `Bật`/`Tắt` góc trên phải không rớt dòng, sửa binding thuộc tính `summary-meta`, và tách `model_id` khỏi tiêu đề leg ở Providers.
+  - **Design Spec Guard (`2026-11-26`):** `tests/test_design_spec.py` **`14/14` PASS** (`test_version_single_source_of_truth_synced`).
+- **Phiên bản `0.4.9` — Tối ưu UI Mobile Trang Providers (`2026-11-26`):**
+  - **Web UI (`2026-11-26`):** **`156/156` Vitest PASS** (`39` files, **`0` cảnh báo Lit**) + `tsc && vite build` PASS (`ui/dist/` nhúng `UI_VERSION = "0.4.9"`); sửa `<nh-collapsible>`, `<nh-masked-secret>` và `screen-providers.ts` / `app.css` tránh co hẹp & đè nút trên viewport hẹp.
+  - **Design Spec Guard (`2026-11-26`):** `tests/test_design_spec.py` **`14/14` PASS** (`test_version_single_source_of_truth_synced`).
 - **Phiên bản `0.4.8` — UA Policy 3 Chế Độ, `403 client_not_allowed`, Hook/Sub-Chain & Turn Limit Scope (`2026-11-25`):**
   - **Live DB Recovery & Xingchi Probe (`d:\Code\nh-router\data\nh_router.db`):** Tạo online backup (`nh_router.db.bak-20261125`), chạy migration `init_database()` bảo toàn 100% số dòng (`template_items = 15 == template_legs`), cấu hình `prov-xingchi-api` (`ua_mode: "override"`, `user_agent: "codex_cli_rs/0.39.0"`), kích hoạt lại `cred-e04f23fcb6d7` & `cred-6e452901b1ec` về `active`, và probe trực tiếp `https://api.xingchiapi.com/v1/models` trả HTTP `200` (`models_count: 1`, `2705.31ms` & `4179.6ms`, zero `client_not_allowed`).
   - **Web UI (`2026-11-26`):** **`155/155` Vitest PASS** (`39` files, **`0` cảnh báo Lit**) + `tsc && vite build` PASS (`ui/dist/` nhúng `UI_VERSION = "0.4.8"`).
@@ -132,7 +149,7 @@ Menu khay hệ thống hỗ trợ đầy đủ: **Mở Web UI** (click mặc đ�
 # Kiểm tra nhanh Guard Kiến trúc B1–B10 & Đặc tả UI/Docs (< 10s, chạy từ d:\Code\nh-router)
 C:\Python314\python.exe -m pytest -v tests/test_design_spec.py tests/atoms/test_arch_guard.py
 
-# Kiểm tra CLI Agent-First (114/114 atoms & 22/22 parity)
+# Kiểm tra CLI Agent-First (115/115 atoms & 22/22 parity)
 C:\Python314\python.exe -m app.cli --json map
 C:\Python314\python.exe -m app.cli --json schema
 C:\Python314\python.exe -m app.cli --json doctor

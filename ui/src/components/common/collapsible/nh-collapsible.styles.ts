@@ -13,9 +13,11 @@ export const nhCollapsibleStyles = /* css */ `
 
 .nh-collapsible__summary {
   list-style: none;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content) auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: 0.5rem;
+  row-gap: 0.1875rem;
   min-block-size: 2.5rem;
   padding: 0.5rem 0.75rem;
   cursor: pointer;
@@ -31,12 +33,19 @@ export const nhCollapsibleStyles = /* css */ `
 
 .nh-collapsible__summary::before {
   content: "";
+  grid-column: 1;
+  grid-row: 1;
+  margin-top: 0.1875rem;
   inline-size: 0.875rem;
   block-size: 0.875rem;
   flex-shrink: 0;
   background-color: var(--muted);
   clip-path: polygon(25% 18%, 78% 50%, 25% 82%);
   transform: rotate(0deg);
+}
+
+.nh-collapsible__summary:not(.nh-collapsible__summary--has-badge) > .nh-collapsible__title {
+  grid-column: 2 / -1;
 }
 
 .nh-collapsible__details[open] > .nh-collapsible__summary::before {
@@ -55,14 +64,18 @@ export const nhCollapsibleStyles = /* css */ `
 }
 
 .nh-collapsible__meta {
-  margin-inline-start: auto;
-  display: inline-flex;
+  grid-column: 2 / -1;
+  grid-row: 2;
+  margin-inline-start: 0;
+  display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.375rem;
   font-size: 0.75rem;
   font-weight: 400;
+  line-height: 1.35;
   color: var(--muted);
   flex-wrap: wrap;
+  overflow-wrap: anywhere;
 }
 
 .nh-collapsible__details::details-content {
@@ -140,13 +153,15 @@ export const nhCollapsibleStyles = /* css */ `
 }
 
 .nh-collapsible__trigger {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content) auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: 0.5rem;
+  row-gap: 0.1875rem;
+  flex: 1 1 18rem;
   min-inline-size: 0;
   min-block-size: 2rem;
-  padding: 0.125rem 0.25rem;
+  padding: 0.1875rem 0.25rem;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -159,6 +174,9 @@ export const nhCollapsibleStyles = /* css */ `
 }
 
 .nh-collapsible__chevron {
+  grid-column: 1;
+  grid-row: 1;
+  margin-top: 0.125rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -172,7 +190,23 @@ export const nhCollapsibleStyles = /* css */ `
 }
 
 .nh-collapsible__title {
-  overflow-wrap: break-word;
+  grid-column: 2;
+  grid-row: 1;
+  min-inline-size: 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.nh-collapsible__trigger:not(.nh-collapsible__trigger--has-badge) > .nh-collapsible__title {
+  grid-column: 2 / -1;
+}
+
+.nh-collapsible__badge {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: start;
+  justify-self: start;
+  flex-shrink: 0;
 }
 
 .nh-collapsible__actions {
@@ -209,6 +243,41 @@ export const nhCollapsibleStyles = /* css */ `
   }
   .nh-collapsible__handle {
     min-inline-size: 2.75rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .nh-collapsible__summary,
+  .nh-collapsible__trigger {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .nh-collapsible__summary {
+    padding: 0.5rem 0.625rem;
+  }
+  .nh-collapsible__lane-header {
+    padding: 0.5rem 0.625rem;
+    gap: 0.5rem;
+  }
+  .nh-collapsible__trigger {
+    flex: 1 1 12rem;
+    padding: 0.125rem 0;
+  }
+  .nh-collapsible__badge {
+    justify-self: end;
+  }
+  .nh-collapsible__meta {
+    font-size: 0.71875rem;
+    line-height: 1.4;
+  }
+  .nh-collapsible__actions {
+    flex: 1 1 100%;
+    inline-size: 100%;
+    padding-top: 0.375rem;
+    border-top: 1px solid var(--border);
+    gap: 0.375rem;
+  }
+  .nh-collapsible__lane-inner {
+    padding: 0.625rem;
   }
 }
 

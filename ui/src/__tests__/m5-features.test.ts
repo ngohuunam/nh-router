@@ -1075,4 +1075,317 @@ describe("M5 Feature Suite (Items 1, 2, 3, 5)", () => {
       expect(hdrAfter?.value).toBe("X-Remote: new");
     });
   });
+
+  it("Providers auto-expands legs with blocked keys, shows locked badges, and Edit Key dialog switch saves status=active", async () => {
+    let credsState = [{ id: "c-xing3", label: "zalo-agent", masked_value: "sk-••••d531", status: "dead", last_error: "403 client_not_allowed", cred_type: "api_key" }];
+    const patchCalls: Array<{ url: string; body: unknown }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/api/routing/catalog")) {
+        return {
+          ok: true,
+          json: async () => ({
+            providers: [{ id: "p-xing", name: "Xingchi Api", prefix: "XING", base_url: "https://api.xingchiapi.com", protocol: "openai_responses", auth_mode: "api_key", billing_mode: "topup", status: "active" }],
+            legs: [{
+              id: "XING-3", provider_id: "p-xing", name: "zalo-agent", model_id: "gpt-6.1-sol",
+              enabled: true, max_context: 200000, allow_context_up_to: 200000, max_output: 65536, allow_output_up_to: 65536,
+              capabilities: { TEXT: { supported: true, mode: "allow" } },
+              credentials: credsState,
+            }],
+          }),
+        };
+      }
+      if (url.includes("/api/keys/c-xing3") && init?.method === "PATCH") {
+        const body = JSON.parse(String(init.body || "{}"));
+        patchCalls.push({ url, body });
+        credsState = credsState.map((c) => ({ ...c, status: body.status || c.status, last_error: body.status === "active" ? "" : c.last_error }));
+        return { ok: true, json: async () => ({ ok: true }) };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    }));
+
+    const el = document.createElement("nh-screen-providers") as NhScreenProviders;
+    document.body.appendChild(el);
+    await vi.waitFor(() => {
+      expect(el.querySelector('[data-cred-id="c-xing3"]')).not.toBeNull();
+    });
+
+    const provCard = el.querySelector(".nh-provider-card")!;
+    expect(provCard.textContent).toContain("1 key bị khóa");
+    const legCol = el.querySelector("nh-collapsible")!;
+    expect(legCol.hasAttribute("open")).toBe(true);
+    expect(legCol.getAttribute("badge-text")).toBe("Key bị khóa");
+    expect(legCol.getAttribute("summary-meta")).toContain("0/1 key hoạt động");
+
+    // Open Sửa key dialog and toggle active switch ON -> Save
+    const credRow = el.querySelector('[data-cred-id="c-xing3"]')!;
+    const editBtn = Array.from(credRow.querySelectorAll("nh-button")).find((b) => b.getAttribute("label") === "Sửa")!;
+    editBtn.querySelector("button")!.click();
+    await el.updateComplete;
+
+    const keyDlg = el.querySelector("#key-dlg")!;
+    const statusField = Array.from(keyDlg.querySelectorAll("nh-form-field")).find(
+      (f) => f.getAttribute("kind") === "switch",
+    ) as HTMLElement & { checked: boolean; updateComplete: Promise<boolean> };
+    expect(statusField).toBeTruthy();
+    expect(statusField.checked).toBe(false);
+    await statusField.updateComplete;
+    statusField.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    await el.updateComplete;
+
+    const saveBtn = Array.from(keyDlg.querySelectorAll("nh-button")).find((b) => b.getAttribute("label") === "Lưu thay đổi")!;
+    saveBtn.querySelector("button")!.click();
+
+    await vi.waitFor(() => {
+      expect(patchCalls.length).toBe(1);
+    });
+    expect(patchCalls[0]).toEqual({
+      url: "/api/keys/c-xing3",
+      body: {
+        label: "zalo-agent",
+        turn_limit_scope: "turn",
+        status: "active",
+        max_requests_per_turn: null,
+        allow_requests_per_turn: null,
+      },
+    });
+  });
+
+  it("Studio Inspector shows blocked keys and reactivates dead key via PATCH /api/keys/{id}", async () => {
+    let keyStatus = "dead";
+    const patchCalls: Array<{ url: string; body: unknown }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/api/routing/state")) {
+        return {
+          ok: true,
+          json: async () => ({
+            version: 24,
+            templates: [{ id: "tpl-zalo", name: "Zalo", sort_order: 0, leg_ids: ["XING-3"], items: [{ type: "leg", leg_id: "XING-3" }] }],
+            clients: [{ id: "c-zalo", name: "zalo-agent" }],
+          }),
+        };
+      }
+      if (url.includes("/api/routing/catalog")) {
+        return {
+          ok: true,
+          json: async () => ({
+            providers: [{ id: "p-xing", name: "Xingchi Api", status: "active" }],
+            legs: [{
+              id: "XING-3", name: "zalo-agent", provider_id: "p-xing", model_id: "gpt-6.1-sol",
+              enabled: true, max_context: 200000, allow_context_up_to: 200000,
+              capabilities: { TEXT: { supported: true, mode: "allow" } },
+              error_script_preset: "standard", error_script: {},
+              credentials: [{ id: "c-xing3", label: "zalo-agent", masked_value: "sk-••••d531", status: keyStatus, last_error: keyStatus === "dead" ? "403 client_not_allowed" : "" }],
+            }],
+          }),
+        };
+      }
+      if (url.includes("/api/keys/c-xing3") && init?.method === "PATCH") {
+        const body = JSON.parse(String(init.body || "{}"));
+        patchCalls.push({ url, body });
+        keyStatus = body.status || keyStatus;
+        return { ok: true, json: async () => ({ ok: true }) };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    }));
+
+    const studio = document.createElement("nh-screen-studio") as NhScreenStudio;
+    document.body.appendChild(studio);
+    await vi.waitFor(() => {
+      expect(studio.querySelector('[data-inspector-blocked-keys="XING-3"]')).not.toBeNull();
+    });
+
+    const blockedBox = studio.querySelector('[data-inspector-blocked-keys="XING-3"]')!;
+    expect(blockedBox.textContent).toContain("Dead");
+    expect(blockedBox.textContent).toContain("403 client_not_allowed");
+    const reactivateBtn = Array.from(blockedBox.querySelectorAll("nh-button")).find((b) => b.getAttribute("label") === "Kích hoạt lại")!;
+    reactivateBtn.querySelector("button")!.click();
+
+    await vi.waitFor(() => {
+      expect(patchCalls.length).toBe(1);
+      expect(studio.querySelector('[data-inspector-blocked-keys="XING-3"]')).toBeNull();
+    });
+    expect(patchCalls[0]).toEqual({ url: "/api/keys/c-xing3", body: { status: "active" } });
+  });
+
+  it("Provider cards start collapsed with rich summary when healthy, toggle via click & Mở hết/Thu gọn, and auto-expand when blocked keys exist", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/api/routing/catalog")) {
+        return {
+          ok: true,
+          json: async () => ({
+            providers: [
+              {
+                id: "p-fan", name: "Apikey.fan", prefix: "FAN", base_url: "https://api.apikey.fan",
+                protocol: "openai_responses", auth_mode: "api_key", billing_mode: "topup", status: "active",
+                last_ping_ms: 529.38, last_ping_status: "ok", extra: {},
+              },
+              {
+                id: "p-xing", name: "Xingchi Api", prefix: "XING", base_url: "https://api.xingchiapi.com",
+                protocol: "openai_responses", auth_mode: "api_key", billing_mode: "subscription", status: "active",
+                last_ping_ms: 1062.64, last_ping_status: "ok", extra: { ua_mode: "override", user_agent: "codex_cli_rs/0.39.0" },
+              },
+            ],
+            legs: [
+              {
+                id: "FAN-1", provider_id: "p-fan", name: "Báo cáo", model_id: "deepseek-flash-economy",
+                enabled: true, max_context: 512000, allow_context_up_to: 512000,
+                capabilities: { TEXT: { supported: true, mode: "allow" }, TOOL: { supported: true, mode: "allow" }, VISION: { supported: true, mode: "allow" } },
+                credentials: [{ id: "k-fan-1", label: "K1", masked_value: "sk-••••1111", status: "active", cred_type: "api_key" }],
+              },
+              {
+                id: "XING-3", provider_id: "p-xing", name: "zalo-agent", model_id: "gpt-6.1-sol",
+                enabled: true, max_context: 200000, allow_context_up_to: 200000,
+                capabilities: { TEXT: { supported: true, mode: "allow" } },
+                credentials: [{ id: "k-xing-3", label: "zalo-agent", masked_value: "sk-••••d531", status: "dead", cred_type: "api_key" }],
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    }));
+
+    const el = document.createElement("nh-screen-providers") as NhScreenProviders;
+    document.body.appendChild(el);
+    await vi.waitFor(() => {
+      expect(el.querySelector('[data-provider-id="p-fan"]')).not.toBeNull();
+    });
+
+    const fanCard = el.querySelector<HTMLElement>('[data-provider-id="p-fan"]')!;
+    const fanToggle = fanCard.querySelector<HTMLButtonElement>(".nh-provider-card__toggle")!;
+    const fanBody = fanCard.querySelector<HTMLElement>(".nh-provider-card__body")!;
+    expect(fanToggle.getAttribute("aria-expanded")).toBe("false");
+    expect(fanBody.getAttribute("hidden")).toBe("until-found");
+    // Rich collapsed summary info visible
+    expect(fanToggle.textContent).toContain("Ping 529 ms");
+    expect(fanToggle.textContent).toContain("1/1 leg");
+    expect(fanToggle.textContent).toContain("1/1 key");
+    expect(fanToggle.textContent).toContain("TEXT+TOOL+VISION");
+    expect(fanToggle.textContent).toContain("deepseek-flash-economy");
+
+    // Blocked provider auto-expands
+    const xingCard = el.querySelector<HTMLElement>('[data-provider-id="p-xing"]')!;
+    expect(xingCard.querySelector(".nh-provider-card__toggle")?.getAttribute("aria-expanded")).toBe("true");
+    expect(xingCard.querySelector(".nh-provider-card__toggle")?.textContent).toContain("UA: override (codex_cli_rs/0.39.0)");
+    expect(xingCard.querySelector(".nh-provider-card__body")?.hasAttribute("hidden")).toBe(false);
+
+    // Click healthy provider toggle -> expands
+    fanToggle.click();
+    await el.updateComplete;
+    expect(fanToggle.getAttribute("aria-expanded")).toBe("true");
+    expect(fanBody.hasAttribute("hidden")).toBe(false);
+
+    // Click "Thu gọn" button -> collapses both
+    const collapseAllBtn = Array.from(el.querySelectorAll(".nh-page-header nh-button")).find(
+      (b) => b.getAttribute("label") === "Thu gọn",
+    )!;
+    collapseAllBtn.querySelector("button")!.click();
+    await el.updateComplete;
+    expect(fanToggle.getAttribute("aria-expanded")).toBe("false");
+    expect(xingCard.querySelector(".nh-provider-card__toggle")?.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("hides last_error box on active or expired-cooldown keys and clears on nh-cooldown-end while keeping dead errors visible", async () => {
+    const nowSec = Math.floor(Date.now() / 1000);
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/api/routing/catalog")) {
+        return {
+          ok: true,
+          json: async () => ({
+            providers: [{ id: "p-ant", name: "antitools", prefix: "ANT", base_url: "http://127.0.0.1:8045", protocol: "gemini_v1beta", auth_mode: "api_key", billing_mode: "topup", status: "active" }],
+            legs: [
+              {
+                id: "ANT-1", provider_id: "p-ant", name: "argon", model_id: "gemini-4-argon-medium",
+                enabled: true, max_context: 115200, allow_context_up_to: 115200,
+                capabilities: { TEXT: { supported: true, mode: "allow" } },
+                credentials: [
+                  { id: "c-act-stale", cred_type: "api_key", label: "ActiveStale", masked_value: "sk-••1111", status: "active", last_error: "429 RESOURCE_EXHAUSTED" },
+                  { id: "c-cd-past", cred_type: "api_key", label: "PastCD", masked_value: "sk-••2222", status: "cooldown", cooldown_until: nowSec - 30, last_error: "429 old" },
+                  { id: "c-cd-future", cred_type: "api_key", label: "FutureCD", masked_value: "sk-••3333", status: "cooldown", cooldown_until: nowSec + 5, last_error: "429 active cooldown" },
+                  { id: "c-dead", cred_type: "api_key", label: "DeadKey", masked_value: "sk-••4444", status: "dead", last_error: "401 unauthorized" },
+                ],
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    }));
+
+    const el = document.createElement("nh-screen-providers") as NhScreenProviders;
+    document.body.appendChild(el);
+    await vi.waitFor(() => {
+      expect(el.querySelector('[data-cred-id="c-act-stale"]')).not.toBeNull();
+    });
+
+    const actStale = el.querySelector('[data-cred-id="c-act-stale"]')!;
+    expect(actStale.getAttribute("data-cred-status")).toBe("active");
+    expect(actStale.querySelector(".nh-key-item__error")).toBeNull();
+
+    const cdPast = el.querySelector('[data-cred-id="c-cd-past"]')!;
+    expect(cdPast.getAttribute("data-cred-status")).toBe("active");
+    expect(cdPast.textContent).toContain("Active");
+    expect(cdPast.querySelector(".nh-key-item__error")).toBeNull();
+    expect(Array.from(cdPast.querySelectorAll("nh-button")).some((b) => b.getAttribute("label") === "Kích hoạt lại")).toBe(false);
+
+    const cdFuture = el.querySelector('[data-cred-id="c-cd-future"]')!;
+    expect(cdFuture.getAttribute("data-cred-status")).toBe("cooldown");
+    expect(cdFuture.querySelector(".nh-key-item__error")?.textContent).toContain("429 active cooldown");
+    expect(Array.from(cdFuture.querySelectorAll("nh-button")).some((b) => b.getAttribute("label") === "Kích hoạt lại")).toBe(true);
+
+    // Trigger nh-cooldown-end on FutureCD badge -> clears error box and reactivate button immediately
+    cdFuture.querySelector("nh-badge")!.dispatchEvent(new CustomEvent("nh-cooldown-end", { bubbles: true, detail: { previousSeconds: 5 } }));
+    await el.updateComplete;
+    expect(cdFuture.getAttribute("data-cred-status")).toBe("active");
+    expect(cdFuture.querySelector(".nh-key-item__error")).toBeNull();
+    expect(Array.from(cdFuture.querySelectorAll("nh-button")).some((b) => b.getAttribute("label") === "Kích hoạt lại")).toBe(false);
+
+    const deadKey = el.querySelector('[data-cred-id="c-dead"]')!;
+    expect(deadKey.getAttribute("data-cred-status")).toBe("dead");
+    expect(deadKey.querySelector(".nh-key-item__error")?.textContent).toContain("401 unauthorized");
+    expect(Array.from(deadKey.querySelectorAll("nh-button")).some((b) => b.getAttribute("label") === "Kích hoạt lại")).toBe(true);
+  });
+
+  it("keeps Provider card and Leg collapsible pinned open after cooldown expiration and key reactivation", async () => {
+    const nowSec = Math.floor(Date.now() / 1000);
+    let keysState = [
+      { id: "c-only", cred_type: "api_key", label: "PinKey", masked_value: "sk-••9999", status: "cooldown", cooldown_until: nowSec + 5, last_error: "429" },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/routing/catalog") {
+        return {
+          ok: true,
+          json: async () => ({
+            providers: [{ id: "p-pin", name: "Pin Prov", prefix: "PN", base_url: "https://api.example.com", protocol: "openai", auth_mode: "api_key", billing_mode: "topup", status: "active" }],
+            legs: [{ id: "PN-1", name: "PN-1", provider_id: "p-pin", model_id: "gpt-4o", enabled: true, capabilities: { TEXT: { supported: true, mode: "allow" } }, credentials: keysState }],
+          }),
+        };
+      }
+      if (url === "/api/keys/c-only" && init?.method === "PATCH") {
+        keysState = [{ ...keysState[0]!, status: "active", cooldown_until: 0 as unknown as number, last_error: "" }];
+        return { ok: true, json: async () => ({ ok: true }) };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    }));
+
+    const el = document.createElement("nh-screen-providers") as NhScreenProviders;
+    document.body.appendChild(el);
+    await vi.waitFor(() => {
+      expect(el.querySelector('[data-cred-id="c-only"]')).not.toBeNull();
+    });
+
+    const cardBody = el.querySelector<HTMLElement>(".nh-provider-card__body")!;
+    const legCol = el.querySelector<any>("nh-collapsible")!;
+    expect(cardBody.hasAttribute("hidden")).toBe(false);
+    expect(legCol.open).toBe(true);
+
+    // Click "Kích hoạt lại" -> reloads active key (0 blocked keys) -> cardBody & legCol MUST stay open!
+    const reactBtn = Array.from(el.querySelectorAll<HTMLElement>("nh-button")).find((b) => b.getAttribute("label") === "Kích hoạt lại")!;
+    reactBtn.querySelector("button")!.click();
+    await vi.waitFor(() => {
+      expect(el.querySelector('[data-cred-id="c-only"]')?.getAttribute("data-cred-status")).toBe("active");
+    });
+    expect(cardBody.hasAttribute("hidden")).toBe(false);
+    expect(legCol.open).toBe(true);
+  });
 });

@@ -9,6 +9,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from app.atoms.L1_persistence.repo_row_codec import CatalogValidationError
+from app.atoms.L2_domain.error_script_custom_rules import ERROR_SCRIPT_META_KEYS
 from app.atoms.L2_domain.error_script_engine import (
     ERROR_CLASSES,
     PRESET_SCRIPTS,
@@ -64,9 +65,25 @@ def normalize_leg_error_script_body(
         data["error_script_preset"] = eff_preset
         data.pop("error_script_json", None)
     elif (
+        isinstance(es_raw, Mapping)
+        and set(es_raw) <= (set(ERROR_CLASSES) | ERROR_SCRIPT_META_KEYS)
+        and (set(ERROR_CLASSES) - {"turn_limit"} <= set(es_raw))
+    ):
+        eff_preset = str(
+            data.get("error_script_preset")
+            or (cur_leg.get("error_script_preset") if cur_leg else None)
+            or "custom"
+        ).strip() or "custom"
+        try:
+            norm = normalize_error_script(es_raw, preset=eff_preset, base_script=None)
+        except ErrorScriptValidationError as exc:
+            raise CatalogValidationError(str(exc)) from exc
+        data["error_script"] = norm
+        data.pop("error_script_json", None)
+    elif (
         "error_script_preset" in data
         and isinstance(es_raw, Mapping)
-        and set(es_raw) <= set(ERROR_CLASSES)
+        and set(es_raw) <= (set(ERROR_CLASSES) | ERROR_SCRIPT_META_KEYS)
         and not (set(ERROR_CLASSES) - {"turn_limit"} <= set(es_raw))
     ):
         eff_preset = str(data.get("error_script_preset") or "standard").strip() or "standard"

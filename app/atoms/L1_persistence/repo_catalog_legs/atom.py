@@ -100,11 +100,14 @@ def _chk_es(es: dict[str, Any], cb: Callable[[Mapping[str, Any]], None] | None) 
         except Exception as exc:
             raise CatalogValidationError(str(exc)) from exc
         return es
-    bad = set(es.keys()) - set(DEFAULT_ERROR_SCRIPT.keys())
+    bad = set(es.keys()) - (set(DEFAULT_ERROR_SCRIPT.keys()) | {"custom_rules", "auto_lock_keys"})
     if bad:
         raise CatalogValidationError(f"Unknown error_script class(es): {sorted(bad)}")
     for cls, steps in es.items():
-        if not isinstance(steps, list) or not all(isinstance(s, Mapping) for s in steps):
+        if cls == "auto_lock_keys":
+            if not isinstance(steps, bool):
+                raise CatalogValidationError("error_script['auto_lock_keys'] must be a boolean")
+        elif not isinstance(steps, list) or not all(isinstance(s, Mapping) for s in steps):
             raise CatalogValidationError(f"error_script[{cls!r}] must be a list of rule objects")
     return es
 
@@ -121,10 +124,7 @@ def _chk_gate_caps(caps: dict[str, Any], field: str) -> dict[str, Any]:
 
 
 def create_leg(
-    conn: sqlite3.Connection,
-    data: Mapping[str, Any],
-    *,
-    now: float | None = None,
+    conn: sqlite3.Connection, data: Mapping[str, Any], *, now: float | None = None,
     caps_validator: Callable[[Mapping[str, Any], str], None] | None = None,
     time_windows_validator: Callable[[Sequence[Mapping[str, Any]]], Sequence[str]] | None = None,
     error_script_validator: Callable[[Mapping[str, Any]], None] | None = None,

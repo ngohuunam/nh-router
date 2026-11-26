@@ -1,6 +1,6 @@
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { ApiError, apiGet, apiPost } from "../api/client";
+import { ApiError, apiGet, apiPatch, apiPost } from "../api/client";
 import "../components/common/badge";
 import "../components/common/button";
 import "../components/common/collapsible";
@@ -69,7 +69,11 @@ interface StudioLeg {
   error_script: NhErrorScriptMap;
   credentials?: Array<{
     id?: string;
+    label?: string;
+    masked_value?: string;
     status?: string;
+    cooldown_until?: number | null;
+    last_error?: string;
     max_requests_per_turn?: number | null;
     turn_limit_scope?: TurnLimitScope;
   }>;
@@ -511,6 +515,20 @@ export class NhScreenStudio extends LitElement {
     }
   }
 
+  private async _reactivateCred(credId: string): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      await apiPatch(`/api/keys/${encodeURIComponent(credId)}`, { status: "active" });
+      pushToast({ variant: "success", title: "Đã kích hoạt lại API Key" });
+      await this._load(false);
+    } catch (err) {
+      pushToast({ variant: "error", title: "Kích hoạt lại Key thất bại", description: err instanceof Error ? err.message : String(err) });
+    } finally {
+      this.busy = false;
+    }
+  }
+
   private _legCardStatus(leg: StudioLeg): { status: "active" | "paused" | "gate-blocked"; gateReason: string } {
     if (!leg.enabled) return { status: "paused", gateReason: "" };
     if ((this.providersStatusMap[leg.provider_id] ?? "active") !== "active") {
@@ -642,6 +660,40 @@ export class NhScreenStudio extends LitElement {
       ${cardSt.status === "gate-blocked"
         ? html`<nh-note-box variant="warning" heading="Leg đang bị cổng chặn" message=${`${cardSt.gateReason}. Kiểm tra lại ở tab Providers.`}></nh-note-box>`
         : nothing}
+      ${(() => {
+        const nowSec = Date.now() / 1000;
+        const blockedCreds = (leg.credentials ?? []).filter((c) => {
+          if (!c.id) return false;
+          const st = (c.status || "active").toLowerCase();
+          if (st === "active") return false;
+          if (st === "cooldown" && typeof c.cooldown_until === "number" && c.cooldown_until > 0 && c.cooldown_until <= nowSec) {
+            return false;
+          }
+          return true;
+        });
+        if (blockedCreds.length === 0) return nothing;
+        return html`<div class="nh-inspector-bounds" data-inspector-blocked-keys=${leg.id}>
+          <div class="nh-stack" style="gap:0.375rem;">
+            <span class="nh-kpi-sub" style="font-weight:600;color:var(--error-strong);">Key đang bị khóa / tạm ngưng (${blockedCreds.length})</span>
+            ${blockedCreds.map((c) => {
+              const st = (c.status || "dead").toLowerCase();
+              const stLabel = st === "dead" ? "Dead" : st === "cooldown" ? "Cooldown" : st === "disabled" ? "Đã tắt" : st === "reauth_required" ? "Cần đăng nhập lại" : (c.status || st);
+              const errTxt = (c.last_error || "").trim();
+              const shortErr = errTxt.length > 110 ? `${errTxt.slice(0, 110)}…` : errTxt;
+              return html`<div class="nh-stack" style="gap:0.25rem;padding:0.375rem 0.5rem;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--surface);">
+                <div class="nh-between">
+                  <div class="nh-row-wrap" style="gap:0.375rem;">
+                    <span style="font-size:0.75rem;font-weight:600;">${c.label || c.masked_value || c.id}</span>
+                    <nh-badge size="xs" variant=${st === "dead" ? "error" : st === "disabled" ? "neutral" : "warning"} dot label=${stLabel}></nh-badge>
+                  </div>
+                  <nh-button size="sm" variant="primary" label="Kích hoạt lại" ?disabled=${this.busy} @nh-click=${() => void this._reactivateCred(c.id!)}></nh-button>
+                </div>
+                ${shortErr ? html`<span class="nh-key-item__error">${shortErr}</span>` : nothing}
+              </div>`;
+            })}
+          </div>
+        </div>`;
+      })()}
       ${clientGaps.length > 0
         ? html`<nh-note-box variant="info" heading="Mở ở Leg nhưng chưa nối ở Clients" message=${`${clientGaps.join(" · ")} — request loại này sẽ bị trả 422 tới khi nối ở tab Clients.`}></nh-note-box>`
         : nothing}
@@ -681,16 +733,33 @@ export class NhScreenStudio extends LitElement {
     </div>`;
   }
 
+  private _isLegTurnLimitEligible(leg: StudioLeg | undefined): boolean {
+    return Boolean(
+      leg && (
+        (leg.max_requests_per_turn ?? 0) > 0 ||
+        (this.providersTurnMap[leg.provider_id]?.max ?? 0) > 0 ||
+        leg.credentials?.some((c) => (c.max_requests_per_turn ?? 0) > 0)
+      ),
+    );
+  }
+
   render() {
     const tpls = this._templates();
     const selLeg = this._effectiveLeg(this.selectedLegId);
-    const turnLimitEligible = Boolean(
-      selLeg && (
-        (selLeg.max_requests_per_turn ?? 0) > 0 ||
-        (this.providersTurnMap[selLeg.provider_id]?.max ?? 0) > 0 ||
-        selLeg.credentials?.some((c) => (c.max_requests_per_turn ?? 0) > 0)
-      ),
-    );
+    const turnLimitEligible = this._isLegTurnLimitEligible(selLeg);
+    const otherLegs = this.legs
+      .filter((l) => l.id !== selLeg?.id)
+      .map((l) => {
+        const eff = this._effectiveLeg(l.id) ?? l;
+        return {
+          legId: eff.id,
+          label: `${this.providersMap[eff.provider_id] || eff.provider_id} · ${eff.name || eff.model_id}`,
+          providerId: eff.provider_id,
+          preset: eff.error_script_preset || "standard",
+          script: eff.error_script || {},
+          turnLimitEligible: this._isLegTurnLimitEligible(eff),
+        };
+      });
 
     return html`<div class="nh-stack">
       <div class="nh-page-header">
@@ -851,25 +920,36 @@ export class NhScreenStudio extends LitElement {
       <nh-error-script-dialog
         ?open=${this.scriptDlgOpen}
         leg-id=${selLeg?.id || ""}
+        provider-id=${selLeg?.provider_id || ""}
         provider-label=${selLeg ? (this.providersMap[selLeg.provider_id] || "") : ""}
         model-id=${selLeg?.model_id || ""}
+        key-count=${selLeg?.credentials?.length ?? 0}
         ?turn-limit-eligible=${turnLimitEligible}
         .preset=${selLeg?.error_script_preset || "standard"}
         .script=${selLeg?.error_script || {}}
+        .otherLegs=${otherLegs}
         @nh-close=${() => { this.scriptDlgOpen = false; }}
-        @nh-save-script=${(e: CustomEvent<{ legId: string; preset: ErrorPresetKey; script: NhErrorScriptMap }>) => {
+        @nh-save-script=${(e: CustomEvent<{ legId: string; preset: ErrorPresetKey; script: NhErrorScriptMap; targetLegIds?: string[] }>) => {
           this.scriptDlgOpen = false;
-          void applyDraftOpWithState(
-            "set_error_script",
-            { leg_id: e.detail.legId, preset: e.detail.preset, rules: e.detail.script },
-            (prev) => {
-              const cur = (prev.leg_overrides[e.detail.legId] ??= { base_entity_revision: 1, fields: {} });
-              cur.fields.error_script_preset = e.detail.preset;
-              cur.fields.error_script = e.detail.script;
-              return prev;
-            },
-            this.version,
-          ).catch((err) => {
+          const targets = [e.detail.legId, ...(e.detail.targetLegIds ?? []).filter((id) => id && id !== e.detail.legId)];
+          void (async () => {
+            for (const tid of targets) {
+              await applyDraftOpWithState(
+                "set_error_script",
+                { leg_id: tid, preset: e.detail.preset, rules: e.detail.script },
+                (prev, res) => {
+                  const cur = (prev.leg_overrides[tid] ??= { base_entity_revision: 1, fields: {} });
+                  cur.fields.error_script_preset = (res.error_script_preset as ErrorPresetKey | undefined) ?? e.detail.preset;
+                  cur.fields.error_script = (res.error_script as NhErrorScriptMap | undefined) ?? e.detail.script;
+                  return prev;
+                },
+                this.version,
+              );
+            }
+            if (targets.length > 1) {
+              pushToast({ variant: "success", title: `Đã lưu kịch bản lỗi cho ${targets.length} Leg vào bản nháp` });
+            }
+          })().catch((err) => {
             pushToast({ variant: "error", title: "Lưu kịch bản lỗi thất bại", description: err instanceof Error ? err.message : String(err) });
           });
         }}

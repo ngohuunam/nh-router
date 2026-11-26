@@ -348,3 +348,65 @@ def test_leg_add_update_error_script_json_parity(monkeypatch: pytest.MonkeyPatch
     assert run_cli(["leg", "update", "leg-es1", "--error-script-preset", "custom", "--error-script-json", "{}", "--json"], emit=False)[0] == EXIT_VALIDATION
     assert run_cli(["leg", "update", "leg-es1", "--error-script-json", '{"preset": "custom", "rules": {}}', "--json"], emit=False)[0] == EXIT_VALIDATION
 
+
+def test_cli_key_test_clears_stale_error_respects_disabled_and_resets_streaks(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    import os
+    from app.atoms.L1_persistence.repo_catalog_clients import get_leg, update_credential_status
+    from app.atoms.L1_persistence.sqlite_tx import read_connection, transaction
+    from app.atoms.L2_domain.error_script_custom_rules import peek_cred_failures, record_cred_failure
+    from app.atoms.L4a_cli.cli_catalog_legs_keys import atom as cli_lk_atom
+
+    from app.atoms.L4a_cli.cli_runtime import run_cli
+
+    _seed_provider(monkeypatch, tmp_path)
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    db_path = os.environ["NH_ROUTER_DB"]
+    c_l, _ = run_cli(["leg", "add", "--id", "leg-ktest", "--provider", "prov-lk", "--model", "gpt-5", "--json"], emit=False)
+    assert c_l == 0
+    c_k, k_out = run_cli(["key", "add", "--leg", "leg-ktest", "--label", "K1", "--secret", "sk-cli-test-1111", "--json"], emit=False)
+    assert c_k == 0
+    cred_id = k_out["data"]["credential"]["id"]
+
+    # 1) Manual key update -> status=active resets failure streak
+    record_cred_failure(cred_id, "leg-ktest")
+    assert peek_cred_failures(cred_id, "leg-ktest") == 1
+    c_u, _ = run_cli(["key", "update", cred_id, "--status", "active", "--json"], emit=False)
+    assert c_u == 0
+    assert peek_cred_failures(cred_id, "leg-ktest") == 0
+
+    # 2) Key already active with stale last_error: _cmd_key_test clears last_error without bumping entity_revision
+    with transaction(db_path) as tx:
+        update_credential_status(tx, cred_id, status="active", last_error="429 stale")
+    with read_connection(db_path) as rx:
+        rev_before = get_leg(rx, "leg-ktest")["entity_revision"]
+    record_cred_failure(cred_id, "leg-ktest")
+
+    def _ok_http(*_a, **_kw):
+        return {"data": [{"id": "gpt-5"}]}, 5.0
+
+    monkeypatch.setattr(cli_lk_atom, "_http_get_json", _ok_http)
+    res_active = _cmd_key_test(argparse.Namespace(cred_id=cred_id, timeout=5.0), CLI_ADMIN_CONTEXT)
+    assert res_active.data["ok"] is True and res_active.data["reactivated"] is False
+    assert peek_cred_failures(cred_id, "leg-ktest") == 0
+    with read_connection(db_path) as rx:
+        leg_after = get_leg(rx, "leg-ktest")
+        assert leg_after["entity_revision"] == rev_before
+        assert leg_after["credentials"][0]["last_error"] == ""
+
+    # 3) Concurrent disabled transition during probe is preserved (not overwritten back to active)
+    with transaction(db_path) as tx:
+        update_credential_status(tx, cred_id, status="cooldown", cooldown_until=9e12, last_error="429")
+
+    def _http_with_disable(*_a, **_kw):
+        with transaction(db_path) as tx:
+            update_credential_status(tx, cred_id, status="disabled", last_error="admin disabled")
+        return {"data": [{"id": "gpt-5"}]}, 5.0
+
+    monkeypatch.setattr(cli_lk_atom, "_http_get_json", _http_with_disable)
+    res_dis = _cmd_key_test(argparse.Namespace(cred_id=cred_id, timeout=5.0), CLI_ADMIN_CONTEXT)
+    assert res_dis.data["ok"] is True and res_dis.data["reactivated"] is False
+    with read_connection(db_path) as rx:
+        assert get_leg(rx, "leg-ktest")["credentials"][0]["status"] == "disabled"
+

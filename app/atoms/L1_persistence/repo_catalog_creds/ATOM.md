@@ -6,10 +6,10 @@ Tx: participant
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_repo_catalog_creds.py
-Verified At: 2026-11-25 18:55
+Verified At: 2026-11-26 19:18
 
 ## 1. Trách Nhiệm Nguyên Tử
-Quản lý `leg_credentials` (`add_leg_credential`, `clone_leg_credential`, `clone_leg_credentials_from_leg`, `update_leg_credential`, `get_credential_secret_for_runtime`, `update_credential_status`, `delete_leg_credential`), kích hoạt lại key (`status="active"` xóa `last_error` & `cooldown_until`), hỗ trợ trạng thái `"disabled"` và `turn_limit_scope`, tiết lộ khóa có audit (`reveal_api_key`), và giải phóng cooldown hết hạn (`clean_expired_cooldowns`) theo ranh giới `Tx: participant`.
+Quản lý `leg_credentials` (`add_leg_credential`, `clone_leg_credential`, `clone_leg_credentials_from_leg`, `update_leg_credential`, `get_credential_secret_for_runtime`, `update_credential_status`, `delete_leg_credential`), kích hoạt lại key (`status="active"` xóa `last_error` & `cooldown_until`), hỗ trợ trạng thái `"disabled"` và `turn_limit_scope`, tiết lộ khóa có audit (`reveal_api_key`), và giải phóng cooldown hết hạn (`clean_expired_cooldowns`, đồng thời xóa `last_error = ''`) theo ranh giới `Tx: participant`.
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
 - Export trong `__init__.py` (`__all__`): `add_leg_credential`, `clone_leg_credential`, `clone_leg_credentials_from_leg`, `update_leg_credential`, `get_credential_secret_for_runtime`, `update_credential_status`, `delete_leg_credential`, `reveal_api_key`, `clean_expired_cooldowns`.
@@ -22,4 +22,4 @@ Quản lý `leg_credentials` (`add_leg_credential`, `clone_leg_credential`, `clo
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_catalog_creds.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `7/7` (`test_L1_repo_catalog_creds.py`)
+- Passed: `8/8` (`test_L1_repo_catalog_creds.py`)

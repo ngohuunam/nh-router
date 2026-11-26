@@ -186,6 +186,7 @@ export function renderProviderDialogs(opts: {
   keyAllowTurns?: string;
   keyTurnLimitScope?: TurnLimitScope;
   keyCopyFromId: string;
+  keyStatus?: string;
   deleteConfirmTitle: string;
   busy: boolean;
   onProvField: (k: ProviderFieldKey, v: string) => void;
@@ -202,6 +203,7 @@ export function renderProviderDialogs(opts: {
   onProbeModels: () => void;
   onKeyField: (k: "label" | "secret" | "max_requests_per_turn" | "allow_requests_per_turn" | "turn_limit_scope", v: string) => void;
   onKeyCopyFromChange: (credId: string) => void;
+  onKeyStatusToggle?: (active: boolean) => void;
   onKeySave: () => void;
   onKeyClose: () => void;
   onDeleteKeyConfirm: () => void;
@@ -477,6 +479,17 @@ export function renderProviderDialogs(opts: {
                 ></nh-segmented>
               </div>
             </div>`
+          : nothing}
+        ${keyEditId
+          ? html`<nh-form-field
+              kind="switch"
+              label="Key đang hoạt động (bật = Kích hoạt lại / Active, tắt = Đã tắt)"
+              hint=${(opts.keyStatus || "active") === "active"
+                ? "Tắt công tắc nếu muốn tạm ngưng key này."
+                : `Trạng thái hiện tại: ${opts.keyStatus} — bật công tắc và Lưu để mở khóa`}
+              .checked=${(opts.keyStatus || "active") === "active"}
+              @nh-change=${(e: CustomEvent<{ checked: boolean }>) => opts.onKeyStatusToggle?.(Boolean(e.detail.checked))}
+            ></nh-form-field>`
           : nothing}
       </div>`}
       .footer=${html`

@@ -6,13 +6,13 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_snapshot_records.py
-Verified At: 2026-11-25 18:55
+Verified At: 2026-11-26 23:05
 
 ## 1. Trách Nhiệm Nguyên Tử
 Định nghĩa các dataclass bất biến sâu (`SnapshotCredential`, `SnapshotProvider`, `SnapshotLeg`, `SnapshotTemplate`, `SnapshotClient`, `RoutingSnapshot`) cùng bộ đóng băng JSON (`_freeze_value`, `_parse_json_frozen`, `freeze_template_item`, `_empty_snapshot`). Được gọi bởi `L1_persistence/snapshot_ram_cache`.
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
-- Export trong `__init__.py` (`__all__`): `_EMPTY_MAP`, `SnapshotCredential`, `SnapshotProvider`, `SnapshotLeg`, `SnapshotTemplate`, `SnapshotClient`, `RoutingSnapshot`, `_freeze_value`, `_parse_json_frozen`, `_empty_snapshot`, `freeze_template_item`.
+- Export trong `__init__.py` (`__all__`): `_EMPTY_MAP`, `SnapshotCredential`, `SnapshotProvider`, `SnapshotLeg` (`error_script: Mapping[str, Any]`), `SnapshotTemplate`, `SnapshotClient`, `RoutingSnapshot`, `_freeze_value`, `_parse_json_frozen`, `_empty_snapshot`, `freeze_template_item`.
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
 - Mọi `dict` lồng nhau được bọc `MappingProxyType`, mọi `list` thành `tuple`, JSON hỏng fallback an toàn về `{}`/`()`.

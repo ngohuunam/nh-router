@@ -1,6 +1,6 @@
 {
   "name": "nh-router-ui",
-  "version": "0.4.8",
+  "version": "0.4.15",
   "private": true,
   "type": "module",
   "scripts": {

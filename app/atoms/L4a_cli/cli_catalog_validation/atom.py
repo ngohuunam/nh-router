@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from app.atoms.L1_persistence.repo_catalog_legs import get_leg
+from app.atoms.L2_domain.error_script_custom_rules import ERROR_SCRIPT_META_KEYS
 from app.atoms.L2_domain.error_script_engine import ERROR_CLASSES, PRESET_SCRIPTS, normalize_error_script
 
 
@@ -41,9 +42,21 @@ def normalize_cli_leg_error_script(
         out["error_script_preset"] = eff_preset
         out.pop("error_script_json", None)
     elif (
+        isinstance(es_raw, Mapping)
+        and set(es_raw) <= (set(ERROR_CLASSES) | ERROR_SCRIPT_META_KEYS)
+        and (set(ERROR_CLASSES) - {"turn_limit"} <= set(es_raw))
+    ):
+        eff_preset = str(
+            out.get("error_script_preset")
+            or (cur_leg.get("error_script_preset") if cur_leg else None)
+            or "custom"
+        ).strip() or "custom"
+        out["error_script"] = normalize_error_script(es_raw, preset=eff_preset, base_script=None)
+        out.pop("error_script_json", None)
+    elif (
         "error_script_preset" in out
         and isinstance(es_raw, Mapping)
-        and set(es_raw) <= set(ERROR_CLASSES)
+        and set(es_raw) <= (set(ERROR_CLASSES) | ERROR_SCRIPT_META_KEYS)
         and not (set(ERROR_CLASSES) - {"turn_limit"} <= set(es_raw))
     ):
         eff_preset = str(out.get("error_script_preset") or "standard").strip() or "standard"

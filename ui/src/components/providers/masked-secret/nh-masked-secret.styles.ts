@@ -166,4 +166,17 @@ nh-masked-secret[kind="input"] {
     padding: 0 0.75rem;
   }
 }
+
+@media (max-width: 639px) {
+  .nh-masked-secret {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .nh-masked-secret__code {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
 `;

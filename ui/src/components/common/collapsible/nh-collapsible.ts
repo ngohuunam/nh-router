@@ -13,7 +13,7 @@ export class NhCollapsible extends LitElement {
   @property({ type: String }) variant: NhCollapsibleVariant = "details";
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ type: String }) heading = "";
-  @property({ attribute: false }) summaryMeta: TemplateResult | string = "";
+  @property({ attribute: "summary-meta" }) summaryMeta: TemplateResult | string = "";
   @property({ type: String, attribute: "badge-text" }) badgeText = "";
   @property({ type: String, attribute: "badge-variant" }) badgeVariant: NhBadgeVariant = "neutral";
   @property({ type: Boolean }) draggable = false;
@@ -70,10 +70,10 @@ export class NhCollapsible extends LitElement {
     if (this.variant === "details") {
       return html`<div class="nh-collapsible ${this.open ? "nh-collapsible--open" : ""}">
         <details class="nh-collapsible__details" ?open=${this.open} @toggle=${this._onNativeToggle}>
-          <summary class="nh-collapsible__summary">
+          <summary class="nh-collapsible__summary ${this.badgeText ? "nh-collapsible__summary--has-badge" : ""}">
             <span class="nh-collapsible__title">${this.heading}</span>
             ${this.badgeText
-              ? html`<nh-badge size="sm" variant=${this.badgeVariant} label=${this.badgeText}></nh-badge>`
+              ? html`<nh-badge class="nh-collapsible__badge" size="sm" variant=${this.badgeVariant} label=${this.badgeText}></nh-badge>`
               : nothing}
             ${this.summaryMeta ? html`<span class="nh-collapsible__meta">${this.summaryMeta}</span>` : nothing}
           </summary>
@@ -105,14 +105,14 @@ export class NhCollapsible extends LitElement {
           : nothing}
         <button
           type="button"
-          class="nh-collapsible__trigger"
+          class="nh-collapsible__trigger ${this.badgeText ? "nh-collapsible__trigger--has-badge" : ""}"
           aria-expanded=${this.open ? "true" : "false"}
           @click=${this._onLaneClick}
         >
           <span class="nh-collapsible__chevron" aria-hidden="true">${icons.chevronRight(14)}</span>
           <span class="nh-collapsible__title">${this.heading}</span>
           ${this.badgeText
-            ? html`<nh-badge size="sm" variant=${this.badgeVariant} label=${this.badgeText}></nh-badge>`
+            ? html`<nh-badge class="nh-collapsible__badge" size="sm" variant=${this.badgeVariant} label=${this.badgeText}></nh-badge>`
             : nothing}
           ${this.summaryMeta ? html`<span class="nh-collapsible__meta">${this.summaryMeta}</span>` : nothing}
         </button>

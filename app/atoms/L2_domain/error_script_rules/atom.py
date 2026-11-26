@@ -12,6 +12,11 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from app.atoms.L2_domain.error_script_custom_rules import (
+    ERROR_SCRIPT_META_KEYS, merge_error_script_meta, normalize_step_extras,
+    validate_error_script_meta, validate_step_chain_rules,
+)
+
 MAX_ATTEMPTS_PER_LEG = 6
 MAX_TOTAL_ATTEMPTS = 24
 ERROR_CLASSES: tuple[str, ...] = ("5xx", "429", "4xx", "timeout", "stream_error", "key_exhausted", "turn_limit")
@@ -23,29 +28,23 @@ PRESET_SCRIPTS: dict[str, dict[str, list[dict[str, Any]]]] = {
     "standard": {
         "5xx": [{"action": "retry", "times": 1}, {"action": "next_leg"}],
         "429": [{"action": "cooldown_key", "seconds": 15}, {"action": "next_key"}, {"action": "next_leg"}],
-        "timeout": [{"action": "next_leg"}],
-        "stream_error": [{"action": "stop"}],
+        "timeout": [{"action": "next_leg"}], "stream_error": [{"action": "stop"}],
         "key_exhausted": [{"action": "mark_key_dead"}, {"action": "next_key"}, {"action": "next_leg"}],
-        "turn_limit": [{"action": "next_leg"}],
-        "4xx": [{"action": "stop"}],
+        "turn_limit": [{"action": "next_leg"}], "4xx": [{"action": "stop"}],
     },
     "persistent": {
         "5xx": [{"action": "retry", "times": 2}, {"action": "next_key"}, {"action": "next_leg"}],
         "429": [{"action": "cooldown_key", "seconds": 15}, {"action": "next_key"}, {"action": "retry", "times": 1}, {"action": "next_leg"}],
-        "timeout": [{"action": "retry", "times": 1}, {"action": "next_leg"}],
-        "stream_error": [{"action": "stop"}],
+        "timeout": [{"action": "retry", "times": 1}, {"action": "next_leg"}], "stream_error": [{"action": "stop"}],
         "key_exhausted": [{"action": "mark_key_dead"}, {"action": "next_key"}, {"action": "next_leg"}],
-        "turn_limit": [{"action": "next_leg"}],
-        "4xx": [{"action": "stop"}],
+        "turn_limit": [{"action": "next_leg"}], "4xx": [{"action": "stop"}],
     },
     "fail_fast": {c: [{"action": "next_leg" if c == "turn_limit" else "stop"}] for c in ERROR_CLASSES},
 }
 
 
 class ErrorScriptValidationError(ValueError):
-    http_status = 400
-    cli_exit_code = 2
-    code = "INVALID_ERROR_SCRIPT"
+    http_status, cli_exit_code, code = 400, 2, "INVALID_ERROR_SCRIPT"
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,6 +90,9 @@ class ErrorScriptDecision:
     provider_quota_until: float | None = None
     cap_reached: str | None = None
     script_action: str = ""
+    retry_delay_ms: int = 0
+    matched_rule_id: str = ""
+    matched_rule_name: str = ""
 
 
 def _is_seq(v: Any) -> bool:
@@ -138,7 +140,7 @@ def _norm_step(raw: Any, *, cls_key: str | None = None) -> dict[str, Any]:
         t = raw.get("times", 1)
         if isinstance(t, bool) or not isinstance(t, int) or t < 1:
             raise ErrorScriptValidationError(f"retry.times must be int >= 1, got {t!r}")
-        return {"action": "retry", "times": t}
+        return normalize_step_extras({"action": "retry", "times": t}, raw, ErrorScriptValidationError)
     if act == "cooldown_key":
         s = raw.get("seconds", 15)
         if isinstance(s, bool) or not isinstance(s, (int, float)):
@@ -149,13 +151,14 @@ def _norm_step(raw: Any, *, cls_key: str | None = None) -> dict[str, Any]:
             raise ErrorScriptValidationError(f"cooldown_key.seconds overflows float: {s!r}") from exc
         if not math.isfinite(f) or f <= 0:
             raise ErrorScriptValidationError(f"cooldown_key.seconds must be > 0, got {s!r}")
-        return {"action": "cooldown_key", "seconds": int(s) if isinstance(s, int) else f}
-    return {"action": act}
+        base_cd = {"action": "cooldown_key", "seconds": int(s) if isinstance(s, int) else f}
+        return normalize_step_extras(base_cd, raw, ErrorScriptValidationError)
+    return normalize_step_extras({"action": act}, raw, ErrorScriptValidationError)
 
 
 def normalize_error_script(
     rules: Any, *, preset: str = "standard", base_script: Mapping[str, Any] | None = None, fill_missing: bool = True,
-) -> dict[str, list[dict[str, Any]]]:
+) -> dict[str, Any]:
     if preset not in VALID_PRESETS:
         raise ErrorScriptValidationError(f"Invalid error_script_preset: {preset!r}")
     if isinstance(rules, str):
@@ -167,23 +170,27 @@ def normalize_error_script(
     if rules is None:
         if fallback is None:
             raise ErrorScriptValidationError("custom preset requires explicit rules or base_script")
-        out_n = {k: [_norm_step(s, cls_key=k) for s in fallback[k]] for k in ERROR_CLASSES if k in fallback}
+        out_n: dict[str, Any] = {k: [_norm_step(s, cls_key=k) for s in fallback[k]] for k in ERROR_CLASSES if k in fallback}
         if fill_missing and "turn_limit" not in out_n:
             out_n["turn_limit"] = [{"action": "next_leg"}]
+        merge_error_script_meta(out_n, None, fallback, fill_missing, _norm_step, ErrorScriptValidationError)
         return out_n
-    out: dict[str, list[dict[str, Any]]] = (
+    out: dict[str, Any] = (
         {k: [_norm_step(s, cls_key=k) for s in fallback[k]] for k in ERROR_CLASSES if k in fallback}
         if (fill_missing and fallback) else {}
     )
     if isinstance(rules, Mapping):
-        if unknown := set(rules.keys()) - set(ERROR_CLASSES):
+        if unknown := set(rules.keys()) - (set(ERROR_CLASSES) | ERROR_SCRIPT_META_KEYS):
             raise ErrorScriptValidationError(f"Unknown error classes: {sorted(unknown)}")
         for cls_key, steps in rules.items():
+            if cls_key in ERROR_SCRIPT_META_KEYS:
+                continue
             if not _is_seq(steps):
                 raise ErrorScriptValidationError(f"Steps for {cls_key!r} must be a sequence")
             out[str(cls_key)] = [_norm_step(s, cls_key=str(cls_key)) for s in steps]
         if fill_missing and "turn_limit" not in rules and "turn_limit" not in out:
             out["turn_limit"] = [{"action": "next_leg"}]
+        merge_error_script_meta(out, rules, base_script, fill_missing, _norm_step, ErrorScriptValidationError)
         return out
     if _is_seq(rules):
         if len(rules) == 0 and preset == "custom" and base_script is None:
@@ -208,6 +215,7 @@ def normalize_error_script(
                 out[on_cls] = built
         if fill_missing and "turn_limit" not in out:
             out["turn_limit"] = [{"action": "next_leg"}]
+        merge_error_script_meta(out, None, base_script, fill_missing, _norm_step, ErrorScriptValidationError)
         return out
     raise ErrorScriptValidationError(f"Unsupported rules type: {type(rules).__name__}")
 
@@ -215,7 +223,8 @@ def normalize_error_script(
 def validate_error_script(script: Mapping[str, Any]) -> tuple[list[str], list[str]]:
     if not isinstance(script, Mapping):
         return (["Error script phải là object"], [])
-    errors = [f"Lớp lỗi không hợp lệ: {k}" for k in sorted(set(script.keys()) - set(ERROR_CLASSES))]
+    allowed_keys = set(ERROR_CLASSES) | ERROR_SCRIPT_META_KEYS
+    errors = [f"Lớp lỗi không hợp lệ: {k}" for k in sorted(set(script.keys()) - allowed_keys)]
     warnings: list[str] = []
     for cls_key in ERROR_CLASSES:
         if cls_key == "turn_limit" and cls_key not in script:
@@ -232,14 +241,8 @@ def validate_error_script(script: Mapping[str, Any]) -> tuple[list[str], list[st
         if cls_key == "turn_limit" and any(s["action"] not in {"next_leg", "stop"} for s in norm_steps):
             errors.append("Lớp turn_limit chỉ hỗ trợ hành động next_leg hoặc stop.")
             continue
-        for idx, step in enumerate(norm_steps):
-            if step["action"] == "mark_key_dead":
-                if idx == len(norm_steps) - 1:
-                    errors.append(f"Lớp {cls_key}: mark_key_dead không thể đứng cuối chuỗi.")
-                elif norm_steps[idx + 1]["action"] not in {"next_key", "next_leg", "stop"}:
-                    errors.append(f"Lớp {cls_key}: sau mark_key_dead phải là next_key/next_leg/stop.")
-        if norm_steps[-1]["action"] not in {"next_leg", "stop"}:
-            errors.append(f"Lớp {cls_key} phải kết thúc bằng next_leg hoặc stop.")
+        errors.extend(validate_step_chain_rules(f"Lớp {cls_key}", norm_steps))
         if cls_key == "stream_error" and any(s["action"] == "retry" for s in norm_steps):
             warnings.append("stream_error có bước retry: có nguy cơ trả trùng nội dung.")
-    return errors, warnings
+    m_errs, m_warns = validate_error_script_meta(script, _norm_step, ErrorScriptValidationError)
+    return [*errors, *m_errs], [*warnings, *m_warns]
