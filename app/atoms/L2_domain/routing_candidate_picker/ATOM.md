@@ -15,8 +15,8 @@ Chọn chuỗi leg ứng viên (`select_candidate_legs`, `select_client_route`) 
 - Export trong `__init__.py` (`__all__`): `select_candidate_legs`, `select_client_route`.
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
-- Client tắt trả `403` (`client_disabled`); thiếu assignment trả `422` (`unassigned_type`); mọi leg bị chặn trả `503` (`gate_blocked_all`), tách riêng thông điệp `"Mọi leg trong chuỗi đều hết lượt prompt"` khi toàn bộ chuỗi cạn lượt.
+- Client tắt trả `403` (`client_disabled`); thiếu assignment trả `422` (`unassigned_type`); mọi leg bị chặn trả `503` (`gate_blocked_all`), tách riêng thông điệp `"Mọi leg trong chuỗi đều đang tạm dừng"` (kèm `all_paused: True` trên `NH_GATE_BLOCKED_ALL`) khi toàn bộ chuỗi tạm dừng và `"Mọi leg trong chuỗi đều hết lượt prompt"` khi các leg active còn lại đều cạn lượt.
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_routing_candidate_picker.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `8/8` (`test_L2_routing_candidate_picker.py`) PASS (`atom.py` `225` lines)
+- Passed: `9/9` (`test_L2_routing_candidate_picker.py`) PASS (`atom.py` `233` lines)

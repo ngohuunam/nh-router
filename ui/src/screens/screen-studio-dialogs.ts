@@ -136,7 +136,7 @@ export function renderStudioDialogs(opts: {
           const ok = opts.simResult.final_status === 200 || (Boolean(chosenLeg) && !opts.simResult.gate_blocked);
           const detailSteps = steps.length > 0
             ? html`<ul style="margin:0.375rem 0 0;padding-left:1.125rem;font-size:0.75rem;">
-                ${steps.map((s) => html`<li><strong>${s.leg_id || "—"}</strong> (${s.result || "?"}): ${s.reason || ""}</li>`)}
+                ${steps.map((s) => html`<li style=${s.result === "skipped" ? "color:var(--text-secondary);" : ""}><strong>${s.leg_id || "—"}</strong> (${s.result || "?"}): ${s.reason || ""}</li>`)}
               </ul>`
             : null;
           return html`<nh-note-box

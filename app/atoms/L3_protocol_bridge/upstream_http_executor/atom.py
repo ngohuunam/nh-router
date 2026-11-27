@@ -16,6 +16,7 @@ import httpx
 from protocol_bridge import (CapabilityViolationError, DiagnosticWarning, InvalidProtocolPayloadError,
     RequestTranslation, SidecarStore, build_recovery_request)
 
+from app.atoms.L2_domain.capability_and_gate import is_paused_gate_reason
 from app.atoms.L2_domain.error_script_engine import (MAX_TOTAL_ATTEMPTS, PRESET_SCRIPTS, ErrorScriptCursor,
     FailureClassification, sanitize_error_message)
 from app.atoms.L2_domain.routing_selector import RouteSelection
@@ -34,10 +35,7 @@ from app.atoms.L3_protocol_bridge.upstream_exec_types import (AttemptTrace, Exec
     get_active_stream_count, reset_stream_semaphores)
 from app.atoms.L3_protocol_bridge.upstream_http_probe import probe_http_get_json, probe_target_http, send_upstream_attempt
 from app.atoms.L3_protocol_bridge.upstream_stream_outcome import (
-    handle_attempt_failure, handle_non_stream_success, handle_stream_success, maybe_sleep_retry,
-)
-
-
+    handle_attempt_failure, handle_non_stream_success, handle_stream_success, maybe_sleep_retry)
 async def _run_route(
     selection: RouteSelection, *, inbound: InboundContext | None, endpoint_path: str,
     media_payload: Mapping[str, Any] | None, http_client: httpx.AsyncClient | None, sidecar: SidecarStore | None,
@@ -76,6 +74,8 @@ async def _run_route(
             if (cand.gate.allowed and tl_ok) else ()
         )
         if not cand.gate.allowed or not tl_ok or cand.provider is None or not usable_creds:
+            if not cand.gate.allowed and is_paused_gate_reason(cand.gate.reason):
+                continue
             reason = tl_msg if not tl_ok else (cand.gate.reason if not cand.gate.allowed else "No usable credentials")
             ano = len(attempts) + 1
             uid = f"{ctx.request_id}:a{ano}" if ctx is not None and ctx.request_id else ""

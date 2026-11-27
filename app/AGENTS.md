@@ -1,4 +1,4 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.5.5-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.5.6-greenfield`)
 
 > **Đọc file này ĐẦU TIÊN khi mở phiên `"dev be tiếp"` hoặc chạm vào `d:\Code\nh-router\app\`.**  
 > Đây là điểm vào điều phối triển khai Backend greenfield theo kiến trúc **126 Folder-per-Atom**, **Agent-First (`nhctl`)**, **100% tương thích FE đã build (`ui/dist/`)**, và **`protocol-bridge-conformant: 1.0.0`**.
@@ -9,8 +9,8 @@
 
 - **QUY TẮC BẮT BUỘC NÂNG VERSION (`MANDATORY VERSION BUMP RULE` — xem `d:\Code\nh-router\AGENTS.md` §0):** Mọi chỉnh sửa code (BE hoặc UI) đều PHẢI tăng `SemVer` đồng bộ trong `app/__init__.py` (`app/config.py` đọc trực tiếp), `pyproject.toml`, `ui/package.json`, build lại `ui/dist/` khi sửa UI, và đồng bộ docs để pass `tests/test_design_spec.py::test_version_single_source_of_truth_synced`.
 - **NGUYÊN TẮC BẤT BIẾN — CACHE-SAFE PRIORITY #1 (`d:\Code\nh-router\AGENTS.md` §0.1):** Mọi thiết kế routing/retry/adaptive PHẢI giữ bám dính `(leg_id, cred_id)` để bảo toàn Prompt Cache và `encrypted_content`; **CẤM** xoay/hạ ưu tiên key sớm sau `1–2` lỗi đơn lẻ; chỉ cooldown khi gặp lỗi hệ thống lặp lại (`>= 3` lần trong `900s`) hoặc `429`/dead/`turn_limit`.
-- **Phiên bản mục tiêu:** `0.5.5` (`v0.5.5-greenfield` — **`126/126` atoms `APPROVED`**, **Pha 0–6 (`M0–M6`) DONE** + **M7 Quality Rounds 1–2 DONE** + **Sync `protocol-bridge` (`41` exports, `wire_trace`, `"include"`, `keepalive`)** + **System Tray** + **Logging `v0.4.0`** + **Wire Trace `0.3.7`** + **Audit `0.3.8` (`BUG-01..20`)** + **Backlog `0.3.9` (`REM-01..20`, `EX-04`)** + **Turn Limit 3 cấp `0.4.0–0.4.1/0.4.7`** + **Audit sâu `0.4.2` (`BUG-21..77`, đóng `D3`, `D4`, `EX-02`, `EX-03`)** + **Probe URL fix `0.4.4`** + **Nâng cấp `0.4.8` (`M1–M4 + M6`) & `0.4.9–0.4.16`** + **Đại tu Filter Logs `v0.5.0`** + **Limit Usage 3 cấp & Bảng Sessions `v0.5.1`** + **UI 1-Line Dense Rows `v0.5.2`** + **Pre-Commit SSE Shield & Cache-Safe Stream Resilience `v0.5.3–0.5.4` (`2` atoms mới, `0` thay đổi DDL)** + **Wire Timeline Compact UI `v0.5.5`**, `L0_foundation` `6`, `L1_persistence` `31`, `L2_domain` `27`, `L3_protocol_bridge` `23`, `L4a_cli` `19`, `L4b_http` `20`, cộng `app/main.py` & `app/cli/tray.py`; **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`**).
-- **Trạng thái Frontend (`ui/`):** Web UI (`31/31` component `APPROVED`, `41` file · `178/178` Vitest PASS với `0` cảnh báo Lit, `ui/dist/` đã build `v0.5.5`). **TUYỆT ĐỐI CẤM SỬA `d:\Code\nh-router\ui\`** khi chỉ dev Backend thuần túy (`Rule B10`). Backend phải mount `ui/dist/` tại `"/"` ở `app/main.py` và khớp 100% REST/SSE hợp đồng đã khóa.
+- **Phiên bản mục tiêu:** `0.5.6` (`v0.5.6-greenfield` — **`126/126` atoms `APPROVED`**, **Pha 0–6 (`M0–M6`) DONE** + **M7 Quality Rounds 1–2 DONE** + **Sync `protocol-bridge` (`41` exports, `wire_trace`, `"include"`, `keepalive`)** + **System Tray** + **Logging `v0.4.0`** + **Wire Trace `0.3.7`** + **Audit `0.3.8` (`BUG-01..20`)** + **Backlog `0.3.9` (`REM-01..20`, `EX-04`)** + **Turn Limit 3 cấp `0.4.0–0.4.1/0.4.7`** + **Audit sâu `0.4.2` (`BUG-21..77`, đóng `D3`, `D4`, `EX-02`, `EX-03`)** + **Probe URL fix `0.4.4`** + **Nâng cấp `0.4.8` (`M1–M4 + M6`) & `0.4.9–0.4.16`** + **Đại tu Filter Logs `v0.5.0`** + **Limit Usage 3 cấp & Bảng Sessions `v0.5.1`** + **UI 1-Line Dense Rows `v0.5.2`** + **Pre-Commit SSE Shield & Cache-Safe Stream Resilience `v0.5.3–0.5.4` (`2` atoms mới, `0` thay đổi DDL)** + **Wire Timeline Compact UI `v0.5.5`** + **Bỏ qua lặng lẽ leg tạm dừng & Simulate `skipped` `v0.5.6`**, `L0_foundation` `6`, `L1_persistence` `31`, `L2_domain` `27`, `L3_protocol_bridge` `23`, `L4a_cli` `19`, `L4b_http` `20`, cộng `app/main.py` & `app/cli/tray.py`; **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`**).
+- **Trạng thái Frontend (`ui/`):** Web UI (`31/31` component `APPROVED`, `41` file · `179/179` Vitest PASS với `0` cảnh báo Lit, `ui/dist/` đã build `v0.5.6`). **TUYỆT ĐỐI CẤM SỬA `d:\Code\nh-router\ui\`** khi chỉ dev Backend thuần túy (`Rule B10`). Backend phải mount `ui/dist/` tại `"/"` ở `app/main.py` và khớp 100% REST/SSE hợp đồng đã khóa.
 - **Hai bề mặt Backend:**
   1. **Bề mặt chính (Primary — Agent-First):** CLI `nhctl ... --json` (`L4a_cli`, xây ở **Pha 4A** ngay sau `L2_domain`, trước HTTP).
   2. **Bề mặt phụ (Secondary — UI & Proxy):** HTTP Proxy 4×4 + REST/SSE (`L4b_http`, xây ở **Pha 5**) phục vụ `ui/dist/` và coding agents từ xa.
@@ -82,7 +82,7 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **Pha 3** | `L2_domain` | 26 | `L2_domain/assistant_nl_ops_parser` | `test_L2_assistant_nl_ops_parser.py` | `APPROVED` (`198L`, `2/2`) |
 | **Pha 3** | `L2_domain` | 27 | `L2_domain/billing_and_cost` | `test_L2_billing_and_cost.py` | `APPROVED` (`131L`, `8/8`) |
 | **Pha 3** | `L2_domain` | 28 | `L2_domain/billing_pricing_resolver` | `test_L2_billing_pricing_resolver.py` | `APPROVED` (`229L`, `3/3`) |
-| **Pha 3** | `L2_domain` | 29 | `L2_domain/capability_and_gate` | `test_L2_capability_and_gate.py` | `APPROVED` (`152L`, `12/12`) |
+| **Pha 3** | `L2_domain` | 29 | `L2_domain/capability_and_gate` | `test_L2_capability_and_gate.py` | `APPROVED` (`160L`, `13/13`) |
 | **Pha 3** | `L2_domain` | 30 | `L2_domain/draft_diff_engine` | `test_L2_draft_diff_engine.py` | `APPROVED` (`209L`, `5/5`) |
 | **Pha 3** | `L2_domain` | 31 | `L2_domain/draft_ops_engine` | `test_L2_draft_ops_engine.py` | `APPROVED` (`70L`, `6/6`) |
 | **Pha 3** | `L2_domain` | 32 | `L2_domain/draft_ops_legs` | `test_L2_draft_ops_legs.py` | `APPROVED` (`246L`, `8/8`) |
@@ -94,9 +94,9 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **Pha 3** | `L2_domain` | 38 | `L2_domain/error_script_engine` | `test_L2_error_script_engine.py` | `APPROVED` (`207L`, `8/8`) |
 | **Pha 3** | `L2_domain` | 39 | `L2_domain/error_script_rules` | `test_L2_error_script_rules.py` | `APPROVED` (`248L`, `4/4`) |
 | **Pha 3** | `L2_domain` | 40 | `L2_domain/request_classifier` | `test_L2_request_classifier.py` | `APPROVED` (`227L`, `9/9`) |
-| **Pha 3** | `L2_domain` | 41 | `L2_domain/routing_candidate_picker` | `test_L2_routing_candidate_picker.py` | `APPROVED` (`225L`, `8/8`) |
+| **Pha 3** | `L2_domain` | 41 | `L2_domain/routing_candidate_picker` | `test_L2_routing_candidate_picker.py` | `APPROVED` (`233L`, `9/9`) |
 | **Pha 3** | `L2_domain` | 42 | `L2_domain/routing_overlay_view` | `test_L2_routing_overlay_view.py` | `APPROVED` (`244L`, `5/5`) |
-| **Pha 3** | `L2_domain` | 43 | `L2_domain/routing_selector` | `test_L2_routing_selector.py` | `APPROVED` (`250L`, `20/20`) |
+| **Pha 3** | `L2_domain` | 43 | `L2_domain/routing_selector` | `test_L2_routing_selector.py` | `APPROVED` (`250L`, `21/21`) |
 | **Pha 3** | `L2_domain` | 44 | `L2_domain/time_window_schedule` | `test_L2_time_window_schedule.py` | `APPROVED` (`136L`, `2/2`) |
 | **Pha 4A** | `L4a_cli` | 45 | `L4a_cli/cli_catalog` | `test_L4a_cli_catalog.py` | `APPROVED` (`194L`, `10/10`) |
 | **Pha 4A** | `L4a_cli` | 46 | `L4a_cli/cli_catalog_legs_keys` | `test_L4a_cli_catalog_legs_keys.py` | `APPROVED` (`241L`, `7/7`) |
@@ -123,7 +123,7 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **Pha 4B** | `L3_protocol_bridge` | 67 | `L3_protocol_bridge/stream_sse_consumer` | `test_L3_stream_sse_consumer.py` | `APPROVED` (`234L`, `7/7`) |
 | **Pha 4B** | `L3_protocol_bridge` | 68 | `L3_protocol_bridge/upstream_attempt_io` | `test_L3_upstream_attempt_io.py` | `APPROVED` (`236L`, `8/8`) |
 | **Pha 4B** | `L3_protocol_bridge` | 69 | `L3_protocol_bridge/upstream_exec_types` | `test_L3_upstream_exec_types.py` | `APPROVED` (`249L`, `4/4`) |
-| **Pha 4B** | `L3_protocol_bridge` | 70 | `L3_protocol_bridge/upstream_http_executor` | `test_L3_upstream_http_executor.py` | `APPROVED` (`248L`, `25/25`) |
+| **Pha 4B** | `L3_protocol_bridge` | 70 | `L3_protocol_bridge/upstream_http_executor` | `test_L3_upstream_http_executor.py` | `APPROVED` (`248L`, `26/26`) |
 | **Pha 4B** | `L3_protocol_bridge` | 71 | `L3_protocol_bridge/upstream_http_probe` | `test_L3_upstream_http_probe.py` | `APPROVED` (`243L`, `4/4`) |
 | **Pha 4B** | `L3_protocol_bridge` | 72 | `L3_protocol_bridge/upstream_stream_outcome` | `test_L3_upstream_stream_outcome.py` | `APPROVED` (`247L`, `3/3`) |
 | **Pha 5** | `L4b_http` | 73 | `L4b_http/http_agent_auth` | `test_L4b_http_agent_auth.py` | `APPROVED` (`77L`, `4/4`) |

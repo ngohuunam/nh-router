@@ -14,7 +14,9 @@ from typing import Any
 from app.atoms.L1_persistence.repo_catalog_clients import CatalogValidationError
 from app.atoms.L1_persistence.snapshot_ram_cache import RoutingSnapshot
 from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot, normalize_turn_limit_scope
-from app.atoms.L2_domain.capability_and_gate import DEFAULT_SHORT_COOLDOWN_WAIT_S, evaluate_leg_gate
+from app.atoms.L2_domain.capability_and_gate import (
+    DEFAULT_SHORT_COOLDOWN_WAIT_S, evaluate_leg_gate, is_paused_gate_reason,
+)
 from app.atoms.L2_domain.chain_expander import format_cand_hook_steps
 from app.atoms.L2_domain.error_script_engine import (
     MAX_TOTAL_ATTEMPTS, PRESET_SCRIPTS, ErrorScriptCursor, classify_upstream_failure, step_error_script,
@@ -29,8 +31,6 @@ from app.atoms.L2_domain.turn_limit_policy import (
     build_turn_limit_400_payload, classify_turn_limit_gate_reason, is_leg_stop_on_turn_limit,
     is_turn_limit_error, parse_sim_failure, resolve_reactive_exhaust_target, with_reactive_exhaust,
 )
-
-
 def _norm_failures(raw: Sequence[Mapping[str, Any]] | Mapping[str, Any] | None) -> list[dict[str, Any]]:
     if raw is None:
         return []
@@ -52,7 +52,6 @@ def _norm_failures(raw: Sequence[Mapping[str, Any]] | Mapping[str, Any] | None) 
         out.append({**dict(it), "leg_id": str(it.get("leg_id", "")), "remaining": rep})
     return out
 
-
 def _pop_failure(queue: list[dict[str, Any]], leg_id: str, cred_id: str) -> dict[str, Any] | None:
     for idx, item in enumerate(queue):
         if item["leg_id"] != leg_id or (item.get("cred_id") and str(item["cred_id"]) != cred_id):
@@ -64,20 +63,17 @@ def _pop_failure(queue: list[dict[str, Any]], leg_id: str, cred_id: str) -> dict
         return res
     return None
 
-
 def _sim_copy(obj: Any, creds: Sequence[Any] | None = None) -> dict[str, Any]:
     d = copy.deepcopy(dict(obj)) if isinstance(obj, Mapping) else {k: getattr(obj, k) for k in obj.__dataclass_fields__}
     if creds is not None:
         d["credentials"] = [_sim_copy(c) for c in creds]
     return d
 
-
 def _fail_result(
     cls: Any, ps: str, pf: str, steps: list[dict[str, str]], leg_id: str | None, tid: str | None, cid: str | None, rt: str,
 ) -> SimResult:
     st = cls.status_code if cls.is_client_4xx else (504 if cls.error_class == "timeout" else 502)
     return SimResult(st, "client_4xx" if cls.is_client_4xx else "final_error", ps, pf, steps, leg_id, "", False, cls.reason, tid, cid, rt)
-
 
 def _simulate_leg_loop(
     lid: str, lg: dict[str, Any], prov: dict[str, Any] | None, gate: Any,
@@ -154,7 +150,6 @@ def _simulate_leg_loop(
         ps_f, pf_f = format_path_summary(s_hops, f_hops)
         return _fail_result(cls, ps_f, pf_f, steps, lid, tid, cid, rt), total_attempts, last_cls, has_err, eff_tu
 
-
 def simulate(
     source: RoutingSnapshot | Mapping[str, Any] | sqlite3.Connection, *, draft_id: str | None = None,
     client: str | None = None, client_id: str | None = None, template: str | None = None, template_id: str | None = None,
@@ -198,8 +193,8 @@ def simulate(
     steps, s_hops, f_hops, total_attempts, any_err, last_cls = [], [], [], 0, False, None
     for cand in sel.candidates:
         lid = str(_v(cand.leg, "id", ""))
-        steps.extend(format_cand_hook_steps(cand))
         if (lg_raw := legs_raw.get(lid)) is None:
+            steps.extend(format_cand_hook_steps(cand))
             steps.append({"leg_id": lid, "result": "gate_blocked", "reason": f"Leg {lid} không tồn tại"})
             s_hops.append(f"{lid} (gate)")
             f_hops.append(f"{lid} ⛔ cổng: Leg {lid} không tồn tại")
@@ -212,6 +207,10 @@ def simulate(
             turn_usage=eff_tu, chain_enabled=cand.chain_enabled,
         )
         if not gate.allowed:
+            if is_paused_gate_reason(gate.reason):
+                steps.append({"leg_id": lid, "result": "skipped", "reason": gate.reason})
+                continue
+            steps.extend(format_cand_hook_steps(cand))
             steps.append({"leg_id": lid, "result": "gate_blocked", "reason": gate.reason})
             s_hops.append(f"{lid} (gate)")
             f_hops.append(f"{lid} ⛔ cổng: {gate.reason}")
@@ -220,6 +219,7 @@ def simulate(
                 msg400 = build_turn_limit_400_payload(gate.reason, leg_id=lid)[0]
                 return SimResult(400, "client_4xx", ps4, pf4, steps, None, "", True, msg400, tid, cid, prof.request_type)
             continue
+        steps.extend(format_cand_hook_steps(cand))
         res, total_attempts, leg_cls, leg_err, eff_tu = _simulate_leg_loop(
             lid, lg, prov, gate, queue, steps, s_hops, f_hops, total_attempts,
             now_ts, short_cooldown_wait_s, tid, cid, prof.request_type, turn_usage=eff_tu,

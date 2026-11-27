@@ -2,6 +2,24 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.5.6] - 2026-11-27
+
+> Agent: **Antigravity** · Session Ref: `fedc138d-b547-461e-891f-048a4263b436`
+
+### Changed & Fixed — Bỏ Qua Lặng Lẽ Leg Tạm Dừng Khi Chạy Thật & Đánh Dấu `skipped` Trong Simulate
+- **Backend `L2_domain` (`0` thay đổi DDL/Schema):**
+  - `L2_domain/capability_and_gate` (`160L`): Bổ sung `PAUSED_GATE_REASONS` (`"Leg đang tắt trên dây này"`, `"Leg/Provider đang tạm dừng"`) và `is_paused_gate_reason(reason)` (giữ nguyên hợp đồng `GateResult` & `evaluate_leg_gate`).
+  - `L2_domain/routing_candidate_picker` (`233L`): Phân biệt toàn chuỗi tạm dừng (`"Mọi leg trong chuỗi đều đang tạm dừng"`, gắn `all_paused: True` trên `NH_GATE_BLOCKED_ALL`) khỏi `"Mọi leg trong chuỗi đều hết lượt prompt"` và `"Mọi leg trong chuỗi đều bị cổng chặn"`.
+  - `L2_domain/routing_selector` (`250L`): Trong `simulate()`, các leg tạm dừng/tắt trên dây (`is_paused_gate_reason(gate.reason)`) được ghi nhận `{"leg_id": lid, "result": "skipped", "reason": gate.reason}`, không gắn hook step thừa và không đưa vào `path_summary` / `path_full` để khớp thực tế.
+- **Backend `L3_protocol_bridge`:**
+  - `L3_protocol_bridge/upstream_http_executor` (`248L`): Trong `_run_route()`, bỏ qua lặng lẽ leg có `not cand.gate.allowed and is_paused_gate_reason(cand.gate.reason)` (không tạo `AttemptTrace(attempt_kind="gate_blocked")`, không ghi bảng `request_attempts`, không làm nhiễu `path_summary` và không kích hoạt oan bộ lọc `Có Failover`); vẫn trả `503 gate_blocked_all` với thông báo `"Mọi leg trong chuỗi đều đang tạm dừng"` nếu cả dây tạm dừng.
+- **Frontend `ui/`:**
+  - `ui/src/screens/screen-studio-dialogs.ts`: Tô dịu chữ các bước có `s.result === "skipped"` bằng token `--text-secondary` trong modal Mô phỏng định tuyến (`#studio-sim-dlg`).
+
+### Tests & Docs
+- **Backend & UI Tests:** Thêm/cập nhật test tại `tests/atoms/test_L2_capability_and_gate.py`, `test_L2_routing_candidate_picker.py`, `test_L2_routing_selector.py`, `test_L3_upstream_http_executor.py`, và `ui/src/__tests__/screens.test.ts` (`41/41` files · `179/179` Vitest PASS, `npm run build` PASS, `tests/test_design_spec.py` & `tests/atoms/test_arch_guard.py` PASS).
+- Nâng SemVer `0.5.5 -> 0.5.6` đồng bộ trên `app/__init__.py`, `pyproject.toml`, `ui/package.json`, rebuild `ui/dist/` (`UI_VERSION = "0.5.6"`), cập nhật `SPEC.md` (`SKIP-PAUSED-056`), `README.md`, `AGENTS.md`, `app/AGENTS.md`, `ui/AGENTS.md`, và `ATOM.md` của `capability_and_gate` & `routing_selector`.
+
 ## [0.5.5] - 2026-11-27
 
 > Agent: **Antigravity** · Session Ref: `fedc138d-b547-461e-891f-048a4263b436`

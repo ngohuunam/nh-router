@@ -14,10 +14,12 @@ Verified At: 2026-11-27
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
 - Export trong `__init__.py` (`__all__`):
   - `CAPABILITY_KEYS: tuple[str, ...] = ("TEXT", "TOOL", "VISION", "IMAGE", "VIDEO")`
+  - `PAUSED_GATE_REASONS: frozenset[str] = frozenset({"Leg đang tắt trên dây này", "Leg/Provider đang tạm dừng"})`
   - `DEFAULT_SHORT_COOLDOWN_WAIT_S: float = 15.0`
   - `DEFAULT_TZ_OFFSET: float = 7.0`
   - `@dataclass(frozen=True, slots=True) class GateResult(allowed: bool, reason: str = "", price_modifier: float = 1.0, matched_window: str | None = None, matched_window_id: str | None = None, matched_window_label: str | None = None)`
   - `GateDecision = GateResult` (alias tương thích ngược)
+  - `is_paused_gate_reason(reason: str | None) -> bool` — nhận diện 2 lý do tạm dừng/tắt cấu hình tĩnh để `_run_route` bỏ qua lặng lẽ và `simulate()` gắn nhãn `skipped`
   - `evaluate_leg_gate(leg: SnapshotLeg | Mapping[str, Any], provider: SnapshotProvider | Mapping[str, Any] | None, profile: RequestProfile | Mapping[str, Any], at_utc: datetime | float | int | None = None, *, short_cooldown_wait_s: float = DEFAULT_SHORT_COOLDOWN_WAIT_S) -> GateResult`
   - `has_usable_credential(leg: SnapshotLeg | Mapping[str, Any], *, now_ts: float | None = None, short_cooldown_wait_s: float = DEFAULT_SHORT_COOLDOWN_WAIT_S) -> bool`
   - `match_time_window(time_windows: Sequence[Mapping[str, Any]], at_utc: datetime | float | int | None = None) -> Mapping[str, Any] | None`
@@ -38,5 +40,5 @@ Verified At: 2026-11-27
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_capability_and_gate.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `12/12` (`test_L2_capability_and_gate.py`) (`atom.py` `152` lines)
+- Passed: `13/13` (`test_L2_capability_and_gate.py`) (`atom.py` `160` lines)
 - Chưa verify: Tích hợp runtime với `L2/routing_selector`, `L2/draft_verify_commit`, `L3/outbound_translator` (kiểm chứng ở các pha sau).

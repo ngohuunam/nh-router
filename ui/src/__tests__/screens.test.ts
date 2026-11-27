@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "lit";
 import { renderWireTracePanel } from "../screens/screen-logs-views";
+import { renderStudioDialogs } from "../screens/screen-studio-dialogs";
 import "../screens/screen-dashboard";
 import "../screens/screen-studio";
 import "../screens/screen-providers";
@@ -789,5 +790,61 @@ describe("Production Screens (§10–§17)", () => {
     expect(rawDetails).not.toBeNull();
     expect(rawDetails?.querySelector("summary")?.textContent).toContain("Gộp 3 loại · Xem chuỗi gốc (24 bước)");
     expect(rawDetails?.querySelectorAll(".nh-wire-timeline--raw .nh-wire-chip").length).toBe(24);
+  });
+
+  it("renderStudioDialogs styles skipped simulate steps with --text-secondary", async () => {
+    const box = document.createElement("div");
+    render(
+      renderStudioDialogs({
+        createName: "",
+        cloneSourceId: "",
+        renameName: "",
+        draft: null,
+        clients: [{ id: "c1", name: "Claude" }],
+        simClient: "Claude",
+        simType: "TEXT_TOOL",
+        simHasTool: false,
+        simMaxContext: "",
+        simMaxOutput: "",
+        simResult: {
+          final_status: 200,
+          outcome_category: "success",
+          leg_id: "FAN-1",
+          path_summary: "FAN-1",
+          path_full: "FAN-1",
+          gate_blocked: false,
+          steps: [
+            { leg_id: "ANT-2", result: "skipped", reason: "Leg/Provider đang tạm dừng" },
+            { leg_id: "FAN-1", result: "200", reason: "OK" },
+          ],
+        },
+        busy: false,
+        onCreateName: () => {},
+        onCreateSubmit: () => {},
+        onCreateClose: () => {},
+        onRenameInput: () => {},
+        onRenameSubmit: () => {},
+        onRenameClose: () => {},
+        onDiffClose: () => {},
+        onCommitFromDiff: () => {},
+        onSimClient: () => {},
+        onSimType: () => {},
+        onSimHasTool: () => {},
+        onSimMaxContext: () => {},
+        onSimMaxOutput: () => {},
+        onSimRun: () => {},
+        onSimClose: () => {},
+      }),
+      box,
+    );
+    document.body.appendChild(box);
+    const dlg = box.querySelector("#studio-sim-dlg") as unknown as { updateComplete?: Promise<unknown> } | null;
+    await dlg?.updateComplete;
+    const items = Array.from(box.querySelectorAll("#studio-sim-dlg li"));
+    expect(items.length).toBe(2);
+    expect(items[0]?.textContent).toContain("ANT-2 (skipped): Leg/Provider đang tạm dừng");
+    expect(items[0]?.getAttribute("style")).toContain("--text-secondary");
+    expect(items[1]?.textContent).toContain("FAN-1 (200): OK");
+    expect(items[1]?.getAttribute("style") || "").toBe("");
   });
 });

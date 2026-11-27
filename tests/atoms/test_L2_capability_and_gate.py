@@ -24,6 +24,7 @@ from app.atoms.L2_domain.capability_and_gate import (
     GateResult,
     evaluate_leg_gate,
     has_usable_credential,
+    is_paused_gate_reason,
     match_time_window,
     validate_time_windows,
     windows_overlap,
@@ -465,4 +466,14 @@ def test_mid_stream_burst_cooldown_skips_degraded_key_and_supports_snapshot_cred
         assert has_usable_credential(snap_leg, now_ts=1005.0) is True
     finally:
         clear_stream_health_state()
+
+
+def test_is_paused_gate_reason_distinguishes_paused_from_runtime_blocks() -> None:
+    assert is_paused_gate_reason("Leg đang tắt trên dây này") is True
+    assert is_paused_gate_reason("Leg/Provider đang tạm dừng") is True
+    assert is_paused_gate_reason("VISION Block") is False
+    assert is_paused_gate_reason("Hết lượt phiên Provider (104/105, xoay ở 104)") is False
+    assert is_paused_gate_reason("Leg X không tồn tại") is False
+    assert is_paused_gate_reason("") is False
+    assert is_paused_gate_reason(None) is False
 

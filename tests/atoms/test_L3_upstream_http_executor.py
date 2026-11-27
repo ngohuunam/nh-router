@@ -1878,3 +1878,92 @@ def test_executor_custom_rule_event_retry_after_delay_and_after_failures_filter(
     assert st1 == "cooldown" and cd1 is not None and cd1 >= now_before + 35.0
     assert any(ev.get("event_code") == "NH_ES_CUSTOM_RULE_MATCHED" and ev["context"]["rule_id"] == "cr-waf" for ev in col.events)
     clear_all_failure_streaks()
+
+
+def test_paused_and_chain_disabled_legs_skipped_silently_without_gate_blocked_attempts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    key = Fernet.generate_key()
+    base_url = "http://127.0.0.1:9199"
+    snap_base, cli = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[
+            {"leg_id": "L-prov-paused", "provider_id": "p-paused", "base_url": base_url, "model_id": "gpt-4o"},
+            {"leg_id": "L-disabled", "provider_id": "p-ok", "base_url": base_url, "model_id": "gpt-4o"},
+            {"leg_id": "L-chain-off", "provider_id": "p-ok", "base_url": base_url, "model_id": "gpt-4o"},
+            {"leg_id": "L-gate-real", "provider_id": "p-ok", "base_url": base_url, "model_id": "gpt-4o",
+             "ui_caps": {"TEXT": {"supported": True, "mode": "block"}, "TOOL": {"supported": True, "mode": "allow"}}},
+            {"leg_id": "L-ok", "provider_id": "p-ok", "base_url": base_url, "model_id": "gpt-4o"},
+        ],
+    )
+    from dataclasses import replace as dc_replace
+    provs = dict(snap_base.providers_by_id)
+    provs["p-paused"] = dc_replace(provs["p-paused"], status="paused")
+    legs = dict(snap_base.legs_by_id)
+    legs["L-disabled"] = dc_replace(legs["L-disabled"], enabled=False)
+
+    # 1. Chain with paused provider leg + disabled leg + chain-disabled leg before active leg -> 1 attempt only
+    tpl_1 = SnapshotTemplate(
+        id="tpl-1", name="Main", sort_order=0,
+        leg_ids=("L-prov-paused", "L-disabled", "L-chain-off", "L-ok"),
+        items=(
+            {"type": "leg", "leg_id": "L-prov-paused"},
+            {"type": "leg", "leg_id": "L-disabled"},
+            {"type": "leg", "leg_id": "L-chain-off", "enabled": False},
+            {"type": "leg", "leg_id": "L-ok"},
+        ),
+    )
+    snap_1 = dc_replace(snap_base, providers_by_id=provs, legs_by_id=legs, templates=(tpl_1,), templates_by_id={"tpl-1": tpl_1})
+    inb = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions", headers={},
+        payload={"model": "router", "messages": [{"role": "user", "content": "hi"}]},
+        client_id=cli.id, request_id="req-paused-skip-1",
+    )
+
+    def _ok_handler(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"id": "ok", "model": "gpt-4o", "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "ok"}}]})
+
+    async def _run_all():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_ok_handler), follow_redirects=False) as client:
+            sel_1 = select_candidate_legs(snap_1, inb.profile, client_id=cli.id)
+            out_1 = await execute_upstream_request(inb, sel_1, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(aead_key=key))
+
+            # 2. Chain with real gate-blocked leg + paused leg + active leg -> 2 attempts (paused omitted)
+            tpl_2 = SnapshotTemplate(
+                id="tpl-1", name="Main", sort_order=0,
+                leg_ids=("L-gate-real", "L-prov-paused", "L-ok"),
+                items=({"type": "leg", "leg_id": "L-gate-real"}, {"type": "leg", "leg_id": "L-prov-paused"}, {"type": "leg", "leg_id": "L-ok"}),
+            )
+            snap_2 = dc_replace(snap_base, providers_by_id=provs, legs_by_id=legs, templates=(tpl_2,), templates_by_id={"tpl-1": tpl_2})
+            sel_2 = select_candidate_legs(snap_2, inb.profile, client_id=cli.id)
+            out_2 = await execute_upstream_request(inb, sel_2, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(aead_key=key))
+
+            # 3. Chain where all legs are paused -> 503 gate_blocked_all, empty attempts, all-paused message
+            tpl_3 = SnapshotTemplate(
+                id="tpl-1", name="Main", sort_order=0,
+                leg_ids=("L-prov-paused", "L-disabled", "L-chain-off"),
+                items=(
+                    {"type": "leg", "leg_id": "L-prov-paused"},
+                    {"type": "leg", "leg_id": "L-disabled"},
+                    {"type": "leg", "leg_id": "L-chain-off", "enabled": False},
+                ),
+            )
+            snap_3 = dc_replace(snap_base, providers_by_id=provs, legs_by_id=legs, templates=(tpl_3,), templates_by_id={"tpl-1": tpl_3})
+            sel_3 = select_candidate_legs(snap_3, inb.profile, client_id=cli.id)
+            out_3 = await execute_upstream_request(inb, sel_3, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(aead_key=key))
+            return out_1, out_2, out_3
+
+    r1, r2, r3 = asyncio.run(_run_all())
+    assert r1.ok and r1.status_code == 200
+    assert len(r1.attempts) == 1
+    assert r1.attempts[0].attempt_no == 1 and r1.attempts[0].leg_id == "L-ok" and r1.attempts[0].attempt_kind == "upstream_call"
+
+    assert r2.ok and r2.status_code == 200
+    assert len(r2.attempts) == 2
+    assert r2.attempts[0].attempt_kind == "gate_blocked" and r2.attempts[0].leg_id == "L-gate-real"
+    assert r2.attempts[1].attempt_kind == "upstream_call" and r2.attempts[1].leg_id == "L-ok"
+
+    assert r3.ok is False and r3.status_code == 503 and r3.outcome_category == "gate_blocked_all"
+    assert r3.attempts == ()
+    assert "tạm dừng" in r3.final_error_message

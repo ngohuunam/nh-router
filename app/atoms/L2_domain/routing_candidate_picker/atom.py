@@ -17,6 +17,7 @@ from app.atoms.L2_domain.capability_and_gate import (
     DEFAULT_SHORT_COOLDOWN_WAIT_S,
     GateResult,
     evaluate_leg_gate,
+    is_paused_gate_reason,
 )
 from app.atoms.L2_domain.chain_expander import expand_template_chain, reorder_steps_for_requested_model
 from app.atoms.L2_domain.request_classifier import RequestProfile
@@ -175,10 +176,17 @@ def select_candidate_legs(
     block_reason = ""
     if not usable:
         tid = str(tpl["id"] if isinstance(tpl, Mapping) else getattr(tpl, "id", ""))
-        all_tl = bool(cands) and all(
-            (not c.gate.allowed) and bool(classify_turn_limit_gate_reason(c.gate.reason)) for c in cands
+        active_cands = [c for c in cands if not is_paused_gate_reason(c.gate.reason)]
+        all_paused = bool(cands) and not active_cands
+        all_tl = bool(active_cands) and all(
+            (not c.gate.allowed) and bool(classify_turn_limit_gate_reason(c.gate.reason)) for c in active_cands
         )
-        block_reason = "Mọi leg trong chuỗi đều hết lượt prompt" if all_tl else "Mọi leg trong chuỗi đều bị cổng chặn"
+        if all_paused:
+            block_reason = "Mọi leg trong chuỗi đều đang tạm dừng"
+        elif all_tl:
+            block_reason = "Mọi leg trong chuỗi đều hết lượt prompt"
+        else:
+            block_reason = "Mọi leg trong chuỗi đều bị cổng chặn"
         if all_tl:
             LOGGER.warning(
                 "All candidate legs blocked by turn limit template=%s count=%s",
@@ -190,8 +198,8 @@ def select_candidate_legs(
                 "category": "routing_gate",
                 "event_code": "NH_GATE_BLOCKED_ALL",
                 "source": "routing_candidate_picker",
-                "message_redacted": block_reason if all_tl else "All candidate legs blocked by gate",
-                "context": {"template_id": tid, "candidate_count": len(cands), "all_turn_limit": all_tl},
+                "message_redacted": block_reason if (all_tl or all_paused) else "All candidate legs blocked by gate",
+                "context": {"template_id": tid, "candidate_count": len(cands), "all_turn_limit": all_tl, "all_paused": all_paused},
             }
         )
     return RouteSelection(

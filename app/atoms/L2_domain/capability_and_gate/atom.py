@@ -19,8 +19,16 @@ from app.atoms.L2_domain.time_window_schedule import _as_utc, match_time_window
 from app.atoms.L2_domain.turn_limit_policy import evaluate_turn_limit_gate, is_credential_turn_usable
 
 CAPABILITY_KEYS: tuple[str, ...] = ("TEXT", "TOOL", "VISION", "IMAGE", "VIDEO")
+PAUSED_GATE_REASONS: frozenset[str] = frozenset({
+    "Leg đang tắt trên dây này",
+    "Leg/Provider đang tạm dừng",
+})
 DEFAULT_SHORT_COOLDOWN_WAIT_S: float = 15.0
 _CAP_ORDER = {k: i for i, k in enumerate(CAPABILITY_KEYS)}
+
+
+def is_paused_gate_reason(reason: str | None) -> bool:
+    return str(reason or "") in PAUSED_GATE_REASONS
 
 
 @dataclass(frozen=True, slots=True)

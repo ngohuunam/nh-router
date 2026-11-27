@@ -198,3 +198,23 @@ def test_select_candidate_legs_eligible_ignore_turn_aligns_with_mid_stream_coold
             assert not [e for e in evs if e["event_code"] == "NH_TURN_LIMIT_CRED_SKIPPED"]
     finally:
         clear_stream_health_state()
+
+
+def test_select_candidate_legs_all_paused_vs_mixed_turn_limit_and_paused() -> None:
+    from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot
+
+    view = _view()
+    view["legs_by_id"]["L-1"]["enabled"] = False
+    view["providers_by_id"]["p1"]["status"] = "paused"
+    sel_paused = select_client_route(view, "Claude", profile_for_request_type("TEXT_TOOL"))
+    assert sel_paused.blocked_status == 503
+    assert sel_paused.outcome_category == "gate_blocked_all"
+    assert sel_paused.reason == "Mọi leg trong chuỗi đều đang tạm dừng"
+
+    view2 = _view()
+    view2["providers_by_id"]["p1"].update({"max_requests_per_turn": 5, "allow_requests_per_turn": 3})
+    view2["legs_by_id"]["L-2"]["enabled"] = False
+    tu = TurnUsageSnapshot(provider_counts={"p1": 3})
+    sel_mixed = select_client_route(view2, "Claude", profile_for_request_type("TEXT_TOOL"), turn_usage=tu)
+    assert sel_mixed.blocked_status == 503
+    assert sel_mixed.reason == "Mọi leg trong chuỗi đều hết lượt prompt"

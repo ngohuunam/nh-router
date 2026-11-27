@@ -821,7 +821,8 @@ def test_simulate_and_undo_per_chain_leg_disabled_isolated(tmp_path: Path, monke
         snap = rebuild_snapshot_from_db(rconn)
         res_a = simulate(snap, template_id="tpl-a")
         assert res_a.final_status == 200 and res_a.leg_id == "P-2"
-        assert res_a.steps[0] == {"leg_id": "P-1", "result": "gate_blocked", "reason": "Leg đang tắt trên dây này"}
+        assert res_a.steps[0] == {"leg_id": "P-1", "result": "skipped", "reason": "Leg đang tắt trên dây này"}
+        assert res_a.path_summary == "P-2"
         res_b = simulate(snap, template_id="tpl-b")
         assert res_b.final_status == 200 and res_b.leg_id == "P-1"
 
@@ -830,3 +831,43 @@ def test_simulate_and_undo_per_chain_leg_disabled_isolated(tmp_path: Path, monke
         snap_undo = rebuild_snapshot_from_db(rconn)
         assert simulate(snap_undo, template_id="tpl-a").leg_id == "P-1"
     assert c2.version > c1.version
+
+
+def test_simulate_marks_paused_provider_and_disabled_leg_as_skipped() -> None:
+    cat = {
+        "providers": [
+            {"id": "p-paused", "name": "PausedProv", "prefix": "PP", "status": "paused", "billing_mode": "topup", "protocol": "openai"},
+            {"id": "p-ok", "name": "OkProv", "prefix": "OK", "status": "active", "billing_mode": "topup", "protocol": "openai"},
+        ],
+        "legs": [
+            {"id": "L-paused-prov", "provider_id": "p-paused", "name": "LP", "model_id": "m1", "enabled": True,
+             "capabilities": {"TEXT": {"supported": True, "mode": "allow"}}, "credentials": [{"id": "k1", "status": "active"}]},
+            {"id": "L-disabled", "provider_id": "p-ok", "name": "LD", "model_id": "m2", "enabled": False,
+             "capabilities": {"TEXT": {"supported": True, "mode": "allow"}}, "credentials": [{"id": "k2", "status": "active"}]},
+            {"id": "L-gate-blk", "provider_id": "p-ok", "name": "LG", "model_id": "m3", "enabled": True,
+             "capabilities": {"TEXT": {"supported": True, "mode": "block"}}, "credentials": [{"id": "k3", "status": "active"}]},
+            {"id": "L-ok", "provider_id": "p-ok", "name": "LO", "model_id": "m4", "enabled": True,
+             "capabilities": {"TEXT": {"supported": True, "mode": "allow"}}, "credentials": [{"id": "k4", "status": "active"}]},
+        ],
+    }
+    draft = {
+        "templates": [{
+            "id": "tpl-skip", "name": "SkipChain", "sort_order": 0,
+            "items": [
+                {"type": "leg", "leg_id": "L-paused-prov"},
+                {"type": "leg", "leg_id": "L-disabled"},
+                {"type": "leg", "leg_id": "L-gate-blk"},
+                {"type": "leg", "leg_id": "L-ok"},
+            ],
+        }],
+        "leg_overrides": {}, "client_assignments": {}, "client_renames": {}, "deleted_client_ids": [],
+    }
+    view = overlay_draft_state(draft, cat, _base_clients())
+    res = simulate(view, template_id="tpl-skip", request_type="TEXT_TOOL")
+    assert res.final_status == 200
+    assert res.outcome_category == "success"
+    assert res.leg_id == "L-ok"
+    assert [s["result"] for s in res.steps] == ["skipped", "skipped", "gate_blocked", "200"]
+    assert res.steps[0] == {"leg_id": "L-paused-prov", "result": "skipped", "reason": "Leg/Provider đang tạm dừng"}
+    assert res.steps[1] == {"leg_id": "L-disabled", "result": "skipped", "reason": "Leg/Provider đang tạm dừng"}
+    assert res.path_summary == "L-gate-blk (gate) -> L-ok"
