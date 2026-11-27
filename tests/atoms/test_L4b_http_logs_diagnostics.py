@@ -218,3 +218,68 @@ def test_list_diagnostic_and_system_events_iso_since_utc_offset_and_millis(
         assert [it["event_code"] for it in r_sys.json()["items"]] == ["SYS1"]
 
         assert client.get("/api/logs/diagnostics?since_ts=1969-12-31T23:59:59Z", headers=HDR).status_code == 400
+
+
+def test_diagnostics_and_system_v050_parity_filters_and_trace_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app, db_path = _setup(tmp_path, monkeypatch)
+    now = time.time()
+    with transaction(db_path) as tx:
+        pk = record_request_log(
+            tx,
+            {"request_id": "req-p1", "trace_id": "trc-p1", "timestamp": now - 20, "session_id": "s-p1", "turn_id": "t-p1"},
+        )
+        insert_diagnostic_events(
+            tx,
+            [
+                {
+                    "ts_utc": utc_iso_ms(now - 15), "severity": "WARNING", "category": "response_drift",
+                    "event_code": "DRIFT_1", "source": "pb", "request_id": "req-p1", "trace_id": "trc-p1",
+                    "leg_id": "leg-1", "provider_id": "prov-1", "client_id": "cli-1",
+                    "session_id": "s-p1", "turn_id": "t-p1", "message_redacted": "alpha warning",
+                },
+                {
+                    "ts_utc": utc_iso_ms(now - 10), "severity": "ERROR", "category": "response_drift",
+                    "event_code": "DRIFT_2", "source": "pb", "request_id": "req-p1", "trace_id": "trc-p1",
+                    "leg_id": "leg-1", "provider_id": "prov-1", "client_id": "cli-1",
+                    "session_id": "s-p1", "turn_id": "t-p1", "message_redacted": "beta error",
+                },
+            ],
+            request_log_id=pk,
+        )
+        insert_system_events(
+            tx,
+            [
+                {"ts_utc": utc_iso_ms(now - 12), "severity": "WARNING", "category": "lifecycle",
+                 "event_code": "SYS_W", "component": "tray", "message_redacted": "tray warn msg"},
+                {"ts_utc": utc_iso_ms(now - 5), "severity": "ERROR", "category": "lifecycle",
+                 "event_code": "SYS_E", "component": "tray", "message_redacted": "tray err msg"},
+            ],
+        )
+
+    with TestClient(app) as client:
+        r_d = client.get(
+            "/api/logs/diagnostics",
+            params={
+                "q": "alpha", "severity": "WARNING", "source": "pb", "leg_id": "leg-1",
+                "provider_id": "prov-1", "client_id": "cli-1", "session_id": "s-p1", "turn_id": "t-p1",
+                "since": "1h", "until": "1s", "limit": 5, "offset": 0,
+            },
+            headers=HDR,
+        )
+        assert r_d.status_code == 200 and r_d.json()["total"] == 1
+        assert r_d.json()["items"][0]["event_code"] == "DRIFT_1"
+
+        r_s = client.get(
+            "/api/logs/system",
+            params={"q": "tray warn", "severity": "WARNING", "since": "1h", "until": "1s", "limit": 5, "offset": 0},
+            headers=HDR,
+        )
+        assert r_s.status_code == 200 and r_s.json()["total"] == 1
+        assert r_s.json()["items"][0]["event_code"] == "SYS_W"
+
+        r_tr = client.get("/api/logs/requests/req-p1/diagnostics?limit=1", headers=HDR)
+        assert r_tr.status_code == 200 and len(r_tr.json()["diagnostics"]) == 1
+        assert client.get("/api/logs/diagnostics?severity=BOGUS", headers=HDR).status_code == 400
+

@@ -141,6 +141,8 @@ def build_wire_trace_payload(
 
     if isinstance(up_stream, Mapping):
         stage3: dict[str, Any] = dict(up_stream)
+        if error_wire_shape is not None:
+            stage3["error_wire_shape"] = error_wire_shape
     elif upstream_res_payload is not None and 200 <= st_code < 300:
         stage3 = _summarize_json_stage(upstream_res_payload, eff_dst, kind="response")
     elif error_wire_shape is not None or st_code >= 400 or error_class:

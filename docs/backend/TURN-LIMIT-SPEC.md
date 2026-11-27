@@ -1,7 +1,7 @@
 # TURN-LIMIT-SPEC.md — Đặc tả Giới Hạn Lượt 3 Cấp (`turn`/`session`) & `error_script["turn_limit"]` (`v0.4.8`)
 
 > **Tài liệu dành cho AI Agent & Kỹ sư vận hành `d:\Code\nh-router`.**  
-> **Cập nhật:** `2026-11-26` · **Trạng thái:** `APPROVED / IMPLEMENTED` (`v0.4.8`) · **Atoms chính:** `#101 L1_persistence/turn_usage_tracker`, `L1_persistence/turn_session_tracker`, `#102 L2_domain/turn_limit_policy`, `L2_domain/turn_limit_validator`, `L1_persistence/repo_catalog_policy`.
+> **Cập nhật:** `2026-11-27` · **Trạng thái:** `APPROVED / IMPLEMENTED` (`v0.4.8` + `v0.5.1` Telemetry/Sessions) · **Atoms chính:** `#101 L1_persistence/turn_usage_tracker`, `L1_persistence/turn_session_tracker`, `#102 L2_domain/turn_limit_policy`, `L2_domain/turn_limit_validator`, `L1_persistence/repo_catalog_policy`, `#120 L1_persistence/repo_logs_limit_index`, `#121 L1_persistence/repo_logs_limit_usage`, `#122 L1_persistence/repo_logs_sessions`.
 
 ---
 
@@ -80,7 +80,12 @@ C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_turn_usage_tracker.py t
 cd d:\Code\nh-router\ui; npx vitest run src/__tests__/turn-limit.test.ts src/__tests__/m5-features.test.ts; cd d:\Code\nh-router
 ```
 
-- **HTTP Endpoints liên quan:** `POST/PATCH /api/providers/{id}`, `POST/PATCH /api/legs/{id}`, `POST /api/legs/{id}/keys`, `PATCH /api/keys/{cred_id}`, và `POST /api/routing/drafts/{id}/simulate` (`turn_request_count`, `turn_limit_scope`).
+- **HTTP Endpoints liên quan:** `POST/PATCH /api/providers/{id}`, `POST/PATCH /api/legs/{id}`, `POST /api/legs/{id}/keys`, `PATCH /api/keys/{cred_id}`, `POST /api/routing/drafts/{id}/simulate` (`turn_request_count`, `turn_limit_scope`), và telemetry `limit_usage` (`v0.5.1`) trên `/api/logs/requests`, `/api/logs/requests/{id}`, `/api/logs/turns`, `/api/logs/turns/{sid}/{tid}/requests`, `/api/logs/sessions`, `/api/logs/sessions/{sid}/turns`, `/api/dashboard/metrics` (`live_activity.requests|turns|sessions`).
+
+### 4.1. Hợp đồng Telemetry `limit_usage` trên Logs & Dashboard (`v0.5.1`)
+- Mỗi bản ghi Request, Turn và Session được làm giàu theo lô không N+1 (`repo_logs_limit_index` + `repo_logs_limit_usage`, dùng `idx_logs_turn` + `bisect_right` O(log M), `0` truy vấn `request_logs` khi không có ngưỡng nào trong catalog) với mảng `limit_usage: [{level, scope, target_id, target_label, used, allow, max, exceeded}]` sắp xếp chặt nhất trước (`exceeded` desc, `used/allow` desc, `allow` asc, `credential → leg → provider`; riêng hàng Session ưu tiên `scope == "session"` trước).
+- Chỉ các dòng `status_code BETWEEN 200 AND 299` làm tăng `used` (request lỗi/bị chặn giữ nguyên `used` lũy kế trước đó); `scope == "turn"` bỏ qua `turn_source == "fallback"`; `scope == "session"` vẫn đếm trên `turn_source == "fallback"` miễn `session_source != "fallback"` và `session_id != ""`.
+- Ngữ nghĩa `exceeded`: cấp có `used >= allow` luôn `True`; chỉ khi `final_error_class == "turn_limit"` mà chưa cấp nào `used >= allow` mới đánh dấu đúng cấp reactive mục tiêu (`provider → leg → credential`), tránh tô đỏ nhầm cấp rộng hơn.
 
 ---
 

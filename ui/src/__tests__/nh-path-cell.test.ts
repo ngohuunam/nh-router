@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import "../components/logs/path-cell";
 import type { NhPathCell } from "../components/logs/path-cell";
 
@@ -38,5 +38,24 @@ describe("<nh-path-cell> (§V)", () => {
     await el.updateComplete;
 
     expect(el.querySelector(".nh-path-cell__gate")?.textContent).toContain("bị cổng chặn");
+  });
+
+  it("emits nh-hop-click with cleaned legId and stopPropagation on hop click", async () => {
+    const parentClicks = vi.fn();
+    const wrap = document.createElement("div");
+    wrap.addEventListener("click", parentClicks);
+    const el = document.createElement("nh-path-cell") as NhPathCell;
+    el.hops = [{ legId: "A-1 (gate)", status: "gate-blocked" }, { legId: "B-1", status: "ok" }];
+    wrap.appendChild(el);
+    document.body.appendChild(wrap);
+    await el.updateComplete;
+
+    const hops: CustomEvent[] = [];
+    el.addEventListener("nh-hop-click", (e) => hops.push(e as CustomEvent));
+    const btns = el.querySelectorAll<HTMLButtonElement>(".nh-path-cell__hop");
+    btns[0]?.click();
+    expect(hops).toHaveLength(1);
+    expect(hops[0]?.detail).toMatchObject({ legId: "A-1", rawLegId: "A-1 (gate)" });
+    expect(parentClicks).not.toHaveBeenCalled();
   });
 });

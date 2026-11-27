@@ -105,7 +105,8 @@ def select_candidate_legs(
             continue
         prov = provs.get(str(_v(lg, "provider_id", "")))
         gate = evaluate_leg_gate(
-            lg, prov, profile, at_utc=now_dt, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=turn_usage,
+            lg, prov, profile, at_utc=now_dt, short_cooldown_wait_s=short_cooldown_wait_s,
+            turn_usage=turn_usage, chain_enabled=step.enabled,
         )
         lid_s = str(lg["id"] if isinstance(lg, Mapping) else getattr(lg, "id", ""))
         pid_s = str(lg.get("provider_id", "") if isinstance(lg, Mapping) else getattr(lg, "provider_id", ""))
@@ -123,7 +124,9 @@ def select_candidate_legs(
                 })
                 if is_leg_stop_on_turn_limit(lg):
                     cands.append(
-                        CandidateLegDecision(lg, prov, gate, None, (), hk.ua_mode, hk.user_agent, hk.headers, hk.hook_ids)
+                        CandidateLegDecision(
+                            lg, prov, gate, None, (), hk.ua_mode, hk.user_agent, hk.headers, hk.hook_ids, step.enabled,
+                        )
                     )
                     tl_stopped_reason = gate.reason
                     break
@@ -160,7 +163,7 @@ def select_candidate_legs(
         cands.append(
             CandidateLegDecision(
                 lg, prov, gate, creds[0] if creds else None, creds,
-                hk.ua_mode, hk.user_agent, hk.headers, hk.hook_ids,
+                hk.ua_mode, hk.user_agent, hk.headers, hk.hook_ids, step.enabled,
             )
         )
     if tl_stopped_reason:

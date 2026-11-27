@@ -3,6 +3,7 @@ import { ApiError, apiDelete, apiGet, apiPost } from "../api/client";
 export interface ChainLegItem {
   type: "leg";
   leg_id: string;
+  enabled?: boolean;
 }
 
 export interface ChainHookItem {
@@ -81,6 +82,7 @@ export function expandTemplateLegIds(
   tplId: string,
   templates: ChainTemplateLike[],
   visited: Set<string> = new Set(),
+  opts?: { onlyEnabled?: boolean },
 ): string[] {
   if (!tplId || visited.has(tplId)) return [];
   const tpl = templates.find((t) => t.id === tplId);
@@ -89,9 +91,11 @@ export function expandTemplateLegIds(
   nextVisited.add(tplId);
   const out: string[] = [];
   for (const item of getChainItems(tpl)) {
-    if (item.type === "leg" && item.leg_id) out.push(item.leg_id);
-    else if (item.type === "template" && item.template_id) {
-      out.push(...expandTemplateLegIds(item.template_id, templates, nextVisited));
+    if (item.type === "leg" && item.leg_id) {
+      if (opts?.onlyEnabled && item.enabled === false) continue;
+      out.push(item.leg_id);
+    } else if (item.type === "template" && item.template_id) {
+      out.push(...expandTemplateLegIds(item.template_id, templates, nextVisited, opts));
     }
   }
   return out;

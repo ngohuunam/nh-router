@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 import re
 import threading
+import time
 import uuid
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
@@ -24,6 +25,8 @@ MAX_EVENT_DETAIL_BYTES = 4096
 
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 _RE_TRACE_ID = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
+_RE_REL_DURATION = re.compile(r"^(\d+)([smhdwSMHDW])$")
+_REL_UNIT_SECS = {"s": 1.0, "m": 60.0, "h": 3600.0, "d": 86400.0, "w": 604800.0}
 DedupeKey = tuple[str, str, str, int | None]
 
 
@@ -44,16 +47,22 @@ def utc_iso_ms(ts: float | None = None) -> str:
     return dt.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
-def parse_utc_timestamp(value: Any, *, allow_negative: bool = False) -> float:
-    """Parse finite epoch seconds or ISO-8601 string into UTC epoch float safely on all OSes."""
+def parse_time_bound(value: Any, *, now_ts: float | None = None, allow_negative: bool = False) -> float:
+    """Parse epoch seconds, ISO-8601 UTC string, or relative duration (15m, 1h, 7d, 2w) into UTC epoch float."""
     if isinstance(value, bool):
-        raise ValueError("since must not be bool")
+        raise ValueError("time bound must not be bool")
     if isinstance(value, (int, float)):
         num = float(value)
     else:
         s = str(value or "").strip()
         if not s:
-            raise ValueError("since must not be empty")
+            raise ValueError("time bound must not be empty")
+        if (m := _RE_REL_DURATION.match(s)) is not None:
+            base = time.time() if now_ts is None else float(now_ts)
+            if not math.isfinite(base):
+                raise ValueError("now_ts must be finite")
+            num = base - int(m.group(1)) * _REL_UNIT_SECS[m.group(2).lower()]
+            return num if allow_negative else max(0.0, num)
         try:
             num = float(s)
         except ValueError:
@@ -62,8 +71,13 @@ def parse_utc_timestamp(value: Any, *, allow_negative: bool = False) -> float:
             dt_utc = dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
             num = (dt_utc - _EPOCH).total_seconds()
     if not math.isfinite(num) or (not allow_negative and num < 0):
-        raise ValueError("since must be finite >= 0" if not allow_negative else "since must be finite")
+        raise ValueError("time bound must be finite >= 0" if not allow_negative else "time bound must be finite")
     return num
+
+
+def parse_utc_timestamp(value: Any, *, allow_negative: bool = False, now_ts: float | None = None) -> float:
+    """Parse finite epoch seconds, ISO-8601 string, or relative duration into UTC epoch float safely on all OSes."""
+    return parse_time_bound(value, now_ts=now_ts, allow_negative=allow_negative)
 
 
 def sanitize_trace_id(raw: str | None, *, fallback_request_id: str = "") -> str:

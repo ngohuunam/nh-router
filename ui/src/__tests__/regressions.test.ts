@@ -151,9 +151,11 @@ describe("UI E2E Regressions", () => {
     await new Promise((r) => setTimeout(r, 40));
     await el.updateComplete;
 
+    const turnRow = el.querySelector<HTMLElement & { totalTokens?: number }>("nh-turn-row");
+    expect(turnRow?.totalTokens).toBe(800);
     const text = el.textContent ?? "";
-    expect(text).toContain("800 tok");
-    expect(text).toContain("210 ms");
+    expect(text).toContain("In 600 | Out 200 | ⚡67%");
+    expect(text).toContain("210ms");
     expect(text).not.toContain("1,2k");
   });
 

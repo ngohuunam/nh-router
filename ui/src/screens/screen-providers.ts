@@ -18,7 +18,7 @@ import "../components/providers/quota-bar";
 import { formatTokens, formatVnd } from "../lib/format-vi";
 import { icons } from "../lib/icons";
 import { getProtocolDisplayInfo, previewProviderUrls } from "../lib/provider-protocol";
-import { pushToast } from "../lib/toast-bus";
+import { navigateTo, pushToast } from "../lib/toast-bus";
 import {
   LEG_CAP_KEYS,
   formatExtraHeadersText,
@@ -666,6 +666,7 @@ export class NhScreenProviders extends LitElement {
                 </button>
                 <div class="nh-toolbar nh-provider-card__actions">
                   <nh-external-link href=${p.billing_mode === "topup" ? (p.topup_url || "") : (p.manage_url || "")} label=${p.billing_mode === "topup" ? "Nạp tiền" : "Trang gói"}></nh-external-link>
+                  <nh-button size="sm" variant="ghost" label="Xem Logs" @nh-click=${() => navigateTo({ tab: "logs", providerId: p.id, logFilter: { provider_id: p.id } })}></nh-button>
                   <nh-button size="sm" variant="ghost" label="Probe API" .icon=${icons.refresh(13)} @nh-click=${() => void this._probeProvider(p.id)}></nh-button>
                   <nh-button size="sm" variant="secondary" label="+ Leg" @nh-click=${() => {
                     const pCreds = this._uniqueProviderCreds(p.id);
@@ -749,6 +750,7 @@ export class NhScreenProviders extends LitElement {
                   badge-variant=${legBadgeVariant}
                   summary-meta=${`${l.model_id} · ${ctxMeta}${outMeta}${turnMeta} · ${allowedCaps.join("+") || "block hết"} · ${keyCountTxt}`}
                   .actions=${html`
+                    <nh-button size="sm" variant="ghost" label="Xem Logs" @nh-click=${() => navigateTo({ tab: "logs", legId: l.id, logFilter: { leg_id: l.id } })}></nh-button>
                     <nh-button size="sm" variant="ghost" label="+ Key" @nh-click=${() => { this.keyTargetLegId = l.id; this.keyEditCredId = ""; this.keyLabel = ""; this.keySecret = ""; this.keyMaxTurns = ""; this.keyAllowTurns = ""; this.keyTurnLimitScope = "turn"; this.keyCopyFromId = ""; this.keyStatus = "active"; this.keyInitialStatus = "active"; this._showDlg("key-dlg"); }}></nh-button>
                     <nh-button size="sm" variant="ghost" label="Nhân bản" .icon=${icons.copy(13)} @nh-click=${() => {
                       this.legCopyCredIds = (l.credentials ?? []).map((c) => c.id);

@@ -137,6 +137,40 @@ nh-table,
   background-color: var(--surface-muted);
 }
 
+.nh-table__row--error {
+  background-color: var(--error-bg);
+}
+
+.nh-table__row--error:hover {
+  background-color: color-mix(in srgb, var(--error-bg) 78%, var(--error-border));
+}
+
+.nh-table--sticky-first .nh-table__th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+}
+
+@media (max-width: 639px) {
+  .nh-table--sticky-first .nh-table__th:first-child,
+  .nh-table--sticky-first .nh-table__td:first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    background: var(--surface);
+    box-shadow: 1px 0 0 var(--border);
+  }
+
+  .nh-table--sticky-first .nh-table__th:first-child {
+    z-index: 3;
+  }
+
+  .nh-table--sticky-first .nh-table__row--error .nh-table__td:first-child {
+    background: var(--error-bg);
+  }
+}
+
 .nh-table--clickable .nh-table__row {
   cursor: pointer;
 }

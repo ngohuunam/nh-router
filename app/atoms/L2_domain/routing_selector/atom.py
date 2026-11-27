@@ -76,8 +76,7 @@ def _fail_result(
     cls: Any, ps: str, pf: str, steps: list[dict[str, str]], leg_id: str | None, tid: str | None, cid: str | None, rt: str,
 ) -> SimResult:
     st = cls.status_code if cls.is_client_4xx else (504 if cls.error_class == "timeout" else 502)
-    cat = "client_4xx" if cls.is_client_4xx else "final_error"
-    return SimResult(st, cat, ps, pf, steps, leg_id, "", False, cls.reason, tid, cid, rt)
+    return SimResult(st, "client_4xx" if cls.is_client_4xx else "final_error", ps, pf, steps, leg_id, "", False, cls.reason, tid, cid, rt)
 
 
 def _simulate_leg_loop(
@@ -175,8 +174,7 @@ def simulate(
         raise SelectorValidationError(str(exc)) from exc
     u_sess = 0 if scope_norm == "turn" else turn_request_count
     eff_tu = turn_usage or (
-        TurnUsageSnapshot(uniform_count=turn_request_count, uniform_session_count=u_sess)
-        if turn_request_count > 0 else None
+        TurnUsageSnapshot(uniform_count=turn_request_count, uniform_session_count=u_sess) if turn_request_count > 0 else None
     )
     view = build_live_routing_view(source, draft_id=draft_id) if isinstance(source, sqlite3.Connection) else source
     try:
@@ -209,7 +207,10 @@ def simulate(
         pid = str(_v(lg_raw, "provider_id", ""))
         prov = sim_provs.setdefault(pid, _sim_copy(provs_raw[pid])) if pid in provs_raw else None
         lg = _sim_copy(lg_raw, _v(lg_raw, "credentials", ()))
-        gate = evaluate_leg_gate(lg, prov, prof, at_utc=now_dt, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=eff_tu)
+        gate = evaluate_leg_gate(
+            lg, prov, prof, at_utc=now_dt, short_cooldown_wait_s=short_cooldown_wait_s,
+            turn_usage=eff_tu, chain_enabled=cand.chain_enabled,
+        )
         if not gate.allowed:
             steps.append({"leg_id": lid, "result": "gate_blocked", "reason": gate.reason})
             s_hops.append(f"{lid} (gate)")

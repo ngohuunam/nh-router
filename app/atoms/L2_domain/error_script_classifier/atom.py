@@ -24,6 +24,7 @@ from app.atoms.L2_domain.error_script_rules import (
     ErrorScriptDecision,
     FailureClassification,
 )
+from app.atoms.L2_domain.stream_health_guard import is_upstream_relay_pool_error
 from app.atoms.L2_domain.turn_limit_policy import is_turn_limit_error
 
 _FUNDS_MARKERS = (
@@ -134,6 +135,14 @@ def classify_upstream_failure(
         return FailureClassification("key_exhausted", "key_exhausted", 429, reason="insufficient quota / 429")
     if code == 429:
         return FailureClassification("429", "429", 429, reason="rate limited")
+    if is_upstream_relay_pool_error(body_text):
+        return FailureClassification(
+            "5xx",
+            "upstream_relay_error",
+            code or 502,
+            is_client_4xx=False,
+            reason="Upstream relay/pool mismatch error",
+        )
     if 400 <= code <= 499:
         return FailureClassification("4xx", "4xx", code, is_client_4xx=True, reason=f"client error {code}")
     return FailureClassification("5xx", "5xx", code, reason=f"upstream error {code or type(exc).__name__}")

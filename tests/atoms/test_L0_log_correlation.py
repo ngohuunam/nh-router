@@ -18,6 +18,8 @@ from app.atoms.L0_foundation.log_correlation import (
     get_active_secrets,
     get_event_collector,
     get_log_context,
+    parse_time_bound,
+    parse_utc_timestamp,
     record_context_event,
     sanitize_trace_id,
     utc_iso_ms,
@@ -130,3 +132,21 @@ def test_settings_logging_v040_fields_and_validation(monkeypatch: pytest.MonkeyP
     monkeypatch.setenv("NH_ROUTER_MAX_DB_MB", "10")
     with pytest.raises(ValueError, match="max_db_mb"):
         Settings()
+
+
+def test_parse_time_bound_relative_iso_epoch_and_validation() -> None:
+    now = 1_764_000_000.0
+    assert parse_time_bound(1700000000) == 1700000000.0
+    assert parse_time_bound("1700000000.5") == 1700000000.5
+    assert parse_time_bound("2026-11-27T00:00:00Z") == parse_utc_timestamp("2026-11-27T00:00:00+00:00")
+    assert parse_time_bound("30s", now_ts=now) == now - 30.0
+    assert parse_time_bound("15m", now_ts=now) == now - 900.0
+    assert parse_time_bound("1h", now_ts=now) == now - 3600.0
+    assert parse_time_bound("24H", now_ts=now) == now - 86400.0
+    assert parse_time_bound("7d", now_ts=now) == now - 7 * 86400.0
+    assert parse_time_bound("2w", now_ts=now) == now - 14 * 86400.0
+    assert parse_utc_timestamp("6h", now_ts=now) == now - 6 * 3600.0
+    assert parse_time_bound("60d", now_ts=100.0) == 0.0
+    for bad in (True, "", "   ", -5, float("nan"), "10x", "not-a-time"):
+        with pytest.raises(ValueError):
+            parse_time_bound(bad, now_ts=now)

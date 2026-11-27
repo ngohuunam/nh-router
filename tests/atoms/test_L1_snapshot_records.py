@@ -80,3 +80,11 @@ def test_freeze_template_item_overrides_corrupt_hook_type_in_config_json() -> No
     hk = freeze_template_item("hook", None, None, '{"type":"leg","hook_type":"set_headers"}')
     assert hk["type"] == "hook"
     assert hk["hook_type"] == "set_headers"
+
+
+def test_freeze_template_item_preserves_chain_leg_enabled_false_only() -> None:
+    on_item = freeze_template_item("leg", "L-1", None, "{}")
+    assert dict(on_item) == {"type": "leg", "leg_id": "L-1"}
+
+    off_item = freeze_template_item("leg", "L-2", None, '{"enabled":false}')
+    assert dict(off_item) == {"type": "leg", "leg_id": "L-2", "enabled": False}

@@ -52,4 +52,42 @@ describe("<nh-leg-card> (§O)", () => {
     expect(btn.disabled).toBe(true);
     expect(el.textContent).toContain("Đã có trong dây");
   });
+
+  it("renders inline switch for per-chain toggle, emits nh-leg-toggle without nh-leg-select, and honors chainDisabled/toggleDisabled/hideToggle", async () => {
+    const el = document.createElement("nh-leg-card") as NhLegCard;
+    el.legId = "A-1";
+    el.name = "Primary";
+    el.providerName = "Prov A";
+    el.status = "active";
+    document.body.appendChild(el);
+    await el.updateComplete;
+
+    const sw = el.querySelector<HTMLInputElement>('input[role="switch"]')!;
+    expect(sw).not.toBeNull();
+    expect(sw.checked).toBe(true);
+    expect(sw.disabled).toBe(false);
+
+    const onSelect = vi.fn();
+    const onToggle = vi.fn();
+    el.addEventListener("nh-leg-select", (e) => onSelect((e as CustomEvent).detail));
+    el.addEventListener("nh-leg-toggle", (e) => onToggle((e as CustomEvent).detail));
+    sw.click();
+    expect(onToggle).toHaveBeenCalledWith({ legId: "A-1", enabled: false });
+    expect(onSelect).not.toHaveBeenCalled();
+
+    el.chainDisabled = true;
+    await el.updateComplete;
+    expect(el.querySelector(".nh-leg-card--chain-disabled")).not.toBeNull();
+    expect(el.querySelector(".nh-leg-card--paused")).not.toBeNull();
+    expect(el.textContent).toContain("đã tắt trên dây này — bị bỏ qua");
+    expect(el.querySelector<HTMLInputElement>('input[role="switch"]')!.checked).toBe(false);
+
+    el.toggleDisabled = true;
+    await el.updateComplete;
+    expect(el.querySelector<HTMLInputElement>('input[role="switch"]')!.disabled).toBe(true);
+
+    el.hideToggle = true;
+    await el.updateComplete;
+    expect(el.querySelector('input[role="switch"]')).toBeNull();
+  });
 });

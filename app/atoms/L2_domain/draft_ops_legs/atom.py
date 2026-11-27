@@ -21,9 +21,7 @@ from app.atoms.L1_persistence.repo_routing_drafts import (
 from app.atoms.L1_persistence.sqlite_tx import DbPath, transaction
 from app.atoms.L1_persistence.turn_usage_tracker import normalize_turn_limit_pair, normalize_turn_limit_scope
 from app.atoms.L2_domain.capability_and_gate import CAPABILITY_KEYS, validate_time_windows
-from app.atoms.L2_domain.draft_ops_chains import (
-    add_hook, add_subchain, ensure_tpl_items, mutate_leg_in_items, set_template_items,
-)
+from app.atoms.L2_domain.draft_ops_chains import add_hook, add_subchain, ensure_tpl_items, mutate_leg_in_items, set_template_items
 from app.atoms.L2_domain.draft_ops_read import _UNSET, _find_tpl, _load_draft, _load_leg_ov, _parse_bool, _parse_int, _save_op
 from app.atoms.L2_domain.error_script_engine import ErrorScriptValidationError, normalize_error_script, validate_error_script
 from app.atoms.L2_domain.turn_limit_validator import validate_leg_turn_limit_script
@@ -38,7 +36,7 @@ def _chk_tl_script(tx: sqlite3.Connection, lid: str, fields: Mapping[str, Any], 
 
 def _chain_op(
     conn: DbPath | sqlite3.Connection, ctx: InvocationContext, draft_id: str, tool: str,
-    tpl_ref: Any, leg_ref: Any, *, idx: int | None = None, now: float | None = None,
+    tpl_ref: Any, leg_ref: Any, *, idx: int | None = None, enabled: bool | None = None, now: float | None = None,
 ) -> dict[str, Any]:
     if not (lid := str(leg_ref or "").strip()):
         raise RoutingRepoError("leg_id is required")
@@ -56,14 +54,19 @@ def _chain_op(
                 raise RoutingConflictError(f"Leg {lid} already in template {tpl['id']}")
         elif lid not in lgs:
             raise RoutingNotFoundError(f"Leg {lid} not in template {tpl['id']}")
-        mutate_leg_in_items(tpl, tool, lid, idx=idx)
-        op_args = {"template_id": tpl["id"], "leg_id": lid, **({"to_index": idx} if tool == "move_leg" else {})}
+        mutate_leg_in_items(tpl, tool, lid, idx=idx, enabled=enabled)
+        extra_args = {"to_index": idx} if tool == "move_leg" else (
+            {"attr": "enabled", "value": bool(enabled)} if tool == "set_attribute" else {}
+        )
+        op_args = {"template_id": tpl["id"], "leg_id": lid, **extra_args}
         upd = _save_op(tx, d, st, tool, op_args, now)
     out: dict[str, Any] = {
         "draft_id": draft_id, "draft_revision": upd.draft_revision, "template_id": tpl["id"],
         "leg_id": lid, "leg_ids": list(tpl["leg_ids"]), "items": copy.deepcopy(tpl["items"]),
     }
-    return {**out, "is_empty": len(tpl["leg_ids"]) == 0} if tool == "remove_leg" else out
+    if tool == "remove_leg":
+        return {**out, "is_empty": len(tpl["leg_ids"]) == 0}
+    return {**out, "enabled": bool(enabled)} if tool == "set_attribute" else out
 
 
 def add_leg(
@@ -100,31 +103,25 @@ def add_leg(
 
 def remove_leg(
     conn: DbPath | sqlite3.Connection, ctx: InvocationContext, draft_id: str,
-    *, template_id: str | None = None, template: str | None = None, leg_id: str | None = None,
-    leg: str | None = None, now: float | None = None,
+    *, template_id: str | None = None, template: str | None = None, leg_id: str | None = None, leg: str | None = None,
+    now: float | None = None,
 ) -> dict[str, Any]:
     return _chain_op(conn, ctx, draft_id, "remove_leg", template_id or template, leg_id or leg, now=now)
 
 
 def move_leg(
     conn: DbPath | sqlite3.Connection, ctx: InvocationContext, draft_id: str,
-    *, template_id: str | None = None, template: str | None = None, leg_id: str | None = None,
-    leg: str | None = None, to_index: int | None = None, position: int | None = None,
-    pos: int | None = None, now: float | None = None,
+    *, template_id: str | None = None, template: str | None = None, leg_id: str | None = None, leg: str | None = None,
+    to_index: int | None = None, position: int | None = None, pos: int | None = None, now: float | None = None,
 ) -> dict[str, Any]:
-    iraw = to_index if to_index is not None else (position if position is not None else pos)
-    if iraw is None:
+    if (iraw := to_index if to_index is not None else (position if position is not None else pos)) is None:
         raise RoutingRepoError("to_index is required")
-    return _chain_op(
-        conn, ctx, draft_id, "move_leg", template_id or template, leg_id or leg,
-        idx=_parse_int(iraw, "to_index"), now=now,
-    )
+    return _chain_op(conn, ctx, draft_id, "move_leg", template_id or template, leg_id or leg, idx=_parse_int(iraw, "to_index"), now=now)
 
 
 _ATTR_ALIASES = {
-    "max_context": "allow_context_up_to", "max_output": "allow_output_up_to",
-    "time_window": "time_windows", "time_windows": "time_windows",
-    "allow_context_up_to": "allow_context_up_to", "allow_output_up_to": "allow_output_up_to",
+    "max_context": "allow_context_up_to", "max_output": "allow_output_up_to", "time_window": "time_windows",
+    "time_windows": "time_windows", "allow_context_up_to": "allow_context_up_to", "allow_output_up_to": "allow_output_up_to",
     "max_requests_per_turn": "max_requests_per_turn", "allow_requests_per_turn": "allow_requests_per_turn",
     "turn_limit_scope": "turn_limit_scope", "stop_on_turn_limit": "stop_on_turn_limit",
     "turn_limit_stop_400": "stop_on_turn_limit", "enabled": "enabled", "items": "items",
@@ -143,6 +140,10 @@ def set_attribute(
     if not raw_a or val is _UNSET or (not lid and not tid):
         raise RoutingRepoError("leg_id (or template_id), attr, and value are required")
     anorm = _ATTR_ALIASES.get(raw_a.lower(), raw_a.upper() if raw_a.upper() in CAPABILITY_KEYS else raw_a)
+    if tid and lid:
+        if anorm != "enabled":
+            raise RoutingRepoError(f"Unsupported chain leg attribute: {raw_a!r}")
+        return _chain_op(conn, ctx, draft_id, "set_attribute", tid, lid, enabled=_parse_bool(val), now=now)
     if tid and not lid:
         if anorm == "items":
             return set_template_items(conn, ctx, draft_id, template_id=tid, items=val, now=now)

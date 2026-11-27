@@ -237,10 +237,11 @@ def test_queries_filters_tags_turns_and_exports(
         assert by_leg["total"] == 1
         assert by_leg["items"][0]["request_id"] == "r1"
 
-        # LIKE wildcards % and _ escaped properly
-        q_match = query_request_logs(conn, q="bug_100%")
-        assert q_match["total"] == 1
-        assert query_request_logs(conn, q="bugX100Y")["total"] == 0
+        # LIKE wildcards % and _ escaped properly on Q_SEARCH_COLS (dead user_prompt ignored)
+        q_match = query_request_logs(conn, q="Alpha_100%")
+        assert q_match["total"] == 2
+        assert query_request_logs(conn, q="AlphaX100Y")["total"] == 0
+        assert query_request_logs(conn, q="bug_100%")["total"] == 0
 
         # cache_status, tag, turns & turn children
         assert query_request_logs(conn, cache_status="hit")["total"] == 1

@@ -190,3 +190,50 @@ def test_purge_wire_trace_info_7d_vs_wire_anomaly_60d(tmp_path: Path) -> None:
         rem = query_diagnostic_events(conn)
     assert rem["total"] == 1
     assert rem["items"][0]["event_code"] == "NH_WIRE_ANOMALY"
+
+
+def test_diagnostics_and_system_parity_q_entity_until_offset_limit(tmp_path: Path) -> None:
+    db = tmp_path / "diag_parity.db"
+    init_database(db)
+    now = 1_764_000_000.0
+    with transaction(db) as conn:
+        insert_diagnostic_events(
+            conn,
+            [
+                {
+                    "ts_utc": utc_iso_ms(now - 600), "severity": "WARNING", "category": "routing_gate",
+                    "event_code": "NH_TURN_LIMIT_BLOCKED", "source": "gate", "request_id": "r-p1", "trace_id": "t-p1",
+                    "session_id": "sess-9", "turn_id": "turn-9", "client_id": "cli-9", "leg_id": "L9",
+                    "provider_id": "prov-9", "field": "max_requests", "message_redacted": "hit turn cap on prov-9",
+                },
+                {
+                    "ts_utc": utc_iso_ms(now - 60), "severity": "ERROR", "category": "stream_error",
+                    "event_code": "NH_STREAM_INCOMPLETE", "source": "stream", "request_id": "r-p1", "trace_id": "t-p1",
+                    "session_id": "sess-9", "turn_id": "turn-9", "client_id": "cli-9", "leg_id": "L9",
+                    "provider_id": "prov-9", "message_redacted": "eof before done",
+                },
+            ],
+        )
+        insert_system_events(
+            conn,
+            [
+                {"ts_utc": utc_iso_ms(now - 300), "severity": "WARNING", "category": "http_security",
+                 "event_code": "NH_HTTP_AUTH_REJECTED", "component": "http_proxy", "message_redacted": "bad key hash"},
+                {"ts_utc": utc_iso_ms(now - 30), "severity": "INFO", "category": "lifecycle",
+                 "event_code": "NH_SYS_STARTUP", "component": "app.main", "message_redacted": "router booted"},
+            ],
+        )
+        d1 = query_diagnostic_events(
+            conn, q="turn cap", provider_id="prov-9", client_id="cli-9", session_id="sess-9", turn_id="turn-9",
+            severity="WARNING", until=now - 100,
+        )
+        assert d1["total"] == 1 and d1["items"][0]["event_code"] == "NH_TURN_LIMIT_BLOCKED"
+
+        d_off = query_diagnostic_events(conn, provider_id="prov-9", offset=1, limit=1)
+        assert d_off["total"] == 2 and len(d_off["items"]) == 1 and d_off["offset"] == 1 and d_off["limit"] == 1
+
+        s_q = query_system_events(conn, q="bad key", severity="WARNING", until=now - 100)
+        assert s_q["total"] == 1 and s_q["items"][0]["event_code"] == "NH_HTTP_AUTH_REJECTED"
+
+        bundle = get_request_diagnostics_bundle(conn, "r-p1", limit=1)
+        assert bundle is not None and len(bundle["diagnostics"]) == 1

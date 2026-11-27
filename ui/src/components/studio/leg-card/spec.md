@@ -1,7 +1,7 @@
 # spec.md — nh-leg-card (Thẻ leg & chip năng lực) — mục O
 
 **Tag:** `<nh-leg-card>` · **Class:** `NhLegCard`
-**Trạng thái:** `APPROVED` — 2026-11-22 (Vitest + tsc/build + Playwright Chromium Light/Dark & Mobile 390px + Showcase <nh-table> integration PASS)
+**Trạng thái:** `APPROVED` — 2026-11-26 (Vitest + tsc/build + công tắc bật/tắt leg trực tiếp trên dây)
 **Nguồn hình thức:** `docs/design/COMPONENTS.md` §O · `design.svg` (snapshot từ `docs/design/components/leg-card/design.svg`)
 
 ## Mục đích & phạm vi
@@ -33,6 +33,11 @@ Hiển thị một leg (Provider + Model) trong dây ngang của Routing Studio 
 | `statsText` | `string` | `''` | Dòng số liệu 24h (`120 req · 0% lỗi · 42% cache`) |
 | `draggable` | `boolean` | `false` | Hiện tay kéo `⋮⋮` |
 | `canMovePrev` / `canMoveNext` | `boolean` | `false` | Bật/tắt nút dịch trái/phải trong menu `⋮` |
+| `chainDisabled` | `boolean` | `false` | Leg đang tạm tắt trên dây này (`nh-leg-card--chain-disabled`, viền nét đứt, bỏ qua khi định tuyến) |
+| `toggleDisabled` | `boolean` | `false` | Khóa công tắc trên thẻ (ví dụ khi leg đã tắt toàn hệ thống) |
+| `toggleTitle` | `string` | `''` | Tooltip giải thích trạng thái công tắc trên thẻ |
+| `pausedReason` | `string` | `''` | Thông điệp meta tùy biến khi thẻ ở trạng thái `paused` |
+| `hideToggle` | `boolean` | `false` | Ẩn công tắc bật/tắt inline trên thẻ |
 
 ## Events phát (`bubbles: true`)
 
@@ -40,7 +45,7 @@ Hiển thị một leg (Provider + Model) trong dây ngang của Routing Studio 
 |---|---|---|
 | `nh-leg-select` | `{ legId: string }` | Bấm vào thẻ |
 | `nh-leg-move` | `{ legId: string, direction: 'prev' \| 'next' }` | Chọn Di chuyển trái/phải |
-| `nh-leg-toggle` | `{ legId: string }` | Chọn Tạm dừng / Kích hoạt lại |
+| `nh-leg-toggle` | `{ legId: string, enabled: boolean }` | Bật/tắt công tắc inline trên thẻ hoặc chọn Tạm tắt / Bật lại trong menu `⋮` |
 | `nh-leg-remove` | `{ legId: string }` | Chọn Gỡ khỏi dây |
 | `nh-leg-add` | `{ legId: string }` | Bấm `+ Thêm` ở `variant="catalog"` |
 
@@ -49,4 +54,5 @@ Hiển thị một leg (Provider + Model) trong dây ngang của Routing Studio 
 - Light DOM, `shadowRoot === null`.
 - Triển khai `connectedMoveCallback()` để giữ nguyên trạng thái khi đổi thứ tự bằng `moveBefore()`.
 - `touch-action: none; user-select: none` **chỉ đặt trên tay kéo `.nh-leg-card__handle`** (`⋮⋮`), không khóa cuộn ngang của strip.
+- Công tắc inline `<input type="checkbox" role="switch">` nằm trong `.nh-leg-card__row1`, chặn `click`/`pointerdown`/`change` lan ra thẻ hoặc pointer-drag, phóng vùng chạm `44×44` ở `@media (pointer: coarse)`, tuân thủ `prefers-reduced-motion` và `forced-colors`.
 - Menu `⋮` dùng `<nh-popover mode="menu">` và chặn click lan ra thẻ để không bắn nhầm chọn thẻ hoặc `nh-row-click`.

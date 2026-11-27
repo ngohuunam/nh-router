@@ -42,6 +42,10 @@ def _att_meta(cand: Any, ano: int) -> tuple[str, str]:
 class _SseTerminalError(RuntimeError):
     sse_terminal = True
 
+    def __init__(self, message: str, *, code: str = "") -> None:
+        super().__init__(message)
+        self.code = code
+
 
 def handle_non_stream_success(
     *, st: int, raw_d: dict[str, Any], bs_res: StreamConsumerResult | None, cand: Any, cred: Any,
@@ -163,7 +167,8 @@ async def handle_stream_success(
     if st == 504 or cres.error_class == "timeout":
         net_exc: BaseException | None = TimeoutError(err_txt)
     elif cres.terminal_error is not None:
-        net_exc = _SseTerminalError(err_txt)
+        t_code = str(cres.terminal_error.get("code") or cres.terminal_error.get("type") or "")
+        net_exc = _SseTerminalError(err_txt, code=t_code)
     else:
         net_exc = None
     err_ws = cres.error_wire_shape

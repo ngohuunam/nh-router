@@ -37,7 +37,7 @@ SKILL_TOOL_CLI_MAP: dict[str, str] = {
     "add_leg": "nhctl draft leg add <draft_id> --template <tid> --leg <lid> [--pos <idx>] --json",
     "remove_leg": "nhctl draft leg remove <draft_id> --template <tid> --leg <lid> --json",
     "move_leg": "nhctl draft leg move <draft_id> --template <tid> --leg <lid> --pos <idx> --json",
-    "set_attribute": "nhctl draft leg attr <draft_id> --leg <lid> --attr <name> --value <val> --json",
+    "set_attribute": "nhctl draft leg attr <draft_id> [--template <tid>] --leg <lid> --attr <name> --value <val> --json",
     "set_error_script": (
         "nhctl draft leg error-script <draft_id> --leg <lid> --preset <p> [--rules-json '<json>'] --json"
     ),
@@ -118,6 +118,7 @@ def _register_template_and_leg_cmds(dr: Any, common: argparse.ArgumentParser, pc
     )
     _add(
         lg, common, "attr", _cmd_draft_op, "draft leg attr",
+        (("--template", "--template-id"), {"dest": "template", "default": None}),
         (("--leg", "--leg-id"), {"dest": "leg", "required": True}),
         (("--attr", "--attribute"), {"dest": "attr", "required": True}),
         (("--value", "--mode"), {"dest": "value", "required": True}),

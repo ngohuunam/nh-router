@@ -7,9 +7,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from app.atoms.L0_foundation.log_correlation import parse_utc_timestamp
 from app.atoms.L0_foundation.principal_auth import Permission
 from app.atoms.L1_persistence.repo_logs_diagnostics import (
     get_request_diagnostics_bundle,
@@ -20,35 +19,29 @@ from app.atoms.L4b_http.http_control_support import (
     no_store_json,
     require_control_ctx,
     run_ro,
-    to_http_error,
+)
+from app.atoms.L4b_http.http_logs_filter_params import (
+    parse_diagnostic_filters,
+    parse_sev_param,
+    parse_system_filters,
 )
 
-_SEVS = frozenset(("", "DEBUG", "INFO", "WARNING", "ERROR"))
 router = APIRouter(tags=["logs"])
 
 
-def _sev(raw: str) -> str:
-    s = str(raw or "").strip().upper()
-    if s not in _SEVS:
-        raise to_http_error(ValueError(f"Invalid min_severity '{raw}'"))
-    return s
-
-
-def _since(raw: str | None) -> str | float:
-    txt = str(raw or "").strip()
-    if not txt:
-        return ""
-    try:
-        return parse_utc_timestamp(txt, allow_negative=False)
-    except (TypeError, ValueError) as exc:
-        raise to_http_error(ValueError(f"Invalid since_ts '{raw}'")) from exc
-
-
 @router.get("/api/logs/requests/{request_id}/diagnostics")
-def get_request_diagnostics(request: Request, request_id: str, min_severity: str = "") -> Any:
+def get_request_diagnostics(
+    request: Request,
+    request_id: str,
+    min_severity: str = "",
+    limit: int = Query(default=200, ge=1, le=500),
+) -> Any:
     require_control_ctx(request, Permission.LOGS_READ)
-    sev = _sev(min_severity)
-    res = run_ro(request, lambda c: get_request_diagnostics_bundle(c, request_id, min_severity=sev))
+    sev = parse_sev_param(min_severity, "min_severity")
+    res = run_ro(
+        request,
+        lambda c: get_request_diagnostics_bundle(c, request_id, min_severity=sev, limit=limit),
+    )
     if res is None:
         raise HTTPException(status_code=404, detail=f"Diagnostics not found for '{request_id}'")
     return no_store_json(res)
@@ -59,19 +52,19 @@ def list_diagnostic_events(
     request: Request,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=200),
-    request_id: str = "",
-    trace_id: str = "",
-    event_code: str = "",
-    category: str = "",
-    min_severity: str = "",
-    since_ts: str | None = Query(default=None),
+    limit: int | None = Query(default=None, ge=1, le=200),
+    offset: int | None = Query(default=None, ge=0),
+    flt: dict[str, Any] = Depends(parse_diagnostic_filters),
 ) -> Any:
     require_control_ctx(request, Permission.LOGS_READ)
-    sev, since = _sev(min_severity), _since(since_ts)
-    return no_store_json(run_ro(request, lambda c: query_diagnostic_events(
-        c, page=page, page_size=page_size, request_id=request_id, trace_id=trace_id,
-        event_code=event_code, category=category, min_severity=sev, since_ts=since,
-    )))
+    return no_store_json(
+        run_ro(
+            request,
+            lambda c: query_diagnostic_events(
+                c, page=page, page_size=page_size, limit=limit, offset=offset, **flt,
+            ),
+        )
+    )
 
 
 @router.get("/api/logs/system")
@@ -79,15 +72,16 @@ def list_system_events(
     request: Request,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=200),
-    event_code: str = "",
-    category: str = "",
-    component: str = "",
-    min_severity: str = "",
-    since_ts: str | None = Query(default=None),
+    limit: int | None = Query(default=None, ge=1, le=200),
+    offset: int | None = Query(default=None, ge=0),
+    flt: dict[str, Any] = Depends(parse_system_filters),
 ) -> Any:
     require_control_ctx(request, Permission.LOGS_READ)
-    sev, since = _sev(min_severity), _since(since_ts)
-    return no_store_json(run_ro(request, lambda c: query_system_events(
-        c, page=page, page_size=page_size, event_code=event_code,
-        category=category, component=component, min_severity=sev, since_ts=since,
-    )))
+    return no_store_json(
+        run_ro(
+            request,
+            lambda c: query_system_events(
+                c, page=page, page_size=page_size, limit=limit, offset=offset, **flt,
+            ),
+        )
+    )

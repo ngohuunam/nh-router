@@ -5,6 +5,7 @@ Tx: participant | Inputs: sqlite3.Connection, DbPath | None -> Outputs: SchemaIn
 """
 from __future__ import annotations
 
+import re
 import secrets
 import sqlite3
 import time
@@ -101,8 +102,17 @@ def migrate_schema(conn: sqlite3.Connection) -> tuple[str, ...]:
     _rebuild_leg_credentials_for_disabled(conn, applied)
     _migrate_template_items(conn, applied)
     req_cols = cols_cache.get("request_logs", set())
-    if "trace_id" in req_cols:
-        for _, idx_sql in LOGGING_POST_MIGRATION_INDEXES:
+    for _, idx_sql in LOGGING_POST_MIGRATION_INDEXES:
+        m = re.search(r"\bON\s+(\w+)\s*\(([^)]+)\)", idx_sql)
+        if not m:
+            continue
+        tbl = m.group(1)
+        need = {part.strip().split()[0] for part in m.group(2).split(",") if part.strip()}
+        t_cols = cols_cache.get(tbl)
+        if t_cols is None:
+            t_cols = {str(row[1]) for row in conn.execute(f"PRAGMA table_info({tbl})").fetchall()}
+            cols_cache[tbl] = t_cols
+        if need <= t_cols:
             conn.execute(idx_sql)
     has_mig_tbl = conn.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_migrations'"

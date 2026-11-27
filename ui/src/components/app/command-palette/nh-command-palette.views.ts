@@ -1,6 +1,7 @@
 import { html, nothing } from "lit";
 import { formatNumber } from "../../../lib/format-vi";
 import { icons } from "../../../lib/icons";
+import type { LogViewMode } from "../../../lib/toast-bus";
 import "../../common/badge";
 import "../../common/button";
 import "../../common/note-box";
@@ -12,6 +13,8 @@ export interface LocalPaletteAction {
   keywords: string;
   type: "navigate" | "action";
   target: string;
+  logView?: LogViewMode;
+  logFilter?: Record<string, string>;
 }
 
 export interface AskResult {
@@ -49,6 +52,11 @@ export const LOCAL_PALETTE_ACTIONS: LocalPaletteAction[] = [
   { id: "nav-providers", label: "Mở Providers & Keys", hint: "Ví & Hạn mức", keywords: "provider api key oauth wallet han muc", type: "navigate", target: "providers" },
   { id: "nav-clients", label: "Mở Clients & Gán dây", hint: "Gán template", keywords: "client token cursor claude gan day", type: "navigate", target: "clients" },
   { id: "nav-logs", label: "Mở Nhật ký (Logs)", hint: "Request & Turn", keywords: "logs nhat ky request turn loi", type: "navigate", target: "logs" },
+  { id: "nav-logs-err-24h", label: "Logs: Lỗi cuối 24h", hint: "Filter", keywords: "logs loi error 24h final_error", type: "navigate", target: "logs", logView: "requests", logFilter: { outcome: "final_error", since: "24h" } },
+  { id: "nav-logs-gate", label: "Logs: Cổng chặn", hint: "Filter", keywords: "logs cong chan gate blocked", type: "navigate", target: "logs", logView: "requests", logFilter: { outcome: "gate_blocked_only" } },
+  { id: "nav-logs-drift", label: "Logs: Wire Drift", hint: "Filter", keywords: "logs wire drift bridge anomaly", type: "navigate", target: "logs", logView: "requests", logFilter: { has_drift: "true" } },
+  { id: "nav-logs-turns", label: "Logs: Theo lượt prompt", hint: "View", keywords: "logs luot prompt turn session", type: "navigate", target: "logs", logView: "turns" },
+  { id: "nav-logs-diag", label: "Logs: Chẩn đoán", hint: "View", keywords: "logs chan doan diagnostics wire trace", type: "navigate", target: "logs", logView: "diagnostics" },
   { id: "act-theme-toggle", label: "Đổi giao diện Sáng / Tối / Tự động", hint: "Theme", keywords: "theme light dark auto sang toi", type: "action", target: "cycle-theme" },
 ];
 

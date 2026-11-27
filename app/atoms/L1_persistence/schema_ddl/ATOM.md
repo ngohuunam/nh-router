@@ -6,7 +6,7 @@ Tx: participant
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_schema_ddl.py
-Verified At: 2026-11-25 18:55
+Verified At: 2026-11-27
 
 ## 1. Trách Nhiệm Nguyên Tử
 Cung cấp toàn bộ DDL SQLite 20 bảng và 25 chỉ mục chuẩn `v0.4.8` (gồm 16 bảng lõi, `template_items` cho chain hooks/sub-chains, 3 bảng logging `v0.4.0`, và cột `turn_limit_scope`), di trú bất biến (`migrate_schema`: thêm cột, tái tạo `leg_credentials` bổ sung `'disabled'`, backfill `template_items`), khởi tạo hạt giống mặc định (`seed_defaults`: `routing_state_meta`, `routing_versions(1)`, client nội bộ `"Assistant"`), và hàm điều phối `init_database(db_path)` chạy trong 1 transaction `BEGIN IMMEDIATE` của `L1/sqlite_tx`.
@@ -36,4 +36,4 @@ Cung cấp toàn bộ DDL SQLite 20 bảng và 25 chỉ mục chuẩn `v0.4.8` (
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_schema_ddl.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `10/10` (`test_L1_schema_ddl.py`, `20` bảng, `25` indexes, tái tạo `leg_credentials` thêm `'disabled'` & backfill `template_items`)
+- Passed: `10/10` (`test_L1_schema_ddl.py`, `20` bảng, `30` indexes, tái tạo `leg_credentials` thêm `'disabled'` & backfill `template_items`)

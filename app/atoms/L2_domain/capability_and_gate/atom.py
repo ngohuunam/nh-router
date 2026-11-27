@@ -14,6 +14,7 @@ from typing import Any
 from app.atoms.L1_persistence.snapshot_ram_cache import SnapshotLeg, SnapshotProvider
 from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot
 from app.atoms.L2_domain.request_classifier import RequestProfile
+from app.atoms.L2_domain.stream_health_guard import get_mid_stream_cooldown_until
 from app.atoms.L2_domain.time_window_schedule import _as_utc, match_time_window
 from app.atoms.L2_domain.turn_limit_policy import evaluate_turn_limit_gate, is_credential_turn_usable
 
@@ -68,13 +69,13 @@ def has_usable_credential(
         if not is_credential_turn_usable(cred, lid, turn_usage):
             continue
         status = str(_val(cred, "status", "")).lower()
-        if status == "active":
+        if status not in ("active", "cooldown"):
+            continue
+        cid = str(_val(cred, "cred_id") or _val(cred, "id") or "")
+        cd_raw = _val(cred, "cooldown_until", 0.0)
+        eff_cd = max(0.0 if cd_raw is None else float(cd_raw), get_mid_stream_cooldown_until(lid, cid, now=ts))
+        if eff_cd <= ts or (eff_cd - ts) <= short_cooldown_wait_s:
             return True
-        if status == "cooldown":
-            cd_raw = _val(cred, "cooldown_until", 0.0)
-            cd_until = 0.0 if cd_raw is None else float(cd_raw)
-            if cd_until <= ts or (cd_until - ts) <= short_cooldown_wait_s:
-                return True
     return False
 
 
@@ -86,8 +87,11 @@ def evaluate_leg_gate(
     *,
     short_cooldown_wait_s: float = DEFAULT_SHORT_COOLDOWN_WAIT_S,
     turn_usage: TurnUsageSnapshot | None = None,
+    chain_enabled: bool = True,
 ) -> GateResult:
     now_dt, now_ts = _as_utc(at_utc)
+    if not chain_enabled:
+        return GateResult(allowed=False, reason="Leg đang tắt trên dây này")
     prov_active = provider is not None and str(_val(provider, "status", "")).lower() == "active"
     if not prov_active or not bool(_val(leg, "enabled", False)):
         return GateResult(allowed=False, reason="Leg/Provider đang tạm dừng")

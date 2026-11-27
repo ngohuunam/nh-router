@@ -195,10 +195,11 @@ def test_logs_requests_turns_filters_detail_and_turn_children(tmp_path: Path, mo
         req1 = next(it for it in d_all["items"] if it["request_id"] == "req-1")
         assert req1["path_summary"] == "leg-oa-1 -> leg-oa-2"
 
-        # Filters: outcome, q, leg_id (matches failover attempt!), cache_status, request_type, client_id, pagination
+        # Filters: outcome, q (dropped user_prompt -> searches model/request/error cols), leg_id, cache_status, request_type, client_id
         assert client.get("/api/logs/requests", params={"outcome": "gate_blocked_only"}).json()["total"] == 1
         assert client.get("/api/logs/requests", params={"outcome": "200"}).json()["total"] == 2
-        assert client.get("/api/logs/requests", params={"q": "describe image"}).json()["total"] == 1
+        assert client.get("/api/logs/requests", params={"q": "All legs blocked"}).json()["total"] == 1
+        assert client.get("/api/logs/requests", params={"q": "describe image"}).json()["total"] == 0
         assert client.get("/api/logs/requests", params={"leg_id": "leg-oa-1"}).json()["total"] == 2
         assert client.get("/api/logs/requests", params={"cache_status": "hit"}).json()["total"] == 1
         assert client.get("/api/logs/requests", params={"cache_status": "miss"}).json()["total"] == 2
@@ -282,3 +283,96 @@ def test_logs_tags_crud_csrf_and_export_formats(tmp_path: Path, monkeypatch: pyt
 
         assert client.get("/api/logs/export", params={"format": "xml"}).status_code == 400
         assert client.get("/api/logs/export", params={"view": "attempts"}).status_code == 400
+
+
+def test_logs_v050_filters_sorting_facets_turns_scope_and_turn_children(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app, db_path, _, info = _setup(tmp_path, monkeypatch, seed_logs=True)
+    now = time.time()
+    with transaction(db_path) as tx:
+        record_request_log(
+            tx,
+            {
+                "request_id": "req-4",
+                "timestamp": now - 5.0,
+                "session_id": "sess-1",
+                "turn_id": "turn-1",
+                "client_id": "cli-cc",
+                "client_label": "Claude Code",
+                "template_id": "tpl-main",
+                "template_name": "Main Chain",
+                "provider_id": "prov-oa",
+                "leg_id": "leg-oa-2",
+                "model_id": "gpt-4o-mini",
+                "request_type": "TEXT_TOOL",
+                "src_proto": "anthropic",
+                "protocol": "openai",
+                "outcome_category": "final_error",
+                "status_code": 429,
+                "final_error_class": "rate_limit",
+                "drift_count": 2,
+                "warning_count": 1,
+                "config_version": 2,
+                "input_tokens": 200,
+                "output_tokens": 50,
+                "total_tokens": 250,
+                "cost_vnd": 25.0,
+                "latency_ms": 900.0,
+            },
+            attempts=[
+                {
+                    "attempt_no": 1, "leg_id": "leg-oa-2", "provider_id": "prov-oa", "model_id": "gpt-4o-mini",
+                    "attempt_kind": "upstream_call", "status_code": 429, "error_class": "rate_limit",
+                    "error_code": "turn_limit_reached", "script_action": "rc11_retry", "recovered": True,
+                }
+            ],
+        )
+
+    with TestClient(app) as client:
+        # Multi-select, entity, protocol, status_code, exclusions, boolean triage flags, attempt & range filters
+        assert client.get("/api/logs/requests", params={"outcome": "recovered,final_error"}).json()["total"] == 2
+        assert client.get("/api/logs/requests", params={"status_code": "429,5xx"}).json()["total"] == 2
+        assert client.get("/api/logs/requests", params={"exclude_outcome": "success,gate_blocked_all"}).json()["total"] == 2
+        assert client.get("/api/logs/requests", params={"protocol_bridged": "true", "dst_proto": "openai"}).json()["total"] == 1
+        assert client.get("/api/logs/requests", params={"has_drift": "1", "has_warnings": "yes"}).json()["total"] == 1
+        assert client.get("/api/logs/requests", params={"has_turn_limit": "true", "has_rc11_recovery": "true"}).json()["total"] == 1
+        assert client.get("/api/logs/requests", params={"has_failover": "true"}).json()["total"] == 1
+        assert client.get("/api/logs/requests", params={"attempt_kind": "upstream_call", "script_action": "rc11_retry"}).json()["total"] == 1
+        assert client.get("/api/logs/requests", params={"min_latency_ms": "500", "config_version": "2"}).json()["total"] == 1
+        assert client.get("/api/logs/requests", params={"since": "1h", "until": "1s"}).json()["total"] == 4
+
+        # Sorting & include_summary=false
+        r_sorted = client.get("/api/logs/requests", params={"sort_by": "latency_ms", "sort_dir": "desc", "include_summary": "false"})
+        assert r_sorted.status_code == 200
+        d_sorted = r_sorted.json()
+        assert d_sorted["summary"] is None
+        assert d_sorted["items"][0]["request_id"] == "req-4"
+        assert client.get("/api/logs/requests", params={"sort_by": "bad_col"}).status_code == 400
+
+        # Turns scope ("turns" keeps all 3 requests of sess-1/turn-1 when filtering by outcome=final_error)
+        t_req = client.get("/api/logs/turns", params={"outcome": "final_error", "turn_scope": "requests"}).json()
+        t_trn = client.get("/api/logs/turns", params={"outcome": "final_error", "turn_scope": "turns", "min_turn_requests": "2"}).json()
+        assert t_req["items"][0]["request_count"] == 1
+        assert t_trn["total"] == 1 and t_trn["items"][0]["request_count"] == 3
+
+        # Turn child requests filtering
+        tc_f = client.get("/api/logs/turns/sess-1/turn-1/requests", params={"outcome": "final_error", "leg_id": "leg-oa-2"})
+        assert tc_f.status_code == 200 and tc_f.json()["turn_totals"]["cnt"] == 1
+        assert tc_f.json()["items"][0]["request_id"] == "req-4"
+
+        # Facets endpoint: outcome filter narrows total, but outcomes list ignores outcome filter
+        fac = client.get("/api/logs/facets", params={"since": "1h", "outcome": "final_error"})
+        assert fac.status_code == 200
+        fd = fac.json()
+        assert fd["total"] == 1
+        assert len(fd["outcomes"]) >= 3
+        assert fd["counters"]["has_drift"] == 1 and fd["counters"]["protocol_bridged"] == 1
+        for key in (
+            "outcomes", "clients", "providers", "models", "legs", "templates",
+            "error_classes", "status_codes", "src_protos", "dst_protos",
+            "warning_codes", "tags", "config_versions", "counters",
+        ):
+            assert key in fd
+        assert client.get("/api/logs/facets", headers={**HDR, "Authorization": f"Bearer {info['client_token']}"}).status_code == 403
+

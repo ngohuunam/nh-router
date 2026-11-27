@@ -268,3 +268,44 @@ def test_turn_limit_scope_items_and_strict_ceiling_guard(tmp_path: Path) -> None
     r_hk = add_leg(db, ctx, did, template_id=tid, item={"type": "hook", "hook_type": "set_headers", "id": "hk-2", "headers": {"X-A": "1"}})
     assert len(r_hk["items"]) == 3
 
+
+def test_set_attribute_per_chain_leg_enabled_isolated_and_preserved_across_move(tmp_path: Path) -> None:
+    from app.atoms.L1_persistence.repo_routing_drafts import get_draft
+
+    db = tmp_path / "dops_chain_toggle.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "m1"})
+        create_leg(conn, {"id": "P-2", "provider_id": "p1", "name": "L2", "model_id": "m2"})
+    ctx = InvocationContext("ui_admin", "ui:local", csrf_verified=True)
+    did = create_draft(db, ctx)["draft_id"]
+    t1 = create_template(db, ctx, did, id="tpl-1", name="T1")["template_id"]
+    t2 = create_template(db, ctx, did, id="tpl-2", name="T2")["template_id"]
+    add_leg(db, ctx, did, template_id=t1, leg_id="P-1")
+    add_leg(db, ctx, did, template_id=t1, leg_id="P-2")
+    add_leg(db, ctx, did, template_id=t2, leg_id="P-1")
+
+    with pytest.raises(RoutingRepoError, match="Unsupported chain leg attribute"):
+        set_attribute(db, ctx, did, template_id=t1, leg_id="P-1", attr="max_context", value=1000)
+
+    r_off = set_attribute(db, ctx, did, template_id=t1, leg_id="P-1", attr="enabled", value=False)
+    assert r_off["enabled"] is False
+    assert r_off["items"] == [{"type": "leg", "leg_id": "P-1", "enabled": False}, {"type": "leg", "leg_id": "P-2"}]
+
+    moved = move_leg(db, ctx, did, template_id=t1, leg_id="P-1", to_index=1)
+    assert moved["items"] == [{"type": "leg", "leg_id": "P-2"}, {"type": "leg", "leg_id": "P-1", "enabled": False}]
+
+    with transaction(db) as conn:
+        st = get_draft(conn, did).state
+    assert st["leg_overrides"] == {}
+    t2_obj = next(t for t in st["templates"] if t["id"] == t2)
+    assert t2_obj["items"] == [{"type": "leg", "leg_id": "P-1"}]
+
+    r_on = set_attribute(db, ctx, did, template_id=t1, leg_id="P-1", attr="enabled", value=True)
+    assert r_on["enabled"] is True
+    assert r_on["items"] == [{"type": "leg", "leg_id": "P-2"}, {"type": "leg", "leg_id": "P-1"}]
+

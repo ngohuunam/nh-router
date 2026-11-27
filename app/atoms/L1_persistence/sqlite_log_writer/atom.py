@@ -11,6 +11,7 @@ from typing import Any
 from weakref import WeakKeyDictionary
 from app.atoms.L0_foundation.crypto_aead import redact_secrets
 from app.atoms.L0_foundation.log_correlation import utc_iso_ms
+from app.atoms.L1_persistence.logs_filter_spec import build_request_logged_sse_data
 from app.atoms.L1_persistence.repo_logs_diagnostics import fetch_attempt_id_map, insert_diagnostic_events, insert_system_events
 from app.atoms.L1_persistence.repo_logs_tags_wallet import run_wal_checkpoint_autocommit
 from app.atoms.L1_persistence.repo_logs_write import record_request_log
@@ -34,11 +35,7 @@ def get_active_log_writer() -> AsyncSqliteLogWriter | None:
         return _LOOP_WRITERS.get(loop)
 
 def _sse_logged_payload(ld: Mapping[str, Any], pk: int) -> dict[str, Any]:
-    return {"event": "request_logged", "data": {
-        "id": pk, "request_id": ld.get("request_id", ""), "session_id": ld.get("session_id", ""),
-        "turn_id": ld.get("turn_id", ""), "client_id": ld.get("client_id", ""), "status_code": ld.get("status_code", 200),
-        "outcome_category": ld.get("outcome_category", ""), "cost_vnd": ld.get("cost_vnd", 0.0),
-    }}
+    return {"event": "request_logged", "data": build_request_logged_sse_data(ld, log_pk=pk)}
 def _flush_span(
     conn: sqlite3.Connection, span: Sequence[tuple[str, dict[str, Any]]], default_secrets: tuple[str, ...],
 ) -> tuple[list[tuple[Any, dict[str, Any]]], list[tuple[asyncio.Future[int | None], int | None]]]:

@@ -24,6 +24,7 @@ from app.atoms.L1_persistence.turn_usage_tracker import (
 )
 from app.atoms.L2_domain.capability_and_gate import DEFAULT_SHORT_COOLDOWN_WAIT_S, GateResult
 from app.atoms.L2_domain.error_script_engine import ErrorScriptValidationError, normalize_error_script
+from app.atoms.L2_domain.stream_health_guard import get_mid_stream_cooldown_until
 from app.atoms.L2_domain.turn_limit_policy import is_credential_turn_usable
 
 class RoutingSelectorError(ValueError):
@@ -45,6 +46,7 @@ class CandidateLegDecision:
     hook_user_agent: str | None = None
     hook_headers: Mapping[str, str] = MappingProxyType({})
     hook_ids: tuple[str, ...] = ()
+    chain_enabled: bool = True
 
 @dataclass(frozen=True, slots=True)
 class RouteSelection:
@@ -221,14 +223,13 @@ def iter_usable_credentials(
         if not is_credential_turn_usable(cred, lid, turn_usage):
             continue
         st = str(_v(cred, "status", "")).lower()
-        if st == "active":
-            active.append(cred)
-        elif st == "cooldown":
-            cd = float(_v(cred, "cooldown_until", 0.0) or 0.0)
-            if cd <= ts:
-                expired.append(cred)
-            elif (cd - ts) <= short_cooldown_wait_s:
-                short.append((cd, cred))
+        if st not in ("active", "cooldown"):
+            continue
+        eff_cd = max(float(_v(cred, "cooldown_until", 0.0) or 0.0), get_mid_stream_cooldown_until(lid, _cid(cred), now=ts))
+        if eff_cd <= ts:
+            (active if st == "active" else expired).append(cred)
+        elif (eff_cd - ts) <= short_cooldown_wait_s:
+            short.append((eff_cd, cred))
     short.sort(key=lambda item: item[0])
     return (*active, *expired, *(c for _, c in short))
 

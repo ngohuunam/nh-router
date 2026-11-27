@@ -15,9 +15,9 @@ import {
   chainLabelForType,
   chainVariantForType,
   formatBridgeBadge,
-  formatDate,
   formatDateHeader,
   formatDateTime,
+  formatDurationCompact,
   formatNumber,
   formatPct,
   formatShortTime,
@@ -27,10 +27,13 @@ import {
   truncateMiddle,
 } from "../lib/format-vi";
 import { icons } from "../lib/icons";
+import { renderLimitPill, shortSessionId, type LimitUsageEntry } from "../lib/limit-usage";
 import { navigateTo, pushToast } from "../lib/toast-bus";
 
 interface LiveRequestRow {
   request_id?: string;
+  session_id?: string;
+  turn_id?: string;
   timestamp?: number;
   client_id?: string;
   client_label?: string;
@@ -45,6 +48,7 @@ interface LiveRequestRow {
   input_tokens?: number;
   cached_tokens?: number;
   output_tokens?: number;
+  limit_usage?: LimitUsageEntry[];
 }
 
 interface LiveTurnRow {
@@ -58,6 +62,22 @@ interface LiveTurnRow {
   cost_vnd?: number;
   turn_status?: string;
   recovered_count?: number;
+  limit_usage?: LimitUsageEntry[];
+}
+
+interface LiveSessionRow {
+  session_id?: string;
+  started_at?: number;
+  last_at?: number;
+  client_id?: string;
+  client_label?: string;
+  turn_count?: number;
+  request_count?: number;
+  total_tokens?: number;
+  cost_vnd?: number;
+  session_status?: string;
+  recovered_count?: number;
+  limit_usage?: LimitUsageEntry[];
 }
 
 interface DashboardMetrics {
@@ -68,7 +88,7 @@ interface DashboardMetrics {
     cost_per_turn: { avg_cost_per_turn_vnd: number; total_turns: number; max_turn_cost_vnd: number };
   };
   token_summary?: { input: number; output: number; cache_read: number };
-  live_activity?: { requests: LiveRequestRow[]; turns: LiveTurnRow[] };
+  live_activity?: { requests: LiveRequestRow[]; turns: LiveTurnRow[]; sessions?: LiveSessionRow[] };
   by_client?: Array<{ client_id: string; client_label: string; requests: number; cost_vnd: number; share_pct: number }>;
   by_type?: Array<{ request_type: string; requests: number; share_pct: number; success_rate_pct: number; cache_hit_pct: number | null }>;
   by_provider?: Array<{ id: string; name: string; status: string; billing_mode: string; cost_vnd: number; last_balance_vnd?: number | null; quota_limit?: number; quota_used_api?: number | null; plan_name?: string }>;
@@ -152,14 +172,6 @@ export class NhScreenDashboard extends LitElement {
     } finally {
       if (seq === this._loadSeq) this.loading = false;
     }
-  }
-
-  private _formatLatency(ms: number): string {
-    const n = Number(ms || 0);
-    if (!Number.isFinite(n) || n <= 0) return "0ms";
-    return n >= 1000
-      ? `${(n / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}s`
-      : `${Math.round(n)}ms`;
   }
 
   private _formatTurnLabel(turnId: unknown): string {
@@ -285,6 +297,7 @@ export class NhScreenDashboard extends LitElement {
   private _renderLiveActivity(d: DashboardMetrics) {
     const reqs = (d.live_activity?.requests ?? []).slice(0, 8);
     const turns = (d.live_activity?.turns ?? []).slice(0, 5);
+    const sessions = (d.live_activity?.sessions ?? []).slice(0, 5);
     const liveBadgeLabel = this.livePaused
       ? (this.pausedPending > 0 ? `Đang tạm dừng — ${this.pausedPending} request mới` : "Đang tạm dừng")
       : "LIVE";
@@ -315,7 +328,7 @@ export class NhScreenDashboard extends LitElement {
         </div>
       </div>
 
-      <div class="nh-grid-live-split">
+      <div class="nh-live-stack">
         <div class="nh-live-col-reqs">
           <div class="nh-kpi-label" style="margin-bottom:0.375rem;">REQUEST MỚI NHẤT</div>
           ${reqs.length === 0
@@ -352,21 +365,25 @@ export class NhScreenDashboard extends LitElement {
                   const pathText = String(r.path_summary || "—");
                   const pb = formatBridgeBadge(r.src_proto, r.protocol);
                   const reqTs = Number(r.timestamp || 0);
+                  const sessShort = shortSessionId(r.session_id);
 
                   return html`<div
                     class=${`nh-live-row nh-live-req-grid ${isFinalErr ? "nh-live-row--error" : ""}`}
                     @click=${() => navigateTo({ tab: "logs", logView: "requests", openRequestId: String(r.request_id || "") })}
                   >
-                    <span class="nh-ts-stack" title=${formatDateTime(reqTs)}>
-                      <span class="nh-ts-stack__time">${formatTime(reqTs)} </span>
-                      <span class="nh-ts-stack__date">${formatDate(reqTs)}</span>
-                    </span>
+                    <span class="nh-ts-inline" title=${formatDateTime(reqTs)}>${formatTime(reqTs)}</span>
                     <span class="nh-live-cell--nowrap"><nh-badge size="xs" variant=${chainVariantForType(rt)} label=${chainLabelForType(rt)}></nh-badge></span>
-                    <strong class="nh-live-cell--ellipsis" title=${clientText}>${truncateMiddle(clientText, 16, 7, 5)}</strong>
-                    <span class="nh-kpi-sub nh-live-cell--ellipsis" title=${pathText}>${pathText}</span>
+                    <span class="nh-live-inline-cell">
+                      <strong class="nh-live-cell--ellipsis" title=${clientText}>${truncateMiddle(clientText, 14, 6, 4)}</strong>
+                      ${sessShort ? html`<span class="nh-sess-micro" title=${`Session: ${r.session_id}`}>#${sessShort}</span>` : nothing}
+                    </span>
+                    <span class="nh-live-inline-cell">
+                      <span class="nh-kpi-sub nh-live-cell--ellipsis" title=${pathText}>${pathText}</span>
+                      ${renderLimitPill(r.limit_usage, { micro: true })}
+                    </span>
                     <span class="nh-live-cell--center">${pb ? html`<span title=${pb.title}><nh-badge size="xs" variant=${pb.bridged ? "info" : "neutral"} label=${pb.label}></nh-badge></span>` : html`<span class="nh-kpi-sub">—</span>`}</span>
                     <span class="nh-live-cell--center"><nh-badge size="xs" variant=${badgeVar} label=${String(r.status_code ?? (isFinalErr ? "5xx" : "200"))}></nh-badge></span>
-                    <span class="nh-kpi-sub nh-live-cell--num">${this._formatLatency(Number(r.latency_ms || 0))}</span>
+                    <span class="nh-kpi-sub nh-live-cell--num" title=${`${formatNumber(Number(r.latency_ms || 0))} ms`}>${formatDurationCompact(Number(r.latency_ms || 0))}</span>
                     <span class="nh-live-cell--num nh-tok-in">${formatTokens(inp)}</span>
                     <span class=${`nh-live-cell--num nh-tok-cache ${cached > 0 ? "nh-tok-cache--hit" : ""}`}>${formatTokens(cached)}</span>
                     <span class="nh-live-cell--num nh-tok-out">${formatTokens(out)}</span>
@@ -377,40 +394,88 @@ export class NhScreenDashboard extends LitElement {
               </div>`}
         </div>
 
-        <div class="nh-live-col-turns">
-          <div class="nh-kpi-label" style="margin-bottom:0.375rem;">LƯỢT PROMPT MỚI NHẤT</div>
-          ${turns.length === 0
-            ? html`<p class="nh-kpi-sub" style="margin:0;">Chưa ghi nhận lượt prompt nào.</p>`
-            : turns.map((t) => {
-                const st = String(t.turn_status || "ok");
-                const clientName = String(t.client_label || t.client_id || "—");
-                const rawTurnId = String(t.turn_id || "—");
-                const turnTs = Number(t.started_at || 0);
-                return html`<div
-                  class="nh-turn-live-row"
-                  @click=${() => navigateTo({ tab: "logs", logView: "turns", openTurnKey: `${t.session_id || ""}::${t.turn_id || ""}` })}
-                >
-                  <div class="nh-turn-live-top">
-                    <span class="nh-ts-stack" title=${formatDateTime(turnTs)}>
-                      <span class="nh-ts-stack__time">${formatTime(turnTs)} </span>
-                      <span class="nh-ts-stack__date">${formatDate(turnTs)}</span>
+        <div class="nh-grid-live-bottom">
+          <div class="nh-live-col-turns">
+            <div class="nh-between" style="margin-bottom:0.375rem;">
+              <div class="nh-kpi-label">LƯỢT PROMPT MỚI NHẤT</div>
+              <button type="button" class="nh-link-btn" @click=${() => navigateTo({ tab: "logs", logView: "turns" })}>Xem lượt →</button>
+            </div>
+            ${turns.length === 0
+              ? html`<p class="nh-kpi-sub" style="margin:0;">Chưa ghi nhận lượt prompt nào.</p>`
+              : turns.map((t) => {
+                  const st = String(t.turn_status || "ok");
+                  const clientName = String(t.client_label || t.client_id || "—");
+                  const rawTurnId = String(t.turn_id || "—");
+                  const turnTs = Number(t.started_at || 0);
+                  const sessShort = shortSessionId(t.session_id);
+                  const reqCnt = Number(t.request_count || 0);
+                  const tok = Number(t.total_tokens || 0);
+                  const rec = Number(t.recovered_count || 0);
+                  return html`<div
+                    class="nh-turn-live-row"
+                    @click=${() => navigateTo({ tab: "logs", logView: "turns", openTurnKey: `${t.session_id || ""}::${t.turn_id || ""}` })}
+                  >
+                    <span class="nh-live-dense__left">
+                      <span class="nh-ts-inline" title=${formatDateTime(turnTs)}>${formatShortTime(turnTs)}</span>
+                      <strong class="nh-live-cell--ellipsis" title=${`${clientName} · ${rawTurnId}${t.session_id ? ` · Session ${t.session_id}` : ""}`}>${truncateMiddle(clientName, 12, 6, 4)}${sessShort ? ` · #${sessShort}` : ""} · ${this._formatTurnLabel(t.turn_id)}</strong>
                     </span>
-                    <strong class="nh-live-cell--ellipsis" title=${`${clientName} · ${rawTurnId}`}>${truncateMiddle(clientName, 16, 7, 5)} · ${this._formatTurnLabel(t.turn_id)}</strong>
-                    <span class="nh-live-cell--nowrap">${st === "running"
-                      ? html`<nh-badge size="xs" variant="success" dot label="LIVE"></nh-badge>`
-                      : st === "error"
-                        ? html`<span style="color:var(--error-strong);font-size:0.6875rem;font-weight:600;">Lỗi</span>`
-                        : html`<span class="nh-kpi-sub">Xong</span>`}</span>
-                  </div>
-                  <div class="nh-turn-live-meta nh-kpi-sub">
-                    <span>${formatNumber(Number(t.request_count || 0))} request · ${formatTokens(Number(t.total_tokens || 0))} tokens</span>
-                    <strong class="nh-live-cell--num" style="color:var(--text);">${formatVnd(Number(t.cost_vnd || 0))}</strong>
-                  </div>
-                  ${Number(t.recovered_count || 0) > 0
-                    ? html`<div style="font-size:0.6875rem;color:var(--warning-strong);">▲ ${formatNumber(Number(t.recovered_count))} request lỗi, đã failover cứu</div>`
-                    : nothing}
-                </div>`;
-              })}
+                    <span class="nh-live-dense__right">
+                      <span class="nh-kpi-sub" title=${`${formatNumber(reqCnt)} request`}>${formatNumber(reqCnt)}r</span>
+                      ${renderLimitPill(t.limit_usage, { micro: true })}
+                      <span class="nh-kpi-sub" title=${`${formatNumber(tok)} tokens`}>${formatTokens(tok)}</span>
+                      <strong class="nh-live-cell--num" style="color:var(--text);">${formatVnd(Number(t.cost_vnd || 0))}</strong>
+                      ${rec > 0 ? html`<span class="nh-live-rec-chip" title=${`${formatNumber(rec)} request lỗi, đã failover cứu`}>▲${formatNumber(rec)}</span>` : nothing}
+                      <span class="nh-live-cell--nowrap">${st === "running"
+                        ? html`<nh-badge size="xs" variant="success" dot label="LIVE"></nh-badge>`
+                        : st === "error"
+                          ? html`<span style="color:var(--error-strong);font-size:0.6875rem;font-weight:600;">Lỗi</span>`
+                          : html`<span class="nh-kpi-sub">Xong</span>`}</span>
+                    </span>
+                  </div>`;
+                })}
+          </div>
+
+          <div class="nh-live-col-sessions">
+            <div class="nh-between" style="margin-bottom:0.375rem;">
+              <div class="nh-kpi-label">SESSION MỚI NHẤT</div>
+              <button type="button" class="nh-link-btn" @click=${() => navigateTo({ tab: "logs", logView: "sessions" })}>Xem session →</button>
+            </div>
+            ${sessions.length === 0
+              ? html`<p class="nh-kpi-sub" style="margin:0;">Chưa ghi nhận session nào.</p>`
+              : sessions.map((s) => {
+                  const st = String(s.session_status || "ok");
+                  const clientName = String(s.client_label || s.client_id || "—");
+                  const rawSid = String(s.session_id || "");
+                  const sessShort = shortSessionId(rawSid) || "—";
+                  const sessTs = Number(s.last_at || s.started_at || 0);
+                  const turnCnt = Number(s.turn_count || 0);
+                  const reqCnt = Number(s.request_count || 0);
+                  const tok = Number(s.total_tokens || 0);
+                  const rec = Number(s.recovered_count || 0);
+                  return html`<div
+                    class="nh-turn-live-row nh-session-live-row"
+                    data-session-id=${rawSid}
+                    @click=${() => navigateTo({ tab: "logs", logView: "sessions", openSessionId: rawSid })}
+                  >
+                    <span class="nh-live-dense__left">
+                      <span class="nh-ts-inline" title=${formatDateTime(sessTs)}>${formatShortTime(sessTs)}</span>
+                      <strong class="nh-live-cell--ellipsis" title=${`${clientName} · Session ${rawSid}`}>${truncateMiddle(clientName, 12, 6, 4)} · #${sessShort}</strong>
+                    </span>
+                    <span class="nh-live-dense__right">
+                      <span class="nh-kpi-sub" title=${`${formatNumber(turnCnt)} lượt · ${formatNumber(reqCnt)} request`}>${formatNumber(turnCnt)}L·${formatNumber(reqCnt)}r</span>
+                      ${renderLimitPill(s.limit_usage, { micro: true })}
+                      <span class="nh-kpi-sub" title=${`${formatNumber(tok)} tokens`}>${formatTokens(tok)}</span>
+                      <strong class="nh-live-cell--num" style="color:var(--text);">${formatVnd(Number(s.cost_vnd || 0))}</strong>
+                      ${rec > 0 ? html`<span class="nh-live-rec-chip" title=${`${formatNumber(rec)} request lỗi, đã failover cứu`}>▲${formatNumber(rec)}</span>` : nothing}
+                      <span class="nh-live-cell--nowrap">${st === "running"
+                        ? html`<nh-badge size="xs" variant="success" dot label="LIVE"></nh-badge>`
+                        : st === "error"
+                          ? html`<span style="color:var(--error-strong);font-size:0.6875rem;font-weight:600;">Lỗi</span>`
+                          : html`<span class="nh-kpi-sub">Xong</span>`}</span>
+                    </span>
+                  </div>`;
+                })}
+          </div>
         </div>
       </div>
     </section>`;

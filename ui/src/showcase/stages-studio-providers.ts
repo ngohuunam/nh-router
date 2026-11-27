@@ -22,9 +22,9 @@ export function renderStudioProviderStage(activeId: string, ctx: ShowcaseCtx) {
       <div class="sc-section">
         <h3 class="sc-section-title">TRẠNG THÁI LEG CARD — Active vs Cooldown vs Paused vs Error vs Gate-blocked</h3>
         <div class="sc-grid-2">
-          <nh-leg-card leg-id="A-1" name="Anthropic Primary" provider-name="Anthropic Direct" model-id="claude-sonnet-4" key-count="2" .capabilities=${caps} status="active" selected draft-new draggable can-move-next stats-text="142 req · 0,8% lỗi · p95 420ms" @nh-leg-select=${() => ctx.setLog("nh-leg-select: A-1")}></nh-leg-card>
-          <nh-leg-card leg-id="B-2" name="OpenAI Cooldown" provider-name="OpenAI" model-id="gpt-4o" key-count="1" .capabilities=${caps} status="cooldown" cooldown-seconds="38" can-move-prev can-move-next shared highlighted @nh-leg-move=${(e: CustomEvent) => ctx.setLog(`nh-leg-move B-2 -> ${e.detail.direction}`)}></nh-leg-card>
-          <nh-leg-card leg-id="C-1" name="Backup Paused" provider-name="OpenRouter" model-id="claude-3.7" status="paused"></nh-leg-card>
+          <nh-leg-card leg-id="A-1" name="Anthropic Primary" provider-name="Anthropic Direct" model-id="claude-sonnet-4" key-count="2" .capabilities=${caps} status="active" selected draft-new draggable can-move-next stats-text="142 req · 0,8% lỗi · p95 420ms" @nh-leg-select=${() => ctx.setLog("nh-leg-select: A-1")} @nh-leg-toggle=${(e: CustomEvent) => ctx.setLog(`nh-leg-toggle A-1 -> ${e.detail.enabled}`)}></nh-leg-card>
+          <nh-leg-card leg-id="B-2" name="OpenAI Cooldown" provider-name="OpenAI" model-id="gpt-4o" key-count="1" .capabilities=${caps} status="cooldown" cooldown-seconds="38" can-move-prev can-move-next shared highlighted @nh-leg-move=${(e: CustomEvent) => ctx.setLog(`nh-leg-move B-2 -> ${e.detail.direction}`)} @nh-leg-toggle=${(e: CustomEvent) => ctx.setLog(`nh-leg-toggle B-2 -> ${e.detail.enabled}`)}></nh-leg-card>
+          <nh-leg-card leg-id="C-1" name="Chain Disabled" provider-name="OpenRouter" model-id="claude-3.7" chain-disabled @nh-leg-toggle=${(e: CustomEvent) => ctx.setLog(`nh-leg-toggle C-1 -> ${e.detail.enabled}`)}></nh-leg-card>
           <nh-leg-card leg-id="D-1" name="Gate Blocked" provider-name="DeepSeek" model-id="deepseek-chat" .capabilities=${[{ key: "TEXT", allowed: true }, { key: "TOOL", allowed: false }]} status="gate-blocked" gate-reason="thiếu TOOL"></nh-leg-card>
         </div>
         <div class="sc-log" aria-live="polite">${ctx.eventLog}</div>

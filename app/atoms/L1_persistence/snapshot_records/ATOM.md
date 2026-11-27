@@ -6,7 +6,7 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_snapshot_records.py
-Verified At: 2026-11-26 23:05
+Verified At: 2026-11-26 23:45
 
 ## 1. Trách Nhiệm Nguyên Tử
 Định nghĩa các dataclass bất biến sâu (`SnapshotCredential`, `SnapshotProvider`, `SnapshotLeg`, `SnapshotTemplate`, `SnapshotClient`, `RoutingSnapshot`) cùng bộ đóng băng JSON (`_freeze_value`, `_parse_json_frozen`, `freeze_template_item`, `_empty_snapshot`). Được gọi bởi `L1_persistence/snapshot_ram_cache`.
@@ -21,4 +21,4 @@ Verified At: 2026-11-26 23:05
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_snapshot_records.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `4/4` (`test_L1_snapshot_records.py`)
+- Passed: `5/5` (`test_L1_snapshot_records.py`)

@@ -18,6 +18,7 @@ export class NhTagChip extends LitElement {
   @property({ type: String }) mode: "chip" | "bar" = "chip";
   @property({ type: String }) label = "";
   @property({ type: Boolean }) removable = false;
+  @property({ type: Boolean }) clickable = false;
   @property({ attribute: false }) tags: string[] = [];
   @property({ attribute: false }) availableTags: string[] = [];
   @property({ type: Boolean }) readonly = false;
@@ -39,9 +40,28 @@ export class NhTagChip extends LitElement {
     this.dispatchEvent(new CustomEvent("nh-tag-remove", { bubbles: true, detail: { tag } }));
   }
 
-  private _renderChip(tag: string, canRemove: boolean) {
+  private _emitClick(e: Event, tag: string): void {
+    e.stopPropagation();
+    this.dispatchEvent(new CustomEvent("nh-tag-click", { bubbles: true, detail: { tag } }));
+  }
+
+  private _renderChip(tag: string, canRemove: boolean, allowClick = false) {
     const idx = hashTagColorIndex(tag);
-    return html`<span class="nh-tag-chip">
+    if (allowClick && !canRemove) {
+      return html`<button
+        type="button"
+        class=${`nh-tag-chip nh-tag-chip--clickable`}
+        title=${`Lọc theo tag "${tag}"`}
+        @click=${(e: Event) => this._emitClick(e, tag)}
+      >
+        <span class=${`nh-tag-chip__dot nh-tag-chip__dot--${idx}`} aria-hidden="true"></span>
+        <span>${tag}</span>
+      </button>`;
+    }
+    return html`<span
+      class=${`nh-tag-chip${allowClick ? " nh-tag-chip--clickable" : ""}`}
+      @click=${allowClick ? (e: Event) => this._emitClick(e, tag) : nothing}
+    >
       <span class=${`nh-tag-chip__dot nh-tag-chip__dot--${idx}`} aria-hidden="true"></span>
       <span>${tag}</span>
       ${canRemove
@@ -63,7 +83,7 @@ export class NhTagChip extends LitElement {
   render() {
     if (this.mode === "chip") {
       if (!this.label) return nothing;
-      return this._renderChip(this.label, this.removable && !this.readonly);
+      return this._renderChip(this.label, this.removable && !this.readonly, true);
     }
 
     const mergedOptions = Array.from(new Set([...this.availableTags, ...this.tags])).sort((a, b) =>

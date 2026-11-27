@@ -73,6 +73,26 @@ LOGGING_DDL_STATEMENTS: tuple[str, ...] = (
 
 LOGGING_POST_MIGRATION_INDEXES: tuple[tuple[str, str], ...] = (
     ("idx_logs_trace", "CREATE INDEX IF NOT EXISTS idx_logs_trace ON request_logs(trace_id)"),
+    (
+        "idx_logs_drift_ts",
+        "CREATE INDEX IF NOT EXISTS idx_logs_drift_ts ON request_logs(drift_count, timestamp DESC) WHERE drift_count > 0",
+    ),
+    (
+        "idx_logs_warn_ts",
+        "CREATE INDEX IF NOT EXISTS idx_logs_warn_ts ON request_logs(warning_count, timestamp DESC) WHERE warning_count > 0",
+    ),
+    (
+        "idx_attempts_leg_log",
+        "CREATE INDEX IF NOT EXISTS idx_attempts_leg_log ON request_attempts(leg_id, request_log_id)",
+    ),
+    (
+        "idx_diag_code_ts",
+        "CREATE INDEX IF NOT EXISTS idx_diag_code_ts ON diagnostic_events(event_code, ts_utc DESC)",
+    ),
+    (
+        "idx_tags_type_tag",
+        "CREATE INDEX IF NOT EXISTS idx_tags_type_tag ON log_tags(target_type, tag, target_id)",
+    ),
 )
 
 LOGGING_COLUMN_MIGRATIONS: tuple[tuple[str, str, str], ...] = (

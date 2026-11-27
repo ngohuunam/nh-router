@@ -215,7 +215,7 @@ export function renderSubchainInspector(opts: {
           <span class="nh-kpi-sub" style="font-weight:600;">Các bước bên trong "${subTpl?.name || item.template_id}":</span>
           <ol style="margin:0.25rem 0 0;padding-left:1.125rem;font-size:0.75rem;">
             ${subItems.map((si) => si.type === "leg"
-              ? html`<li>Leg <code>${si.leg_id}</code></li>`
+              ? html`<li>Leg <code>${si.leg_id}</code>${si.enabled === false ? html` <nh-badge size="xs" variant="neutral" label="Đã tắt"></nh-badge>` : nothing}</li>`
               : si.type === "hook"
                 ? html`<li>Hook (${si.hook_type})</li>`
                 : html`<li>Dây con <code>${templates.find((x) => x.id === si.template_id)?.name || si.template_id}</code></li>`)}

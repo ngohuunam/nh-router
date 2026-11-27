@@ -38,6 +38,11 @@ export class NhLegCard extends LitElement {
   @property({ type: Boolean }) draggable = false;
   @property({ type: Boolean, attribute: "can-move-prev" }) canMovePrev = false;
   @property({ type: Boolean, attribute: "can-move-next" }) canMoveNext = false;
+  @property({ type: Boolean, attribute: "chain-disabled" }) chainDisabled = false;
+  @property({ type: Boolean, attribute: "toggle-disabled" }) toggleDisabled = false;
+  @property({ type: String, attribute: "toggle-title" }) toggleTitle = "";
+  @property({ type: String, attribute: "paused-reason" }) pausedReason = "";
+  @property({ type: Boolean, attribute: "hide-toggle" }) hideToggle = false;
 
   protected createRenderRoot() {
     return this;
@@ -51,12 +56,22 @@ export class NhLegCard extends LitElement {
     this.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: { legId: this.legId, ...detail } }));
   }
 
+  private _isSwitchChecked(): boolean {
+    return !this.chainDisabled && this.status !== "paused";
+  }
+
   private _menuItems(): NhPopoverItem[] {
+    const isChecked = this._isSwitchChecked();
     return [
       { id: "select", label: "Xem trong Inspector" },
       { id: "prev", label: "Di chuyển trái ←", disabled: !this.canMovePrev, disabledReason: "Đang ở đầu dây" },
       { id: "next", label: "Di chuyển phải →", disabled: !this.canMoveNext, disabledReason: "Đang ở cuối dây" },
-      { id: "toggle", label: this.status === "paused" ? "Kích hoạt lại leg" : "Tạm dừng leg" },
+      {
+        id: "toggle",
+        label: isChecked ? "Tạm tắt trên dây này" : "Bật lại trên dây này",
+        disabled: this.toggleDisabled,
+        disabledReason: this.toggleDisabled ? (this.toggleTitle || "Leg đang tắt toàn hệ thống") : undefined,
+      },
       { id: "sep", label: "", separator: true },
       { id: "remove", label: "Gỡ khỏi dây", danger: true },
     ];
@@ -67,25 +82,26 @@ export class NhLegCard extends LitElement {
     if (id === "select") this._emit("nh-leg-select");
     else if (id === "prev") this._emit("nh-leg-move", { direction: "prev" });
     else if (id === "next") this._emit("nh-leg-move", { direction: "next" });
-    else if (id === "toggle") this._emit("nh-leg-toggle");
+    else if (id === "toggle") this._emit("nh-leg-toggle", { enabled: !this._isSwitchChecked() });
     else if (id === "remove") this._emit("nh-leg-remove");
   };
 
-  private _renderMetaLine() {
-    if (this.status === "cooldown") {
+  private _renderMetaLine(effectiveStatus: NhLegCardStatus) {
+    if (effectiveStatus === "cooldown") {
       return html`<div class="nh-leg-card__meta nh-leg-card__meta--warn">
         ${this.cooldownLabel || `cooldown · ${this.cooldownSeconds}s`}
       </div>`;
     }
-    if (this.status === "paused") {
-      return html`<div class="nh-leg-card__meta">đã tạm dừng — bị bỏ qua</div>`;
+    if (effectiveStatus === "paused") {
+      const msg = this.pausedReason || (this.chainDisabled ? "đã tắt trên dây này — bị bỏ qua" : "đã tạm dừng — bị bỏ qua");
+      return html`<div class="nh-leg-card__meta">${msg}</div>`;
     }
-    if (this.status === "gate-blocked") {
+    if (effectiveStatus === "gate-blocked") {
       return html`<div class="nh-leg-card__meta nh-leg-card__meta--error">
         ${icons.shieldAlert(12)} ${this.gateReason || "bị cổng chặn"}
       </div>`;
     }
-    if (this.status === "error") {
+    if (effectiveStatus === "error") {
       return html`<div class="nh-leg-card__meta nh-leg-card__meta--error">
         lỗi 15p: ${this.errorRate15m}% · ${this.statsText || ""}
       </div>`;
@@ -122,9 +138,12 @@ export class NhLegCard extends LitElement {
       </div>`;
     }
 
+    const effectiveStatus: NhLegCardStatus = this.chainDisabled ? "paused" : this.status;
+    const isChecked = this._isSwitchChecked();
     const cls = [
       "nh-leg-card",
-      `nh-leg-card--${this.status}`,
+      `nh-leg-card--${effectiveStatus}`,
+      this.chainDisabled ? "nh-leg-card--chain-disabled" : "",
       this.selected ? "nh-leg-card--selected" : "",
       this.draftNew ? "nh-leg-card--draft-new" : "",
       this.highlighted ? "nh-leg-card--highlighted" : "",
@@ -151,6 +170,27 @@ export class NhLegCard extends LitElement {
             <span class="nh-leg-card__name">${this.name || this.legId}</span>
             <span class="nh-leg-card__sub">${this.providerName} · ${this.keyCount} keys</span>
           </button>
+          ${!this.hideToggle
+            ? html`<label
+                class=${`nh-leg-card__switch ${this.toggleDisabled ? "nh-leg-card__switch--disabled" : ""}`}
+                title=${this.toggleTitle || (isChecked ? "Tạm tắt leg trên dây này" : "Bật lại leg trên dây này")}
+                @click=${(e: Event) => e.stopPropagation()}
+                @pointerdown=${(e: Event) => e.stopPropagation()}
+              >
+                <input
+                  type="checkbox"
+                  role="switch"
+                  class="nh-leg-card__switch-input"
+                  aria-label=${`${isChecked ? "Tạm tắt" : "Bật lại"} leg ${this.name || this.legId} trên dây`}
+                  .checked=${isChecked}
+                  ?disabled=${this.toggleDisabled}
+                  @change=${(e: Event) => {
+                    e.stopPropagation();
+                    this._emit("nh-leg-toggle", { enabled: (e.target as HTMLInputElement).checked });
+                  }}
+                />
+              </label>`
+            : nothing}
           <nh-popover
             mode="menu"
             trigger-variant="ghost"
@@ -169,7 +209,7 @@ export class NhLegCard extends LitElement {
           ${this.draftNew ? html`<nh-badge size="xs" variant="info" label="+ NHÁP"></nh-badge>` : nothing}
           ${this.shared ? html`<nh-badge size="xs" variant="neutral" label="dùng chung"></nh-badge>` : nothing}
         </div>
-        ${this._renderMetaLine()}
+        ${this._renderMetaLine(effectiveStatus)}
       </div>
     </div>`;
   }

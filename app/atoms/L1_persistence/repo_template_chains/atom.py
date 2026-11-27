@@ -15,6 +15,7 @@ from app.atoms.L1_persistence.repo_routing_records import (
     RoutingConflictError,
     RoutingRepoError,
     _jloads,
+    opt_bool,
     opt_str,
     req_str,
 )
@@ -111,7 +112,10 @@ def normalize_template_items(tpl: Mapping[str, Any]) -> tuple[list[dict[str, Any
             raise RoutingRepoError(f"Invalid template item type: {itype!r}")
         if itype == "leg":
             lid = req_str(entry.get("leg_id"), "item.leg_id")
-            items.append({"type": "leg", "leg_id": lid})
+            leg_item: dict[str, Any] = {"type": "leg", "leg_id": lid}
+            if "enabled" in entry and entry["enabled"] is not None and not opt_bool(entry["enabled"], "item.enabled", default=True):
+                leg_item["enabled"] = False
+            items.append(leg_item)
             leg_ids.append(lid)
         elif itype == "template":
             sub_id = req_str(entry.get("template_id") or entry.get("sub_template_id"), "item.template_id")
@@ -132,7 +136,11 @@ def hydrate_template_items(
     ).fetchall()
     for tid, itype, lid, sub_id, cfg_json in rows:
         if itype == "leg" and lid:
-            items_map.setdefault(tid, []).append({"type": "leg", "leg_id": str(lid)})
+            cfg = _jloads(cfg_json, {})
+            leg_item: dict[str, Any] = {"type": "leg", "leg_id": str(lid)}
+            if isinstance(cfg, dict) and cfg.get("enabled") is False:
+                leg_item["enabled"] = False
+            items_map.setdefault(tid, []).append(leg_item)
             legs_map.setdefault(tid, []).append(str(lid))
         elif itype == "template" and sub_id:
             items_map.setdefault(tid, []).append({"type": "template", "template_id": str(sub_id)})
@@ -185,10 +193,11 @@ def replace_template_chains(
             for pos, it in enumerate(items):
                 itype = it["type"]
                 if itype == "leg":
+                    cfg_str = json.dumps({"enabled": False}) if it.get("enabled") is False else "{}"
                     conn.execute(
                         "INSERT INTO template_items (template_id, position, item_type, leg_id, sub_template_id, config_json) "
-                        "VALUES (?, ?, 'leg', ?, NULL, '{}')",
-                        (tid, pos, it["leg_id"]),
+                        "VALUES (?, ?, 'leg', ?, NULL, ?)",
+                        (tid, pos, it["leg_id"], cfg_str),
                     )
                     conn.execute(
                         "INSERT OR IGNORE INTO template_legs (template_id, leg_id, position) VALUES (?, ?, ?)",

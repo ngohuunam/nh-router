@@ -153,3 +153,27 @@ def test_rem12_fut_none_falls_back_sync_notifies_callback_and_raises_on_non200_d
     assert pk2 is None
     assert len(events2) == 1
     assert events2[0]["data"]["id"] is None  # type: ignore[index]
+
+
+def test_build_request_logged_sse_event_contains_all_20_zero_content_keys() -> None:
+    ev = build_request_logged_sse_event(
+        {
+            "request_id": "req-sse", "trace_id": "trc-sse", "session_id": "s1", "turn_id": "t1",
+            "client_id": "c1", "provider_id": "p1", "leg_id": "L1", "model_id": "gpt-5",
+            "request_type": "VISION", "src_proto": "anthropic", "protocol": "gemini_v1beta",
+            "outcome_category": "recovered", "status_code": 200, "final_error_class": "",
+            "cost_vnd": 42.5, "latency_ms": 1234.0, "warning_count": 3, "drift_count": 2,
+            "config_version": 9, "user_prompt": "DO_NOT_LEAK",
+        },
+        log_pk=77,
+    )
+    assert ev["event"] == "request_logged"
+    data = ev["data"]
+    assert set(data.keys()) == {
+        "id", "request_id", "trace_id", "session_id", "turn_id", "client_id", "provider_id",
+        "leg_id", "model_id", "request_type", "src_proto", "protocol", "outcome_category",
+        "status_code", "final_error_class", "cost_vnd", "latency_ms", "warning_count",
+        "drift_count", "config_version",
+    }
+    assert data["id"] == 77 and data["provider_id"] == "p1" and data["drift_count"] == 2
+    assert "user_prompt" not in data

@@ -34,7 +34,7 @@ def test_init_database_creates_all_19_tables_and_23_indexes(
     assert isinstance(result, SchemaInitResult)
     assert result.tables_count == 20
     assert len(EXPECTED_TABLES) == 20
-    assert len(EXPECTED_INDEXES) == 25
+    assert len(EXPECTED_INDEXES) == 30
     assert len(DDL_STATEMENTS) == 44
     assert result.seeded_meta is True
     assert result.seeded_baseline_version is True
@@ -351,7 +351,14 @@ def test_legacy_16_table_migration_creates_idx_logs_trace_and_scrubs_user_prompt
         migs = [r[0] for r in rconn.execute("SELECT version FROM schema_migrations").fetchall()]
         assert "0001_logging_v040" in migs
         idxs = {r[0] for r in rconn.execute("SELECT name FROM sqlite_master WHERE type='index'").fetchall()}
-        assert "idx_logs_trace" in idxs
+        assert {
+            "idx_logs_trace",
+            "idx_logs_drift_ts",
+            "idx_logs_warn_ts",
+            "idx_attempts_leg_log",
+            "idx_diag_code_ts",
+            "idx_tags_type_tag",
+        } <= idxs
 
 
 def test_migrate_rebuilds_leg_credentials_for_disabled_and_backfills_template_items(tmp_path: Path) -> None:

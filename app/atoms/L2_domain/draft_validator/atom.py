@@ -14,21 +14,13 @@ from typing import Any
 from app.atoms.L0_foundation.principal_auth import InvocationContext, require_draft_access
 from app.atoms.L1_persistence.repo_catalog_clients import CatalogValidationError, list_catalog, list_clients
 from app.atoms.L1_persistence.turn_usage_tracker import normalize_turn_limit_pair, normalize_turn_limit_scope
-from app.atoms.L1_persistence.repo_routing_drafts import (
-    REQUEST_TYPES,
-    RoutingConflictError,
-    RoutingRepoError,
-    get_draft,
-)
+from app.atoms.L1_persistence.repo_routing_drafts import REQUEST_TYPES, RoutingConflictError, RoutingRepoError, get_draft
 from app.atoms.L1_persistence.sqlite_tx import DbPath, read_transaction
 from app.atoms.L2_domain.capability_and_gate import CAPABILITY_KEYS, validate_time_windows
-from app.atoms.L2_domain.chain_expander import validate_templates_chains
+from app.atoms.L2_domain.chain_expander import expand_template_chain, validate_templates_chains
 from app.atoms.L2_domain.draft_ops_read import validate_draft_client_mutations
 from app.atoms.L2_domain.error_script_engine import (
-    VALID_PRESETS,
-    ErrorScriptValidationError,
-    normalize_error_script,
-    validate_error_script,
+    VALID_PRESETS, ErrorScriptValidationError, normalize_error_script, validate_error_script,
 )
 from app.atoms.L2_domain.routing_selector import SelectorValidationError, overlay_draft_state
 from app.atoms.L2_domain.turn_limit_validator import validate_leg_turn_limit_script
@@ -174,6 +166,10 @@ def _validate_state(
     tpls, tpl_by_id = view["templates"], view["templates_by_id"]
     tpl_errs, used_legs, expanded_legs = validate_templates_chains(tpls, live_legs)
     errors.extend(tpl_errs)
+    for t in tpls:
+        t_steps = expand_template_chain(t, tpl_by_id).steps
+        if t_steps and all(not s.enabled for s in t_steps):
+            warnings.append(f"Template '{t['name']}' đang tắt toàn bộ leg trên dây")
     for c in clients:
         cid = str(c["id"])
         if cid in deleted:
@@ -186,12 +182,17 @@ def _validate_state(
                 errors.append(f"Client '{c['name']}' ({rt}) gán template không tồn tại: {tid}")
             elif tid and (tlgs := [x for x in expanded_legs.get(str(tid), ()) if str(x) in live_legs]):
                 bcap = _SLOT_CAP.get(rt, "TEXT")
-                all_blocked = all(
+                enabled_tlgs = [
+                    s.leg_id for s in expand_template_chain(tpl_by_id[str(tid)], tpl_by_id).steps
+                    if s.enabled and s.leg_id in live_legs
+                ]
+                if not enabled_tlgs:
+                    warnings.append(f"Template '{tpl_by_id[str(tid)]['name']}' đang tắt 100% leg cho '{c['name']}'")
+                elif all(
                     view["legs_by_id"][str(x)]["capabilities"].get(bcap, {}).get("supported") is False
                     or str(view["legs_by_id"][str(x)]["capabilities"].get(bcap, {}).get("mode", "allow")).lower() == "block"
-                    for x in tlgs
-                )
-                if all_blocked:
+                    for x in enabled_tlgs
+                ):
                     warnings.append(f"Template '{tpl_by_id[str(tid)]['name']}' chặn 100% {bcap} cho '{c['name']}'")
 
     for lid in sorted((used_legs | {str(k) for k in (state.get("leg_overrides") or {})}) & set(live_legs)):

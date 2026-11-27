@@ -180,6 +180,7 @@ def merge_live_attempt_traces(
     tr_warnings: tuple[DiagnosticWarning, ...],
     *,
     stream_ok: bool, final_st: int, err_cls: str, err_msg: str, ms: float,
+    script_action: str = "", error_code: str = "", error_wire_shape: Any = None,
 ) -> tuple[AttemptTrace, ...]:
     atts = open_stream.attempts
     if not atts:
@@ -193,6 +194,9 @@ def merge_live_attempt_traces(
         return (*atts[:-1], replace(
             atts[-1], status_code=final_st, error_class=err_cls,
             error_message=clean_em, latency_ms=ms, warnings=merged_w,
+            script_action=script_action or atts[-1].script_action,
+            error_code=error_code or atts[-1].error_code,
+            error_wire_shape=error_wire_shape if error_wire_shape is not None else atts[-1].error_wire_shape,
         ))
     eff_ms = ms if ms > atts[-1].latency_ms else atts[-1].latency_ms
     if merged_w != atts[-1].warnings or eff_ms != atts[-1].latency_ms:

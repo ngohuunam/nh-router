@@ -156,12 +156,13 @@ def test_logs_requests_turns_show_and_filters(monkeypatch: pytest.MonkeyPatch, t
 
     c_200, e_200 = run_cli(
         [
-            "logs", "requests", "--outcome", "200", "--cache-status", "hit", "--q", "hello",
+            "logs", "requests", "--outcome", "200", "--cache-status", "hit", "--q", "gpt-5",
             "--leg", "A-1", "--type", "TEXT_TOOL", "--client", "cli-claude", "--json",
         ],
         emit=False,
     )
     assert c_200 == EXIT_OK and [it["request_id"] for it in e_200["data"]["items"]] == ["req-ok-1"]
+    assert run_cli(["logs", "requests", "--q", "hello router", "--json"], emit=False)[1]["data"]["total"] == 0
 
     assert run_cli(["logs", "requests", "--cache-status", "bogus", "--json"], emit=False)[0] == EXIT_VALIDATION
     assert run_cli(["logs", "requests", "--limit", "0", "--json"], emit=False)[0] == EXIT_VALIDATION
@@ -315,3 +316,53 @@ def test_rem19_logs_since_rejects_negative_and_non_finite(monkeypatch: pytest.Mo
         assert run_cli(argv, emit=False)[0] == EXIT_VALIDATION
     assert run_cli(["logs", "requests", "--since", "0", "--json"], emit=False)[0] == EXIT_OK
     assert run_cli(["logs", "requests", "--since", "-0.0", "--json"], emit=False)[0] == EXIT_OK
+
+
+def test_cli_logs_facets_turn_requests_and_v050_filters(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    db_file = _seed_env(monkeypatch, tmp_path)
+    from app.atoms.L0_foundation.log_correlation import utc_iso_ms
+    from app.atoms.L1_persistence.repo_logs_diagnostics import insert_diagnostic_events, insert_system_events
+
+    now = time.time()
+    with closing(open_cli_db(db_file)) as conn:
+        with transaction(conn) as tx:
+            insert_diagnostic_events(
+                tx,
+                [{"ts_utc": utc_iso_ms(now - 5), "severity": "WARNING", "category": "response_drift",
+                  "event_code": "CLI_DRIFT", "source": "pb", "request_id": "req-ok-1", "message_redacted": "drift"}],
+            )
+            insert_system_events(
+                tx,
+                [{"ts_utc": utc_iso_ms(now - 2), "severity": "INFO", "category": "lifecycle",
+                  "event_code": "CLI_SYS", "component": "main", "message_redacted": "boot"}],
+            )
+
+    c_req, e_req = run_cli(
+        ["logs", "requests", "--since", "24h", "--until", "1s", "--provider", "prov-a",
+         "--status-code", "200,5xx", "--sort-by", "latency_ms", "--sort-dir", "asc", "--no-summary", "--json"],
+        emit=False,
+    )
+    assert c_req == EXIT_OK and e_req["data"]["total"] == 2 and e_req["data"]["summary"] is None
+    assert e_req["data"]["items"][0]["request_id"] == "req-gate-2"
+
+    c_fac, e_fac = run_cli(["logs", "facets", "--since", "24h", "--outcome", "success", "--json"], emit=False)
+    assert c_fac == EXIT_OK and e_fac["data"]["total"] == 1 and len(e_fac["data"]["outcomes"]) == 2
+    assert "counters" in e_fac["data"] and "providers" in e_fac["data"]
+
+    c_tr, e_tr = run_cli(["logs", "turn-requests", "sess-1", "turn-1", "--outcome", "200", "--leg-id", "A-1", "--json"], emit=False)
+    assert c_tr == EXIT_OK and e_tr["data"]["turn_totals"]["cnt"] == 1
+    assert e_tr["data"]["items"][0]["request_id"] == "req-ok-1"
+
+    c_tn, e_tn = run_cli(["logs", "turns", "--turn-scope", "turns", "--min-turn-requests", "1", "--json"], emit=False)
+    assert c_tn == EXIT_OK and e_tn["data"]["total"] == 2
+
+    c_ed, e_ed = run_cli(["logs", "export", "--view", "diagnostics", "--format", "jsonl", "--event-code", "CLI_DRIFT", "--json"], emit=False)
+    assert c_ed == EXIT_OK and "CLI_DRIFT" in e_ed["data"]["content"]
+
+    c_es, e_es = run_cli(["logs", "export", "--view", "system", "--format", "json", "--component", "main", "--json"], emit=False)
+    assert c_es == EXIT_OK and "CLI_SYS" in e_es["data"]["content"]
+
+    monkeypatch.setenv("NH_CLI_DEFAULT_PRINCIPAL", "proxy_client")
+    assert run_cli(["logs", "facets", "--json"], emit=False)[0] == EXIT_AUTH
+    assert run_cli(["logs", "turn-requests", "sess-1", "turn-1", "--json"], emit=False)[0] == EXIT_AUTH
+

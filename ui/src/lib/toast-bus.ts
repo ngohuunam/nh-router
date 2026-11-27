@@ -5,13 +5,19 @@ export function pushToast(input: NhToastInput): void {
   window.dispatchEvent(new CustomEvent<NhToastInput>("nh-toast-push", { detail: input }));
 }
 
+export type LogViewMode = "requests" | "turns" | "sessions" | "diagnostics" | "system";
+
 export interface NhNavigatePayload {
   tab: "dashboard" | "studio" | "providers" | "clients" | "logs";
   legId?: string;
-  logView?: "requests" | "turns";
+  clientId?: string;
+  providerId?: string;
+  keyFingerprint?: string;
+  logView?: LogViewMode;
   logFilter?: Record<string, string>;
   openRequestId?: string;
   openTurnKey?: string;
+  openSessionId?: string;
 }
 
 export function navigateTo(payload: NhNavigatePayload): void {

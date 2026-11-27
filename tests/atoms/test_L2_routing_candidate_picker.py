@@ -146,3 +146,26 @@ def test_select_candidate_legs_expands_hooks_and_diamond_subchains() -> None:
     assert sel.candidates[0].hook_user_agent == "TopUA/1.0" and dict(sel.candidates[0].hook_headers) == {"X-Top": "1"}
     assert sel.candidates[1].hook_ids == ("hk-1", "hk-2") and dict(sel.candidates[1].hook_headers) == {"X-Top": "2"}
     assert sel.candidates[2].hook_user_agent == "TopUA/1.0"
+
+
+def test_select_candidate_legs_skips_chain_disabled_leg_only_on_that_chain() -> None:
+    view = _view()
+    view["templates_by_id"]["tpl-a"] = {
+        "id": "tpl-a",
+        "name": "Chain A",
+        "items": [{"type": "leg", "leg_id": "L-1", "enabled": False}, {"type": "leg", "leg_id": "L-2"}],
+    }
+    view["templates_by_id"]["tpl-b"] = {
+        "id": "tpl-b",
+        "name": "Chain B",
+        "items": [{"type": "leg", "leg_id": "L-1"}, {"type": "leg", "leg_id": "L-2"}],
+    }
+    prof = profile_for_request_type("TEXT_TOOL")
+    sel_a = select_candidate_legs(view, prof, template_id="tpl-a")
+    assert sel_a.candidates[0].chain_enabled is False
+    assert sel_a.candidates[0].gate.allowed is False
+    assert sel_a.candidates[0].gate.reason == "Leg đang tắt trên dây này"
+    assert [c.leg["id"] for c in sel_a.usable_legs] == ["L-2"]
+
+    sel_b = select_candidate_legs(view, prof, template_id="tpl-b")
+    assert [c.leg["id"] for c in sel_b.usable_legs] == ["L-1", "L-2"]

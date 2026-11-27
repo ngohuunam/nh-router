@@ -8,7 +8,9 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 
+from app.atoms.L1_persistence.repo_logs_limit_usage import enrich_request_limit_usage
 from app.atoms.L1_persistence.repo_logs_query import _cache_pct, query_turn_logs
+from app.atoms.L1_persistence.repo_logs_sessions import query_session_logs
 from app.atoms.L1_persistence.repo_logs_write import _rows, _ts
 
 
@@ -126,6 +128,16 @@ def query_dashboard_metrics(
                     "output_tokens": b["out"],
                 }
             )
+    live_reqs = _rows(
+        conn.execute(
+            "SELECT id, request_id, timestamp, session_id, session_source, turn_id, turn_source, "
+            "client_id, client_label, provider_id, leg_id, key_fingerprint, path_summary, "
+            "request_type, src_proto, protocol, outcome_category, status_code, final_error_class, "
+            "cost_vnd, latency_ms, input_tokens, cached_tokens, output_tokens "
+            "FROM request_logs ORDER BY timestamp DESC, id DESC LIMIT 8"
+        )
+    )
+    enrich_request_limit_usage(conn, live_reqs)
     return {
         "kpis": {
             "cache_hit": {
@@ -160,15 +172,9 @@ def query_dashboard_metrics(
         },
         "token_summary": {"input": inp, "output": out, "cache_read": cached},
         "live_activity": {
-            "requests": _rows(
-                conn.execute(
-                    "SELECT request_id, timestamp, client_id, client_label, path_summary, "
-                    "request_type, src_proto, protocol, outcome_category, status_code, cost_vnd, latency_ms, "
-                    "input_tokens, cached_tokens, output_tokens "
-                    "FROM request_logs ORDER BY timestamp DESC, id DESC LIMIT 8"
-                )
-            ),
+            "requests": live_reqs,
             "turns": query_turn_logs(conn, page=1, page_size=5)["items"],
+            "sessions": query_session_logs(conn, page=1, page_size=5, include_summary=False)["items"],
         },
         "by_client": by_cli,
         "by_type": by_type,

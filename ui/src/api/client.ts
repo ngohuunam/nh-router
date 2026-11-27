@@ -33,8 +33,10 @@ async function parseErrorResponse(res: Response): Promise<never> {
   throw new ApiError(res.status, message, detail);
 }
 
-export async function apiGet<T = unknown>(url: string): Promise<T> {
-  const res = await fetch(url, { credentials: "same-origin" });
+export async function apiGet<T = unknown>(url: string, options?: { signal?: AbortSignal }): Promise<T> {
+  const init: RequestInit = { credentials: "same-origin" };
+  if (options?.signal) init.signal = options.signal;
+  const res = await fetch(url, init);
   if (!res.ok) await parseErrorResponse(res);
   return res.json() as Promise<T>;
 }

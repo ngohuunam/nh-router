@@ -14,7 +14,7 @@ from app.atoms.L1_persistence.schema_statements import (
 
 def test_expected_tables_indexes_and_ddl_count() -> None:
     assert len(EXPECTED_TABLES) == 20
-    assert len(EXPECTED_INDEXES) == 25
+    assert len(EXPECTED_INDEXES) == 30
     assert len(DDL_STATEMENTS) == 44
     assert ASSISTANT_CLIENT_ID == "cli-assistant"
     assert ASSISTANT_CLIENT_NAME == "Assistant"

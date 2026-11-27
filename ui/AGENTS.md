@@ -9,7 +9,7 @@
 - **QUY TẮC BẮT BUỘC NÂNG VERSION (`MANDATORY VERSION BUMP RULE` — xem `d:\Code\nh-router\AGENTS.md` §0):** Bất kỳ chỉnh sửa mã nguồn UI nào (`ui/src/**`, `ui/package.json`) **PHẢI** nâng `SemVer` đồng bộ ở `ui/package.json` + `app/__init__.py` + `pyproject.toml`, chạy **`npm run build`** (`ui/dist/` nhúng `__NH_UI_VERSION__` vào `.nh-version-badge`), cập nhật docs và pass `tests/test_design_spec.py::test_version_single_source_of_truth_synced`.
 - Web UI là **BỀ MẶT PHỤ** của nh-router. Bề mặt chính là CLI `nhctl`. UI không chứa logic nghiệp vụ —
   nó gọi REST API `/api/*` cùng origin (dev: Vite proxy sang `http://127.0.0.1:8000`).
-- **HIỆN TRẠNG PHÁT TRIỂN (chốt 2026-11-26, `v0.4.15`):** ĐÃ HOÀN TẤT `30/30` COMPONENTS `APPROVED` (`39/39` files · `163/163` Vitest PASS · vá audit `0.4.15` cho `<nh-error-script-dialog>`, `screen-studio.ts`, `screen-providers.ts`;`§A–§AF`), TRANG SHOWCASE (`showcase.html`) VÀ ĐẦY ĐỦ 5 MÀN HÌNH CHÍNH + `<nh-app>` SHELL (kèm `<nh-error-script-dialog>` thu gọn hỗ trợ `custom_rules` theo mã HTTP/response body, `delay_ms`/`backoff`, `Retry-After`, ngưỡng `after_failures`, công tắc `auto_lock_keys`, Rule Tester, `+ Mẫu nhanh` & Áp dụng nhiều Leg ở `v0.4.14`, tự ẩn khung lỗi đỏ `last_error` khi key đang `active` hoặc hết `cooldown` ở `v0.4.13`, thẻ Provider collapsible ở cả Desktop & Mobile ở `v0.4.12`, auto-mở leg có key khóa ở `v0.4.11`, CSS Grid `<nh-collapsible>` ở `v0.4.10`, tối ưu mobile Providers ở `v0.4.9`, các tính năng M5 `v0.4.8`, `UI-01..UI-09`, `EX-01`, `BUG-78..88`). Toàn bộ scaffolding tạm đã được thay thế bằng component chuẩn (Light DOM, CSS tokens + `animation.css`, `adoptedStyleSheets`), kết nối REST + SSE (`/api/events`) và kiểm chứng trực quan bằng Playwright Chromium (Chrome DevTools MCP không khả dụng do `DevToolsActivePort ENOENT`).
+- **HIỆN TRẠNG PHÁT TRIỂN (chốt 2026-11-27, `v0.5.3`):** ĐÃ HOÀN TẤT `31/31` COMPONENTS `APPROVED` (`41/41` files · `177/177` Vitest PASS · `v0.5.2–0.5.3` thiết kế lại toàn bộ bảng Logs & Dashboard sang **1 dòng cô đọng `28.8–35.0px`/dòng** đo thực tế trên Playwright Chromium, cùng tiến độ giới hạn lượt 3 cấp `.nh-lim-pill`/`.nh-lim-card` qua `ui/src/lib/limit-usage.ts`, chip `session_id` gọn, Dashboard 2 tầng `SESSION MỚI NHẤT` cạnh `LƯỢT PROMPT MỚI NHẤT`, và Logs 5 chế độ xem gồm tab `Theo Session` drill-down `Session → Turns → Requests` trên nền đại tu Filter Logs `0.5.0` & `0.4.8–0.4.16`). Toàn bộ scaffolding tạm đã được thay thế bằng component chuẩn (Light DOM, CSS tokens + `animation.css`, `adoptedStyleSheets`), kết nối REST + SSE (`/api/events`) và kiểm chứng trực quan bằng Playwright Chromium (Chrome DevTools MCP không khả dụng do `DevToolsActivePort ENOENT`).
 - Stack: **Lit 3 + TypeScript + Vite 6**, **Light DOM bắt buộc** (`createRenderRoot() { return this; }` —
   cấm Shadow DOM), tokens thuần CSS (`src/styles/tokens.css` + `src/styles/animation.css`, không Tailwind/framework).
 - Backend FastAPI phục vụ sản phẩm build từ `ui/dist/`; `npm run build` = `tsc && vite build` (type-check
@@ -35,8 +35,8 @@ cd d:\Code\nh-router\ui
 npm install                # chỉ lần đầu / khi đổi package.json
 npm run dev                # dev server http://localhost:5173 (showcase tại /showcase.html; proxy /api, /health -> 127.0.0.1:8000)
 npx vitest run src/__tests__/nh-<tên>.test.ts  # chạy nhanh 1 atom lúc dev (B2/B4)
-npx vitest run             # đo 2026-11-26 (singleThread jsdom): 39 files / 161 tests PASS (0 Lit warnings)
-npm run build              # đo 2026-11-26: PASS -> ui/dist/ (tsc + vite, UI_VERSION 0.4.15)
+npx vitest run             # đo 2026-11-27 (singleThread jsdom): 41 files / 177 tests PASS (0 Lit warnings)
+npm run build              # đo 2026-11-27: PASS -> ui/dist/ (tsc + vite, UI_VERSION 0.5.3)
 python -m pytest tests/test_design_spec.py     # CHẠY TỪ GỐC REPO — quét docs/tokens: 14/14 PASS
 python -m pytest -v        # Toàn bộ backend + benchmark 300k — chỉ chạy khi sửa app/ hoặc lúc commit
 ```
@@ -109,13 +109,13 @@ python -m pytest -v        # Toàn bộ backend + benchmark 300k — chỉ chạ
 >   1. Nếu có atom chính thức đang dở dang (`SPECIFIED` / `IMPLEMENTED` / `TESTED`, không tính 2 file tạm cũ `app/command-palette/` và `studio/error-script-dialog/` khi chưa tới lượt §P/§AB) → **làm tiếp atom đó lên `APPROVED`**.
 >   2. Ngược lại → lấy **atom đầu tiên trong danh sách trên chưa `APPROVED`** và chạy ngay chu trình 6 bước (§3).
 
-- **Đã xong (`30/30` `APPROVED` — `2026-11-22`):**
+- **Đã xong (`31/31` `APPROVED` — `2026-11-27`):**
   - `common/` (`15`): `button` (§A), `badge` (§B), `form-field` (§C), `segmented` (§D), `table` (§E), `toast` (§F), `empty-state` (§G), `dialog` (§H), `popover` (§J), `collapsible` (§K), `loading` (§L), `process-bar` (§N), `note-box` (§AA), `select` (§AC), `quick-filter` (§AE).
   - `studio/` (`2`): `leg-card` (§O), `error-script-dialog` (§P).
   - `providers/` (`5`): `external-link` (§Q), `masked-secret` (§R), `danger-zone` (§S), `quota-bar` (§T), `oauth-row` (§U).
-  - `logs/` (`5`): `path-cell` (§V), `turn-row` (§W), `attempt-list` (§X), `tag-chip` (§Y), `pagination` (§AD).
+  - `logs/` (`6`): `path-cell` (§V), `turn-row` (§W), `attempt-list` (§X), `tag-chip` (§Y), `pagination` (§AD), `filter-bar` (`v0.5.0`).
   - `clients/` (`1`): `assign-cell` (§Z) · `dashboard/` (`1`): `chart` (§AF) · `app/` (`1`): `command-palette` (§AB).
-- **Kế tiếp mặc định:** Không còn atom pending; mọi màn hình chính (`Dashboard`, `Studio`, `Providers`, `Clients`, `Logs`), `<nh-app>` shell và `ui/showcase.html` (`30/30` tabs) đã hoàn chỉnh.
+- **Kế tiếp mặc định:** Không còn atom pending; mọi màn hình chính (`Dashboard`, `Studio`, `Providers`, `Clients`, `Logs`), `<nh-app>` shell và `ui/showcase.html` (`30/30` tabs + `filter-bar` trong `screen-logs`) đã hoàn chỉnh.
 - **Chưa kiểm thử trên thiết bị thật:** `pointer: coarse` cảm ứng, screen reader thực tế và `forced-colors: active` High Contrast.
 
 ## 7. Báo cáo khi kết thúc phiên (theo guide §5.8)

@@ -50,7 +50,11 @@ def freeze_template_item(
     item_type: str, leg_id: str | None, sub_tpl_id: str | None, config_json: str,
 ) -> Mapping[str, Any]:
     if item_type == "leg":
-        return _freeze_value({"type": "leg", "leg_id": str(leg_id or "")})
+        cfg = _parse_json_frozen(config_json, dict)
+        data: dict[str, Any] = {"type": "leg", "leg_id": str(leg_id or "")}
+        if cfg.get("enabled") is False:
+            data["enabled"] = False
+        return _freeze_value(data)
     if item_type == "template":
         return _freeze_value({"type": "template", "template_id": str(sub_tpl_id or "")})
     cfg = _parse_json_frozen(config_json, dict)

@@ -1,12 +1,21 @@
 """L1_persistence/repo_logs_metrics public exports."""
 from __future__ import annotations
 
+from app.atoms.L1_persistence.repo_logs_export_facets import (
+    iter_export_logs,
+    query_log_facets,
+    query_turn_requests,
+)
 from app.atoms.L1_persistence.repo_logs_query import (
     export_logs,
     get_request_detail,
     get_turn_requests,
     query_request_logs,
     query_turn_logs,
+)
+from app.atoms.L1_persistence.repo_logs_sessions import (
+    query_session_logs,
+    query_session_turns,
 )
 from app.atoms.L1_persistence.repo_logs_tags_wallet import (
     add_log_tag,
@@ -33,8 +42,13 @@ __all__ = [
     "record_request_log",
     "query_request_logs",
     "query_turn_logs",
+    "query_session_logs",
+    "query_session_turns",
     "get_request_detail",
     "get_turn_requests",
+    "query_turn_requests",
+    "query_log_facets",
+    "iter_export_logs",
     "list_tags",
     "add_log_tag",
     "remove_log_tag",

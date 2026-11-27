@@ -1388,4 +1388,106 @@ describe("M5 Feature Suite (Items 1, 2, 3, 5)", () => {
     expect(cardBody.hasAttribute("hidden")).toBe(false);
     expect(legCol.open).toBe(true);
   });
+
+  it("Studio per-chain leg toggle isolates shared leg across templates, survives move, and locks when globally disabled", async () => {
+    const opsSent: Array<{ tool: string; args: Record<string, unknown> }> = [];
+    const baseTemplates = [
+      { id: "tpl-a", name: "Dây A", sort_order: 0, leg_ids: ["L1", "L2"], items: [{ type: "leg", leg_id: "L1" }, { type: "leg", leg_id: "L2" }] },
+      { id: "tpl-b", name: "Dây B", sort_order: 1, leg_ids: ["L1"], items: [{ type: "leg", leg_id: "L1" }] },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/routing/state") {
+        return { ok: true, json: async () => ({ version: 2, templates: baseTemplates, clients: [] }) };
+      }
+      if (url === "/api/routing/catalog") {
+        return {
+          ok: true,
+          json: async () => ({
+            providers: [{ id: "p1", name: "Prov 1", status: "active" }],
+            legs: [
+              { id: "L1", name: "Shared L1", provider_id: "p1", model_id: "gpt-4o", enabled: true, capabilities: { TEXT: { supported: true, mode: "allow" } }, max_context: 128000, allow_context_up_to: 128000, error_script_preset: "standard", error_script: {}, credentials: [{ id: "k1", status: "active" }] },
+              { id: "L2", name: "Backup L2", provider_id: "p1", model_id: "gpt-4o-mini", enabled: true, capabilities: { TEXT: { supported: true, mode: "allow" } }, max_context: 128000, allow_context_up_to: 128000, error_script_preset: "standard", error_script: {}, credentials: [{ id: "k2", status: "active" }] },
+            ],
+          }),
+        };
+      }
+      if (url === "/api/routing/drafts" && init?.method === "POST") {
+        return {
+          ok: true,
+          json: async () => ({
+            draft_id: "d-chain-tog",
+            base_version: 2,
+            draft_revision: 1,
+            state: { templates: structuredClone(baseTemplates), leg_overrides: {}, client_assignments: {} },
+          }),
+        };
+      }
+      if (url.includes("/ops") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body || "{}")) as { tool: string; args: Record<string, unknown> };
+        opsSent.push(body);
+        return { ok: true, json: async () => ({ draft_revision: opsSent.length + 1 }) };
+      }
+      if (url.includes("/diff")) {
+        return { ok: true, json: async () => ({ draft_revision: opsSent.length + 1, changes_count: opsSent.length, summary_lines: ["toggle L1"], is_destructive: true }) };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    }));
+
+    const studio = document.createElement("nh-screen-studio") as NhScreenStudio;
+    document.body.appendChild(studio);
+    await vi.waitFor(() => {
+      expect(studio.querySelectorAll('nh-leg-card[leg-id="L1"]').length).toBe(2);
+    });
+
+    const cardsL1 = Array.from(studio.querySelectorAll<HTMLElement>('nh-leg-card[leg-id="L1"]'));
+    const cardA = cardsL1[0]!;
+    const cardB = cardsL1[1]!;
+
+    // Toggle L1 OFF on Dây A via inline switch
+    cardA.querySelector<HTMLInputElement>('input[role="switch"]')!.click();
+    await vi.waitFor(() => {
+      expect(opsSent.length).toBe(1);
+      expect(cardA.hasAttribute("chain-disabled")).toBe(true);
+    });
+    expect(opsSent[0]).toEqual({ tool: "set_attribute", args: { template_id: "tpl-a", leg_id: "L1", attr: "enabled", value: false } });
+    // Dây B card for L1 stays enabled!
+    expect(cardB.hasAttribute("chain-disabled")).toBe(false);
+    expect(cardB.querySelector<HTMLInputElement>('input[role="switch"]')!.checked).toBe(true);
+    expect(studio.textContent).toContain("2 leg (1 tắt)");
+
+    // Inspector renders both switches (per-chain + global)
+    const inspSwitches = Array.from(studio.querySelectorAll<HTMLElement>('.nh-studio-inspector nh-form-field[kind="switch"]'));
+    expect(inspSwitches.map((s) => s.getAttribute("label"))).toEqual([
+      'Bật leg trên dây "Dây A"',
+      "Cho phép tham gia định tuyến",
+    ]);
+
+    // Move disabled L1 right -> preserves enabled: false on Dây A
+    cardA.dispatchEvent(new CustomEvent("nh-leg-move", { bubbles: true, detail: { legId: "L1", direction: "next" } }));
+    await vi.waitFor(() => {
+      expect(opsSent.length).toBe(2);
+    });
+    const movedCardA = studio.querySelectorAll<HTMLElement>('nh-leg-card[leg-id="L1"]')[0]!;
+    expect(movedCardA.hasAttribute("chain-disabled")).toBe(true);
+
+    // Global disable locks per-chain switch on card & Inspector
+    const globalSwitch = inspSwitches[1]!;
+    globalSwitch.dispatchEvent(new CustomEvent("nh-change", { bubbles: true, detail: { checked: false } }));
+    await vi.waitFor(() => {
+      expect(opsSent.length).toBe(3);
+      expect(studio.querySelector<HTMLInputElement>('nh-leg-card[leg-id="L1"] input[role="switch"]')!.disabled).toBe(true);
+    });
+
+    // Clients gate analyzer treats template with all legs chain-disabled as blocked_all_legs
+    const slotRes = analyzeClientSlotGate(
+      true,
+      "TEXT_TOOL",
+      "tpl-off",
+      "tpl-off",
+      [{ id: "tpl-off", name: "OffChain", items: [{ type: "leg", leg_id: "L1", enabled: false }] }],
+      [{ id: "L1", provider_id: "p1", enabled: true, capabilities: { TEXT: { supported: true, mode: "allow" }, TOOL: { supported: true, mode: "allow" } }, credentials: [{ status: "active" }] }],
+      { p1: "active" },
+    );
+    expect(slotRes.kind).toBe("blocked_all_legs");
+  });
 });

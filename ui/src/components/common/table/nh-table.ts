@@ -28,6 +28,8 @@ export class NhTable<T = any> extends LitElement {
   @property({ type: Boolean }) compact = false;
   @property({ type: Boolean }) clickable = false;
   @property({ attribute: false }) rowKey: string | ((row: T, index: number) => string) = "id";
+  @property({ attribute: false }) rowClass?: (row: T, index: number) => string;
+  @property({ type: Boolean, attribute: "sticky-first-col" }) stickyFirstCol = false;
   @property({ type: String, attribute: "sort-key" }) sortKey = "";
   @property({ type: String, attribute: "sort-direction" }) sortDirection: NhTableSortDirection = "none";
   @property({ type: String, attribute: "empty-text" }) emptyText = "Chưa có dữ liệu.";
@@ -151,6 +153,7 @@ export class NhTable<T = any> extends LitElement {
       "nh-table",
       this.compact ? "nh-table--compact" : "",
       this.clickable ? "nh-table--clickable" : "",
+      this.stickyFirstCol ? "nh-table--sticky-first" : "",
     ]
       .filter(Boolean)
       .join(" ");
@@ -183,7 +186,7 @@ export class NhTable<T = any> extends LitElement {
                     this.rows,
                     (row, idx) => this.getRowId(row, idx),
                     (row, idx) => html`<tr
-                      class="nh-table__row"
+                      class=${`nh-table__row${this.rowClass ? ` ${this.rowClass(row, idx)}` : ""}`}
                       @click=${(e: MouseEvent) => this.handleRowClick(e, row, idx)}
                     >
                       ${this.columns.map((col, colIdx) => this.renderBodyCell(col, row, idx, colIdx))}

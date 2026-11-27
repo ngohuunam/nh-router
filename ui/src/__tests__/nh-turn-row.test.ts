@@ -103,9 +103,9 @@ describe("<nh-turn-row> (§W)", () => {
     expect(summaryText).toContain("⚠ Wire (2)");
     expect(summaryText).toContain("In 1,2k");
     expect(summaryText).toContain("Out 300");
-    expect(summaryText).toContain("Cache 600");
-    expect(summaryText).toContain("50%");
+    expect(summaryText).toContain("⚡50%");
     expect(summaryText).toContain("450đ");
+    expect(el.querySelector(".nh-turn-row__summary .nh-tok-cell")?.getAttribute("title")).toContain("Cache: 600");
     expect(el.querySelector(".nh-turn-row__summary .nh-tok-in")).not.toBeNull();
     expect(el.querySelector(".nh-turn-row__summary .nh-tok-out")).not.toBeNull();
     expect(el.querySelector(".nh-turn-row__summary .nh-tok-cache")).not.toBeNull();

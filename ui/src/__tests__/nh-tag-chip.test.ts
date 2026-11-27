@@ -37,4 +37,23 @@ describe("<nh-tag-chip> (§Y)", () => {
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     expect(onAdd).toHaveBeenCalledWith({ tag: "urgent" });
   });
+
+  it("emits nh-tag-click with stopPropagation on mode=chip click", async () => {
+    const parentClicks = vi.fn();
+    const wrap = document.createElement("div");
+    wrap.addEventListener("click", parentClicks);
+    const chip = document.createElement("nh-tag-chip") as NhTagChip;
+    chip.mode = "chip";
+    chip.label = "wire-drift";
+    wrap.appendChild(chip);
+    document.body.appendChild(wrap);
+    await chip.updateComplete;
+
+    const clicked: CustomEvent[] = [];
+    chip.addEventListener("nh-tag-click", (e) => clicked.push(e as CustomEvent));
+    chip.querySelector<HTMLButtonElement>("button.nh-tag-chip")?.click();
+    expect(clicked).toHaveLength(1);
+    expect(clicked[0]?.detail).toEqual({ tag: "wire-drift" });
+    expect(parentClicks).not.toHaveBeenCalled();
+  });
 });

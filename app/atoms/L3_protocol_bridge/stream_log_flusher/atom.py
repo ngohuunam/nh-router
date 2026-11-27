@@ -19,6 +19,7 @@ from typing import Any
 from protocol_bridge import CanonicalUsage, DiagnosticWarning
 
 from app.atoms.L0_foundation.log_correlation import get_event_collector, get_log_context
+from app.atoms.L1_persistence.logs_filter_spec import build_request_logged_sse_data
 from app.atoms.L1_persistence.repo_logs_diagnostics import fetch_attempt_id_map, insert_diagnostic_events
 from app.atoms.L1_persistence.repo_logs_metrics import record_request_log
 from app.atoms.L1_persistence.sqlite_log_writer import get_active_log_writer
@@ -95,15 +96,7 @@ def format_sse_error_event(src_proto: str, message: str, *, code: str = "stream_
 
 
 def build_request_logged_sse_event(log_data: Mapping[str, Any], *, log_pk: int | None = None) -> dict[str, Any]:
-    return {
-        "event": "request_logged",
-        "data": {
-            "id": log_pk, "request_id": log_data.get("request_id", ""),
-            "session_id": log_data.get("session_id", ""), "turn_id": log_data.get("turn_id", ""),
-            "client_id": log_data.get("client_id", ""), "outcome_category": log_data.get("outcome_category", ""),
-            "status_code": log_data.get("status_code", 200), "cost_vnd": log_data.get("cost_vnd", 0.0),
-        },
-    }
+    return {"event": "request_logged", "data": build_request_logged_sse_data(log_data, log_pk=log_pk)}
 
 
 def flush_proxy_log_sync(

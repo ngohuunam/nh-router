@@ -33,6 +33,7 @@ class ExpandedChainStep:
     leg_id: str
     hook_context: ChainHookContext
     source_template_id: str = ""
+    enabled: bool = True
 
 @dataclass(frozen=True, slots=True)
 class ExpandedChain:
@@ -118,7 +119,7 @@ def expand_template_chain(template: Any, templates_by_id: Mapping[str, Any], *, 
                 ctx = apply_hook_to_context(ctx, it)
             elif itype == "leg":
                 if lid := str(it.get("leg_id") or "").strip():
-                    steps.append(ExpandedChainStep(lid, ctx, cur_tid))
+                    steps.append(ExpandedChainStep(lid, ctx, cur_tid, enabled=(it.get("enabled") is not False)))
             elif itype == "template":
                 sub_id = str(it.get("template_id") or it.get("sub_template_id") or "").strip()
                 if not sub_id:
@@ -133,10 +134,8 @@ def expand_template_chain(template: Any, templates_by_id: Mapping[str, Any], *, 
                 ctx = _walk(sub_tpl, sub_id, ctx, active | {sub_id}, (*path, sub_id), depth + 1)
         return ctx
 
-    final_ctx = _walk(
-        tpl, root_id, ChainHookContext(),
-        frozenset({root_id}) if root_id else frozenset(), (root_id,) if root_id else (), 0,
-    )
+    root_set = frozenset({root_id}) if root_id else frozenset()
+    final_ctx = _walk(tpl, root_id, ChainHookContext(), root_set, (root_id,) if root_id else (), 0)
     return ExpandedChain(tuple(steps), final_ctx, tuple(missing), tuple(cycles))
 
 
@@ -224,6 +223,8 @@ def validate_templates_chains(
                     errors.append(f"Template '{nm}' mục #{idx} thiếu leg_id")
                 else:
                     direct_lids.append(lid)
+                    if "enabled" in it and not isinstance(it["enabled"], bool):
+                        errors.append(f"Template '{nm}' leg '{lid}': enabled phải là boolean")
                     if lid not in live_legs:
                         errors.append(f"Leg '{lid}' trong template '{nm}' không tồn tại")
             elif itype == "hook":

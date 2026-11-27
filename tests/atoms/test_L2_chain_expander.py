@@ -162,3 +162,29 @@ def test_override_ua_after_set_headers_ua_clears_prior_ua_header_while_later_set
     exp2 = expand_template_chain("tpl_later_hdr_wins", tpls)
     ctx2 = exp2.steps[0].hook_context
     assert dict(ctx2.headers) == {"user-agent": "LaterSet/3.0"}
+
+
+def test_expand_template_chain_and_validate_preserves_per_chain_leg_enabled() -> None:
+    tpls = {
+        "sub": {"id": "sub", "name": "Sub", "items": [{"type": "leg", "leg_id": "L1", "enabled": False}]},
+        "top": {
+            "id": "top",
+            "name": "Top",
+            "items": [
+                {"type": "template", "template_id": "sub"},
+                {"type": "leg", "leg_id": "L2", "enabled": False},
+                {"type": "leg", "leg_id": "L3"},
+            ],
+        },
+    }
+    exp = expand_template_chain("top", tpls)
+    assert [(s.leg_id, s.enabled) for s in exp.steps] == [("L1", False), ("L2", False), ("L3", True)]
+
+    ok_errs, _, _ = validate_templates_chains(list(tpls.values()), {"L1": {}, "L2": {}, "L3": {}})
+    assert ok_errs == []
+
+    bad_errs, _, _ = validate_templates_chains(
+        [{"id": "bad", "name": "Bad", "items": [{"type": "leg", "leg_id": "L1", "enabled": "nope"}]}],
+        {"L1": {}},
+    )
+    assert any("enabled phải là boolean" in e for e in bad_errs)

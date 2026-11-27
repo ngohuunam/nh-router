@@ -26,8 +26,11 @@ from app.atoms.L3_protocol_bridge.log_event_codec import extract_sse_error_statu
 from app.atoms.L3_protocol_bridge.stream_log_flusher import (
     ShieldedLogFlusher, StreamPreByteFailure, _build_log_bundle, format_sse_error_event,
 )
+from app.atoms.L3_protocol_bridge.stream_precommit_shield import (
+    PreCommitSseShield, finalize_post_byte_stream_outcome,
+)
 from app.atoms.L3_protocol_bridge.stream_sse_consumer import (
-    encode_sse_lines, finalize_live_sse_turn_state, merge_live_attempt_traces, sse_frame_separator,
+    encode_sse_lines, merge_live_attempt_traces, sse_frame_separator,
 )
 from app.atoms.L3_protocol_bridge.upstream_http_executor import OpenUpstreamStream
 from app.atoms.L3_protocol_bridge.upstream_http_probe import read_bounded_bytes, split_sse_segments
@@ -64,7 +67,7 @@ async def iter_live_sse_stream(
     rb, tx = open_stream.resolved_bridge, open_stream.effective_tx
     tr: Any = None
     bytes_yielded, stream_ok, err_msg, err_cls, pre_byte, aborted = 0, False, "", "stream_error", False, False
-    pending: list[str] = []
+    pending, shield = [], PreCommitSseShield()
     err_hit, err_done, tail_4, line_nonempty, prev_cr = False, False, b"", False, False
     try:
         if has_explicit_non_sse_content_type(open_stream.response.headers):
@@ -89,8 +92,7 @@ async def iter_live_sse_stream(
                 frames = tr.feed_sse_bytes(seg)
                 if err_hit:
                     if (b := encode_sse_lines(frames, known_secrets=open_stream.known_secrets, redact=True)):
-                        bytes_yielded += len(b)
-                        tail_4 = (tail_4 + b)[-4:]
+                        bytes_yielded, tail_4 = bytes_yielded + len(b), (tail_4 + b)[-4:]
                         yield b
                     if is_blank:
                         err_done = True
@@ -99,11 +101,12 @@ async def iter_live_sse_stream(
                 if tr.terminal_error is not None:
                     err_msg, pre_exc = _pre_byte_term_error(tr, open_stream.known_secrets)
                     if bytes_yielded == 0:
+                        shield.discard()
+                        pending.clear()
                         pre_byte = True
                         raise pre_exc
                     if (b := encode_sse_lines((*pending, *frames), known_secrets=open_stream.known_secrets, redact=True)):
-                        bytes_yielded += len(b)
-                        tail_4 = (tail_4 + b)[-4:]
+                        bytes_yielded, tail_4 = bytes_yielded + len(b), (tail_4 + b)[-4:]
                         yield b
                     pending.clear()
                     err_hit = True
@@ -113,18 +116,16 @@ async def iter_live_sse_stream(
                     continue
                 pending.extend(frames)
                 if is_blank and pending:
-                    if (b := encode_sse_lines(pending)):
-                        bytes_yielded += len(b)
-                        tail_4 = (tail_4 + b)[-4:]
+                    if (b := shield.accept(encode_sse_lines(pending))):
+                        bytes_yielded, tail_4 = bytes_yielded + len(b), (tail_4 + b)[-4:]
                         yield b
                     pending.clear()
             if err_done:
                 break
         tail = tr.finalize()
         if not err_hit and tr.is_complete and tr.terminal_error is None:
-            if (b := encode_sse_lines((*pending, *tail))):
-                bytes_yielded += len(b)
-                tail_4 = (tail_4 + b)[-4:]
+            if (b := shield.flush() + encode_sse_lines((*pending, *tail))):
+                bytes_yielded, tail_4 = bytes_yielded + len(b), (tail_4 + b)[-4:]
                 yield b
             pending.clear()
             stream_ok = True
@@ -132,29 +133,31 @@ async def iter_live_sse_stream(
             if not err_hit:
                 err_msg, pre_exc = _pre_byte_term_error(tr, open_stream.known_secrets)
                 if bytes_yielded == 0:
+                    shield.discard()
                     pre_byte = True
                     raise pre_exc
             if (b := encode_sse_lines((*pending, *tail), known_secrets=open_stream.known_secrets, redact=True)):
-                bytes_yielded += len(b)
-                tail_4 = (tail_4 + b)[-4:]
+                bytes_yielded, tail_4 = bytes_yielded + len(b), (tail_4 + b)[-4:]
                 yield b
             pending.clear()
             if bytes_yielded > 0 and (sep := sse_frame_separator(tail_4)):
-                bytes_yielded += len(sep)
-                tail_4 = (tail_4 + sep)[-4:]
+                bytes_yielded, tail_4 = bytes_yielded + len(sep), (tail_4 + sep)[-4:]
                 yield sep
         else:
-            err_msg = "Upstream stream truncated before completion"
+            err_msg, pend_b = "Upstream stream truncated before completion", encode_sse_lines(pending)
+            if bytes_yielded == 0 and pend_b and (b := shield.accept(pend_b)):
+                bytes_yielded, tail_4, pend_b = bytes_yielded + len(b), (tail_4 + b)[-4:], b""
+                yield b
             if bytes_yielded == 0:
+                shield.discard()
                 pre_byte = True
                 raise StreamPreByteFailure(
                     err_msg, error_class="stream_error", status_code=502,
                     warnings=tuple(tr.warnings), wire_trace=tr.wire_trace_summary(),
                 )
-            if (b := encode_sse_lines(pending)):
-                bytes_yielded += len(b)
-                tail_4 = (tail_4 + b)[-4:]
-                yield b
+            if pend_b:
+                bytes_yielded, tail_4 = bytes_yielded + len(pend_b), (tail_4 + pend_b)[-4:]
+                yield pend_b
             pending.clear()
             if (sep := sse_frame_separator(tail_4)):
                 bytes_yielded += len(sep)
@@ -166,6 +169,7 @@ async def iter_live_sse_stream(
         err_msg = sanitize_error_message(exc, known_secrets=open_stream.known_secrets)
         err_cls = "timeout" if isinstance(exc, (httpx.TimeoutException, TimeoutError)) else "stream_error"
         if bytes_yielded == 0:
+            shield.discard()
             pre_byte = True
             raise StreamPreByteFailure(
                 err_msg, error_class=err_cls, status_code=504 if err_cls == "timeout" else 502,
@@ -185,6 +189,7 @@ async def iter_live_sse_stream(
             else:
                 aborted, stream_ok, err_cls, err_msg = True, False, "client_disconnected", "Client disconnected"
         else:
+            shield.discard()
             pre_byte = True
         raise
     finally:
@@ -193,19 +198,18 @@ async def iter_live_sse_stream(
                 await open_stream.aclose()
             finally:
                 if not pre_byte:
-                    finalize_live_sse_turn_state(
+                    sa, ec_code, err_ws, final_st = finalize_post_byte_stream_outcome(
                         open_stream, session_id=inbound.session_id, turn_id=inbound.turn_id,
-                        turn_source=inbound.turn_source, db_path=db_path, stream_ok=stream_ok,
-                        terminal_error=tr.terminal_error if tr is not None else None,
+                        turn_source=inbound.turn_source, db_path=db_path, stream_ok=stream_ok, aborted=aborted,
+                        err_cls=err_cls, terminal_error=tr.terminal_error if tr is not None else None,
                         err_msg=err_msg, ts=time.time(),
                     )
                     tr_w = tuple(tr.warnings) if tr is not None else ()
                     ms = (time.perf_counter() - start_mono) * 1000.0 if start_mono else 0.0
                     cat = ("recovered" if open_stream.has_prior_error else "success") if stream_ok else "final_error"
-                    final_st = 499 if aborted else (200 if stream_ok else (504 if err_cls == "timeout" else 502))
                     eff_atts = merge_live_attempt_traces(
-                        open_stream, tr_w, stream_ok=stream_ok, final_st=final_st,
-                        err_cls=err_cls, err_msg=err_msg, ms=ms,
+                        open_stream, tr_w, stream_ok=stream_ok, final_st=final_st, err_cls=err_cls, err_msg=err_msg,
+                        ms=ms, script_action=sa, error_code=ec_code, error_wire_shape=err_ws,
                     )
                     emit_attempt_bridge_warnings(
                         LOGGER, eff_atts, fallback_warnings=(*open_stream.warnings, *tr_w),
@@ -217,7 +221,7 @@ async def iter_live_sse_stream(
                         record_wire_trace_event(
                             src_proto=inbound.src_proto, dst_proto=rb.up_proto, is_stream=True,
                             stream_started=bytes_yielded > 0, client_req_payload=inbound.original_payload,
-                            upstream_req_payload=tx.payload,
+                            upstream_req_payload=tx.payload, error_wire_shape=err_ws,
                             stream_wire_trace=tr.wire_trace_summary() if tr is not None else None,
                             outcome_category=cat, status_code=final_st, error_class="" if stream_ok else err_cls,
                             attempts=eff_atts, leg_id=str(getattr(open_stream.leg, "id", "") or ""),
@@ -228,17 +232,15 @@ async def iter_live_sse_stream(
                             request_id=inbound.request_id, session_id=inbound.session_id, turn_id=inbound.turn_id,
                             client=client or {"id": inbound.client_id}, request_type=inbound.profile.request_type,
                             selection=selection, attempts=eff_atts, ok_leg=open_stream.leg,
-                            ok_prov=open_stream.provider, ok_gate=open_stream.gate, ok_proto=rb.up_proto, src_proto=inbound.src_proto,
-                            usage=tr.get_usage() if (stream_ok and tr is not None) else None, outcome_category=cat,
-                            status_code=final_st, error_class="" if stream_ok else err_cls,
+                            ok_prov=open_stream.provider, ok_gate=open_stream.gate, ok_proto=rb.up_proto,
+                            src_proto=inbound.src_proto, usage=tr.get_usage() if (stream_ok and tr is not None) else None,
+                            outcome_category=cat, status_code=final_st, error_class="" if stream_ok else err_cls,
                             error_message=err_msg, latency_ms=ms, config_version=config_version,
                             prefix_hash=inbound.prefix_hash, user_prompt=inbound.user_prompt,
                             session_source=inbound.session_source, turn_source=inbound.turn_source,
                             known_secrets=open_stream.known_secrets,
                         )
-                        flusher = ShieldedLogFlusher(
-                            db_path=db_path, log_data=ld, attempts=ad,
-                            known_secrets=open_stream.known_secrets,
+                        await ShieldedLogFlusher(
+                            db_path=db_path, log_data=ld, attempts=ad, known_secrets=open_stream.known_secrets,
                             on_request_logged=on_request_logged, _best_effort=True,
-                        )
-                        await flusher.flush_once()
+                        ).flush_once()

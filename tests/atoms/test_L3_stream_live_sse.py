@@ -8,6 +8,8 @@ import pytest
 from protocol_bridge import translate_request
 
 from app.atoms.L2_domain.capability_and_gate import GateResult
+from app.atoms.L2_domain.error_script_custom_rules import clear_all_failure_streaks
+from app.atoms.L2_domain.stream_health_guard import clear_stream_health_state
 from app.atoms.L3_protocol_bridge.bridge_capability_resolver import (
     resolve_client_capabilities,
     resolve_leg_capabilities,
@@ -16,6 +18,15 @@ from app.atoms.L3_protocol_bridge.inbound_adapter import adapt_inbound_request
 from app.atoms.L3_protocol_bridge.stream_live_sse import iter_live_sse_stream
 from app.atoms.L3_protocol_bridge.stream_log_flusher import StreamPreByteFailure
 from app.atoms.L3_protocol_bridge.upstream_exec_types import OpenUpstreamStream
+
+
+@pytest.fixture(autouse=True)
+def _reset_live_sse_ram_state():
+    clear_stream_health_state()
+    clear_all_failure_streaks()
+    yield
+    clear_stream_health_state()
+    clear_all_failure_streaks()
 
 
 def test_iter_live_sse_stream_success_emits_bytes_and_logs() -> None:

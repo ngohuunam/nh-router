@@ -1,8 +1,8 @@
 # LOGGING-SPEC — Đặc Tả Kỹ Thuật Hệ Thống Ghi Log Khoa Học & Tích Hợp `protocol-bridge` (`nh-router`)
 
-> **Version:** `v0.4.0` (`nh-router v0.3.0-greenfield` + `protocol-bridge v1.0.0`)
-> **Status:** `APPROVED / IMPLEMENTED` (Triển khai đầy đủ `P0–P5`: `99/99` Micro-Atoms `APPROVED`, `19` bảng / `23` chỉ mục / `41` DDL / `20` column migrations)
-> **Date:** `2026-11-24`
+> **Version:** `v0.4.0` (nền tảng) + `v0.5.0` Filter Overhaul + **`v0.5.1` Limit Usage & Sessions View** (`nh-router v0.5.1-greenfield` + `protocol-bridge v1.0.0`)
+> **Status:** `APPROVED / IMPLEMENTED` (`v0.4.0` `P0–P5` + `v0.5.0` Unified Logs Filter, Facets, Streaming Export & Parity + `v0.5.1` 3-Level `limit_usage` & Sessions API/CLI/UI: `124/124` Micro-Atoms `APPROVED`, `20` bảng / `30` chỉ mục)
+> **Date:** `2026-11-27` (khởi tạo `2026-11-24`)
 > **Target Codebases (Absolute Paths):**
 > - Host Router (đã triển khai): `d:\Code\nh-router` (`99/99` Micro-Atoms `APPROVED`, giữ nguyên `ui/dist/` theo `Rule B10`)
 > - Protocol SDK (chỉ đọc, không sửa đợt này): `D:\Code\protocol-bridge` (`v1.0.0`, editable install, `16` modules, `38` `__all__` exports)
@@ -579,9 +579,41 @@ C:\Python314\python.exe -m app.cli logs system --min-severity WARNING --since 24
 ### 7.3. Additive Read-Only HTTP Endpoints (`L4b_http`, Không Đụng `ui/`)
 
 Bổ sung các route chỉ đọc (dưới `Permission.LOGS_READ`, tuân thủ trần `<= 120` dòng/atom của `L4b_http` và không import `sqlite3` trực tiếp theo `Rule B4`):
-- `GET /api/logs/requests/{request_id}/diagnostics` → trả `{request_id, trace_id, diagnostics: [...], summary: {...}}` (fallback đọc `diagnostic_events` theo `request_id` nếu `request_logs` chưa có dòng pre-bridge; chỉ trả `404` nếu cả `request_logs` lẫn `diagnostic_events` đều không có `request_id` này).
-- `GET /api/logs/diagnostics` → query params `page`, `page_size` (`1..200`), `severity`, `min_severity`, `category`, `event_code`, `request_id`, `trace_id`, `leg_id`, `since`, `until`.
-- `GET /api/logs/system` → query params `page`, `page_size` (`1..200`), `severity`, `min_severity`, `category`, `event_code`, `component`, `since`, `until`.
+- `GET /api/logs/requests/{request_id}/diagnostics` → trả `{request_id, trace_id, diagnostics: [...], summary: {...}}` (hỗ trợ `min_severity`, `limit`; fallback đọc `diagnostic_events` theo `request_id`/`trace_id` nếu `request_logs` chưa có dòng pre-bridge; chỉ trả `404` nếu cả `request_logs` lẫn `diagnostic_events` đều không có).
+- `GET /api/logs/diagnostics` → query params `page`, `page_size`, `offset`, `limit`, `q`, `severity`, `min_severity`, `category`, `event_code`, `source`, `request_id`, `trace_id`, `leg_id`, `provider_id`, `client_id`, `session_id`, `turn_id`, `since`/`since_ts`, `until`/`until_ts`.
+- `GET /api/logs/system` → query params `page`, `page_size`, `offset`, `limit`, `q`, `severity`, `min_severity`, `category`, `event_code`, `component`, `since`/`since_ts`, `until`/`until_ts`.
+
+### 7.4. Mở rộng Hệ thống Lọc Logs `v0.5.0` (`APPROVED / IMPLEMENTED`, `2026-11-27`)
+
+Nâng cấp toàn diện bộ lọc xuyên suốt `L0`, `L1`, `L3`, `L4a_cli`, `L4b_http` và Web UI (`ui/dist/` `v0.5.0`) mà **không sửa cấu trúc bảng (`0 ALTER TABLE`)**, bổ sung `4` Micro-Atoms mới (`119/119` `APPROVED`) và `5` selective/partial indexes trong `LOGGING_POST_MIGRATION_INDEXES`:
+
+1. **Chuẩn hóa Time Bound (`L0/log_correlation.parse_time_bound` & `parse_utc_timestamp`):**
+   - Hỗ trợ đồng nhất epoch `float`, ISO-8601 UTC và relative duration `^\d+(s|m|h|d|w)$` (không phân biệt hoa/thường: `15m`, `1h`, `6h`, `24h`, `7d`, `30d`, `60d`).
+   - Mọi HTTP endpoint chấp nhận `since` / `until` (giữ `since_ts` / `until_ts` làm alias tương thích ngược; `since`/`until` ưu tiên khi truyền cả hai); mọi lệnh CLI `nhctl logs *` hỗ trợ `--since` / `--until`.
+2. **Hợp đồng Bộ lọc Thống nhất (`L1/logs_filter_spec` + `L4b/http_logs_filter_params` + `L4a/cli_logs_filters`):**
+   - **Tìm kiếm `q` (`16` cột, đã bỏ cột chết `user_prompt`):** `request_id`, `trace_id`, `session_id`, `turn_id`, `client_id`, `client_label`, `leg_id`, `provider_id`, `model_id`, `template_name`, `path_summary`, `provider_request_id`, `client_request_id`, `route_reason`, `final_error_class`, `final_error_message`.
+   - **Multi-select CSV (100% tương thích ngược đơn trị):** `outcome`, `leg_id`, `client_id`, `tag`, `error_class`, `request_type`, `warning_code`, `trace_id`, `provider_id`, `model_id`, `template_id`, `session_id`, `turn_id`, `key_fingerprint`, `src_proto`, `dst_proto` (alias `protocol`), `config_version`, `status_code` (hỗ trợ mã số và dải `2xx`/`4xx`/`5xx`).
+   - **Loại trừ (Exclusion CSV):** `exclude_outcome`, `exclude_client_id`, `exclude_leg_id`, `exclude_error_class`, `exclude_status_code`, `exclude_tag`.
+   - **7 Cờ Triage Đặc thù (`bool | None`):** `has_failover`, `has_drift`, `has_warnings`, `has_turn_limit`, `has_rc11_recovery`, `protocol_bridged`, `exclude_disconnected`.
+   - **Lọc Attempt (`EXISTS` trên `request_attempts`):** `attempt_kind` (`gate_blocked|upstream_call`), `gate_reason`, `script_action`, `error_code`.
+   - **Ngưỡng số, Sắp xếp & Hiệu năng:** `min/max_latency_ms`, `min/max_cost_vnd`, `min/max_tokens`; `sort_by` whitelisted (`timestamp`, `latency_ms`, `cost_vnd`, `total_tokens`, `input_tokens`, `cached_tokens`, `warning_count`, `drift_count`, cộng `request_count`, `cache_pct` ở Turns view) + `sort_dir` (`desc|asc`); `include_summary=false` bỏ qua truy vấn `p95` khi lật trang; `turn_scope=turns|requests` + `HAVING` (`min_turn_requests`, `min_turn_cost_vnd`).
+3. **Facets, Streaming Export & Turn-Requests (`L1/repo_logs_export_facets`):**
+   - `GET /api/logs/facets` & `nhctl logs facets --json`: trả `total`, `outcomes` (tính bỏ qua chính filter `outcome`), `clients`, `providers`, `models`, `legs`, `templates`, `error_classes`, `status_codes`, `src_protos`, `dst_protos`, `warning_codes`, `tags`, `config_versions`, và `counters` (`has_failover`, `has_drift`, `has_warnings`, `has_turn_limit`, `has_rc11_recovery`, `protocol_bridged`, `disconnected`).
+   - `GET /api/logs/export` & `nhctl logs export`: chuyển sang keyset streaming `O(N)` (`StreamingResponse` trên HTTP), hỗ trợ cả `4` view (`requests|turns|diagnostics|system`) và `3` định dạng (`jsonl|csv|json`).
+   - `GET /api/logs/turns/{session_id}/{turn_id}/requests` & `nhctl logs turn-requests <session_id> <turn_id> --json`: hỗ trợ lọc nội bộ (`q`, `outcome`, `error_class`, `leg_id`, `offset`, `limit`).
+   - `nhctl logs diagnostics` chuẩn hóa `--event-code` (giữ `--code` làm alias); `nhctl logs trace` hỗ trợ `--limit`, `--compact`, `--full`.
+4. **SSE `request_logged` Metadata (Zero-Content) & `5` Chỉ mục Chọn lọc (`schema_logging_ddl`):**
+   - Payload SSE `request_logged` (tại `L3/stream_log_flusher` & `L1/sqlite_log_writer`) bổ sung đủ `20` trường siêu dữ liệu (`id`, `request_id`, `trace_id`, `session_id`, `turn_id`, `client_id`, `provider_id`, `leg_id`, `model_id`, `request_type`, `src_proto`, `protocol`, `outcome_category`, `status_code`, `final_error_class`, `cost_vnd`, `latency_ms`, `warning_count`, `drift_count`, `config_version`) để FE khớp bộ lọc tại chỗ.
+   - `5` post-migration indexes (tổng `30` indexes): `idx_logs_drift_ts`, `idx_logs_warn_ts` (partial `> 0`), `idx_attempts_leg_log`, `idx_diag_code_ts`, `idx_tags_type_tag`.
+
+### 7.5. Mở rộng Tiến Độ Giới Hạn 3 Cấp (`limit_usage`) & Bảng Theo Dõi Phiên (`v0.5.1`, `APPROVED / IMPLEMENTED`, `2026-11-27`)
+
+Bổ sung `5` Micro-Atoms mới (`124/124` `APPROVED`, `0` thay đổi DDL/Schema — tận dụng `idx_logs_turn`):
+- **Làm giàu `limit_usage` (`L1/repo_logs_limit_index` #120 + `L1/repo_logs_limit_usage` #121):** Gắn mảng `limit_usage` (`level`, `scope`, `target_id`, `target_label`, `used`, `allow`, `max`, `exceeded`) lên toàn bộ bản ghi Request, Turn và Session (bao gồm `GET /api/logs/requests`, `/api/logs/requests/{id}`, `/api/logs/turns`, `/api/logs/turns/{sid}/{tid}/requests`, `/api/logs/sessions`, `/api/logs/sessions/{sid}/turns`, `/api/dashboard/metrics` `live_activity.requests|turns|sessions`, xuất luồng, và CLI `nhctl logs ... --json`). Giữ nguyên `20` khóa Zero-Content trên SSE `request_logged`.
+- **Theo dõi theo Phiên (`L1/repo_logs_sessions` #122 + `L4a/cli_logs_sessions` #123 + `L4b/http_logs_sessions` #124):**
+  - `GET /api/logs/sessions` & `nhctl logs sessions --json`: Tổng hợp theo `r.session_id` (lọc `r.session_id != ''`), hỗ trợ đủ bộ lọc hợp nhất, `session_scope=requests|sessions`, `min_session_requests`, `min_session_cost_vnd`, `sort_by` (gồm `turn_count`, `request_count`, `cache_pct`, `timestamp`, ...), và `summary` (`total_sessions`, `total_turns`, `total_requests`, `total_cost_vnd`, `avg_cache_pct`, `avg_cost_per_session_vnd`).
+  - `GET /api/logs/sessions/{session_id}/turns` & `nhctl logs session-turns <session_id> --json`: Drill-down trả `{items: TurnLogItem[], session_totals: {...}}` cho giao diện mở rộng lồng cấp `Session → Turns → Requests`.
+  - `GET /api/logs/export?view=sessions` & `nhctl logs export --view sessions`: Hỗ trợ xuất luồng `jsonl`/`csv`/`json` cho bảng phiên; `GET /api/dashboard/metrics` bổ sung `live_activity.sessions` (top `5`) và `session_id`/`turn_id`/`provider_id`/`leg_id` trên `live_activity.requests`.
 
 ---
 

@@ -4,10 +4,10 @@
 
 # nh-router
 
-![UI Tests](https://img.shields.io/badge/UI%20Vitest-163%2F163%20PASS-047857)
-![UI Components](https://img.shields.io/badge/UI%20Components-30%2F30%20APPROVED-047857)
-![Backend Tests](https://img.shields.io/badge/Backend%20Tests-0.4.15%20Verified-047857)
-![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-115%2F115%20APPROVED-047857)
+![UI Tests](https://img.shields.io/badge/UI%20Vitest-177%2F177%20PASS-047857)
+![UI Components](https://img.shields.io/badge/UI%20Components-31%2F31%20APPROVED-047857)
+![Backend Tests](https://img.shields.io/badge/Backend%20Tests-0.5.3%20Verified-047857)
+![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-126%2F126%20APPROVED-047857)
 
 **Proxy định tuyến AI đa giao thức 4×4, Agent-First & kiểm soát chi phí minh bạch** cho các coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Gemini CLI, Hermes...).  
 Nguyên tắc cốt lõi: **Router chỉ định tuyến, biên dịch giao thức chuẩn mực và ghi log siêu dữ liệu — không quản lý hay cắt xén context hội thoại của bạn.**
@@ -32,12 +32,12 @@ flowchart LR
 
 ---
 
-## Trạng thái dự án (cập nhật `2026-11-26`)
+## Trạng thái dự án (cập nhật `2026-11-27`)
 
 | Thành phần | Trạng thái hiện tại | Chi tiết |
 |---|---|---|
-| **Web UI (`ui/`)** | **Đã hoàn thiện (`v0.4.15`, `ui/dist/` sẵn sàng)** | `30/30` components `APPROVED`, `163/163` Vitest (`39` files, `0` cảnh báo Lit): bản vá audit `0.4.15` (`custom_rules` ReDoS/length/count, ghim mở Provider/Leg sau kích hoạt/probe/cooldown, giữ `_statusDraftText` & `res.error_script`, `@media` mobile/forced-colors) trên nền `<nh-error-script-dialog>` (`0.4.14`), ẩn `last_error` (`0.4.13`), Provider cards (`0.4.12`), auto-mở leg khóa (`0.4.11`), CSS Grid `<nh-collapsible>` (`0.4.10`), mobile Providers (`0.4.9`), M5 `0.4.8`, & badge `v0.4.15` (`tsc && vite build` PASS). |
-| **Backend (`v0.4.15`)** | **Hoàn tất `v0.4.15` trên nền `M0–M6` + `M7 R1–R2` + System Tray + Logging + Wire Trace `0.3.7` + Audit `0.3.8–0.4.2` + `0.4.8–0.4.15` (`115/115` Micro-Atoms `APPROVED`)** | Đã triển khai hoàn chỉnh theo `B1–B10` (`115` Micro-Atoms `APPROVED`, SQLite WAL `20` bảng + `25` indexes + `44` DDL + `32` migrations, gồm `error_script_custom_rules` #115, `outbound_ua_policy`, `repo_catalog_policy`, `403 client_not_allowed`, `schema_chain_ddl`/`chain_expander`/`draft_ops_chains`, `turn_limit_validator`/`turn_session_tracker`), `protocol-bridge 1.0.0` (`41` exports + Wire Trace Self-Heal), System Tray + Tailscale Serve `--no-proxy-headers`, và CLI `nhctl` `22/22` parity. **M7 Rounds 3–5 để ngỏ (`DEFERRED / OPTIONAL`).** |
+| **Web UI (`ui/`)** | **Đã hoàn thiện (`v0.5.3`, `ui/dist/` sẵn sàng)** | `31/31` components `APPROVED`, `177/177` Vitest (`41` files, `0` cảnh báo Lit): chuẩn hóa **1 dòng cô đọng (`28.8–35.0px`/dòng)** trên toàn bộ Dashboard & Logs (đã đo Playwright Chromium), hiển thị tiến độ giới hạn lượt 3 cấp (`.nh-lim-pill` / `.nh-lim-card`), chip `session_id` gọn, Dashboard `SESSION MỚI NHẤT` cạnh `LƯỢT PROMPT MỚI NHẤT`, và Logs 5 chế độ (`requests/turns/sessions/diagnostics/system` với drill-down `Session → Turns → Requests`) & badge `v0.5.3` (`tsc && vite build` PASS). |
+| **Backend (`v0.5.3`)** | **Hoàn tất `v0.5.3` trên nền `M0–M6` + `M7 R1–R2` + System Tray + Logging + Wire Trace `0.3.7` + Audit `0.3.8–0.4.2` + `0.4.8–0.5.3` (`126/126` Micro-Atoms `APPROVED`)** | Đã triển khai hoàn chỉnh theo `B1–B10` (`126` Micro-Atoms `APPROVED`, SQLite WAL `20` bảng + `30` indexes, bổ sung `L2/stream_health_guard` + `L3/stream_precommit_shield` bảo vệ Pre-Commit SSE, phân loại lỗi upstream relay pool sang `5xx` & adaptive mid-stream burst cooldown 3/180s → 45s trên nền làm giàu `limit_usage` 3 cấp, bảng `Sessions`, đại tu Filter Logs `0.5.0` & per-chain leg toggle `0.4.16`), `protocol-bridge 1.0.0` (`41` exports + Wire Trace Self-Heal + bảo toàn `"include"`), System Tray + Tailscale Serve `--no-proxy-headers`, và CLI `nhctl` `22/22` parity. **M7 Rounds 3–5 để ngỏ (`DEFERRED / OPTIONAL`).** |
 
 ---
 
@@ -95,20 +95,28 @@ Menu khay hệ thống hỗ trợ đầy đủ: **Mở Web UI** (click mặc đ�
 | Tài liệu | Nội dung |
 |---|---|
 | [AGENTS.md](AGENTS.md) | Quy chuẩn tổng hợp tự động nạp cho mọi AI Agent (`B1–B10`, đối chiếu `A1–A8`, định tuyến nhanh & rule test). |
-| [app/AGENTS.md](app/AGENTS.md) | **Điểm vào phiên code Backend (`"dev be tiếp"`):** bảng tiến độ **`114/114` Micro-Atoms `APPROVED`**, lệnh quét 1-hop, bẫy `RC01–RC12` & FE. |
+| [app/AGENTS.md](app/AGENTS.md) | **Điểm vào phiên code Backend (`"dev be tiếp"`):** bảng tiến độ **`126/126` Micro-Atoms `APPROVED`**, lệnh quét 1-hop, bẫy `RC01–RC12` & FE. |
 | [docs/BACKEND-REBUILD-PLAN.md](docs/BACKEND-REBUILD-PLAN.md) | Kế hoạch tái thiết Greenfield `v0.3.0`: lộ trình 7 Pha (`L0` → `L4a_cli` → `L3` → `L4b_http`), `22` tools & 9 điểm khóa `ui/dist/`. |
 | [docs/backend/ATOM-DEV-GUIDE.md](docs/backend/ATOM-DEV-GUIDE.md) | Cẩm nang kỹ thuật từng atom: mẫu `ATOM.md`, header `[ATOM]`, DDL 16 bảng nền, SDK `protocol-bridge 1.0.0` & hợp đồng HTTP/SSE. |
 | [docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md](docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md) | **Báo cáo tổng kết Build M0–M6 + Audit Rounds 1–2 & Kinh nghiệm thực chiến** (kèm phạm vi Rounds 3–5 để ngỏ). |
-| [docs/backend/LOGGING-SPEC.md](docs/backend/LOGGING-SPEC.md) | Đặc tả kỹ thuật hệ thống ghi log khoa học & tích hợp `protocol-bridge` (`v0.4.0`, **`APPROVED / IMPLEMENTED`**). |
+| [docs/backend/LOGGING-SPEC.md](docs/backend/LOGGING-SPEC.md) | Đặc tả kỹ thuật hệ thống ghi log khoa học & tích hợp `protocol-bridge` (`v0.4.0` + đại tu Filter `v0.5.0`, **`APPROVED / IMPLEMENTED`**). |
 | [docs/backend/TURN-LIMIT-SPEC.md](docs/backend/TURN-LIMIT-SPEC.md) | Đặc tả Giới hạn lượt theo prompt 3 cấp (`Provider`/`Leg`/`Credential`) & Reactive failover (`v0.4.0`, **`APPROVED / IMPLEMENTED`**, mở rộng `v0.4.8`). |
 | [docs/backend/LOGGING-IMPLEMENTATION-PLAN.md](docs/backend/LOGGING-IMPLEMENTATION-PLAN.md) | Kế hoạch triển khai Micro-Atom (`B1–B10`) & chiến lược kiểm thử TDD cho hệ thống ghi log (**`IMPLEMENTED`**). |
 | [skills/routing-studio-agent/SKILL.md](skills/routing-studio-agent/SKILL.md) | Skill chính thức `v1.0.0` cho AI Agent thao tác cấu hình qua `nhctl ... --json`. |
 | [SPEC.md](SPEC.md) · [CHANGELOG.md](CHANGELOG.md) | Đặc tả tổng thể, Audit & Bug Fix Matrix và nhật ký thay đổi dự án. |
-| [ui/AGENTS.md](ui/AGENTS.md) · [docs/design/](docs/design/UI-SPEC.md) | Tài liệu Frontend (`30/30 APPROVED`, giữ nguyên không sửa khi rebuild Backend). |
+| [ui/AGENTS.md](ui/AGENTS.md) · [docs/design/](docs/design/UI-SPEC.md) | Tài liệu Frontend (`31/31 APPROVED`, giữ nguyên không sửa khi rebuild thuần Backend). |
 
 ---
 
-## Kiểm thử thực tế (`2026-11-26`)
+## Kiểm thử thực tế (`2026-11-27`)
+
+- **Phiên bản `0.5.3` — Pre-Commit SSE Shield, Phân Loại Lỗi Upstream Relay Pool & Adaptive Mid-Stream Cooldown (`2026-11-27`):**
+  - **Backend (`L2`/`L3`):** **`126/126` Micro-Atoms `APPROVED`** (thêm `L2/stream_health_guard` #125 & `L3/stream_precommit_shield` #126, `0` thay đổi DDL): giữ tạm prelude SSE rỗng & delta JSON lỗi trước khi commit HTTP `200` để failover sạch (`XING-1 -> FAN-1`), phân loại lỗi relay pool sang retryable `5xx`, chạy post-byte error-script + adaptive burst cooldown (`3/180s -> 45s`, sự kiện `NH_STREAM_BURST_COOLDOWN`) và điền đủ `error_code`/`error_wire_shape` + `stage3` (`L2` `37` + `L3` `84` targeted pytest + `B1–B9` `test_arch_guard.py` PASS; companion fix `protocol-bridge` bảo toàn `"include"` `177/177` pytest + `46/46` `mock_lab` + `23/23` `client_sim` PASS; `ui/dist/` rebuild nhúng `UI_VERSION = "0.5.3"`).
+- **Phiên bản `0.5.0` — Đại tu Toàn diện Hệ thống Filter Logs (`BE + CLI + UI`, Tier 1–3, `2026-11-27`):**
+  - **Backend (`L0`/`L1`/`L3`/`L4a`/`L4b`):** **`119/119` Micro-Atoms `APPROVED`** (thêm `L1/logs_filter_spec`, `L1/repo_logs_export_facets`, `L4a/cli_logs_filters`, `L4b/http_logs_filter_params` + `5` selective/partial indexes → `30` indexes), hỗ trợ `GET /api/logs/facets`, `nhctl logs facets --json`, `nhctl logs turn-requests <sid> <tid> --json`, relative `--since`/`--until` (`15m|1h|24h|7d`), multi-select/exclusion/triage/range/sort, keyset streaming export (`requests|turns|diagnostics|system` × `jsonl|csv|json`), và SSE `request_logged` 20-key Zero-Content (`58/58` Core + `45/45` HTTP/CLI + `B1–B9` `test_arch_guard.py` PASS).
+  - **Web UI (`2026-11-27`):** **`31/31` components `APPROVED`** (thêm `<nh-logs-filter-bar>`), **`40/40` files · `171/171` Vitest PASS** (`0` cảnh báo Lit) + `tsc && vite build` PASS (`ui/dist/` nhúng `UI_VERSION = "0.5.0"`).
+- **Phiên bản `0.4.16` — Bật/Tắt Leg Riêng Theo Từng Dây (`template_items.config_json`, `2026-11-26`):**
+  - **Backend & Web UI (`2026-11-26`):** **`115/115` Micro-Atoms `APPROVED`** + **`165/165` Vitest PASS** (`39` files, **`0` cảnh báo Lit**) + `tsc && vite build` PASS (`ui/dist/` nhúng `UI_VERSION = "0.4.16"`).
 
 - **Phiên bản `0.4.14` — Kịch Bản Lỗi Tùy Chỉnh (`custom_rules`), Retry Backoff, `Retry-After`, Ngưỡng Khóa & Bảng UI Thu Gọn (`2026-11-26`):**
   - **Backend & Web UI (`2026-11-26`):** **`115/115` Micro-Atoms `APPROVED`** (thêm `L2_domain/error_script_custom_rules`, `5/5` unit tests PASS) + **`161/161` Vitest PASS** (`39` files, **`0` cảnh báo Lit**) + `tsc && vite build` PASS (`ui/dist/` nhúng `UI_VERSION = "0.4.14"`).
@@ -149,10 +157,11 @@ Menu khay hệ thống hỗ trợ đầy đủ: **Mở Web UI** (click mặc đ�
 # Kiểm tra nhanh Guard Kiến trúc B1–B10 & Đặc tả UI/Docs (< 10s, chạy từ d:\Code\nh-router)
 C:\Python314\python.exe -m pytest -v tests/test_design_spec.py tests/atoms/test_arch_guard.py
 
-# Kiểm tra CLI Agent-First (115/115 atoms & 22/22 parity)
+# Kiểm tra CLI Agent-First (119/119 atoms & 22/22 parity)
 C:\Python314\python.exe -m app.cli --json map
 C:\Python314\python.exe -m app.cli --json schema
 C:\Python314\python.exe -m app.cli --json doctor
+C:\Python314\python.exe -m app.cli --json logs facets --since 24h
 
 # Kiểm tra toàn bộ Backend + Integration + E2E (bỏ B10 khi vừa sửa UI)
 C:\Python314\python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/ -k "not test_b10_ui_untouched"

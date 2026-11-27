@@ -150,16 +150,18 @@ describe("Production Screens (§10–§17)", () => {
       expect(liveHead?.children.length).toBe(12);
       expect(liveRow).not.toBeNull();
       expect(liveRow?.children.length).toBe(12);
-      expect(liveRow?.querySelector(".nh-ts-stack__date")?.textContent).toMatch(/\d{2}\/\d{2}\/\d{4}/);
+      expect(liveRow?.querySelector(".nh-ts-stack")).toBeNull();
+      expect(liveRow?.querySelector(".nh-ts-inline")?.getAttribute("title")).toMatch(/\d{2}\/\d{2}\/\d{4}/);
       expect(liveRow?.querySelector(".nh-tok-in")).not.toBeNull();
       expect(liveRow?.querySelector(".nh-tok-out")).not.toBeNull();
       expect(liveRow?.querySelector(".nh-tok-cache")).not.toBeNull();
       expect(el.querySelector(".nh-turn-live-row")).not.toBeNull();
-      expect(el.querySelector(".nh-turn-live-row .nh-ts-stack__date")?.textContent).toMatch(/\d{2}\/\d{2}\/\d{4}/);
+      expect(el.querySelector(".nh-turn-live-row .nh-turn-live-meta")).toBeNull();
+      expect(el.querySelector(".nh-turn-live-row .nh-ts-inline")?.getAttribute("title")).toMatch(/\d{2}\/\d{2}\/\d{4}/);
       expect(el.textContent).toContain("Lượt 128");
       expect(el.textContent).toContain("Lượt đơn #a81d61");
       expect(el.textContent).toContain("OAI→GEM");
-      expect(el.textContent).toContain("telegra…slate");
+      expect(el.textContent).toContain("telegr…late");
     });
   });
 
@@ -518,7 +520,8 @@ describe("Production Screens (§10–§17)", () => {
       expect(el.textContent).toContain("66,7%");
       expect(el.textContent).toContain("Upstream Timeout");
       expect(el.textContent).toContain("⚠ Wire (1)");
-      expect(el.querySelector("nh-table .nh-ts-stack__date")?.textContent).toMatch(/\d{2}\/\d{2}\/\d{4}/);
+      expect(el.querySelector("nh-table .nh-ts-stack")).toBeNull();
+      expect(el.querySelector("nh-table .nh-ts-inline")?.getAttribute("title")).toMatch(/\d{2}\/\d{2}\/\d{4}/);
       expect(el.querySelector("nh-table .nh-tok-in")).not.toBeNull();
       expect(el.querySelector("nh-table .nh-tok-out")).not.toBeNull();
       expect(el.querySelector("nh-table .nh-tok-cache")).not.toBeNull();
@@ -552,7 +555,7 @@ describe("Production Screens (§10–§17)", () => {
     radios[1]?.click();
     await vi.waitFor(() => {
       const turnText = el.querySelector("nh-turn-row")?.textContent || "";
-      expect(turnText).toMatch(/\d{2}\/\d{2}\/\d{4}/);
+      expect(el.querySelector("nh-turn-row .nh-ts-inline")?.getAttribute("title")).toMatch(/\d{2}\/\d{2}\/\d{4}/);
       expect(turnText).toContain("TEXT + TOOL");
       expect(turnText).toContain("VISION");
       expect(turnText).toContain("OAI→GEM");
@@ -560,8 +563,7 @@ describe("Production Screens (§10–§17)", () => {
       expect(turnText).toContain("⚠ Wire (1)");
       expect(turnText).toContain("In 1,6k");
       expect(turnText).toContain("Out 200");
-      expect(turnText).toContain("Cache 400");
-      expect(turnText).toContain("25%");
+      expect(turnText).toContain("⚡25%");
     });
 
     const turnRowEl = el.querySelector<HTMLElement & { expanded?: boolean }>("nh-turn-row")!;

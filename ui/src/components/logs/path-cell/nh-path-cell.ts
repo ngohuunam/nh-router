@@ -25,6 +25,18 @@ export class NhPathCell extends LitElement {
     return [this.hops[0], { ellipsisCount: this.hops.length - 2 }, this.hops[this.hops.length - 1]];
   }
 
+  private _onHopClick(e: Event, entry: NhPathHop): void {
+    e.stopPropagation();
+    const legId = entry.legId.replace(/\s*\([^)]*\)\s*$/, "").trim();
+    if (!legId) return;
+    this.dispatchEvent(
+      new CustomEvent("nh-hop-click", {
+        bubbles: true,
+        detail: { legId, rawLegId: entry.legId, status: entry.status },
+      }),
+    );
+  }
+
   render() {
     const fullChain = this.hops.map((h) => h.legId).join(" → ");
     if (this.hops.length === 0 && this.gateBlocked) {
@@ -51,7 +63,13 @@ export class NhPathCell extends LitElement {
                     : entry.status === "gate-blocked"
                       ? "nh-path-cell__hop--gate"
                       : "";
-              return html`${sep}<span class=${`nh-path-cell__hop ${mod}`}>${entry.legId}</span>`;
+              const cleanLeg = entry.legId.replace(/\s*\([^)]*\)\s*$/, "").trim();
+              return html`${sep}<button
+                type="button"
+                class=${`nh-path-cell__hop ${mod}`}
+                title=${cleanLeg ? `Lọc theo leg ${cleanLeg}` : entry.legId}
+                @click=${(e: Event) => this._onHopClick(e, entry)}
+              >${entry.legId}</button>`;
             })}
       </div>
       ${this.finalError && this.errorSnippet

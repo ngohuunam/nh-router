@@ -36,7 +36,9 @@ def sync_tpl_items(tpl: dict[str, Any], raw_items: Sequence[Mapping[str, Any]] |
     return norm_items
 
 
-def mutate_leg_in_items(tpl: dict[str, Any], tool: str, lid: str, idx: int | None = None) -> None:
+def mutate_leg_in_items(
+    tpl: dict[str, Any], tool: str, lid: str, idx: int | None = None, enabled: bool | None = None,
+) -> None:
     items = ensure_tpl_items(tpl)
     if tool == "add_leg":
         items.insert(len(items) if idx is None else max(0, min(idx, len(items))), {"type": "leg", "leg_id": lid})
@@ -48,6 +50,10 @@ def mutate_leg_in_items(tpl: dict[str, Any], tool: str, lid: str, idx: int | Non
         if (cur := next((i for i, it in enumerate(items) if it.get("type") == "leg" and it.get("leg_id") == lid), None)) is not None:
             it = items.pop(cur)
             items.insert(max(0, min(int(idx or 0), len(items))), it)
+    elif tool == "set_attribute" and enabled is not None:
+        for it in items:
+            if it.get("type") == "leg" and it.get("leg_id") == lid:
+                it.pop("enabled", None) if enabled else it.__setitem__("enabled", False)
     sync_tpl_items(tpl)
 
 
@@ -76,10 +82,8 @@ def _find_item_idx(items: Sequence[Mapping[str, Any]], itype: str, *, index: int
 
 
 def _chain_res(did: str, rev: int, tpl: Mapping[str, Any], extra: dict[str, Any]) -> dict[str, Any]:
-    return {
-        "draft_id": did, "draft_revision": rev, "template_id": tpl["id"],
-        "items": copy.deepcopy(tpl["items"]), "leg_ids": list(tpl["leg_ids"]), **extra,
-    }
+    return {"draft_id": did, "draft_revision": rev, "template_id": tpl["id"],
+            "items": copy.deepcopy(tpl["items"]), "leg_ids": list(tpl["leg_ids"]), **extra}
 
 
 def _with_tpl(
@@ -183,9 +187,8 @@ def update_hook(
 
 
 def remove_hook(
-    conn: DbPath | sqlite3.Connection, ctx: InvocationContext, draft_id: str,
-    *, template_id: str | None = None, template: str | None = None,
-    index: int | None = None, hook_id: str | None = None, id: str | None = None, now: float | None = None,
+    conn: DbPath | sqlite3.Connection, ctx: InvocationContext, draft_id: str, *, template_id: str | None = None,
+    template: str | None = None, index: int | None = None, hook_id: str | None = None, id: str | None = None, now: float | None = None,
 ) -> dict[str, Any]:
     mid = str((hook_id or id) or "").strip()
     tpl, rev, rem = _item_op(conn, ctx, draft_id, "hook", "remove_hook", template_id or template, mid, index, None, now)
@@ -193,10 +196,9 @@ def remove_hook(
 
 
 def move_hook(
-    conn: DbPath | sqlite3.Connection, ctx: InvocationContext, draft_id: str,
-    *, template_id: str | None = None, template: str | None = None, index: int | None = None,
-    hook_id: str | None = None, id: str | None = None, to_index: int | None = None,
-    position: int | None = None, pos: int | None = None, now: float | None = None,
+    conn: DbPath | sqlite3.Connection, ctx: InvocationContext, draft_id: str, *, template_id: str | None = None,
+    template: str | None = None, index: int | None = None, hook_id: str | None = None, id: str | None = None,
+    to_index: int | None = None, position: int | None = None, pos: int | None = None, now: float | None = None,
 ) -> dict[str, Any]:
     iraw = to_index if to_index is not None else (position if position is not None else pos)
     mid = str((hook_id or id) or "").strip()
@@ -205,9 +207,9 @@ def move_hook(
 
 
 def add_subchain(
-    conn: DbPath | sqlite3.Connection, ctx: InvocationContext, draft_id: str,
-    *, template_id: str | None = None, template: str | None = None, sub_template_id: str | None = None,
-    sub_template: str | None = None, position: int | None = None, pos: int | None = None, now: float | None = None,
+    conn: DbPath | sqlite3.Connection, ctx: InvocationContext, draft_id: str, *, template_id: str | None = None,
+    template: str | None = None, sub_template_id: str | None = None, sub_template: str | None = None,
+    position: int | None = None, pos: int | None = None, now: float | None = None,
 ) -> dict[str, Any]:
     if not (sub_ref := str((sub_template_id or sub_template) or "").strip()):
         raise RoutingRepoError("sub_template_id is required")
@@ -228,9 +230,9 @@ def add_subchain(
 
 
 def remove_subchain(
-    conn: DbPath | sqlite3.Connection, ctx: InvocationContext, draft_id: str,
-    *, template_id: str | None = None, template: str | None = None, sub_template_id: str | None = None,
-    sub_template: str | None = None, index: int | None = None, now: float | None = None,
+    conn: DbPath | sqlite3.Connection, ctx: InvocationContext, draft_id: str, *, template_id: str | None = None,
+    template: str | None = None, sub_template_id: str | None = None, sub_template: str | None = None,
+    index: int | None = None, now: float | None = None,
 ) -> dict[str, Any]:
     sid = str((sub_template_id or sub_template) or "").strip()
     tpl, rev, rem = _item_op(conn, ctx, draft_id, "template", "remove_subchain", template_id or template, sid, index, None, now)
@@ -238,10 +240,9 @@ def remove_subchain(
 
 
 def move_subchain(
-    conn: DbPath | sqlite3.Connection, ctx: InvocationContext, draft_id: str,
-    *, template_id: str | None = None, template: str | None = None, sub_template_id: str | None = None,
-    sub_template: str | None = None, index: int | None = None, to_index: int | None = None,
-    position: int | None = None, pos: int | None = None, now: float | None = None,
+    conn: DbPath | sqlite3.Connection, ctx: InvocationContext, draft_id: str, *, template_id: str | None = None,
+    template: str | None = None, sub_template_id: str | None = None, sub_template: str | None = None,
+    index: int | None = None, to_index: int | None = None, position: int | None = None, pos: int | None = None, now: float | None = None,
 ) -> dict[str, Any]:
     iraw = to_index if to_index is not None else (position if position is not None else pos)
     sid = str((sub_template_id or sub_template) or "").strip()

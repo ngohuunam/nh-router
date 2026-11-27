@@ -135,3 +135,60 @@ def test_persist_credential_success_clears_stale_error_and_expired_cooldown(tmp_
         r_exp = conn.execute("SELECT status, cooldown_until, last_error, total_requests FROM leg_credentials WHERE id = ?", (c_exp["id"],)).fetchone()
         assert tuple(r_act) == ("active", 0.0, "", 1)
         assert tuple(r_exp) == ("active", 0.0, "", 1)
+
+
+def test_classify_upstream_relay_pool_errors_as_5xx_and_keep_genuine_4xx() -> None:
+    from app.atoms.L2_domain.error_script_engine import step_error_script
+
+    xingchi_msg = (
+        '{"error":{"message":"gpt-6.1-sol requires Responses for tool calls; '
+        'this account only supports Chat Completions","type":"invalid_request_error"}}'
+    )
+    c400_sse = classify_upstream_failure(status_code=400, body_text=xingchi_msg, sse_terminal=True)
+    assert c400_sse.error_class == "5xx"
+    assert c400_sse.failure_kind == "upstream_relay_error"
+    assert c400_sse.status_code == 400
+    assert c400_sse.is_client_4xx is False
+
+    c502 = classify_upstream_failure(status_code=502, body_text=xingchi_msg)
+    assert c502.error_class == "5xx"
+    assert c502.failure_kind == "upstream_relay_error"
+    assert c502.status_code == 502
+    assert c502.is_client_4xx is False
+
+    c_fwd = classify_upstream_failure(status_code=None, body_text="Unable to forward upstream stream", sse_terminal=True)
+    assert c_fwd.error_class == "5xx"
+    assert c_fwd.failure_kind == "upstream_relay_error"
+    assert c_fwd.status_code == 502
+    assert c_fwd.is_client_4xx is False
+
+    c_enc = classify_upstream_failure(
+        status_code=400,
+        body_text="The encrypted content could not be verified by the upstream backend.",
+    )
+    assert c_enc.error_class == "5xx"
+    assert c_enc.failure_kind == "upstream_relay_error"
+    assert c_enc.is_client_4xx is False
+
+    # Standard script retries once then moves to next_leg (never stops like 4xx)
+    cur = ErrorScriptCursor("XING-1", "k1", 1, ("k1",))
+    keys = [{"id": "k1", "status": "active", "key_generation": 1}]
+    dec1 = step_error_script(cur, c400_sse, None, available_keys=keys, now=100.0)
+    assert dec1.directive == "retry"
+    dec2 = step_error_script(dec1.cursor, c400_sse, None, available_keys=keys, now=101.0)
+    assert dec2.directive == "next_leg"
+
+    # Auth / 429 / turn_limit take precedence over relay-pool markers
+    assert classify_upstream_failure(status_code=401, body_text="upstream_error").error_class == "key_exhausted"
+    assert classify_upstream_failure(status_code=429, body_text="upstream_error").error_class == "429"
+    assert classify_upstream_failure(status_code=400, body_text="max turns limit reached; upstream_error").error_class == "turn_limit"
+
+    # Genuine client 400 error still classifies as 4xx
+    c_real_400 = classify_upstream_failure(
+        status_code=400,
+        body_text='{"error":{"message":"Invalid temperature: must be between 0 and 2"}}',
+    )
+    assert c_real_400.error_class == "4xx"
+    assert c_real_400.failure_kind == "4xx"
+    assert c_real_400.is_client_4xx is True
+

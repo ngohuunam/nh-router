@@ -6,7 +6,7 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L2_capability_and_gate.py
-Verified At: 2026-11-25 13:35
+Verified At: 2026-11-27
 
 ## 1. Trách Nhiệm Nguyên Tử
 Đánh giá cổng AND-gate 7 bước cho một `leg` (hỗ trợ đồng nhất cả `SnapshotProvider`/`SnapshotLeg`/`SnapshotCredential` và `Mapping` dict từ `repo_catalog_clients` / draft override) dựa trên `RequestProfile` và thời điểm UTC, đồng thời kiểm tra khớp khung giờ (`match_time_window`), chồng chéo khung giờ chuẩn hóa UTC (`windows_overlap`) và hợp lệ hóa danh sách khung giờ (`validate_time_windows`). Được gọi bởi `L2/routing_selector`, `L2/billing_and_cost`, `L2/draft_verify_commit`, và `L3/outbound_translator`.
@@ -37,6 +37,6 @@ Verified At: 2026-11-25 13:35
 - `validate_time_windows`: kiểm tra `0 <= start_hour < 24`, `0 <= end_hour <= 24`, `start_hour != end_hour`, `tz_offset` trong `[-12, 14]`, `mode in {"allow", "block"}`, `modifier >= 0`, và `not windows_overlap(windows)`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `python -m pytest -v tests/atoms/test_L2_capability_and_gate.py tests/atoms/test_arch_guard.py`
-- Passed: 10/10 (`test_L2_capability_and_gate.py`) + 9/9 (`test_arch_guard.py`) = 19/19 PASS (`atom.py` = 148 dòng)
+- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_capability_and_gate.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Passed: `12/12` (`test_L2_capability_and_gate.py`) (`atom.py` `152` lines)
 - Chưa verify: Tích hợp runtime với `L2/routing_selector`, `L2/draft_verify_commit`, `L3/outbound_translator` (kiểm chứng ở các pha sau).

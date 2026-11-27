@@ -16,6 +16,7 @@ import { commandShortcutHint } from "./lib/format-vi";
 import { icons } from "./lib/icons";
 import { applyThemeMode, getThemeMode, subscribeThemeStorage, type ThemeMode } from "./lib/theme";
 import type { NhNavigatePayload } from "./lib/toast-bus";
+import { parseLogsHash } from "./screens/screen-logs-state";
 import "./screens/screen-dashboard";
 import "./screens/screen-studio";
 import "./screens/screen-providers";
@@ -65,7 +66,9 @@ export class NhApp extends LitElement {
     applyThemeMode(this.themeMode, false);
     document.title = `NH Router v${UI_VERSION} — Điều phối LLM thông minh`;
     this._unsubStorage = subscribeThemeStorage((m) => { this.themeMode = m; });
+    this._applyHashRoute(typeof window !== "undefined" ? window.location.hash : "");
     window.addEventListener("keydown", this._onGlobalKey);
+    window.addEventListener("hashchange", this._onHashChange);
     window.addEventListener("nh-toast-push", this._onToastPush as EventListener);
     window.addEventListener("nh-navigate", this._onNavigate as EventListener);
     void this._init();
@@ -74,11 +77,36 @@ export class NhApp extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     window.removeEventListener("keydown", this._onGlobalKey);
+    window.removeEventListener("hashchange", this._onHashChange);
     window.removeEventListener("nh-toast-push", this._onToastPush as EventListener);
     window.removeEventListener("nh-navigate", this._onNavigate as EventListener);
     this._sseSub?.close();
     this._unsubStorage?.();
   }
+
+  private _applyHashRoute(hash: string): void {
+    const clean = (hash || "").trim();
+    if (!clean || clean === "#") return;
+    const logsParsed = parseLogsHash(clean);
+    if (logsParsed) {
+      this.tab = "logs";
+      this.screenPayload = {
+        tab: "logs",
+        logView: logsParsed.viewMode,
+        logFilter: logsParsed.filterMap,
+      };
+      return;
+    }
+    const bare = clean.replace(/^#/, "").split("?")[0] as NavKey;
+    if (NAV_ITEMS.some((n) => n.key === bare)) {
+      this.tab = bare;
+      this.screenPayload = {};
+    }
+  }
+
+  private _onHashChange = (): void => {
+    this._applyHashRoute(window.location.hash);
+  };
 
   private _applyHealth(h: { version?: string; routing_version?: number }): void {
     this.backendVersion = h.version ?? "";
@@ -288,14 +316,18 @@ export class NhApp extends LitElement {
         ${this.tab === "clients" ? html`<nh-screen-clients .refreshTick=${this._refreshTick}></nh-screen-clients>` : nothing}
         ${this.tab === "logs" ? html`<nh-screen-logs
           .initialLegId=${this.screenPayload.legId ?? ""}
+          .initialClientId=${this.screenPayload.clientId ?? ""}
+          .initialProviderId=${this.screenPayload.providerId ?? ""}
           .initialFilter=${this.screenPayload.logFilter?.outcome ?? ""}
+          .initialFilterMap=${this.screenPayload.logFilter}
           .initialView=${this.screenPayload.logView ?? ""}
           .openRequestId=${this.screenPayload.openRequestId ?? ""}
           .openTurnKey=${this.screenPayload.openTurnKey ?? ""}
+          .openSessionId=${this.screenPayload.openSessionId ?? ""}
           .refreshTick=${this._refreshTick}
           @nh-logs-nav-consumed=${() => {
-            if (this.screenPayload.openRequestId || this.screenPayload.openTurnKey) {
-              this.screenPayload = { ...this.screenPayload, openRequestId: undefined, openTurnKey: undefined };
+            if (this.screenPayload.openRequestId || this.screenPayload.openTurnKey || this.screenPayload.openSessionId) {
+              this.screenPayload = { ...this.screenPayload, openRequestId: undefined, openTurnKey: undefined, openSessionId: undefined };
             }
           }}
         ></nh-screen-logs>` : nothing}
@@ -319,7 +351,10 @@ export class NhApp extends LitElement {
       <nh-command-palette
         ?open=${this.paletteOpen}
         @close=${() => { this.paletteOpen = false; }}
-        @nh-palette-navigate=${(e: CustomEvent<{ tab: string }>) => this._switchTab(e.detail.tab as NavKey)}
+        @nh-palette-navigate=${(e: CustomEvent<Partial<NhNavigatePayload> & { tab: string }>) => {
+          const { tab, ...rest } = e.detail;
+          this._switchTab(tab as NavKey, rest);
+        }}
         @nh-palette-action=${(e: CustomEvent<{ action: string }>) => {
           if (e.detail.action === "cycle-theme") this._cycleTheme();
         }}

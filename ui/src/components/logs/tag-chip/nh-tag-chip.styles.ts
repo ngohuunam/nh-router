@@ -21,9 +21,35 @@ nh-tag-chip {
   border: 1px solid var(--border);
   background: var(--surface-muted);
   color: var(--text-secondary);
+  font-family: inherit;
   font-size: 0.6875rem;
   font-weight: 500;
   line-height: 1.2;
+}
+
+.nh-tag-chip--clickable {
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast, 120ms) var(--ease-standard, ease),
+    background-color var(--dur-fast, 120ms) var(--ease-standard, ease),
+    color var(--dur-fast, 120ms) var(--ease-standard, ease);
+}
+
+.nh-tag-chip--clickable:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.nh-tag-chip--clickable:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nh-tag-chip--clickable {
+    transition: none;
+  }
 }
 
 .nh-tag-chip__dot {

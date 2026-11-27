@@ -117,3 +117,70 @@ def test_cli_logs_diagnostics_and_system_since_parsing_and_validation(
         for sub in ("diagnostics", "system"):
             rc_bad, env_bad = run_cli(["--json", "logs", sub, f"--since={bad}"], emit=False)
             assert rc_bad == EXIT_VALIDATION and env_bad["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_cli_logs_diagnostics_system_and_trace_v050_parity(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    db = tmp_path / "cli_diag_v050.db"
+    monkeypatch.setenv("NH_ROUTER_DB_PATH", str(db))
+    monkeypatch.setenv("NH_ROUTER_DATA_DIR", str(tmp_path))
+    init_database(db)
+    now = time.time()
+    with transaction(db) as conn:
+        pk = record_request_log(
+            conn,
+            {"request_id": "req-v5", "trace_id": "trc-v5", "timestamp": now - 20, "session_id": "s-v5", "turn_id": "t-v5"},
+            attempts=[{"attempt_no": 1, "attempt_uid": "req-v5:a1", "leg_id": "L-v5", "provider_id": "P-v5", "status_code": 200}],
+        )
+        amap = fetch_attempt_id_map(conn, pk)
+        insert_diagnostic_events(
+            conn,
+            [
+                {
+                    "ts_utc": utc_iso_ms(now - 15), "severity": "WARNING", "category": "response_drift",
+                    "event_code": "V5_WARN", "source": "pb", "request_id": "req-v5", "trace_id": "trc-v5",
+                    "attempt_no": 1, "leg_id": "L-v5", "provider_id": "P-v5", "client_id": "C-v5",
+                    "session_id": "s-v5", "turn_id": "t-v5", "message_redacted": "first warn",
+                    "wire_shape": {"k": "v"}, "context": {"a": 1},
+                },
+                {
+                    "ts_utc": utc_iso_ms(now - 10), "severity": "ERROR", "category": "response_drift",
+                    "event_code": "V5_ERR", "source": "pb", "request_id": "req-v5", "trace_id": "trc-v5",
+                    "attempt_no": 1, "leg_id": "L-v5", "provider_id": "P-v5", "client_id": "C-v5",
+                    "session_id": "s-v5", "turn_id": "t-v5", "message_redacted": "second err",
+                    "wire_shape": {"k": "v2"}, "context": {"a": 2},
+                },
+            ],
+            request_log_id=pk,
+            attempt_id_map=amap,
+        )
+        insert_system_events(
+            conn,
+            [{"ts_utc": utc_iso_ms(now - 5), "severity": "WARNING", "category": "lifecycle",
+              "event_code": "SYS_V5", "component": "tray", "message_redacted": "tray warning"}],
+        )
+
+    rc_d, env_d = run_cli(
+        [
+            "--json", "logs", "diagnostics", "--event-code", "V5_WARN", "--severity", "warning",
+            "--source", "pb", "--leg-id", "L-v5", "--provider-id", "P-v5", "--client-id", "C-v5",
+            "--session-id", "s-v5", "--turn-id", "t-v5", "--q", "first", "--since", "1h", "--until", "1s",
+        ],
+        emit=False,
+    )
+    assert rc_d == EXIT_OK and env_d["data"]["total"] == 1 and env_d["data"]["items"][0]["event_code"] == "V5_WARN"
+
+    rc_s, env_s = run_cli(
+        ["--json", "logs", "system", "--q", "tray warning", "--severity", "WARNING", "--since", "1h", "--until", "1s"],
+        emit=False,
+    )
+    assert rc_s == EXIT_OK and env_s["data"]["total"] == 1 and env_s["data"]["items"][0]["event_code"] == "SYS_V5"
+
+    rc_lim, env_lim = run_cli(["--json", "logs", "trace", "req-v5", "--limit", "1"], emit=False)
+    assert rc_lim == EXIT_OK and len(env_lim["data"]["diagnostics"]) == 1
+
+    rc_cmp, env_cmp = run_cli(["--json", "logs", "trace", "req-v5", "--compact"], emit=False)
+    assert rc_cmp == EXIT_OK and "wire_shape" not in env_cmp["data"]["diagnostics"][0]
+
+    rc_full, env_full = run_cli(["--json", "logs", "trace", "req-v5", "--full"], emit=False)
+    assert rc_full == EXIT_OK and env_full["data"]["diagnostics"][0]["wire_shape"] == {"k": "v"}
+

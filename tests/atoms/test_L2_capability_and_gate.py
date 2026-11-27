@@ -401,3 +401,68 @@ def test_turn_limit_gate_blocks_provider_leg_and_all_credentials_exhausted() -> 
         leg, prov_lim, prof, at_utc=100.0, turn_usage=TurnUsageSnapshot(provider_counts={prov["id"]: 18}),
     )
     assert not res_prov.allowed and "Provider" in res_prov.reason
+
+
+def test_chain_enabled_false_blocks_at_gate_before_other_checks() -> None:
+    prof = profile_for_request_type("TEXT_TOOL")
+    res = evaluate_leg_gate(_make_leg(enabled=True), _make_provider(), prof, at_utc=100.0, chain_enabled=False)
+    assert res.allowed is False
+    assert res.reason == "Leg đang tắt trên dây này"
+
+
+def test_mid_stream_burst_cooldown_skips_degraded_key_and_supports_snapshot_creds() -> None:
+    from app.atoms.L1_persistence.snapshot_records import SnapshotCredential, SnapshotLeg
+    from app.atoms.L2_domain.stream_health_guard import (
+        clear_stream_health_state,
+        record_mid_stream_failure,
+        record_mid_stream_success,
+    )
+
+    clear_stream_health_state()
+    try:
+        prof = profile_for_request_type("TEXT_TOOL")
+        prov = _make_provider()
+        leg_single = _make_leg(id="XING-1", credentials=[{"id": "k1", "status": "active", "cooldown_until": 0.0}])
+        for ts in (990.0, 995.0, 1000.0):
+            record_mid_stream_failure("XING-1", "k1", now=ts)
+
+        # 45s adaptive cooldown (> 15s short window) blocks single-key leg
+        assert has_usable_credential(leg_single, now_ts=1005.0) is False
+        res_blk = evaluate_leg_gate(leg_single, prov, prof, at_utc=1005.0)
+        assert res_blk.allowed is False
+        assert res_blk.reason == "Không có key/OAuth khả dụng"
+
+        # Sibling healthy active key keeps leg usable
+        leg_two = _make_leg(
+            id="XING-1",
+            credentials=[
+                {"id": "k1", "status": "active", "cooldown_until": 0.0},
+                {"id": "k2", "status": "active", "cooldown_until": 0.0},
+            ],
+        )
+        assert has_usable_credential(leg_two, now_ts=1005.0) is True
+
+        # Within <= 15s remaining (1045 - 1035 = 10s), key becomes usable again
+        assert has_usable_credential(leg_single, now_ts=1035.0) is True
+
+        # Verify SnapshotCredential (uses .cred_id, not .id) also honors RAM cooldown
+        snap_cred = SnapshotCredential(
+            cred_id="k1", leg_id="XING-1", cred_type="api_key", label="K1",
+            secret_ciphertext="", masked_value="sk-***", key_fingerprint="fp1",
+            key_generation=1, oauth_email="", oauth_refresh_ciphertext="",
+            oauth_expires_at=0.0, status="active", cooldown_until=0.0, sort_order=0,
+        )
+        snap_leg = SnapshotLeg(
+            id="XING-1", provider_id="prov-1", name="X", model_id="m", enabled=True,
+            entity_revision=1, key_generation=1, capabilities=DEFAULT_LEG_CAPABILITIES,
+            catalog_capabilities=DEFAULT_LEG_CAPABILITIES, protocol_capabilities={},
+            max_context=128000, allow_context_up_to=128000, max_output=8192, allow_output_up_to=8192,
+            time_windows=(), error_script_preset="standard", error_script={}, pricing={},
+            credentials=(snap_cred,),
+        )
+        assert has_usable_credential(snap_leg, now_ts=1005.0) is False
+        record_mid_stream_success("XING-1", "k1")
+        assert has_usable_credential(snap_leg, now_ts=1005.0) is True
+    finally:
+        clear_stream_health_state()
+

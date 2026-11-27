@@ -28,9 +28,37 @@ nh-path-cell {
 }
 
 .nh-path-cell__hop {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.1875rem;
+  margin: 0 -0.1875rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
   font-family: var(--font-mono);
+  font-size: inherit;
   font-weight: 500;
+  line-height: inherit;
   color: var(--text);
+  cursor: pointer;
+  transition: background-color var(--dur-fast, 120ms) var(--ease-standard, ease);
+}
+
+.nh-path-cell__hop:hover {
+  background: var(--accent-soft);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.nh-path-cell__hop:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nh-path-cell__hop {
+    transition: none;
+  }
 }
 
 .nh-path-cell__hop--error {

@@ -67,7 +67,14 @@ export class NhCommandPalette extends LitElement {
 
   private _runLocalAction(act: LocalPaletteAction): void {
     if (act.type === "navigate") {
-      this.dispatchEvent(new CustomEvent("nh-palette-navigate", { bubbles: true, detail: { tab: act.target } }));
+      this.dispatchEvent(new CustomEvent("nh-palette-navigate", {
+        bubbles: true,
+        detail: {
+          tab: act.target,
+          ...(act.logView ? { logView: act.logView } : {}),
+          ...(act.logFilter ? { logFilter: act.logFilter } : {}),
+        },
+      }));
     } else {
       this.dispatchEvent(new CustomEvent("nh-palette-action", { bubbles: true, detail: { action: act.target } }));
     }

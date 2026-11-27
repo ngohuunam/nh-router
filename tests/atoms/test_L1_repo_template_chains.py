@@ -130,3 +130,38 @@ def test_hook_headers_case_insensitive_dedup_and_corrupt_type_override(tmp_path:
         items_map, _ = hydrate_template_items(conn)
         assert items_map["tpl-c"][0]["type"] == "hook"
         assert items_map["tpl-c"][0]["hook_type"] == "override_ua"
+
+
+def test_per_chain_leg_enabled_persist_hydrate_and_validation(tmp_path: Path) -> None:
+    items, leg_ids = normalize_template_items(
+        {
+            "items": [
+                {"type": "leg", "leg_id": "P-1", "enabled": False},
+                {"type": "leg", "leg_id": "P-2", "enabled": True},
+            ]
+        }
+    )
+    assert leg_ids == ["P-1", "P-2"]
+    assert items == [{"type": "leg", "leg_id": "P-1", "enabled": False}, {"type": "leg", "leg_id": "P-2"}]
+
+    with pytest.raises(RoutingRepoError):
+        normalize_template_items({"items": [{"type": "leg", "leg_id": "P-1", "enabled": "invalid-bool"}]})
+
+    db = tmp_path / "chain_leg_toggle.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "m1"})
+        create_leg(conn, {"id": "P-2", "provider_id": "p1", "name": "L2", "model_id": "m2"})
+        replace_template_chains(
+            conn,
+            [{"id": "tpl-1", "name": "Main", "sort_order": 0, "items": items}],
+            100.0,
+            opt_bool_fn=opt_bool,
+        )
+        items_map, legs_map = hydrate_template_items(conn)
+        assert legs_map["tpl-1"] == ("P-1", "P-2")
+        assert items_map["tpl-1"] == ({"type": "leg", "leg_id": "P-1", "enabled": False}, {"type": "leg", "leg_id": "P-2"})

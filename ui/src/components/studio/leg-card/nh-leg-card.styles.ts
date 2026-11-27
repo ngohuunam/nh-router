@@ -46,6 +46,16 @@ export const nhLegCardStyles = /* css */ `
   opacity: 0.75;
 }
 
+.nh-leg-card--chain-disabled {
+  opacity: 0.72;
+  border-style: dashed;
+  background: var(--surface-muted);
+}
+
+.nh-leg-card--chain-disabled.nh-leg-card--selected {
+  border: 2px solid var(--accent);
+}
+
 .nh-leg-card--gate-blocked {
   border-style: dashed;
   border-color: var(--border-strong);
@@ -110,6 +120,61 @@ export const nhLegCardStyles = /* css */ `
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: 4px;
+}
+
+.nh-leg-card__switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.nh-leg-card__switch--disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.nh-leg-card__switch-input {
+  appearance: none;
+  -webkit-appearance: none;
+  inline-size: 1.875rem;
+  block-size: 1.0625rem;
+  margin: 0;
+  border-radius: 9999px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--border-strong);
+  position: relative;
+  cursor: inherit;
+  transition:
+    background-color var(--dur-fast, 120ms) var(--ease-standard, ease),
+    border-color var(--dur-fast, 120ms) var(--ease-standard, ease);
+}
+
+.nh-leg-card__switch-input::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0.125rem;
+  inset-inline-start: 0.125rem;
+  inline-size: 0.6875rem;
+  block-size: 0.6875rem;
+  border-radius: 50%;
+  background-color: #ffffff;
+  transition: transform var(--dur-fast, 120ms) var(--ease-standard, ease);
+}
+
+.nh-leg-card__switch-input:checked {
+  background-color: var(--accent-fill);
+  border-color: var(--accent-fill);
+}
+
+.nh-leg-card__switch-input:checked::before {
+  transform: translateX(0.8125rem);
+}
+
+.nh-leg-card__switch-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .nh-leg-card__dot {
@@ -199,10 +264,17 @@ export const nhLegCardStyles = /* css */ `
     min-inline-size: 2.75rem;
     min-block-size: 2.75rem;
   }
+
+  .nh-leg-card__switch {
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nh-leg-card {
+  .nh-leg-card,
+  .nh-leg-card__switch-input,
+  .nh-leg-card__switch-input::before {
     transition: none;
   }
 }
@@ -213,6 +285,13 @@ export const nhLegCardStyles = /* css */ `
   }
   .nh-leg-card--selected {
     outline: 2px solid Highlight;
+  }
+  .nh-leg-card__switch-input {
+    border: 1px solid ButtonText;
+  }
+  .nh-leg-card__switch-input::before {
+    background-color: ButtonText;
+    forced-color-adjust: none;
   }
 }
 `;

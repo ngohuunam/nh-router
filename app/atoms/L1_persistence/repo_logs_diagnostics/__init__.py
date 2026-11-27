@@ -2,6 +2,10 @@
 from __future__ import annotations
 
 from .atom import (
+    DIAG_Q_COLS,
+    SYS_Q_COLS,
+    _jparse,
+    build_event_where,
     fetch_attempt_id_map,
     get_db_file_sizes,
     get_logging_doctor_stats,
@@ -14,6 +18,10 @@ from .atom import (
 )
 
 __all__ = [
+    "DIAG_Q_COLS",
+    "SYS_Q_COLS",
+    "_jparse",
+    "build_event_where",
     "fetch_attempt_id_map",
     "insert_diagnostic_events",
     "insert_system_events",

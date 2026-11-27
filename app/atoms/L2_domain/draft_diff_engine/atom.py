@@ -51,7 +51,8 @@ class DiffResult:
 def _item_sig(it: Mapping[str, Any]) -> str:
     itype = str(it.get("type") or "")
     if itype == "leg":
-        return str(it.get("leg_id") or "")
+        lid = str(it.get("leg_id") or "")
+        return f"{lid} (tắt)" if it.get("enabled") is False else lid
     if itype == "template":
         return f"@{it.get('template_id') or it.get('sub_template_id') or ''}"
     return f"hook:{it.get('id') or it.get('hook_type') or 'hook'}"
@@ -64,7 +65,10 @@ def _norm_items_cmp(items: Any) -> list[dict[str, Any]]:
             continue
         itype = str(it.get("type") or "")
         if itype == "leg":
-            out.append({"type": "leg", "leg_id": str(it.get("leg_id") or "")})
+            entry: dict[str, Any] = {"type": "leg", "leg_id": str(it.get("leg_id") or "")}
+            if it.get("enabled") is False:
+                entry["enabled"] = False
+            out.append(entry)
         elif itype == "template":
             out.append({"type": "template", "template_id": str(it.get("template_id") or it.get("sub_template_id") or "")})
         else:
@@ -105,7 +109,9 @@ def _compute_diff(
                 aff_tpls.append(tid)
                 l_sigs, d_sigs = [_item_sig(it) for it in l_items], [_item_sig(it) for it in d_items]
                 lines.append(f"Sửa chuỗi của '{t['name']}': {l_sigs} -> {d_sigs}")
-                if len(d_items) == 0 and len(l_items) > 0:
+                l_enabled = {it["leg_id"] for it in l_items if it.get("type") == "leg" and it.get("enabled") is not False}
+                d_disabled = {it["leg_id"] for it in d_items if it.get("type") == "leg" and it.get("enabled") is False}
+                if (len(d_items) == 0 and len(l_items) > 0) or (l_enabled & d_disabled):
                     destr = True
             new_stop = bool(t.get("stop_on_turn_limit", False))
             if new_stop != bool(getattr(lt, "stop_on_turn_limit", False)):

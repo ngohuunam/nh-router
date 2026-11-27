@@ -203,3 +203,25 @@ def test_validate_state_chains_cycles_diamond_and_turn_limit_ceiling(tmp_path: P
     }
     v_good_tl, _ = _validate_state(good_tl, cat, [], check_rev=True, allow_empty_baseline=True)
     assert v_good_tl.valid is True
+
+
+def test_validate_state_warns_when_all_chain_legs_disabled_but_remains_valid(tmp_path: Path) -> None:
+    db = tmp_path / "dval_chain_off.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        leg = create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "m1"})
+    cat = {"providers": [{"id": "p1", "status": "active", "billing_mode": "topup"}], "legs": [leg]}
+    clients = [{"id": "cli-1", "name": "Bot", "enabled": True, "is_internal": False, "assignments": {"TEXT_TOOL": "t1"}}]
+    st = {
+        "templates": [{"id": "t1", "name": "Main", "sort_order": 0, "items": [{"type": "leg", "leg_id": "P-1", "enabled": False}]}],
+        "leg_overrides": {},
+        "client_assignments": {"cli-1": {"TEXT_TOOL": "t1"}},
+    }
+    val, _ = _validate_state(st, cat, clients, check_rev=False)
+    assert val.valid is True
+    assert any("đang tắt toàn bộ leg" in w for w in val.warnings)
+    assert any("đang tắt 100% leg" in w for w in val.warnings)

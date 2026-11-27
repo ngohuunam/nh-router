@@ -84,3 +84,64 @@ def test_m7_r2_log_tag_rejects_oversize_and_control_chars(monkeypatch: pytest.Mo
         assert client.post("/api/logs/requests/req-t1/tags", headers=hdr, json={"tag": "t" * 65}).status_code == 400
         assert client.post("/api/logs/requests/req-t1/tags", headers=hdr, json={"tag": "bad\x00tag"}).status_code == 400
 
+
+def test_logs_export_streaming_all_views_and_filters(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    import json
+    import time
+    from app.atoms.L0_foundation.log_correlation import utc_iso_ms
+    from app.atoms.L1_persistence.repo_logs_diagnostics import insert_diagnostic_events, insert_system_events
+
+    db_file = tmp_path / "export_views.db"
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-secret-export-views")
+    monkeypatch.delenv("NH_ADMIN_TOKEN", raising=False)
+    init_database(db_file)
+    now = time.time()
+    with transaction(db_file) as tx:
+        record_request_log(
+            tx,
+            {
+                "request_id": "req-e1", "timestamp": now - 10, "session_id": "s1", "turn_id": "t1",
+                "client_id": "cli-1", "provider_id": "prov-1", "model_id": "gpt-5",
+                "outcome_category": "recovered", "status_code": 200, "latency_ms": 250.0,
+            },
+            [],
+        )
+        insert_diagnostic_events(
+            tx,
+            [{"ts_utc": utc_iso_ms(now - 5), "severity": "WARNING", "category": "response_drift",
+              "event_code": "EV_DRIFT", "source": "pb", "request_id": "req-e1", "message_redacted": "drift msg"}],
+        )
+        insert_system_events(
+            tx,
+            [{"ts_utc": utc_iso_ms(now - 2), "severity": "ERROR", "category": "lifecycle",
+              "event_code": "SYS_ERR", "component": "tray", "message_redacted": "tray err"}],
+        )
+
+    app = FastAPI()
+    app.state.db_path = db_file
+    app.include_router(router)
+    hdr = {"Origin": "http://127.0.0.1:8000"}
+    with TestClient(app) as client:
+        r_diag = client.get(
+            "/api/logs/export?view=diagnostics&format=json&severity=WARNING&event_code=EV_DRIFT&since=1h",
+            headers=hdr,
+        )
+        assert r_diag.status_code == 200
+        assert r_diag.headers["cache-control"] == "no-store"
+        assert len(r_diag.json()) == 1 and r_diag.json()[0]["event_code"] == "EV_DRIFT"
+
+        r_sys = client.get(
+            "/api/logs/export?view=system&format=jsonl&component=tray&q=tray&since=1h",
+            headers=hdr,
+        )
+        assert r_sys.status_code == 200
+        lines = [json.loads(ln) for ln in r_sys.text.splitlines() if ln.strip()]
+        assert len(lines) == 1 and lines[0]["event_code"] == "SYS_ERR"
+
+        r_trn = client.get("/api/logs/export?view=turns&format=csv&turn_scope=turns&since=1h", headers=hdr)
+        assert r_trn.status_code == 200 and "s1" in r_trn.text
+
+        assert client.get("/api/logs/export?view=requests&sort_by=bad_col", headers=hdr).status_code == 400
+        assert client.get("/api/logs/export?view=diagnostics&severity=BOGUS", headers=hdr).status_code == 400
+
+

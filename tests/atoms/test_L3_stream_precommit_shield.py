@@ -1,0 +1,328 @@
+"""Unit and end-to-end tests for L3_protocol_bridge/stream_precommit_shield."""
+from __future__ import annotations
+
+import asyncio
+import json
+import sqlite3
+
+import httpx
+import pytest
+from protocol_bridge import translate_request
+
+from app.atoms.L0_foundation.log_correlation import LogCorrelationContext, RequestEventCollector, bind_log_context
+from app.atoms.L1_persistence.repo_catalog_clients import add_leg_credential, create_leg, create_provider
+from app.atoms.L1_persistence.repo_logs_diagnostics import get_request_diagnostics_bundle
+from app.atoms.L1_persistence.repo_logs_metrics import get_request_detail
+from app.atoms.L1_persistence.schema_ddl import init_database
+from app.atoms.L1_persistence.snapshot_ram_cache import rebuild_snapshot_from_db
+from app.atoms.L2_domain.capability_and_gate import GateResult
+from app.atoms.L2_domain.error_script_custom_rules import clear_all_failure_streaks
+from app.atoms.L2_domain.routing_overlay_view import CandidateLegDecision, RouteSelection
+from app.atoms.L2_domain.stream_health_guard import (
+    clear_stream_health_state,
+    get_mid_stream_cooldown_until,
+)
+from app.atoms.L3_protocol_bridge.bridge_capability_resolver import (
+    resolve_client_capabilities,
+    resolve_leg_capabilities,
+)
+from app.atoms.L3_protocol_bridge.inbound_adapter import adapt_inbound_request
+from app.atoms.L3_protocol_bridge.stream_and_response_bridge import bridge_proxy_request
+from app.atoms.L3_protocol_bridge.stream_live_sse import iter_live_sse_stream
+from app.atoms.L3_protocol_bridge.stream_log_flusher import StreamPreByteFailure
+from app.atoms.L3_protocol_bridge.stream_precommit_shield import PreCommitSseShield, finalize_post_byte_stream_outcome
+from app.atoms.L3_protocol_bridge.upstream_exec_types import AttemptTrace, ExecutionOptions, OpenUpstreamStream
+
+
+@pytest.fixture(autouse=True)
+def _reset_ram_state():
+    clear_stream_health_state()
+    clear_all_failure_streaks()
+    yield
+    clear_stream_health_state()
+    clear_all_failure_streaks()
+
+
+def _xingchi_prelude_with_delta(delta_text: str) -> bytes:
+    ev_frames = [
+        ("response.created", {"type": "response.created", "sequence_number": 0, "response": {"id": "resp_x1", "model": "gpt-6.1-sol", "status": "in_progress"}}),
+        ("response.in_progress", {"type": "response.in_progress", "sequence_number": 1, "response": {"id": "resp_x1", "model": "gpt-6.1-sol", "status": "in_progress"}}),
+        ("response.output_item.added", {"type": "response.output_item.added", "sequence_number": 2, "output_index": 0, "item": {"id": "msg_0", "type": "message", "status": "in_progress", "role": "assistant", "content": []}}),
+        ("response.content_part.added", {"type": "response.content_part.added", "sequence_number": 3, "item_id": "msg_0", "output_index": 0, "content_index": 0, "part": {"type": "output_text", "text": ""}}),
+        ("response.output_text.delta", {"type": "response.output_text.delta", "sequence_number": 4, "item_id": "msg_0", "output_index": 0, "content_index": 0, "delta": delta_text}),
+        ("response.output_text.done", {"type": "response.output_text.done", "sequence_number": 5, "item_id": "msg_0", "output_index": 0, "content_index": 0, "text": delta_text}),
+        ("response.content_part.done", {"type": "response.content_part.done", "sequence_number": 6, "item_id": "msg_0", "output_index": 0, "content_index": 0, "part": {"type": "output_text", "text": delta_text}}),
+        ("response.output_item.done", {"type": "response.output_item.done", "sequence_number": 7, "output_index": 0, "item": {"id": "msg_0", "type": "message", "status": "completed", "role": "assistant", "content": [{"type": "output_text", "text": delta_text}]}}),
+    ]
+    return b"".join(f"event: {ev}\ndata: {json.dumps(obj)}\n\n".encode("utf-8") for ev, obj in ev_frames)
+
+
+def _make_responses_open_stream(
+    sse_bytes: bytes, *, req_id: str, with_reserved_tool: bool = True, cred: dict | None = None, leg: dict | None = None
+) -> tuple[OpenUpstreamStream, object]:
+    prov = {"id": "prov-xing", "protocol": "openai_responses"}
+    lg = leg or {"id": "XING-1", "provider_id": "prov-xing", "model_id": "gpt-6.1-sol", "error_script_preset": "standard"}
+    rb = resolve_leg_capabilities(prov, lg)
+    payload = {
+        "model": "gpt-6.1-sol",
+        "store": False,
+        "stream": True,
+        "input": [{"type": "message", "role": "user", "content": [{"type": "input_text", "text": "hello"}]}],
+    }
+    if with_reserved_tool:
+        payload["tools"] = [{"type": "function", "name": "web_search", "parameters": {"type": "object", "properties": {}}}]
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/responses", headers={}, payload=payload, client_id="cli-1", request_id=req_id,
+    )
+    tx = translate_request(
+        inbound.original_payload, "openai_responses", "openai_responses",
+        target_model="gpt-6.1-sol", issuer_id="XING-1:c1", session_id=inbound.session_id, capabilities=rb.capabilities,
+    )
+    req = httpx.Request("POST", "https://api.xingchiapi.com/v1/responses")
+    lid = lg["id"] if isinstance(lg, dict) else lg.id
+    att = AttemptTrace(attempt_no=1, leg_id=lid, provider_id=prov["id"], model_id="gpt-6.1-sol", status_code=200, stream=True)
+    os_obj = OpenUpstreamStream(
+        response=httpx.Response(200, headers={"content-type": "text/event-stream"}, content=sse_bytes, request=req),
+        leg=lg, provider=prov, cred=cred or {"id": "c1", "key_generation": 1}, gate=GateResult(True),
+        resolved_bridge=rb, effective_tx=tx, issuer_id="XING-1:c1", attempts=(att,), known_secrets=(),
+    )
+    return os_obj, inbound
+
+
+def test_id479_xingchi_prelude_json_error_delta_held_prebyte_no_leak() -> None:
+    err_json_delta = '{"error":{"message":"gpt-6.1-sol requires Responses for tool calls; this account only supports Chat Completions","type":"invalid_request_error"}}'
+    failed_frame = (
+        "event: response.failed\n"
+        + "data: "
+        + json.dumps({
+            "type": "response.failed",
+            "sequence_number": 8,
+            "response": {
+                "id": "resp_x1",
+                "status": "failed",
+                "output": [],
+                "error": {"code": "upstream_error", "message": err_json_delta},
+            },
+        })
+        + "\n\n"
+    ).encode("utf-8")
+    sse = _xingchi_prelude_with_delta(err_json_delta) + failed_frame
+
+    for reserved_tool in (True, False):
+        os_obj, inbound = _make_responses_open_stream(sse, req_id=f"req-479-{reserved_tool}", with_reserved_tool=reserved_tool)
+        with pytest.raises(StreamPreByteFailure) as exc_info:
+            asyncio.run(
+                iter_live_sse_stream(
+                    os_obj, inbound=inbound, selection=None,
+                    client_caps=resolve_client_capabilities("openai_responses"), sidecar=None,
+                ).__anext__()
+            )
+        assert exc_info.value.status_code == 502
+        assert "this account only supports Chat Completions" in str(exc_info.value)
+        assert exc_info.value.terminal_error is not None
+        assert exc_info.value.terminal_error["code"] == "upstream_error"
+
+
+def test_id376_empty_prelude_plus_codex_metadata_held_prebyte() -> None:
+    codex_frames = (
+        b'event: codex.rate_limits\ndata: {"type":"codex.rate_limits","remaining":99}\n\n'
+        b'event: codex.response.metadata\ndata: {"type":"codex.response.metadata","region":"us"}\n\n'
+        b'event: response.failed\ndata: {"type":"response.failed","sequence_number":8,"response":{"id":"resp_x1","status":"failed","output":[],"error":{"code":"invalid_request_error","message":"The encrypted content 38ef could not be verified."}}}\n\n'
+    )
+    sse = _xingchi_prelude_with_delta("") + codex_frames
+    os_obj, inbound = _make_responses_open_stream(sse, req_id="req-376", with_reserved_tool=False)
+    with pytest.raises(StreamPreByteFailure) as exc_info:
+        asyncio.run(
+            iter_live_sse_stream(
+                os_obj, inbound=inbound, selection=None,
+                client_caps=resolve_client_capabilities("openai_responses"), sidecar=None,
+            ).__anext__()
+        )
+    assert "encrypted content" in str(exc_info.value).lower()
+
+
+def test_healthy_stream_real_text_flushes_immediately_and_empty_200_flushes_on_eof() -> None:
+    shield = PreCommitSseShield()
+    f_created = b'event: response.created\ndata: {"type":"response.created","response":{"id":"r1"}}\n\n'
+    f_delta = b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"hello "}\n\n'
+    assert shield.accept(f_created) == b""
+    assert not shield.committed and shield.buffered_count == 1
+    out = shield.accept(f_delta)
+    assert shield.committed and out == f_created + f_delta
+
+    # Clean EOF with buffered-only lifecycle/JSON-like answer still flushes losslessly
+    shield2 = PreCommitSseShield()
+    f_json_ok = b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"{\\"code\\": 200}"}\n\n'
+    assert shield2.accept(f_created) == b""
+    assert shield2.accept(f_json_ok) == b""
+    flushed = shield2.flush()
+    assert flushed == f_created + f_json_ok and shield2.committed
+
+
+def test_post_byte_midstream_drop_runs_custom_rule_metadata_and_burst_cooldown(tmp_path) -> None:
+    db_path = tmp_path / "post_byte.db"
+    init_database(db_path)
+    with sqlite3.connect(db_path) as conn:
+        create_provider(conn, {
+            "id": "prov-xing", "name": "Xing", "prefix": "XING", "base_url": "https://api.xingchiapi.com",
+            "protocol": "openai_responses", "auth_mode": "api_key", "billing_mode": "topup",
+        })
+        create_leg(conn, {
+            "id": "XING-1", "provider_id": "prov-xing", "name": "XING-1", "model_id": "gpt-6.1-sol",
+            "error_script_preset": "custom",
+            "error_script": {
+                "5xx": [{"action": "next_leg"}], "429": [{"action": "next_leg"}], "4xx": [{"action": "stop"}],
+                "timeout": [{"action": "next_leg"}], "stream_error": [{"action": "stop"}],
+                "key_exhausted": [{"action": "next_leg"}], "turn_limit": [{"action": "next_leg"}],
+                "custom_rules": [{
+                    "id": "cr-fwd", "name": "Forward Stream Cooldown", "status_codes": [502],
+                    "body_pattern": "Unable to forward upstream stream",
+                    "steps": [{"action": "cooldown_key", "seconds": 30}, {"action": "stop"}],
+                }],
+            },
+        })
+        cred = add_leg_credential(conn, "XING-1", {"id": "cred-x1", "label": "k1", "secret": "sk-test-xing-1", "cred_type": "api_key"})
+        conn.commit()
+    snap = rebuild_snapshot_from_db(sqlite3.connect(db_path))
+    lg_snap = snap.legs_by_id["XING-1"]
+    cred_snap = lg_snap.credentials[0]
+
+    # Real reasoning delta commits stream, then mid-stream response.failed drops it
+    mid_drop_sse = (
+        _xingchi_prelude_with_delta("")
+        + b'event: response.reasoning_summary_text.delta\ndata: {"type":"response.reasoning_summary_text.delta","sequence_number":8,"output_index":1,"delta":"thinking step 1"}\n\n'
+        + b'event: response.failed\ndata: {"type":"response.failed","sequence_number":9,"response":{"id":"resp_x1","status":"failed","output":[],"error":{"code":"upstream_error","message":"Unable to forward upstream stream"}}}\n\n'
+    )
+    os_obj, inbound = _make_responses_open_stream(
+        mid_drop_sse, req_id="req-postbyte-1", with_reserved_tool=True, cred=cred_snap, leg=lg_snap,
+    )
+
+    async def _run() -> bytes:
+        with bind_log_context(LogCorrelationContext(request_id="req-postbyte-1", trace_id="trc-pb-1"), collector=RequestEventCollector()):
+            gen = iter_live_sse_stream(
+                os_obj, inbound=inbound, selection=None,
+                client_caps=resolve_client_capabilities("openai_responses"), sidecar=None, db_path=db_path,
+            )
+            return b"".join([ch async for ch in gen])
+
+    out = asyncio.run(_run())
+    assert b"thinking step 1" in out
+    with sqlite3.connect(db_path) as rconn:
+        rconn.row_factory = sqlite3.Row
+        det = get_request_detail(rconn, "req-postbyte-1")
+        bundle = get_request_diagnostics_bundle(rconn, "req-postbyte-1")
+        c_row = rconn.execute("SELECT status, cooldown_until FROM leg_credentials WHERE id = ?", (cred["id"],)).fetchone()
+    assert det is not None and det["status_code"] == 502 and det["final_error_class"] == "stream_error"
+    att = det["attempts"][0]
+    assert att["script_action"] == "stop"
+    assert att["error_code"] == "upstream_error"
+    assert att.get("error_wire_shape_json")
+    assert bundle["attempts"][0]["error_wire_shape"] is not None
+    assert c_row["status"] == "cooldown" and float(c_row["cooldown_until"]) > 0.0
+    wt = next(e for e in bundle["diagnostics"] if e["event_code"] == "NH_WIRE_TRACE")
+    ws = wt["wire_shape"] if isinstance(wt["wire_shape"], dict) else json.loads(wt["wire_shape"])
+    assert ws["ok"] is True
+    assert ws["stages"]["upstream_res"]["error_wire_shape"] is not None
+
+    # 2 more mid-stream failures trip adaptive burst cooldown (threshold=3) and emit NH_STREAM_BURST_COOLDOWN
+    col = RequestEventCollector()
+    with bind_log_context(LogCorrelationContext(request_id="req-burst-3", trace_id="trc-b3"), collector=col):
+        finalize_post_byte_stream_outcome(
+            os_obj, session_id="s1", turn_id="t1", turn_source="test", db_path=None,
+            stream_ok=False, err_cls="stream_error",
+            terminal_error={"code": "upstream_error", "message": "Unable to forward upstream stream"},
+            err_msg="Unable to forward upstream stream",
+        )
+        finalize_post_byte_stream_outcome(
+            os_obj, session_id="s1", turn_id="t1", turn_source="test", db_path=None,
+            stream_ok=False, err_cls="stream_error",
+            terminal_error={"code": "upstream_error", "message": "Unable to forward upstream stream"},
+            err_msg="Unable to forward upstream stream",
+        )
+    assert get_mid_stream_cooldown_until("XING-1", cred["id"]) > 0.0
+    evs = col.drain_with_cap_summary()
+    assert any(e["event_code"] == "NH_STREAM_BURST_COOLDOWN" and e["severity"] == "WARNING" for e in evs)
+
+
+def test_e2e_bridge_prebyte_xingchi_response_failed_fails_over_to_fan1(tmp_path) -> None:
+    db_path = tmp_path / "e2e_failover.db"
+    init_database(db_path)
+    with sqlite3.connect(db_path) as conn:
+        create_provider(conn, {
+            "id": "prov-xing", "name": "Xing", "prefix": "XING", "base_url": "https://xing.example.com",
+            "protocol": "openai_responses", "auth_mode": "api_key", "billing_mode": "topup",
+        })
+        create_provider(conn, {
+            "id": "prov-fan", "name": "Fan", "prefix": "FAN", "base_url": "https://fan.example.com",
+            "protocol": "openai_responses", "auth_mode": "api_key", "billing_mode": "topup",
+        })
+        create_leg(conn, {"id": "XING-1", "provider_id": "prov-xing", "name": "XING-1", "model_id": "gpt-6.1-sol", "error_script_preset": "standard"})
+        create_leg(conn, {"id": "FAN-1", "provider_id": "prov-fan", "name": "FAN-1", "model_id": "gpt-6.1-sol", "error_script_preset": "standard"})
+        add_leg_credential(conn, "XING-1", {"id": "cred-x1", "label": "x1", "secret": "sk-xing-1"})
+        add_leg_credential(conn, "FAN-1", {"id": "cred-f1", "label": "f1", "secret": "sk-fan-1"})
+        conn.execute("INSERT INTO templates (id, name, sort_order, created_at, updated_at) VALUES ('tpl-1', 'T1', 0, 1.0, 1.0)")
+        conn.execute("INSERT INTO template_legs (template_id, leg_id, position) VALUES ('tpl-1', 'XING-1', 0), ('tpl-1', 'FAN-1', 1)")
+        conn.execute(
+            "INSERT INTO clients (id, name, token_hash, token_ciphertext, token_masked, enabled, created_at, updated_at) "
+            "VALUES ('cli-1', 'bao-cao', 'h1', 'ct1', 'sk-c...1', 1, 1.0, 1.0)"
+        )
+        conn.execute("INSERT INTO client_assignments (client_id, request_type, template_id) VALUES ('cli-1', 'TEXT_TOOL', 'tpl-1')")
+        conn.commit()
+    snap = rebuild_snapshot_from_db(sqlite3.connect(db_path))
+    cli = snap.clients_by_id["cli-1"]
+
+    err_json_delta = '{"error":{"message":"gpt-6.1-sol requires Responses for tool calls; this account only supports Chat Completions","type":"invalid_request_error"}}'
+    xing_sse = _xingchi_prelude_with_delta(err_json_delta) + (
+        "event: response.failed\n"
+        + "data: "
+        + json.dumps({
+            "type": "response.failed", "sequence_number": 8,
+            "response": {"id": "resp_x", "status": "failed", "output": [], "error": {"code": "invalid_request_error", "message": err_json_delta}},
+        })
+        + "\n\n"
+    ).encode("utf-8")
+    fan_sse = (
+        b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"resp_f1","model":"gpt-6.1-sol","status":"in_progress"}}\n\n'
+        b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","sequence_number":1,"output_index":0,"delta":"Recovered from FAN-1"}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","sequence_number":2,"response":{"id":"resp_f1","model":"gpt-6.1-sol","status":"completed","output":[{"id":"m1","type":"message","role":"assistant","content":[{"type":"output_text","text":"Recovered from FAN-1"}]}],"usage":{"input_tokens":10,"output_tokens":4}}}\n\n'
+    )
+    calls: list[str] = []
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.host)
+        if request.url.host == "xing.example.com":
+            return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=xing_sse, request=request)
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=fan_sse, request=request)
+
+    payload = {
+        "model": "gpt-6.1-sol", "store": False, "stream": True,
+        "tools": [{"type": "function", "name": "web_search", "parameters": {"type": "object", "properties": {}}}],
+        "input": [{"type": "message", "role": "user", "content": [{"type": "input_text", "text": "check"}]}],
+    }
+
+    async def _run() -> tuple[int, str]:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_handler)) as hc:
+            res = await bridge_proxy_request(
+                endpoint_path="/v1/responses", headers={}, payload=payload, client=cli, snapshot=snap,
+                request_id="req-e2e-failover", db_path=db_path, http_client=hc,
+                options=ExecutionOptions(db_path=db_path, ssrf_resolve_dns=False, pin_dns_ip=False),
+            )
+            assert res.ok and res.status_code == 200 and res.stream_iter is not None
+            body = b"".join([ch async for ch in res.stream_iter]).decode("utf-8")
+            return res.status_code, body
+
+    st, body = asyncio.run(_run())
+    assert st == 200
+    assert "Recovered from FAN-1" in body
+    assert "Chat Completions" not in body
+    assert calls == ["xing.example.com", "xing.example.com", "fan.example.com"]
+    with sqlite3.connect(db_path) as rconn:
+        rconn.row_factory = sqlite3.Row
+        det = get_request_detail(rconn, "req-e2e-failover")
+    assert det is not None and det["outcome_category"] == "recovered" and det["leg_id"] == "FAN-1"
+    assert len(det["attempts"]) == 3
+    assert det["attempts"][0]["error_class"] == "5xx"
+    assert det["attempts"][0]["error_code"] == "invalid_request_error"
+    assert det["attempts"][0]["script_action"] == "retry"
+    assert det["attempts"][1]["script_action"] == "next_leg"
+    assert det["attempts"][2]["leg_id"] == "FAN-1" and det["attempts"][2]["status_code"] == 200

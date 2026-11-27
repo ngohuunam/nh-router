@@ -5,10 +5,10 @@ Layer: L3_protocol_bridge
 Tx: owner
 CLI: none | Tool: none
 Test File: tests/atoms/test_L3_stream_live_sse.py
-Verified At: 2026-11-25
+Verified At: 2026-11-27
 
 ## 1. Trách Nhiệm Nguyên Tử
-Generator SSE trực tiếp (`iter_live_sse_stream`, Tap Mode `RC09`): kiểm tra `has_explicit_non_sse_content_type` trước `create_stream_translator(..., verify_outbound=True)` (đọc body, ném `StreamPreByteFailure` 502 kèm `sse_non_sse_content_type` và redacted `error_wire_shape`), tách từng dòng LF và đệm theo event SSE hoàn chỉnh để không làm mất frame nội dung đứng trước `terminal_error` khi TCP gộp chunk (`aiter_bytes()`), giữ nguyên blank-line terminator `\n\n` trên `err_hit` và luôn chạy `tr.finalize()` kích hoạt 4-stage wire trace + SSE Self-Heal, bảo toàn ranh giới `\n\n` trước `format_sse_error_event` khi cắt cụt trên `pending`, ném `StreamPreByteFailure` (kèm `warnings=tuple(tr.warnings)` & `wire_trace`) chỉ khi `bytes_yielded == 0`, phát frame lỗi SSE đã redact secret nếu lỗi sau byte đầu, ghi HTTP `504` khi mid-stream `err_cls == "timeout"`, gộp `tr.warnings` & phát cảnh báo theo từng attempt qua `merge_live_attempt_traces` + `emit_attempt_bridge_warnings`, và flush log qua `ShieldedLogFlusher` trong `CancelScope(shield=True)`.
+Generator SSE trực tiếp (`iter_live_sse_stream`, Tap Mode `RC09`): kiểm tra `has_explicit_non_sse_content_type` trước `create_stream_translator(..., verify_outbound=True)` (đọc body, ném `StreamPreByteFailure` 502 kèm `sse_non_sse_content_type` và redacted `error_wire_shape`), tách từng dòng LF và đệm qua `PreCommitSseShield` trước byte đầu tiên (giữ các frame vòng đời không nội dung, delta rỗng/khoảng trắng và JSON lỗi mở đầu để `response.failed` giữ trạng thái pre-byte và failover sạch sẽ; xả ngay trên nội dung thật đầu tiên hoặc khi kết thúc sạch), giữ nguyên blank-line terminator `\n\n` trên `err_hit` và luôn chạy `tr.finalize()` kích hoạt 4-stage wire trace + SSE Self-Heal, bảo toàn ranh giới `\n\n` trước `format_sse_error_event` khi cắt cụt trên `pending`, ném `StreamPreByteFailure` (kèm `warnings=tuple(tr.warnings)` & `wire_trace`) khi `bytes_yielded == 0`, phát frame lỗi SSE đã redact secret nếu lỗi sau byte đầu, chạy `finalize_post_byte_stream_outcome` trong `finally:` (cập nhật reactive turn-limit, `step_error_script`, adaptive burst cooldown `NH_STREAM_BURST_COOLDOWN`, và lấy `script_action`/`error_code`/`error_wire_shape`/`final_st` gồm `504` khi timeout), truyền `error_wire_shape` vào `record_wire_trace_event` & `merge_live_attempt_traces`, phát cảnh báo qua `emit_attempt_bridge_warnings`, và flush log qua `ShieldedLogFlusher` trong `CancelScope(shield=True)`.
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
 - `async def iter_live_sse_stream(...) -> AsyncIterator[bytes]`
@@ -19,4 +19,4 @@ Generator SSE trực tiếp (`iter_live_sse_stream`, Tap Mode `RC09`): kiểm tr
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_stream_live_sse.py`
-- Passed: `9/9` PASS (`2026-11-25`, `atom.py`: `240` lines)
+- Passed: `9/9` PASS (`2026-11-27`, `atom.py`: `246` lines)

@@ -6,7 +6,7 @@ Tx: participant
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_repo_template_chains.py
-Verified At: 2026-11-25 18:55
+Verified At: 2026-11-26 23:45
 
 ## 1. Trách Nhiệm Nguyên Tử
 Chuẩn hóa, lưu trữ 2 lượt (tránh lỗi khóa ngoại `sub_template_id`), đồng bộ ngược bảng `template_legs` cho các mục `leg` trực tiếp, và nạp danh sách phần tử có thứ tự (`leg`, `hook`, `template`) từ `template_items` (fallback về `template_legs` nếu là dữ liệu cũ).
@@ -22,4 +22,4 @@ Chuẩn hóa, lưu trữ 2 lượt (tránh lỗi khóa ngoại `sub_template_id`
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_template_chains.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `3/3` (`test_L1_repo_template_chains.py`)
+- Passed: `4/4` (`test_L1_repo_template_chains.py`)

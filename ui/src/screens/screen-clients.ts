@@ -27,7 +27,7 @@ import {
 } from "../lib/draft-store";
 import { icons } from "../lib/icons";
 import { truncateMiddle } from "../lib/format-vi";
-import { pushToast } from "../lib/toast-bus";
+import { navigateTo, pushToast } from "../lib/toast-bus";
 import { renderClientDialogs, type ClientRow } from "./screen-clients-dialogs";
 
 const REQ_TYPES = ["TEXT_TOOL", "VISION", "IMAGE", "VIDEO"] as const;
@@ -102,7 +102,10 @@ export function analyzeClientSlotGate(
     if (!tpl || tplLegs.length === 0) {
       return { kind: "blocked_all_legs", tone: "error", message: "Template rỗng hoặc chưa có leg" };
     }
-    const runnable = tplLegs.filter((lg) => _legRunnable(lg, providersStatus));
+    const activeChainLegs = expandTemplateLegIds(effectiveTplId, templates, new Set(), { onlyEnabled: true })
+      .map((id) => legsById[id])
+      .filter((x): x is ClientGateLeg => Boolean(x));
+    const runnable = activeChainLegs.filter((lg) => _legRunnable(lg, providersStatus));
     if (runnable.length === 0) {
       return { kind: "blocked_all_legs", tone: "error", message: "Mọi leg đang tắt / provider dừng / thiếu key" };
     }
@@ -122,7 +125,7 @@ export function analyzeClientSlotGate(
       ...templates.filter((t) => t.id !== effectiveTextToolTplId),
     ];
     const match = candidates.find((t) =>
-      expandTemplateLegIds(t.id, templates).some((id) => {
+      expandTemplateLegIds(t.id, templates, new Set(), { onlyEnabled: true }).some((id) => {
         const lg = legsById[id];
         return Boolean(lg && _legRunnable(lg, providersStatus) && _legCapOk(lg, mainCap));
       }),
@@ -489,11 +492,14 @@ export class NhScreenClients extends LitElement {
                   key: "actions",
                   label: "Chi tiết",
                   align: "right",
-                  render: (c: ClientRow) => html`<nh-button size="sm" variant="ghost" label="Sửa" @nh-click=${() => {
-                    this.editingClient = c;
-                    this.editName = c.name;
-                    this._openDlg("cli-edit-dlg");
-                  }}></nh-button>`,
+                  render: (c: ClientRow) => html`<span class="nh-row-wrap" style="justify-content:flex-end;gap:0.25rem;">
+                    <nh-button size="sm" variant="ghost" label="Xem Logs" @nh-click=${() => navigateTo({ tab: "logs", clientId: c.id, logFilter: { client_id: c.id } })}></nh-button>
+                    <nh-button size="sm" variant="ghost" label="Sửa" @nh-click=${() => {
+                      this.editingClient = c;
+                      this.editName = c.name;
+                      this._openDlg("cli-edit-dlg");
+                    }}></nh-button>
+                  </span>`,
                 },
               ]}
               .rows=${this.clients}

@@ -409,3 +409,26 @@ def test_draft_simulate_turn_requests_flag(monkeypatch: pytest.MonkeyPatch, tmp_
     st_after = run_cli(["state", "show", "--template", "tpl-chuan", "--json"], emit=False)[1]["data"]
     leg_a1 = next(x for x in st_after["legs"] if x["id"] == "A-1")
     assert leg_a1["error_script"]["turn_limit"] == [{"action": "stop"}]
+
+
+def test_draft_leg_attr_with_template_toggles_per_chain_enabled(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    _seed_env(monkeypatch, tmp_path)
+    _mock_reload(monkeypatch, online=True)
+
+    did = run_cli(["draft", "create", "--base-version", "2", "--json"], emit=False)[1]["data"]["draft_id"]
+    c_off, e_off = run_cli(
+        ["draft", "leg", "attr", did, "--template", "tpl-chuan", "--leg", "A-1", "--attr", "enabled", "--value", "false", "--json"],
+        emit=False,
+    )
+    assert c_off == EXIT_OK and e_off["data"]["enabled"] is False
+    assert e_off["data"]["items"][0] == {"type": "leg", "leg_id": "A-1", "enabled": False}
+
+    c_sim, e_sim = run_cli(["draft", "simulate", did, "--template", "tpl-chuan", "--json"], emit=False)
+    assert c_sim == EXIT_OK and e_sim["data"]["leg_id"] == "A-2"
+
+    c_on, e_on = run_cli(
+        ["draft", "leg", "attr", did, "--template", "tpl-chuan", "--leg", "A-1", "--attr", "enabled", "--value", "true", "--json"],
+        emit=False,
+    )
+    assert c_on == EXIT_OK and e_on["data"]["enabled"] is True
+    assert e_on["data"]["items"][0] == {"type": "leg", "leg_id": "A-1"}

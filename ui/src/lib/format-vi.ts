@@ -55,6 +55,33 @@ export function formatDateTime(tsSeconds: number | null | undefined): string {
   return `${dateStr} ${timeStr}`;
 }
 
+export function formatCompactDateTime(tsSeconds: number | null | undefined): string {
+  if (!tsSeconds) return "—";
+  const d = new Date(tsSeconds > 1e12 ? tsSeconds : tsSeconds * 1000);
+  const dm = d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
+  const hms = d.toLocaleTimeString("vi-VN", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return `${dm} ${hms}`;
+}
+
+export function formatCompactShortDateTime(tsSeconds: number | null | undefined): string {
+  if (!tsSeconds) return "—";
+  const d = new Date(tsSeconds > 1e12 ? tsSeconds : tsSeconds * 1000);
+  const dm = d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
+  const hm = d.toLocaleTimeString("vi-VN", { hour12: false, hour: "2-digit", minute: "2-digit" });
+  return `${dm} ${hm}`;
+}
+
+export function formatDurationCompact(ms: number | null | undefined): string {
+  const n = Number(ms ?? 0);
+  if (!Number.isFinite(n) || n <= 0) return "0ms";
+  if (n < 1000) return `${Math.round(n)}ms`;
+  if (n < 60_000) return `${(n / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}s`;
+  if (n < 3_600_000) {
+    return `${(n / 60_000).toLocaleString("vi-VN", { maximumFractionDigits: n >= 600_000 ? 0 : 1 })}m`;
+  }
+  return `${(n / 3_600_000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}h`;
+}
+
 export function formatDateHeader(date = new Date()): string {
   return date.toLocaleDateString("vi-VN", {
     weekday: "long",

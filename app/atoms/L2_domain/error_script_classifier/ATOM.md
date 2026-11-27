@@ -6,7 +6,7 @@ Tx: owner
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L2_error_script_classifier.py
-Verified At: 2026-11-26 23:05
+Verified At: 2026-11-27
 
 ## 1. Trách Nhiệm Nguyên Tử
 Phân loại lỗi upstream thành các lớp (`5xx`, `429`, `turn_limit`, `4xx`, `timeout`, `stream_error`, `key_exhausted`), tách riêng `403 client_not_allowed` thành lỗi chính sách `force_next_leg=True` không giết key, nhận diện hết số dư/subscription quota/turn limit (`turn_limit_reached`), khử bí mật trong thông điệp lỗi (`sanitize_error_message`), đọc `key_generation` hiện hành và lưu đột biến credential/provider xuống SQLite (`Tx: owner`).
@@ -19,7 +19,8 @@ Phân loại lỗi upstream thành các lớp (`5xx`, `429`, `turn_limit`, `4xx`
 - Chỉ cập nhật credential khớp `expected_key_generation`; xóa `known_secrets` trước khi lưu `last_error`.
 - `persist_credential_success(..., *, refresh: bool = True)` xóa `last_error = ''` khi key đang `active` hoặc tự giải phóng cooldown đã hết hạn (`cooldown_until <= ts`) kèm `refresh_snapshot_from_db(db_path, force=True)` khi mở khóa cooldown, không đụng vào key cooldown chưa hết hạn.
 - HTTP `403` chứa `client_not_allowed` (không phân biệt hoa thường) đi nhánh `4xx`/`client_not_allowed` với `is_client_4xx=False`, `force_next_leg=True` trước `401/403 -> key_exhausted`; `401` và `500` không bị phân loại nhầm.
+- Lỗi relay/pool nhất thời (`is_upstream_relay_pool_error(body_text)`) sau nhánh auth/429/turn_limit được phân loại thành `FailureClassification("5xx", "upstream_relay_error", code or 502, is_client_4xx=False)` trước nhánh client `4xx` để kịch bản `standard` tự retry/next_leg.
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_error_script_classifier.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `5/5` (`test_L2_error_script_classifier.py`) (`atom.py` `226` lines)
+- Passed: `6/6` (`test_L2_error_script_classifier.py`) (`atom.py` `235` lines)

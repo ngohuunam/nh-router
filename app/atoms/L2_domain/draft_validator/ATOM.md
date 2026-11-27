@@ -6,7 +6,7 @@ Tx: owner
 CLI: nhctl draft validate
 Tool: validate
 Test File: tests/atoms/test_L2_draft_validator.py
-Verified At: 2026-11-25 19:50
+Verified At: 2026-11-26 23:45
 
 ## 1. Trách Nhiệm Nguyên Tử
 Định nghĩa kiểu kết quả (`DraftValidationError`, `ValidationResult`), hợp nhất client live (`_merge_live_clients`), chụp trạng thái leg (`_capture_leg_snapshots`), và kiểm tra toàn vẹn bản nháp với 8 quy tắc lỗi + 3 cảnh báo (`validate_draft`).
@@ -21,4 +21,4 @@ Verified At: 2026-11-25 19:50
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_draft_validator.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `5/5` (`test_L2_draft_validator.py`) (`atom.py` `244` lines)
+- Passed: `6/6` (`test_L2_draft_validator.py`) (`atom.py` `245` lines)

@@ -292,8 +292,10 @@ export class NhScreenStudio extends LitElement {
         (prev) => {
           const t = prev.templates.find((x) => x.id === tplId);
           if (t) {
-            const items = getChainItems(t).filter((x) => !(x.type === "leg" && x.leg_id === legId));
-            items.splice(Math.max(0, Math.min(toIndex, items.length)), 0, { type: "leg", leg_id: legId });
+            const curItems = getChainItems(t);
+            const existing = curItems.find((x) => x.type === "leg" && x.leg_id === legId) ?? { type: "leg" as const, leg_id: legId };
+            const items = curItems.filter((x) => !(x.type === "leg" && x.leg_id === legId));
+            items.splice(Math.max(0, Math.min(toIndex, items.length)), 0, existing);
             setTemplateItems(t, items);
           }
           return prev;
@@ -448,6 +450,38 @@ export class NhScreenStudio extends LitElement {
     const ok = await this._commitChainItems(tplId, items, "Không xóa được bước trong dây");
     if (!ok) return;
     this._remapSelectionAfterRemove(tplId, index);
+  }
+
+  private async _setChainLegEnabled(tplId: string, legId: string, nextEnabled?: boolean): Promise<void> {
+    const tpl = this._templates().find((t) => t.id === tplId);
+    const curItem = tpl
+      ? getChainItems(tpl).find((it): it is Extract<ChainItem, { type: "leg" }> => it.type === "leg" && it.leg_id === legId)
+      : undefined;
+    const effNext = typeof nextEnabled === "boolean" ? nextEnabled : curItem?.enabled === false;
+    try {
+      await applyDraftOpWithState(
+        "set_attribute",
+        { template_id: tplId, leg_id: legId, attr: "enabled", value: effNext },
+        (prev, res) => {
+          const t = prev.templates.find((x) => x.id === tplId);
+          if (t) {
+            if (Array.isArray(res.items)) {
+              setTemplateItems(t, res.items as ChainItem[]);
+            } else {
+              const nextItems = getChainItems(t).map((it) => {
+                if (it.type !== "leg" || it.leg_id !== legId) return it;
+                return effNext ? { type: "leg" as const, leg_id: legId } : { type: "leg" as const, leg_id: legId, enabled: false };
+              });
+              setTemplateItems(t, nextItems);
+            }
+          }
+          return prev;
+        },
+        this.version,
+      );
+    } catch (err) {
+      pushToast({ variant: "error", title: "Cập nhật trạng thái leg trên dây thất bại", description: err instanceof Error ? err.message : String(err) });
+    }
   }
 
   private async _setLegAttr(legId: string, attr: string, value: unknown): Promise<void> {
@@ -645,6 +679,12 @@ export class NhScreenStudio extends LitElement {
         if (missing.length > 0) clientGaps.push(`${rt} chưa nối cho ${missing.map((m) => m.name).join(", ")}`);
       }
     }
+    const tplLegItem = tpl
+      ? getChainItems(tpl).find((it): it is Extract<ChainItem, { type: "leg" }> => it.type === "leg" && it.leg_id === leg.id)
+      : undefined;
+    const chainLegEnabled = tplLegItem ? tplLegItem.enabled !== false : true;
+    const effLegEnabled = leg.enabled && chainLegEnabled;
+    const inspStatusLabel = !leg.enabled ? "Tắt toàn hệ thống" : !chainLegEnabled ? "Tắt trên dây này" : "Đang bật";
     return html`<div class="nh-stack">
       ${tplHeader}
       <div class="nh-between" style="align-items:flex-start;">
@@ -655,7 +695,7 @@ export class NhScreenStudio extends LitElement {
           </div>
           <div class="nh-kpi-sub">${this.providersMap[leg.provider_id] || leg.provider_id} · ${leg.model_id}</div>
         </div>
-        <nh-badge size="sm" variant=${leg.enabled ? "success" : "neutral"} dot label=${leg.enabled ? "Đang bật" : "Tạm dừng"}></nh-badge>
+        <nh-badge size="sm" variant=${effLegEnabled ? "success" : "neutral"} dot label=${inspStatusLabel}></nh-badge>
       </div>
       ${cardSt.status === "gate-blocked"
         ? html`<nh-note-box variant="warning" heading="Leg đang bị cổng chặn" message=${`${cardSt.gateReason}. Kiểm tra lại ở tab Providers.`}></nh-note-box>`
@@ -697,7 +737,17 @@ export class NhScreenStudio extends LitElement {
       ${clientGaps.length > 0
         ? html`<nh-note-box variant="info" heading="Mở ở Leg nhưng chưa nối ở Clients" message=${`${clientGaps.join(" · ")} — request loại này sẽ bị trả 422 tới khi nối ở tab Clients.`}></nh-note-box>`
         : nothing}
-      <nh-form-field kind="switch" label="Cho phép tham gia định tuyến" .checked=${leg.enabled} @nh-change=${(e: CustomEvent) => void this._setLegAttr(leg.id, "enabled", e.detail.checked)}></nh-form-field>
+      ${tpl && tplLegItem
+        ? html`<nh-form-field
+            kind="switch"
+            label=${`Bật leg trên dây "${tpl.name}"`}
+            hint=${!leg.enabled ? "Leg đang tắt toàn hệ thống — bật công tắc bên dưới trước." : "Tắt để tạm bỏ qua leg trên dây này mà không cần gỡ ra."}
+            .checked=${effLegEnabled}
+            ?disabled=${!leg.enabled}
+            @nh-change=${(e: CustomEvent) => void this._setChainLegEnabled(tpl.id, leg.id, Boolean(e.detail.checked))}
+          ></nh-form-field>`
+        : nothing}
+      <nh-form-field kind="switch" label="Cho phép tham gia định tuyến" hint="Áp dụng toàn hệ thống cho mọi dây dùng leg này." .checked=${leg.enabled} @nh-change=${(e: CustomEvent) => void this._setLegAttr(leg.id, "enabled", e.detail.checked)}></nh-form-field>
       <div class="nh-stack">
         <span class="nh-kpi-sub" style="font-weight:600;">Cổng năng lực (AND Gate)</span>
         ${CAP_KEYS.map((k) => {
@@ -729,7 +779,10 @@ export class NhScreenStudio extends LitElement {
           <button type="button" class="nh-link-btn" @click=${() => navigateTo({ tab: "providers" })}>Sửa ở Providers →</button>
         </div>
       </div>
-      <nh-button size="sm" variant="secondary" label="Cấu hình kịch bản lỗi 7 lớp…" .icon=${icons.sliders(13)} @nh-click=${() => { this.scriptDlgOpen = true; }}></nh-button>
+      <div class="nh-row-wrap" style="gap:0.5rem;">
+        <nh-button size="sm" variant="secondary" label="Cấu hình kịch bản lỗi 7 lớp…" .icon=${icons.sliders(13)} @nh-click=${() => { this.scriptDlgOpen = true; }}></nh-button>
+        <nh-button size="sm" variant="ghost" label="Xem Logs leg này →" @nh-click=${() => navigateTo({ tab: "logs", legId: leg.id, logFilter: { leg_id: leg.id } })}></nh-button>
+      </div>
     </div>`;
   }
 
@@ -793,14 +846,14 @@ export class NhScreenStudio extends LitElement {
         <div class="nh-stack">
           ${tpls.map((tpl) => {
             const chainItems = getChainItems(tpl);
-            const directLegIds = new Set(
-              chainItems.filter((it): it is Extract<ChainItem, { type: "leg" }> => it.type === "leg").map((it) => it.leg_id),
-            );
+            const directLegItems = chainItems.filter((it): it is Extract<ChainItem, { type: "leg" }> => it.type === "leg");
+            const directLegIds = new Set(directLegItems.map((it) => it.leg_id));
+            const disabledLegCount = directLegItems.filter((it) => it.enabled === false).length;
             const availLegs = this.legs.filter((l) => !directLegIds.has(l.id));
             const availSubchains = tpls.filter((t2) => !wouldSubchainCreateCycle(tpls, tpl.id, t2.id));
             const hookCount = chainItems.filter((it) => it.type === "hook").length;
             const subCount = chainItems.filter((it) => it.type === "template").length;
-            const metaParts = [`${directLegIds.size} leg`];
+            const metaParts = [disabledLegCount > 0 ? `${directLegIds.size} leg (${disabledLegCount} tắt)` : `${directLegIds.size} leg`];
             if (hookCount > 0) metaParts.push(`${hookCount} hook`);
             if (subCount > 0) metaParts.push(`${subCount} dây con`);
 
@@ -869,6 +922,7 @@ export class NhScreenStudio extends LitElement {
                       }
                       const leg = this._effectiveLeg(item.leg_id);
                       if (!leg) return nothing;
+                      const itemEnabled = item.enabled !== false;
                       const caps: NhLegCapChip[] = CAP_KEYS.map((k) => ({
                         key: k,
                         allowed: leg.catalog_capabilities?.[k]?.supported !== false
@@ -876,6 +930,10 @@ export class NhScreenStudio extends LitElement {
                           && leg.capabilities?.[k]?.mode !== "block",
                       }));
                       const cardSt = this._legCardStatus(leg);
+                      const isCardSelected = !this.selectedChainNode
+                        && this.selectedLegId === leg.id
+                        && (!this.selectedTplId || this.selectedTplId === tpl.id
+                          || !tpls.some((t2) => t2.id === this.selectedTplId && getChainItems(t2).some((x) => x.type === "leg" && x.leg_id === leg.id)));
                       return html`<div class="nh-studio-chain-item">
                         ${arrow}
                         <nh-leg-card
@@ -887,14 +945,18 @@ export class NhScreenStudio extends LitElement {
                           .capabilities=${caps}
                           status=${cardSt.status}
                           gate-reason=${cardSt.gateReason}
-                          ?selected=${!this.selectedChainNode && this.selectedLegId === leg.id}
+                          ?chain-disabled=${leg.enabled && !itemEnabled}
+                          ?toggle-disabled=${!leg.enabled}
+                          toggle-title=${!leg.enabled ? "Leg đang tắt toàn hệ thống — bật lại trong Inspector" : (itemEnabled ? "Tạm tắt leg trên dây này" : "Bật lại leg trên dây này")}
+                          paused-reason=${!leg.enabled ? "đã tắt toàn hệ thống — bật ở Inspector" : (!itemEnabled ? "đã tắt trên dây này — bị bỏ qua" : "")}
+                          ?selected=${isCardSelected}
                           ?draft-new=${(tpl.new_leg_ids || []).includes(leg.id)}
                           draggable
                           ?can-move-prev=${idx > 0}
                           ?can-move-next=${idx < chainItems.length - 1}
                           @nh-leg-select=${() => { this.selectedLegId = leg.id; this.selectedTplId = tpl.id; this.selectedChainNode = null; this.hookDraft = null; }}
                           @nh-leg-move=${(e: CustomEvent<{ direction: "prev" | "next" }>) => void this._moveChainItem(tpl.id, idx, idx + (e.detail.direction === "prev" ? -1 : 1))}
-                          @nh-leg-toggle=${() => void this._setLegAttr(leg.id, "enabled", !leg.enabled)}
+                          @nh-leg-toggle=${(e: CustomEvent<{ enabled?: boolean }>) => void this._setChainLegEnabled(tpl.id, leg.id, e.detail?.enabled)}
                           @nh-leg-remove=${() => void this._removeLeg(tpl.id, leg.id)}
                         ></nh-leg-card>
                       </div>`;

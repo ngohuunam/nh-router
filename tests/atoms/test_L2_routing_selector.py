@@ -788,3 +788,45 @@ def test_simulate_tracks_after_failures_and_respects_retry_after_header() -> Non
     assert res3.final_status == 200
     # When after_failures=3, failure #2 still skipped cooldown, next_key rotated to k-2, and failure #2 did NOT leave streak locking k-2
     assert res3.steps[1]["reason"] == "rate limited -> next_key"
+
+
+def test_simulate_and_undo_per_chain_leg_disabled_isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.atoms.L0_foundation.principal_auth import InvocationContext
+    from app.atoms.L2_domain.draft_ops_engine import add_leg, create_draft as ops_create_draft, create_template, set_attribute
+    from app.atoms.L2_domain.draft_verify_commit import commit_draft, undo_version
+
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "unit-test-secret-key-chain-toggle")
+    db_file = tmp_path / "sim_chain_toggle.db"
+    init_database(db_file)
+    with transaction(db_file) as conn:
+        create_provider(conn, {"id": "p1", "name": "Prov1", "prefix": "P", "base_url": "https://api.p1.test", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"})
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "P1", "model_id": "gpt-5"})
+        add_leg_credential(conn, "P-1", {"id": "cred-1", "cred_type": "api_key", "label": "k1", "secret": "sk-test-1111"})
+        create_leg(conn, {"id": "P-2", "provider_id": "p1", "name": "P2", "model_id": "gpt-5-mini"})
+        add_leg_credential(conn, "P-2", {"id": "cred-2", "cred_type": "api_key", "label": "k2", "secret": "sk-test-2222"})
+    ctx = InvocationContext("ui_admin", "ui:local", csrf_verified=True)
+    d1 = ops_create_draft(db_file, ctx)["draft_id"]
+    t_a = create_template(db_file, ctx, d1, id="tpl-a", name="ChainA")["template_id"]
+    add_leg(db_file, ctx, d1, template_id=t_a, leg_id="P-1")
+    add_leg(db_file, ctx, d1, template_id=t_a, leg_id="P-2")
+    t_b = create_template(db_file, ctx, d1, id="tpl-b", name="ChainB")["template_id"]
+    add_leg(db_file, ctx, d1, template_id=t_b, leg_id="P-1")
+    c1 = commit_draft(db_file, ctx, d1, base_version=1)
+
+    d2 = ops_create_draft(db_file, ctx)["draft_id"]
+    set_attribute(db_file, ctx, d2, template_id=t_a, leg_id="P-1", attr="enabled", value=False)
+    c2 = commit_draft(db_file, ctx, d2, base_version=c1.version)
+
+    with sqlite3.connect(db_file) as rconn:
+        snap = rebuild_snapshot_from_db(rconn)
+        res_a = simulate(snap, template_id="tpl-a")
+        assert res_a.final_status == 200 and res_a.leg_id == "P-2"
+        assert res_a.steps[0] == {"leg_id": "P-1", "result": "gate_blocked", "reason": "Leg đang tắt trên dây này"}
+        res_b = simulate(snap, template_id="tpl-b")
+        assert res_b.final_status == 200 and res_b.leg_id == "P-1"
+
+    undo_version(db_file, ctx, target_version=c1.version)
+    with sqlite3.connect(db_file) as rconn:
+        snap_undo = rebuild_snapshot_from_db(rconn)
+        assert simulate(snap_undo, template_id="tpl-a").leg_id == "P-1"
+    assert c2.version > c1.version
