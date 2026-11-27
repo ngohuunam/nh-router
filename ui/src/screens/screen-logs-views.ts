@@ -37,6 +37,20 @@ import type {
   WireTraceShape,
 } from "./screen-logs-state";
 
+const WIRE_TIMELINE_COMPACT_THRESHOLD = 12;
+
+function aggregateWireTimeline(
+  timeline: Array<{ ev: string; count: number }>,
+): Array<{ ev: string; count: number }> {
+  const counts = new Map<string, number>();
+  for (const item of timeline) {
+    const key = String(item.ev || "");
+    const step = typeof item.count === "number" && item.count > 0 ? item.count : 1;
+    counts.set(key, (counts.get(key) ?? 0) + step);
+  }
+  return Array.from(counts, ([ev, count]) => ({ ev, count }));
+}
+
 function renderWireStageCard(title: string, stage: WireStageSummary | undefined) {
   if (!stage) return nothing;
   const isErr = stage.schema_ok === false || (stage.anomalies?.length ?? 0) > 0;
@@ -60,14 +74,26 @@ function renderWireStageCard(title: string, stage: WireStageSummary | undefined)
   if (stage.stop_reason) metaParts.push(`stop=${stage.stop_reason}`);
   if (stage.status) metaParts.push(`status=${stage.status}`);
   if (stage.top_keys?.length) metaParts.push(`keys: ${stage.top_keys.slice(0, 6).join(", ")}`);
+  const rawTimeline = stage.timeline ?? [];
+  const primaryTimeline =
+    rawTimeline.length > WIRE_TIMELINE_COMPACT_THRESHOLD ? aggregateWireTimeline(rawTimeline) : rawTimeline;
+  const isGrouped = rawTimeline.length > WIRE_TIMELINE_COMPACT_THRESHOLD && primaryTimeline.length < rawTimeline.length;
   return html`<div class=${`nh-wire-stage${isErr ? " nh-wire-stage--err" : ""}`}>
     <div class="nh-wire-stage-top">
       <span>${title} ${stage.protocol ? html`<code>${stage.protocol}</code>` : nothing}</span>
       ${stBadge}
     </div>
     ${metaParts.length ? html`<div class="nh-wire-stage-meta">${metaParts.join(" · ")}</div>` : nothing}
-    ${stage.timeline?.length
-      ? html`<div class="nh-wire-timeline">${stage.timeline.map((t) => html`<span class="nh-wire-chip">${t.ev}${t.count > 1 ? ` ×${t.count}` : ""}</span>`)}</div>`
+    ${rawTimeline.length
+      ? html`<div class="nh-wire-timeline">${primaryTimeline.map((t) => html`<span class="nh-wire-chip">${t.ev}${t.count > 1 ? ` ×${t.count}` : ""}</span>`)}</div>
+          ${isGrouped
+            ? html`<details class="nh-wire-timeline-raw">
+                <summary>Gộp ${primaryTimeline.length} loại · Xem chuỗi gốc (${rawTimeline.length} bước)</summary>
+                <div class="nh-wire-timeline nh-wire-timeline--raw">
+                  ${rawTimeline.map((t) => html`<span class="nh-wire-chip">${t.ev}${t.count > 1 ? ` ×${t.count}` : ""}</span>`)}
+                </div>
+              </details>`
+            : nothing}`
       : nothing}
   </div>`;
 }

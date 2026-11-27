@@ -2,6 +2,21 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.5.5] - 2026-11-27
+
+> Agent: **Antigravity** · Session Ref: `fedc138d-b547-461e-891f-048a4263b436`
+
+### Fixed — Gom & Giới Hạn Chiều Cao Wire Trace Timeline Trong Modal Chi Tiết Request
+- **`ui/src/screens/screen-logs-views.ts`:**
+  - Thêm `WIRE_TIMELINE_COMPACT_THRESHOLD = 12` và helper thuần `aggregateWireTimeline()` để gom các chu kỳ sự kiện SSE lặp lại (như `response.reasoning_summary_part.added`, `response.reasoning_summary_text.delta`, `keepalive`) thành tổng số lần (`×N`) theo đúng thứ tự xuất hiện đầu tiên khi `timeline.length > 12`.
+  - Khi danh sách được gom gọn (`primaryTimeline.length < rawTimeline.length`), giữ giao diện mặc định gọn nhẹ kèm khối `<details class="nh-wire-timeline-raw">` (`Gộp X loại · Xem chuỗi gốc (Y bước)`) để người dùng mở xem nguyên chuỗi thô khi cần.
+- **`ui/src/styles/app.css`:**
+  - Cập nhật `.nh-wire-stages` (`align-items: start`) để card dài không kéo giãn cột bên cạnh thành khoảng trống; giới hạn chiều cao `.nh-wire-timeline` (`max-height: 7.5rem; overflow-y: auto; overscroll-behavior: contain`) và `.nh-wire-timeline--raw` (`max-height: 10rem`); thêm `max-width: 100%; overflow-wrap: anywhere` cho `.nh-wire-chip` chống tràn ngang trên mobile (`390px`), chỉ sử dụng design tokens hiện hữu (`tokens.css`).
+
+### Tests & Docs
+- **`ui/src/__tests__/screens.test.ts`:** Thêm unit test cho `renderWireTracePanel` xác minh timeline ngắn (`<= 12`) giữ nguyên hiển thị không sinh `.nh-wire-timeline-raw` và timeline lặp dài (`24` bước) gom đúng tổng số lần + render chuỗi gốc trong `.nh-wire-timeline--raw` (`41/41` files · `178/178` Vitest PASS, `npm run build` PASS).
+- Nâng SemVer `0.5.4 -> 0.5.5` đồng bộ trên `app/__init__.py`, `pyproject.toml`, `ui/package.json`, rebuild `ui/dist/` (`UI_VERSION = "0.5.5"`), cập nhật `SPEC.md`, `README.md`, `AGENTS.md`, `app/AGENTS.md`, `ui/AGENTS.md` (không sửa `app/` ngoại trừ bump version nên `126/126` Micro-Atoms & `docs/backend/*` giữ nguyên).
+
 ## [0.5.4] - 2026-11-27
 
 > Agent: **Antigravity** · Session Ref: `antigravity/20261127-1222`

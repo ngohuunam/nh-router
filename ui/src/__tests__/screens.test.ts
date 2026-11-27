@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { render } from "lit";
+import { renderWireTracePanel } from "../screens/screen-logs-views";
 import "../screens/screen-dashboard";
 import "../screens/screen-studio";
 import "../screens/screen-providers";
@@ -711,5 +713,81 @@ describe("Production Screens (§10–§17)", () => {
     expect(qBar).not.toBeNull();
     expect(qBar?.querySelector("progress")).not.toBeNull();
     expect(qBar?.textContent).toContain("Reset ngày 15");
+  });
+
+  it("nhóm wire timeline lặp dài (> 12 bước) thành tổng số lần và cung cấp chi tiết chuỗi gốc", () => {
+    const shortBox = document.createElement("div");
+    render(
+      renderWireTracePanel({
+        request_id: "req-wire-short",
+        diagnostics: [{
+          event_code: "NH_WIRE_TRACE",
+          wire_shape: {
+            mode: "stream_sse",
+            ok: true,
+            stages: {
+              upstream_res: {
+                protocol: "openai_responses",
+                kind: "stream",
+                frame_count: 3,
+                timeline: [
+                  { ev: "response.created", count: 1 },
+                  { ev: "response.output_text.delta", count: 4 },
+                  { ev: "response.completed", count: 1 },
+                ],
+              },
+            },
+          },
+        }],
+      }),
+      shortBox,
+    );
+    document.body.appendChild(shortBox);
+    expect(shortBox.querySelectorAll(".nh-wire-timeline .nh-wire-chip").length).toBe(3);
+    expect(shortBox.querySelector(".nh-wire-timeline-raw")).toBeNull();
+
+    const longTimeline = Array.from({ length: 8 }, () => [
+      { ev: "response.reasoning_summary_part.added", count: 1 },
+      { ev: "response.reasoning_summary_text.delta", count: 3 },
+      { ev: "keepalive", count: 1 },
+    ]).flat();
+
+    const longBox = document.createElement("div");
+    render(
+      renderWireTracePanel({
+        request_id: "req-wire-long",
+        diagnostics: [{
+          event_code: "NH_WIRE_TRACE",
+          wire_shape: {
+            mode: "stream_sse",
+            ok: true,
+            stages: {
+              upstream_res: {
+                protocol: "openai_responses",
+                kind: "stream",
+                frame_count: 40,
+                timeline: longTimeline,
+              },
+            },
+          },
+        }],
+      }),
+      longBox,
+    );
+    document.body.appendChild(longBox);
+
+    const primaryChips = Array.from(
+      longBox.querySelectorAll<HTMLElement>(".nh-wire-stage > .nh-wire-timeline .nh-wire-chip"),
+    ).map((n) => n.textContent?.trim());
+    expect(primaryChips).toEqual([
+      "response.reasoning_summary_part.added ×8",
+      "response.reasoning_summary_text.delta ×24",
+      "keepalive ×8",
+    ]);
+
+    const rawDetails = longBox.querySelector(".nh-wire-timeline-raw");
+    expect(rawDetails).not.toBeNull();
+    expect(rawDetails?.querySelector("summary")?.textContent).toContain("Gộp 3 loại · Xem chuỗi gốc (24 bước)");
+    expect(rawDetails?.querySelectorAll(".nh-wire-timeline--raw .nh-wire-chip").length).toBe(24);
   });
 });
