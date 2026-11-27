@@ -571,3 +571,65 @@ def test_rem11_lifespan_app_debug_logs_written_when_root_warning(
         app_lgr.setLevel(orig_app)
         reset_bridge_pool()
 
+
+def test_security_headers_pure_asgi_middleware_no_base_http_middleware(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from fastapi.responses import JSONResponse
+    from starlette.middleware.base import BaseHTTPMiddleware
+
+    from app.atoms.L4b_http.http_proxy_auth import ClosingStreamingResponse
+    from app.main import _SecurityHeadersMiddleware, create_app
+
+    monkeypatch.setenv("NH_ROUTER_DB", str(tmp_path / "asgi_sec.db"))
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "unit-test-secret-asgi-sec-012345")
+    try:
+        fastapi_app = create_app(ui_dist_dir=tmp_path / "no-ui")
+        mw_classes = [m.cls for m in fastapi_app.user_middleware]
+        assert _SecurityHeadersMiddleware in mw_classes
+        assert BaseHTTPMiddleware not in mw_classes
+
+        @fastapi_app.get("/_test/custom-nosniff")
+        def _custom_hdr() -> JSONResponse:
+            return JSONResponse({"ok": True}, headers={"X-Content-Type-Options": "custom-val"})
+
+        @fastapi_app.get("/_test/sse-stream")
+        async def _sse_stream() -> ClosingStreamingResponse:
+            async def _gen():
+                yield b"data: ping\n\n"
+
+            return ClosingStreamingResponse(_gen(), media_type="text/event-stream")
+
+        with TestClient(fastapi_app) as client:
+            r_health = client.get("/health")
+            assert r_health.status_code == 200
+            assert r_health.headers.get("x-content-type-options") == "nosniff"
+
+            r_custom = client.get("/_test/custom-nosniff")
+            assert r_custom.status_code == 200
+            vals = [v for k, v in r_custom.headers.raw if k.lower() == b"x-content-type-options"]
+            assert vals == [b"custom-val"]
+
+            r_sse = client.get("/_test/sse-stream")
+            assert r_sse.status_code == 200
+            assert r_sse.headers.get("x-content-type-options") == "nosniff"
+            assert b"data: ping\n\n" in r_sse.content
+
+        # Non-HTTP scope passes straight through untouched
+        seen_scopes: list[dict[str, object]] = []
+
+        async def _inner(scope, receive, send):
+            seen_scopes.append(scope)
+
+        async def _noop(*_a, **_kw):
+            return None
+
+        mw = _SecurityHeadersMiddleware(_inner)
+        asyncio.run(mw({"type": "websocket", "path": "/ws"}, _noop, _noop))
+        assert seen_scopes == [{"type": "websocket", "path": "/ws"}]
+    finally:
+        reset_bridge_pool()
+
+

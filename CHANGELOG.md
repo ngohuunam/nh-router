@@ -2,6 +2,26 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.5.7] - 2026-11-27
+
+> Agent: **Antigravity** · Session Ref: `antigravity/20261127-1601`
+
+### Fixed — Đóng Tất Định Streaming Iterator Khi Client Ngắt Kết Nối & Chống Nhiễm `ContextVar` (`req-084a8e10185e46e7b55304a3077f4586`)
+- **Root Cause (`STREAM-CLOSE-057`, xác minh trên `req-084a8e10185e46e7b55304a3077f4586` `id=776` và 2 ca trước `id=365`, `id=564`):**
+  - Khi client ngắt kết nối trong lúc Starlette `StreamingResponse.stream_response` đang treo tại `await send(...)` (càng dễ xảy ra do `@fastapi_app.middleware("http")` dùng `BaseHTTPMiddleware` với memory object stream không đệm `max_buffer_size=0`), Starlette hủy tác vụ mà **không gọi `body_iterator.aclose()`**. Cả `iter_proxy_sse` lẫn `iter_live_sse_stream` cùng socket upstream và slot semaphore bị treo tới tận lần Gen-2 GC (gây độ trễ ảo tới `628.95s` ở `id=776`), rồi GC chạy đồng thời hai finalizer gây `RuntimeError: aclose(): asynchronous generator is already running` trong `nh-router.log` và làm `iter_live_sse_stream` chạy `finally:` dưới `ContextVar` của tác vụ kích GC (rỗng `trace_id=""` + mất `NH_WIRE_TRACE` ở `id=776`, hoặc ghi đè sang `trace_id`/`RequestEventCollector` của request đồng thời ở `id=365`/`id=564`).
+- **Backend `L3_protocol_bridge` (`0` thay đổi DDL/Schema, giữ nguyên Cache-Safe Priority #1 `AGENTS.md` §0.1):**
+  - `L3_protocol_bridge/stream_live_sse` (`244L`): Chụp `(own_ctx, own_col, own_secs)` ngay khi vào `iter_live_sse_stream` (có fallback `LogCorrelationContext` + `RequestEventCollector` riêng nếu không có outer context), re-bind toàn bộ khối `finally:` (`if not pre_byte:`) bằng `bind_log_context(own_ctx, collector=own_col, active_secrets=own_secs)` và truyền tường minh `trace_id=own_ctx.trace_id` vào `_build_log_bundle` để không bao giờ rỗng `trace_id` hay nhiễm collector request khác.
+  - `L3_protocol_bridge/stream_sse_consumer` (`239L`): Bảo vệ `_PrimedStreamIter.aclose()` kiểm tra `ag_running` và chỉ chặn `RuntimeError` chứa `"already running"` (các `RuntimeError` khác vẫn lan truyền; lặp lại `aclose()` luôn idempotent).
+- **Backend `L4b_http` & `app/main.py`:**
+  - `L4b_http/http_proxy_auth` (`120L`): Thêm và xuất khẩu `ClosingStreamingResponse(StreamingResponse)` bọc `stream_response` trong `try ... finally` với `anyio.CancelScope(shield=True)` để gọi tất định `await aclose()` / `close()` trên `body_iterator` (và `.close()` trên sync iterator gốc bị Starlette bọc bởi `iterate_in_threadpool`); giữ `iter_proxy_sse` tương thích ngược.
+  - `L4b_http/http_proxy` (`118L`): Chuyển nhánh stream sang `ClosingStreamingResponse` truyền trực tiếp `res.stream_iter` (loại bỏ tầng async generator lồng `iter_proxy_sse`) hoặc `res.chunks` khi `None`.
+  - `L4b_http/http_health_sse` (`113L`) & `L4b_http/http_logs_tags_export` (`119L`): Áp dụng `ClosingStreamingResponse` cho `GET /api/events` và `GET /api/logs/export` (DAG 1 chiều `B4` sạch).
+  - `app/main.py` (`357L`): Thay `@fastapi_app.middleware("http")` (`BaseHTTPMiddleware`) bằng pure ASGI `_SecurityHeadersMiddleware` chèn `(b"x-content-type-options", b"nosniff")` trên `http.response.start` khi chưa có (case-insensitive) và cho scope phi-HTTP đi thẳng.
+
+### Tests & Docs
+- **Regression Tests:** Bổ sung test tại `tests/atoms/test_L3_stream_live_sse.py` (`11/11`), `tests/atoms/test_L3_stream_sse_consumer.py` (`8/8`), `tests/atoms/test_L4b_http_proxy_auth.py` (`5/5`), và `tests/integration/test_app_main.py` (`9/9`); toàn bộ L3 (`48/48`), L4b (`31/31`), `test_app_main.py` (`9/9`), `test_arch_guard.py` `B1–B9` (`9/9`), và `tests/test_design_spec.py` PASS.
+- **Docs & Version Sync:** Nâng SemVer `0.5.6 -> 0.5.7` đồng bộ trên `app/__init__.py`, `pyproject.toml`, `ui/package.json`, rebuild `ui/dist/` (`UI_VERSION = "0.5.7"`), cập nhật `SPEC.md` (`STREAM-CLOSE-057`), `README.md`, `AGENTS.md`, `app/AGENTS.md`, `ui/AGENTS.md`, và `ATOM.md` của 6 atoms bị chạm (`stream_live_sse`, `stream_sse_consumer`, `http_proxy_auth`, `http_proxy`, `http_health_sse`, `http_logs_tags_export`). Các tài liệu khác trong `docs/` (CLI/UI/DDL/Turn Limit/Logging spec/Architecture) không cần sửa vì không thay đổi schema DB, hợp đồng REST/SSE, CLI `nhctl`, hay giao diện `ui/src/`.
+
 ## [0.5.6] - 2026-11-27
 
 > Agent: **Antigravity** · Session Ref: `fedc138d-b547-461e-891f-048a4263b436`

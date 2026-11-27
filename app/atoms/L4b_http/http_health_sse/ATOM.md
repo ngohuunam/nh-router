@@ -6,7 +6,7 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L4b_http_health_sse.py
-Verified At: 2026-11-23 09:15
+Verified At: 2026-11-27
 
 ## 1. Trách Nhiệm Nguyên Tử
 Cung cấp FastAPI `router` cho `/health`, `/api/sse/ticket`, `/api/events`, và `/api/internal/reload-snapshot`, đồng thời cung cấp các helper HTTP dùng chung cho tầng `L4b_http`: `SseHub`, truy cập `app.state`, xác thực `require_control_ctx`, chuẩn hóa lỗi `to_http_error`, và wrapper `run_ro` / `run_rw` (ủy quyền transaction cho `L1_persistence/sqlite_tx`).
@@ -36,7 +36,7 @@ Xuất khẩu trong `__init__.py` (`__all__`):
 - `router: APIRouter`:
   - `GET /health` -> `{"status": "ok", "version", "routing_version", "catalog_revision", "active_streams"}`
   - `POST /api/sse/ticket` -> `{"ticket": str}`
-  - `GET /api/events?ticket=...` -> `StreamingResponse(media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})`
+  - `GET /api/events?ticket=...` -> `ClosingStreamingResponse(media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})`
   - `POST /api/internal/reload-snapshot` -> `{"ok": True, "version", "routing_version", "catalog_revision"}`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
@@ -48,5 +48,5 @@ Xuất khẩu trong `__init__.py` (`__all__`):
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_health_sse.py tests/atoms/test_arch_guard.py`
-- Passed: `10/10` (`test_L4b_http_health_sse.py`) PASS (`atom.py = 93` lines)
+- Passed: `10/10` (`test_L4b_http_health_sse.py`) PASS (`atom.py = 113` lines)
 - Chưa verify: Live uvicorn server và `ui/dist/` E2E (thuộc M5.2 / Pha 6).

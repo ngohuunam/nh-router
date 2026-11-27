@@ -698,3 +698,148 @@ def test_rem08_pre_byte_term_error_redacts_nested_secrets_and_rem09_live_latency
     assert det is not None
     assert det["status_code"] == 200
     assert det["attempts"][0]["latency_ms"] >= 20.0
+
+
+def test_live_sse_aclose_under_none_contextvars_preserves_trace_id_and_wire_trace(tmp_path) -> None:
+    import json
+    import sqlite3
+    from app.atoms.L0_foundation.log_correlation import (
+        LogCorrelationContext,
+        RequestEventCollector,
+        bind_log_context,
+        get_event_collector,
+        get_log_context,
+    )
+    from app.atoms.L1_persistence.repo_logs_diagnostics import get_request_diagnostics_bundle
+    from app.atoms.L1_persistence.repo_logs_metrics import get_request_detail
+    from app.atoms.L1_persistence.schema_ddl import init_database
+    from app.atoms.L3_protocol_bridge.upstream_exec_types import AttemptTrace
+
+    db_path = tmp_path / "gc_none_ctx.db"
+    init_database(db_path)
+    prov = {"id": "p-x", "protocol": "openai_responses"}
+    leg = {"id": "l-x", "provider_id": "p-x", "model_id": "gpt-5"}
+    rb = resolve_leg_capabilities(prov, leg)
+    pay = {"model": "gpt-5", "store": False, "stream": True, "input": [{"type": "message", "role": "user", "content": [{"type": "input_text", "text": "hi"}]}]}
+    inb = adapt_inbound_request(endpoint_path="/v1/responses", headers={}, payload=pay, client_id="cli-1", request_id="req-live-gc-none")
+    tx = translate_request(inb.original_payload, "openai_responses", "openai_responses", target_model="gpt-5", issuer_id="l-x:c1", session_id=inb.session_id)
+
+    class _HangingAfterDeltaStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield (
+                b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r1","model":"gpt-5","status":"in_progress"}}\n\n'
+                b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","sequence_number":1,"output_index":0,"delta":"hi"}\n\n'
+            )
+            await asyncio.sleep(30)
+
+    req = httpx.Request("POST", "https://api.openai.com/v1/responses")
+    att = AttemptTrace(attempt_no=1, leg_id="l-x", provider_id="p-x", model_id="gpt-5", status_code=200, stream=True, attempt_uid="req-live-gc-none:a1")
+    os_obj = OpenUpstreamStream(
+        response=httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=_HangingAfterDeltaStream(), request=req),
+        leg=leg, provider=prov, cred={"id": "c1"}, gate=GateResult(True), resolved_bridge=rb,
+        effective_tx=tx, issuer_id="l-x:c1", attempts=(att,), known_secrets=(),
+    )
+
+    async def _run() -> None:
+        ctx = LogCorrelationContext(request_id="req-live-gc-none", trace_id="trc-live-gc-none", attempt_no=1, attempt_uid="req-live-gc-none:a1")
+        with bind_log_context(ctx, collector=RequestEventCollector()):
+            gen = iter_live_sse_stream(
+                os_obj, inbound=inb, selection=None, client_caps=resolve_client_capabilities("openai_responses"),
+                sidecar=None, db_path=db_path,
+            )
+            first = await gen.__anext__()
+            assert b"hi" in first
+        assert get_log_context() is None and get_event_collector() is None
+        await gen.aclose()
+
+    asyncio.run(_run())
+    with sqlite3.connect(db_path) as rconn:
+        rconn.row_factory = sqlite3.Row
+        det = get_request_detail(rconn, "req-live-gc-none")
+        bundle = get_request_diagnostics_bundle(rconn, "req-live-gc-none")
+    assert det is not None
+    assert det["status_code"] == 499
+    assert det["final_error_class"] == "client_disconnected"
+    assert det["trace_id"] == "trc-live-gc-none"
+    wt = next(e for e in bundle["diagnostics"] if e["event_code"] == "NH_WIRE_TRACE")
+    assert wt["request_id"] == "req-live-gc-none"
+    assert wt["trace_id"] == "trc-live-gc-none"
+    ws = wt["wire_shape"] if isinstance(wt["wire_shape"], dict) else json.loads(wt["wire_shape"])
+    assert ws["error_stage"]["code"] == "client_disconnect"
+
+
+def test_live_sse_aclose_under_foreign_contextvars_does_not_hijack_or_steal_collector(tmp_path) -> None:
+    import sqlite3
+    from app.atoms.L0_foundation.log_correlation import (
+        LogCorrelationContext,
+        RequestEventCollector,
+        bind_log_context,
+        get_event_collector,
+        get_log_context,
+        record_context_event,
+    )
+    from app.atoms.L1_persistence.repo_logs_diagnostics import get_request_diagnostics_bundle
+    from app.atoms.L1_persistence.repo_logs_metrics import get_request_detail
+    from app.atoms.L1_persistence.schema_ddl import init_database
+    from app.atoms.L3_protocol_bridge.upstream_exec_types import AttemptTrace
+
+    db_path = tmp_path / "gc_foreign_ctx.db"
+    init_database(db_path)
+    prov = {"id": "p-x", "protocol": "openai_responses"}
+    leg = {"id": "l-x", "provider_id": "p-x", "model_id": "gpt-5"}
+    rb = resolve_leg_capabilities(prov, leg)
+    pay = {"model": "gpt-5", "store": False, "stream": True, "input": [{"type": "message", "role": "user", "content": [{"type": "input_text", "text": "hi"}]}]}
+    inb = adapt_inbound_request(endpoint_path="/v1/responses", headers={}, payload=pay, client_id="cli-1", request_id="req-live-gc-a")
+    tx = translate_request(inb.original_payload, "openai_responses", "openai_responses", target_model="gpt-5", issuer_id="l-x:c1", session_id=inb.session_id)
+
+    class _HangingAfterDeltaStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield (
+                b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r2","model":"gpt-5","status":"in_progress"}}\n\n'
+                b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","sequence_number":1,"output_index":0,"delta":"hi"}\n\n'
+            )
+            await asyncio.sleep(30)
+
+    req = httpx.Request("POST", "https://api.openai.com/v1/responses")
+    att = AttemptTrace(attempt_no=1, leg_id="l-x", provider_id="p-x", model_id="gpt-5", status_code=200, stream=True, attempt_uid="req-live-gc-a:a1")
+    os_obj = OpenUpstreamStream(
+        response=httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=_HangingAfterDeltaStream(), request=req),
+        leg=leg, provider=prov, cred={"id": "c1"}, gate=GateResult(True), resolved_bridge=rb,
+        effective_tx=tx, issuer_id="l-x:c1", attempts=(att,), known_secrets=(),
+    )
+
+    foreign_col = RequestEventCollector()
+
+    async def _run() -> None:
+        ctx_a = LogCorrelationContext(request_id="req-live-gc-a", trace_id="trc-live-gc-a", attempt_no=1, attempt_uid="req-live-gc-a:a1")
+        with bind_log_context(ctx_a, collector=RequestEventCollector()):
+            gen = iter_live_sse_stream(
+                os_obj, inbound=inb, selection=None, client_caps=resolve_client_capabilities("openai_responses"),
+                sidecar=None, db_path=db_path,
+            )
+            assert b"hi" in await gen.__anext__()
+
+        ctx_b = LogCorrelationContext(request_id="req-foreign-b", trace_id="trc-foreign-b", attempt_no=4, attempt_uid="req-foreign-b:a4")
+        with bind_log_context(ctx_b, collector=foreign_col):
+            record_context_event({"severity": "INFO", "category": "routing_gate", "event_code": "NH_GATE_BLOCKED_LEG", "message_redacted": "foreign"})
+            await gen.aclose()
+            assert get_log_context() == ctx_b
+            assert get_event_collector() is foreign_col
+
+    asyncio.run(_run())
+    foreign_events = foreign_col.snapshot()
+    assert len(foreign_events) == 1
+    assert foreign_events[0]["event_code"] == "NH_GATE_BLOCKED_LEG"
+    assert foreign_events[0]["request_id"] == "req-foreign-b"
+
+    with sqlite3.connect(db_path) as rconn:
+        rconn.row_factory = sqlite3.Row
+        det = get_request_detail(rconn, "req-live-gc-a")
+        bundle = get_request_diagnostics_bundle(rconn, "req-live-gc-a")
+    assert det is not None
+    assert det["status_code"] == 499
+    assert det["trace_id"] == "trc-live-gc-a"
+    codes = [e["event_code"] for e in bundle["diagnostics"]]
+    assert codes == ["NH_WIRE_TRACE"]
+    assert bundle["diagnostics"][0]["request_id"] == "req-live-gc-a"
+    assert bundle["diagnostics"][0]["trace_id"] == "trc-live-gc-a"

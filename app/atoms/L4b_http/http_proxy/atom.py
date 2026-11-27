@@ -11,7 +11,7 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse
 from starlette.datastructures import Headers
 
 from app.atoms.L0_foundation.crypto_aead import CryptoError
@@ -22,8 +22,8 @@ from app.atoms.L3_protocol_bridge.log_event_pipeline import record_http_rejectio
 from app.atoms.L3_protocol_bridge.stream_and_response_bridge import bridge_proxy_request
 from app.atoms.L4b_http.http_health_sse import diag_db_path, get_db_path, get_snapshot_store, get_sse_hub
 from app.atoms.L4b_http.http_proxy_auth import (
-    _AUTH_HDRS_BYTES, ProxyAuthError, authenticate_proxy_client, build_proxy_resp_headers,
-    err_json_response, iter_proxy_sse, reject_json_const,
+    _AUTH_HDRS_BYTES, ClosingStreamingResponse, ProxyAuthError, authenticate_proxy_client,
+    build_proxy_resp_headers, err_json_response, reject_json_const,
 )
 from app.config import get_settings
 
@@ -111,8 +111,8 @@ async def proxy_post(request: Request, model: str | None = None) -> Any:  # noqa
         err_body = res.body or {"error": {"message": "Proxy request failed", "code": res.outcome_category or "proxy_error"}}
         return JSONResponse(err_body, status_code=res.status_code, headers=hdrs)
     if res.is_stream:
-        return StreamingResponse(
-            iter_proxy_sse(res.stream_iter, res.chunks), status_code=res.status_code,
-            media_type="text/event-stream", headers=hdrs,
+        stream_src: Any = res.stream_iter if res.stream_iter is not None else res.chunks
+        return ClosingStreamingResponse(
+            stream_src, status_code=res.status_code, media_type="text/event-stream", headers=hdrs,
         )
     return JSONResponse(res.body if res.body is not None else {}, status_code=res.status_code, headers=hdrs)

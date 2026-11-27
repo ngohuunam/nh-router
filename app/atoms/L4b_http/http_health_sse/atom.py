@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Header, Query, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse
 
 from app.atoms.L0_foundation.principal_auth import (
     InvocationContext,
@@ -33,6 +33,7 @@ from app.atoms.L4b_http.http_control_support import (
     run_rw,
     to_http_error,
 )
+from app.atoms.L4b_http.http_proxy_auth import ClosingStreamingResponse
 from app.config import get_settings
 
 router = APIRouter()
@@ -60,7 +61,7 @@ def post_sse_ticket(request: Request) -> JSONResponse:
 
 
 @router.get("/api/events")
-async def get_events(request: Request, ticket: str | None = Query(default=None)) -> StreamingResponse:
+async def get_events(request: Request, ticket: str | None = Query(default=None)) -> ClosingStreamingResponse:
     try:
         rec = get_sse_tickets(request).require_consume(ticket)
         ctx = InvocationContext(rec.principal, rec.actor_id, csrf_verified=True)
@@ -76,7 +77,7 @@ async def get_events(request: Request, ticket: str | None = Query(default=None))
         raise http_exc from exc
     snap = get_snapshot_store(request).get_current_snapshot()
     init_data = {"routing_version": snap.version, "catalog_revision": snap.catalog_rev, "principal": rec.principal}
-    return StreamingResponse(
+    return ClosingStreamingResponse(
         get_sse_hub(request).stream_events(init_data),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},

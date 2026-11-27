@@ -15,7 +15,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.routing import BaseRoute, Match
-from starlette.types import Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.atoms.L0_foundation.principal_auth import SseTicketStore
 from app.atoms.L1_persistence.repo_catalog_clients import clean_expired_cooldowns
@@ -58,6 +58,26 @@ from app.config import get_settings
 
 LOGGER = logging.getLogger(__name__)
 DEFAULT_RETENTION_INTERVAL_SEC = 3600.0
+
+
+class _SecurityHeadersMiddleware:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def _send(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers") or [])
+                if not any(k.lower() == b"x-content-type-options" for k, _ in headers):
+                    headers.append((b"x-content-type-options", b"nosniff"))
+                    message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, _send)
 
 
 class _SpaStaticFiles(StaticFiles):
@@ -316,12 +336,7 @@ def create_app(
                     detach_runtime_file_handlers()
 
     fastapi_app = FastAPI(title=settings.app_name, version=settings.version, lifespan=lifespan)
-
-    @fastapi_app.middleware("http")
-    async def _security_headers(request: Any, call_next: Any) -> Any:
-        resp = await call_next(request)
-        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
-        return resp
+    fastapi_app.add_middleware(_SecurityHeadersMiddleware)
 
     for r in (
         health_sse_router,

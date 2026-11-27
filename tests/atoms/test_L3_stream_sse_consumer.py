@@ -347,3 +347,64 @@ def test_rem09_merge_live_attempt_traces_updates_latency_on_stream_ok() -> None:
         (), stream_ok=True, final_st=200, err_cls="", err_msg="", ms=0.0,
     )
     assert preserved[-1].latency_ms == 15.0
+
+
+def test_primed_stream_iter_aclose_idempotent_and_guards_running_asyncgen() -> None:
+    import pytest
+
+    # Subcase A: real async generator already running inside its finally during concurrent aclose()
+    async def _run_concurrent_close() -> None:
+        entered_finally = asyncio.Event()
+        release_finally = asyncio.Event()
+
+        async def _inner():
+            try:
+                yield b"chunk1"
+                await asyncio.sleep(30)
+            finally:
+                entered_finally.set()
+                await release_finally.wait()
+
+        gen = _inner()
+        first = await gen.__anext__()
+        it = _PrimedStreamIter(first, gen)
+
+        t1 = asyncio.create_task(gen.aclose())
+        await entered_finally.wait()
+        assert gen.ag_running is True
+        await it.aclose()
+        await it.aclose()
+        release_finally.set()
+        await t1
+
+    asyncio.run(_run_concurrent_close())
+
+    # Subcase B: RuntimeError("aclose(): asynchronous generator is already running") is suppressed & double-close is idempotent
+    calls = {"n": 0}
+
+    class _AlreadyRunningInner:
+        async def __anext__(self) -> bytes:
+            raise StopAsyncIteration
+
+        async def aclose(self) -> None:
+            calls["n"] += 1
+            raise RuntimeError("aclose(): asynchronous generator is already running")
+
+    async def _run_runtime_err() -> None:
+        it = _PrimedStreamIter(b"first", _AlreadyRunningInner())
+        await it.aclose()
+        await it.aclose()
+
+    asyncio.run(_run_runtime_err())
+    assert calls["n"] == 1
+
+    # Subcase C: unrelated RuntimeError is NOT swallowed
+    class _OtherRuntimeErrInner:
+        async def __anext__(self) -> bytes:
+            raise StopAsyncIteration
+
+        async def aclose(self) -> None:
+            raise RuntimeError("unexpected close failure")
+
+    with pytest.raises(RuntimeError, match="unexpected close failure"):
+        asyncio.run(_PrimedStreamIter(b"first", _OtherRuntimeErrInner()).aclose())

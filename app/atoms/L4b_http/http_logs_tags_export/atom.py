@@ -9,7 +9,6 @@ from collections.abc import Iterator
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, Query, Request
-from fastapi.responses import StreamingResponse
 
 from app.atoms.L0_foundation.principal_auth import Permission
 from app.atoms.L1_persistence import repo_logs_metrics as _repo
@@ -20,6 +19,7 @@ from app.atoms.L4b_http.http_logs_filter_params import (
     build_log_filters, parse_opt_int_param, parse_request_log_filters, parse_sev_param,
 )
 from app.atoms.L4b_http.http_logs_sessions import parse_session_extras
+from app.atoms.L4b_http.http_proxy_auth import ClosingStreamingResponse
 
 router = APIRouter()
 _EXPORT_VIEWS = frozenset(("requests", "turns", "sessions", "diagnostics", "system"))
@@ -78,7 +78,7 @@ def api_get_logs_export(
     severity: str = "", min_severity: str = "", category: str = "", event_code: str = "",
     source: str = "", component: str = "", request_id: str = "",
     flt: dict[str, Any] = Depends(parse_request_log_filters),
-) -> StreamingResponse:
+) -> ClosingStreamingResponse:
     require_control_ctx(request, Permission.LOGS_EXPORT)
     if fmt not in _EXPORT_MEDIA or view not in _EXPORT_VIEWS:
         raise to_http_error(ValueError(f"Invalid export format/view: {fmt!r}/{view!r}"))
@@ -113,7 +113,7 @@ def api_get_logs_export(
             yield from _repo.iter_export_logs(rx, fmt=fmt, view=view, max_rows=max_rows, **exp_kwargs)
 
     disp = f'attachment; filename="nh-router-logs-{view}.{fmt}"'
-    return StreamingResponse(
+    return ClosingStreamingResponse(
         _stream(), media_type=_EXPORT_MEDIA[fmt],
         headers={"Content-Disposition": disp, "Cache-Control": "no-store"},
     )

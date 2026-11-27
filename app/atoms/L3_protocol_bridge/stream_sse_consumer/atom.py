@@ -70,10 +70,15 @@ class _PrimedStreamIter:
         if self._closed:
             return
         self._closed = True
-        if self._inner is not None and callable(fn := getattr(self._inner, "aclose", None)):
+        inner = self._inner
+        if inner is not None and not getattr(inner, "ag_running", False) and callable(fn := getattr(inner, "aclose", None)):
             with bind_log_context(self._ctx, collector=self._collector, active_secrets=self._secrets):
                 with anyio.CancelScope(shield=True):
-                    await fn()
+                    try:
+                        await fn()
+                    except RuntimeError as exc:
+                        if "already running" not in str(exc):
+                            raise
 
 
 def encode_sse_lines(

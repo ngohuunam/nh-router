@@ -1,4 +1,4 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.5.6-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.5.7-greenfield`)
 
 > **Đọc file này ĐẦU TIÊN khi mở phiên `"dev be tiếp"` hoặc chạm vào `d:\Code\nh-router\app\`.**  
 > Đây là điểm vào điều phối triển khai Backend greenfield theo kiến trúc **126 Folder-per-Atom**, **Agent-First (`nhctl`)**, **100% tương thích FE đã build (`ui/dist/`)**, và **`protocol-bridge-conformant: 1.0.0`**.
@@ -9,8 +9,8 @@
 
 - **QUY TẮC BẮT BUỘC NÂNG VERSION (`MANDATORY VERSION BUMP RULE` — xem `d:\Code\nh-router\AGENTS.md` §0):** Mọi chỉnh sửa code (BE hoặc UI) đều PHẢI tăng `SemVer` đồng bộ trong `app/__init__.py` (`app/config.py` đọc trực tiếp), `pyproject.toml`, `ui/package.json`, build lại `ui/dist/` khi sửa UI, và đồng bộ docs để pass `tests/test_design_spec.py::test_version_single_source_of_truth_synced`.
 - **NGUYÊN TẮC BẤT BIẾN — CACHE-SAFE PRIORITY #1 (`d:\Code\nh-router\AGENTS.md` §0.1):** Mọi thiết kế routing/retry/adaptive PHẢI giữ bám dính `(leg_id, cred_id)` để bảo toàn Prompt Cache và `encrypted_content`; **CẤM** xoay/hạ ưu tiên key sớm sau `1–2` lỗi đơn lẻ; chỉ cooldown khi gặp lỗi hệ thống lặp lại (`>= 3` lần trong `900s`) hoặc `429`/dead/`turn_limit`.
-- **Phiên bản mục tiêu:** `0.5.6` (`v0.5.6-greenfield` — **`126/126` atoms `APPROVED`**, **Pha 0–6 (`M0–M6`) DONE** + **M7 Quality Rounds 1–2 DONE** + **Sync `protocol-bridge` (`41` exports, `wire_trace`, `"include"`, `keepalive`)** + **System Tray** + **Logging `v0.4.0`** + **Wire Trace `0.3.7`** + **Audit `0.3.8` (`BUG-01..20`)** + **Backlog `0.3.9` (`REM-01..20`, `EX-04`)** + **Turn Limit 3 cấp `0.4.0–0.4.1/0.4.7`** + **Audit sâu `0.4.2` (`BUG-21..77`, đóng `D3`, `D4`, `EX-02`, `EX-03`)** + **Probe URL fix `0.4.4`** + **Nâng cấp `0.4.8` (`M1–M4 + M6`) & `0.4.9–0.4.16`** + **Đại tu Filter Logs `v0.5.0`** + **Limit Usage 3 cấp & Bảng Sessions `v0.5.1`** + **UI 1-Line Dense Rows `v0.5.2`** + **Pre-Commit SSE Shield & Cache-Safe Stream Resilience `v0.5.3–0.5.4` (`2` atoms mới, `0` thay đổi DDL)** + **Wire Timeline Compact UI `v0.5.5`** + **Bỏ qua lặng lẽ leg tạm dừng & Simulate `skipped` `v0.5.6`**, `L0_foundation` `6`, `L1_persistence` `31`, `L2_domain` `27`, `L3_protocol_bridge` `23`, `L4a_cli` `19`, `L4b_http` `20`, cộng `app/main.py` & `app/cli/tray.py`; **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`**).
-- **Trạng thái Frontend (`ui/`):** Web UI (`31/31` component `APPROVED`, `41` file · `179/179` Vitest PASS với `0` cảnh báo Lit, `ui/dist/` đã build `v0.5.6`). **TUYỆT ĐỐI CẤM SỬA `d:\Code\nh-router\ui\`** khi chỉ dev Backend thuần túy (`Rule B10`). Backend phải mount `ui/dist/` tại `"/"` ở `app/main.py` và khớp 100% REST/SSE hợp đồng đã khóa.
+- **Phiên bản mục tiêu:** `0.5.7` (`v0.5.7-greenfield` — **`126/126` atoms `APPROVED`**, **Pha 0–6 (`M0–M6`) DONE** + **M7 Quality Rounds 1–2 DONE** + **Sync `protocol-bridge` (`41` exports, `wire_trace`, `"include"`, `keepalive`)** + **System Tray** + **Logging `v0.4.0`** + **Wire Trace `0.3.7`** + **Audit `0.3.8` (`BUG-01..20`)** + **Backlog `0.3.9` (`REM-01..20`, `EX-04`)** + **Turn Limit 3 cấp `0.4.0–0.4.1/0.4.7`** + **Audit sâu `0.4.2` (`BUG-21..77`, đóng `D3`, `D4`, `EX-02`, `EX-03`)** + **Probe URL fix `0.4.4`** + **Nâng cấp `0.4.8` (`M1–M4 + M6`) & `0.4.9–0.4.16`** + **Đại tu Filter Logs `v0.5.0`** + **Limit Usage 3 cấp & Bảng Sessions `v0.5.1`** + **UI 1-Line Dense Rows `v0.5.2`** + **Pre-Commit SSE Shield & Cache-Safe Stream Resilience `v0.5.3–0.5.4` (`2` atoms mới, `0` thay đổi DDL)** + **Wire Timeline Compact UI `v0.5.5`** + **Bỏ qua lặng lẽ leg tạm dừng & Simulate `skipped` `v0.5.6`** + **Deterministic Stream Close & ContextVar Isolation `v0.5.7` (`ClosingStreamingResponse`, pure ASGI `_SecurityHeadersMiddleware`, `stream_live_sse`/`stream_sse_consumer`)**, `L0_foundation` `6`, `L1_persistence` `31`, `L2_domain` `27`, `L3_protocol_bridge` `23`, `L4a_cli` `19`, `L4b_http` `20`, cộng `app/main.py` & `app/cli/tray.py`; **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`**).
+- **Trạng thái Frontend (`ui/`):** Web UI (`31/31` component `APPROVED`, `41` file · `179/179` Vitest PASS với `0` cảnh báo Lit, `ui/dist/` đã build `v0.5.7`). **TUYỆT ĐỐI CẤM SỬA `d:\Code\nh-router\ui\`** khi chỉ dev Backend thuần túy (`Rule B10`). Backend phải mount `ui/dist/` tại `"/"` ở `app/main.py` và khớp 100% REST/SSE hợp đồng đã khóa.
 - **Hai bề mặt Backend:**
   1. **Bề mặt chính (Primary — Agent-First):** CLI `nhctl ... --json` (`L4a_cli`, xây ở **Pha 4A** ngay sau `L2_domain`, trước HTTP).
   2. **Bề mặt phụ (Secondary — UI & Proxy):** HTTP Proxy 4×4 + REST/SSE (`L4b_http`, xây ở **Pha 5**) phục vụ `ui/dist/` và coding agents từ xa.
@@ -118,9 +118,9 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **Pha 4B** | `L3_protocol_bridge` | 62 | `L3_protocol_bridge/outbound_wire_headers` | `test_L3_outbound_wire_headers.py` | `APPROVED` (`228L`, `4/4`) |
 | **Pha 4B** | `L3_protocol_bridge` | 63 | `L3_protocol_bridge/sse_event_hub` | `test_L3_sse_event_hub.py` | `APPROVED` (`116L`, `2/2`) |
 | **Pha 4B** | `L3_protocol_bridge` | 64 | `L3_protocol_bridge/stream_and_response_bridge` | `test_L3_stream_and_response_bridge.py` | `APPROVED` (`250L`, `22/22`) |
-| **Pha 4B** | `L3_protocol_bridge` | 65 | `L3_protocol_bridge/stream_live_sse` | `test_L3_stream_live_sse.py` | `APPROVED` (`246L`, `9/9`) |
+| **Pha 4B** | `L3_protocol_bridge` | 65 | `L3_protocol_bridge/stream_live_sse` | `test_L3_stream_live_sse.py` | `APPROVED` (`244L`, `11/11`) |
 | **Pha 4B** | `L3_protocol_bridge` | 66 | `L3_protocol_bridge/stream_log_flusher` | `test_L3_stream_log_flusher.py` | `APPROVED` (`241L`, `4/4`) |
-| **Pha 4B** | `L3_protocol_bridge` | 67 | `L3_protocol_bridge/stream_sse_consumer` | `test_L3_stream_sse_consumer.py` | `APPROVED` (`234L`, `7/7`) |
+| **Pha 4B** | `L3_protocol_bridge` | 67 | `L3_protocol_bridge/stream_sse_consumer` | `test_L3_stream_sse_consumer.py` | `APPROVED` (`239L`, `8/8`) |
 | **Pha 4B** | `L3_protocol_bridge` | 68 | `L3_protocol_bridge/upstream_attempt_io` | `test_L3_upstream_attempt_io.py` | `APPROVED` (`236L`, `8/8`) |
 | **Pha 4B** | `L3_protocol_bridge` | 69 | `L3_protocol_bridge/upstream_exec_types` | `test_L3_upstream_exec_types.py` | `APPROVED` (`249L`, `4/4`) |
 | **Pha 4B** | `L3_protocol_bridge` | 70 | `L3_protocol_bridge/upstream_http_executor` | `test_L3_upstream_http_executor.py` | `APPROVED` (`248L`, `26/26`) |
@@ -134,11 +134,11 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **Pha 5** | `L4b_http` | 78 | `L4b_http/http_catalog_probe` | `test_L4b_http_catalog_probe.py` | `APPROVED` (`103L`, `3/3`) |
 | **Pha 5** | `L4b_http` | 79 | `L4b_http/http_clients` | `test_L4b_http_clients.py` | `APPROVED` (`104L`, `4/4`) |
 | **Pha 5** | `L4b_http` | 80 | `L4b_http/http_control_support` | `test_L4b_http_control_support.py` | `APPROVED` (`120L`, `3/3`) |
-| **Pha 5** | `L4b_http` | 81 | `L4b_http/http_health_sse` | `test_L4b_http_health_sse.py` | `APPROVED` (`112L`, `10/10`) |
+| **Pha 5** | `L4b_http` | 81 | `L4b_http/http_health_sse` | `test_L4b_http_health_sse.py` | `APPROVED` (`113L`, `10/10`) |
 | **Pha 5** | `L4b_http` | 82 | `L4b_http/http_logs_dashboard` | `test_L4b_http_logs_dashboard.py` | `APPROVED` (`114L`, `4/4`) |
-| **Pha 5** | `L4b_http` | 83 | `L4b_http/http_logs_tags_export` | `test_L4b_http_logs_tags_export.py` | `APPROVED` (`113L`, `4/4`) |
+| **Pha 5** | `L4b_http` | 83 | `L4b_http/http_logs_tags_export` | `test_L4b_http_logs_tags_export.py` | `APPROVED` (`119L`, `4/4`) |
 | **Pha 5** | `L4b_http` | 84 | `L4b_http/http_proxy` | `test_L4b_http_proxy.py` | `APPROVED` (`118L`, `12/12`) |
-| **Pha 5** | `L4b_http` | 85 | `L4b_http/http_proxy_auth` | `test_L4b_http_proxy_auth.py` | `APPROVED` (`119L`, `3/3`) |
+| **Pha 5** | `L4b_http` | 85 | `L4b_http/http_proxy_auth` | `test_L4b_http_proxy_auth.py` | `APPROVED` (`120L`, `5/5`) |
 | **Pha 5** | `L4b_http` | 86 | `L4b_http/http_routing` | `test_L4b_http_routing.py` | `APPROVED` (`62L`, `11/11`) |
 | **Pha 5** | `L4b_http` | 87 | `L4b_http/http_routing_drafts` | `test_L4b_http_routing_drafts.py` | `APPROVED` (`74L`, `2/2`) |
 | **Desktop** | `L4a_cli` | 88 | `L4a_cli/cli_tray_icon` | `test_L4a_cli_tray_icon.py` | `APPROVED` (`195L`, `3/3`) |
