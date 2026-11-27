@@ -198,14 +198,14 @@ async def iter_live_sse_stream(
                 await open_stream.aclose()
             finally:
                 if not pre_byte:
+                    ms = (time.perf_counter() - start_mono) * 1000.0 if start_mono else 0.0
                     sa, ec_code, err_ws, final_st = finalize_post_byte_stream_outcome(
                         open_stream, session_id=inbound.session_id, turn_id=inbound.turn_id,
                         turn_source=inbound.turn_source, db_path=db_path, stream_ok=stream_ok, aborted=aborted,
                         err_cls=err_cls, terminal_error=tr.terminal_error if tr is not None else None,
-                        err_msg=err_msg, ts=time.time(),
+                        err_msg=err_msg, ts=time.time(), duration_s=(ms / 1000.0) if start_mono else None,
                     )
                     tr_w = tuple(tr.warnings) if tr is not None else ()
-                    ms = (time.perf_counter() - start_mono) * 1000.0 if start_mono else 0.0
                     cat = ("recovered" if open_stream.has_prior_error else "success") if stream_ok else "final_error"
                     eff_atts = merge_live_attempt_traces(
                         open_stream, tr_w, stream_ok=stream_ok, final_st=final_st, err_cls=err_cls, err_msg=err_msg,

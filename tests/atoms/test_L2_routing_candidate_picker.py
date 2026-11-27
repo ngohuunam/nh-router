@@ -169,3 +169,32 @@ def test_select_candidate_legs_skips_chain_disabled_leg_only_on_that_chain() -> 
 
     sel_b = select_candidate_legs(view, prof, template_id="tpl-b")
     assert [c.leg["id"] for c in sel_b.usable_legs] == ["L-1", "L-2"]
+
+
+def test_select_candidate_legs_eligible_ignore_turn_aligns_with_mid_stream_cooldown() -> None:
+    from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot
+    from app.atoms.L2_domain.stream_health_guard import clear_stream_health_state, record_mid_stream_failure
+
+    clear_stream_health_state()
+    try:
+        view = _view()
+        view["legs_by_id"]["L-1"]["credentials"] = [
+            {"id": "k1", "status": "active", "max_requests_per_turn": 4, "allow_requests_per_turn": 2},
+            {"id": "k-alt", "status": "active", "max_requests_per_turn": 4, "allow_requests_per_turn": 2},
+        ]
+        # Trip RAM mid-stream burst cooldown (45s > wait_s=15s) on (L-1, k1)
+        for t in (100.0, 200.0, 300.0):
+            record_mid_stream_failure("L-1", "k1", now=t)
+        # Turn limit exhausted on k1 while k1 is ALSO in mid-stream burst cooldown:
+        # _eligible_ignore_turn must skip k1 so NH_TURN_LIMIT_CRED_SKIPPED is NOT falsely emitted for an already cooled key
+        tu = TurnUsageSnapshot(cred_counts={"k1": 2})
+        with bind_log_context(LogCorrelationContext(request_id="req-cd-align"), collector=RequestEventCollector()):
+            sel = select_candidate_legs(
+                view, profile_for_request_type("TEXT_TOOL"), client="cli-1", at_utc=310.0, turn_usage=tu,
+            )
+            assert sel.status_code == 200
+            assert sel.candidates[0].initial_cred["id"] == "k-alt"
+            evs = get_event_collector().snapshot()
+            assert not [e for e in evs if e["event_code"] == "NH_TURN_LIMIT_CRED_SKIPPED"]
+    finally:
+        clear_stream_health_state()

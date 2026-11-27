@@ -326,3 +326,76 @@ def test_e2e_bridge_prebyte_xingchi_response_failed_fails_over_to_fan1(tmp_path)
     assert det["attempts"][0]["script_action"] == "retry"
     assert det["attempts"][1]["script_action"] == "next_leg"
     assert det["attempts"][2]["leg_id"] == "FAN-1" and det["attempts"][2]["status_code"] == 200
+
+
+def test_precommit_shield_ignores_unlimited_keepalive_and_heartbeat_without_exhausting_cap() -> None:
+    shield = PreCommitSseShield(max_frames=16, max_bytes=4096)
+    f_created = b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r_hb"}}\n\n'
+    f_ping = b'event: ping\ndata: {"type": "ping"}\n\n'
+    f_hb_1 = b'event: keepalive\ndata: {"type":"keepalive","sequence_number":1}\n\n'
+    f_hb_2 = b'event: heartbeat\ndata: {"type":"heartbeat"}\n\n'
+    f_comment = b": keepalive\n\n"
+    f_delta = b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","sequence_number":2,"delta":"ok"}\n\n'
+
+    assert shield.accept(f_created) == b""
+    assert shield.accept(f_ping) == b""
+    assert shield.buffered_count == 2  # Anthropic ping IS buffered to preserve exact tap-mode bytes
+    for i in range(25):
+        hb = f_hb_1 if i % 3 == 0 else (f_hb_2 if i % 3 == 1 else f_comment)
+        assert shield.accept(hb) == b""
+        assert not shield.committed
+        assert shield.buffered_count == 2
+
+    # Once committed on real content, buffered frames including ping flush byte-exact and subsequent heartbeats pass through
+    flushed = shield.accept(f_delta)
+    assert shield.committed and flushed == f_created + f_ping + f_delta
+    assert shield.accept(f_hb_1) == f_hb_1
+
+    # Live SSE stream: prelude + 25 keepalives + response.failed must remain pre-byte -> StreamPreByteFailure
+    sse_fail = _xingchi_prelude_with_delta("") + (f_hb_1 * 25) + (
+        b'event: response.failed\ndata: {"type":"response.failed","sequence_number":30,"response":{"id":"r_hb","status":"failed","output":[],"error":{"code":"upstream_error","message":"Unable to forward upstream stream"}}}\n\n'
+    )
+    os_obj, inbound = _make_responses_open_stream(sse_fail, req_id="req-hb-prebyte", with_reserved_tool=False)
+    with pytest.raises(StreamPreByteFailure):
+        asyncio.run(
+            iter_live_sse_stream(
+                os_obj, inbound=inbound, selection=None,
+                client_caps=resolve_client_capabilities("openai_responses"), sidecar=None,
+            ).__anext__()
+        )
+
+
+def test_finalize_post_byte_duration_aware_recovery_respects_60s_threshold() -> None:
+    os_obj, _ = _make_responses_open_stream(b"", req_id="req-dur-rec", with_reserved_tool=False)
+    finalize_post_byte_stream_outcome(
+        os_obj, session_id="s1", turn_id="t1", turn_source="test", db_path=None,
+        stream_ok=False, err_cls="stream_error", terminal_error={"code": "upstream_error", "message": "drop"}, err_msg="drop",
+        ts=100.0,
+    )
+    finalize_post_byte_stream_outcome(
+        os_obj, session_id="s1", turn_id="t1", turn_source="test", db_path=None,
+        stream_ok=False, err_cls="stream_error", terminal_error={"code": "upstream_error", "message": "drop"}, err_msg="drop",
+        ts=390.0,
+    )
+    # Fast 10s + 12s (only 2) stream_ok calls do NOT erase prior 2 drops
+    finalize_post_byte_stream_outcome(
+        os_obj, session_id="s1", turn_id="t1", turn_source="test", db_path=None,
+        stream_ok=True, duration_s=10.0, ts=410.0,
+    )
+    finalize_post_byte_stream_outcome(
+        os_obj, session_id="s1", turn_id="t1", turn_source="test", db_path=None,
+        stream_ok=True, duration_s=12.0, ts=420.0,
+    )
+    assert get_mid_stream_cooldown_until("XING-1", "c1", now=420.0) == 0.0
+    finalize_post_byte_stream_outcome(
+        os_obj, session_id="s1", turn_id="t1", turn_source="test", db_path=None,
+        stream_ok=False, err_cls="stream_error", terminal_error={"code": "upstream_error", "message": "drop"}, err_msg="drop",
+        ts=680.0,
+    )
+    assert get_mid_stream_cooldown_until("XING-1", "c1", now=700.0) == 725.0
+    # Sustained >= 60s stream_ok clears burst cooldown & history
+    finalize_post_byte_stream_outcome(
+        os_obj, session_id="s1", turn_id="t1", turn_source="test", db_path=None,
+        stream_ok=True, duration_s=65.0, ts=710.0,
+    )
+    assert get_mid_stream_cooldown_until("XING-1", "c1", now=710.0) == 0.0

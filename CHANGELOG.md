@@ -2,6 +2,26 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.5.4] - 2026-11-27
+
+> Agent: **Antigravity** · Session Ref: `antigravity/20261127-1222`
+
+### Added & Fixed — Cache-Safe Stream Resilience, Pre-Commit Heartbeat Drop & Telemetry Tap-Mode (`req-b4e7619ab38642dbb80f0534645cb835`)
+- **Nguyên tắc Bất biến (`AGENTS.md` §0.1 & `skills/routing-studio-agent/SKILL.md` §1, §5) — Cache-Safe Là Ưu Tiên Số 1:**
+  - Khóa quy chuẩn bám dính `(leg_id, cred_id)` để bảo toàn Prompt Cache (`78–99%` hit rate) và tính toàn vẹn `encrypted_content` của OpenAI Responses: **cấm** xoay hay hạ ưu tiên key sau `1–2` lỗi đơn lẻ, luôn ưu tiên `retry(1)` cùng key trước `next_key`/`next_leg`, và chỉ cô lập key khi lỗi hệ thống lặp lại (`>= 3` lần trong `900s`).
+- **Backend `L2_domain` (Cache-Safe Adaptive Long-Stream Guard, `0` thay đổi DDL):**
+  - `L2_domain/stream_health_guard` (`153L`): Giữ nguyên `DEFAULT_STREAM_BURST_THRESHOLD = 3` (Cache-Safe, không xoay key trên lỗi đơn lẻ), nới cửa sổ trượt `DEFAULT_STREAM_BURST_WINDOW_S = 180.0 -> 900.0` (15 phút, đủ hứng 3 luồng reasoning dài ~`288s` nối tiếp), thêm backoff lũy tiến `45s -> 90s -> 180s` (`DEFAULT_STREAM_BURST_MAX_COOLDOWN_S = 180.0`), và nâng cấp `record_mid_stream_success(..., duration_s=..., min_recovery_duration_s=60.0, recovery_successes=3)` để tool-call ngắn đơn lẻ không xóa trắng lịch sử rớt long-stream nhưng `3` `200 OK` liên tiếp (khi chưa cooldown) hoặc `1` luồng `>= 60s` vẫn phục hồi sạch bảo toàn Prompt Cache.
+  - `L2_domain/routing_candidate_picker` (`225L`): Đồng bộ `_eligible_ignore_turn` với `get_mid_stream_cooldown_until` trong RAM để telemetry `NH_TURN_LIMIT_CRED_SKIPPED` nhất quán với `capability_and_gate`.
+- **Backend `L3_protocol_bridge` & Companion `protocol-bridge`:**
+  - `L3_protocol_bridge/stream_precommit_shield` (`248L`): Bổ sung `_HEARTBEAT_EVENTS` (`keepalive`, `heartbeat`) vào `_LIFECYCLE_EVENTS` và bỏ qua các frame nhịp tim / comment `:...` thuần túy khi `not self.committed` (không lưu `_buf`, không tiêu tốn trần `max_frames=16`/`max_bytes=4096`) để stream nhiều `keepalive` không xả sớm (trong khi vẫn giữ `event: ping` Anthropic trong `_buf` bảo toàn byte-exact Tap Mode `RC09`); nhận `duration_s` trong `finalize_post_byte_stream_outcome`.
+  - `L3_protocol_bridge/stream_live_sse` (`246L`): Truyền thời lượng thực `duration_s = (ms / 1000.0)` khi `start_mono > 0` vào `finalize_post_byte_stream_outcome`.
+  - `L3_protocol_bridge/wire_trace_recorder` (`246L`): Phân biệt rõ `stage4["kind"] = "stream_tap_passthrough"` (kèm `stream_started=True`, `frame_count`) trên luồng `tap_mode=True` đã bắt đầu gửi byte trước khi đứt thay vì gán nhãn `error_response`.
+  - `D:\Code\protocol-bridge/src/protocol_bridge/stream_responses.py` (`648L`): Bỏ qua `keepalive` và `heartbeat` cùng nhánh `response.metadata` để triệt tiêu cảnh báo `sse_unknown_event_type` / `drift_count` giả.
+
+### Tests & Docs
+- **Backend `nh-router` & `protocol-bridge`:** Cập nhật/bổ sung regression tests tại `tests/atoms/test_L2_stream_health_guard.py` (`6/6`), `test_L2_routing_candidate_picker.py` (`8/8`), `test_L3_stream_precommit_shield.py` (`7/7`), `test_L3_wire_trace_recorder.py` (`5/5`), cùng `D:\Code\protocol-bridge\tests\test_openai_responses_sse_and_state.py` (`test_responses_stream_parser_ignores_keepalive_and_heartbeat_without_warning`).
+- Nâng SemVer `0.5.3 -> 0.5.4` đồng bộ trên `app/__init__.py`, `pyproject.toml`, `ui/package.json`, rebuild `ui/dist/` (`UI_VERSION = "0.5.4"`), cập nhật `SPEC.md` (`STREAM-054`), `README.md`, `AGENTS.md` (§0.1), `app/AGENTS.md`, `ui/AGENTS.md`, `skills/routing-studio-agent/SKILL.md`, và 5 file `ATOM.md` liên quan (`docs/backend/TURN-LIMIT-SPEC.md`, `LOGGING-SPEC.md`, `docs/design/*`, `docs/guides/*` giữ nguyên vì không đổi DDL, `22` routing tools hay design tokens).
+
 ## [0.5.3] - 2026-11-27
 
 > Agent: **Antigravity** · Session Ref: `antigravity/20261127-1116`

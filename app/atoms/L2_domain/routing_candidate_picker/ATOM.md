@@ -6,10 +6,10 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L2_routing_candidate_picker.py
-Verified At: 2026-11-26 23:45
+Verified At: 2026-11-27
 
 ## 1. Trách Nhiệm Nguyên Tử
-Chọn chuỗi leg ứng viên (`select_candidate_legs`, `select_client_route`) theo `(client, request_type)` hoặc `template`, ưu tiên ổn định `requested_model`, đánh giá cổng AND theo từng leg, và phát log (`diagnostic_events` + JSONL `LOGGER`) cho cả `NH_GATE_BLOCKED_*`, `NH_TURN_LIMIT_BLOCKED` (`WARNING`) và `NH_TURN_LIMIT_CRED_SKIPPED` (`INFO`).
+Chọn chuỗi leg ứng viên (`select_candidate_legs`, `select_client_route`) theo `(client, request_type)` hoặc `template`, ưu tiên ổn định `requested_model`, đánh giá cổng AND theo từng leg (kể cả đồng bộ `_eligible_ignore_turn` với `get_mid_stream_cooldown_until` trong RAM để không phát nhầm `NH_TURN_LIMIT_CRED_SKIPPED` cho key đang burst cooldown), và phát log (`diagnostic_events` + JSONL `LOGGER`) cho cả `NH_GATE_BLOCKED_*`, `NH_TURN_LIMIT_BLOCKED` (`WARNING`) và `NH_TURN_LIMIT_CRED_SKIPPED` (`INFO`).
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
 - Export trong `__init__.py` (`__all__`): `select_candidate_legs`, `select_client_route`.
@@ -19,4 +19,4 @@ Chọn chuỗi leg ứng viên (`select_candidate_legs`, `select_client_route`) 
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_routing_candidate_picker.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `7/7` (`test_L2_routing_candidate_picker.py`) + `9/9` (`test_arch_guard.py`) PASS (`atom.py` `222` lines)
+- Passed: `8/8` (`test_L2_routing_candidate_picker.py`) PASS (`atom.py` `225` lines)

@@ -9,7 +9,7 @@ Test File: tests/atoms/test_L3_wire_trace_recorder.py
 Verified At: 2026-11-27
 
 ## 1. Trách Nhiệm Nguyên Tử
-Xây dựng bản tóm tắt cấu trúc wire 4 chặng Zero-Content (`Client Req` -> `Upstream Req` -> `Upstream Res/SSE` -> `Client Res/SSE`) thông qua `protocol_bridge.summarize_protocol_wire()` và `StreamWireObserver.to_summary()` (đính kèm `stage3["error_wire_shape"]` khi `up_stream` đi kèm `error_wire_shape` hậu-byte mà không làm sai lệch `ok`), phân loại chính xác nguồn/chặng lỗi (`classify_error_stage`, tách riêng `upstream_turn_limit` & `routing_turn_limit`), ẩn danh bí mật đa tầng, và ghi `NH_WIRE_TRACE` (`INFO`, TTL 7 ngày) hoặc `NH_WIRE_ANOMALY` (`WARNING`, giữ 60 ngày) vào `RequestEventCollector` để `ShieldedLogFlusher` lưu xuống `diagnostic_events`.
+Xây dựng bản tóm tắt cấu trúc wire 4 chặng Zero-Content (`Client Req` -> `Upstream Req` -> `Upstream Res/SSE` -> `Client Res/SSE`) thông qua `protocol_bridge.summarize_protocol_wire()` và `StreamWireObserver.to_summary()` (đính kèm `stage3["error_wire_shape"]` khi `up_stream` đi kèm `error_wire_shape` hậu-byte mà không làm sai lệch `ok`, và ghi `stage4["kind"] = "stream_tap_passthrough"` khi `tap_mode=True` `cl_stream is None` nhưng `stream_started=True`), phân loại chính xác nguồn/chặng lỗi (`classify_error_stage`, tách riêng `upstream_turn_limit` & `routing_turn_limit`), ẩn danh bí mật đa tầng, và ghi `NH_WIRE_TRACE` (`INFO`, TTL 7 ngày) hoặc `NH_WIRE_ANOMALY` (`WARNING`, giữ 60 ngày) vào `RequestEventCollector` để `ShieldedLogFlusher` lưu xuống `diagnostic_events`.
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
 - Export trong `__init__.py` (`__all__`):
@@ -24,4 +24,4 @@ Xây dựng bản tóm tắt cấu trúc wire 4 chặng Zero-Content (`Client Re
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_wire_trace_recorder.py tests/atoms/test_arch_guard.py -k "not b10 and not b5"`
-- Passed: `4/4` (`test_L3_wire_trace_recorder.py`) PASS (`2026-11-27`, `atom.py` `244` dòng `<= 250`)
+- Passed: `5/5` (`test_L3_wire_trace_recorder.py`) PASS (`2026-11-27`, `atom.py` `246` dòng `<= 250`)

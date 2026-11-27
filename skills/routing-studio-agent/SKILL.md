@@ -1,8 +1,8 @@
 # SKILL.md — Agent CLI `nhctl` & Routing Studio Skill (`v1.0.0`)
 
-> **Phiên bản:** `1.0.0` | **Cập nhật:** `2026-11-25`  
+> **Phiên bản:** `1.0.0` (Router `v0.5.4`) | **Cập nhật:** `2026-11-27`  
 > **Mục tiêu:** Quy chuẩn thao tác cấu hình định tuyến, catalog, client và nhật ký của `nh-router` bằng **CLI `nhctl ... --json` (ưu tiên số 1)** hoặc HTTP JSON (`/api/agent/tool`), thay cho thao tác click giao diện.  
-> **Trạng thái triển khai (`2026-11-25`):** Đã triển khai hoàn tất trong `L2_domain` + `L4a_cli` + `L4b_http` (`v0.4.8`, **`114/114` atoms `APPROVED`**, **`22/22` tool parity** đã kiểm chứng bằng `nhctl schema --json` và `nhctl map --json`).
+> **Trạng thái triển khai (`2026-11-27`):** Đã triển khai hoàn tất trong `L2_domain` + `L4a_cli` + `L4b_http` (`v0.5.4`, **`126/126` atoms `APPROVED`**, **`22/22` tool parity** đã kiểm chứng bằng `nhctl schema --json` và `nhctl map --json`).
 
 ---
 
@@ -17,7 +17,7 @@
   - Năng lực dịch giao thức `protocol-bridge` (`protocol_capabilities_json` trên Provider & Leg): `origin_protocol`, `supported_protocols`, `thinking_api_style`, `supported_efforts`, `supports_sampling_params`, `native_tools_policy`, v.v. — **tách biệt hoàn toàn** với Capability Routing Gate.
 - **Cổng (AND Gate):** phép `AND` của mọi điều kiện thuộc tính. Trượt cổng → nhảy êm sang leg kế, không tính là lỗi.
 - **Kịch bản xử lý lỗi:** riêng từng leg, chạy khi đã gọi vào leg và thất bại (`5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted`, `turn_limit`) với chuỗi hành động (`retry(n)`, `next_key`, `next_leg`, `stop`). `turn_limit` mặc định `next_leg` và chỉ cho phép `stop` (`return_400`, HTTP `400`) khi leg có ngưỡng `max_requests_per_turn > 0` hiệu lực; lỗi `403 client_not_allowed` failover `force_next_leg=True` mà không đánh `dead` key.
-- **Bất biến:** thứ tự trong dây = thứ tự duyệt; chi phí không tham gia sắp xếp thứ tự dây.
+- **Bất biến:** thứ tự trong dây = thứ tự duyệt; chi phí không tham gia sắp xếp thứ tự dây. **Cache-Safe là ưu tiên số 1:** luôn bám dính `(leg_id, cred_id)` để bảo toàn Prompt Cache và `encrypted_content`; ưu tiên `retry(1)` cùng key trước khi `next_key`/`next_leg` khi gặp lỗi tiền-byte.
 
 ---
 
@@ -155,6 +155,7 @@ nhctl serve --host 127.0.0.1 --port 8000
 - Thao tác phá hủy — `delete_template`, gỡ leg cuối cùng của một dây, đổi gán template của client đang chạy production khi người dùng chưa ra lệnh rõ — phải trình `diff` và chờ xác nhận.
 - Một task = một draft. Không sửa song song hai draft trên cùng template.
 - `conflict` version không bao giờ được giải quyết bằng ghi đè cưỡng bức.
+- **Cache-Safe là ưu tiên số 1:** CẤM tự ý đảo thứ tự dây (`move_leg`, `reorder_templates`), đổi gán template production, hoặc cấu hình rule nhảy/cooldown key quá gắt ngay sau `1` lỗi đơn lẻ (`cooldown_key` từ lần #1) khi người dùng chưa yêu cầu rõ — việc xoay key sớm phá vỡ Prompt Cache (`78–99%` hit rate) và có thể gây lỗi xác minh `encrypted_content` trên OpenAI Responses. Luôn ưu tiên `retry(1)` trên cùng key trước `next_key`/`next_leg`.
 - Thay đổi thuộc tính của leg ảnh hưởng MỌI template chứa leg đó — phải `simulate` các template liên quan và nêu rõ trong báo cáo.
 
 ---

@@ -25,6 +25,20 @@
 
 ---
 
+## 0.1. Nguyên Tắc Bất Biến — Prompt Cache Safety Là Ưu Tiên Số 1 (CACHE-SAFE PRIORITY #1)
+
+> **BẤT DI BẤT DỊCH — ÁP DỤNG CHO MỌI THIẾT KẾ ROUTING, FAILOVER, RETRY & ADAPTIVE RESILIENCE TRONG `nh-router`:**
+>
+> **Giữ bám dính cặp `(leg_id, cred_id)` để bảo toàn Prompt Cache (`78–99%` cache hit rate) và tính toàn vẹn `encrypted_content` của OpenAI Responses là ưu tiên số 1.**
+
+- **CẤM:** Xoay/hạ ưu tiên key hoặc nhảy leg sớm sau `1–2` lỗi đơn lẻ (ví dụ soft key demotion sau 1 lần rớt stream), round-robin key khi chưa có sự cố hệ thống, hoặc biến đổi payload làm gãy tiền tố Prompt Cache.
+- **BẮT BUỘC:**
+  - Khi lỗi tiền-byte nhất thời (`5xx` / upstream relay pool mismatch), luôn ưu tiên **retry trên cùng key** (`standard["5xx"] = [retry(1), next_leg]`) trước khi đổi key/leg.
+  - Chỉ cooldown/cô lập key khi gặp **lỗi hệ thống lặp lại** (`>= 3` lần rớt trong cửa sổ trượt `900s`, progressive backoff `45s -> 90s -> 180s`), lỗi `429` / `dead` key tường minh, hoặc chạm ngưỡng `turn_limit` đã cấu hình.
+  - Phản ứng thích ứng ưu tiên **vô hình với cache** (Pre-Commit SSE Shield giữ `keepalive`/prelude trước byte đầu; không xóa lịch sử rớt long-stream khi gặp tool call `< 60s` thành công).
+
+---
+
 ## 1. Tài liệu nguồn sự thật (đọc trước khi viết/sửa code)
 
 | Nhóm | Tài liệu | Vai trò & Khi nào đọc | Đường dẫn tuyệt đối |
@@ -37,8 +51,8 @@
 | **Backend (Turn Limit Spec)** | Đặc tả Giới Hạn Lượt Theo Prompt 3 Cấp (`v0.4.0`, **`APPROVED / IMPLEMENTED`**, mở rộng `v0.4.8`) | Đếm lượt `2xx` theo `(session_id, turn_id)` hoặc `session_id` (`turn_limit_scope`), 3 cấp `Provider`/`Leg`/`Credential`, per-leg `error_script["turn_limit"]`, RAM LRU + SQLite hydration, Reactive failover không cooldown | `d:\Code\nh-router\docs\backend\TURN-LIMIT-SPEC.md` |
 | **Backend (Logging Plan)** | Kế hoạch Triển khai Micro-Atom Hệ thống Log (`B1–B10`, **`IMPLEMENTED`**) | Lộ trình phân rã atom `L0–L4b` + `app/main.py` + `app/cli/tray.py`, chữ ký, ngân sách dòng, TDD & cập nhật guard `schema_ddl` | `d:\Code\nh-router\docs\backend\LOGGING-IMPLEMENTATION-PLAN.md` |
 | **Skill Agent** | Skill `nhctl` & Routing Studio (`v1.0.0`) | Quy trình 9 bước, đủ `22` tools + quản trị catalog/client/logs & hook/sub-chain qua `nhctl ... --json` | `d:\Code\nh-router\skills\routing-studio-agent\SKILL.md` |
-| **Tổng thể** | Đặc tả tổng thể & Bug Fix Matrix | Tổng quan kiến trúc `v0.5.3-greenfield`, danh mục docs Agent & Human | `d:\Code\nh-router\SPEC.md` |
-| **Frontend (Hoàn thiện)** | **Bắt đầu phiên UI (`"dev ui tiếp"`)** | **Web UI `v0.5.3` (`31/31 APPROVED` · `177/177` Vitest PASS across `41` files · `ui/dist/` đã build — áp dụng `Rule B10` khóa `ui/` khi chỉ dev Backend)** | `d:\Code\nh-router\ui\AGENTS.md` |
+| **Tổng thể** | Đặc tả tổng thể & Bug Fix Matrix | Tổng quan kiến trúc `v0.5.4-greenfield`, danh mục docs Agent & Human | `d:\Code\nh-router\SPEC.md` |
+| **Frontend (Hoàn thiện)** | **Bắt đầu phiên UI (`"dev ui tiếp"`)** | **Web UI `v0.5.4` (`31/31 APPROVED` · `177/177` Vitest PASS across `41` files · `ui/dist/` đã build — áp dụng `Rule B10` khóa `ui/` khi chỉ dev Backend)** | `d:\Code\nh-router\ui\AGENTS.md` |
 | **Frontend (Specs)** | Đặc tả UI, Components & Dev Guide | Thông số 5 màn hình, ⌘K, `32` mục components (`§A–§AF`), quy trình Light DOM | `d:\Code\nh-router\docs\design\UI-SPEC.md`, `COMPONENTS.md`, `COMPONENT-DEV-GUIDE.md` |
 | **Human Docs** | Tài liệu Người dùng & Vận hành | Quickstart, kết nối coding agents, sổ tay `nhctl`, cấu hình bảo mật & xử lý sự cố | `d:\Code\nh-router\README.md`, `d:\Code\nh-router\docs\guides\` |
 | **Legacy (`0.2.0`)** | Docs Backend `0.2.0` cũ `[SUPERSEDED]` | Chỉ giữ để tra lịch sử & kiểm thử thiết kế (`tests/test_design_spec.py`) — không dùng để code BE mới | `d:\Code\nh-router\docs\BACKEND-PLAN.md`, `BACKEND-SPEC.md`, `ATOMIC-ARCHITECTURE-RULES.md` |
@@ -101,8 +115,8 @@ C:\Python314\python.exe -m app.cli --json map
 ## 4. Kiểm Thử Dự Án & Trạng Thái Hiện Tại (`2026-11-27`)
 
 - **Hiện trạng (`2026-11-27`):**
-  - **Frontend `ui/`:** Đã hoàn chỉnh (`v0.5.3`, `177/177` Vitest PASS across `41` files với `0` cảnh báo Lit, `npm run build` → `ui/dist/`): `31/31` components `APPROVED`, chuẩn hóa **1 dòng cô đọng (`28.8–35.0px`/dòng)** trên toàn bộ Dashboard & Logs (đã đo Playwright Chromium), hiển thị tiến độ giới hạn lượt 3 cấp (`.nh-lim-pill` / `.nh-lim-card`), chip `session_id` gọn, Dashboard 2 tầng `SESSION MỚI NHẤT` cạnh `LƯỢT PROMPT MỚI NHẤT`, và Logs 5 chế độ (`requests/turns/sessions/diagnostics/system` gồm drill-down `Session → Turns → Requests`), trên nền `<nh-logs-filter-bar>` `0.5.0` & `.nh-version-badge` (`v0.5.3`). (Áp dụng `Rule B10` khóa `ui/` khi dev thuần Backend).
-  - **Backend `v0.5.3-greenfield`:** **Hoàn tất `v0.5.3` (`126/126` Micro-Atoms `APPROVED`: bổ sung `L2/stream_health_guard` #125 & `L3/stream_precommit_shield` #126 bảo vệ Pre-Commit SSE, phân loại lỗi upstream relay pool sang `5xx` & adaptive mid-stream burst cooldown 3/180s → 45s trên nền `limit_usage` 3 cấp & `Sessions` `v0.5.1`, `0` thay đổi DDL/Schema)**. **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`** (xem `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV và `docs/BUG-AUDIT-0.4.2.md`).
+  - **Frontend `ui/`:** Đã hoàn chỉnh (`v0.5.4`, `177/177` Vitest PASS across `41` files với `0` cảnh báo Lit, `npm run build` → `ui/dist/`): `31/31` components `APPROVED`, chuẩn hóa **1 dòng cô đọng (`28.8–35.0px`/dòng)** trên toàn bộ Dashboard & Logs (đã đo Playwright Chromium), hiển thị tiến độ giới hạn lượt 3 cấp (`.nh-lim-pill` / `.nh-lim-card`), chip `session_id` gọn, Dashboard 2 tầng `SESSION MỚI NHẤT` cạnh `LƯỢT PROMPT MỚI NHẤT`, và Logs 5 chế độ (`requests/turns/sessions/diagnostics/system` gồm drill-down `Session → Turns → Requests`), trên nền `<nh-logs-filter-bar>` `0.5.0` & `.nh-version-badge` (`v0.5.4`). (Áp dụng `Rule B10` khóa `ui/` khi dev thuần Backend).
+  - **Backend `v0.5.4-greenfield`:** **Hoàn tất `v0.5.4` (`126/126` Micro-Atoms `APPROVED`: nâng cấp Cache-Safe cho `L2/stream_health_guard` #125 cửa sổ `900s` + progressive `45s→90s→180s` + recovery `>=60s`, đồng bộ `L2/routing_candidate_picker`, `L3/stream_precommit_shield` #126 bỏ qua `keepalive`/`heartbeat` vô hạn không ngốn trần `max_frames=16`, `L3/stream_live_sse` truyền `duration_s`, `L3/wire_trace_recorder` nhãn `stage4 stream_tap_passthrough`, `0` thay đổi DDL/Schema)**. **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`** (xem `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV và `docs/BUG-AUDIT-0.4.2.md`).
 
 ```powershell
 # Kiểm tra nhanh Guard Kiến trúc B1–B10 & Đặc tả UI/Docs (< 10s)

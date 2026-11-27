@@ -163,14 +163,16 @@ def build_wire_trace_payload(
         stage4: dict[str, Any] = dict(cl_stream)
     elif client_res_payload is not None and 200 <= st_code < 300:
         stage4 = _summarize_json_stage(client_res_payload, src_proto, kind="response")
+    elif stream_started and isinstance(up_stream, Mapping):
+        stage4 = {
+            "protocol": src_proto or "none", "kind": "stream_tap_passthrough", "stream_started": True,
+            "frame_count": int(up_stream.get("frame_count") or 0), "status_code": st_code,
+            "error_class": str(error_class or ""), "schema_ok": True, "anomalies": [],
+        }
     elif st_code >= 400 or error_class:
         stage4 = {
-            "protocol": src_proto or "none",
-            "kind": "error_response",
-            "status_code": st_code,
-            "error_class": str(error_class or ""),
-            "schema_ok": True,
-            "anomalies": [],
+            "protocol": src_proto or "none", "kind": "error_response", "status_code": st_code,
+            "error_class": str(error_class or ""), "schema_ok": True, "anomalies": [],
         }
     else:
         stage4 = {"protocol": src_proto or "none", "kind": "response", "skipped": True, "schema_ok": True, "anomalies": []}

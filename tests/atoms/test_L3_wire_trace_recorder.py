@@ -166,3 +166,33 @@ def test_record_wire_trace_without_active_context_returns_redacted_payload() -> 
         status_code=200,
     )
     assert out2["ok"] is True
+
+
+def test_tap_mode_committed_stream_sets_stage4_stream_tap_passthrough_instead_of_error_response() -> None:
+    payload = build_wire_trace_payload(
+        src_proto="openai_responses",
+        dst_proto="openai_responses",
+        is_stream=True,
+        stream_started=True,
+        stream_wire_trace={
+            "upstream_stream": {
+                "protocol": "openai_responses",
+                "kind": "stream",
+                "frame_count": 3936,
+                "schema_ok": True,
+                "anomalies": [],
+            },
+            "client_stream": None,
+            "healed_frames": 0,
+        },
+        outcome_category="final_error",
+        status_code=502,
+        error_class="stream_error",
+    )
+    st4 = payload["stages"]["client_res"]
+    assert st4["kind"] == "stream_tap_passthrough"
+    assert st4["stream_started"] is True
+    assert st4["frame_count"] == 3936
+    assert st4["status_code"] == 502
+    assert payload["ok"] is True
+    assert payload["error_stage"]["code"] == "upstream_mid_stream"

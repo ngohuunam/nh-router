@@ -32,6 +32,7 @@ from app.atoms.L2_domain.routing_overlay_view import (
     resolve_client,
     resolve_template,
 )
+from app.atoms.L2_domain.stream_health_guard import get_mid_stream_cooldown_until
 from app.atoms.L2_domain.turn_limit_policy import (
     classify_turn_limit_gate_reason,
     is_credential_turn_usable,
@@ -41,13 +42,15 @@ from app.atoms.L2_domain.turn_limit_policy import (
 LOGGER = logging.getLogger(__name__)
 
 
-def _eligible_ignore_turn(cred: Any, now_ts: float, wait_s: float) -> bool:
+def _eligible_ignore_turn(leg_id: str, cred: Any, now_ts: float, wait_s: float) -> bool:
     st = str(_v(cred, "status", "")).lower()
+    cid = str(_v(cred, "cred_id") or _v(cred, "id") or "")
+    ram_cd = get_mid_stream_cooldown_until(leg_id, cid, now=now_ts) if cid else 0.0
     if st == "active":
-        return True
+        return ram_cd <= now_ts or (ram_cd - now_ts) <= wait_s
     if st == "cooldown":
-        cd = float(_v(cred, "cooldown_until", 0.0) or 0.0)
-        return cd <= now_ts or (cd - now_ts) <= wait_s
+        eff_cd = max(float(_v(cred, "cooldown_until", 0.0) or 0.0), ram_cd)
+        return eff_cd <= now_ts or (eff_cd - now_ts) <= wait_s
     return False
 
 
@@ -141,7 +144,7 @@ def select_candidate_legs(
             skipped_ids = [
                 str(_v(c, "cred_id") or _v(c, "id") or "")
                 for c in raw_creds
-                if _eligible_ignore_turn(c, now_ts, short_cooldown_wait_s)
+                if _eligible_ignore_turn(lid_s, c, now_ts, short_cooldown_wait_s)
                 and not is_credential_turn_usable(c, lid_s, turn_usage)
             ]
             if skipped_ids := [x for x in skipped_ids if x]:
