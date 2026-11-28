@@ -32,6 +32,7 @@ from app.atoms.L3_protocol_bridge.log_event_codec import (
     REQUEST_COERCION_CODES,
     SIDECAR_LIFECYCLE_CODES,
     SIDECAR_SECURITY_CODES,
+    bridge_warning_dedupe_key,
     cap_json_bytes,
     classify_bridge_code,
     redact_nested_secrets,
@@ -96,7 +97,8 @@ class BridgeRecordCaptureHandler(logging.Handler):
             "spec_ref": sref, "message_redacted": msg,
             "wire_shape": redact_nested_secrets(wire_shape) if wire_shape is not None else None,
         }
-        record_context_event(ev, dedupe_key=(ev["event_code"], fld, ctx.attempt_no if ctx else None))
+        dk = bridge_warning_dedupe_key(ev["event_code"], fld, ev["wire_shape"], ctx.attempt_no if ctx else None)
+        record_context_event(ev, dedupe_key=dk)
         if ctx is None and (writer := get_active_log_writer()) is not None:
             _CAPTURE_STATE.busy = True
             try:

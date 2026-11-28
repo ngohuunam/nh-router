@@ -171,3 +171,48 @@ def test_rem11_attach_handlers_sets_and_restores_app_logger_level_with_root_warn
         root_lgr.setLevel(orig_root)
         app_lgr.setLevel(orig_app)
         app_lgr.propagate = orig_prop
+
+
+def test_bridge_capture_handler_preserves_distinct_unknown_sse_event_types() -> None:
+    pb_log = logging.getLogger(LOGGER_NAME)
+    cap_h = BridgeRecordCaptureHandler()
+    pb_log.addHandler(cap_h)
+    orig_lvl = pb_log.level
+    pb_log.setLevel(logging.DEBUG)
+    try:
+        with bind_log_context(
+            LogCorrelationContext(request_id="req-cap-2", trace_id="trc-cap-2", attempt_no=1),
+            collector=RequestEventCollector(),
+        ):
+            pb_log.warning(
+                "Unknown 'custom.event_a'",
+                extra={
+                    "pb_code": "sse_unknown_event_type",
+                    "pb_field": "type",
+                    "pb_wire_shape": {"protocol": "openai_responses", "event_type": "custom.event_a"},
+                },
+            )
+            pb_log.warning(
+                "Unknown 'custom.event_b'",
+                extra={
+                    "pb_code": "sse_unknown_event_type",
+                    "pb_field": "type",
+                    "pb_wire_shape": {"protocol": "openai_responses", "event_type": "custom.event_b"},
+                },
+            )
+            pb_log.warning(
+                "Unknown 'custom.event_a' repeat",
+                extra={
+                    "pb_code": "sse_unknown_event_type",
+                    "pb_field": "type",
+                    "pb_wire_shape": {"protocol": "openai_responses", "event_type": "custom.event_a"},
+                },
+            )
+            col = get_event_collector()
+            assert col is not None
+            evs = col.snapshot()
+            assert len(evs) == 2
+            assert [e["wire_shape"]["event_type"] for e in evs] == ["custom.event_a", "custom.event_b"]
+    finally:
+        pb_log.removeHandler(cap_h)
+        pb_log.setLevel(orig_lvl)

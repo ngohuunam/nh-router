@@ -2,6 +2,25 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.5.8] - 2026-11-27
+
+> Agent: **Antigravity** · Session Ref: `antigravity/20261127-2240`
+
+### Fixed — Loại Bỏ Cảnh Báo Giả Telemetry Codex/WebSocket & Sửa Cross-Dedupe 4-Tuple (`req-20e23b1259904607976311dc6efaaa9a`)
+- **Root Cause (`SSE-TELEMETRY-DEDUPE-058`, điều tra trên `req-20e23b1259904607976311dc6efaaa9a` `id=789` và `60` request trên `prov-xingchi-api`):**
+  1. Khi `prov-xingchi-api` gửi `User-Agent: codex_cli_rs/0.39.0` (`ua_mode="override"`), upstream thỉnh thoảng định tuyến sang kênh Codex/WebSocket trả kèm 3 frame telemetry lành tính ngoài 59 sự kiện chuẩn OpenAI (`codex.rate_limits`, `codex.response.metadata`, `responsesapi.websocket_timing`), khiến `protocol-bridge` (`ResponsesStreamParser._process_event`) phát cảnh báo giả `sse_unknown_event_type` (`WARNING` / `stream_drift` → badge vàng `⚠ Wire (1)` trên UI dù `HTTP 200` + `NH_WIRE_TRACE` `ok=true` + `83.27%` cache hit).
+  2. Trong `nh-router`, cả `BridgeRecordCaptureHandler.emit` (`L3/log_event_pipeline`) và `emit_bridge_warnings` (`L3/bridge_diagnostics`) đều truyền bộ 3 `(code, field, attempt_no)` vào `dedupe_key`, làm mất phân biệt giữa nhiều loại `sse_unknown_event_type` khác nhau trong cùng một attempt (`request_attempts.warnings_count=3` trong khi `diagnostic_events` chỉ giữ 1 dòng → `warning_count=1`, `drift_count=1`).
+- **Companion Fix (`D:\Code\protocol-bridge` `v1.0.0`):**
+  - `src/protocol_bridge/stream_responses.py` (`625` LOC `<= 625`): khớp chính xác và bỏ qua im lặng (`return []`) `"codex.rate_limits"`, `"codex.response.metadata"`, `"responsesapi.websocket_timing"` cùng `"response.metadata"`, `"keepalive"`, `"heartbeat"`; giữ nguyên `59` events chuẩn và vẫn cảnh báo mọi sự kiện lạ khác; `pytest tests/ -q` `182/182` PASS, `mypy` `0` errors / `17` files, `mock_lab` `46/46` (`295/295`), `client_sim` `23/23` (`252/252`), `sync_official_docs.py` `43/43`, `check_repo_integrity.py` `12/12` PASS.
+- **Backend `L3_protocol_bridge` (`0` thay đổi DDL/Schema, giữ nguyên Cache-Safe Priority #1 `AGENTS.md` §0.1):**
+  - `L3_protocol_bridge/stream_precommit_shield` (`248L`): Bổ sung `"responsesapi.websocket_timing"` vào `_LIFECYCLE_EVENTS` để lá chắn tiền-byte giữ khung telemetry này an toàn cùng `codex.rate_limits` / `codex.response.metadata`.
+  - `L3_protocol_bridge/log_event_codec` (`234L`): Thêm và xuất khẩu helper thuần `bridge_warning_dedupe_key(code, field, wire_shape, attempt_no) -> tuple[str, str, str, int | None]` trích bộ phân biệt chuẩn hóa từ `wire_shape` (`event_type` / `event` / `content_type` / `anomaly` / `unknown_keys`) thay vì so khớp thông điệp thô.
+  - `L3_protocol_bridge/log_event_pipeline` (`239L`) & `L3_protocol_bridge/bridge_diagnostics` (`247L`): Dùng chung `bridge_warning_dedupe_key(...)` cho cả hai đường capture (`BridgeRecordCaptureHandler.emit` và `emit_bridge_warnings`) để bảo toàn các `sse_unknown_event_type` khác loại trên cùng attempt mà vẫn chống ghi trùng chéo.
+
+### Tests & Docs
+- **Regression Tests:** Bổ sung test tại `tests/atoms/test_L3_stream_precommit_shield.py` (`8/8`), `tests/atoms/test_L3_log_event_pipeline.py` (`6/6`), và `tests/atoms/test_L3_bridge_diagnostics.py` (`5/5`); toàn bộ cụm L3 liên quan (`32/32` gồm `test_L3_log_event_codec.py` `2/2` và `test_L3_stream_live_sse.py` `11/11`) PASS.
+- **Docs & Version Sync:** Nâng SemVer `0.5.7 -> 0.5.8` đồng bộ trên `app/__init__.py`, `pyproject.toml`, `ui/package.json`, rebuild `ui/dist/` (`UI_VERSION = "0.5.8"`, `0` thay đổi `ui/src/`), cập nhật `SPEC.md` (`SSE-TELEMETRY-DEDUPE-058`), `README.md`, `AGENTS.md`, `app/AGENTS.md`, `ui/AGENTS.md`, và `ATOM.md` của 4 atoms bị chạm (`stream_precommit_shield`, `log_event_codec`, `log_event_pipeline`, `bridge_diagnostics`). Các tài liệu khác trong `docs/` (CLI/UI/DDL/Turn Limit/Logging spec/Architecture) không cần sửa vì không thay đổi schema DB, hợp đồng REST/SSE, CLI `nhctl`, hay mã nguồn `ui/src/`.
+
 ## [0.5.7] - 2026-11-27
 
 > Agent: **Antigravity** · Session Ref: `antigravity/20261127-1601`

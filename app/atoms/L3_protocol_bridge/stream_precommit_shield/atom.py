@@ -33,7 +33,7 @@ _LIFECYCLE_EVENTS: frozenset[str] = _HEARTBEAT_EVENTS | frozenset({
     "response.created", "response.in_progress", "response.queued", "response.content_part.added",
     "response.output_text.done", "response.content_part.done", "response.output_item.done",
     "response.reasoning_summary_part.added", "response.reasoning_summary_part.done", "response.metadata",
-    "codex.rate_limits", "codex.response.metadata", "message_start", "content_block_stop", "ping",
+    "codex.rate_limits", "codex.response.metadata", "responsesapi.websocket_timing", "message_start", "content_block_stop", "ping",
 })
 _SUSPECT_PREFIXES: tuple[str, ...] = ('{"error"', '{"code"')
 

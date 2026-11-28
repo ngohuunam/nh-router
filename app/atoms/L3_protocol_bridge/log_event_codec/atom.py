@@ -66,6 +66,18 @@ def extract_sse_error_status(terminal_error: Mapping[str, Any] | None) -> int:
     return _SSE_ERR_STATUS_MAP.get(et, 502)
 
 
+def bridge_warning_dedupe_key(
+    code: str, field: str, wire_shape: Any, attempt_no: int | None,
+) -> tuple[str, str, str, int | None]:
+    disc = ""
+    if isinstance(wire_shape, Mapping):
+        for k in ("event_type", "event", "content_type", "anomaly", "unknown_keys"):
+            if (v := wire_shape.get(k)) not in (None, "", []):
+                disc = f"{k}:{','.join(map(str, v)) if isinstance(v, (list, tuple)) else v}"
+                break
+    return (str(code or ""), str(field or ""), disc, attempt_no)
+
+
 def classify_bridge_code(code: str, *, has_wire_shape: bool = False, stage: str = "response") -> tuple[str, str]:
     c = str(code or "").strip()
     if c in SIDECAR_LIFECYCLE_CODES:

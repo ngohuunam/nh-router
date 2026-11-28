@@ -226,3 +226,59 @@ def test_rem13_emit_attempt_bridge_warnings_preserves_per_attempt_context_and_no
     assert len(evs) == 2
     assert evs[0]["attempt_no"] == 1 and evs[0]["leg_id"] == "L1" and evs[0]["provider_id"] == "P1"
     assert evs[1]["attempt_no"] == 2 and evs[1]["leg_id"] == "L2" and evs[1]["provider_id"] == "P2"
+
+
+def test_cross_dedupe_capture_handler_and_emit_bridge_warnings_preserves_distinct_event_types() -> None:
+    from app.atoms.L0_foundation.log_correlation import (
+        LogCorrelationContext,
+        RequestEventCollector,
+        bind_log_context,
+    )
+    from app.atoms.L3_protocol_bridge.log_event_pipeline import BridgeRecordCaptureHandler
+
+    pb_log = logging.getLogger(LOGGER_NAME)
+    cap_h = BridgeRecordCaptureHandler()
+    pb_log.addHandler(cap_h)
+    orig_lvl = pb_log.level
+    pb_log.setLevel(logging.DEBUG)
+    col = RequestEventCollector()
+    router_log = logging.getLogger("test.bridge_diagnostics.cross_dedupe")
+    try:
+        w_a = DiagnosticWarning(
+            code="sse_unknown_event_type",
+            message="Unknown OpenAI Responses SSE event type 'custom.event_a'.",
+            field="type",
+            spec_ref="docs/vendor-official/openai/responses-streaming-events.md",
+            wire_shape={"protocol": "openai_responses", "event_type": "custom.event_a"},
+        )
+        w_b = DiagnosticWarning(
+            code="sse_unknown_event_type",
+            message="Unknown OpenAI Responses SSE event type 'custom.event_b'.",
+            field="type",
+            spec_ref="docs/vendor-official/openai/responses-streaming-events.md",
+            wire_shape={"protocol": "openai_responses", "event_type": "custom.event_b"},
+        )
+        with bind_log_context(
+            LogCorrelationContext(request_id="req-xdedupe", trace_id="trc-xdedupe", attempt_no=1),
+            collector=col,
+        ):
+            # 1) Live capture via stdlib logger (formatted message differs from bare DiagnosticWarning.message)
+            for w in (w_a, w_b, w_a):
+                pb_log.warning(
+                    "protocol_bridge diagnostic code=%s field=%s msg=%s wire_shape=%s",
+                    w.code, w.field, w.message, w.wire_shape,
+                    extra={"pb_code": w.code, "pb_field": w.field, "pb_spec_ref": w.spec_ref, "pb_wire_shape": w.wire_shape},
+                )
+            # 2) Post-stream re-emission via emit_bridge_warnings (bare w.message)
+            emit_bridge_warnings(
+                router_log, [w_a, w_b],
+                request_id="req-xdedupe", leg_id="XING-1", up_proto="openai_responses",
+                model_id="gpt-6.1-sol", stage="stream", attempt_no=1,
+            )
+        evs = col.snapshot()
+        assert len(evs) == 2
+        ev_types = [e["wire_shape"]["event_type"] for e in evs]
+        assert ev_types == ["custom.event_a", "custom.event_b"]
+    finally:
+        pb_log.removeHandler(cap_h)
+        pb_log.setLevel(orig_lvl)

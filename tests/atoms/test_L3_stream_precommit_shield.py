@@ -399,3 +399,20 @@ def test_finalize_post_byte_duration_aware_recovery_respects_60s_threshold() -> 
         stream_ok=True, duration_s=65.0, ts=710.0,
     )
     assert get_mid_stream_cooldown_until("XING-1", "c1", now=710.0) == 0.0
+
+
+def test_precommit_shield_holds_responsesapi_websocket_timing_until_real_delta() -> None:
+    shield = PreCommitSseShield(max_frames=16, max_bytes=4096)
+    f_created = b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r_ws"}}\n\n'
+    f_ws_timing = (
+        b'event: responsesapi.websocket_timing\n'
+        b'data: {"type":"responsesapi.websocket_timing","timing_metrics":{"timing_scope":"response","server_timing_total_ms":12}}\n\n'
+    )
+    f_delta = b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","sequence_number":1,"delta":"hi"}\n\n'
+    assert shield.accept(f_created) == b""
+    assert shield.accept(f_ws_timing) == b""
+    assert not shield.committed
+    assert shield.buffered_count == 2
+    flushed = shield.accept(f_delta)
+    assert shield.committed
+    assert flushed == f_created + f_ws_timing + f_delta

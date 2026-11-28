@@ -18,7 +18,7 @@ from app.atoms.L0_foundation.log_correlation import bind_log_context, get_log_co
 from app.atoms.L1_persistence.sqlite_tx import DbPath
 from app.atoms.L3_protocol_bridge.log_event_pipeline import (
     SIDECAR_LIFECYCLE_CODES, SIDECAR_SECURITY_CODES, BridgeJsonFormatter, BridgeRecordCaptureHandler,
-    classify_bridge_code, emit_system_event, redact_nested_secrets,
+    bridge_warning_dedupe_key, classify_bridge_code, emit_system_event, redact_nested_secrets,
 )
 from app.config import get_settings
 
@@ -149,7 +149,7 @@ def emit_bridge_warnings(
                     "field": str(rec.get("field") or ""), "spec_ref": str(rec.get("spec_ref") or ""),
                     "message_redacted": str(rec.get("message") or ""), "wire_shape": rec.get("wire_shape"),
                     "context": {"up_proto": up_proto, "model_id": model_id, "stage": stage},
-                }, dedupe_key=(code, str(rec.get("field") or ""), eff_ano))
+                }, dedupe_key=bridge_warning_dedupe_key(code, str(rec.get("field") or ""), rec.get("wire_shape"), eff_ano))
     return emitted
 
 
