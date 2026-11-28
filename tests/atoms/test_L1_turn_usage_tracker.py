@@ -153,3 +153,61 @@ def test_turn_usage_store_combined_session_scope_and_fallback_turn(tmp_path: Pat
     snap_after = store.get_turn_usage(db, "s1", "t2", turn_source="payload:user_turn")
     assert snap_after.is_leg_exhausted("L1", scope="session") is False
     assert snap_after.leg_used("L1", scope="session") == 2
+
+
+def test_turn_usage_session_prior_turns_isolation_failover_and_hydration(tmp_path: Path) -> None:
+    db = tmp_path / "usage_prior.db"
+    init_database(db)
+    store = TurnUsageStore(max_entries=16, ttl_sec=3600.0)
+
+    # 1) Resumed mid-session (R=0, H=80): session scope adds 80, turn scope stays 0
+    s0 = store.get_turn_usage(db, "s-res", "t1", "payload:user_turn", "header:x-session-id", history_turns=80, now=10.0)
+    assert s0.session_prior_turns == 80
+    assert s0.provider_used("p1", scope="session") == 80
+    assert s0.leg_used("L1", scope="session") == 80
+    assert s0.cred_used("c1", leg_id="L1", key_fingerprint="fp1", scope="session") == 80
+    assert s0.provider_used("p1", scope="turn") == 0
+
+    # 2) Router 2xx + next request H=81 -> session used=81 (zero double-counting), turn used=1
+    store.record_turn_success(
+        db, "s-res", "t1", provider_id="p1", leg_id="L1", cred_id="c1", key_fingerprint="fp1",
+        turn_source="payload:user_turn", now=11.0,
+    )
+    s1 = store.get_turn_usage(db, "s-res", "t1", turn_source="payload:user_turn", history_turns=81, now=12.0)
+    assert s1.session_prior_turns == 80
+    assert s1.provider_used("p1", scope="session") == 81
+    assert s1.provider_used("p1", scope="turn") == 1
+
+    # 3) /compact drop (R=2, H=5) stays monotonic at 82
+    store.record_turn_success(
+        db, "s-res", "t2", provider_id="p1", leg_id="L1", cred_id="c1", key_fingerprint="fp1",
+        turn_source="payload:user_turn", now=13.0,
+    )
+    s2 = store.get_turn_usage(db, "s-res", "t2", turn_source="payload:user_turn", history_turns=5, now=14.0)
+    assert s2.provider_used("p1", scope="session") == 82
+    assert s2.provider_used("p1", scope="turn") == 1
+
+    # 4) Router-originated session failover to Leg B: ext_hwm=0, so Leg B is NOT falsely blocked
+    for i in range(3):
+        store.record_turn_success(
+            db, "s-clean", f"t{i}", provider_id="pA", leg_id="LA", cred_id="cA", key_fingerprint="fpA",
+            turn_source="payload:user_turn", now=20.0 + i,
+        )
+    s_fo = store.get_turn_usage(db, "s-clean", "t3", turn_source="payload:user_turn", history_turns=3, now=25.0)
+    assert s_fo.session_prior_turns == 0
+    assert s_fo.provider_used("pA", scope="session") == 3
+    assert s_fo.provider_used("pB", scope="session") == 0
+    assert s_fo.leg_used("LB", scope="session") == 0
+
+    # 5) Restart hydration after immediate first-request 400 block (0 2xx rows)
+    with transaction(db) as conn:
+        conn.execute(
+            "INSERT INTO request_logs (request_id, timestamp, session_id, turn_id, provider_id, leg_id, "
+            "request_type, outcome_category, status_code, final_error_class, prior_session_turns) "
+            "VALUES ('req-u-blk', 30.0, 's-u-blk', 't1', 'p1', 'L1', 'TEXT_TOOL', 'client_4xx', 400, 'turn_limit', 105)"
+        )
+    fresh = TurnUsageStore(max_entries=16, ttl_sec=3600.0)
+    h = fresh.get_turn_usage(db, "s-u-blk", "t1", turn_source="payload:user_turn", now=35.0)
+    assert h.session_prior_turns == 105
+    assert h.provider_used("p1", scope="session") == 105
+    assert h.provider_used("p1", scope="turn") == 0

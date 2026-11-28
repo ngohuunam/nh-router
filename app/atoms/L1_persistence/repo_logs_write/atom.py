@@ -47,6 +47,7 @@ _ZERO_INT_COLS = (
     "is_off_peak",
     "warning_count",
     "drift_count",
+    "prior_session_turns",
 )
 _ZERO_FLOAT_COLS = ("cost_vnd", "official_cost_vnd", "saved_vnd", "latency_ms")
 _LOG_DEFAULTS: dict[str, Any] = {

@@ -43,7 +43,7 @@
 
 | Nhóm | Tài liệu | Vai trò & Khi nào đọc | Đường dẫn tuyệt đối |
 |---|---|---|---|
-| **Backend (Bắt đầu phiên)** | **Bắt đầu phiên Backend (`"dev be tiếp"`)** | Bảng tiến độ **`127/127` Atom Folders `APPROVED`** (`2026-11-28`, `87` lõi + `4` System Tray + `8` Logging `v0.4.0` + `1` Wire Trace `v0.3.7` + `2` Turn Limit `v0.4.0` + `12` atoms `v0.4.8` + `error_script_custom_rules` #115 + `4` atoms Logs Filter `v0.5.0` + `5` atoms Limit Usage & Sessions `v0.5.1` + `2` atoms Stream Shield & Health Guard `v0.5.3` + `1` atom Adaptive Proxy Path `v0.5.9`), lệnh quét 1-hop `ATOM.md`, bẫy `RC01–RC12` & FE | `d:\Code\nh-router\app\AGENTS.md` |
+| **Backend (Bắt đầu phiên)** | **Bắt đầu phiên Backend (`"dev be tiếp"`)** | Bảng tiến độ **`128/128` Atom Folders `APPROVED`** (`2026-11-28`, `87` lõi + `4` System Tray + `8` Logging `v0.4.0` + `1` Wire Trace `v0.3.7` + `2` Turn Limit `v0.4.0` + `12` atoms `v0.4.8` + `error_script_custom_rules` #115 + `4` atoms Logs Filter `v0.5.0` + `5` atoms Limit Usage & Sessions `v0.5.1` + `2` atoms Stream Shield & Health Guard `v0.5.3` + `1` atom Adaptive Proxy Path `v0.5.9` + `1` atom Inbound History Turns `v0.5.10`), lệnh quét 1-hop `ATOM.md`, bẫy `RC01–RC12` & FE | `d:\Code\nh-router\app\AGENTS.md` |
 | **Backend (Kế hoạch)** | Kế hoạch tái thiết Greenfield (`v0.3.0`) | Lộ trình 7 Pha (`33` gốc → `86` atoms sạch), `22` tool parity, khóa 9 điểm FE `ui/dist/`, `protocol-bridge 1.0.0` | `d:\Code\nh-router\docs\BACKEND-REBUILD-PLAN.md` |
 | **Backend (Guide)** | Hướng dẫn phát triển Atom (`ATOM-DEV-GUIDE`) | Template `ATOM.md`, header `[ATOM]` 4 dòng, `B1–B10`, DDL 16 bảng, cẩm nang `protocol-bridge` | `d:\Code\nh-router\docs\backend\ATOM-DEV-GUIDE.md` |
 | **Báo cáo tổng kết** | Báo cáo Build `M0–M6` + Audit `R1–R2` & Kinh nghiệm | Chi tiết `M0–M6`, `M7 R1–R2` (`20` bugs + `24` improvements), `R3–R5` để ngỏ & bài học thực chiến | `d:\Code\nh-router\docs\backend\BUILD-AND-5-ROUND-AUDIT-REPORT.md` |
@@ -51,8 +51,8 @@
 | **Backend (Turn Limit Spec)** | Đặc tả Giới Hạn Lượt Theo Prompt 3 Cấp (`v0.4.0`, **`APPROVED / IMPLEMENTED`**, mở rộng `v0.4.8`) | Đếm lượt `2xx` theo `(session_id, turn_id)` hoặc `session_id` (`turn_limit_scope`), 3 cấp `Provider`/`Leg`/`Credential`, per-leg `error_script["turn_limit"]`, RAM LRU + SQLite hydration, Reactive failover không cooldown | `d:\Code\nh-router\docs\backend\TURN-LIMIT-SPEC.md` |
 | **Backend (Logging Plan)** | Kế hoạch Triển khai Micro-Atom Hệ thống Log (`B1–B10`, **`IMPLEMENTED`**) | Lộ trình phân rã atom `L0–L4b` + `app/main.py` + `app/cli/tray.py`, chữ ký, ngân sách dòng, TDD & cập nhật guard `schema_ddl` | `d:\Code\nh-router\docs\backend\LOGGING-IMPLEMENTATION-PLAN.md` |
 | **Skill Agent** | Skill `nhctl` & Routing Studio (`v1.0.0`) | Quy trình 9 bước, đủ `22` tools + quản trị catalog/client/logs & hook/sub-chain qua `nhctl ... --json` | `d:\Code\nh-router\skills\routing-studio-agent\SKILL.md` |
-| **Tổng thể** | Đặc tả tổng thể & Bug Fix Matrix | Tổng quan kiến trúc `v0.5.9-greenfield`, danh mục docs Agent & Human | `d:\Code\nh-router\SPEC.md` |
-| **Frontend (Hoàn thiện)** | **Bắt đầu phiên UI (`"dev ui tiếp"`)** | **Web UI `v0.5.9` (`31/31 APPROVED` · `179/179` Vitest PASS across `41` files · `ui/dist/` đã build — áp dụng `Rule B10` khóa `ui/` khi chỉ dev Backend)** | `d:\Code\nh-router\ui\AGENTS.md` |
+| **Tổng thể** | Đặc tả tổng thể & Bug Fix Matrix | Tổng quan kiến trúc `v0.5.10-greenfield`, danh mục docs Agent & Human | `d:\Code\nh-router\SPEC.md` |
+| **Frontend (Hoàn thiện)** | **Bắt đầu phiên UI (`"dev ui tiếp"`)** | **Web UI `v0.5.10` (`31/31 APPROVED` · `179/179` Vitest PASS across `41` files · `ui/dist/` đã build — áp dụng `Rule B10` khóa `ui/` khi chỉ dev Backend)** | `d:\Code\nh-router\ui\AGENTS.md` |
 | **Frontend (Specs)** | Đặc tả UI, Components & Dev Guide | Thông số 5 màn hình, ⌘K, `32` mục components (`§A–§AF`), quy trình Light DOM | `d:\Code\nh-router\docs\design\UI-SPEC.md`, `COMPONENTS.md`, `COMPONENT-DEV-GUIDE.md` |
 | **Human Docs** | Tài liệu Người dùng & Vận hành | Quickstart, kết nối coding agents, sổ tay `nhctl`, cấu hình bảo mật & xử lý sự cố | `d:\Code\nh-router\README.md`, `d:\Code\nh-router\docs\guides\` |
 | **Legacy (`0.2.0`)** | Docs Backend `0.2.0` cũ `[SUPERSEDED]` | Chỉ giữ để tra lịch sử & kiểm thử thiết kế (`tests/test_design_spec.py`) — không dùng để code BE mới | `d:\Code\nh-router\docs\BACKEND-PLAN.md`, `BACKEND-SPEC.md`, `ATOMIC-ARCHITECTURE-RULES.md` |
@@ -61,9 +61,9 @@
 
 ## 2. Kiến Trúc `B1–B10` (`v0.3.0-greenfield`) & Đối Chiếu Tiến Hóa Từ `A1`–`A8`
 
-Backend mới (**`127/127` atoms `APPROVED`**, tách sạch zero-`;` từ `33` folder gốc ở M7 Round 1, bổ sung `L3/bridge_diagnostics`, `4` System Tray `L4a_cli/cli_tray_*`, `8` atoms Logging `v0.4.0`, `L3/wire_trace_recorder` `v0.3.7`, `2` atoms Turn Limit `v0.4.0`, `12` atoms `v0.4.8` M1–M4, `L2/error_script_custom_rules` #115, `4` atoms Logs Filter `v0.5.0`, `5` atoms Limit Usage & Sessions `v0.5.1`: `L1/repo_logs_limit_index`, `L1/repo_logs_limit_usage`, `L1/repo_logs_sessions`, `L4a/cli_logs_sessions`, `L4b/http_logs_sessions`, `2` atoms Stream Resilience `v0.5.3`: `L2/stream_health_guard`, `L3/stream_precommit_shield`, và `1` atom Adaptive Proxy Path `v0.5.9`: `L4b_http/http_proxy_path_adapter` #127) theo mô hình **Folder-per-Atom** (`d:\Code\nh-router\app\atoms\<layer>\<atom_name>\`), siết chặt và thay thế chuẩn `A1`–`A8` cũ như sau:
+Backend mới (**`128/128` atoms `APPROVED`**, tách sạch zero-`;` từ `33` folder gốc ở M7 Round 1, bổ sung `L3/bridge_diagnostics`, `4` System Tray `L4a_cli/cli_tray_*`, `8` atoms Logging `v0.4.0`, `L3/wire_trace_recorder` `v0.3.7`, `2` atoms Turn Limit `v0.4.0`, `12` atoms `v0.4.8` M1–M4, `L2/error_script_custom_rules` #115, `4` atoms Logs Filter `v0.5.0`, `5` atoms Limit Usage & Sessions `v0.5.1`: `L1/repo_logs_limit_index`, `L1/repo_logs_limit_usage`, `L1/repo_logs_sessions`, `L4a/cli_logs_sessions`, `L4b/http_logs_sessions`, `2` atoms Stream Resilience `v0.5.3`: `L2/stream_health_guard`, `L3/stream_precommit_shield`, `1` atom Adaptive Proxy Path `v0.5.9`: `L4b_http/http_proxy_path_adapter` #127, và `1` atom Inbound History Turns `v0.5.10`: `L3_protocol_bridge/inbound_history_turns` #128) theo mô hình **Folder-per-Atom** (`d:\Code\nh-router\app\atoms\<layer>\<atom_name>\`), siết chặt và thay thế chuẩn `A1`–`A8` cũ như sau:
 
-| Chuẩn cũ (`A1`–`A8`) | Chuẩn Greenfield hiện hành (`B1`–`B10` — `127` Atom Folders sạch) |
+| Chuẩn cũ (`A1`–`A8`) | Chuẩn Greenfield hiện hành (`B1`–`B10` — `128` Atom Folders sạch) |
 |---|---|
 | `A1` Trần file `≤ 250` dòng (`*_atoms/*.py`) | **`B1` Trần kích thước & Anti-Packing:** `atom.py ≤ 250` dòng (`L0–L3`, `L4a_cli`) · `≤ 120` dòng (`L4b_http`); **cấm `;` packing, IIFE lambda, inline suite, và dòng `> 140` cột** |
 | `A2` Facade `≤ 100` dòng, API adapter `≤ 120` dòng | **`B2` Cấu trúc 3 file/atom:** mỗi folder chỉ có `ATOM.md`, `__init__.py`, `atom.py`; không đẻ file phụ ẩn |
@@ -89,7 +89,7 @@ Tx: <owner|participant|none> | Inputs: <kiểu vào> -> Outputs: <kiểu ra>
 
 ---
 
-## 3. Lệnh Tìm Kiếm 1 Bước & Định Tuyến Nhanh (`127` Atom Folders)
+## 3. Lệnh Tìm Kiếm 1 Bước & Định Tuyến Nhanh (`128` Atom Folders)
 
 ```powershell
 # Quét toàn bộ bản đồ Micro-Atom trong app/ (< 0.5s)
@@ -115,15 +115,15 @@ C:\Python314\python.exe -m app.cli --json map
 ## 4. Kiểm Thử Dự Án & Trạng Thái Hiện Tại (`2026-11-28`)
 
 - **Hiện trạng (`2026-11-28`):**
-  - **Frontend `ui/`:** Đã hoàn chỉnh (`v0.5.9`, `179/179` Vitest PASS across `41` files với `0` cảnh báo Lit, `npm run build` → `ui/dist/` nhúng `UI_VERSION = "0.5.9"`, `0` thay đổi `ui/src/`): `31/31` components `APPROVED`, chuẩn hóa **1 dòng cô đọng (`28.8–35.0px`/dòng)** trên toàn bộ Dashboard & Logs (đã đo Playwright Chromium), hiển thị tiến độ giới hạn lượt 3 cấp (`.nh-lim-pill` / `.nh-lim-card`), chip `session_id` gọn, Dashboard 2 tầng `SESSION MỚI NHẤT` cạnh `LƯỢT PROMPT MỚI NHẤT`, Logs 5 chế độ (`requests/turns/sessions/diagnostics/system` gồm drill-down `Session → Turns → Requests`), tô dịu bước `skipped` trong Simulate (`--text-secondary`), và gom + giới hạn chiều cao Wire Trace timeline dài (`.nh-wire-timeline` + `<details class="nh-wire-timeline-raw">`), trên nền `<nh-logs-filter-bar>` `0.5.0` & `.nh-version-badge` (`v0.5.9`). (Áp dụng `Rule B10` khóa `ui/` khi dev thuần Backend).
-  - **Backend `v0.5.9-greenfield`:** **Hoàn tất `v0.5.9` (`127/127` Micro-Atoms `APPROVED`: thêm `L4b_http/http_proxy_path_adapter` #127 với pure ASGI `AdaptiveProxyPathMiddleware` tự chuẩn hóa đường dẫn proxy đầu vào không cần `/v1`/`/v1beta`, tiền tố lặp/vendor-compat & trailing/repeated slashes + gắn header `x-nh-adapted-path` không sửa body/cache key, và ghi `NH_HTTP_METHOD_NOT_ALLOWED` trong `_SpaStaticFiles` ở `app/main.py`; trên nền `v0.5.8` bỏ qua telemetry Codex/WebSocket + `bridge_warning_dedupe_key` cross-dedupe 4-tuple + hold `responsesapi.websocket_timing`, `v0.5.7` đóng tất định streaming iterator `ClosingStreamingResponse` + pure ASGI `_SecurityHeadersMiddleware` + cô lập `ContextVar`, `v0.5.6` bỏ qua lặng lẽ leg tạm dừng/tắt trên dây + Simulate `skipped`, `v0.5.3–0.5.4` Cache-Safe `L2/stream_health_guard` #125 & `L3/stream_precommit_shield` #126, `0` thay đổi DDL/Schema)**. **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`** (xem `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV và `docs/BUG-AUDIT-0.4.2.md`).
+  - **Frontend `ui/`:** Đã hoàn chỉnh (`v0.5.10`, `179/179` Vitest PASS across `41` files với `0` cảnh báo Lit, `npm run build` → `ui/dist/` nhúng `UI_VERSION = "0.5.10"`, `0` thay đổi `ui/src/`): `31/31` components `APPROVED`, chuẩn hóa **1 dòng cô đọng (`28.8–35.0px`/dòng)** trên toàn bộ Dashboard & Logs (đã đo Playwright Chromium), hiển thị tiến độ giới hạn lượt 3 cấp (`.nh-lim-pill` / `.nh-lim-card`), chip `session_id` gọn, Dashboard 2 tầng `SESSION MỚI NHẤT` cạnh `LƯỢT PROMPT MỚI NHẤT`, Logs 5 chế độ (`requests/turns/sessions/diagnostics/system` gồm drill-down `Session → Turns → Requests`), tô dịu bước `skipped` trong Simulate (`--text-secondary`), và gom + giới hạn chiều cao Wire Trace timeline dài (`.nh-wire-timeline` + `<details class="nh-wire-timeline-raw">`), trên nền `<nh-logs-filter-bar>` `0.5.0` & `.nh-version-badge` (`v0.5.10`). (Áp dụng `Rule B10` khóa `ui/` khi dev thuần Backend).
+  - **Backend `v0.5.10-greenfield`:** **Hoàn tất `v0.5.10` (`128/128` Micro-Atoms `APPROVED`: thêm Atom #128 `L3_protocol_bridge/inbound_history_turns` đếm lượt mô hình đã hoàn tất zero-copy trên cả 4 giao thức + cột `request_logs.prior_session_turns` + bù đơn điệu `ext_hwm` trong `turn_session_tracker`/`turn_usage_tracker` & telemetry `limit_usage` cho phiên tiếp tục giữa chừng; trên nền `v0.5.9` `L4b_http/http_proxy_path_adapter` #127 pure ASGI `AdaptiveProxyPathMiddleware` & `_SpaStaticFiles` `NH_HTTP_METHOD_NOT_ALLOWED`, `v0.5.8` bỏ qua telemetry Codex/WebSocket + `bridge_warning_dedupe_key` cross-dedupe 4-tuple, `v0.5.7` đóng tất định streaming iterator `ClosingStreamingResponse` + pure ASGI `_SecurityHeadersMiddleware` + cô lập `ContextVar`, `v0.5.6` bỏ qua lặng lẽ leg tạm dừng/tắt trên dây + Simulate `skipped`, `v0.5.3–0.5.4` Cache-Safe `L2/stream_health_guard` #125 & `L3/stream_precommit_shield` #126)**. **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`** (xem `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV và `docs/BUG-AUDIT-0.4.2.md`).
 
 ```powershell
 # Kiểm tra nhanh Guard Kiến trúc B1–B10 & Đặc tả UI/Docs (< 10s)
 cd d:\Code\nh-router
 C:\Python314\python.exe -m pytest -v tests/test_design_spec.py tests/atoms/test_arch_guard.py
 
-# Kiểm tra CLI map (127/127) & schema (22/22)
+# Kiểm tra CLI map (128/128) & schema (22/22)
 C:\Python314\python.exe -m app.cli --json map
 C:\Python314\python.exe -m app.cli --json schema
 

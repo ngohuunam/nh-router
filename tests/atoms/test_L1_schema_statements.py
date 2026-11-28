@@ -34,5 +34,6 @@ def test_greenfield_migrations_and_ddl_clauses_present() -> None:
     assert "turn_limit_error_patterns_json" in joined
     assert "template_items" in joined
     assert "turn_limit_scope" in joined
+    assert "prior_session_turns" in joined
     assert "'disabled'" in joined
-    assert len(_GREENFIELD_COLUMN_MIGRATIONS) == 32
+    assert len(_GREENFIELD_COLUMN_MIGRATIONS) == 33

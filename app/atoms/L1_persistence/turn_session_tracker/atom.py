@@ -81,6 +81,7 @@ def evict_lru_buckets(buckets: OrderedDict[Any, dict[str, Any]], ts: float, ttl_
 
 
 def record_bucket_hit(b: dict[str, Any], pid: str, lid: str, cid: str, kfp: str) -> None:
+    b["tot"] = int(b.get("tot", 0)) + 1
     for slot, k in (("p", pid), ("l", lid), ("c", cid)):
         if k:
             b[slot][k] = b[slot].get(k, 0) + 1
@@ -88,10 +89,15 @@ def record_bucket_hit(b: dict[str, Any], pid: str, lid: str, cid: str, kfp: str)
         b["f"][(lid, kfp)] = b["f"].get((lid, kfp), 0) + 1
 
 
+def _observe_prior(b: dict[str, Any], history_turns: int) -> None:
+    gap = max(0, int(history_turns) - int(b.get("tot", 0)))
+    b["po"] = max(int(b.get("po", 0)), gap)
+
+
 def hydrate_usage_bucket(
-    db_path: DbPath | None, sql: str, params: tuple[Any, ...], ts: float,
+    db_path: DbPath | None, sql: str, params: tuple[Any, ...], ts: float, *, with_prior: bool = False,
 ) -> tuple[dict[str, Any], bool]:
-    b: dict[str, Any] = {"t": ts, "ok": True, "p": {}, "l": {}, "c": {}, "f": {}, "ep": set(), "el": set(), "ec": set()}
+    b: dict[str, Any] = {"t": ts, "ok": True, "p": {}, "l": {}, "c": {}, "f": {}, "ep": set(), "el": set(), "ec": set(), "tot": 0, "po": 0}
     if db_path is None or (
         not isinstance(db_path, sqlite3.Connection) and isinstance(t := resolve_db_path(db_path), Path) and not t.exists()
     ):
@@ -102,7 +108,14 @@ def hydrate_usage_bucket(
     except sqlite3.Error:
         b["ok"] = False
         return b, False
-    for pid_v, lid_v, kfp_v in rows:
+    for row in rows:
+        if with_prior:
+            pid_v, lid_v, kfp_v, st_v, po_v = row
+            b["po"] = max(b["po"], max(0, int(po_v or 0)))
+            if not (200 <= int(st_v or 0) <= 299):
+                continue
+        else:
+            pid_v, lid_v, kfp_v = row
         record_bucket_hit(b, str(pid_v or ""), str(lid_v or ""), "", str(kfp_v or ""))
     return b, True
 
@@ -117,13 +130,14 @@ class SessionUsageSnapshot:
     exhausted_providers: frozenset[str] = frozenset()
     exhausted_legs: frozenset[str] = frozenset()
     exhausted_creds: frozenset[str] = frozenset()
+    prior_session_turns: int = 0
 
 
 def _to_session_snap(b: Mapping[str, Any], sid: str) -> SessionUsageSnapshot:
     return SessionUsageSnapshot(
         sid, MappingProxyType(dict(b["p"])), MappingProxyType(dict(b["l"])),
         MappingProxyType(dict(b["c"])), MappingProxyType(dict(b["f"])),
-        frozenset(b["ep"]), frozenset(b["el"]), frozenset(b["ec"]),
+        frozenset(b["ep"]), frozenset(b["el"]), frozenset(b["ec"]), int(b.get("po", 0)),
     )
 
 
@@ -135,8 +149,7 @@ def _norm_session_id(session_id: str, session_source: str) -> tuple[str, bool]:
 class TurnSessionStore:
     def __init__(self, *, max_entries: int = 4096, ttl_sec: float = 7200.0) -> None:
         self._lock = threading.RLock()
-        self._max_entries = max(1, int(max_entries))
-        self._ttl_sec = max(1.0, float(ttl_sec))
+        self._max_entries, self._ttl_sec = max(1, int(max_entries)), max(1.0, float(ttl_sec))
         self._buckets: OrderedDict[tuple[str, str], dict[str, Any]] = OrderedDict()
         self._watched_mem: set[str] = set()
 
@@ -165,17 +178,17 @@ class TurnSessionStore:
                 self._buckets.move_to_end(key)
                 return _to_session_snap(cur, sid)
         sql = (
-            "SELECT provider_id, leg_id, key_fingerprint FROM request_logs "
-            "WHERE session_id = ? AND status_code BETWEEN 200 AND 299"
+            "SELECT provider_id, leg_id, key_fingerprint, status_code, prior_session_turns FROM request_logs "
+            "WHERE session_id = ? AND (status_code BETWEEN 200 AND 299 OR prior_session_turns > 0)"
         )
-        hb, ok = hydrate_usage_bucket(db_path, sql, (sid,), ts)
+        hb, ok = hydrate_usage_bucket(db_path, sql, (sid,), ts, with_prior=True)
         with self._lock:
             if (cur := self._buckets.get(key)) is not None and (ts - cur["t"]) <= self._ttl_sec:
                 if ok:
                     for slot in ("p", "l", "f"):
                         for ek, ev in hb[slot].items():
                             cur[slot][ek] = max(cur[slot].get(ek, 0), ev)
-                    cur["ok"] = True
+                    cur["tot"], cur["po"], cur["ok"] = max(cur.get("tot", 0), hb["tot"]), max(cur.get("po", 0), hb["po"]), True
                 target = cur
             else:
                 target = hb
@@ -188,11 +201,14 @@ class TurnSessionStore:
             return _to_session_snap(target, sid)
 
     def get_session_usage(
-        self, db_path: DbPath | None, session_id: str, *, session_source: str = "", now: float | None = None,
+        self, db_path: DbPath | None, session_id: str, session_source: str = "", *,
+        history_turns: int = 0, now: float | None = None,
     ) -> SessionUsageSnapshot:
         sid, skip = _norm_session_id(session_id, session_source)
-        ts = time.time() if now is None else float(now)
-        return SessionUsageSnapshot(session_id=sid) if skip else self._with_bucket(db_path, sid, ts, store_always=False)
+        ts, ht = time.time() if now is None else float(now), max(0, int(history_turns or 0))
+        if skip:
+            return SessionUsageSnapshot(session_id=sid)
+        return self._with_bucket(db_path, sid, ts, store_always=ht > 0, mutate=(lambda b: _observe_prior(b, ht)) if ht > 0 else None)
 
     def record_session_success(
         self, db_path: DbPath | None, session_id: str, *, provider_id: str, leg_id: str,
@@ -214,8 +230,7 @@ class TurnSessionStore:
         if scope not in _SCOPE_MAP:
             raise ValueError(f"Invalid turn limit scope: {scope!r}")
         sid, skip = _norm_session_id(session_id, session_source)
-        eid = str(entity_id or "").strip()
-        ts = time.time() if now is None else float(now)
+        eid, ts = str(entity_id or "").strip(), time.time() if now is None else float(now)
         return SessionUsageSnapshot(session_id=sid) if (skip or not eid) else self._with_bucket(
             db_path, sid, ts, store_always=True, mutate=lambda b: b[_SCOPE_MAP[scope]].add(eid),
         )

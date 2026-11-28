@@ -15,8 +15,10 @@ from app.atoms.L1_persistence.turn_usage_tracker import default_allow_requests_p
 _LEVEL_RANK = {"credential": 0, "leg": 1, "provider": 2}
 _CHUNK = 400
 _SQL_2XX = (
-    "SELECT id, timestamp, session_id, turn_id, provider_id, leg_id, key_fingerprint, turn_source, session_source "
-    "FROM request_logs WHERE session_id IN ({sph}){extra} AND status_code BETWEEN 200 AND 299 "
+    "SELECT id, timestamp, session_id, turn_id, provider_id, leg_id, key_fingerprint, "
+    "turn_source, session_source, status_code, prior_session_turns "
+    "FROM request_logs WHERE session_id IN ({sph}){extra} "
+    "AND (status_code BETWEEN 200 AND 299 OR prior_session_turns > 0) "
     "ORDER BY session_id ASC, timestamp ASC, id ASC"
 )
 
@@ -97,8 +99,8 @@ def has_matching_rule(pid: str, lid: str, kfp: str, has_tl: bool, has_gb: bool, 
 
 def fetch_2xx_index(
     conn: sqlite3.Connection, sids: Sequence[str], rules: dict[str, Any], *, tids: Sequence[str] = (),
-) -> dict[str, dict[Any, list[tuple[float, int]]]]:
-    idx: dict[str, dict[Any, list[tuple[float, int]]]] = {"sp": {}, "sl": {}, "sc": {}, "tp": {}, "tl": {}, "tc": {}}
+) -> dict[str, dict[Any, Any]]:
+    idx: dict[str, dict[Any, Any]] = {"sp": {}, "sl": {}, "sc": {}, "tp": {}, "tl": {}, "tc": {}, "po": {}}
     if not sids:
         return idx
     narrow = list(tids) if (tids and not rules["has_sess"] and len(tids) <= _CHUNK) else []
@@ -106,11 +108,19 @@ def fetch_2xx_index(
     for sc in chunks(list(sids), _CHUNK):
         sql = _SQL_2XX.format(sph=",".join("?" * len(sc)), extra=extra)
         params: list[Any] = [*sc, *narrow] if narrow else list(sc)
-        for rid, ts, sid, tid, pid, lid, kfp, tsrc, ssrc in conn.execute(sql, params).fetchall():
+        for rid, ts, sid, tid, pid, lid, kfp, tsrc, ssrc, st_v, po_v in conn.execute(sql, params).fetchall():
             pt = (float(ts), int(rid))
             sid_s, tid_s, lid_s, kfp_s = str(sid or ""), str(tid or ""), str(lid or ""), str(kfp or "")
             pid_s = str(pid or "") or rules["leg_to_prov"].get(lid_s, "")
-            if sid_s and str(ssrc or "") != "fallback":
+            real_s = bool(sid_s and str(ssrc or "") != "fallback")
+            if real_s and (po_i := max(0, int(po_v or 0))) > 0:
+                pts_l, vals_l = idx["po"].setdefault(sid_s, ([], []))
+                if not vals_l or po_i > vals_l[-1]:
+                    pts_l.append(pt)
+                    vals_l.append(po_i)
+            if not (200 <= int(st_v or 0) <= 299):
+                continue
+            if real_s:
                 if pid_s:
                     idx["sp"].setdefault((sid_s, pid_s), []).append(pt)
                 if lid_s:
@@ -127,6 +137,17 @@ def fetch_2xx_index(
     return idx
 
 
+def prior_at(idx: dict[str, dict[Any, Any]], sid: str, cutoff: tuple[float, int] | None) -> int:
+    pair = idx.get("po", {}).get(sid)
+    if not pair:
+        return 0
+    pts, vals = pair
+    if cutoff is None:
+        return vals[-1]
+    pos = bisect_right(pts, cutoff)
+    return vals[pos - 1] if pos > 0 else 0
+
+
 def sort_limit_entries(entries: list[dict[str, Any]], *, prefer_session: bool = False) -> list[dict[str, Any]]:
     if prefer_session:
         entries.sort(key=lambda e: (not e["exceeded"], e["scope"] != "session", -(e["used"] / e["allow"]),
@@ -138,7 +159,7 @@ def sort_limit_entries(entries: list[dict[str, Any]], *, prefer_session: bool = 
 
 
 def build_group_entries(
-    rules: dict[str, Any], idx: dict[str, dict[Any, list[tuple[float, int]]]], *,
+    rules: dict[str, Any], idx: dict[str, dict[Any, Any]], *,
     sid: str, tid: str, pid: str, lid: str, kfp: str, real_turn: bool, real_sess: bool,
     has_tl: bool, has_gb: bool, cutoff: tuple[float, int] | None, peak: dict[str, dict[Any, int]] | None = None,
 ) -> list[dict[str, Any]]:
@@ -147,7 +168,8 @@ def build_group_entries(
             if not real_sess or not sid:
                 return None
             pts = idx[sk].get(s_key, ())
-            return len(pts) if cutoff is None else bisect_right(pts, cutoff)
+            base = len(pts) if cutoff is None else bisect_right(pts, cutoff)
+            return base + prior_at(idx, sid, cutoff)
         if not real_turn or not sid:
             return None
         if peak is not None:

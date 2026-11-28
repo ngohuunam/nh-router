@@ -2,6 +2,30 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.5.10] - 2026-11-28
+
+> Agent: **Antigravity** · Session Ref: `59d9ac73-eac2-44bc-bc3e-328739fddff4`
+
+### Added & Fixed — Đồng Bộ Số Lượt Trước Khi Vào Router Cho Phiên Tiếp Tục Giữa Chừng (`SESSION-RESUME-TURN-SYNC-0510`)
+- **Root Cause (Phiên tiếp tục giữa chừng vượt ngưỡng `turn_limit_scope="session"`, xác minh trên `RL 191`/`ATT 203` và `RL 322`/`ATT 535` tại `prov-xingchi-api` `105` lượt/phiên):**
+  - Khi người dùng tiếp tục một phiên hội thoại bắt đầu bên ngoài `nh-router` (nên router chưa có bản ghi `2xx` nào trong `request_logs`), bộ đếm `TurnSessionStore` khởi đầu từ `0`, trong khi upstream stateless (như Xingchi) đếm trực tiếp số lượt mô hình trong lịch sử payload (`118` lượt ở `RL 191`, `105–130` lượt ở `RL 322`) và từ chối ngay HTTP `400 session_turn_limit_exceeded`.
+- **Backend `L3_protocol_bridge` & `L1_persistence` (`1` Micro-Atom mới `#128` → `128/128` `APPROVED`, thêm `1` cột tương thích ngược `request_logs.prior_session_turns`, giữ nguyên Cache-Safe Priority #1 `AGENTS.md` §0.1 & `RC03`):**
+  - `L3_protocol_bridge/inbound_history_turns` *(Atom #128, `141L <= 250`, `Tx: none`, stdlib-only)*:
+    - Xuất khẩu `count_history_model_turns(src_proto, payload) -> int`: quét một lượt chỉ đọc (`O(N)`, zero-copy, không gọi `deepcopy`, tương thích `_ReadOnlyDict`/`_ReadOnlyList`) trên cả 4 giao thức (`openai` đếm `role == "assistant"`, `anthropic` đếm `role == "assistant"`, `gemini_v1beta` đếm `role == "model"`, `openai_responses` gom cụm liên tiếp các mục phía trợ lý `assistant` / `reasoning` / `function_call` / `*_call` / `mcp_approval_request` giữa các ranh giới `user`/`developer`/`system`/`*_output`/`*_response`/`compaction`), tự loại trừ bare prefill ở cuối và trả `0` cho payload rỗng/chỉ có system/media.
+  - `L3_protocol_bridge/inbound_adapter` (`193L`), `stream_and_response_bridge` (`248L`), `stream_live_sse` (`245L`), `stream_log_flusher` (`241L`):
+    - Thêm `InboundContext.history_model_turns: int = 0`, truyền `session_source` & `history_turns` vào `get_turn_usage(...)`, và lưu `prior_session_turns=tu.session_prior_turns` vào `log_data` trên mọi nhánh (thành công JSON, live SSE, lỗi/chặn Gate).
+  - `L1_persistence/schema_statements` (`237L`) & `repo_logs_write` (`248L`):
+    - Thêm cột `prior_session_turns INTEGER NOT NULL DEFAULT 0` vào `request_logs` DDL và `_GREENFIELD_COLUMN_MIGRATIONS` (`33` migrations, không đổi `20` bảng / `30` indexes / `TURN_LIMIT_SCOPE_MIGRATIONS`); đăng ký vào `_ZERO_INT_COLS`.
+  - `L1_persistence/turn_session_tracker` (`248L`) & `turn_usage_tracker` (`249L`):
+    - Theo dõi tổng `2xx` phiên (`tot`) và độ lệch ngoại biên đơn điệu `ext_hwm = max(prev_po, max(0, history_turns - tot))` trong RAM bucket; cộng `session_prior_turns` vào `TurnUsageSnapshot._u(..., scope="session")` (không ảnh hưởng `scope="turn"`, không đếm trùng lượt `2xx` của router, giữ `ext_hwm == 0` khi phiên sinh ra từ router failover sang Provider B).
+    - Nâng cấp lazy hydration (`hydrate_usage_bucket(..., with_prior=True)`) đọc cả các dòng `prior_session_turns > 0` (kể cả sau khi chặn `400` ở request đầu tiên hoặc sau `/compact`) mà chỉ tăng `tot` và đếm thực thể trên mã `200..299`.
+  - `L1_persistence/repo_logs_limit_index` (`203L`) & `repo_logs_limit_usage` (`162L`):
+    - Bổ sung chuỗi prefix-max `idx["po"][sid]` + helper `prior_at(idx, sid, cutoff)` và cộng vào `used` khi `scope == "session"` (`scope == "turn"` giữ nguyên), giúp telemetry `limit_usage` trên Requests / Turns / Sessions / Dashboard hiển thị đúng `used/max` (vd `81/105`, hoặc `105/105` `exceeded=True` khi bị chặn ngay request đầu) mà không làm sai lệch `request_count`/`cost_vnd`.
+
+### Tests & Docs
+- **Unit, Integration, Guard & Design Spec Tests:** `tests/atoms/test_L3_inbound_history_turns.py` (`15/15`), `tests/atoms/test_L3_inbound_adapter.py` (`17/17`), `tests/atoms/test_L3_{stream_and_response_bridge,stream_live_sse,stream_log_flusher}.py` (`37/37`), `tests/atoms/test_L1_{schema_ddl,schema_statements,turn_session_tracker,turn_usage_tracker,repo_logs_limit_index,repo_logs_limit_usage,repo_logs_write}.py` (`35/35`), `tests/integration/test_turn_limit_e2e.py` (`9/9`), `tests/test_design_spec.py` (`14/14`) — tổng cụm targeted **`127/127` PASSED** + `tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"` **`9/9` `B1–B9` PASSED** (`nhctl --json map`: `128/128` atoms `ok: true`).
+- **Docs & Version Sync:** Nâng SemVer `0.5.9 -> 0.5.10` đồng bộ trên `app/__init__.py`, `pyproject.toml`, `ui/package.json`, rebuild `ui/dist/` (`UI_VERSION = "0.5.10"`, `0` thay đổi `ui/src/`), tạo `app/atoms/L3_protocol_bridge/inbound_history_turns/ATOM.md` (`APPROVED`), cập nhật `inbound_adapter/ATOM.md`, `docs/backend/TURN-LIMIT-SPEC.md` (§2.1), `SPEC.md` (`SESSION-RESUME-TURN-SYNC-0510`), `README.md`, `AGENTS.md`, `app/AGENTS.md` (`128/128` `APPROVED`), và `ui/AGENTS.md`. Các tài liệu khác trong `docs/` (CLI/UI/Logging spec/Architecture) không cần sửa vì không thay đổi hợp đồng REST/SSE hiện hữu, CLI `nhctl`, hay mã nguồn `ui/src/`.
+
 ## [0.5.9] - 2026-11-28
 
 > Agent: **Antigravity** · Session Ref: `20261128-1552`

@@ -217,3 +217,57 @@ def test_gate_blocked_empty_fp_surfaces_exhausted_cred_and_multi_leg_turn(tmp_pa
         assert sess["limit_usage"][0]["used"] == 2
         assert enrich_request_limit_usage(conn, []) == []
         assert enrich_turn_limit_usage(conn, []) == []
+
+
+def test_prior_session_turns_telemetry_resumed_monotonic_and_immediate_400_block(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-limit-usage-key-6")
+    db = tmp_path / "prior_tel.db"
+    init_database(db)
+    with transaction(db) as conn:
+        meta = _seed_base(conn, p_lim=(104, 105, "session"), l_lim=(18, 20, "turn"))
+        # Resumed session s-res: prior=80, 1 router 2xx -> 81/105 (turn scope stays 1/20)
+        record_request_log(conn, {
+            "request_id": "res-1", "session_id": "s-res", "turn_id": "t1", "timestamp": 100.0,
+            "provider_id": "prov-x", "leg_id": "X-1", "key_fingerprint": meta["fp"],
+            "status_code": 200, "outcome_category": "success", "prior_session_turns": 80,
+            "session_source": "header:x-session-id", "turn_source": "payload:user_turn",
+        })
+        # External gap jump on t2: prior=95, 2nd router 2xx -> 97/105
+        record_request_log(conn, {
+            "request_id": "res-2", "session_id": "s-res", "turn_id": "t2", "timestamp": 110.0,
+            "provider_id": "prov-x", "leg_id": "X-1", "key_fingerprint": meta["fp"],
+            "status_code": 200, "outcome_category": "success", "prior_session_turns": 95,
+            "session_source": "header:x-session-id", "turn_source": "payload:user_turn",
+        })
+        # /compact drop still records monotonic 95 (or even if older row had 0, prefix-max keeps 95) -> 98/105
+        record_request_log(conn, {
+            "request_id": "res-3", "session_id": "s-res", "turn_id": "t3", "timestamp": 120.0,
+            "provider_id": "prov-x", "leg_id": "X-1", "key_fingerprint": meta["fp"],
+            "status_code": 200, "outcome_category": "success", "prior_session_turns": 0,
+            "session_source": "header:x-session-id", "turn_source": "payload:user_turn",
+        })
+        # Immediate 400 block on resumed session s-blk (0 2xx rows, prior=105) -> 105/105 exceeded=True
+        record_request_log(conn, {
+            "request_id": "blk-1", "session_id": "s-blk", "turn_id": "t1", "timestamp": 200.0,
+            "provider_id": "prov-x", "leg_id": "X-1", "key_fingerprint": meta["fp"],
+            "status_code": 400, "outcome_category": "client_4xx", "final_error_class": "turn_limit",
+            "prior_session_turns": 105, "session_source": "header:x-session-id", "turn_source": "payload:user_turn",
+        })
+
+        reqs = {r["request_id"]: r["limit_usage"] for r in query_request_logs(conn)["items"]}
+        r1_map = {(e["level"], e["scope"]): e for e in reqs["res-1"]}
+        assert r1_map[("provider", "session")]["used"] == 81
+        assert r1_map[("provider", "session")]["max"] == 105
+        assert r1_map[("provider", "session")]["exceeded"] is False
+        assert r1_map[("leg", "turn")]["used"] == 1
+
+        r2_p = next(e for e in reqs["res-2"] if e["scope"] == "session")
+        r3_p = next(e for e in reqs["res-3"] if e["scope"] == "session")
+        assert r2_p["used"] == 97 and r3_p["used"] == 98
+
+        blk_p = next(e for e in reqs["blk-1"] if e["scope"] == "session")
+        assert blk_p["used"] == 105 and blk_p["max"] == 105 and blk_p["exceeded"] is True
+
+        sess_res = enrich_session_limit_usage(conn, [{"session_id": "s-res"}, {"session_id": "s-blk"}])
+        assert sess_res[0]["limit_usage"][0]["used"] == 98
+        assert sess_res[1]["limit_usage"][0]["used"] == 105 and sess_res[1]["limit_usage"][0]["exceeded"] is True

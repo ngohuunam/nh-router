@@ -83,9 +83,11 @@ class TurnUsageSnapshot:
     exhausted_session_legs: frozenset[str] = frozenset()
     exhausted_session_creds: frozenset[str] = frozenset()
     uniform_session_count: int | None = None
+    session_prior_turns: int = 0
     def _u(self, base: int, *, scope: str = "turn") -> int:
+        eff = base + self.session_prior_turns if scope == "session" else base
         u = self.uniform_session_count if scope == "session" else self.uniform_count
-        return max(base, int(u)) if u is not None else base
+        return max(eff, int(u)) if u is not None else eff
     def provider_used(self, provider_id: str, *, scope: str = "turn") -> int:
         counts = self.session_provider_counts if scope == "session" else self.provider_counts
         return self._u(int(counts.get(str(provider_id or ""), 0)), scope=scope)
@@ -124,11 +126,12 @@ def _combine_snap(tb: tuple[Any, ...] | None, sid: str, tid: str, sess: SessionU
             session_leg_counts=sess.leg_counts, session_cred_counts=sess.cred_counts,
             session_fp_counts=sess.fp_counts, exhausted_session_providers=sess.exhausted_providers,
             exhausted_session_legs=sess.exhausted_legs, exhausted_session_creds=sess.exhausted_creds,
+            session_prior_turns=sess.prior_session_turns,
         )
     return TurnUsageSnapshot(
         sid, tid, tb[0], tb[1], tb[2], tb[3], tb[4], tb[5], tb[6], None,
         sess.provider_counts, sess.leg_counts, sess.cred_counts, sess.fp_counts,
-        sess.exhausted_providers, sess.exhausted_legs, sess.exhausted_creds, None,
+        sess.exhausted_providers, sess.exhausted_legs, sess.exhausted_creds, None, sess.prior_session_turns,
     )
 
 
@@ -189,12 +192,12 @@ class TurnUsageStore:
             evict_lru_buckets(self._buckets, ts, self._ttl_sec, self._max_entries)
             return _freeze_turn_bucket(target)
     def get_turn_usage(
-        self, db_path: DbPath | None, session_id: str, turn_id: str, *,
-        turn_source: str = "", session_source: str = "", now: float | None = None,
+        self, db_path: DbPath | None, session_id: str, turn_id: str,
+        turn_source: str = "", session_source: str = "", *, history_turns: int = 0, now: float | None = None,
     ) -> TurnUsageSnapshot:
         sid, tid, skip = _norm_ids(session_id, turn_id, turn_source)
         ts = time.time() if now is None else float(now)
-        sess = self._session.get_session_usage(db_path, sid, session_source=session_source, now=ts)
+        sess = self._session.get_session_usage(db_path, sid, session_source, history_turns=history_turns, now=ts)
         return _combine_snap(None if skip else self._with_bucket(db_path, sid, tid, ts, store_always=False), sid, tid, sess)
     def record_turn_success(
         self, db_path: DbPath | None, session_id: str, turn_id: str, *, provider_id: str, leg_id: str,

@@ -182,7 +182,7 @@ def _build_log_bundle(
     usage: CanonicalUsage | None = None, outcome_category: str = "success", status_code: int = 200,
     error_class: str = "", error_message: str = "", latency_ms: float = 0.0, config_version: int = 1,
     prefix_hash: str = "", user_prompt: str = "", known_secrets: Iterable[str] = (), now_ts: float | None = None,
-    trace_id: str = "", session_source: str = "", turn_source: str = "",
+    trace_id: str = "", session_source: str = "", turn_source: str = "", prior_session_turns: int = 0,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     ts = time.time() if now_ts is None else float(now_ts)
     att_dicts, cost_items, hops = [], [], []
@@ -223,7 +223,7 @@ def _build_log_bundle(
     log_data = {
         "request_id": request_id, "trace_id": trace_id or (ctx.trace_id if ctx else ""),
         "timestamp": ts, "session_id": session_id, "session_source": session_source,
-        "turn_id": turn_id, "turn_source": turn_source,
+        "turn_id": turn_id, "turn_source": turn_source, "prior_session_turns": int(prior_session_turns),
         "client_id": str(_f(client, "id", "")), "client_label": str(_f(client, "name", "")),
         "request_type": request_type, "template_id": str(_f(tpl, "id", "")), "template_name": str(_f(tpl, "name", "")),
         "provider_id": str(_f(ok_prov, "id", "") or (last_a.provider_id if last_a else "")),

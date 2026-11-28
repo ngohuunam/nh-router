@@ -12,4 +12,5 @@ dist/
 *.sqlite*
 data/
 *.egg-info/
+*.lnk
 

@@ -1,7 +1,7 @@
-# TURN-LIMIT-SPEC.md — Đặc tả Giới Hạn Lượt 3 Cấp (`turn`/`session`) & `error_script["turn_limit"]` (`v0.4.8`)
+# TURN-LIMIT-SPEC.md — Đặc tả Giới Hạn Lượt 3 Cấp (`turn`/`session`), Đồng Bộ Lượt Phiên Tiếp Tục & `error_script["turn_limit"]` (`v0.5.10`)
 
 > **Tài liệu dành cho AI Agent & Kỹ sư vận hành `d:\Code\nh-router`.**  
-> **Cập nhật:** `2026-11-27` · **Trạng thái:** `APPROVED / IMPLEMENTED` (`v0.4.8` + `v0.5.1` Telemetry/Sessions) · **Atoms chính:** `#101 L1_persistence/turn_usage_tracker`, `L1_persistence/turn_session_tracker`, `#102 L2_domain/turn_limit_policy`, `L2_domain/turn_limit_validator`, `L1_persistence/repo_catalog_policy`, `#120 L1_persistence/repo_logs_limit_index`, `#121 L1_persistence/repo_logs_limit_usage`, `#122 L1_persistence/repo_logs_sessions`.
+> **Cập nhật:** `2026-11-28` · **Trạng thái:** `APPROVED / IMPLEMENTED` (`v0.4.8` + `v0.5.1` Telemetry/Sessions + `v0.5.10` Mid-Session Resume Turn Sync) · **Atoms chính:** `#101 L1_persistence/turn_usage_tracker`, `#106 L1_persistence/turn_session_tracker`, `#102 L2_domain/turn_limit_policy`, `#107 L2_domain/turn_limit_validator`, `#104 L1_persistence/repo_catalog_policy`, `#120 L1_persistence/repo_logs_limit_index`, `#121 L1_persistence/repo_logs_limit_usage`, `#122 L1_persistence/repo_logs_sessions`, `#128 L3_protocol_bridge/inbound_history_turns`.
 
 ---
 
@@ -28,6 +28,34 @@
 - **Bộ đếm RAM + SQLite Lazy Hydration (`turn_usage_tracker` + `turn_session_tracker`):**
   - `TurnUsageStore(max_entries=4096, ttl_sec=7200.0)` khóa `RLock`, giữ đếm riêng cho phạm vi `(db_key, session_id, turn_id)` và `(db_key, session_id)` cho `provider_counts`, `leg_counts`, `cred_counts`, `fp_counts`, cùng 3 tập reactive `exhausted_providers`, `exhausted_legs`, `exhausted_creds`.
   - Khi cache miss (vd vừa restart daemon `nhctl serve`), `_hydrate_bucket` đọc `request_logs` trong `read_transaction` (`Tx: none`) để khôi phục ngay số lượt `2xx` đã dùng.
+
+### 2.1. Đồng Bộ Lượt Tiền Sử Cho Phiên Tiếp Tục Giữa Chừng (`v0.5.10`, `SESSION-RESUME-TURN-SYNC-0510`)
+- **Bài toán thực tế:** Khi người dùng tiếp tục một phiên vốn bắt đầu ngoài `nh-router` (vd trực tiếp trên Xingchi rồi chuyển proxy giữa phiên), `request_logs` có `0` dòng `2xx` nên bộ đếm phiên bắt đầu từ `0`, trong khi upstream stateless (như `prov-xingchi-api` ngưỡng `105` lượt) đếm trực tiếp số lượt mô hình trong payload lịch sử và chặn ngay HTTP `400 session_turn_limit_exceeded`.
+- **Atom mới `#128 L3_protocol_bridge/inbound_history_turns` (`d:\Code\nh-router\app\atoms\L3_protocol_bridge\inbound_history_turns\atom.py`):**
+  - Hàm thuần `count_history_model_turns(src_proto: str, payload: Mapping[str, Any] | None) -> int` quét `O(N)` chỉ đọc trên `original_payload` đã đóng băng (`_ReadOnlyDict`/`_ReadOnlyList`, zero-copy, zero `deepcopy`, bảo toàn tuyệt đối `RC03` & Prompt Cache Priority #1):
+    - `openai` (`messages`): đếm `role == "assistant"`; bỏ qua phần tử cuối nếu là bare prefill (không có `tool_calls` và không có `function_call`).
+    - `anthropic` (`messages`): đếm `role == "assistant"`; bỏ qua phần tử cuối nếu là bare prefill (không có block `type == "tool_use"`).
+    - `gemini_v1beta` (`contents`): đếm `role == "model"`; bỏ qua phần tử cuối nếu là bare prefill (không có part `functionCall`/`function_call`).
+    - `openai_responses` (`input`): `str`/rỗng/`None` → `0`; với `list`, đếm số cụm liên tiếp (contiguous runs) các mục phía trợ lý (`message` có `role == "assistant"` kể cả thiếu `type`, `reasoning`, `function_call`, và các mục `*_call`/`mcp_approval_request`) ngăn bởi ranh giới không phải trợ lý (`user`/`system`/`developer`, `function_call_output`, `compaction`, `configuration_update`, `additional_tools`, `*_output`, `*_response`); bỏ qua cụm cuối nếu chỉ gồm duy nhất 1 `message` `role == "assistant"` (bare prefill). Các trường stateful (`previous_response_id`, `conversation`, `item_reference`, `store=True`, `background=True`) đã bị chặn từ trước bởi `RC06`.
+    - Payload rỗng, chỉ có `system`/`developer`, media (`/v1/images|videos/generations`) hoặc giao thức lạ → `0`.
+- **Công thức bù đơn điệu `ext_hwm` (`L1_persistence/turn_session_tracker` + `turn_usage_tracker`):**
+  - Mỗi bucket phiên lưu tổng lượt `2xx` đã đi qua router (`tot`) và mức bù ngoại biên đơn điệu:
+    `ext_hwm = max(prev_po, max(0, history_turns - tot))`
+  - Với mọi thực thể dùng `scope == "session"`, `effective_used = entity_2xx + ext_hwm`; `scope == "turn"` **không bị ảnh hưởng** (`session_prior_turns` không cộng vào `scope == "turn"`).
+  - **Bất biến quan trọng:**
+    - Không đếm trùng lượt `2xx` của router: vào giữa phiên `tot=0, H=80 → ext_hwm=80, used=80`; sau 1 lần `200 OK` trên router `tot=1, H=81 → ext_hwm=max(80, 81-1)=80, used=1+80=81`.
+    - An toàn khi failover phiên sinh ra trong router: `tot == H → ext_hwm == 0`, nên khi Provider A chạm trần và failover sang Provider B (`scope="session"`), Provider B thấy `used(B) = 0 + 0 = 0` và không bị chặn nhầm.
+- **Lưu trữ DB, Restart Hydration & Telemetry `limit_usage`:**
+  - Cột `request_logs.prior_session_turns INTEGER NOT NULL DEFAULT 0` (`L1_persistence/schema_statements`, `_GREENFIELD_COLUMN_MIGRATIONS` 33 mục, `L1_persistence/repo_logs_write._ZERO_INT_COLS`, truyền từ `L3/stream_and_response_bridge` → `stream_live_sse` / `stream_log_flusher`).
+  - `TurnSessionStore` hydrate với `hydrate_usage_bucket(..., with_prior=True)` trên điều kiện `status_code BETWEEN 200 AND 299 OR prior_session_turns > 0`: luôn lấy `max(po, prior_session_turns)` kể cả dòng bị chặn `400` ở request đầu tiên (`0` dòng `2xx`), nhưng chỉ cộng `tot` và bộ đếm thực thể trên `200..299`.
+  - `L1_persistence/repo_logs_limit_index` (`prior_at`) & `repo_logs_limit_usage` cộng chuỗi prefix-max `prior_session_turns` vào `used` khi `scope == "session"` trên toàn bộ Requests / Turns / Sessions / Dashboard (vd `81/105`, hoặc `105/105` `exceeded=True` khi chặn ngay ở request đầu) mà giữ nguyên `request_count`, `ok_request_count` và `cost_vnd`.
+- **Ranh giới thiết kế với `/compact` (giới hạn đã biết):**
+  - `ext_hwm` là **đơn điệu không giảm** trong cùng `session_id` (bảo vệ an toàn trước các nhánh phụ ngắn / retry lịch sử hoặc provider đếm phía server và bảo toàn số đếm sau restart). Nếu client chạy `/compact` làm lịch sử co lại (vd `99 → 20` lượt) mà vẫn giữ nguyên `prompt_cache_key` (`session_id`), `ext_hwm` sẽ **không** tự hạ xuống cho tới khi mở phiên mới (`/new`, đổi `session_id`) hoặc hết `ttl_sec = 7200s` (RAM) — dù các provider stateless như Xingchi có thể đã cho phép tiếp tục sau `/compact`.
+- **Lệnh kiểm thử nhanh (`v0.5.10`):**
+  ```powershell
+  cd d:\Code\nh-router
+  C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_inbound_history_turns.py tests/atoms/test_L3_inbound_adapter.py tests/atoms/test_L1_turn_session_tracker.py tests/atoms/test_L1_turn_usage_tracker.py tests/atoms/test_L1_repo_logs_limit_usage.py tests/integration/test_turn_limit_e2e.py
+  ```
 
 ---
 
@@ -97,8 +125,11 @@ cd d:\Code\nh-router\ui; npx vitest run src/__tests__/turn-limit.test.ts src/__t
 
 ---
 
-## 6. Kết Quả Kiểm Chứng & Phần Chưa Làm (`2026-11-26`)
+## 6. Kết Quả Kiểm Chứng & Phần Chưa Làm (`2026-11-28`)
 
+- **Đã verify (`2026-11-28` cho `v0.5.10` Mid-Session Resume Turn Sync):**
+  - Cụm targeted **`127/127` PASSED** gồm `tests/test_design_spec.py` (`14/14`), `tests/atoms/test_L3_inbound_history_turns.py` (`15/15`), `tests/atoms/test_L3_inbound_adapter.py` (`17/17`), `tests/atoms/test_L3_{stream_and_response_bridge,stream_live_sse,stream_log_flusher}.py` (`37/37`), `tests/atoms/test_L1_{schema_ddl,schema_statements,turn_session_tracker,turn_usage_tracker,repo_logs_limit_index,repo_logs_limit_usage,repo_logs_write}.py` (`35/35`), và `tests/integration/test_turn_limit_e2e.py` (`9/9`, gồm 3 E2E test mới cho phiên tiếp tục giữa chừng, chặn `0 ms` khi vượt trần `105`, restart hydration + `/compact` monotonicity, và failover an toàn cho phiên sinh ra từ router).
+  - `tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"` **`9/9` `B1–B9` PASSED** · `nhctl --json map` (`128` atoms `ok: true`) · `nhctl --json schema` (`ok: true`) · `cd ui && npm run build` (`UI_VERSION = "0.5.10"`, `0` thay đổi `ui/src/`).
 - **Đã verify (`2026-11-25..26` cho `v0.4.8`):**
   - `tests/atoms/test_L1_turn_usage_tracker.py`, `tests/atoms/test_L1_turn_session_tracker.py`, `tests/atoms/test_L2_turn_limit_policy.py`, `tests/atoms/test_L2_turn_limit_validator.py`, `tests/integration/test_turn_limit_e2e.py` (`22/22` Integration PASS), và `tests/e2e/` (`252/252` PASS across Tiers 1–5 gồm `test_v048_tier5_adversarial.py`).
   - Web UI `39` files / `155/155` Vitest PASS + `tsc --noEmit` + `npm run build` (`ui/dist/` nhúng `UI_VERSION = "0.4.8"`).

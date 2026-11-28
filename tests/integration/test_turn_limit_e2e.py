@@ -394,3 +394,226 @@ def test_e2e_template_stop_on_turn_limit_returns_400_vs_failover(tmp_path: Path,
     r_off = _call_bridge(db_path, snap_off, _h_react, "sr-3", "s-re", "t-re-1")
     assert r_off.ok and ports_react == [9561, 9562]
     reset_turn_usage_store()
+
+
+def _chat_history(prior_turns: int) -> list[dict[str, Any]]:
+    msgs: list[dict[str, Any]] = []
+    for i in range(prior_turns):
+        msgs.append({"role": "user", "content": f"u{i}"})
+        msgs.append({"role": "assistant", "content": f"a{i}"})
+    msgs.append({"role": "user", "content": f"u-now-{prior_turns}"})
+    return msgs
+
+
+def _responses_history(prior_turns: int, *, parallel_fc_turn: bool = True) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    for i in range(prior_turns):
+        items.append({"type": "message", "role": "user", "content": [{"type": "input_text", "text": f"u{i}"}]})
+        if parallel_fc_turn and i == 1:
+            # 3 parallel function_calls + reasoning in 1 contiguous model turn
+            items.append({"type": "reasoning", "summary": [{"type": "summary_text", "text": "plan"}]})
+            for j in range(3):
+                items.append({"type": "function_call", "call_id": f"call_{i}_{j}", "name": "lookup", "arguments": "{}"})
+            for j in range(3):
+                items.append({"type": "function_call_output", "call_id": f"call_{i}_{j}", "output": "ok"})
+        else:
+            items.append({"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": f"a{i}"}]})
+    items.append({"type": "message", "role": "user", "content": [{"type": "input_text", "text": f"u-now-{prior_turns}"}]})
+    return items
+
+
+def _call_bridge_payload(
+    db_path: Path, snap: Any, handler: Any, req_id: str, sid: str, *,
+    endpoint: str = "/v1/chat/completions", payload: dict[str, Any], headers: dict[str, str] | None = None,
+) -> Any:
+    hdrs = {"x-session-id": sid, **(headers or {})}
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False) as client:
+            return await bridge_proxy_request(
+                endpoint_path=endpoint, headers=hdrs, payload=payload,
+                client=snap.clients_by_id["cli-e2e"], snapshot=snap,
+                request_id=req_id, db_path=db_path, http_client=client,
+            )
+
+    return asyncio.run(_run())
+
+
+def test_e2e_resumed_session_below_cap_then_proactive_stop_and_failover_chat_and_responses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.atoms.L1_persistence.repo_logs_query import query_request_logs
+    from app.atoms.L1_persistence.repo_logs_sessions import query_session_logs
+    from app.atoms.L2_domain.draft_ops_engine import set_error_script
+
+    db_path = tmp_path / "e2e_resumed_mid.db"
+    snap_fo = _setup_chain(
+        db_path, monkeypatch,
+        providers=[
+            {"id": "p1", "name": "P1", "prefix": "A", "base_url": "http://127.0.0.1:9571",
+             "max_requests_per_turn": 10, "allow_requests_per_turn": 8, "turn_limit_scope": "session"},
+            {"id": "p2", "name": "P2", "prefix": "B", "base_url": "http://127.0.0.1:9572"},
+        ],
+        legs=[
+            {"id": "A-1", "provider_id": "p1", "name": "L1"},
+            {"id": "B-1", "provider_id": "p2", "name": "L2"},
+        ],
+        creds=[
+            ("A-1", {"id": "c-a1", "label": "ka", "secret": "sk-mid-a111"}),
+            ("B-1", {"id": "c-b1", "label": "kb", "secret": "sk-mid-b222"}),
+        ],
+    )
+    ctx = build_ui_admin_context({"origin": "http://127.0.0.1", "host": "127.0.0.1"}, method="POST", client_host="127.0.0.1")
+    with transaction(db_path) as conn:
+        d = create_draft(conn, ctx, base_version=snap_fo.version)
+        set_error_script(conn, ctx, d["draft_id"], leg_id="A-1", preset="custom", rules={"turn_limit": [{"action": "stop"}]})
+        commit_draft(conn, ctx, d["draft_id"], base_version=d["base_version"])
+    snap_stop = refresh_snapshot_from_db(db_path, force=True)
+
+    # 1) OpenAI Chat resumed at H=7 (allow=8, max=10): req #1 succeeds on A-1 -> used=8/10; req #2 (H=8) stops with 400 (0 calls)
+    chat_ports: list[int] = []
+    r1 = _call_bridge_payload(
+        db_path, snap_stop, lambda req: (chat_ports.append(req.url.port or 0), _ok_resp("ok-chat"))[1],
+        "mid-c1", "s-mid-chat", payload={"model": "router", "messages": _chat_history(7)},
+    )
+    assert r1.ok and chat_ports == [9571]
+    r2 = _call_bridge_payload(
+        db_path, snap_stop, lambda req: (chat_ports.append(req.url.port or 0), _ok_resp("never"))[1],
+        "mid-c2", "s-mid-chat", payload={"model": "router", "messages": _chat_history(8)},
+    )
+    assert not r2.ok and r2.status_code == 400 and r2.body["error"]["code"] == "session_turn_limit_exceeded"
+    assert chat_ports == [9571]  # 0 upstream calls on req #2
+
+    # 2) OpenAI Responses resumed at H=7 (including 3 parallel function_calls counted as 1 turn): req #1 ok on A-1, req #2 fails over to B-1
+    resp_ports: list[int] = []
+    rr1 = _call_bridge_payload(
+        db_path, snap_fo, lambda req: (resp_ports.append(req.url.port or 0), _ok_resp("ok-resp"))[1],
+        "mid-r1", "s-mid-resp", endpoint="/v1/responses",
+        payload={"model": "router", "input": _responses_history(7, parallel_fc_turn=True)},
+    )
+    assert rr1.ok and resp_ports == [9571]
+    rr2 = _call_bridge_payload(
+        db_path, snap_fo, lambda req: (resp_ports.append(req.url.port or 0), _ok_resp("ok-backup"))[1],
+        "mid-r2", "s-mid-resp", endpoint="/v1/responses",
+        payload={"model": "router", "input": _responses_history(8, parallel_fc_turn=True)},
+    )
+    assert rr2.ok and resp_ports == [9571, 9572]  # A-1 skipped proactively, B-1 served
+
+    with sqlite3.connect(db_path) as conn:
+        reqs = {r["request_id"]: r for r in query_request_logs(conn)["items"]}
+        assert reqs["mid-c1"]["prior_session_turns"] == 7
+        assert reqs["mid-c1"]["limit_usage"][0]["used"] == 8 and reqs["mid-c1"]["limit_usage"][0]["max"] == 10
+        assert reqs["mid-r1"]["prior_session_turns"] == 7
+        assert reqs["mid-r1"]["limit_usage"][0]["used"] == 8 and reqs["mid-r1"]["limit_usage"][0]["max"] == 10
+        sess = {s["session_id"]: s for s in query_session_logs(conn)["items"]}
+        assert sess["s-mid-chat"]["limit_usage"][0]["used"] == 8
+        assert sess["s-mid-resp"]["limit_usage"][0]["used"] == 8
+    reset_turn_usage_store()
+
+
+def test_e2e_resumed_past_cap_zero_upstream_calls_and_restart_compact_monotonicity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.atoms.L1_persistence.repo_logs_query import query_request_logs
+    from app.atoms.L1_persistence.repo_logs_sessions import query_session_logs
+    from app.atoms.L2_domain.draft_ops_engine import set_error_script
+
+    db_path = tmp_path / "e2e_past_cap.db"
+    snap_base = _setup_chain(
+        db_path, monkeypatch,
+        providers=[
+            {"id": "p1", "name": "Xingchi", "prefix": "X", "base_url": "http://127.0.0.1:9581",
+             "max_requests_per_turn": 105, "allow_requests_per_turn": 104, "turn_limit_scope": "session"},
+        ],
+        legs=[{"id": "X-1", "provider_id": "p1", "name": "XingLeg"}],
+        creds=[("X-1", {"id": "c-x1", "label": "kx", "secret": "sk-xing-1111"})],
+    )
+    ctx = build_ui_admin_context({"origin": "http://127.0.0.1", "host": "127.0.0.1"}, method="POST", client_host="127.0.0.1")
+    with transaction(db_path) as conn:
+        d = create_draft(conn, ctx, base_version=snap_base.version)
+        set_error_script(conn, ctx, d["draft_id"], leg_id="X-1", preset="custom", rules={"turn_limit": [{"action": "stop"}]})
+        commit_draft(conn, ctx, d["draft_id"], base_version=d["base_version"])
+    snap = refresh_snapshot_from_db(db_path, force=True)
+
+    hits: list[int] = []
+    # 1) Resumed already past cap (H=105 >= allow=104): 0ms proactive 400, 0 upstream calls
+    r_past = _call_bridge_payload(
+        db_path, snap, lambda req: (hits.append(req.url.port or 0), _ok_resp("never"))[1],
+        "xc-past-1", "s-xc-past", payload={"model": "router", "messages": _chat_history(105)},
+    )
+    assert not r_past.ok and r_past.status_code == 400 and r_past.body["error"]["code"] == "session_turn_limit_exceeded"
+    assert hits == []
+
+    # 2) Simulate restart (wipe RAM) + /compact shrinking history to H=5 -> SQLite hydration preserves prior=105 -> still blocked!
+    reset_turn_usage_store()
+    r_after_restart = _call_bridge_payload(
+        db_path, snap, lambda req: (hits.append(req.url.port or 0), _ok_resp("never"))[1],
+        "xc-past-2", "s-xc-past", payload={"model": "router", "messages": _chat_history(5)},
+    )
+    assert not r_after_restart.ok and r_after_restart.status_code == 400
+    assert hits == []
+
+    # 3) Resumed below cap (H=103), 1 ok call -> 104/105, wipe RAM, /compact shrinks H to 3 -> hydrated prior=103 + 1 2xx = 104 -> blocked!
+    r_ok = _call_bridge_payload(
+        db_path, snap, lambda req: (hits.append(req.url.port or 0), _ok_resp("ok"))[1],
+        "xc-comp-1", "s-xc-comp", payload={"model": "router", "messages": _chat_history(103)},
+    )
+    assert r_ok.ok and hits == [9581]
+    reset_turn_usage_store()
+    r_comp_blk = _call_bridge_payload(
+        db_path, snap, lambda req: (hits.append(req.url.port or 0), _ok_resp("never"))[1],
+        "xc-comp-2", "s-xc-comp", payload={"model": "router", "messages": _chat_history(3)},
+    )
+    assert not r_comp_blk.ok and r_comp_blk.status_code == 400
+    assert hits == [9581]
+
+    with sqlite3.connect(db_path) as conn:
+        reqs = {r["request_id"]: r for r in query_request_logs(conn)["items"]}
+        assert reqs["xc-past-1"]["prior_session_turns"] == 105
+        lu_past = reqs["xc-past-1"]["limit_usage"][0]
+        assert lu_past["used"] == 105 and lu_past["max"] == 105 and lu_past["exceeded"] is True
+        sess = {s["session_id"]: s for s in query_session_logs(conn)["items"]}
+        assert sess["s-xc-past"]["limit_usage"][0]["used"] == 105
+        assert sess["s-xc-past"]["limit_usage"][0]["exceeded"] is True
+        assert sess["s-xc-comp"]["limit_usage"][0]["used"] == 104
+    reset_turn_usage_store()
+
+
+def test_e2e_router_originated_failover_does_not_falsely_block_second_session_provider(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_path = tmp_path / "e2e_clean_fo.db"
+    snap = _setup_chain(
+        db_path, monkeypatch,
+        providers=[
+            {"id": "pA", "name": "ProvA", "prefix": "A", "base_url": "http://127.0.0.1:9591",
+             "max_requests_per_turn": 4, "allow_requests_per_turn": 2, "turn_limit_scope": "session"},
+            {"id": "pB", "name": "ProvB", "prefix": "B", "base_url": "http://127.0.0.1:9592",
+             "max_requests_per_turn": 4, "allow_requests_per_turn": 2, "turn_limit_scope": "session"},
+        ],
+        legs=[
+            {"id": "A-1", "provider_id": "pA", "name": "LA"},
+            {"id": "B-1", "provider_id": "pB", "name": "LB"},
+        ],
+        creds=[
+            ("A-1", {"id": "c-a1", "label": "ka", "secret": "sk-fo-a111"}),
+            ("B-1", {"id": "c-b1", "label": "kb", "secret": "sk-fo-b222"}),
+        ],
+    )
+    ports: list[int] = []
+
+    def _h(req: httpx.Request) -> httpx.Response:
+        ports.append(req.url.port or 0)
+        return _ok_resp("ok")
+
+    # Session starts cleanly in nh-router: H=0, H=1 -> both served by pA (ext_hwm=0)
+    assert _call_bridge_payload(db_path, snap, _h, "fo-1", "s-fo-clean", payload={"model": "router", "messages": _chat_history(0)}).ok
+    assert _call_bridge_payload(db_path, snap, _h, "fo-2", "s-fo-clean", payload={"model": "router", "messages": _chat_history(1)}).ok
+    # Req 3 (H=2): pA hits 2/4 -> fails over to pB which MUST see used(pB)=0 (NOT 2!) and serve 2 calls!
+    assert _call_bridge_payload(db_path, snap, _h, "fo-3", "s-fo-clean", payload={"model": "router", "messages": _chat_history(2)}).ok
+    assert _call_bridge_payload(db_path, snap, _h, "fo-4", "s-fo-clean", payload={"model": "router", "messages": _chat_history(3)}).ok
+    # Req 5 (H=4): now both pA (2/2) and pB (2/2) are exhausted -> 503 gate_blocked_all
+    r5 = _call_bridge_payload(db_path, snap, _h, "fo-5", "s-fo-clean", payload={"model": "router", "messages": _chat_history(4)})
+    assert not r5.ok and r5.status_code == 503 and r5.outcome_category == "gate_blocked_all"
+    assert ports == [9591, 9591, 9592, 9592]
+    reset_turn_usage_store()

@@ -224,7 +224,7 @@ def test_migrate_schema_adds_missing_greenfield_columns_idempotently(tmp_path: P
         conn.commit()
 
         applied = migrate_schema(conn)
-        assert len(applied) == 31
+        assert len(applied) == 32
         assert {
             "providers.protocol_capabilities_json",
             "providers.max_requests_per_turn",
@@ -239,6 +239,7 @@ def test_migrate_schema_adds_missing_greenfield_columns_idempotently(tmp_path: P
             "leg_credentials.allow_requests_per_turn",
             "leg_credentials.turn_limit_scope",
             "request_logs.src_proto",
+            "request_logs.prior_session_turns",
             "request_logs.cache_write_tokens",
             "request_logs.reasoning_tokens",
             "request_logs.trace_id",

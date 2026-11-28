@@ -15,6 +15,7 @@ from protocol_bridge import InvalidProtocolPayloadError, StatelessGuardError
 from protocol_bridge.types import ProtocolName
 
 from app.atoms.L2_domain.request_classifier import RequestProfile, classify_request
+from app.atoms.L3_protocol_bridge.inbound_history_turns import count_history_model_turns
 from app.atoms.L3_protocol_bridge.inbound_session_freeze import (
     SESSION_HEADER_PRIORITY,
     TURN_HEADER_PRIORITY,
@@ -60,6 +61,7 @@ class InboundContext:
     turn_source: str
     user_prompt: str
     profile: RequestProfile
+    history_model_turns: int = 0
 
 
 def parse_inbound_route(endpoint_path: str, payload: Mapping[str, Any] | None = None) -> InboundRouteSpec:
@@ -187,4 +189,5 @@ def adapt_inbound_request(
         turn_source=turn_source,
         user_prompt=extract_user_prompt_preview(frozen),
         profile=profile,
+        history_model_turns=count_history_model_turns(route.src_proto, frozen),
     )

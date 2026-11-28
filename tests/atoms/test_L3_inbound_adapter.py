@@ -380,6 +380,28 @@ def test_rc01_cross_protocol_content_block_normalization_preserves_rc03() -> Non
     assert chat_ctx.turn_source == resp_ctx.turn_source == anth_ctx.turn_source == gem_ctx.turn_source == "payload:user_turn"
     assert chat_ctx.turn_id == resp_ctx.turn_id == anth_ctx.turn_id == gem_ctx.turn_id
     assert chat_ctx.turn_id.startswith("turn_1_")
+    assert chat_ctx.history_model_turns == 0
+    assert resp_ctx.history_model_turns == 0  # trailing bare assistant message excluded
+    assert anth_ctx.history_model_turns == 0
+    assert gem_ctx.history_model_turns == 0
+
+    resumed_ctx = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions",
+        headers={},
+        payload={
+            "model": "gpt-5",
+            "messages": [
+                {"role": "user", "content": "q1"},
+                {"role": "assistant", "content": None, "tool_calls": [{"id": "c1", "type": "function"}]},
+                {"role": "tool", "tool_call_id": "c1", "content": "ok"},
+                {"role": "assistant", "content": "a1"},
+                {"role": "user", "content": "q2"},
+            ],
+        },
+        client_id="cli_rc01",
+        request_id="req_resumed",
+    )
+    assert resumed_ctx.history_model_turns == 2
     # RC03: original_payload remains untouched structured list & read-only
     assert isinstance(resp_ctx.original_payload["input"][0]["content"], list)
     with pytest.raises(TypeError, match="read-only"):

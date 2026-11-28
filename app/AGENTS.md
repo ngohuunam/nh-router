@@ -1,7 +1,7 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.5.9-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.5.10-greenfield`)
 
 > **Đọc file này ĐẦU TIÊN khi mở phiên `"dev be tiếp"` hoặc chạm vào `d:\Code\nh-router\app\`.**  
-> Đây là điểm vào điều phối triển khai Backend greenfield theo kiến trúc **127 Folder-per-Atom**, **Agent-First (`nhctl`)**, **100% tương thích FE đã build (`ui/dist/`)**, và **`protocol-bridge-conformant: 1.0.0`**.
+> Đây là điểm vào điều phối triển khai Backend greenfield theo kiến trúc **128 Folder-per-Atom**, **Agent-First (`nhctl`)**, **100% tương thích FE đã build (`ui/dist/`)**, và **`protocol-bridge-conformant: 1.0.0`**.
 
 ---
 
@@ -9,8 +9,8 @@
 
 - **QUY TẮC BẮT BUỘC NÂNG VERSION (`MANDATORY VERSION BUMP RULE` — xem `d:\Code\nh-router\AGENTS.md` §0):** Mọi chỉnh sửa code (BE hoặc UI) đều PHẢI tăng `SemVer` đồng bộ trong `app/__init__.py` (`app/config.py` đọc trực tiếp), `pyproject.toml`, `ui/package.json`, build lại `ui/dist/` khi sửa UI, và đồng bộ docs để pass `tests/test_design_spec.py::test_version_single_source_of_truth_synced`.
 - **NGUYÊN TẮC BẤT BIẾN — CACHE-SAFE PRIORITY #1 (`d:\Code\nh-router\AGENTS.md` §0.1):** Mọi thiết kế routing/retry/adaptive PHẢI giữ bám dính `(leg_id, cred_id)` để bảo toàn Prompt Cache và `encrypted_content`; **CẤM** xoay/hạ ưu tiên key sớm sau `1–2` lỗi đơn lẻ; chỉ cooldown khi gặp lỗi hệ thống lặp lại (`>= 3` lần trong `900s`) hoặc `429`/dead/`turn_limit`.
-- **Phiên bản mục tiêu:** `0.5.9` (`v0.5.9-greenfield` — **`127/127` atoms `APPROVED`**, **Pha 0–6 (`M0–M6`) DONE** + **M7 Quality Rounds 1–2 DONE** + **Sync `protocol-bridge` (`41` exports, `wire_trace`, `"include"`, `keepalive`, Codex/WebSocket telemetry)** + **System Tray** + **Logging `v0.4.0`** + **Wire Trace `0.3.7`** + **Audit `0.3.8` (`BUG-01..20`)** + **Backlog `0.3.9` (`REM-01..20`, `EX-04`)** + **Turn Limit 3 cấp `0.4.0–0.4.1/0.4.7`** + **Audit sâu `0.4.2` (`BUG-21..77`, đóng `D3`, `D4`, `EX-02`, `EX-03`)** + **Probe URL fix `0.4.4`** + **Nâng cấp `0.4.8` (`M1–M4 + M6`) & `0.4.9–0.4.16`** + **Đại tu Filter Logs `v0.5.0`** + **Limit Usage 3 cấp & Bảng Sessions `v0.5.1`** + **UI 1-Line Dense Rows `v0.5.2`** + **Pre-Commit SSE Shield & Cache-Safe Stream Resilience `v0.5.3–0.5.4` (`2` atoms mới, `0` thay đổi DDL)** + **Wire Timeline Compact UI `v0.5.5`** + **Bỏ qua lặng lẽ leg tạm dừng & Simulate `skipped` `v0.5.6`** + **Deterministic Stream Close & ContextVar Isolation `v0.5.7`** + **SSE Telemetry No-Op & Cross-Dedupe 4-Tuple `v0.5.8`** + **Adaptive Proxy Path Normalization & SPA 405 Diagnostics `v0.5.9` (`L4b_http/http_proxy_path_adapter` #127 + `app/main.py` `AdaptiveProxyPathMiddleware` & `NH_HTTP_METHOD_NOT_ALLOWED`)**, `L0_foundation` `6`, `L1_persistence` `31`, `L2_domain` `27`, `L3_protocol_bridge` `23`, `L4a_cli` `19`, `L4b_http` `21`, cộng `app/main.py` & `app/cli/tray.py`; **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`**).
-- **Trạng thái Frontend (`ui/`):** Web UI (`31/31` component `APPROVED`, `41` file · `179/179` Vitest PASS với `0` cảnh báo Lit, `ui/dist/` đã build `v0.5.9`, `0` thay đổi `ui/src/`). **TUYỆT ĐỐI CẤM SỬA `d:\Code\nh-router\ui\`** khi chỉ dev Backend thuần túy (`Rule B10`). Backend phải mount `ui/dist/` tại `"/"` ở `app/main.py` và khớp 100% REST/SSE hợp đồng đã khóa.
+- **Phiên bản mục tiêu:** `0.5.10` (`v0.5.10-greenfield` — **`128/128` atoms `APPROVED`**, **Pha 0–6 (`M0–M6`) DONE** + **M7 Quality Rounds 1–2 DONE** + **Sync `protocol-bridge` (`41` exports, `wire_trace`, `"include"`, `keepalive`, Codex/WebSocket telemetry)** + **System Tray** + **Logging `v0.4.0`** + **Wire Trace `0.3.7`** + **Audit `0.3.8` (`BUG-01..20`)** + **Backlog `0.3.9` (`REM-01..20`, `EX-04`)** + **Turn Limit 3 cấp `0.4.0–0.4.1/0.4.7`** + **Audit sâu `0.4.2` (`BUG-21..77`, đóng `D3`, `D4`, `EX-02`, `EX-03`)** + **Probe URL fix `0.4.4`** + **Nâng cấp `0.4.8` (`M1–M4 + M6`) & `0.4.9–0.4.16`** + **Đại tu Filter Logs `v0.5.0`** + **Limit Usage 3 cấp & Bảng Sessions `v0.5.1`** + **UI 1-Line Dense Rows `v0.5.2`** + **Pre-Commit SSE Shield & Cache-Safe Stream Resilience `v0.5.3–0.5.4` (`2` atoms mới, `0` thay đổi DDL)** + **Wire Timeline Compact UI `v0.5.5`** + **Bỏ qua lặng lẽ leg tạm dừng & Simulate `skipped` `v0.5.6`** + **Deterministic Stream Close & ContextVar Isolation `v0.5.7`** + **SSE Telemetry No-Op & Cross-Dedupe 4-Tuple `v0.5.8`** + **Adaptive Proxy Path Normalization & SPA 405 Diagnostics `v0.5.9` (`L4b_http/http_proxy_path_adapter` #127)** + **Mid-Session Resume Turn Sync `v0.5.10` (`L3_protocol_bridge/inbound_history_turns` #128 + `request_logs.prior_session_turns` + `ext_hwm` trong `turn_session_tracker`/`turn_usage_tracker` & telemetry `limit_usage`)**, `L0_foundation` `6`, `L1_persistence` `31`, `L2_domain` `27`, `L3_protocol_bridge` `24`, `L4a_cli` `19`, `L4b_http` `21`, cộng `app/main.py` & `app/cli/tray.py`; **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`**).
+- **Trạng thái Frontend (`ui/`):** Web UI (`31/31` component `APPROVED`, `41` file · `179/179` Vitest PASS với `0` cảnh báo Lit, `ui/dist/` đã build `v0.5.10`, `0` thay đổi `ui/src/`). **TUYỆT ĐỐI CẤM SỬA `d:\Code\nh-router\ui\`** khi chỉ dev Backend thuần túy (`Rule B10`). Backend phải mount `ui/dist/` tại `"/"` ở `app/main.py` và khớp 100% REST/SSE hợp đồng đã khóa.
 - **Hai bề mặt Backend:**
   1. **Bề mặt chính (Primary — Agent-First):** CLI `nhctl ... --json` (`L4a_cli`, xây ở **Pha 4A** ngay sau `L2_domain`, trước HTTP).
   2. **Bề mặt phụ (Secondary — UI & Proxy):** HTTP Proxy 4×4 + REST/SSE (`L4b_http`, xây ở **Pha 5**) phục vụ `ui/dist/` và coding agents từ xa.
@@ -36,7 +36,7 @@
 
 ---
 
-## 2. Cơ Chế `"dev be tiếp"` & Bảng Tiến Độ `127` Atom Folders (`127/127 APPROVED`)
+## 2. Cơ Chế `"dev be tiếp"` & Bảng Tiến Độ `128` Atom Folders (`128/128 APPROVED`)
 
 Khi người dùng nói **`"dev be tiếp"`** (hoặc bắt đầu phiên mới), chạy ngay 2 lệnh quét 1-hop sau để biết chính xác tiến độ thật trên đĩa:
 
@@ -50,7 +50,7 @@ Get-ChildItem d:\Code\nh-router\app\atoms -Recurse -Filter atom.py -ErrorAction 
 
 Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `0 → 1 → 2 → 3 → 4A → 4B → 5 → 6`:
 
-**Pha 0–6, System Tray, Logging `v0.4.0`, Wire Trace `0.3.7`, Audit `0.3.8`, Backlog `0.3.9`, Turn Limit `0.4.0`, Nâng cấp `v0.4.8` M1–M4, `v0.4.14–0.4.16`, Filter Logs `v0.5.0`, Limit Usage + Sessions `v0.5.1`, Stream Resilience `v0.5.3–0.5.4` & Adaptive Proxy Path `v0.5.9` (`L0_foundation` 6/6, `L1_persistence` 31/31, `L2_domain` 27/27, `L3_protocol_bridge` 23/23, `L4a_cli` 19/19, `L4b_http` 21/21 + `app/main.py` & `app/cli/tray.py`):** `DONE` (`2026-11-28` — `127/127` atoms `APPROVED`, `0` `;`, `0` IIFE lambdas, `0` inline suites, `<= 140` body cols, `0` intra-layer cycles).
+**Pha 0–6, System Tray, Logging `v0.4.0`, Wire Trace `0.3.7`, Audit `0.3.8`, Backlog `0.3.9`, Turn Limit `0.4.0`, Nâng cấp `v0.4.8` M1–M4, `v0.4.14–0.4.16`, Filter Logs `v0.5.0`, Limit Usage + Sessions `v0.5.1`, Stream Resilience `v0.5.3–0.5.4`, Adaptive Proxy Path `v0.5.9` & Mid-Session Resume Turn Sync `v0.5.10` (`L0_foundation` 6/6, `L1_persistence` 31/31, `L2_domain` 27/27, `L3_protocol_bridge` 24/24, `L4a_cli` 19/19, `L4b_http` 21/21 + `app/main.py` & `app/cli/tray.py`):** `DONE` (`2026-11-28` — `128/128` atoms `APPROVED`, `0` `;`, `0` IIFE lambdas, `0` inline suites, `<= 140` body cols, `0` intra-layer cycles).
 
 | Pha | Tầng (`Layer`) | # | Atom Folder (`app/atoms/<layer>/<atom>/`) | Test File (`tests/atoms/...`) | Trạng thái (`2026-11-28`) |
 |---|---|---:|---|---|---|
@@ -66,13 +66,13 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **Pha 2** | `L1_persistence` | 10 | `L1_persistence/repo_logs_metrics` | `test_L1_repo_logs_metrics.py` | `APPROVED` (`237L`, `5/5`) |
 | **Pha 2** | `L1_persistence` | 11 | `L1_persistence/repo_logs_query` | `test_L1_repo_logs_query.py` | `APPROVED` (`140L`, `10/10`) |
 | **Pha 2** | `L1_persistence` | 12 | `L1_persistence/repo_logs_tags_wallet` | `test_L1_repo_logs_tags_wallet.py` | `APPROVED` (`249L`, `5/5`) |
-| **Pha 2** | `L1_persistence` | 13 | `L1_persistence/repo_logs_write` | `test_L1_repo_logs_write.py` | `APPROVED` (`247L`, `5/5`) |
+| **Pha 2** | `L1_persistence` | 13 | `L1_persistence/repo_logs_write` | `test_L1_repo_logs_write.py` | `APPROVED` (`248L`, `5/5`) |
 | **Pha 2** | `L1_persistence` | 14 | `L1_persistence/repo_routing_drafts` | `test_L1_repo_routing_drafts.py` | `APPROVED` (`200L`, `5/5`) |
 | **Pha 2** | `L1_persistence` | 15 | `L1_persistence/repo_routing_records` | `test_L1_repo_routing_records.py` | `APPROVED` (`215L`, `2/2`) |
 | **Pha 2** | `L1_persistence` | 16 | `L1_persistence/repo_routing_snapshot` | `test_L1_repo_routing_snapshot.py` | `APPROVED` (`239L`, `5/5`) |
 | **Pha 2** | `L1_persistence` | 17 | `L1_persistence/repo_row_codec` | `test_L1_repo_row_codec.py` | `APPROVED` (`242L`, `3/3`) |
 | **Pha 2** | `L1_persistence` | 18 | `L1_persistence/schema_ddl` | `test_L1_schema_ddl.py` | `APPROVED` (`179L`, `10/10`) |
-| **Pha 2** | `L1_persistence` | 19 | `L1_persistence/schema_statements` | `test_L1_schema_statements.py` | `APPROVED` (`235L`, `2/2`) |
+| **Pha 2** | `L1_persistence` | 19 | `L1_persistence/schema_statements` | `test_L1_schema_statements.py` | `APPROVED` (`237L`, `2/2`) |
 | **Pha 2** | `L1_persistence` | 20 | `L1_persistence/snapshot_ram_cache` | `test_L1_snapshot_ram_cache.py` | `APPROVED` (`227L`, `15/15`) |
 | **Pha 2** | `L1_persistence` | 21 | `L1_persistence/snapshot_records` | `test_L1_snapshot_records.py` | `APPROVED` (`211L`, `5/5`) |
 | **Pha 2** | `L1_persistence` | 22 | `L1_persistence/sqlite_lock_registry` | `test_L1_sqlite_lock_registry.py` | `APPROVED` (`185L`, `2/2`) |
@@ -111,14 +111,14 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **Pha 4B** | `L3_protocol_bridge` | 55 | `L3_protocol_bridge/bridge_capability_resolver` | `test_L3_bridge_capability_resolver.py` | `APPROVED` (`216L`, `2/2`) |
 | **Pha 4B** | `L3_protocol_bridge` | 56 | `L3_protocol_bridge/bridge_client_pool` | `test_L3_bridge_client_pool.py` | `APPROVED` (`222L`, `14/14`) |
 | **Pha 4B** | `L3_protocol_bridge` | 57 | `L3_protocol_bridge/bridge_diagnostics` | `test_L3_bridge_diagnostics.py` | `APPROVED` (`247L`, `4/4`) |
-| **Pha 4B** | `L3_protocol_bridge` | 58 | `L3_protocol_bridge/inbound_adapter` | `test_L3_inbound_adapter.py` | `APPROVED` (`190L`, `17/17`) |
+| **Pha 4B** | `L3_protocol_bridge` | 58 | `L3_protocol_bridge/inbound_adapter` | `test_L3_inbound_adapter.py` | `APPROVED` (`193L`, `17/17`) |
 | **Pha 4B** | `L3_protocol_bridge` | 59 | `L3_protocol_bridge/inbound_session_freeze` | `test_L3_inbound_session_freeze.py` | `APPROVED` (`249L`, `3/3`) |
 | **Pha 4B** | `L3_protocol_bridge` | 60 | `L3_protocol_bridge/outbound_probe_and_pin` | `test_L3_outbound_probe_and_pin.py` | `APPROVED` (`240L`, `6/6`) |
 | **Pha 4B** | `L3_protocol_bridge` | 61 | `L3_protocol_bridge/outbound_translator` | `test_L3_outbound_translator.py` | `APPROVED` (`198L`, `23/23`) |
 | **Pha 4B** | `L3_protocol_bridge` | 62 | `L3_protocol_bridge/outbound_wire_headers` | `test_L3_outbound_wire_headers.py` | `APPROVED` (`228L`, `4/4`) |
 | **Pha 4B** | `L3_protocol_bridge` | 63 | `L3_protocol_bridge/sse_event_hub` | `test_L3_sse_event_hub.py` | `APPROVED` (`116L`, `2/2`) |
-| **Pha 4B** | `L3_protocol_bridge` | 64 | `L3_protocol_bridge/stream_and_response_bridge` | `test_L3_stream_and_response_bridge.py` | `APPROVED` (`250L`, `22/22`) |
-| **Pha 4B** | `L3_protocol_bridge` | 65 | `L3_protocol_bridge/stream_live_sse` | `test_L3_stream_live_sse.py` | `APPROVED` (`244L`, `11/11`) |
+| **Pha 4B** | `L3_protocol_bridge` | 64 | `L3_protocol_bridge/stream_and_response_bridge` | `test_L3_stream_and_response_bridge.py` | `APPROVED` (`248L`, `22/22`) |
+| **Pha 4B** | `L3_protocol_bridge` | 65 | `L3_protocol_bridge/stream_live_sse` | `test_L3_stream_live_sse.py` | `APPROVED` (`245L`, `11/11`) |
 | **Pha 4B** | `L3_protocol_bridge` | 66 | `L3_protocol_bridge/stream_log_flusher` | `test_L3_stream_log_flusher.py` | `APPROVED` (`241L`, `4/4`) |
 | **Pha 4B** | `L3_protocol_bridge` | 67 | `L3_protocol_bridge/stream_sse_consumer` | `test_L3_stream_sse_consumer.py` | `APPROVED` (`239L`, `8/8`) |
 | **Pha 4B** | `L3_protocol_bridge` | 68 | `L3_protocol_bridge/upstream_attempt_io` | `test_L3_upstream_attempt_io.py` | `APPROVED` (`236L`, `8/8`) |
@@ -154,12 +154,12 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **Log v0.4.0** | `L4a_cli` | 98 | `L4a_cli/cli_logs_diagnostics` | `test_L4a_cli_logs_diagnostics.py` | `APPROVED` (`131L`, `4/4`) |
 | **Log v0.4.0** | `L4b_http` | 99 | `L4b_http/http_logs_diagnostics` | `test_L4b_http_logs_diagnostics.py` | `APPROVED` (`87L`, `6/6`) |
 | **Wire 0.3.7** | `L3_protocol_bridge` | 100 | `L3_protocol_bridge/wire_trace_recorder` | `test_L3_wire_trace_recorder.py` | `APPROVED` (`246L`, `5/5`) |
-| **Turn 0.4.0** | `L1_persistence` | 101 | `L1_persistence/turn_usage_tracker` | `test_L1_turn_usage_tracker.py` | `APPROVED` (`246L`, `6/6`) |
+| **Turn 0.4.0** | `L1_persistence` | 101 | `L1_persistence/turn_usage_tracker` | `test_L1_turn_usage_tracker.py` | `APPROVED` (`249L`, `7/7`) |
 | **Turn 0.4.0–0.4.1** | `L2_domain` | 102 | `L2_domain/turn_limit_policy` | `test_L2_turn_limit_policy.py` | `APPROVED` (`240L`, `9/9`) |
 | **v0.4.8 M1** | `L1_persistence` | 103 | `L1_persistence/schema_chain_ddl` | `test_L1_schema_chain_ddl.py` | `APPROVED` (`71L`, `2/2`) |
 | **v0.4.8 M1** | `L1_persistence` | 104 | `L1_persistence/repo_catalog_policy` | `test_L1_repo_catalog_policy.py` | `APPROVED` (`248L`, `6/6`) |
 | **v0.4.8 M1** | `L1_persistence` | 105 | `L1_persistence/repo_template_chains` | `test_L1_repo_template_chains.py` | `APPROVED` (`220L`, `4/4`) |
-| **v0.4.8 M1** | `L1_persistence` | 106 | `L1_persistence/turn_session_tracker` | `test_L1_turn_session_tracker.py` | `APPROVED` (`233L`, `3/3`) |
+| **v0.4.8 M1** | `L1_persistence` | 106 | `L1_persistence/turn_session_tracker` | `test_L1_turn_session_tracker.py` | `APPROVED` (`248L`, `4/4`) |
 | **v0.4.8 M2** | `L2_domain` | 107 | `L2_domain/turn_limit_validator` | `test_L2_turn_limit_validator.py` | `APPROVED` (`92L`, `3/3`) |
 | **v0.4.8 M2** | `L2_domain` | 108 | `L2_domain/chain_expander` | `test_L2_chain_expander.py` | `APPROVED` (`249L`, `7/7`) |
 | **v0.4.8 M2** | `L2_domain` | 109 | `L2_domain/draft_ops_chains` | `test_L2_draft_ops_chains.py` | `APPROVED` (`250L`, `4/4`) |
@@ -173,14 +173,15 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **v0.5.0 Logs** | `L1_persistence` | 117 | `L1_persistence/repo_logs_export_facets` | `test_L1_repo_logs_export_facets.py` | `APPROVED` (`248L`, `5/5`) |
 | **v0.5.0 Logs** | `L4a_cli` | 118 | `L4a_cli/cli_logs_filters` | `test_L4a_cli_logs_filters.py` | `APPROVED` (`237L`, `4/4`) |
 | **v0.5.0 Logs** | `L4b_http` | 119 | `L4b_http/http_logs_filter_params` | `test_L4b_http_logs_filter_params.py` | `APPROVED` (`118L`, `5/5`) |
-| **v0.5.1 Lim/Sess** | `L1_persistence` | 120 | `L1_persistence/repo_logs_limit_index` | `test_L1_repo_logs_limit_index.py` | `APPROVED` (`181L`, `1/1`) |
-| **v0.5.1 Lim/Sess** | `L1_persistence` | 121 | `L1_persistence/repo_logs_limit_usage` | `test_L1_repo_logs_limit_usage.py` | `APPROVED` (`162L`, `5/5`) |
+| **v0.5.1 Lim/Sess** | `L1_persistence` | 120 | `L1_persistence/repo_logs_limit_index` | `test_L1_repo_logs_limit_index.py` | `APPROVED` (`203L`, `1/1`) |
+| **v0.5.1 Lim/Sess** | `L1_persistence` | 121 | `L1_persistence/repo_logs_limit_usage` | `test_L1_repo_logs_limit_usage.py` | `APPROVED` (`162L`, `6/6`) |
 | **v0.5.1 Lim/Sess** | `L1_persistence` | 122 | `L1_persistence/repo_logs_sessions` | `test_L1_repo_logs_sessions.py` | `APPROVED` (`235L`, `3/3`) |
 | **v0.5.1 Lim/Sess** | `L4a_cli` | 123 | `L4a_cli/cli_logs_sessions` | `test_L4a_cli_logs_sessions.py` | `APPROVED` (`100L`, `2/2`) |
 | **v0.5.1 Lim/Sess** | `L4b_http` | 124 | `L4b_http/http_logs_sessions` | `test_L4b_http_logs_sessions.py` | `APPROVED` (`79L`, `2/2`) |
 | **v0.5.3–0.5.4** | `L2_domain` | 125 | `L2_domain/stream_health_guard` | `test_L2_stream_health_guard.py` | `APPROVED` (`153L`, `6/6`) |
 | **v0.5.3–0.5.4** | `L3_protocol_bridge` | 126 | `L3_protocol_bridge/stream_precommit_shield` | `test_L3_stream_precommit_shield.py` | `APPROVED` (`248L`, `8/8`) |
 | **v0.5.9 Proxy** | `L4b_http` | 127 | `L4b_http/http_proxy_path_adapter` | `test_L4b_http_proxy_path_adapter.py` | `APPROVED` (`114L`, `71/71`) |
+| **v0.5.10 Resume** | `L3_protocol_bridge` | 128 | `L3_protocol_bridge/inbound_history_turns` | `test_L3_inbound_history_turns.py` | `APPROVED` (`141L`, `15/15`) |
 
 ---
 
@@ -273,5 +274,6 @@ cd d:\Code\nh-router\ui; npx vitest run; npm run build; cd d:\Code\nh-router
   - **Pre-Commit SSE Shield, Phân Loại Lỗi Relay Pool & Adaptive Mid-Stream Cooldown `v0.5.3` (`2026-11-27`):** Bổ sung `2` atoms mới (`126/126` `APPROVED`: `L2/stream_health_guard` `123L` `5/5` & `L3/stream_precommit_shield` `247L` `5/5`, `0` thay đổi DDL) và đấu nối vào `error_script_classifier`, `capability_and_gate`, `routing_overlay_view`, `stream_live_sse`, `stream_sse_consumer`, `wire_trace_recorder`, `upstream_stream_outcome`: giữ tạm prelude SSE rỗng + delta JSON lỗi trước khi commit HTTP `200` (failover sạch `XING-1 -> FAN-1`), ánh xạ lỗi upstream relay/pool sang retryable `5xx`, chạy post-byte error-script + adaptive burst cooldown RAM (`3/180s -> 45s`, phát `NH_STREAM_BURST_COOLDOWN`), điền `error_code`/`error_wire_shape` + `stage3`, kèm companion fix bảo toàn `"include"` trong `D:\Code\protocol-bridge` (`L2` `37` + `L3` `84` targeted pytest + `protocol-bridge` `177` pytest PASS, `ui/dist/` rebuild `0.5.3`).
   - **Cache-Safe Stream Resilience, Pre-Commit Heartbeat Drop & Telemetry Tap-Mode `v0.5.4` (`2026-11-27`, `req-b4e7619ab38642dbb80f0534645cb835`):** Khóa quy chuẩn **Cache-Safe là ưu tiên số 1** trong `AGENTS.md` §0.1 & `SKILL.md` (giữ bám dính `(leg_id, cred_id)` bảo toàn Prompt Cache & `encrypted_content`, cấm xoay key sau 1–2 lỗi đơn lẻ), nâng cấp `L2/stream_health_guard` (`153L`, cửa sổ `900s`, progressive backoff `45s→90s→180s`, `record_mid_stream_success` reset ngay khi `>=60s` hoặc sau `3` `200 OK` ngắn liên tiếp khi chưa cooldown), đồng bộ `L2/routing_candidate_picker` (`225L`), cập nhật `L3/stream_precommit_shield` (`248L`, bỏ qua `keepalive`/`heartbeat` trước commit không ngốn trần `max_frames=16`, giữ `ping` Anthropic byte-exact), `L3/stream_live_sse` (`246L`, truyền `duration_s`), `L3/wire_trace_recorder` (`246L`, nhãn `stage4 stream_tap_passthrough`), bỏ qua `keepalive`/`heartbeat` tại `D:\Code\protocol-bridge/src/protocol_bridge/stream_responses.py` (`624L`), và rebuild `ui/dist/` (`0.5.4`).
   - **Adaptive Proxy Path Normalization & SPA 405 Diagnostics `v0.5.9` (`2026-11-28`, `ADAPTIVE-PROXY-PATH-059`):** Bổ sung Atom #127 `L4b_http/http_proxy_path_adapter` (`114L <= 120`, `71/71` tests, `0` thay đổi DDL) gồm `normalize_proxy_path()` & pure ASGI `AdaptiveProxyPathMiddleware` tự chuẩn hóa thiếu `/v1`/`/v1beta`, tiền tố lặp/vendor-compat & dấu `/` thừa/hoa thường sang endpoint chuẩn (không chạm body/cache key, chỉ gắn header `x-nh-adapted-path` khi có rewrite); gắn middleware vào `app/main.py` và ghi chẩn đoán `NH_HTTP_METHOD_NOT_ALLOWED` (`source="http_spa_static"`) trên các nhánh 405 của `_SpaStaticFiles` (`test_app_main.py` `10/10`, `B1–B9` `test_arch_guard.py` `9/9`, `test_design_spec.py` `14/14` PASS; `ui/dist/` rebuild `UI_VERSION = "0.5.9"`).
+  - **Mid-Session Resume Turn Sync `v0.5.10` (`2026-11-28`, `SESSION-RESUME-TURN-SYNC-0510`):** Bổ sung Atom #128 `L3_protocol_bridge/inbound_history_turns` (`141L <= 250`, `15/15` tests, zero-copy read-only cho 4 giao thức `openai`/`anthropic`/`gemini_v1beta`/`openai_responses`), thêm cột `request_logs.prior_session_turns INTEGER NOT NULL DEFAULT 0` (`schema_statements`, `repo_logs_write`), bù đơn điệu `ext_hwm = max(prev, max(0, history_turns - tot))` + hydration non-2xx trong `turn_session_tracker`/`turn_usage_tracker` (chỉ `scope="session"`, không đếm trùng lượt router, an toàn failover), nối `inbound_adapter`/`stream_and_response_bridge`/`stream_live_sse`/`stream_log_flusher`, và đồng bộ telemetry `limit_usage` (`repo_logs_limit_index`/`repo_logs_limit_usage`) (`128/128` atoms `APPROVED`, `ui/dist/` rebuild `UI_VERSION = "0.5.10"`, `0` thay đổi `ui/src/`).
 - **Chưa làm / Để ngỏ (`DEFERRED / OPTIONAL` theo chỉ thị `2026-11-23`, cập nhật `2026-11-25`):**
   - **M7 Rounds 3–5** (Round 3: Streaming/SSE/CDN SNI pool coalescing/WAL concurrency/bare `uvicorn --port` `daemon.json`; Round 4: Edge cases/CLI-HTTP `post_test_key` RBAC parity/CSV `\r\r\n`/billing/NL parser; Round 5: Adversarial E2E stress) được **tạm hoãn (DEFERRED / OUT-OF-SCOPE)** (`EX-02` và `EX-03` **ĐÃ ĐÓNG** trong `v0.4.2`) — xem chi tiết phạm vi & lệnh tiếp tục tại `d:\Code\nh-router\docs\backend\BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV và `d:\Code\nh-router\docs\BUG-AUDIT-0.4.2.md`.

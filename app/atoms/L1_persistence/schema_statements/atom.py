@@ -174,7 +174,8 @@ DDL_STATEMENTS: tuple[str, ...] = (
     trace_id TEXT NOT NULL DEFAULT '', session_source TEXT NOT NULL DEFAULT '',
     turn_source TEXT NOT NULL DEFAULT '',
     billing_certainty TEXT NOT NULL DEFAULT 'exact' CHECK (billing_certainty IN ('exact', 'estimated', 'unbilled')),
-    warning_count INTEGER NOT NULL DEFAULT 0, drift_count INTEGER NOT NULL DEFAULT 0)""",
+    warning_count INTEGER NOT NULL DEFAULT 0, drift_count INTEGER NOT NULL DEFAULT 0,
+    prior_session_turns INTEGER NOT NULL DEFAULT 0)""",
     "CREATE INDEX IF NOT EXISTS idx_logs_ts ON request_logs(timestamp DESC)",
     "CREATE INDEX IF NOT EXISTS idx_logs_turn ON request_logs(session_id, turn_id, timestamp DESC)",
     "CREATE INDEX IF NOT EXISTS idx_logs_client_ts ON request_logs(client_id, timestamp DESC)",
@@ -230,6 +231,7 @@ _GREENFIELD_COLUMN_MIGRATIONS: tuple[tuple[str, str, str], ...] = (
     ("request_attempts", "cache_write_tokens", "INTEGER NOT NULL DEFAULT 0"),
     ("request_attempts", "reasoning_tokens", "INTEGER NOT NULL DEFAULT 0"),
     ("request_logs", "src_proto", "TEXT NOT NULL DEFAULT ''"),
+    ("request_logs", "prior_session_turns", "INTEGER NOT NULL DEFAULT 0"),
     *TURN_LIMIT_SCOPE_MIGRATIONS,
     *LOGGING_COLUMN_MIGRATIONS,
 )

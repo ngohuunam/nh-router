@@ -54,7 +54,7 @@ async def iter_live_sse_stream(
     open_stream: OpenUpstreamStream, *, inbound: InboundContext, selection: RouteSelection | None,
     client_caps: ProtocolCapabilities, sidecar: SidecarStore | None, db_path: DbPath | None = None,
     on_request_logged: Callable[[dict[str, Any]], Any] | None = None,
-    start_mono: float = 0.0, config_version: int = 1, client: Any = None,
+    start_mono: float = 0.0, config_version: int = 1, client: Any = None, prior_session_turns: int = 0,
 ) -> AsyncIterator[bytes]:
     rb, tx = open_stream.resolved_bridge, open_stream.effective_tx
     own_ctx = get_log_context() or LogCorrelationContext(
@@ -237,6 +237,7 @@ async def iter_live_sse_stream(
                                 prefix_hash=inbound.prefix_hash, user_prompt=inbound.user_prompt,
                                 session_source=inbound.session_source, turn_source=inbound.turn_source,
                                 trace_id=own_ctx.trace_id, known_secrets=open_stream.known_secrets,
+                                prior_session_turns=prior_session_turns,
                             )
                             await ShieldedLogFlusher(
                                 db_path=db_path, log_data=ld, attempts=ad, known_secrets=open_stream.known_secrets,

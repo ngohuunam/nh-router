@@ -6,8 +6,8 @@
 
 ![UI Tests](https://img.shields.io/badge/UI%20Vitest-179%2F179%20PASS-047857)
 ![UI Components](https://img.shields.io/badge/UI%20Components-31%2F31%20APPROVED-047857)
-![Backend Tests](https://img.shields.io/badge/Backend%20Tests-0.5.9%20Verified-047857)
-![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-127%2F127%20APPROVED-047857)
+![Backend Tests](https://img.shields.io/badge/Backend%20Tests-0.5.10%20Verified-047857)
+![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-128%2F128%20APPROVED-047857)
 
 **Proxy định tuyến AI đa giao thức 4×4, Agent-First & kiểm soát chi phí minh bạch** cho các coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Gemini CLI, Hermes...).  
 Nguyên tắc cốt lõi: **Router chỉ định tuyến, biên dịch giao thức chuẩn mực và ghi log siêu dữ liệu — không quản lý hay cắt xén context hội thoại của bạn.**
@@ -36,8 +36,8 @@ flowchart LR
 
 | Thành phần | Trạng thái hiện tại | Chi tiết |
 |---|---|---|
-| **Web UI (`ui/`)** | **Đã hoàn thiện (`v0.5.9`, `ui/dist/` sẵn sàng)** | `31/31` components `APPROVED`, `179/179` Vitest (`41` files, `0` cảnh báo Lit): chuẩn hóa **1 dòng cô đọng (`28.8–35.0px`/dòng)** trên toàn bộ Dashboard & Logs (đã đo Playwright Chromium), hiển thị tiến độ giới hạn lượt 3 cấp (`.nh-lim-pill` / `.nh-lim-card`), chip `session_id` gọn, Dashboard `SESSION MỚI NHẤT` cạnh `LƯỢT PROMPT MỚI NHẤT`, Logs 5 chế độ (`requests/turns/sessions/diagnostics/system` với drill-down `Session → Turns → Requests`), tô dịu bước `skipped` trong Simulate (`--text-secondary`), gom & giới hạn chiều cao Wire Trace timeline dài (`.nh-wire-timeline` + `<details class="nh-wire-timeline-raw">`), & badge `v0.5.9` (`tsc && vite build` PASS, `0` thay đổi `ui/src/`). |
-| **Backend (`v0.5.9`)** | **Hoàn tất `v0.5.9` trên nền `M0–M6` + `M7 R1–R2` + System Tray + Logging + Wire Trace `0.3.7` + Audit `0.3.8–0.4.2` + `0.4.8–0.5.9` (`127/127` Micro-Atoms `APPROVED`)** | Đã triển khai hoàn chỉnh theo `B1–B10` (`127` Micro-Atoms `APPROVED`, SQLite WAL `20` bảng + `30` indexes, thêm `L4b_http/http_proxy_path_adapter` #127 với pure ASGI `AdaptiveProxyPathMiddleware` tự chuẩn hóa đường dẫn proxy đầu vào thiếu `/v1`/`/v1beta`, tiền tố lặp/vendor-compat & dấu `/` thừa/hoa thường + header `x-nh-adapted-path` không sửa body/cache key, và ghi `NH_HTTP_METHOD_NOT_ALLOWED` trong `_SpaStaticFiles` ở `app/main.py` `v0.5.9`; trên nền `v0.5.8` bỏ qua telemetry Codex/WebSocket + cross-dedupe 4-tuple `bridge_warning_dedupe_key` + hold `responsesapi.websocket_timing`, `v0.5.7` đóng tất định streaming iterator qua `ClosingStreamingResponse` + pure ASGI `_SecurityHeadersMiddleware` + cô lập `ContextVar`, `v0.5.6` bỏ qua lặng lẽ leg tạm dừng/tắt trên dây và xuất `skipped` trong `simulate()`, `v0.5.3–0.5.4` Cache-Safe Priority #1 `L2/stream_health_guard` & `L3/stream_precommit_shield`, `limit_usage` 3 cấp, bảng `Sessions`, đại tu Filter Logs `0.5.0` & per-chain leg toggle `0.4.16`), `protocol-bridge 1.0.0` (`41` exports + Wire Trace Self-Heal + bảo toàn `"include"` + bỏ qua `keepalive`/`heartbeat`/telemetry Codex & WebSocket), System Tray + Tailscale Serve `--no-proxy-headers`, và CLI `nhctl` `22/22` parity. **M7 Rounds 3–5 để ngỏ (`DEFERRED / OPTIONAL`).** |
+| **Web UI (`ui/`)** | **Đã hoàn thiện (`v0.5.10`, `ui/dist/` sẵn sàng)** | `31/31` components `APPROVED`, `179/179` Vitest (`41` files, `0` cảnh báo Lit): chuẩn hóa **1 dòng cô đọng (`28.8–35.0px`/dòng)** trên toàn bộ Dashboard & Logs (đã đo Playwright Chromium), hiển thị tiến độ giới hạn lượt 3 cấp (`.nh-lim-pill` / `.nh-lim-card`), chip `session_id` gọn, Dashboard `SESSION MỚI NHẤT` cạnh `LƯỢT PROMPT MỚI NHẤT`, Logs 5 chế độ (`requests/turns/sessions/diagnostics/system` với drill-down `Session → Turns → Requests`), tô dịu bước `skipped` trong Simulate (`--text-secondary`), gom & giới hạn chiều cao Wire Trace timeline dài (`.nh-wire-timeline` + `<details class="nh-wire-timeline-raw">`), & badge `v0.5.10` (`tsc && vite build` PASS, `0` thay đổi `ui/src/`). |
+| **Backend (`v0.5.10`)** | **Hoàn tất `v0.5.10` trên nền `M0–M6` + `M7 R1–R2` + System Tray + Logging + Wire Trace `0.3.7` + Audit `0.3.8–0.4.2` + `0.4.8–0.5.10` (`128/128` Micro-Atoms `APPROVED`)** | Đã triển khai hoàn chỉnh theo `B1–B10` (`128` Micro-Atoms `APPROVED`, SQLite WAL `20` bảng + `30` indexes + cột `request_logs.prior_session_turns` `v0.5.10`, thêm Atom #128 `L3_protocol_bridge/inbound_history_turns` đếm lượt mô hình 4 giao thức zero-copy + bù đơn điệu `ext_hwm` trong `turn_session_tracker`/`turn_usage_tracker` & telemetry `limit_usage` cho phiên tiếp tục giữa chừng; trên nền `v0.5.9` `L4b_http/http_proxy_path_adapter` #127 với pure ASGI `AdaptiveProxyPathMiddleware` & `NH_HTTP_METHOD_NOT_ALLOWED`, `v0.5.8` bỏ qua telemetry Codex/WebSocket + cross-dedupe 4-tuple `bridge_warning_dedupe_key`, `v0.5.7` đóng tất định streaming iterator qua `ClosingStreamingResponse` + pure ASGI `_SecurityHeadersMiddleware` + cô lập `ContextVar`, `v0.5.6` bỏ qua lặng lẽ leg tạm dừng/tắt trên dây và xuất `skipped` trong `simulate()`, `v0.5.3–0.5.4` Cache-Safe Priority #1 `L2/stream_health_guard` & `L3/stream_precommit_shield`, `limit_usage` 3 cấp, bảng `Sessions`, đại tu Filter Logs `0.5.0` & per-chain leg toggle `0.4.16`), `protocol-bridge 1.0.0` (`41` exports + Wire Trace Self-Heal + bảo toàn `"include"` + bỏ qua `keepalive`/`heartbeat`/telemetry Codex & WebSocket), System Tray + Tailscale Serve `--no-proxy-headers`, và CLI `nhctl` `22/22` parity. **M7 Rounds 3–5 để ngỏ (`DEFERRED / OPTIONAL`).** |
 
 ---
 
@@ -95,7 +95,7 @@ Menu khay hệ thống hỗ trợ đầy đủ: **Mở Web UI** (click mặc đ�
 | Tài liệu | Nội dung |
 |---|---|
 | [AGENTS.md](AGENTS.md) | Quy chuẩn tổng hợp tự động nạp cho mọi AI Agent (`B1–B10`, đối chiếu `A1–A8`, định tuyến nhanh & rule test). |
-| [app/AGENTS.md](app/AGENTS.md) | **Điểm vào phiên code Backend (`"dev be tiếp"`):** bảng tiến độ **`127/127` Micro-Atoms `APPROVED`**, lệnh quét 1-hop, bẫy `RC01–RC12` & FE. |
+| [app/AGENTS.md](app/AGENTS.md) | **Điểm vào phiên code Backend (`"dev be tiếp"`):** bảng tiến độ **`128/128` Micro-Atoms `APPROVED`**, lệnh quét 1-hop, bẫy `RC01–RC12` & FE. |
 | [docs/BACKEND-REBUILD-PLAN.md](docs/BACKEND-REBUILD-PLAN.md) | Kế hoạch tái thiết Greenfield `v0.3.0`: lộ trình 7 Pha (`L0` → `L4a_cli` → `L3` → `L4b_http`), `22` tools & 9 điểm khóa `ui/dist/`. |
 | [docs/backend/ATOM-DEV-GUIDE.md](docs/backend/ATOM-DEV-GUIDE.md) | Cẩm nang kỹ thuật từng atom: mẫu `ATOM.md`, header `[ATOM]`, DDL 16 bảng nền, SDK `protocol-bridge 1.0.0` & hợp đồng HTTP/SSE. |
 | [docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md](docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md) | **Báo cáo tổng kết Build M0–M6 + Audit Rounds 1–2 & Kinh nghiệm thực chiến** (kèm phạm vi Rounds 3–5 để ngỏ). |
@@ -110,6 +110,8 @@ Menu khay hệ thống hỗ trợ đầy đủ: **Mở Web UI** (click mặc đ�
 
 ## Kiểm thử thực tế (`2026-11-28`)
 
+- **Phiên bản `0.5.10` — Đồng Bộ Lượt Phiên Tiếp Tục Giữa Chừng (`SESSION-RESUME-TURN-SYNC-0510`, `2026-11-28`):**
+  - **Backend (`L3_protocol_bridge` + `L1_persistence`):** **`128/128` Micro-Atoms `APPROVED`** (thêm Atom #128 `L3_protocol_bridge/inbound_history_turns` `141L` `15/15` tests + cột `request_logs.prior_session_turns` tương thích ngược): đếm lượt mô hình đã hoàn tất zero-copy trên cả 4 giao thức (`openai`, `anthropic`, `gemini_v1beta`, `openai_responses`), bù đơn điệu `ext_hwm` cho `turn_limit_scope="session"` không đếm trùng lượt `2xx` của router & an toàn failover, hỗ trợ restart hydration cả sau chặn `400` đầu tiên, và đồng bộ telemetry `limit_usage` trên Requests/Turns/Sessions/Dashboard (`test_design_spec.py` `14/14`, `ui/dist/` rebuild nhúng `UI_VERSION = "0.5.10"`, `0` thay đổi `ui/src/`).
 - **Phiên bản `0.5.9` — Tự Động Chuẩn Hóa Đường Dẫn Proxy Đầu Vào (`AdaptiveProxyPathMiddleware`) & Chẩn Đoán `405` `_SpaStaticFiles` (`2026-11-28`):**
   - **Backend (`L4b_http` + `app/main.py`):** **`127/127` Micro-Atoms `APPROVED`** (thêm `L4b_http/http_proxy_path_adapter` #127 `114L`, `0` thay đổi DDL): pure ASGI `AdaptiveProxyPathMiddleware` chuẩn hóa tự động thiếu `/v1`/`/v1beta` (`POST /responses`, `GET /models`, ...), tiền tố lặp/vendor-compat (`/v1/v1/...`, `/openai/v1/...`, `/codex/responses`, ...), và dấu `/` thừa/hoa thường sang endpoint chuẩn mà không sửa body/cache key + gắn header `x-nh-adapted-path` khi thích ứng, đồng thời ghi `NH_HTTP_METHOD_NOT_ALLOWED` (`source="http_spa_static"`) trên nhánh 405 của `_SpaStaticFiles` (`test_L4b_http_proxy_path_adapter.py` `71/71` + `test_app_main.py` `10/10` + `B1–B9` `test_arch_guard.py` `9/9` + `test_design_spec.py` `14/14` PASS; `ui/dist/` rebuild nhúng `UI_VERSION = "0.5.9"`).
 - **Phiên bản `0.5.3` — Pre-Commit SSE Shield, Phân Loại Lỗi Upstream Relay Pool & Adaptive Mid-Stream Cooldown (`2026-11-27`):**
@@ -159,7 +161,7 @@ Menu khay hệ thống hỗ trợ đầy đủ: **Mở Web UI** (click mặc đ�
 # Kiểm tra nhanh Guard Kiến trúc B1–B10 & Đặc tả UI/Docs (< 10s, chạy từ d:\Code\nh-router)
 C:\Python314\python.exe -m pytest -v tests/test_design_spec.py tests/atoms/test_arch_guard.py
 
-# Kiểm tra CLI Agent-First (127/127 atoms & 22/22 parity)
+# Kiểm tra CLI Agent-First (128/128 atoms & 22/22 parity)
 C:\Python314\python.exe -m app.cli --json map
 C:\Python314\python.exe -m app.cli --json schema
 C:\Python314\python.exe -m app.cli --json doctor
