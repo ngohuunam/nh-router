@@ -280,7 +280,7 @@ export function renderDiagnosticsView(opts: {
   onOpenRequest: (reqId: string) => void;
 }) {
   const { filter: f, items, loading, onPatch, onReset, onOpenRequest } = opts;
-  const hasAny = Object.values(f).some((v) => String(v).trim().length > 0);
+  const hasAny = Object.entries(f).some(([k, v]) => String(v).trim() !== (k === "since" ? "1h" : ""));
   const set = (k: keyof DiagFilterState) => (e: CustomEvent<{ value: string }>) => onPatch({ [k]: e.detail.value } as Partial<DiagFilterState>);
 
   return html`<div class="nh-stack">
@@ -330,7 +330,7 @@ export function renderSystemView(opts: {
   onReset: () => void;
 }) {
   const { filter: f, items, loading, onPatch, onReset } = opts;
-  const hasAny = Object.values(f).some((v) => String(v).trim().length > 0);
+  const hasAny = Object.entries(f).some(([k, v]) => String(v).trim() !== (k === "since" ? "1h" : ""));
   const set = (k: keyof SystemFilterState) => (e: CustomEvent<{ value: string }>) => onPatch({ [k]: e.detail.value } as Partial<SystemFilterState>);
 
   return html`<div class="nh-stack">

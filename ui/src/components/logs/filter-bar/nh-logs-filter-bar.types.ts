@@ -110,7 +110,7 @@ export interface ActiveFilterPill {
 
 export const DEFAULT_LOGS_FILTER: LogsFilterState = {
   q: "",
-  since: "",
+  since: "1h",
   until: "",
   outcomes: [],
   legId: "",
@@ -264,7 +264,7 @@ export function buildActiveFilterPills(f: LogsFilterState, catalog?: LogsCatalog
   const provName = (id: string) => catalog?.providers.find((p) => p.value === id)?.label || id;
 
   if (f.q.trim()) pills.push({ id: "q", key: "q", label: `Tìm: "${f.q.trim()}"` });
-  if (f.since.trim()) {
+  if (f.since.trim() && f.since.trim() !== DEFAULT_LOGS_FILTER.since) {
     const preset = TIME_PRESETS.find((p) => p.value === f.since.trim());
     pills.push({ id: "since", key: "since", label: `Từ: ${preset ? preset.label : f.since.trim()}` });
   }
@@ -415,7 +415,10 @@ export function queryRecordToFilter(rec: Record<string, string | undefined>): Lo
   const f = createEmptyLogsFilter();
   const str = (k: string, alias?: string) => String(rec[k] ?? (alias ? rec[alias] : "") ?? "").trim();
   f.q = str("q");
-  f.since = str("since", "since_ts");
+  if ("since" in rec || "since_ts" in rec) {
+    const rawSince = str("since", "since_ts");
+    f.since = rawSince === "all" ? "" : rawSince;
+  }
   f.until = str("until", "until_ts");
   const rawOc = str("outcome");
   f.outcomes = rawOc ? rawOc.split(",").map((x) => x.trim()).filter((x) => x && x !== "all") : [];

@@ -1,11 +1,11 @@
 # `<nh-logs-filter-bar>` — Thanh lọc nhật ký đầy đủ (Logs Filter Bar)
 
 ## Trạng thái
-**Trạng thái:** `APPROVED` — 2026-11-27 (Vitest + tsc/build PASS · Light DOM · tokens.css & animation.css)
+**Trạng thái:** `APPROVED` — 2026-11-28 (`v0.5.11`, Vitest `179/179` + tsc/build PASS · Light DOM · tokens.css & animation.css)
 
 ## Phạm vi
 - Light DOM component (`createRenderRoot() { return this; }`), không đụng `<nh-quick-filter>` (§AE dành cho Clients/Studio).
-- **Hàng thời gian & Preset:** `<nh-segmented size="sm">` (`1H · 24H · 7N · 30N · 60N · Tất cả`) + `<nh-popover mode="dropdown">` gồm 6 Triage Preset có sẵn (`Lỗi thật 24h`, `Failover đã cứu`, `Wire Drift`, `Hết lượt prompt`, `Chậm >10s`, `Cache Miss`) và lưu/xóa preset cá nhân trong `localStorage`.
+- **Hàng thời gian & Preset:** `<nh-segmented size="sm">` (`1H · 24H · 7N · 30N · 60N · Tất cả`, mặc định `DEFAULT_LOGS_FILTER.since = "1h"` từ `v0.5.11`) + `<nh-popover mode="dropdown">` gồm 6 Triage Preset có sẵn (`Lỗi thật 24h`, `Failover đã cứu`, `Wire Drift`, `Hết lượt prompt`, `Chậm >10s`, `Cache Miss`) và lưu/xóa preset cá nhân trong `localStorage`.
 - **Thanh tìm kiếm & Outcome multi-select:** `<search>` với ô tìm `q` debounce `250ms` (`Enter` gửi ngay, `Esc` xóa/blur, phím tắt `/`), chip outcome chọn nhiều hiển thị live facet counts `(N)` từ `/api/logs/facets`.
 - **Cờ triage miền:** `Có Failover`, `Có Drift`, `Có Cảnh báo`, `Hết lượt`, `RC11 Cứu`, `Dịch giao thức`, `Ẩn 499` kèm bộ đếm facet.
 - **Active Filter Pills & Đặt lại tất cả:** Hiển thị mọi điều kiện lọc/loại trừ/ngưỡng số/sort đang bật kèm nút `×` gỡ từng cái và nút cố định `Đặt lại tất cả` (khắc phục Silent Filter Trap).

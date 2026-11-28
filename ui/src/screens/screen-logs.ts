@@ -237,7 +237,7 @@ export class NhScreenLogs extends LitElement {
       category: m.category || "", eventCode: m.event_code || "", source: m.source || "",
       requestId: m.request_id || "", traceId: m.trace_id || "", legId: m.leg_id || "",
       providerId: m.provider_id || "", clientId: m.client_id || "",
-      since: m.since || m.since_ts || "", until: m.until || m.until_ts || "",
+      since: m.since ?? m.since_ts ?? EMPTY_DIAG_FILTER.since, until: m.until || m.until_ts || "",
     };
   }
 
@@ -245,7 +245,7 @@ export class NhScreenLogs extends LitElement {
     return {
       q: m.q || "", minSeverity: m.min_severity || "", severity: m.severity || "",
       category: m.category || "", eventCode: m.event_code || "", component: m.component || "",
-      since: m.since || m.since_ts || "", until: m.until || m.until_ts || "",
+      since: m.since ?? m.since_ts ?? EMPTY_SYS_FILTER.since, until: m.until || m.until_ts || "",
     };
   }
 

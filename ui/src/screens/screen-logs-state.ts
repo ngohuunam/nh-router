@@ -242,11 +242,11 @@ export interface SystemFilterState {
 
 export const EMPTY_DIAG_FILTER: DiagFilterState = {
   q: "", minSeverity: "", severity: "", category: "", eventCode: "", source: "",
-  requestId: "", traceId: "", legId: "", providerId: "", clientId: "", since: "", until: "",
+  requestId: "", traceId: "", legId: "", providerId: "", clientId: "", since: "1h", until: "",
 };
 
 export const EMPTY_SYS_FILTER: SystemFilterState = {
-  q: "", minSeverity: "", severity: "", category: "", eventCode: "", component: "", since: "", until: "",
+  q: "", minSeverity: "", severity: "", category: "", eventCode: "", component: "", since: "1h", until: "",
 };
 
 export function parseHops(summary: string, finalErr: boolean): NhPathHop[] {

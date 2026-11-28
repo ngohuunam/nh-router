@@ -2,6 +2,28 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.5.11] - 2026-11-28
+
+> Agent: **Antigravity** · Session Ref: `a6ad468a-bcb0-420d-a589-a29425983ce0` (cùng `471782bb-5c51-4b51-a60a-9b4da0e76a2b`)
+
+### Changed — Mặc Định Khoảng Thời Gian `1h` Cho Các Bảng Logs Để Tải Đầu Nhanh Nhất
+- **UI Filter Bar & Logs Screens (`ui/src/components/logs/filter-bar/nh-logs-filter-bar.types.ts`, `ui/src/screens/screen-logs-state.ts`, `ui/src/screens/screen-logs.ts`, `ui/src/screens/screen-logs-views.ts`):**
+  - Đặt `DEFAULT_LOGS_FILTER.since = "1h"`, `EMPTY_DIAG_FILTER.since = "1h"`, `EMPTY_SYS_FILTER.since = "1h"` để toàn bộ 5 chế độ bảng Logs (`requests`, `turns`, `sessions`, `diagnostics`, `system`) và `/api/logs/facets` mặc định chỉ truy vấn trong `1h` gần nhất khi mở trang lần đầu hoặc bấm đặt lại bộ lọc.
+  - Cập nhật `queryRecordToFilter`, `_mapToDiag`, `_mapToSys` để giữ nguyên mặc định `"1h"` khi URL/deep-link không truyền `since`/`since_ts` (vẫn tôn trọng khi truyền tường minh `since=""` hoặc `since="all"`).
+  - Cập nhật `buildActiveFilterPills` và điều kiện hiển thị nút đặt lại ở `renderDiagnosticsView`/`renderSystemView` để không coi giá trị mặc định `"1h"` là filter pill thừa.
+- **Tests & Build:**
+  - Cập nhật `ui/src/__tests__/nh-logs-filter-bar.test.ts` kiểm chứng `since=1h` mặc định trên `/api/logs/requests` và `/api/logs/facets` (`41/41` files · `179/179` Vitest PASS), rebuild `ui/dist/` (`UI_VERSION = "0.5.11"`).
+  - Nâng SemVer `0.5.10 -> 0.5.11` đồng bộ trên `app/__init__.py`, `pyproject.toml`, `ui/package.json`, `SPEC.md`, `README.md`, `AGENTS.md`, `app/AGENTS.md`, `ui/AGENTS.md`, `CHANGELOG.md`. Các tài liệu backend `docs/backend/*` không đổi vì không thay đổi API/schema backend.
+
+### Docs — Hệ Thống Lưu Trữ, Chỉ Mục Tra Ngược, Quy Trình, Rules & Skill Điều Tra Request (`INV-20261128-001`)
+- **Điều tra live `req-ba4b60ca03434533bc6b72f8708fde03` (`RL 836`, `XING-5`, `prov-xingchi-api`):**
+  - Xác minh `WARNING sse_unknown_event_type` (`response.relay_ready`) là dấu hiệu chuyển kênh relay phụ của upstream trùng khớp với 4 lượt liên tiếp (`RL 833..836`) bị sụt KV-Cache từ `97.59%` xuống `42.06%–49.07%` (phục hồi `99.51%` ở `RL 838` khi về pool chính). Phán quyết: **`UPSTREAM_PROXY_RELAY_DRIFT` (`KEEP_WARNING`)** — không ignore để bảo toàn chỉ báo chẩn đoán và giữ nguyên hành vi mã nguồn runtime.
+- **Kho Lưu Trữ, Quy Trình, Rules & Skill mới (`0` thay đổi mã nguồn `app/` / `ui/`):**
+  - Tạo [`docs/investigations/INVESTIGATION-GUIDE.md`](docs/investigations/INVESTIGATION-GUIDE.md) (5 quy tắc bất biến `IR-01..IR-05`, quy trình 7 bước `P1..P7` kèm lệnh PowerShell/SQLite `?mode=ro` copy-paste, bản đồ liên-repo `nh-router` + `protocol-bridge`, ma trận phán quyết 5 nhánh, khuôn mẫu hồ sơ 9 mục).
+  - Tạo chỉ mục tra cứu ngược [`docs/investigations/INDEX.md`](docs/investigations/INDEX.md) và hồ sơ mẫu đầu tiên [`docs/investigations/cases/INV-20261128-001-xingchi-relay-ready-warning.md`](docs/investigations/cases/INV-20261128-001-xingchi-relay-ready-warning.md).
+  - Tạo skill tác chiến [`skills/request-investigation/SKILL.md`](skills/request-investigation/SKILL.md) và cập nhật rules bắt buộc tại [`AGENTS.md`](AGENTS.md) (§0.2 + §1), [`app/AGENTS.md`](app/AGENTS.md) (§1), [`SPEC.md`](SPEC.md) (§3.1 + §4 `INV-RELAY-READY-0511`), [`README.md`](README.md).
+  - Bổ sung kiểm chứng tự động tại [`tests/test_design_spec.py`](tests/test_design_spec.py) (`test_core_docs_exist_and_non_empty` & `test_request_investigation_system_and_cases_synced`).
+
 ## [0.5.10] - 2026-11-28
 
 > Agent: **Antigravity** · Session Ref: `59d9ac73-eac2-44bc-bc3e-328739fddff4`

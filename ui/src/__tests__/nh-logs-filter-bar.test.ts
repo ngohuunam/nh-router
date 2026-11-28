@@ -257,9 +257,11 @@ describe("<nh-logs-filter-bar> & Logs v0.5.0 Overhaul", () => {
       expect(calls.some((c) => c.url.includes("/api/logs/facets"))).toBe(true);
     });
 
-    // AbortSignal passed to fetch
+    // AbortSignal passed to fetch & default 1h window on initial load
     const reqCall = calls.find((c) => c.url.includes("/api/logs/requests"));
     expect(reqCall?.signal).toBeInstanceOf(AbortSignal);
+    expect(reqCall?.url).toContain("since=1h");
+    expect(calls.find((c) => c.url.includes("/api/logs/facets"))?.url).toContain("since=1h");
 
     // final_error row gets error class
     const rows = el.querySelectorAll<HTMLTableRowElement>("nh-table tbody tr");

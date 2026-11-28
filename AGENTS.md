@@ -39,6 +39,22 @@
 
 ---
 
+## 0.2. Quy Tắc Bắt Buộc Khi Điều Tra Request, Warning & Sự Cố Live (MANDATORY REQUEST INVESTIGATION RULE)
+
+> **BẤT DI BẤT DỊCH — ÁP DỤNG KHI NGƯỜI DÙNG ĐƯA `req-...`, `TXTreq-...`, `RL <id>`, `trc-...`, CẢNH BÁO `⚠ Wire` / `stream_drift`, SỤT PROMPT CACHE HOẶC LỖI `4xx`/`5xx`/`499`:**
+>
+> **1. `IR-01` (Cấm Ignore Mù Quáng):** Tuyệt đối **CẤM** thêm SSE event type, warning code hoặc error pattern vào danh sách bỏ qua im lặng (`D:\Code\protocol-bridge\src\protocol_bridge\stream_responses.py`, `L3/stream_precommit_shield`, `L3/log_event_codec`) chỉ vì thấy `200 OK` và `NH_WIRE_TRACE ok = true` trên 1 request đơn lẻ.
+>
+> **2. `IR-02` (Bắt Buộc Đối Chiếu Chuỗi Lân Cận):** Phải truy vấn tối thiểu `±5..10` requests liền kề trong cùng `session_id` và cùng `leg_id` để đo `cached_tokens / input_tokens`, `prefix_hash`, `latency_ms`, `provider_request_id` và vị trí chèn sự kiện trong timeline SSE.
+>
+> **3. `IR-03` (Kiểm Tra Cả `tap_mode = False` Lẫn `tap_mode = True`):** Phải kiểm chứng tác động của frame/lỗi lên cả nhánh tái phát (`StreamEmitter`) lẫn nhánh `tap_passthrough` (`BaseStreamTranslator.feed_sse_line`), `PreCommitSseShield` và `StreamWireObserver` (`sequence_number`).
+>
+> **4. `IR-04` (Chỉ Đọc & Zero-Secret):** Mở SQLite bằng URI `?mode=ro` (`uri=True`) hoặc dùng `nhctl --json logs ...`; cấm ghi DB live; cấm giải mã secret.
+>
+> **5. `IR-05` (Tra Ngược Trước, Lưu Hồ Sơ Sau):** Đầu phiên quét `d:\Code\nh-router\docs\investigations\INDEX.md` + `SPEC.md`; cuối phiên có phát hiện/kết luận mới bắt buộc lưu hồ sơ tại `d:\Code\nh-router\docs\investigations\cases\INV-YYYYMMDD-NNN-<slug>.md` (đủ 9 mục, có `Nhận định SAI → Sự thật ĐÚNG`, `Điều kiện dừng`, `Chưa làm / Chưa verify`) và cập nhật `INDEX.md`.
+
+---
+
 ## 1. Tài liệu nguồn sự thật (đọc trước khi viết/sửa code)
 
 | Nhóm | Tài liệu | Vai trò & Khi nào đọc | Đường dẫn tuyệt đối |
@@ -51,8 +67,10 @@
 | **Backend (Turn Limit Spec)** | Đặc tả Giới Hạn Lượt Theo Prompt 3 Cấp (`v0.4.0`, **`APPROVED / IMPLEMENTED`**, mở rộng `v0.4.8`) | Đếm lượt `2xx` theo `(session_id, turn_id)` hoặc `session_id` (`turn_limit_scope`), 3 cấp `Provider`/`Leg`/`Credential`, per-leg `error_script["turn_limit"]`, RAM LRU + SQLite hydration, Reactive failover không cooldown | `d:\Code\nh-router\docs\backend\TURN-LIMIT-SPEC.md` |
 | **Backend (Logging Plan)** | Kế hoạch Triển khai Micro-Atom Hệ thống Log (`B1–B10`, **`IMPLEMENTED`**) | Lộ trình phân rã atom `L0–L4b` + `app/main.py` + `app/cli/tray.py`, chữ ký, ngân sách dòng, TDD & cập nhật guard `schema_ddl` | `d:\Code\nh-router\docs\backend\LOGGING-IMPLEMENTATION-PLAN.md` |
 | **Skill Agent** | Skill `nhctl` & Routing Studio (`v1.0.0`) | Quy trình 9 bước, đủ `22` tools + quản trị catalog/client/logs & hook/sub-chain qua `nhctl ... --json` | `d:\Code\nh-router\skills\routing-studio-agent\SKILL.md` |
-| **Tổng thể** | Đặc tả tổng thể & Bug Fix Matrix | Tổng quan kiến trúc `v0.5.10-greenfield`, danh mục docs Agent & Human | `d:\Code\nh-router\SPEC.md` |
-| **Frontend (Hoàn thiện)** | **Bắt đầu phiên UI (`"dev ui tiếp"`)** | **Web UI `v0.5.10` (`31/31 APPROVED` · `179/179` Vitest PASS across `41` files · `ui/dist/` đã build — áp dụng `Rule B10` khóa `ui/` khi chỉ dev Backend)** | `d:\Code\nh-router\ui\AGENTS.md` |
+| **Điều tra Request (Kho & Guide)** | Chỉ mục tra ngược & Cẩm nang Điều tra (`IR-01`..`IR-05`) | Lưu trữ hồ sơ điều tra `INV-YYYYMMDD-NNN`, quy trình 7 bước `P1–P7`, bản đồ liên-repo & ma trận phán quyết 5 nhánh | `d:\Code\nh-router\docs\investigations\INDEX.md`, `d:\Code\nh-router\docs\investigations\INVESTIGATION-GUIDE.md` |
+| **Skill Điều tra Request** | Skill `request-investigation` | Playbook tác chiến 3 lệnh đầu tiên khi nhận `req-...` / `⚠ Wire` / sụt cache / lỗi `4xx`/`5xx`/`499` | `d:\Code\nh-router\skills\request-investigation\SKILL.md` |
+| **Tổng thể** | Đặc tả tổng thể & Bug Fix Matrix | Tổng quan kiến trúc `v0.5.11-greenfield`, danh mục docs Agent & Human | `d:\Code\nh-router\SPEC.md` |
+| **Frontend (Hoàn thiện)** | **Bắt đầu phiên UI (`"dev ui tiếp"`)** | **Web UI `v0.5.11` (`31/31 APPROVED` · `179/179` Vitest PASS across `41` files · `ui/dist/` đã build — áp dụng `Rule B10` khóa `ui/` khi chỉ dev Backend)** | `d:\Code\nh-router\ui\AGENTS.md` |
 | **Frontend (Specs)** | Đặc tả UI, Components & Dev Guide | Thông số 5 màn hình, ⌘K, `32` mục components (`§A–§AF`), quy trình Light DOM | `d:\Code\nh-router\docs\design\UI-SPEC.md`, `COMPONENTS.md`, `COMPONENT-DEV-GUIDE.md` |
 | **Human Docs** | Tài liệu Người dùng & Vận hành | Quickstart, kết nối coding agents, sổ tay `nhctl`, cấu hình bảo mật & xử lý sự cố | `d:\Code\nh-router\README.md`, `d:\Code\nh-router\docs\guides\` |
 | **Legacy (`0.2.0`)** | Docs Backend `0.2.0` cũ `[SUPERSEDED]` | Chỉ giữ để tra lịch sử & kiểm thử thiết kế (`tests/test_design_spec.py`) — không dùng để code BE mới | `d:\Code\nh-router\docs\BACKEND-PLAN.md`, `BACKEND-SPEC.md`, `ATOMIC-ARCHITECTURE-RULES.md` |
@@ -115,8 +133,8 @@ C:\Python314\python.exe -m app.cli --json map
 ## 4. Kiểm Thử Dự Án & Trạng Thái Hiện Tại (`2026-11-28`)
 
 - **Hiện trạng (`2026-11-28`):**
-  - **Frontend `ui/`:** Đã hoàn chỉnh (`v0.5.10`, `179/179` Vitest PASS across `41` files với `0` cảnh báo Lit, `npm run build` → `ui/dist/` nhúng `UI_VERSION = "0.5.10"`, `0` thay đổi `ui/src/`): `31/31` components `APPROVED`, chuẩn hóa **1 dòng cô đọng (`28.8–35.0px`/dòng)** trên toàn bộ Dashboard & Logs (đã đo Playwright Chromium), hiển thị tiến độ giới hạn lượt 3 cấp (`.nh-lim-pill` / `.nh-lim-card`), chip `session_id` gọn, Dashboard 2 tầng `SESSION MỚI NHẤT` cạnh `LƯỢT PROMPT MỚI NHẤT`, Logs 5 chế độ (`requests/turns/sessions/diagnostics/system` gồm drill-down `Session → Turns → Requests`), tô dịu bước `skipped` trong Simulate (`--text-secondary`), và gom + giới hạn chiều cao Wire Trace timeline dài (`.nh-wire-timeline` + `<details class="nh-wire-timeline-raw">`), trên nền `<nh-logs-filter-bar>` `0.5.0` & `.nh-version-badge` (`v0.5.10`). (Áp dụng `Rule B10` khóa `ui/` khi dev thuần Backend).
-  - **Backend `v0.5.10-greenfield`:** **Hoàn tất `v0.5.10` (`128/128` Micro-Atoms `APPROVED`: thêm Atom #128 `L3_protocol_bridge/inbound_history_turns` đếm lượt mô hình đã hoàn tất zero-copy trên cả 4 giao thức + cột `request_logs.prior_session_turns` + bù đơn điệu `ext_hwm` trong `turn_session_tracker`/`turn_usage_tracker` & telemetry `limit_usage` cho phiên tiếp tục giữa chừng; trên nền `v0.5.9` `L4b_http/http_proxy_path_adapter` #127 pure ASGI `AdaptiveProxyPathMiddleware` & `_SpaStaticFiles` `NH_HTTP_METHOD_NOT_ALLOWED`, `v0.5.8` bỏ qua telemetry Codex/WebSocket + `bridge_warning_dedupe_key` cross-dedupe 4-tuple, `v0.5.7` đóng tất định streaming iterator `ClosingStreamingResponse` + pure ASGI `_SecurityHeadersMiddleware` + cô lập `ContextVar`, `v0.5.6` bỏ qua lặng lẽ leg tạm dừng/tắt trên dây + Simulate `skipped`, `v0.5.3–0.5.4` Cache-Safe `L2/stream_health_guard` #125 & `L3/stream_precommit_shield` #126)**. **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`** (xem `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV và `docs/BUG-AUDIT-0.4.2.md`).
+  - **Frontend `ui/`:** Đã hoàn chỉnh (`v0.5.11`, `179/179` Vitest PASS across `41` files với `0` cảnh báo Lit, `npm run build` → `ui/dist/` nhúng `UI_VERSION = "0.5.11"`, mặc định bảng Logs tải `since="1h"` ở 5 chế độ xem): `31/31` components `APPROVED`, chuẩn hóa **1 dòng cô đọng (`28.8–35.0px`/dòng)** trên toàn bộ Dashboard & Logs (đã đo Playwright Chromium), hiển thị tiến độ giới hạn lượt 3 cấp (`.nh-lim-pill` / `.nh-lim-card`), chip `session_id` gọn, Dashboard 2 tầng `SESSION MỚI NHẤT` cạnh `LƯỢT PROMPT MỚI NHẤT`, Logs 5 chế độ (`requests/turns/sessions/diagnostics/system` gồm drill-down `Session → Turns → Requests`), tô dịu bước `skipped` trong Simulate (`--text-secondary`), và gom + giới hạn chiều cao Wire Trace timeline dài (`.nh-wire-timeline` + `<details class="nh-wire-timeline-raw">`), trên nền `<nh-logs-filter-bar>` `0.5.0` & `.nh-version-badge` (`v0.5.11`). (Áp dụng `Rule B10` khóa `ui/` khi dev thuần Backend).
+  - **Backend `v0.5.11-greenfield`:** **Hoàn tất `v0.5.10` (`128/128` Micro-Atoms `APPROVED`: thêm Atom #128 `L3_protocol_bridge/inbound_history_turns` đếm lượt mô hình đã hoàn tất zero-copy trên cả 4 giao thức + cột `request_logs.prior_session_turns` + bù đơn điệu `ext_hwm` trong `turn_session_tracker`/`turn_usage_tracker` & telemetry `limit_usage` cho phiên tiếp tục giữa chừng; đồng bộ `v0.5.11` với kho điều tra `docs/investigations/` `IR-01..IR-05`, `15/15` `tests/test_design_spec.py` PASS; trên nền `v0.5.9` `L4b_http/http_proxy_path_adapter` #127 pure ASGI `AdaptiveProxyPathMiddleware` & `_SpaStaticFiles` `NH_HTTP_METHOD_NOT_ALLOWED`, `v0.5.8` bỏ qua telemetry Codex/WebSocket + `bridge_warning_dedupe_key` cross-dedupe 4-tuple, `v0.5.7` đóng tất định streaming iterator `ClosingStreamingResponse` + pure ASGI `_SecurityHeadersMiddleware` + cô lập `ContextVar`, `v0.5.6` bỏ qua lặng lẽ leg tạm dừng/tắt trên dây + Simulate `skipped`, `v0.5.3–0.5.4` Cache-Safe `L2/stream_health_guard` #125 & `L3/stream_precommit_shield` #126)**. **M7 Rounds 3–5 đang ở trạng thái `DEFERRED / OPTIONAL`** (xem `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV và `docs/BUG-AUDIT-0.4.2.md`).
 
 ```powershell
 # Kiểm tra nhanh Guard Kiến trúc B1–B10 & Đặc tả UI/Docs (< 10s)

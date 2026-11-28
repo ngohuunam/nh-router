@@ -57,6 +57,9 @@ def test_core_docs_exist_and_non_empty() -> None:
         COMPONENTS_MD,
         TOKENS_CSS,
         ROOT / "skills" / "routing-studio-agent" / "SKILL.md",
+        ROOT / "docs" / "investigations" / "INDEX.md",
+        ROOT / "docs" / "investigations" / "INVESTIGATION-GUIDE.md",
+        ROOT / "skills" / "request-investigation" / "SKILL.md",
     ]
     for path in required:
         assert path.is_file(), f"Thiếu tài liệu bắt buộc: {path}"
@@ -483,3 +486,27 @@ def test_version_single_source_of_truth_synced() -> None:
 
     agents_txt = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     assert "MANDATORY VERSION BUMP RULE" in agents_txt, "AGENTS.md thiếu MANDATORY VERSION BUMP RULE"
+
+
+def test_request_investigation_system_and_cases_synced() -> None:
+    """Hệ thống điều tra request có rules IR-01..IR-05, chỉ mục đồng bộ và hồ sơ đủ mục cho Agent."""
+    agents_txt = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    guide_txt = (ROOT / "docs" / "investigations" / "INVESTIGATION-GUIDE.md").read_text(encoding="utf-8")
+    index_txt = (ROOT / "docs" / "investigations" / "INDEX.md").read_text(encoding="utf-8")
+
+    assert "MANDATORY REQUEST INVESTIGATION RULE" in agents_txt
+    for rule_id in ("IR-01", "IR-02", "IR-03", "IR-04", "IR-05"):
+        assert rule_id in agents_txt, f"Thiếu {rule_id} trong AGENTS.md"
+        assert rule_id in guide_txt, f"Thiếu {rule_id} trong INVESTIGATION-GUIDE.md"
+
+    cases_dir = ROOT / "docs" / "investigations" / "cases"
+    case_files = sorted(cases_dir.glob("INV-*.md"))
+    assert case_files, "Thư mục docs/investigations/cases/ phải có ít nhất 1 hồ sơ INV-*.md"
+    for case_path in case_files:
+        m = re.match(r"^(INV-\d{8}-\d{3})-", case_path.name)
+        assert m is not None, f"Tên file hồ sơ không đúng chuẩn INV-YYYYMMDD-NNN-<slug>.md: {case_path.name}"
+        inv_id = m.group(1)
+        assert inv_id in index_txt, f"Hồ sơ {inv_id} chưa được đăng ký trong docs/investigations/INDEX.md"
+        case_txt = case_path.read_text(encoding="utf-8")
+        for required_sec in ("Nhận định SAI", "Điều kiện dừng", "Chưa làm / Chưa verify"):
+            assert required_sec in case_txt, f"Hồ sơ {case_path.name} thiếu mục bắt buộc '{required_sec}'"
