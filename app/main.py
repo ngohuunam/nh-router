@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.routing import BaseRoute, Match
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.atoms.L0_foundation.log_correlation import sanitize_trace_id
 from app.atoms.L0_foundation.principal_auth import SseTicketStore
 from app.atoms.L1_persistence.repo_catalog_clients import clean_expired_cooldowns
 from app.atoms.L1_persistence.repo_logs_diagnostics import get_db_file_sizes, purge_diagnostic_and_system_logs
@@ -47,12 +48,14 @@ from app.atoms.L3_protocol_bridge.log_event_pipeline import (
     attach_runtime_file_handlers,
     detach_runtime_file_handlers,
     emit_system_event,
+    record_http_rejection,
 )
 from app.atoms.L4b_http.http_catalog import router as catalog_router
 from app.atoms.L4b_http.http_clients import router as clients_router
 from app.atoms.L4b_http.http_health_sse import SseHub, router as health_sse_router
 from app.atoms.L4b_http.http_logs_dashboard import router as logs_dashboard_router
 from app.atoms.L4b_http.http_proxy import router as proxy_router
+from app.atoms.L4b_http.http_proxy_path_adapter import AdaptiveProxyPathMiddleware
 from app.atoms.L4b_http.http_routing import router as routing_router
 from app.config import get_settings
 
@@ -85,9 +88,34 @@ class _SpaStaticFiles(StaticFiles):
         super().__init__(*args, **kwargs)  # type: ignore[arg-type]
         self._api_routes = api_routes
 
+    @staticmethod
+    def _record_405(scope: Scope, method: str, path: str) -> None:
+        app_obj = scope.get("app")
+        db_path = getattr(getattr(app_obj, "state", None), "db_path", None)
+        if db_path is None:
+            return
+        raw_trace = ""
+        for hk, hv in scope.get("headers") or ():
+            if hk.lower() == b"x-trace-id":
+                raw_trace = hv.decode("latin-1", errors="ignore")
+                break
+        trace_id = sanitize_trace_id(raw_trace) if raw_trace else ""
+        with suppress(Exception):
+            record_http_rejection(
+                db_path=db_path,
+                status_code=405,
+                event_code="NH_HTTP_METHOD_NOT_ALLOWED",
+                source="http_spa_static",
+                message=f"Method Not Allowed: {method} {path}",
+                trace_id=trace_id,
+                path=path,
+                method=method,
+            )
+
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http":
             path = scope.get("path", "")
+            method = str(scope.get("method") or "")
             if path in ("/api", "/v1", "/v1beta") or path.startswith(("/api/", "/v1/", "/v1beta/")):
                 partial_methods: set[str] = set()
                 for route in self._api_routes:
@@ -95,9 +123,15 @@ class _SpaStaticFiles(StaticFiles):
                     if match == Match.PARTIAL and getattr(route, "methods", None):
                         partial_methods.update(route.methods)  # type: ignore[arg-type]
                 if partial_methods:
+                    self._record_405(scope, method, path)
                     resp = JSONResponse({"detail": "Method Not Allowed"}, status_code=405, headers={"Allow": ", ".join(sorted(partial_methods))})
                 else:
                     resp = JSONResponse({"detail": "Not Found"}, status_code=404)
+                await resp(scope, receive, send)
+                return
+            if method not in ("GET", "HEAD"):
+                self._record_405(scope, method, path)
+                resp = JSONResponse({"detail": "Method Not Allowed"}, status_code=405)
                 await resp(scope, receive, send)
                 return
         await super().__call__(scope, receive, send)
@@ -337,6 +371,7 @@ def create_app(
 
     fastapi_app = FastAPI(title=settings.app_name, version=settings.version, lifespan=lifespan)
     fastapi_app.add_middleware(_SecurityHeadersMiddleware)
+    fastapi_app.add_middleware(AdaptiveProxyPathMiddleware)
 
     for r in (
         health_sse_router,

@@ -633,3 +633,151 @@ def test_security_headers_pure_asgi_middleware_no_base_http_middleware(
         reset_bridge_pool()
 
 
+def test_adaptive_proxy_path_normalization_and_spa_405_diagnostics(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.atoms.L1_persistence.repo_logs_diagnostics import query_diagnostic_events
+    from app.atoms.L4b_http.http_proxy_path_adapter import AdaptiveProxyPathMiddleware
+
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "integration-test-secret-0123456789abcd")
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
+    monkeypatch.delenv("NH_ADMIN_TOKEN", raising=False)
+    db_path = tmp_path / "adaptive_path.db"
+
+    def _mock_upstream(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/responses"):
+            return httpx.Response(
+                200,
+                json={
+                    "id": "resp-adapt-1",
+                    "object": "response",
+                    "status": "completed",
+                    "model": "gpt-4o",
+                    "output": [
+                        {
+                            "type": "message",
+                            "id": "msg-1",
+                            "role": "assistant",
+                            "status": "completed",
+                            "content": [{"type": "output_text", "text": "adapted ok"}],
+                        }
+                    ],
+                    "usage": {"input_tokens": 5, "output_tokens": 2, "total_tokens": 7},
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "id": "cmpl-adapt-1",
+                "object": "chat.completion",
+                "model": "gpt-4o",
+                "choices": [{"index": 0, "message": {"role": "assistant", "content": "adapted ok"}, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 5, "completion_tokens": 2, "total_tokens": 7},
+            },
+        )
+
+    fastapi_app = create_app(db_path=db_path, ui_dist_dir=UI_DIST_DIR, retention_interval_sec=3600.0)
+    assert AdaptiveProxyPathMiddleware in [m.cls for m in fastapi_app.user_middleware]
+    try:
+        with TestClient(fastapi_app) as client:
+            init_bridge_pool(transport=httpx.MockTransport(_mock_upstream), reset_sidecar=True)
+
+            assert client.post(
+                "/api/providers",
+                headers=HDR,
+                json={"id": "prov-ad", "name": "LocalMock", "prefix": "LM", "base_url": "http://127.0.0.1:9351/v1", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+            ).status_code == 200
+            assert client.post(
+                "/api/legs",
+                headers=HDR,
+                json={"id": "leg-ad", "provider_id": "prov-ad", "name": "LM-4o", "model_id": "gpt-4o", "max_context": 128000, "allow_context_up_to": 128000, "max_output": 16384, "allow_output_up_to": 16384},
+            ).status_code == 200
+            assert client.post(
+                "/api/legs/leg-ad/keys",
+                headers=HDR,
+                json={"id": "cred-ad", "label": "k1", "secret": "sk-up-ad-999999"},
+            ).status_code == 200
+            did = client.post("/api/routing/drafts", headers=HDR, json={}).json()["draft_id"]
+            assert client.post(f"/api/routing/drafts/{did}/ops", headers=HDR, json={"tool": "create_template", "args": {"id": "tpl-ad", "name": "Adapt Chain"}}).status_code == 200
+            assert client.post(f"/api/routing/drafts/{did}/ops", headers=HDR, json={"tool": "add_leg", "args": {"template_id": "tpl-ad", "leg_id": "leg-ad"}}).status_code == 200
+            assert client.post(f"/api/routing/drafts/{did}/commit", headers=HDR, json={"base_version": 1, "summary": "Setup Adapt"}).status_code == 200
+            cli_token = client.post("/api/clients", headers=HDR, json={"id": "cli-ad", "name": "dsh-test", "text_tool_template": "tpl-ad"}).json()["token"]
+            auth = {"Authorization": f"Bearer {cli_token}"}
+
+            # Adapted GET /models -> /v1/models
+            r_models = client.get("/models", headers=auth)
+            assert r_models.status_code == 200
+            assert r_models.json()["object"] == "list"
+            assert r_models.headers.get("x-nh-adapted-path") == "/models -> /v1/models"
+            assert r_models.headers.get("x-content-type-options") == "nosniff"
+
+            # Canonical GET /v1/models -> NO x-nh-adapted-path header
+            r_canon_models = client.get("/v1/models", headers=auth)
+            assert r_canon_models.status_code == 200
+            assert "x-nh-adapted-path" not in r_canon_models.headers
+
+            # Adapted POST /chat/completions -> /v1/chat/completions
+            r_chat = client.post(
+                "/chat/completions",
+                headers=auth,
+                json={"model": "gpt-4o", "messages": [{"role": "user", "content": "hi"}]},
+            )
+            assert r_chat.status_code == 200
+            assert r_chat.headers.get("x-nh-adapted-path") == "/chat/completions -> /v1/chat/completions"
+
+            # Adapted POST /responses, /v1/responses/, /v1/v1/responses, /codex/responses -> reach proxy (NOT 405!)
+            for variant in ("/responses", "/v1/responses/", "/v1/v1/responses", "/codex/responses"):
+                r_var = client.post(variant, json={"model": "gpt-4o", "input": "hi"})
+                assert r_var.status_code == 401, f"Expected proxy 401 (not 405) for {variant}, got {r_var.status_code}"
+                assert r_var.headers.get("x-nh-adapted-path") == f"{variant} -> /v1/responses"
+                assert r_var.headers.get("x-content-type-options") == "nosniff"
+
+            # Adapted POST /messages & /models/gemini-2.5-pro:generateContent -> reach proxy (401 without key, NOT 405!)
+            r_msg = client.post("/messages", json={"model": "gpt-4o", "max_tokens": 16, "messages": [{"role": "user", "content": "hi"}]})
+            assert r_msg.status_code == 401
+            assert r_msg.headers.get("x-nh-adapted-path") == "/messages -> /v1/messages"
+
+            r_gem = client.post("/models/gemini-2.5-pro:generateContent", json={"contents": []})
+            assert r_gem.status_code == 401
+            assert r_gem.headers.get("x-nh-adapted-path") == "/models/gemini-2.5-pro:generateContent -> /v1beta/models/gemini-2.5-pro:generateContent"
+
+            # Canonical POST /v1/chat/completions -> NO x-nh-adapted-path header
+            r_canon_chat = client.post(
+                "/v1/chat/completions",
+                headers=auth,
+                json={"model": "gpt-4o", "messages": [{"role": "user", "content": "hi"}]},
+            )
+            assert r_canon_chat.status_code == 200
+            assert "x-nh-adapted-path" not in r_canon_chat.headers
+
+            # UI /, /health, /api/* remain untouched without x-nh-adapted-path
+            for p in ("/", "/health", "/api/routing/state"):
+                r_ok = client.get(p)
+                assert r_ok.status_code == 200
+                assert "x-nh-adapted-path" not in r_ok.headers
+                assert r_ok.headers.get("x-content-type-options") == "nosniff"
+
+            # Unknown POST /not-an-endpoint -> 405 JSONResponse + logs NH_HTTP_METHOD_NOT_ALLOWED
+            r_405 = client.post("/not-an-endpoint", headers={"x-trace-id": "trc-405-probe"}, json={"x": 1})
+            assert r_405.status_code == 405
+            assert r_405.json() == {"detail": "Method Not Allowed"}
+            assert "x-nh-adapted-path" not in r_405.headers
+
+            # Registered /v1/models with wrong method POST -> 405 with Allow + logs NH_HTTP_METHOD_NOT_ALLOWED
+            r_partial_405 = client.post("/v1/models", json={})
+            assert r_partial_405.status_code == 405
+            assert "GET" in r_partial_405.headers.get("allow", "")
+
+        # After TestClient exit, AsyncSqliteLogWriter flushed all diagnostic events
+        with read_transaction(db_path) as rx:
+            diags = query_diagnostic_events(rx, event_code="NH_HTTP_METHOD_NOT_ALLOWED")["items"]
+        paths_logged = {(d.get("context") or {}).get("path") for d in diags}
+        assert "/not-an-endpoint" in paths_logged
+        assert "/v1/models" in paths_logged
+        assert all(d["source"] == "http_spa_static" for d in diags)
+        assert any(d.get("trace_id") == "trc-405-probe" for d in diags)
+    finally:
+        reset_bridge_pool()
+
+
+

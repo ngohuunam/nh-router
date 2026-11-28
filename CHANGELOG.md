@@ -2,6 +2,29 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.5.9] - 2026-11-28
+
+> Agent: **Antigravity** · Session Ref: `20261128-1552`
+
+### Added & Fixed — Tự Động Chuẩn Hóa Đường Dẫn Proxy Đầu Vào (`AdaptiveProxyPathMiddleware`) & Ghi Chẩn Đoán `405` Trong `_SpaStaticFiles` (`ADAPTIVE-PROXY-PATH-059`)
+- **Root Cause (`dsh` / `pi-ai` báo lỗi `405 {"detail":"Method Not Allowed"}` khi gọi proxy):**
+  - Khi coding client cấu hình `baseUrl` không kèm `/v1` hoặc `/v1beta` (vd `http://127.0.0.1:8000` gửi `POST /responses`, `GET /models`), hoặc gửi đường dẫn có tiền tố lặp/vendor-compat/trailing slash (`/v1/v1/...`, `/openai/v1/...`, `/codex/responses`, `/v1/responses/`), yêu cầu rơi vào `_SpaStaticFiles` gắn ở `/` (khi `ui/dist/` tồn tại) và bị Starlette `StaticFiles` trả `405 {"detail":"Method Not Allowed"}` mà không ghi nhật ký chẩn đoán.
+- **Backend `L4b_http` & `app/main.py` (`1` Micro-Atom mới `#127` → `127/127` `APPROVED`, `0` thay đổi DDL/Schema, giữ nguyên Cache-Safe Priority #1 `AGENTS.md` §0.1):**
+  - `L4b_http/http_proxy_path_adapter` *(Atom #127, `114L <= 120`, `Tx: none`)*:
+    - `normalize_proxy_path(path: str) -> tuple[str, str | None]`: hàm chuẩn hóa đường dẫn thuần túy (không chạm body, header đầu vào hay khóa Prompt Cache), chuyển đổi an toàn về các endpoint chuẩn (`/v1/responses`, `/v1/chat/completions`, `/v1/messages`, `/v1/models`, `/v1/images/generations`, `/v1/videos/generations`, `/v1beta/models/{model}:generateContent`, `/v1beta/models/{model}:streamGenerateContent`) cho 5 nhóm sai lệch:
+      - Thiếu tiền tố `/v1` (`missing_v1_prefix`): `/responses`, `/chat/completions`, `/messages`, `/models`, `/images/generations`, `/videos/generations` (kèm biến thể có `/` cuối).
+      - Thiếu hoặc sai tiền tố Gemini (`missing_v1beta_prefix`): `/models/{model}:generateContent|streamGenerateContent`, `/v1/models/{model}:generateContent|streamGenerateContent` (bảo toàn chữ hoa/thường và segment `{model}`).
+      - Tiền tố phiên bản lặp/chồng (`duplicate_version_prefix`): `/v1/v1/...`, `/v1beta/v1beta/models/...`, `/v1/v1beta/models/...`.
+      - Tiền tố tương thích vendor (`vendor_compat_prefix`): `/openai/v1/...`, `/openai/...`, `/v1beta/openai/...`, `/anthropic/v1/messages`, `/anthropic/messages`, `/codex/responses`, `/codex/v1/responses`, `/backend-api/codex/responses`.
+      - Dấu gạch chéo thừa/lặp & hoa thường (`trailing_slash`, `normalized_slashes_or_case`): `/v1/models/`, `/v1/responses/`, `/V1/responses/`, `/v1//chat/completions/`, `/V1BETA/models/{model}:generateContent/`.
+    - Giữ nguyên tuyệt đối ranh giới an toàn (`/`, `/health`, `/api`, `/api/*`, `/assets/*`, `/favicon*`, `.` / `..`, và các đường dẫn không hợp lệ/không rõ như `/v1/unknown`, `/admin`, `/foo/bar`, `/v1/responses/extra`, `/models/:generateContent`).
+    - `AdaptiveProxyPathMiddleware`: pure ASGI HTTP middleware (không đệm stream, an toàn SSE), tạo bản sao nông `scope` với `path` đã chuẩn hóa + `raw_path` giữ nguyên percent-encoding, ghi log `LOGGER.info("Adaptive proxy path rewrite: ...")`, và chỉ gắn header phản hồi `x-nh-adapted-path: <orig> -> <canonical>` (đã khử ký tự ngoài ASCII) khi đường dẫn thực sự được thích ứng.
+  - `app/main.py`: Gắn `AdaptiveProxyPathMiddleware` cùng `_SecurityHeadersMiddleware`; cập nhật `_SpaStaticFiles` trả `JSONResponse({"detail": "Method Not Allowed"}, status_code=405)` cho request non-GET/HEAD không khớp route và ghi nhận sự kiện chẩn đoán `NH_HTTP_METHOD_NOT_ALLOWED` (`source="http_spa_static"`) qua `record_http_rejection` trên cả hai nhánh 405 (unmapped & `Match.PARTIAL`) khi có `db_path`.
+
+### Tests & Docs
+- **Regression & Architecture Tests:** `tests/atoms/test_L4b_http_proxy_path_adapter.py` (`71/71` PASSED across `9` test functions), `tests/integration/test_app_main.py` (`10/10` PASSED gồm `test_adaptive_proxy_path_normalization_and_spa_405_diagnostics`), `tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"` (`9/9` `B1–B9` PASSED) — tổng cụm backend `90 passed, 1 deselected`; và `tests/test_design_spec.py` (`14/14` PASSED gồm `test_version_single_source_of_truth_synced`).
+- **Docs & Version Sync:** Nâng SemVer `0.5.8 -> 0.5.9` đồng bộ trên `app/__init__.py`, `pyproject.toml`, `ui/package.json`, rebuild `ui/dist/` (`UI_VERSION = "0.5.9"`, `0` thay đổi `ui/src/`), thêm `app/atoms/L4b_http/http_proxy_path_adapter/ATOM.md`, cập nhật `SPEC.md` (`ADAPTIVE-PROXY-PATH-059`), `README.md`, `AGENTS.md`, `app/AGENTS.md` (`127/127` `APPROVED`), và `ui/AGENTS.md`. Các tài liệu khác trong `docs/` (CLI/UI/DDL/Turn Limit/Logging spec/Architecture) không cần sửa vì không thay đổi schema DB, hợp đồng REST/SSE hiện hữu, CLI `nhctl`, hay mã nguồn `ui/src/`.
+
 ## [0.5.8] - 2026-11-27
 
 > Agent: **Antigravity** · Session Ref: `antigravity/20261127-2240`
