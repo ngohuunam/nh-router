@@ -15,6 +15,7 @@ import { formatExtraHeadersText, parseExtraHeadersText } from "../screens/screen
 import "../screens/screen-studio";
 import type { NhScreenStudio } from "../screens/screen-studio";
 import { handleChainItemPointerDown } from "../screens/screen-studio-drag";
+import { resetWorkspaceConfigForTests } from "../lib/ui-state";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -22,7 +23,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
   setActiveDraft(null);
   document.body.innerHTML = "";
+  localStorage.clear();
   sessionStorage.clear();
+  resetWorkspaceConfigForTests();
 });
 
 describe("M5 Feature Suite (Items 1, 2, 3, 5)", () => {

@@ -29,6 +29,16 @@ import { icons } from "../lib/icons";
 import { truncateMiddle } from "../lib/format-vi";
 import { createReadyLatch, readScreenCache, writeScreenCache } from "../lib/screen-cache";
 import { navigateTo, pushToast } from "../lib/toast-bus";
+import {
+  ALL_USERS_ID,
+  getActiveUserId,
+  getWorkspaceConfig,
+  isWorkspaceLoaded,
+  loadWorkspaceConfig,
+  setActiveUserId,
+  setClientOwner,
+  type UiUser,
+} from "../lib/ui-state";
 import { renderClientDialogs, type ClientRow } from "./screen-clients-dialogs";
 
 const REQ_TYPES = ["TEXT_TOOL", "VISION", "IMAGE", "VIDEO"] as const;
@@ -160,8 +170,12 @@ export class NhScreenClients extends LitElement {
   @state() private addOpen = false;
   @state() private newName = "";
   @state() private newTpl = "";
+  @state() private newOwnerUserId = "";
   @state() private editingClient: ClientRow | null = null;
   @state() private editName = "";
+  @state() private activeUserId = getActiveUserId();
+  @state() private uiUsers: UiUser[] = getWorkspaceConfig().users;
+  @state() private clientOwners: Record<string, string> = getWorkspaceConfig().client_owners;
 
   private _ready = createReadyLatch();
 
@@ -177,6 +191,9 @@ export class NhScreenClients extends LitElement {
     super.connectedCallback();
     window.addEventListener("nh-draft-updated", this._onDraftSync as EventListener);
     window.addEventListener("nh-sse-event", this._onSse);
+    window.addEventListener("nh-user-changed", this._onUserSync);
+    window.addEventListener("nh-workspace-updated", this._onWorkspaceSync);
+    if (!isWorkspaceLoaded()) void loadWorkspaceConfig();
     const cached = readScreenCache<{
       clients: ClientRow[];
       templates: ClientGateTemplate[];
@@ -204,7 +221,19 @@ export class NhScreenClients extends LitElement {
     this._ready.resolve();
     window.removeEventListener("nh-draft-updated", this._onDraftSync as EventListener);
     window.removeEventListener("nh-sse-event", this._onSse);
+    window.removeEventListener("nh-user-changed", this._onUserSync);
+    window.removeEventListener("nh-workspace-updated", this._onWorkspaceSync);
   }
+
+  private _onUserSync = () => {
+    this.activeUserId = getActiveUserId();
+  };
+
+  private _onWorkspaceSync = () => {
+    const cfg = getWorkspaceConfig();
+    this.uiUsers = cfg.users;
+    this.clientOwners = cfg.client_owners;
+  };
 
   protected updated(changed: PropertyValues<this>) {
     if (changed.has("refreshTick") && changed.get("refreshTick") !== undefined) {
@@ -327,11 +356,29 @@ export class NhScreenClients extends LitElement {
     }
   }
 
+  private async _assignClientOwner(c: ClientRow, userId: string): Promise<void> {
+    try {
+      await setClientOwner(c.id, userId || null);
+      const uName = this.uiUsers.find((u) => u.id === userId)?.name;
+      pushToast({ variant: "success", title: userId ? `Đã gán ${c.name} → ${uName || userId}` : `Đã gỡ user khỏi ${c.name}` });
+    } catch (err) {
+      pushToast({ variant: "error", title: "Không gán được user", description: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
   private async _createClient(): Promise<void> {
     this.busy = true;
     try {
-      await apiPost("/api/clients", { name: this.newName.trim(), text_tool_template: this.newTpl });
+      const res = await apiPost<{ id?: string; client?: { id?: string } }>("/api/clients", {
+        name: this.newName.trim(),
+        text_tool_template: this.newTpl,
+      });
+      const createdId = res?.client?.id || res?.id || "";
+      if (createdId && this.newOwnerUserId) {
+        await setClientOwner(createdId, this.newOwnerUserId).catch(() => {});
+      }
       this.newName = "";
+      this.newOwnerUserId = "";
       this.addOpen = false;
       this.querySelector<NhDialog>("#cli-add-dlg")?.close();
       pushToast({ variant: "success", title: "Đã tạo Client mới" });
@@ -395,9 +442,15 @@ export class NhScreenClients extends LitElement {
     const effTpls = this._effectiveTemplates();
     const effLegs = this._effectiveLegs();
     const tplOptions = effTpls.map((t) => ({ value: t.id, label: t.name }));
+    const userOptions = this.uiUsers.map((u) => ({ value: u.id, label: u.name }));
+    const isUserScoped = this.activeUserId !== ALL_USERS_ID;
+    const activeUserName = this.uiUsers.find((u) => u.id === this.activeUserId)?.name || this.activeUserId;
+    const visibleClients = isUserScoped
+      ? this.clients.filter((c) => (this.clientOwners[c.id] || "") === this.activeUserId)
+      : this.clients;
     const slotDiagnostics = new Map<string, ClientSlotGateStatus>();
     const gateIssues: Array<{ clientName: string; reqType: ReqType; status: ClientSlotGateStatus }> = [];
-    for (const c of this.clients) {
+    for (const c of visibleClients) {
       const ttTpl = this._effectiveSlotTpl(c, "TEXT_TOOL");
       for (const rt of REQ_TYPES) {
         const st = analyzeClientSlotGate(c.enabled, rt, this._effectiveSlotTpl(c, rt), ttTpl, effTpls, effLegs, this.providersStatus);
@@ -410,10 +463,15 @@ export class NhScreenClients extends LitElement {
       <div class="nh-page-header">
         <div>
           <h1 class="nh-page-title" tabindex="-1">Clients &amp; Gán dây</h1>
-          <p class="nh-page-subtitle">Quản lý token truy cập và gán template mặc định theo từng loại request</p>
+          <p class="nh-page-subtitle">
+            ${isUserScoped
+              ? `Đang lọc theo user "${activeUserName}" (${visibleClients.length}/${this.clients.length} client)`
+              : "Quản lý token truy cập và gán template mặc định theo từng loại request"}
+          </p>
         </div>
         <nh-button variant="primary" size="sm" label="Thêm Client" .icon=${icons.plus(14)} @nh-click=${() => {
           this.addOpen = true;
+          this.newOwnerUserId = isUserScoped ? this.activeUserId : "";
           this._openDlg("cli-add-dlg");
         }}></nh-button>
       </div>
@@ -461,8 +519,15 @@ export class NhScreenClients extends LitElement {
 
       ${this.loading && this.clients.length === 0
         ? html`<nh-loading variant="skeleton" preset="table-row" rows="4"></nh-loading>`
-        : !this.loading && this.clients.length === 0
-          ? html`<nh-empty-state heading="Chưa có Client nào" description="Tạo client để cấp Bearer Token và định tuyến request." action-label="Thêm Client" @nh-empty-state-action=${() => { this.addOpen = true; this._openDlg("cli-add-dlg"); }}></nh-empty-state>`
+        : !this.loading && visibleClients.length === 0
+          ? (this.clients.length > 0 && isUserScoped
+              ? html`<nh-empty-state
+                  heading=${`User "${activeUserName}" chưa có Client nào`}
+                  description="Chuyển về Tất cả để gán Client sẵn có cho user này, hoặc tạo Client mới."
+                  action-label="Xem tất cả Clients"
+                  @nh-empty-state-action=${() => setActiveUserId(ALL_USERS_ID)}
+                ></nh-empty-state>`
+              : html`<nh-empty-state heading="Chưa có Client nào" description="Tạo client để cấp Bearer Token và định tuyến request." action-label="Thêm Client" @nh-empty-state-action=${() => { this.addOpen = true; this.newOwnerUserId = isUserScoped ? this.activeUserId : ""; this._openDlg("cli-add-dlg"); }}></nh-empty-state>`)
           : html`<div class="nh-card">
             <nh-table
               caption="Danh sách Client và phân dây template"
@@ -477,6 +542,22 @@ export class NhScreenClients extends LitElement {
                     ${c.is_internal ? html` <nh-badge size="xs" variant="info" label="Nội bộ"></nh-badge>` : nothing}
                     ${!c.enabled ? html` <nh-badge size="xs" variant="neutral" label="Đã tắt"></nh-badge>` : nothing}
                   </span>`,
+                },
+                {
+                  key: "owner",
+                  label: "User",
+                  render: (c: ClientRow) => {
+                    const curOwner = this.clientOwners[c.id] || "";
+                    return html`<select
+                      class="nh-client-owner-select"
+                      aria-label=${`User sở hữu ${c.name}`}
+                      .value=${curOwner}
+                      @change=${(e: Event) => void this._assignClientOwner(c, (e.currentTarget as HTMLSelectElement).value)}
+                    >
+                      <option value="" ?selected=${curOwner === ""}>— Chung</option>
+                      ${this.uiUsers.map((u) => html`<option value=${u.id} ?selected=${curOwner === u.id}>${u.name}</option>`)}
+                    </select>`;
+                  },
                 },
                 {
                   key: "enabled",
@@ -538,7 +619,7 @@ export class NhScreenClients extends LitElement {
                   </span>`,
                 },
               ]}
-              .rows=${this.clients}
+              .rows=${visibleClients}
             ></nh-table>
           </div>`}
 
@@ -546,18 +627,23 @@ export class NhScreenClients extends LitElement {
         addOpen: this.addOpen,
         newName: this.newName,
         newTpl: this.newTpl,
+        newOwnerUserId: this.newOwnerUserId,
         templateOptions: tplOptions,
+        userOptions,
         editingClient: this.editingClient,
         editName: this.editName,
+        editOwnerUserId: this.editingClient ? (this.clientOwners[this.editingClient.id] || "") : "",
         busy: this.busy,
         onAddInput: (v) => { this.newName = v; },
         onAddTpl: (v) => { this.newTpl = v; },
+        onAddOwner: (v) => { this.newOwnerUserId = v; },
         onAddSubmit: () => void this._createClient(),
         onAddClose: () => {
           this.addOpen = false;
           this.querySelector<NhDialog>("#cli-add-dlg")?.close();
         },
         onEditInput: (v) => { this.editName = v; },
+        onEditOwner: (v) => { if (this.editingClient) void this._assignClientOwner(this.editingClient, v); },
         onEditSave: () => void this._saveEditName(),
         onEditClose: () => {
           this.editingClient = null;

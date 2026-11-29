@@ -5,7 +5,7 @@ Layer: L1_persistence
 Tx: participant
 CLI: none | Tool: none
 Test File: tests/atoms/test_L1_repo_logs_diagnostics.py
-Verified At: 2026-11-27
+Verified At: 2026-11-29
 
 ## 1. Trách Nhiệm Nguyên Tử
 Repository `Tx: participant` quản lý lưu trữ, truy vấn và dọn dẹp cho `diagnostic_events`, `system_events`, `schema_migrations`, tra cứu `request_attempt_id` theo `request_log_id`, truy vấn gói chẩn đoán liên kết (`get_request_diagnostics_bundle` hỗ trợ cả `request_id`/`trace_id` và fallback pre-bridge), và thống kê cho `nhctl doctor`.
@@ -22,4 +22,4 @@ Repository `Tx: participant` quản lý lưu trữ, truy vấn và dọn dẹp c
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_logs_diagnostics.py tests/atoms/test_arch_guard.py`
-- Passed: `4/4` (`test_L1_repo_logs_diagnostics.py`) PASS
+- Passed: `5/5` (`test_L1_repo_logs_diagnostics.py`) PASS

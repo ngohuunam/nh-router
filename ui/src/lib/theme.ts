@@ -1,10 +1,12 @@
+import { getUserStorageKey } from "./ui-state";
+
 export type ThemeMode = "light" | "dark" | "auto";
 
 const STORAGE_KEY = "color-scheme";
 
 function readStorage(): ThemeMode {
   try {
-    const val = localStorage.getItem(STORAGE_KEY);
+    const val = localStorage.getItem(getUserStorageKey(STORAGE_KEY));
     if (val === "light" || val === "dark") return val;
   } catch {
     // Storage blocked
@@ -32,10 +34,11 @@ export function applyThemeMode(mode: ThemeMode, persist = true): void {
 
   if (persist) {
     try {
+      const key = getUserStorageKey(STORAGE_KEY);
       if (mode === "auto") {
-        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(key);
       } else {
-        localStorage.setItem(STORAGE_KEY, mode);
+        localStorage.setItem(key, mode);
       }
     } catch {
       // Ignore storage error
@@ -49,11 +52,21 @@ export function getThemeMode(): ThemeMode {
 
 export function subscribeThemeStorage(onChange: (mode: ThemeMode) => void): () => void {
   const handler = (e: StorageEvent) => {
-    if (e.key !== null && e.key !== STORAGE_KEY) return;
+    const key = getUserStorageKey(STORAGE_KEY);
+    if (e.key !== null && e.key !== key) return;
+    const mode = readStorage();
+    applyThemeMode(mode, false);
+    onChange(mode);
+  };
+  const userHandler = () => {
     const mode = readStorage();
     applyThemeMode(mode, false);
     onChange(mode);
   };
   window.addEventListener("storage", handler);
-  return () => window.removeEventListener("storage", handler);
+  window.addEventListener("nh-user-changed", userHandler);
+  return () => {
+    window.removeEventListener("storage", handler);
+    window.removeEventListener("nh-user-changed", userHandler);
+  };
 }

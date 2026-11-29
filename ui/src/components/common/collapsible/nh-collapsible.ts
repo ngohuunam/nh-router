@@ -2,6 +2,7 @@ import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { icons } from "../../../lib/icons";
+import { getUserStorageKey } from "../../../lib/ui-state";
 import "../badge";
 import type { NhBadgeVariant } from "../badge";
 
@@ -26,16 +27,33 @@ export class NhCollapsible extends LitElement {
     return this;
   }
 
+  private _readPersistedOpen(): void {
+    if (!this.storageKey) return;
+    try {
+      const saved = localStorage.getItem(getUserStorageKey(`nh_col_${this.storageKey}`));
+      if (saved === "1") this.open = true;
+      else if (saved === "0") this.open = false;
+    } catch {
+      // Ignore storage error
+    }
+  }
+
+  private _onUserChanged = (): void => {
+    this._readPersistedOpen();
+  };
+
   connectedCallback(): void {
     super.connectedCallback();
-    if (this.storageKey) {
-      try {
-        const saved = localStorage.getItem(`nh_col_${this.storageKey}`);
-        if (saved === "1") this.open = true;
-        else if (saved === "0") this.open = false;
-      } catch {
-        // Ignore storage error
-      }
+    this._readPersistedOpen();
+    if (typeof window !== "undefined") {
+      window.addEventListener("nh-user-changed", this._onUserChanged);
+    }
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    if (typeof window !== "undefined") {
+      window.removeEventListener("nh-user-changed", this._onUserChanged);
     }
   }
 
@@ -43,7 +61,7 @@ export class NhCollapsible extends LitElement {
     this.open = next;
     if (this.storageKey) {
       try {
-        localStorage.setItem(`nh_col_${this.storageKey}`, next ? "1" : "0");
+        localStorage.setItem(getUserStorageKey(`nh_col_${this.storageKey}`), next ? "1" : "0");
       } catch {
         // Ignore storage error
       }

@@ -48,6 +48,15 @@ import { renderLimitPill, shortSessionId } from "../lib/limit-usage";
 import { createReadyLatch, readScreenCache, writeScreenCache } from "../lib/screen-cache";
 import { navigateTo, pushToast, type LogViewMode } from "../lib/toast-bus";
 import {
+  ALL_USERS_ID,
+  EMPTY_SCOPE_CLIENT_ID,
+  getActiveUserId,
+  getUserClientIds,
+  isWorkspaceLoaded,
+  loadWorkspaceConfig,
+  resolveScopedClientIdParam,
+} from "../lib/ui-state";
+import {
   EMPTY_DIAG_FILTER,
   EMPTY_SYS_FILTER,
   buildLogsHash,
@@ -171,16 +180,20 @@ export class NhScreenLogs extends LitElement {
   }
 
   private _paramsForView(v: LogViewMode): Record<string, string> {
-    if (v === "diagnostics") return diagFilterToRecord(this.diagFilter);
     if (v === "system") return sysFilterToRecord(this.sysFilter);
-    return filterToQueryRecord(this.filter);
+    const rec = v === "diagnostics" ? diagFilterToRecord(this.diagFilter) : filterToQueryRecord(this.filter);
+    const scope = resolveScopedClientIdParam(rec.client_id || "");
+    if (scope.activeUserId !== ALL_USERS_ID) {
+      rec.client_id = scope.effectiveClientId;
+    }
+    return rec;
   }
 
   private _viewCacheKey(view: LogViewMode = this.viewMode): string {
     const params = Object.entries(this._paramsForView(view))
       .filter(([, val]) => Boolean(val))
       .sort(([a], [b]) => a.localeCompare(b));
-    return `logs:view:${view}:p${this.page}:s${this.pageSize}:${JSON.stringify(params)}`;
+    return `logs:u:${getActiveUserId()}:view:${view}:p${this.page}:s${this.pageSize}:${JSON.stringify(params)}`;
   }
 
   private _hydrateViewFromCache(view: LogViewMode = this.viewMode): boolean {
@@ -246,6 +259,9 @@ export class NhScreenLogs extends LitElement {
     window.addEventListener("nh-sse-event", this._onSse);
     window.addEventListener("keydown", this._onKeyDown);
     window.addEventListener("nh-toast-action", this._onToastAction as EventListener);
+    window.addEventListener("nh-user-changed", this._onUserChanged);
+    window.addEventListener("nh-workspace-updated", this._onWorkspaceUpdated);
+    if (!isWorkspaceLoaded()) void loadWorkspaceConfig();
     const cachedCat = readScreenCache<{ allTags: string[]; catalog: LogsCatalogOptions }>(this, "logs:catalog");
     if (cachedCat) {
       this.allTags = cachedCat.allTags;
@@ -278,7 +294,32 @@ export class NhScreenLogs extends LitElement {
     window.removeEventListener("nh-sse-event", this._onSse);
     window.removeEventListener("keydown", this._onKeyDown);
     window.removeEventListener("nh-toast-action", this._onToastAction as EventListener);
+    window.removeEventListener("nh-user-changed", this._onUserChanged);
+    window.removeEventListener("nh-workspace-updated", this._onWorkspaceUpdated);
   }
+
+  private _onUserChanged = (): void => {
+    const saved = loadLogsSessionState();
+    this.viewMode = saved?.viewMode ?? "requests";
+    this.pageSize = saved?.pageSize ?? 50;
+    this.filter = saved?.filter ? { ...createEmptyLogsFilter(), ...saved.filter } : createEmptyLogsFilter();
+    this.diagFilter = saved?.diagFilter ? { ...EMPTY_DIAG_FILTER, ...saved.diagFilter } : { ...EMPTY_DIAG_FILTER };
+    this.sysFilter = saved?.sysFilter ? { ...EMPTY_SYS_FILTER, ...saved.sysFilter } : { ...EMPTY_SYS_FILTER };
+    this._sanitizeSortForView(this.viewMode);
+    this.page = 1;
+    this.newRowsCount = 0;
+    this._clearExpandedCaches();
+    const hit = this._hydrateViewFromCache();
+    void this._load(!hit);
+    if (this._isRequestFamily(this.viewMode)) void this._loadFacets();
+  };
+
+  private _onWorkspaceUpdated = (): void => {
+    if (getActiveUserId() === ALL_USERS_ID) return;
+    this._clearExpandedCaches();
+    void this._load(false);
+    if (this._isRequestFamily(this.viewMode)) void this._loadFacets();
+  };
 
   private _mapToDiag(m: Record<string, string>): Partial<DiagFilterState> {
     return {
@@ -458,11 +499,20 @@ export class NhScreenLogs extends LitElement {
   private async _loadFacets(): Promise<void> {
     const seq = ++this._facetsSeq;
     this._facetsAbort?.abort();
+    const rec = filterToQueryRecord(this.filter);
+    const scope = resolveScopedClientIdParam(rec.client_id || "");
+    if (scope.emptyScope) {
+      this.facets = null;
+      return;
+    }
+    if (scope.activeUserId !== ALL_USERS_ID) {
+      rec.client_id = scope.effectiveClientId;
+    }
     const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     this._facetsAbort = ctrl;
     try {
       const qs = new URLSearchParams();
-      for (const [k, v] of Object.entries(filterToQueryRecord(this.filter))) {
+      for (const [k, v] of Object.entries(rec)) {
         if (k === "sort_by" || k === "sort_dir") continue;
         if (v) qs.set(k, v);
       }
@@ -488,6 +538,22 @@ export class NhScreenLogs extends LitElement {
     const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     this._loadAbort = ctrl;
 
+    const activeParams = this._paramsForView(targetView);
+    if (targetView !== "system" && activeParams.client_id === EMPTY_SCOPE_CLIENT_ID) {
+      this._loadAbort?.abort();
+      this.total = 0;
+      this.summary = {};
+      if (targetView === "requests") this.requests = [];
+      else if (targetView === "turns") this.turns = [];
+      else if (targetView === "sessions") this.sessions = [];
+      else this.diagEvents = [];
+      this._hasLoadedOnce = true;
+      this.loading = false;
+      this.refreshing = false;
+      this._ready.resolve();
+      return;
+    }
+
     const useFullSkeleton = showSkeleton && (
       !this._hasLoadedOnce ||
       (targetView === "requests" && this.requests.length === 0) ||
@@ -510,7 +576,7 @@ export class NhScreenLogs extends LitElement {
       } else if (opts?.pageFlip) {
         qs.set("include_summary", "false");
       }
-      for (const [k, v] of Object.entries(this._activeParams())) if (v) qs.set(k, v);
+      for (const [k, v] of Object.entries(activeParams)) if (v) qs.set(k, v);
 
       const endpoint = targetView === "requests"
         ? `/api/logs/requests?${qs}`
@@ -626,6 +692,14 @@ export class NhScreenLogs extends LitElement {
     const detail = (e as CustomEvent<{ ev: string; data?: unknown }>).detail;
     if (detail?.ev !== "request_logged") return;
     if (this.viewMode === "diagnostics" || this.viewMode === "system") return;
+    const scopedIds = getUserClientIds();
+    if (scopedIds !== null) {
+      if (scopedIds.length === 0) return;
+      const cid = detail.data && typeof detail.data === "object"
+        ? String((detail.data as Record<string, unknown>).client_id ?? "").trim()
+        : "";
+      if (cid && !scopedIds.includes(cid)) return;
+    }
     if (!matchesSseLogEvent(detail.data, this.filter)) return;
 
     if (this.livePaused || this.page !== 1) {
@@ -833,7 +907,10 @@ export class NhScreenLogs extends LitElement {
     };
     try {
       const qs = new URLSearchParams({ offset: String(offset), limit: "10" });
-      for (const [k, v] of Object.entries(filterToQueryRecord(this.filter))) {
+      const rec = filterToQueryRecord(this.filter);
+      const scope = resolveScopedClientIdParam(rec.client_id || "");
+      if (scope.activeUserId !== ALL_USERS_ID) rec.client_id = scope.effectiveClientId;
+      for (const [k, v] of Object.entries(rec)) {
         if (v && k !== "session_id" && k !== "sort_by" && k !== "sort_dir") qs.set(k, v);
       }
       const res = await apiGet<{ items: LogTurnItem[]; session_totals?: { turn_count?: number } }>(
@@ -866,11 +943,16 @@ export class NhScreenLogs extends LitElement {
     this.turnChildren = { ...this.turnChildren, [key]: { items: prev, total: this.turnChildren[key]?.total ?? 0, loading: true } };
     try {
       const qs = new URLSearchParams({ offset: String(offset), limit: "10" });
+      const rec = filterToQueryRecord(this.filter);
+      const scope = resolveScopedClientIdParam(rec.client_id || "");
       if (this.filter.turnScope !== "turns") {
+        if (scope.activeUserId !== ALL_USERS_ID) rec.client_id = scope.effectiveClientId;
         const skip = new Set(["session_id", "turn_id", "sort_by", "sort_dir", "turn_scope", "min_turn_requests", "min_turn_cost_vnd"]);
-        for (const [k, v] of Object.entries(filterToQueryRecord(this.filter))) {
+        for (const [k, v] of Object.entries(rec)) {
           if (v && !skip.has(k)) qs.set(k, v);
         }
+      } else if (scope.activeUserId !== ALL_USERS_ID) {
+        qs.set("client_id", scope.effectiveClientId);
       }
       const res = await apiGet<{ items: LogRequestItem[]; turn_totals?: { cnt?: number } }>(
         `/api/logs/turns/${encodeURIComponent(sessionId)}/${encodeURIComponent(turnId)}/requests?${qs}`,
@@ -1008,7 +1090,12 @@ export class NhScreenLogs extends LitElement {
         ? html`<nh-logs-filter-bar
             .filter=${this.filter}
             .facets=${this.facets}
-            .catalog=${this.catalog}
+            .catalog=${(() => {
+              const scopedIds = getUserClientIds();
+              return scopedIds === null
+                ? this.catalog
+                : { ...this.catalog, clients: this.catalog.clients.filter((c) => scopedIds.includes(c.value)) };
+            })()}
             view-mode=${this.viewMode as "requests" | "turns" | "sessions"}
             shown-count=${shownCount}
             total-count=${this.total}

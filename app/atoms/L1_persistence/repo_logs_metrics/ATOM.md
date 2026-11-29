@@ -6,7 +6,7 @@ Tx: participant
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_repo_logs_metrics.py
-Verified At: 2026-11-24 11:05
+Verified At: 2026-11-29
 
 ## 1. Trách Nhiệm Nguyên Tử
 Ghi nhận nhật ký siêu dữ liệu request/attempt/session (`sessions`, `request_logs`, `request_attempts`), thẻ gắn nhãn (`log_tags`), truy vấn phân trang cho Logs Requests & Turns, tổng hợp KPI/biểu đồ Dashboard, thống kê theo leg (`get_leg_stats`), dọn dữ liệu theo chu kỳ 60/180 ngày theo lô `1000` (`purge_expired_logs`), và xuất CSV/JSONL/JSON theo ranh giới `Tx: participant`.
@@ -22,7 +22,7 @@ Ghi nhận nhật ký siêu dữ liệu request/attempt/session (`sessions`, `re
   - `list_tags(conn, *, target_type=None) -> list[dict[str, Any]]`
   - `add_log_tag(conn, target_id, tag, *, target_type='request', color_index=None, now=None) -> dict[str, Any]`
   - `remove_log_tag(conn, target_id, tag, *, target_type='request') -> bool`
-  - `query_dashboard_metrics(conn, window_seconds=86400, *, now=None) -> dict[str, Any]`
+  - `query_dashboard_metrics(conn, window_seconds=86400, *, now=None, client_id='') -> dict[str, Any]`
   - `get_leg_stats(conn, leg_id, *, window_seconds=86400, now=None) -> dict[str, Any] | None`
   - `purge_expired_logs(conn, *, log_retention_days=60, audit_retention_days=180, batch_size=1000, max_batches=1, now=None) -> dict[str, int]`
   - `export_logs(conn, *, fmt='jsonl', view='requests', max_rows=10000, **filters) -> str`
@@ -38,4 +38,4 @@ Ghi nhận nhật ký siêu dữ liệu request/attempt/session (`sessions`, `re
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_logs_metrics.py tests/atoms/test_arch_guard.py`
-- Passed: 5/5 (`test_L1_repo_logs_metrics.py`) + 10/10 (`test_arch_guard.py`) = 15/15 PASS
+- Passed: 6/6 (`test_L1_repo_logs_metrics.py`) + 10/10 (`test_arch_guard.py`) = 16/16 PASS

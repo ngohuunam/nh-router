@@ -8,6 +8,7 @@ import {
 } from "../components/logs/filter-bar";
 import type { LimitUsageEntry } from "../lib/limit-usage";
 import type { LogViewMode } from "../lib/toast-bus";
+import { ALL_USERS_ID, getActiveUserId, patchUserUiState, readUserUiState } from "../lib/ui-state";
 
 export interface LogRequestItem {
   request_id: string;
@@ -303,16 +304,22 @@ export interface PersistedLogsState {
 }
 
 export function saveLogsSessionState(st: PersistedLogsState): void {
-  if (typeof sessionStorage === "undefined") return;
-  try {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(st));
-  } catch {
-    // ignore storage errors
+  patchUserUiState({ logs: st as unknown as Record<string, unknown> });
+  if (typeof sessionStorage !== "undefined" && getActiveUserId() === ALL_USERS_ID) {
+    try {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(st));
+    } catch {
+      // ignore storage errors
+    }
   }
 }
 
 export function loadLogsSessionState(): Partial<PersistedLogsState> | null {
-  if (typeof sessionStorage === "undefined") return null;
+  const fromLocal = readUserUiState().logs;
+  if (fromLocal && typeof fromLocal === "object") {
+    return fromLocal as Partial<PersistedLogsState>;
+  }
+  if (getActiveUserId() !== ALL_USERS_ID || typeof sessionStorage === "undefined") return null;
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
     if (!raw) return null;

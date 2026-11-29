@@ -5,6 +5,7 @@ Tx: none | Inputs: FastAPI Request, JSON payloads -> Outputs: dict
 """
 from __future__ import annotations
 
+from contextlib import suppress
 from typing import Any
 
 from fastapi import APIRouter, Body, Request
@@ -17,7 +18,9 @@ from app.atoms.L1_persistence.repo_catalog_clients import (
 )
 from app.atoms.L1_persistence.repo_logs_metrics import query_dashboard_metrics
 from app.atoms.L1_persistence.repo_routing_drafts import list_templates
+from app.atoms.L1_persistence.ui_users_store import prune_client_owner
 from app.atoms.L4b_http.http_health_sse import audit_mutation, no_store_json, require_control_ctx, run_ro, run_rw, to_http_error
+from app.config import get_settings
 
 router = APIRouter()
 
@@ -100,5 +103,8 @@ def post_rotate_client_token(request: Request, client_id: str, body: dict[str, A
 def remove_client(request: Request, client_id: str) -> dict[str, Any]:
     ctx = require_control_ctx(request, Permission.CLIENT_MUTATE)
     run_rw(request, lambda tx: delete_client(tx, client_id), sse_event="snapshot_reloaded")
+    ui_users_path = getattr(request.app.state, "ui_users_path", None) or get_settings().ui_users_path
+    with suppress(OSError):
+        prune_client_owner(ui_users_path, client_id)
     audit_mutation(request, ctx, "delete_client", "client", client_id)
     return {"ok": True, "deleted": True, "client_id": client_id}

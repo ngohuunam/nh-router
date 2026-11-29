@@ -376,3 +376,26 @@ def test_logs_v050_filters_sorting_facets_turns_scope_and_turn_children(
             assert key in fd
         assert client.get("/api/logs/facets", headers={**HDR, "Authorization": f"Bearer {info['client_token']}"}).status_code == 403
 
+
+def test_dashboard_metrics_and_diagnostics_support_client_id_csv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    app, db_path, _, _ = _setup(tmp_path, monkeypatch)
+    now = time.time()
+    with transaction(db_path) as tx:
+        create_client(tx, {"id": "cli-other", "name": "OtherCli", "text_tool_template": "tpl-main", "token": "sk-client-other-token-99999"})
+        record_request_log(
+            tx,
+            {"request_id": "req-other", "timestamp": now - 5.0, "session_id": "sess-o", "turn_id": "turn-o",
+             "client_id": "cli-other", "client_label": "OtherCli", "provider_id": "prov-oa", "leg_id": "leg-oa-1",
+             "request_type": "TEXT_TOOL", "outcome_category": "success", "status_code": 200, "cost_vnd": 777.0},
+        )
+    with TestClient(app) as client:
+        all_dash = client.get("/api/dashboard/metrics", params={"window_seconds": 86400}).json()
+        assert all_dash["kpis"]["cache_hit"]["total_requests"] == 4
+
+        only_other = client.get("/api/dashboard/metrics", params={"window_seconds": 86400, "client_id": "cli-other"}).json()
+        assert only_other["kpis"]["cache_hit"]["total_requests"] == 1
+        assert only_other["kpis"]["cost_today"]["actual_cost_vnd"] == pytest.approx(777.0)
+
+        both = client.get("/api/dashboard/metrics", params={"window_seconds": 86400, "client_id": "cli-cc,cli-other"}).json()
+        assert both["kpis"]["cache_hit"]["total_requests"] == 4
+

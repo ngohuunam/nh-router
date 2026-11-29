@@ -6,7 +6,7 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L4b_http_logs_dashboard.py
-Verified At: 2026-11-27
+Verified At: 2026-11-29
 
 ## 1. Trách Nhiệm Nguyên Tử
 Cung cấp FastAPI `router` cho toàn bộ endpoint Dashboard KPIs, tra cứu nhật ký Request/Turn, Facets (`GET /api/logs/facets`), chi tiết attempt, danh sách request trong turn có lọc, gắn/gỡ Tag, chẩn đoán và xuất báo cáo (`/api/dashboard/metrics`, `/api/logs/*`) qua lớp mỏng `L4b_http`.
@@ -27,4 +27,4 @@ Xuất khẩu trong `__init__.py` (`__all__`): `router` (`APIRouter`) với các
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_logs_dashboard.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `4/4` (`test_L4b_http_logs_dashboard.py`) PASS
+- Passed: `5/5` (`test_L4b_http_logs_dashboard.py`) PASS

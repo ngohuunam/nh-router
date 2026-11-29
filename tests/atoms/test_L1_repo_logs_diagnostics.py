@@ -146,7 +146,7 @@ def test_purge_diagnostic_and_system_logs_and_doctor_stats(tmp_path: Path) -> No
         assert stats["warnings_24h"] == 1
         assert stats["drift_24h"] == 1
         assert stats["system_errors_24h"] == 1
-        assert stats["schema_migrations_latest"] == "0001_logging_v040"
+        assert stats["schema_migrations_latest"] == "0002_turn_loop_coalesce_v0512"
 
         purged = purge_diagnostic_and_system_logs(conn, debug_retention_days=7, log_retention_days=60,
                                                   audit_retention_days=180, now=now)
@@ -237,3 +237,25 @@ def test_diagnostics_and_system_parity_q_entity_until_offset_limit(tmp_path: Pat
 
         bundle = get_request_diagnostics_bundle(conn, "r-p1", limit=1)
         assert bundle is not None and len(bundle["diagnostics"]) == 1
+
+
+def test_diagnostics_client_id_csv_filter(tmp_path: Path) -> None:
+    db = tmp_path / "diag_csv.db"
+    init_database(db)
+    now = 1_764_000_000.0
+    with transaction(db) as conn:
+        insert_diagnostic_events(
+            conn,
+            [
+                {"ts_utc": utc_iso_ms(now - 30), "severity": "WARNING", "category": "stream_drift",
+                 "event_code": "E1", "source": "s", "client_id": "cli-a", "message_redacted": "m1"},
+                {"ts_utc": utc_iso_ms(now - 20), "severity": "WARNING", "category": "stream_drift",
+                 "event_code": "E2", "source": "s", "client_id": "cli-b", "message_redacted": "m2"},
+                {"ts_utc": utc_iso_ms(now - 10), "severity": "WARNING", "category": "stream_drift",
+                 "event_code": "E3", "source": "s", "client_id": "cli-c", "message_redacted": "m3"},
+            ],
+        )
+        res = query_diagnostic_events(conn, client_id="cli-a,cli-b")
+        assert res["total"] == 2
+        assert {it["client_id"] for it in res["items"]} == {"cli-a", "cli-b"}
+        assert query_diagnostic_events(conn, client_id="__nh_empty_scope__")["total"] == 0

@@ -30,6 +30,16 @@ import { icons } from "../lib/icons";
 import { renderLimitPill, shortSessionId, type LimitUsageEntry } from "../lib/limit-usage";
 import { createReadyLatch, readScreenCache, writeScreenCache } from "../lib/screen-cache";
 import { navigateTo, pushToast } from "../lib/toast-bus";
+import {
+  ALL_USERS_ID,
+  EMPTY_SCOPE_CLIENT_ID,
+  getActiveUserId,
+  isWorkspaceLoaded,
+  loadWorkspaceConfig,
+  patchUserUiState,
+  readUserUiState,
+  resolveScopedClientIdParam,
+} from "../lib/ui-state";
 
 interface LiveRequestRow {
   request_id?: string;
@@ -134,10 +144,40 @@ export class NhScreenDashboard extends LitElement {
     return this;
   }
 
+  private _hydrateFromUserState(): void {
+    const saved = readUserUiState().dashboard;
+    this.windowSec = saved?.windowSec && WIN_OPTIONS.some((o) => o.value === saved.windowSec) ? saved.windowSec : "86400";
+    this.chartMode = saved?.chartMode === "tokens" ? "tokens" : "requests";
+  }
+
+  private _cacheKey(): string {
+    return `dashboard:${getActiveUserId()}:${this.windowSec}`;
+  }
+
+  private _onUserChanged = (): void => {
+    this._hydrateFromUserState();
+    const cached = readScreenCache<DashboardMetrics>(this, this._cacheKey());
+    if (cached) {
+      this.data = cached;
+      this.loading = false;
+      void this._load(false);
+    } else {
+      void this._load(true);
+    }
+  };
+
+  private _onWorkspaceUpdated = (): void => {
+    if (getActiveUserId() !== ALL_USERS_ID) void this._load(false);
+  };
+
   connectedCallback() {
     super.connectedCallback();
+    this._hydrateFromUserState();
     window.addEventListener("nh-sse-event", this._onSse);
-    const cached = readScreenCache<DashboardMetrics>(this, `dashboard:${this.windowSec}`);
+    window.addEventListener("nh-user-changed", this._onUserChanged);
+    window.addEventListener("nh-workspace-updated", this._onWorkspaceUpdated);
+    if (!isWorkspaceLoaded()) void loadWorkspaceConfig();
+    const cached = readScreenCache<DashboardMetrics>(this, this._cacheKey());
     if (cached) {
       this.data = cached;
       this.loading = false;
@@ -152,6 +192,8 @@ export class NhScreenDashboard extends LitElement {
     super.disconnectedCallback();
     this._ready.resolve();
     window.removeEventListener("nh-sse-event", this._onSse);
+    window.removeEventListener("nh-user-changed", this._onUserChanged);
+    window.removeEventListener("nh-workspace-updated", this._onWorkspaceUpdated);
   }
 
   protected updated(changed: PropertyValues<this>) {
@@ -177,11 +219,15 @@ export class NhScreenDashboard extends LitElement {
     const seq = ++this._loadSeq;
     if (showSkeleton) this.loading = true;
     this.error = "";
+    const { activeUserId, effectiveClientId, emptyScope } = resolveScopedClientIdParam("");
+    const clientParam = activeUserId !== ALL_USERS_ID
+      ? `&client_id=${encodeURIComponent(emptyScope ? EMPTY_SCOPE_CLIENT_ID : effectiveClientId)}`
+      : "";
     try {
-      const res = await apiGet<DashboardMetrics>(`/api/dashboard/metrics?window_seconds=${this.windowSec}`);
+      const res = await apiGet<DashboardMetrics>(`/api/dashboard/metrics?window_seconds=${this.windowSec}${clientParam}`);
       if (seq !== this._loadSeq) return;
       this.data = res;
-      writeScreenCache(this, `dashboard:${this.windowSec}`, res);
+      writeScreenCache(this, `dashboard:${activeUserId}:${this.windowSec}`, res);
     } catch (err) {
       if (seq !== this._loadSeq) return;
       this.error = err instanceof Error ? err.message : String(err);
@@ -612,7 +658,8 @@ export class NhScreenDashboard extends LitElement {
           .value=${this.windowSec}
           @nh-change=${(e: CustomEvent<{ value: string }>) => {
             this.windowSec = e.detail.value;
-            const cached = readScreenCache<DashboardMetrics>(this, `dashboard:${this.windowSec}`);
+            patchUserUiState({ dashboard: { windowSec: this.windowSec, chartMode: this.chartMode } });
+            const cached = readScreenCache<DashboardMetrics>(this, this._cacheKey());
             if (cached) {
               this.data = cached;
               this.loading = false;
@@ -649,7 +696,10 @@ export class NhScreenDashboard extends LitElement {
             <nh-chart
               .series=${this._toChartSeries()}
               .mode=${this.chartMode}
-              @nh-chart-mode=${(e: CustomEvent<{ mode: "requests" | "tokens" }>) => { this.chartMode = e.detail.mode; }}
+              @nh-chart-mode=${(e: CustomEvent<{ mode: "requests" | "tokens" }>) => {
+                this.chartMode = e.detail.mode;
+                patchUserUiState({ dashboard: { windowSec: this.windowSec, chartMode: this.chartMode } });
+              }}
             ></nh-chart>
           </section>
 

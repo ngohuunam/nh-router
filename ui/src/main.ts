@@ -7,6 +7,9 @@ import { apiGet, startSseSubscription, type SseConnectionState, type SseSubscrip
 import "./components/app/command-palette";
 import "./components/common/badge";
 import "./components/common/button";
+import "./components/common/dialog";
+import type { NhDialog } from "./components/common/dialog";
+import "./components/common/form-field";
 import "./components/common/loading";
 import "./components/common/segmented";
 import type { NhSegmentedOption } from "./components/common/segmented";
@@ -15,7 +18,20 @@ import type { NhToast, NhToastInput } from "./components/common/toast";
 import { commandShortcutHint } from "./lib/format-vi";
 import { icons } from "./lib/icons";
 import { applyThemeMode, getThemeMode, subscribeThemeStorage, type ThemeMode } from "./lib/theme";
-import type { NhNavigatePayload } from "./lib/toast-bus";
+import { pushToast, type NhNavigatePayload } from "./lib/toast-bus";
+import {
+  ALL_USERS_ID,
+  createUiUser,
+  deleteUiUser,
+  getActiveUserId,
+  getWorkspaceConfig,
+  loadWorkspaceConfig,
+  patchUserUiState,
+  readUserUiState,
+  renameUiUser,
+  setActiveUserId,
+  type UiUser,
+} from "./lib/ui-state";
 import { parseLogsHash } from "./screens/screen-logs-state";
 import "./screens/screen-dashboard";
 import "./screens/screen-studio";
@@ -46,6 +62,14 @@ const THEME_OPTIONS: NhSegmentedOption[] = [
 export class NhApp extends LitElement {
   @state() private tab: NavKey = "dashboard";
   @state() private themeMode: ThemeMode = getThemeMode();
+  @state() private activeUserId = getActiveUserId();
+  @state() private uiUsers: UiUser[] = getWorkspaceConfig().users;
+  @state() private clientOwners: Record<string, string> = getWorkspaceConfig().client_owners;
+  @state() private usersDlgOpen = false;
+  @state() private newUserName = "";
+  @state() private renamingUserId = "";
+  @state() private renamingUserName = "";
+  @state() private usersBusy = false;
   @state() private paletteOpen = false;
   @state() private backendVersion = "";
   @state() private routingVersion: number | null = null;
@@ -66,11 +90,21 @@ export class NhApp extends LitElement {
     applyThemeMode(this.themeMode, false);
     document.title = `NH Router v${UI_VERSION} — Điều phối LLM thông minh`;
     this._unsubStorage = subscribeThemeStorage((m) => { this.themeMode = m; });
-    this._applyHashRoute(typeof window !== "undefined" ? window.location.hash : "");
+    const rawHash = typeof window !== "undefined" ? window.location.hash : "";
+    if (!rawHash || rawHash.trim() === "#") {
+      const savedTab = readUserUiState(this.activeUserId).tab;
+      if (savedTab && NAV_ITEMS.some((n) => n.key === savedTab)) {
+        this.tab = savedTab;
+      }
+    } else {
+      this._applyHashRoute(rawHash);
+    }
     window.addEventListener("keydown", this._onGlobalKey);
     window.addEventListener("hashchange", this._onHashChange);
     window.addEventListener("nh-toast-push", this._onToastPush as EventListener);
     window.addEventListener("nh-navigate", this._onNavigate as EventListener);
+    window.addEventListener("nh-user-changed", this._onUserChanged);
+    window.addEventListener("nh-workspace-updated", this._onWorkspaceUpdated);
     void this._init();
   }
 
@@ -80,9 +114,22 @@ export class NhApp extends LitElement {
     window.removeEventListener("hashchange", this._onHashChange);
     window.removeEventListener("nh-toast-push", this._onToastPush as EventListener);
     window.removeEventListener("nh-navigate", this._onNavigate as EventListener);
+    window.removeEventListener("nh-user-changed", this._onUserChanged);
+    window.removeEventListener("nh-workspace-updated", this._onWorkspaceUpdated);
     this._sseSub?.close();
     this._unsubStorage?.();
   }
+
+  private _onUserChanged = (): void => {
+    this.activeUserId = getActiveUserId();
+    this.themeMode = getThemeMode();
+  };
+
+  private _onWorkspaceUpdated = (): void => {
+    const cfg = getWorkspaceConfig();
+    this.uiUsers = cfg.users;
+    this.clientOwners = cfg.client_owners;
+  };
 
   private _applyHashRoute(hash: string): void {
     const clean = (hash || "").trim();
@@ -118,6 +165,11 @@ export class NhApp extends LitElement {
   }
 
   private async _init(): Promise<void> {
+    void loadWorkspaceConfig().then((cfg) => {
+      this.uiUsers = cfg.users;
+      this.clientOwners = cfg.client_owners;
+      this.activeUserId = getActiveUserId();
+    });
     try {
       const h = await apiGet<{ version: string; routing_version: number }>("/health");
       this._applyHealth(h);
@@ -175,6 +227,7 @@ export class NhApp extends LitElement {
   private _switchTab(next: NavKey, payload: Partial<NhNavigatePayload> = {}): void {
     if (!NAV_ITEMS.some((n) => n.key === next)) return;
     if (next === this.tab && Object.keys(payload).length === 0) return;
+    patchUserUiState({ tab: next }, this.activeUserId);
     const apply = () => {
       this.tab = next;
       this.screenPayload = payload;
@@ -216,6 +269,70 @@ export class NhApp extends LitElement {
     const next = order[(order.indexOf(this.themeMode) + 1) % order.length];
     this.themeMode = next;
     applyThemeMode(next, true);
+  }
+
+  private _openUsersDlg(): void {
+    this.usersDlgOpen = true;
+    this.newUserName = "";
+    this.renamingUserId = "";
+    this.renamingUserName = "";
+    void loadWorkspaceConfig();
+    const dlg = this.querySelector<NhDialog>("#nh-users-dlg");
+    if (dlg) {
+      if (dlg.hasUpdated) dlg.show();
+      else void dlg.updateComplete.then(() => dlg.show());
+    }
+  }
+
+  private _closeUsersDlg(): void {
+    this.usersDlgOpen = false;
+    this.renamingUserId = "";
+    this.querySelector<NhDialog>("#nh-users-dlg")?.close();
+  }
+
+  private async _createUser(): Promise<void> {
+    const name = this.newUserName.trim();
+    if (!name || this.usersBusy) return;
+    this.usersBusy = true;
+    try {
+      const { user } = await createUiUser(name);
+      this.newUserName = "";
+      setActiveUserId(user.id);
+      pushToast({ variant: "success", title: `Đã tạo user "${user.name}"` });
+    } catch (err) {
+      pushToast({ variant: "error", title: "Tạo user thất bại", description: err instanceof Error ? err.message : String(err) });
+    } finally {
+      this.usersBusy = false;
+    }
+  }
+
+  private async _saveRenameUser(userId: string): Promise<void> {
+    const name = this.renamingUserName.trim();
+    if (!name || this.usersBusy) return;
+    this.usersBusy = true;
+    try {
+      const { user } = await renameUiUser(userId, name);
+      this.renamingUserId = "";
+      this.renamingUserName = "";
+      pushToast({ variant: "success", title: `Đã đổi tên thành "${user.name}"` });
+    } catch (err) {
+      pushToast({ variant: "error", title: "Đổi tên thất bại", description: err instanceof Error ? err.message : String(err) });
+    } finally {
+      this.usersBusy = false;
+    }
+  }
+
+  private async _deleteUser(user: UiUser): Promise<void> {
+    if (this.usersBusy) return;
+    this.usersBusy = true;
+    try {
+      await deleteUiUser(user.id);
+      pushToast({ variant: "success", title: `Đã xóa user "${user.name}"` });
+    } catch (err) {
+      pushToast({ variant: "error", title: "Xóa user thất bại", description: err instanceof Error ? err.message : String(err) });
+    } finally {
+      this.usersBusy = false;
+    }
   }
 
   render() {
@@ -274,6 +391,31 @@ export class NhApp extends LitElement {
         </div>
 
         <div class="nh-topbar__right">
+          <div class="nh-user-switcher">
+            <select
+              class="nh-user-select"
+              aria-label="Người dùng"
+              title="Chọn User để lọc Dashboard/Clients/Logs (state UI lưu riêng theo trình duyệt & user)"
+              .value=${this.activeUserId}
+              @change=${(e: Event) => {
+                setActiveUserId((e.currentTarget as HTMLSelectElement).value);
+              }}
+            >
+              <option value=${ALL_USERS_ID} ?selected=${this.activeUserId === ALL_USERS_ID}>Tất cả</option>
+              ${this.uiUsers.map(
+                (u) => html`<option value=${u.id} ?selected=${this.activeUserId === u.id}>${u.name}</option>`,
+              )}
+            </select>
+            <nh-button
+              size="sm"
+              variant="ghost"
+              icon-only
+              aria-label="Quản lý người dùng"
+              title="Quản lý người dùng (Workspace)"
+              .icon=${icons.users(14)}
+              @nh-click=${() => this._openUsersDlg()}
+            ></nh-button>
+          </div>
           <div class="nh-desktop-only">
             <nh-button
               size="sm"
@@ -361,6 +503,72 @@ export class NhApp extends LitElement {
       </nav>
 
       <nh-toast id="nh-global-toast"></nh-toast>
+      <nh-dialog
+        id="nh-users-dlg"
+        heading="Quản lý người dùng (Workspace)"
+        closedby="closerequest"
+        .body=${this.usersDlgOpen ? html`<div class="nh-stack">
+          <p class="nh-kpi-sub" style="margin:0;">
+            Danh sách user và gán Client dùng chung trên server; trạng thái giao diện (theme, bộ lọc, đóng/mở) lưu riêng trên từng trình duyệt.
+          </p>
+          <div class="nh-row-wrap" style="align-items:flex-end;">
+            <div style="flex:1 1 12rem;min-width:0;">
+              <nh-form-field
+                label="Thêm người dùng mới"
+                placeholder="vd: Huy, Team QA..."
+                .value=${this.newUserName}
+                @nh-input=${(e: CustomEvent<{ value: string }>) => { this.newUserName = e.detail.value; }}
+              ></nh-form-field>
+            </div>
+            <nh-button
+              variant="primary"
+              size="sm"
+              label="Thêm User"
+              ?loading=${this.usersBusy}
+              ?disabled=${!this.newUserName.trim()}
+              @nh-click=${() => void this._createUser()}
+            ></nh-button>
+          </div>
+          ${this.uiUsers.length === 0
+            ? html`<p class="nh-kpi-sub" style="margin:0;">Chưa có user nào. Tạo user rồi gán client ở trang Clients.</p>`
+            : html`<div class="nh-user-mgr-list">
+                ${this.uiUsers.map((u) => {
+                  const ownedCnt = Object.values(this.clientOwners).filter((oid) => oid === u.id).length;
+                  const isRenaming = this.renamingUserId === u.id;
+                  return html`<div class="nh-user-mgr-row" data-user-id=${u.id}>
+                    <div class="nh-user-mgr-row__info">
+                      ${isRenaming
+                        ? html`<nh-form-field
+                            label="Tên mới"
+                            .value=${this.renamingUserName}
+                            @nh-input=${(e: CustomEvent<{ value: string }>) => { this.renamingUserName = e.detail.value; }}
+                          ></nh-form-field>`
+                        : html`<strong>${u.name}</strong>
+                            <code style="font-size:0.75rem;color:var(--muted);">${u.id}</code>
+                            <nh-badge size="xs" variant="neutral" label=${`${ownedCnt} client`}></nh-badge>`}
+                    </div>
+                    <div class="nh-row-wrap" style="gap:0.25rem;">
+                      ${isRenaming
+                        ? html`
+                            <nh-button size="sm" variant="primary" label="Lưu" ?loading=${this.usersBusy} ?disabled=${!this.renamingUserName.trim()} @nh-click=${() => void this._saveRenameUser(u.id)}></nh-button>
+                            <nh-button size="sm" variant="ghost" label="Hủy" @nh-click=${() => { this.renamingUserId = ""; }}></nh-button>
+                          `
+                        : html`
+                            <nh-button size="sm" variant="ghost" label="Chọn" @nh-click=${() => { setActiveUserId(u.id); this._closeUsersDlg(); }}></nh-button>
+                            <nh-button size="sm" variant="ghost" label="Đổi tên" @nh-click=${() => { this.renamingUserId = u.id; this.renamingUserName = u.name; }}></nh-button>
+                            <nh-button size="sm" variant="secondary-danger" label="Xóa" ?loading=${this.usersBusy} @nh-click=${() => void this._deleteUser(u)}></nh-button>
+                          `}
+                    </div>
+                  </div>`;
+                })}
+              </div>`}
+        </div>` : nothing}
+        .footer=${html`
+          <nh-button variant="ghost" label="Mở Clients & Gán User" @nh-click=${() => { this._closeUsersDlg(); this._switchTab("clients"); }}></nh-button>
+          <nh-button variant="secondary" label="Đóng" @nh-click=${() => this._closeUsersDlg()}></nh-button>
+        `}
+        @nh-dialog-close=${() => this._closeUsersDlg()}
+      ></nh-dialog>
       <nh-command-palette
         ?open=${this.paletteOpen}
         @close=${() => { this.paletteOpen = false; }}

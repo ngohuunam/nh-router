@@ -20,21 +20,27 @@ export function renderClientDialogs(opts: {
   addOpen: boolean;
   newName: string;
   newTpl: string;
+  newOwnerUserId?: string;
   templateOptions: Array<{ value: string; label: string }>;
+  userOptions?: Array<{ value: string; label: string }>;
   editingClient: ClientRow | null;
   editName: string;
+  editOwnerUserId?: string;
   busy: boolean;
   onAddInput: (name: string) => void;
   onAddTpl: (tpl: string) => void;
+  onAddOwner?: (userId: string) => void;
   onAddSubmit: () => void;
   onAddClose: () => void;
   onEditInput: (name: string) => void;
+  onEditOwner?: (userId: string) => void;
   onEditSave: () => void;
   onEditClose: () => void;
   onRotateConfirm: () => void;
   onDeleteConfirm: () => void;
 }) {
   const ed = opts.editingClient;
+  const userOpts = [{ value: "", label: "— Chung (mọi user)" }, ...(opts.userOptions ?? [])];
   return html`
     <nh-dialog
       id="cli-add-dlg"
@@ -43,6 +49,9 @@ export function renderClientDialogs(opts: {
       .body=${html`<div class="nh-stack">
         <nh-form-field label="Tên client" required placeholder="vd: Windsurf, Continue..." .value=${opts.newName} @nh-input=${(e: CustomEvent) => opts.onAddInput(e.detail.value)}></nh-form-field>
         <nh-select label="Template cho TEXT_TOOL (bắt buộc)" required required-badge .options=${opts.templateOptions} .value=${opts.newTpl} @nh-change=${(e: CustomEvent) => opts.onAddTpl(e.detail.value)}></nh-select>
+        ${(opts.userOptions?.length ?? 0) > 0 && opts.onAddOwner
+          ? html`<nh-select label="Thuộc User (Workspace)" .options=${userOpts} .value=${opts.newOwnerUserId ?? ""} @nh-change=${(e: CustomEvent) => opts.onAddOwner?.(e.detail.value)}></nh-select>`
+          : nothing}
       </div>`}
       .footer=${html`
         <nh-button variant="secondary" label="Hủy" @nh-click=${opts.onAddClose}></nh-button>
@@ -57,6 +66,9 @@ export function renderClientDialogs(opts: {
       closedby="closerequest"
       .body=${ed ? html`<div class="nh-stack">
         <nh-form-field label="Tên client" .value=${opts.editName} ?disabled=${ed.is_internal} @nh-input=${(e: CustomEvent) => opts.onEditInput(e.detail.value)}></nh-form-field>
+        ${(opts.userOptions?.length ?? 0) > 0 && opts.onEditOwner
+          ? html`<nh-select label="Thuộc User (Workspace)" .options=${userOpts} .value=${opts.editOwnerUserId ?? ""} @nh-change=${(e: CustomEvent) => opts.onEditOwner?.(e.detail.value)}></nh-select>`
+          : nothing}
         <div>
           <div class="nh-kpi-sub" style="margin-bottom:0.25rem;">Token truy cập Gateway</div>
           <div class="nh-row-wrap">

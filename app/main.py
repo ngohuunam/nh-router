@@ -57,6 +57,7 @@ from app.atoms.L4b_http.http_logs_dashboard import router as logs_dashboard_rout
 from app.atoms.L4b_http.http_proxy import router as proxy_router
 from app.atoms.L4b_http.http_proxy_path_adapter import AdaptiveProxyPathMiddleware
 from app.atoms.L4b_http.http_routing import router as routing_router
+from app.atoms.L4b_http.http_ui_users import router as ui_users_router
 from app.config import get_settings
 
 LOGGER = logging.getLogger(__name__)
@@ -304,6 +305,13 @@ def create_app(
             await warmup_bridge_pool()
             sse_hub = SseHub()
             fastapi_app.state.db_path = eff_db
+            env_ui_users = os.environ.get("NH_ROUTER_UI_USERS_FILE", "").strip()
+            if env_ui_users:
+                fastapi_app.state.ui_users_path = live_settings.ui_users_path
+            elif db_path is not None and isinstance(eff_db, Path):
+                fastapi_app.state.ui_users_path = eff_db.parent / "ui_users.json"
+            else:
+                fastapi_app.state.ui_users_path = live_settings.ui_users_path
             fastapi_app.state.snapshot_cache = store
             fastapi_app.state.sse_hub = sse_hub
             fastapi_app.state.sse_tickets = SseTicketStore()
@@ -377,6 +385,7 @@ def create_app(
         health_sse_router,
         catalog_router,
         clients_router,
+        ui_users_router,
         routing_router,
         logs_dashboard_router,
         proxy_router,

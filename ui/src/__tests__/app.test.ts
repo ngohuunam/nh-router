@@ -4,6 +4,7 @@ import "../components/studio/error-script-dialog";
 import "../main";
 import { UI_VERSION, type NhApp } from "../main";
 import type { NhSegmented } from "../components/common/segmented";
+import { resetWorkspaceConfigForTests } from "../lib/ui-state";
 
 const MOCK_HEALTH_APP_PAYLOAD = {
   ticket: "t1",
@@ -34,6 +35,9 @@ describe("NH Router App Shell & Core Dialogs", () => {
     vi.restoreAllMocks();
     document.body.innerHTML = "";
     document.documentElement.removeAttribute("data-theme");
+    localStorage.clear();
+    sessionStorage.clear();
+    resetWorkspaceConfigForTests();
   });
 
   it("ignores IME composition Enter on command palette", async () => {

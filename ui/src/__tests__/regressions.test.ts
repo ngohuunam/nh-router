@@ -8,6 +8,7 @@ import type { NhScreenStudio } from "../screens/screen-studio";
 import "../main";
 import { calcCachePct } from "../lib/format-vi";
 import { applyDraftOpWithState, ensureActiveDraft, getActiveDraft, setActiveDraft } from "../lib/draft-store";
+import { resetWorkspaceConfigForTests } from "../lib/ui-state";
 import type { NhCollapsible } from "../components/common/collapsible";
 
 const MOCK_PROVIDERS = [
@@ -80,7 +81,9 @@ function stubRouterFetch() {
 
 afterEach(() => {
   setActiveDraft(null);
+  localStorage.clear();
   sessionStorage.clear();
+  resetWorkspaceConfigForTests();
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
 });

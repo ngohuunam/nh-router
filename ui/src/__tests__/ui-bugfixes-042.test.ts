@@ -29,6 +29,7 @@ describe("UI Bug Fixes v0.4.2 (BUG-78 .. BUG-88)", () => {
     vi.unstubAllGlobals();
     setActiveDraft(null);
     document.body.innerHTML = "";
+    localStorage.clear();
     sessionStorage.clear();
   });
 

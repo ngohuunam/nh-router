@@ -494,3 +494,43 @@ def test_client_disconnected_excluded_from_router_error_kpis(tmp_path: Path, mon
         assert live_req["protocol"] == "gemini_v1beta"
         leg_s = get_leg_stats(conn, "C-1", window_seconds=86400, now=now_ts)
         assert leg_s is not None and leg_s["error_rate"] == 0.0
+
+
+def test_query_dashboard_metrics_filters_by_client_id_csv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    db_file = _setup_db(tmp_path, monkeypatch)
+    now_ts = 200_000.0
+    with transaction(db_file) as conn:
+        create_provider(
+            conn,
+            {"id": "prov-u", "name": "Prov U", "prefix": "U", "base_url": "https://api.example.com",
+             "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+            now=100.0,
+        )
+        create_leg(conn, {"id": "U-1", "provider_id": "prov-u", "name": "U1", "model_id": "gpt-4o"}, now=100.0)
+        for rid, cid, cost, inp, cached in (
+            ("r-a", "cli-a", 100.0, 200, 100),
+            ("r-b", "cli-b", 250.0, 400, 0),
+            ("r-c", "cli-c", 900.0, 900, 0),
+        ):
+            record_request_log(
+                conn,
+                {"request_id": rid, "timestamp": now_ts - 20, "session_id": f"s-{cid}", "turn_id": f"t-{cid}",
+                 "client_id": cid, "client_label": cid, "provider_id": "prov-u", "leg_id": "U-1",
+                 "request_type": "TEXT_TOOL", "outcome_category": "success", "status_code": 200,
+                 "input_tokens": inp, "cached_tokens": cached, "output_tokens": 50, "cost_vnd": cost},
+            )
+
+        scoped = query_dashboard_metrics(conn, window_seconds=86400, now=now_ts, client_id="cli-a,cli-b")
+        assert scoped["kpis"]["cache_hit"]["total_requests"] == 2
+        assert scoped["kpis"]["cost_today"]["actual_cost_vnd"] == pytest.approx(350.0)
+        assert {r["client_id"] for r in scoped["live_activity"]["requests"]} == {"cli-a", "cli-b"}
+        assert {t["client_id"] for t in scoped["live_activity"]["turns"]} == {"cli-a", "cli-b"}
+        assert {s["client_id"] for s in scoped["live_activity"]["sessions"]} == {"cli-a", "cli-b"}
+        assert scoped["by_provider"][0]["id"] == "prov-u"
+        assert scoped["by_provider"][0]["cost_vnd"] == pytest.approx(350.0)
+
+        empty = query_dashboard_metrics(conn, window_seconds=86400, now=now_ts, client_id="__nh_empty_scope__")
+        assert empty["kpis"]["cache_hit"]["total_requests"] == 0
+        assert empty["live_activity"]["requests"] == []
+        assert empty["by_provider"][0]["id"] == "prov-u"
+        assert empty["by_provider"][0]["cost_vnd"] == 0.0

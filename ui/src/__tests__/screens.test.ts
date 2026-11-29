@@ -13,6 +13,7 @@ import type { NhScreenProviders } from "../screens/screen-providers";
 import type { NhScreenClients } from "../screens/screen-clients";
 import type { NhScreenLogs } from "../screens/screen-logs";
 import { setActiveDraft } from "../lib/draft-store";
+import { resetWorkspaceConfigForTests } from "../lib/ui-state";
 
 function mockScreenFetch() {
   return vi.fn(async (url: string) => {
@@ -129,7 +130,9 @@ describe("Production Screens (§10–§17)", () => {
     vi.restoreAllMocks();
     setActiveDraft(null);
     document.body.innerHTML = "";
+    localStorage.clear();
     sessionStorage.clear();
+    resetWorkspaceConfigForTests();
   });
 
   it("renders Dashboard with KPIs, chart, attention alerts, and live rows", async () => {

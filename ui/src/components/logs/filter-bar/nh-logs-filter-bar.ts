@@ -44,15 +44,25 @@ export class NhLogsFilterBar extends LitElement {
 
   protected createRenderRoot() { return this; }
 
+  private _onUserChanged = (): void => {
+    this._savedPresets = loadSavedPresets();
+  };
+
   connectedCallback(): void {
     super.connectedCallback();
     this._draftQuery = this.filter.q;
     this._lastPropQ = this.filter.q;
     this._savedPresets = loadSavedPresets();
+    if (typeof window !== "undefined") {
+      window.addEventListener("nh-user-changed", this._onUserChanged);
+    }
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    if (typeof window !== "undefined") {
+      window.removeEventListener("nh-user-changed", this._onUserChanged);
+    }
     if (this._debounceTimer) { clearTimeout(this._debounceTimer); this._debounceTimer = null; }
   }
 

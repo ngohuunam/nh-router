@@ -8,6 +8,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 
+from app.atoms.L1_persistence.logs_filter_spec import split_csv
 from app.atoms.L1_persistence.repo_logs_limit_usage import enrich_request_limit_usage
 from app.atoms.L1_persistence.repo_logs_query import _cache_pct, query_turn_logs
 from app.atoms.L1_persistence.repo_logs_sessions import query_session_logs
@@ -19,10 +20,13 @@ def query_dashboard_metrics(
     window_seconds: int = 86400,
     *,
     now: float | None = None,
+    client_id: str = "",
 ) -> dict[str, Any]:
-    ts = _ts(now)
-    win = max(60, int(window_seconds))
-    cut = ts - win
+    ts, win = _ts(now), max(60, int(window_seconds))
+    cut, cids = ts - win, split_csv(client_id)
+    cf = f" AND client_id IN ({','.join('?' * len(cids))})" if cids else ""
+    cfr = f" AND r.client_id IN ({','.join('?' * len(cids))})" if cids else ""
+    ca = tuple(cids)
     w = _rows(
         conn.execute(
             "SELECT COUNT(*) AS cnt, COALESCE(SUM(input_tokens),0) AS inp, "
@@ -36,27 +40,27 @@ def query_dashboard_metrics(
             "COALESCE(SUM(CASE WHEN outcome_category='client_4xx' THEN 1 ELSE 0 END),0) AS c4, "
             "COALESCE(SUM(CASE WHEN final_error_class='4xx' THEN 1 ELSE 0 END),0) AS e4, "
             "COALESCE(SUM(CASE WHEN outcome_category='gate_blocked_all' THEN 1 ELSE 0 END),0) AS gb "
-            "FROM request_logs WHERE timestamp >= ?",
-            (cut,),
+            f"FROM request_logs WHERE timestamp >= ?{cf}",
+            (cut, *ca),
         )
     )[0]
     cnt, inp, cached, out, tot = int(w["cnt"]), int(w["inp"]), int(w["cached"]), int(w["out"]), int(w["tot"])
     cost, saved = float(w["cost"]), float(w["saved"])
     live = conn.execute(
-        "SELECT COUNT(*), COALESCE(SUM(total_tokens),0) FROM request_logs WHERE timestamp >= ?",
-        (ts - 60.0,),
+        f"SELECT COUNT(*), COALESCE(SUM(total_tokens),0) FROM request_logs WHERE timestamp >= ?{cf}",
+        (ts - 60.0, *ca),
     ).fetchone()
     turns_agg = conn.execute(
         "SELECT COUNT(*), COALESCE(AVG(tc),0.0), COALESCE(MAX(tc),0.0) FROM "
-        "(SELECT SUM(cost_vnd) AS tc FROM request_logs WHERE timestamp >= ? GROUP BY session_id, turn_id)",
-        (cut,),
+        f"(SELECT SUM(cost_vnd) AS tc FROM request_logs WHERE timestamp >= ?{cf} GROUP BY session_id, turn_id)",
+        (cut, *ca),
     ).fetchone()
     by_cli = _rows(
         conn.execute(
             "SELECT client_id, MAX(client_label) AS client_label, COUNT(*) AS requests, "
             "COALESCE(SUM(cost_vnd),0.0) AS cost_vnd FROM request_logs "
-            "WHERE timestamp >= ? GROUP BY client_id ORDER BY requests DESC",
-            (cut,),
+            f"WHERE timestamp >= ?{cf} GROUP BY client_id ORDER BY requests DESC",
+            (cut, *ca),
         )
     )
     for c in by_cli:
@@ -66,8 +70,8 @@ def query_dashboard_metrics(
             "SELECT request_type, COUNT(*) AS requests, "
             "SUM(CASE WHEN outcome_category IN ('success','recovered') THEN 1 ELSE 0 END) AS ok_cnt, "
             "COALESCE(SUM(cached_tokens),0) AS cached, COALESCE(SUM(input_tokens),0) AS inp "
-            "FROM request_logs WHERE timestamp >= ? GROUP BY request_type",
-            (cut,),
+            f"FROM request_logs WHERE timestamp >= ?{cf} GROUP BY request_type",
+            (cut, *ca),
         )
     )
     for t in by_type:
@@ -78,9 +82,9 @@ def query_dashboard_metrics(
         conn.execute(
             "SELECT p.id, p.name, p.status, p.billing_mode, COALESCE(SUM(r.cost_vnd),0.0) AS cost_vnd, "
             "p.last_balance_vnd, p.quota_limit, p.quota_used_api, p.plan_name FROM providers p "
-            "LEFT JOIN request_logs r ON r.provider_id = p.id AND r.timestamp >= ? "
+            f"LEFT JOIN request_logs r ON r.provider_id = p.id AND r.timestamp >= ?{cfr} "
             "GROUP BY p.id ORDER BY cost_vnd DESC, p.name ASC",
-            (cut,),
+            (cut, *ca),
         )
     )
     top_legs = _rows(
@@ -90,8 +94,8 @@ def query_dashboard_metrics(
             "(outcome_category='final_error' AND final_error_class!='client_disconnected') THEN 1 ELSE 0 END) AS errs, "
             "COALESCE(SUM(cached_tokens),0) AS cached, COALESCE(SUM(input_tokens),0) AS inp, "
             "COALESCE(SUM(cost_vnd),0.0) AS cost_vnd FROM request_logs "
-            "WHERE timestamp >= ? AND leg_id != '' GROUP BY leg_id ORDER BY requests DESC LIMIT 10",
-            (cut,),
+            f"WHERE timestamp >= ? AND leg_id != ''{cf} GROUP BY leg_id ORDER BY requests DESC LIMIT 10",
+            (cut, *ca),
         )
     )
     for lg in top_legs:
@@ -109,77 +113,58 @@ def query_dashboard_metrics(
                 "SUM(CASE WHEN outcome_category='gate_blocked_all' OR "
                 "(outcome_category='final_error' AND final_error_class!='client_disconnected') THEN 1 ELSE 0 END) AS errs, "
                 "COALESCE(SUM(input_tokens),0) AS inp, COALESCE(SUM(cached_tokens),0) AS cached, "
-                "COALESCE(SUM(output_tokens),0) AS out FROM request_logs WHERE timestamp >= ? GROUP BY b",
-                (cut, step, cut),
+                f"COALESCE(SUM(output_tokens),0) AS out FROM request_logs WHERE timestamp >= ?{cf} GROUP BY b",
+                (cut, step, cut, *ca),
             )
         )
         bmap = {int(b["b"]): b for b in bucket_rows}
         for i in range(24):
             b = bmap.get(i, {"cnt": 0, "e5": 0, "errs": 0, "inp": 0, "cached": 0, "out": 0})
-            series.append(
-                {
-                    "bucket_ts": cut + i * step,
-                    "rpm": round(b["cnt"] / (step / 60.0), 2),
-                    "error_pct": round(b["errs"] / b["cnt"] * 100.0, 2) if b["cnt"] else 0.0,
-                    "errors_5xx": b["e5"],
-                    "cache_hit_pct": _cache_pct(b["cached"], b["inp"]) or 0.0,
-                    "input_tokens": b["inp"],
-                    "cached_tokens": b["cached"],
-                    "output_tokens": b["out"],
-                }
-            )
+            series.append({
+                "bucket_ts": cut + i * step, "rpm": round(b["cnt"] / (step / 60.0), 2),
+                "error_pct": round(b["errs"] / b["cnt"] * 100.0, 2) if b["cnt"] else 0.0,
+                "errors_5xx": b["e5"], "cache_hit_pct": _cache_pct(b["cached"], b["inp"]) or 0.0,
+                "input_tokens": b["inp"], "cached_tokens": b["cached"], "output_tokens": b["out"],
+            })
     live_reqs = _rows(
         conn.execute(
             "SELECT id, request_id, timestamp, session_id, session_source, turn_id, turn_source, "
             "client_id, client_label, provider_id, leg_id, key_fingerprint, path_summary, "
             "request_type, src_proto, protocol, outcome_category, status_code, final_error_class, "
-            "cost_vnd, latency_ms, input_tokens, cached_tokens, output_tokens "
-            "FROM request_logs ORDER BY timestamp DESC, id DESC LIMIT 8"
+            f"cost_vnd, latency_ms, input_tokens, cached_tokens, output_tokens FROM request_logs WHERE 1=1{cf} "
+            "ORDER BY timestamp DESC, id DESC LIMIT 8",
+            ca,
         )
     )
     enrich_request_limit_usage(conn, live_reqs)
     return {
         "kpis": {
             "cache_hit": {
-                "hit_rate_pct": _cache_pct(cached, inp) or 0.0,
-                "cached_tokens": cached,
-                "saved_vnd": round(saved, 4),
-                "total_requests": cnt,
-                "total_tokens": tot,
-                "live_rpm": int(live[0]),
-                "live_tpm": int(live[1]),
+                "hit_rate_pct": _cache_pct(cached, inp) or 0.0, "cached_tokens": cached, "saved_vnd": round(saved, 4),
+                "total_requests": cnt, "total_tokens": tot, "live_rpm": int(live[0]), "live_tpm": int(live[1]),
             },
             "cost_today": {
-                "actual_cost_vnd": round(cost, 4),
-                "no_cache_cost_vnd": round(cost + saved, 4),
+                "actual_cost_vnd": round(cost, 4), "no_cache_cost_vnd": round(cost + saved, 4),
                 "cost_per_1m_tokens_vnd": round(cost / tot * 1_000_000.0, 2) if tot else 0.0,
                 "cost_per_req_vnd": round(cost / cnt, 4) if cnt else 0.0,
             },
             "errors_24h": {
-                "total_router_errors": int(w["r_err"]),
-                "errors_5xx": int(w["e5"]),
-                "errors_timeout": int(w["eto"]),
-                "client_4xx": int(w["c4"]),
-                "errors_4xx": int(w["e4"]),
-                "gate_blocked": int(w["gb"]),
+                "total_router_errors": int(w["r_err"]), "errors_5xx": int(w["e5"]), "errors_timeout": int(w["eto"]),
+                "client_4xx": int(w["c4"]), "errors_4xx": int(w["e4"]), "gate_blocked": int(w["gb"]),
                 "error_rate_pct": round(int(w["r_err"]) / cnt * 100.0, 2) if cnt else 0.0,
             },
             "cost_per_turn": {
                 "avg_cost_per_turn_vnd": round(float(turns_agg[1]), 4),
-                "total_turns": int(turns_agg[0]),
-                "max_turn_cost_vnd": round(float(turns_agg[2]), 4),
+                "total_turns": int(turns_agg[0]), "max_turn_cost_vnd": round(float(turns_agg[2]), 4),
             },
         },
         "token_summary": {"input": inp, "output": out, "cache_read": cached},
         "live_activity": {
             "requests": live_reqs,
-            "turns": query_turn_logs(conn, page=1, page_size=5)["items"],
-            "sessions": query_session_logs(conn, page=1, page_size=5, include_summary=False)["items"],
+            "turns": query_turn_logs(conn, page=1, page_size=5, client_id=client_id)["items"],
+            "sessions": query_session_logs(conn, page=1, page_size=5, include_summary=False, client_id=client_id)["items"],
         },
-        "by_client": by_cli,
-        "by_type": by_type,
-        "by_provider": by_prov,
-        "top_legs": top_legs,
+        "by_client": by_cli, "by_type": by_type, "by_provider": by_prov, "top_legs": top_legs,
         "recent_versions": _rows(
             conn.execute("SELECT version, diff_summary, committed_by, committed_at FROM routing_versions ORDER BY version DESC LIMIT 5")
         ),

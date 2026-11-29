@@ -4,10 +4,10 @@
 
 # nh-router
 
-![UI Tests](https://img.shields.io/badge/UI%20Vitest-185%2F185%20PASS-047857)
+![UI Tests](https://img.shields.io/badge/UI%20Vitest-189%2F189%20PASS-047857)
 ![UI Components](https://img.shields.io/badge/UI%20Components-31%2F31%20APPROVED-047857)
-![Backend Tests](https://img.shields.io/badge/Backend%20Tests-0.5.14%20Verified-047857)
-![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-128%2F128%20APPROVED-047857)
+![Backend Tests](https://img.shields.io/badge/Backend%20Tests-0.5.15%20Verified-047857)
+![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-130%2F130%20APPROVED-047857)
 
 **Proxy định tuyến AI đa giao thức 4×4, Agent-First & kiểm soát chi phí minh bạch** cho các coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Gemini CLI, Hermes...).  
 Nguyên tắc cốt lõi: **Router chỉ định tuyến, biên dịch giao thức chuẩn mực và ghi log siêu dữ liệu — không quản lý hay cắt xén context hội thoại của bạn.**
@@ -36,8 +36,8 @@ flowchart LR
 
 | Thành phần | Trạng thái hiện tại | Chi tiết |
 |---|---|---|
-| **Web UI (`ui/`)** | **Đã hoàn thiện (`v0.5.12`, `ui/dist/` sẵn sàng)** | `31/31` components `APPROVED`, `181/181` Vitest (`41` files, `0` cảnh báo Lit): mặc định tải `1h` cho toàn bộ 5 chế độ bảng Logs & `/api/logs/facets` (`v0.5.11`), truyền bộ lọc khi mở rộng row turns + xóa cache khi đổi filter + chip đếm đồng nhất đơn vị + `<div role="button">` không lồng `<button>` (`v0.5.12`), chuẩn hóa **1 dòng cô đọng (`28.8–35.0px`/dòng)** trên toàn bộ Dashboard & Logs (đã đo Playwright Chromium), hiển thị tiến độ giới hạn lượt 3 cấp (`.nh-lim-pill` / `.nh-lim-card`), chip `session_id` gọn, Dashboard `SESSION MỚI NHẤT` cạnh `LƯỢT PROMPT MỚI NHẤT`, Logs 5 chế độ (`requests/turns/sessions/diagnostics/system` với drill-down `Session → Turns → Requests`), tô dịu bước `skipped` trong Simulate (`--text-secondary`), gom & giới hạn chiều cao Wire Trace timeline dài (`.nh-wire-timeline` + `<details class="nh-wire-timeline-raw">`), & badge `v0.5.12` (`tsc && vite build` PASS). |
-| **Backend (`v0.5.12`)** | **Hoàn tất `v0.5.12` (`128/128` Micro-Atoms `APPROVED`)** | Đã triển khai hoàn chỉnh theo `B1–B10` (`128` Micro-Atoms `APPROVED`, SQLite WAL `20` bảng + `30` indexes + cột `request_logs.prior_session_turns` + migration `0002_turn_loop_coalesce_v0512` gom lượt tool-loop lịch sử và lọc synthetic `role: "user"` ở `L3/inbound_session_freeze` `v0.5.12`; kho lưu trữ hồ sơ điều tra request [`docs/investigations/`](docs/investigations/INDEX.md) với quy tắc `IR-01..IR-05` & skill `request-investigation` ở `v0.5.11`; Atom #128 `L3_protocol_bridge/inbound_history_turns` ở `v0.5.10`; `L4b_http/http_proxy_path_adapter` #127 ở `v0.5.9`), `protocol-bridge 1.0.0` (`41` exports + Wire Trace Self-Heal + bảo toàn `"include"` + bỏ qua `keepalive`/`heartbeat`/telemetry Codex & WebSocket), System Tray + Tailscale Serve `--no-proxy-headers`, và CLI `nhctl` `22/22` parity. **M7 Rounds 3–5 để ngỏ (`DEFERRED / OPTIONAL`).** |
+| **Web UI (`ui/`)** | **Đã hoàn thiện (`v0.5.15`, `ui/dist/` sẵn sàng)** | `31/31` components `APPROVED`, `189/189` Vitest (`42` files, `0` cảnh báo Lit): quản lý **User Workspace (`client_id -> user_id`) & lưu state UI riêng theo `(trình duyệt, user)`** (`v0.5.15`), chống giật cục khi tải trang & chuyển tab với SWR cache + `whenReady` + `scrollbar-gutter: stable` (`v0.5.14`), mặc định tải `1h` cho toàn bộ 5 chế độ bảng Logs & `/api/logs/facets` (`v0.5.11`), chuẩn hóa **1 dòng cô đọng (`28.8–35.0px`/dòng)** trên toàn bộ Dashboard & Logs, hiển thị tiến độ giới hạn lượt 3 cấp (`.nh-lim-pill` / `.nh-lim-card`), chip `session_id` gọn, Dashboard `SESSION MỚI NHẤT` cạnh `LƯỢT PROMPT MỚI NHẤT`, Logs 5 chế độ (`requests/turns/sessions/diagnostics/system`), & badge `v0.5.15` (`tsc && vite build` PASS). |
+| **Backend (`v0.5.15`)** | **Hoàn tất `v0.5.15` (`130/130` Micro-Atoms `APPROVED`)** | Đã triển khai hoàn chỉnh theo `B1–B10` (`130` Micro-Atoms `APPROVED`, SQLite WAL `20` bảng + `30` indexes + `request_logs.prior_session_turns` + migration `0002_turn_loop_coalesce_v0512`, thêm `ui_users_store` #129 lưu `data/ui_users.json` + `http_ui_users` #130 + lọc CSV `client_id` trên `/api/dashboard/metrics` & `diagnostic_events` `v0.5.15` không đụng schema DB), `protocol-bridge 1.0.0`, System Tray + Tailscale Serve `--no-proxy-headers`, và CLI `nhctl` `22/22` parity. **M7 Rounds 3–5 để ngỏ (`DEFERRED / OPTIONAL`).** |
 
 ---
 

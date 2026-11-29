@@ -40,6 +40,7 @@ describe("UI Bug Fixes (UI-01, UI-02, UI-03, UI-09)", () => {
     vi.unstubAllGlobals();
     setActiveDraft(null);
     document.body.innerHTML = "";
+    localStorage.clear();
     sessionStorage.clear();
   });
 

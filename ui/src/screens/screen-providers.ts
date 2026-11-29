@@ -20,6 +20,7 @@ import { icons } from "../lib/icons";
 import { getProtocolDisplayInfo, previewProviderUrls } from "../lib/provider-protocol";
 import { createReadyLatch, readScreenCache, writeScreenCache } from "../lib/screen-cache";
 import { navigateTo, pushToast } from "../lib/toast-bus";
+import { patchUserUiState, readUserUiState } from "../lib/ui-state";
 import {
   LEG_CAP_KEYS,
   formatExtraHeadersText,
@@ -199,11 +200,34 @@ export class NhScreenProviders extends LitElement {
     if (det?.ev === "snapshot_reloaded" || det?.ev === "routing_committed") void this._load(false);
   };
 
+  private _hydrateFromUserState(): void {
+    const saved = readUserUiState().providers;
+    this.billingFilter = saved?.billingFilter || "all";
+    this.expandedProviders = saved?.expandedProviders ? { ...saved.expandedProviders } : {};
+    this.expandedLegs = saved?.expandedLegs ? { ...saved.expandedLegs } : {};
+  }
+
+  private _persistProviderUiState(): void {
+    patchUserUiState({
+      providers: {
+        billingFilter: this.billingFilter,
+        expandedProviders: this.expandedProviders,
+        expandedLegs: this.expandedLegs,
+      },
+    });
+  }
+
+  private _onUserChanged = (): void => {
+    this._hydrateFromUserState();
+  };
+
   protected createRenderRoot() { return this; }
 
   connectedCallback() {
     super.connectedCallback();
+    this._hydrateFromUserState();
     window.addEventListener("nh-sse-event", this._onSse);
+    window.addEventListener("nh-user-changed", this._onUserChanged);
     const cached = readScreenCache<{ providers: ProviderItem[]; legs: LegItem[] }>(this, "providers:data");
     if (cached) {
       this.providers = cached.providers;
@@ -221,6 +245,7 @@ export class NhScreenProviders extends LitElement {
     this._loadSeq += 1;
     this._ready.resolve();
     window.removeEventListener("nh-sse-event", this._onSse);
+    window.removeEventListener("nh-user-changed", this._onUserChanged);
     this.revealed = {};
   }
 
@@ -261,16 +286,19 @@ export class NhScreenProviders extends LitElement {
   private _pinOpen(pId?: string, lId?: string): void {
     if (pId) this.expandedProviders = { ...this.expandedProviders, [pId]: true };
     if (lId) this.expandedLegs = { ...this.expandedLegs, [lId]: true };
+    if (pId || lId) this._persistProviderUiState();
   }
 
   private _toggleProvider(pId: string, currentOpen: boolean): void {
     this.expandedProviders = { ...this.expandedProviders, [pId]: !currentOpen };
+    this._persistProviderUiState();
   }
 
   private _setAllProvidersOpen(ids: string[], open: boolean): void {
     const next = { ...this.expandedProviders };
     for (const id of ids) next[id] = open;
     this.expandedProviders = next;
+    this._persistProviderUiState();
   }
 
   private _showDlg(id: string): void {
@@ -584,8 +612,8 @@ export class NhScreenProviders extends LitElement {
         shown-count=${filtered.length}
         total-count=${this.providers.length}
         unit="provider"
-        @nh-filter-change=${(e: CustomEvent) => { this.query = e.detail.query; this.billingFilter = e.detail.chip; }}
-        @nh-filter-reset=${() => { this.query = ""; this.billingFilter = "all"; }}
+        @nh-filter-change=${(e: CustomEvent) => { this.query = e.detail.query; this.billingFilter = e.detail.chip; this._persistProviderUiState(); }}
+        @nh-filter-reset=${() => { this.query = ""; this.billingFilter = "all"; this._persistProviderUiState(); }}
       ></nh-quick-filter>
 
       ${this.loading && this.providers.length === 0 ? html`<nh-loading variant="skeleton" preset="table-row" rows="3"></nh-loading>` : nothing}
@@ -731,7 +759,7 @@ export class NhScreenProviders extends LitElement {
               <div
                 class="nh-provider-card__body"
                 hidden=${ifDefined(!isOpen ? "until-found" : undefined)}
-                @beforematch=${() => { this.expandedProviders = { ...this.expandedProviders, [p.id]: true }; }}
+                @beforematch=${() => { this.expandedProviders = { ...this.expandedProviders, [p.id]: true }; this._persistProviderUiState(); }}
               >
                 <div class="nh-stack">
                   ${pLegs.length === 0
@@ -764,6 +792,7 @@ export class NhScreenProviders extends LitElement {
                   ?open=${this._isLegOpen(l.id, blockedCreds.length > 0)}
                   @nh-toggle=${(e: CustomEvent<{ open: boolean }>) => {
                     this.expandedLegs = { ...this.expandedLegs, [l.id]: Boolean(e.detail?.open) };
+                    this._persistProviderUiState();
                   }}
                   heading=${legTitle}
                   badge-text=${legBadgeText}

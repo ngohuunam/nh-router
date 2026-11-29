@@ -14,11 +14,14 @@ import "../screens/screen-dashboard";
 import "../screens/screen-logs";
 import type { NhScreenDashboard } from "../screens/screen-dashboard";
 import type { NhScreenLogs } from "../screens/screen-logs";
+import { resetWorkspaceConfigForTests } from "../lib/ui-state";
 
 afterEach(() => {
   vi.restoreAllMocks();
   document.body.innerHTML = "";
+  localStorage.clear();
   sessionStorage.clear();
+  resetWorkspaceConfigForTests();
   window.history.replaceState(null, "", "#");
 });
 

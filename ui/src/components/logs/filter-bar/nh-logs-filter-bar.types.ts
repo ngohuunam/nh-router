@@ -1,3 +1,5 @@
+import { getUserStorageKey } from "../../../lib/ui-state";
+
 export type LogsFilterViewMode = "requests" | "turns" | "sessions";
 
 export interface LogsFilterState {
@@ -209,7 +211,7 @@ const SAVED_PRESETS_KEY = "nh_logs_saved_presets_v1";
 export function loadSavedPresets(): LogsFilterPreset[] {
   if (typeof localStorage === "undefined") return [];
   try {
-    const raw = localStorage.getItem(SAVED_PRESETS_KEY);
+    const raw = localStorage.getItem(getUserStorageKey(SAVED_PRESETS_KEY));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -222,7 +224,7 @@ export function loadSavedPresets(): LogsFilterPreset[] {
 export function persistSavedPresets(presets: LogsFilterPreset[]): void {
   if (typeof localStorage === "undefined") return;
   try {
-    localStorage.setItem(SAVED_PRESETS_KEY, JSON.stringify(presets));
+    localStorage.setItem(getUserStorageKey(SAVED_PRESETS_KEY), JSON.stringify(presets));
   } catch {
     // ignore storage quota errors
   }

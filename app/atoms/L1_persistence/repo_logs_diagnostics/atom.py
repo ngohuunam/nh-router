@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 from app.atoms.L0_foundation.crypto_aead import redact_secrets
 from app.atoms.L0_foundation.log_correlation import parse_time_bound, utc_iso_ms
-from app.atoms.L1_persistence.logs_filter_spec import like_pattern
+from app.atoms.L1_persistence.logs_filter_spec import like_pattern, split_csv
 from app.atoms.L1_persistence.repo_logs_write import _rows
 
 _SEVS = ("DEBUG", "INFO", "WARNING", "ERROR")
@@ -22,8 +22,7 @@ _DIAG_INS_SQL = (
     "wire_shape_json, context_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
 )
 _SYS_INS_SQL = (
-    "INSERT INTO system_events (ts_utc,severity,category,event_code,component,message_redacted,details_json) "
-    "VALUES (?,?,?,?,?,?,?)"
+    "INSERT INTO system_events (ts_utc,severity,category,event_code,component,message_redacted,details_json) VALUES (?,?,?,?,?,?,?)"
 )
 def _sevs_for(severity: str, min_severity: str) -> tuple[str, ...]:
     if severity and (s := severity.strip().upper()) in _SEVS:
@@ -113,7 +112,10 @@ def build_event_where(
         clauses.append(f"severity IN ({','.join('?' * len(sevs))})")
         args.extend(sevs)
     for col, val in exact_filters:
-        if val:
+        if col == "client_id" and (cids := split_csv(val)):
+            clauses.append(f"client_id IN ({','.join('?' * len(cids))})")
+            args.extend(cids)
+        elif val:
             clauses.append(f"{col} = ?")
             args.append(val)
     if (q_clean := str(q or "").strip()) and q_cols:
@@ -160,15 +162,13 @@ def query_diagnostic_events(
 def query_system_events(
     conn: sqlite3.Connection, *, page: int = 1, page_size: int = 50, severity: str = "", min_severity: str = "",
     category: str = "", event_code: str = "", component: str = "", q: str = "",
-    since: Any = "", since_ts: Any = "", until: Any = "", until_ts: Any = "",
-    offset: int | None = None, limit: int | None = None,
+    since: Any = "", since_ts: Any = "", until: Any = "", until_ts: Any = "", offset: int | None = None, limit: int | None = None,
 ) -> dict[str, Any]:
     return _query_events_page(
         conn, "system_events", (("category", category), ("event_code", event_code), ("component", component)),
         (("details_json", "details"),), page=page, page_size=page_size, severity=severity, min_severity=min_severity,
         since_ts=since if since not in (None, "") else since_ts, until_ts=until if until not in (None, "") else until_ts,
-        q=q, q_cols=SYS_Q_COLS, offset=offset, limit=limit,
-    )
+        q=q, q_cols=SYS_Q_COLS, offset=offset, limit=limit)
 def get_request_diagnostics_bundle(
     conn: sqlite3.Connection, id_or_trace: str, *, min_severity: str = "", limit: int = 200,
 ) -> dict[str, Any] | None:

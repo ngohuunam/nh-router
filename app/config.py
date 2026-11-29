@@ -68,6 +68,11 @@ def _default_daemon_state_path() -> Path:
     return Path(raw) if raw else (_default_data_dir() / "daemon.json")
 
 
+def _default_ui_users_path() -> Path:
+    raw = _env_first("NH_ROUTER_UI_USERS_FILE")
+    return Path(raw) if raw else (_default_data_dir() / "ui_users.json")
+
+
 def _default_ui_dist_dir() -> Path:
     raw = _env_first("NH_ROUTER_UI_DIST_DIR")
     return Path(raw) if raw else (ROOT_DIR / "ui" / "dist")
@@ -81,6 +86,7 @@ class Settings:
     data_dir: Path = field(default_factory=_default_data_dir)
     db_path: Path = field(default_factory=_default_db_path)
     daemon_state_path: Path = field(default_factory=_default_daemon_state_path)
+    ui_users_path: Path = field(default_factory=_default_ui_users_path)
     ui_dist_dir: Path = field(default_factory=_default_ui_dist_dir)
     host: str = field(default_factory=lambda: _env_first("NH_ROUTER_HOST", default="127.0.0.1"))
     port: int = field(default_factory=lambda: _env_int("NH_ROUTER_PORT", default=8000))

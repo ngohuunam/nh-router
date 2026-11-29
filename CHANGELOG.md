@@ -2,6 +2,28 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.5.15] - 2026-11-29
+
+> Agent: **Antigravity** · Session Ref: `b09fdb88-e4e9-4dba-bcc8-7095986def8d`
+
+### Added — Quản Lý User Workspace (`client_id -> user_id`) & Lưu Trạng Thái UI Riêng Theo Trình Duyệt & User (Không Sửa Schema DB)
+- **Mục tiêu:** Cho phép khai báo nhiều user dùng chung trên server và gán từng `client_id` vào `user_id`, đồng thời giữ toàn bộ trạng thái UI (`tab`, `theme`, `collapsible`, `Logs saved presets`, `Logs viewMode/filter`, `Dashboard window/chartMode`, `Providers expand/billingFilter`) lưu cục bộ theo cặp `(trình duyệt, user)` trong `localStorage` để mở nhiều máy cùng 1 user không làm loạn view của nhau.
+- **Backend (`0` thay đổi schema SQLite `nh_router.db`, `130/130` Micro-Atoms `APPROVED`):**
+  - [app/config.py](file:///d:/Code/nh-router/app/config.py): bổ sung `Settings.ui_users_path` (`NH_ROUTER_UI_USERS_FILE`, mặc định `data/ui_users.json`).
+  - Atom #129 [app/atoms/L1_persistence/ui_users_store/atom.py](file:///d:/Code\nh-router\app\atoms\L1_persistence\ui_users_store\atom.py) (`224L`): lưu/cập nhật nguyên tử (`tempfile` + `os.replace` + per-path lock) danh sách `users` và `client_owners`, hỗ trợ slug tiếng Việt (`đ -> d`, bỏ dấu), cấm ID `"all"`, tự gỡ `client_owners` khi xóa user.
+  - Atom #130 [app/atoms/L4b_http/http_ui_users/atom.py](file:///d:/Code\nh-router\app\atoms\L4b_http\http_ui_users\atom.py) (`90L`) + [app/main.py](file:///d:/Code/nh-router/app/main.py): mở 5 endpoint `GET/POST/PATCH/DELETE /api/ui/users` & `PATCH /api/ui/client-owners/{client_id}` dưới lớp bảo mật `ui_admin` + CSRF, và tự cô lập `ui_users.json` cạnh `db_path` khi chạy test.
+  - [app/atoms/L4b_http/http_clients/atom.py](file:///d:/Code/nh-router/app/atoms/L4b_http/http_clients/atom.py) (`110L`): tự dọn `client_owners` khi xóa client (`DELETE /api/clients/{client_id}`).
+  - [app/atoms/L1_persistence/repo_logs_metrics/atom.py](file:///d:/Code/nh-router/app/atoms/L1_persistence/repo_logs_metrics/atom.py) (`228L`), [app/atoms/L4b_http/http_logs_dashboard/atom.py](file:///d:/Code/nh-router/app/atoms/L4b_http/http_logs_dashboard/atom.py) (`120L`), và [app/atoms/L1_persistence/repo_logs_diagnostics/atom.py](file:///d:/Code/nh-router/app/atoms/L1_persistence/repo_logs_diagnostics/atom.py) (`250L`): hỗ trợ lọc `client_id` dạng CSV trên `/api/dashboard/metrics` và `diagnostic_events` (đồng bộ với `/api/logs/*`).
+- **Frontend (`ui/`, `UI_VERSION = "0.5.15"`):**
+  - Tạo [ui/src/lib/ui-state.ts](file:///d:/Code/nh-router/ui/src/lib/ui-state.ts): đồng bộ danh sách user & `client_owners` qua `/api/ui/users`, lưu `activeUserId` + state UI theo từng `(trình duyệt, user)` trong `localStorage`, giữ nguyên key cũ (`color-scheme`, `nh_col_*`, `nh_logs_saved_presets_v1`) cho hồ sơ mặc định `"all"` để tương thích ngược 100%.
+  - Cập nhật [ui/src/lib/theme.ts](file:///d:/Code/nh-router/ui/src/lib/theme.ts), [nh-collapsible.ts](file:///d:/Code/nh-router/ui/src/components/common/collapsible/nh-collapsible.ts), [nh-logs-filter-bar.types.ts](file:///d:/Code/nh-router/ui/src/components/logs/filter-bar/nh-logs-filter-bar.types.ts), [nh-logs-filter-bar.ts](file:///d:/Code/nh-router/ui/src/components/logs/filter-bar/nh-logs-filter-bar.ts), [screen-logs-state.ts](file:///d:/Code/nh-router/ui/src/screens/screen-logs-state.ts): lưu và nạp tức thì theo `nh-user-changed`.
+  - Cập nhật [ui/src/main.ts](file:///d:/Code/nh-router/ui/src/main.ts) & [ui/src/styles/app.css](file:///d:/Code/nh-router/ui/src/styles/app.css): thêm bộ chọn User trên topbar (Desktop + Mobile) và hộp thoại `Quản lý người dùng (Workspace)` (tạo, đổi tên, xóa, chọn nhanh).
+  - Cập nhật [screen-clients.ts](file:///d:/Code/nh-router/ui/src/screens/screen-clients.ts), [screen-clients-dialogs.ts](file:///d:/Code/nh-router/ui/src/screens/screen-clients-dialogs.ts), [screen-dashboard.ts](file:///d:/Code/nh-router/ui/src/screens/screen-dashboard.ts), [screen-providers.ts](file:///d:/Code/nh-router/ui/src/screens/screen-providers.ts), [screen-logs.ts](file:///d:/Code/nh-router/ui/src/screens/screen-logs.ts): gán/lọc Client theo User, lọc KPI/biểu đồ/live rows Dashboard & toàn bộ tab Logs (short-circuit khi user chưa có client), và lưu tùy chọn riêng của từng user trên trình duyệt hiện tại.
+
+### Tests & Docs
+- Thêm `tests/atoms/test_L1_ui_users_store.py` (`6/6`), `tests/atoms/test_L4b_http_ui_users.py` (`4/4`), mở rộng `test_L1_repo_logs_metrics.py` (`6/6`), `test_L1_repo_logs_diagnostics.py` (`test_diagnostics_client_id_csv_filter`), `test_L4b_http_logs_dashboard.py` (`5/5`), và thêm [ui/src/__tests__/ui-state-users.test.ts](file:///d:/Code/nh-router/ui/src/__tests__/ui-state-users.test.ts) (`42/42` files · `189/189` Vitest PASS, `npm run build` PASS ra `ui/dist/` với `UI_VERSION = "0.5.15"`).
+- Nâng SemVer `0.5.14 -> 0.5.15` đồng bộ trên `app/__init__.py`, `pyproject.toml`, `ui/package.json`, `SPEC.md`, `README.md`, `AGENTS.md`, `app/AGENTS.md`, `ui/AGENTS.md`, `CHANGELOG.md`.
+
 ## [0.5.14] - 2026-11-29
 
 > Agent: **Antigravity** · Session Ref: `7388274b-0e42-44f7-a970-2b2ff9665c36`

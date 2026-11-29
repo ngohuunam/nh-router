@@ -32,9 +32,13 @@ router.include_router(sessions_router)
 def api_get_dashboard_metrics(
     request: Request,
     window_seconds: int = Query(default=86400, ge=1, le=31536000),
+    client_id: str = Query(default=""),
 ) -> dict[str, Any]:
     require_control_ctx(request, Permission.DASHBOARD_READ)
-    return run_ro(request, lambda rx: _repo.query_dashboard_metrics(rx, window_seconds=window_seconds))
+    return run_ro(
+        request,
+        lambda rx: _repo.query_dashboard_metrics(rx, window_seconds=window_seconds, client_id=client_id),
+    )
 
 
 @router.get("/api/logs/requests")
