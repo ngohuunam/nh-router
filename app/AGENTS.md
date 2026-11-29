@@ -1,4 +1,12 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.5.15-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.5.19-greenfield`)
+
+**Bản vá hiện hành `0.5.19` (2026-11-29):** Studio Inspector mặc định trống khi chưa có lựa chọn đã lưu; khôi phục leg/lane/hook/sub-chain theo từng user trong trình duyệt, loại bỏ lựa chọn không còn hợp lệ và ưu tiên leg điều hướng tường minh. Bổ sung 12 test hồi quy; đồng bộ phiên bản và rebuild UI `0.5.19`.
+
+**Bản vá trước `0.5.18` (2026-11-29):** vá 3 lỗi `INV-20261129-001` (`upstream_attempt_io`, `upstream_stream_outcome`, `wire_trace_recorder`, `upstream_http_probe`): tách `dns_resolution_failed` khỏi `ssrf_blocked` (giữ fail-closed + Cache-Safe `retry(1)` + `skip_streak` + nhãn `upstream_dns`), bọc `prepare_pinned_target()` bằng `anyio.to_thread.run_sync(partial(...))`, và đặt `t0` trước DNS để ghi đúng `attempt.latency_ms`.
+
+**Bản vá trước `0.5.17` (2026-11-29):** đồng bộ phiên bản với bản sửa vòng đời modal User trên UI; không thay đổi logic backend.
+
+**Bản vá `0.5.16` (2026-11-29):** CLI xóa client dọn ownership như HTTP, tránh gán nhầm client tạo lại cùng ID. Đồng bộ UI `0.5.16` sửa active user giữa tab, URL Logs và mặc định collapse; số liệu `0.5.15` bên dưới là baseline.
 
 > **Đọc file này ĐẦU TIÊN khi mở phiên `"dev be tiếp"` hoặc chạm vào `d:\Code\nh-router\app\`.**  
 > Đây là điểm vào điều phối triển khai Backend greenfield theo kiến trúc **130 Folder-per-Atom**, **Agent-First (`nhctl`)**, **100% tương thích FE đã build (`ui/dist/`)**, và **`protocol-bridge-conformant: 1.0.0`**.
@@ -102,7 +110,7 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **Pha 4A** | `L4a_cli` | 45 | `L4a_cli/cli_catalog` | `test_L4a_cli_catalog.py` | `APPROVED` (`194L`, `10/10`) |
 | **Pha 4A** | `L4a_cli` | 46 | `L4a_cli/cli_catalog_legs_keys` | `test_L4a_cli_catalog_legs_keys.py` | `APPROVED` (`241L`, `7/7`) |
 | **Pha 4A** | `L4a_cli` | 47 | `L4a_cli/cli_catalog_providers` | `test_L4a_cli_catalog_providers.py` | `APPROVED` (`250L`, `5/5`) |
-| **Pha 4A** | `L4a_cli` | 48 | `L4a_cli/cli_clients` | `test_L4a_cli_clients.py` | `APPROVED` (`148L`, `3/3`) |
+| **Pha 4A** | `L4a_cli` | 48 | `L4a_cli/cli_clients` | `test_L4a_cli_clients.py` | `APPROVED` (`152L`, `5/5`) |
 | **Pha 4A** | `L4a_cli` | 49 | `L4a_cli/cli_logs_ask` | `test_L4a_cli_logs_ask.py` | `APPROVED` (`242L`, `7/7`) |
 | **Pha 4A** | `L4a_cli` | 50 | `L4a_cli/cli_routing_draft` | `test_L4a_cli_routing_draft.py` | `APPROVED` (`215L`, `7/7`) |
 | **Pha 4A** | `L4a_cli` | 51 | `L4a_cli/cli_routing_draft_handlers` | `test_L4a_cli_routing_draft_handlers.py` | `APPROVED` (`244L`, `2/2`) |

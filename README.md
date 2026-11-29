@@ -4,9 +4,13 @@
 
 # nh-router
 
-![UI Tests](https://img.shields.io/badge/UI%20Vitest-189%2F189%20PASS-047857)
+**Phiên bản hiện tại: `0.5.19`.** Studio Inspector mặc định trống nếu chưa có state; khôi phục mục đã mở theo từng user trong trình duyệt và ưu tiên leg được chỉ định khi điều hướng. Bao gồm bản vá DNS/Cache-Safe `0.5.18` (`INV-20261129-001`).
+
+**Bản vá trước `0.5.17`:** Sửa modal User giật/chớp khi mở và đóng bằng cách giữ ổn định nội dung xuyên suốt animation.
+
+![UI Tests](https://img.shields.io/badge/UI%20Vitest-206%2F206%20PASS-047857)
 ![UI Components](https://img.shields.io/badge/UI%20Components-31%2F31%20APPROVED-047857)
-![Backend Tests](https://img.shields.io/badge/Backend%20Tests-0.5.15%20Verified-047857)
+![Backend Tests](https://img.shields.io/badge/Backend%20Tests-0.5.18%20Verified-047857)
 ![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-130%2F130%20APPROVED-047857)
 
 **Proxy định tuyến AI đa giao thức 4×4, Agent-First & kiểm soát chi phí minh bạch** cho các coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Gemini CLI, Hermes...).  

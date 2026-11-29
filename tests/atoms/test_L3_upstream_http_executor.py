@@ -1967,3 +1967,206 @@ def test_paused_and_chain_disabled_legs_skipped_silently_without_gate_blocked_at
     assert r3.ok is False and r3.status_code == 503 and r3.outcome_category == "gate_blocked_all"
     assert r3.attempts == ()
     assert "tạm dừng" in r3.final_error_message
+
+
+def test_dns_resolution_failure_retries_same_leg_records_latency_and_keeps_loop_responsive(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import time as _time
+
+    key = Fernet.generate_key()
+    snap, cli = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[
+            {"leg_id": "leg-primary", "base_url": "https://primary.example.com", "model_id": "gpt-4o", "preset": "standard"},
+            {"leg_id": "leg-backup", "base_url": "https://backup.example.com", "model_id": "gpt-4o", "preset": "standard"},
+        ],
+    )
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions",
+        headers={},
+        payload={"model": "router", "messages": [{"role": "user", "content": "hi"}]},
+        client_id=cli.id,
+        request_id="req-dns-retry-same-leg",
+    )
+    sel = select_candidate_legs(snap, inbound.profile, client_id=cli.id)
+
+    dns_calls = 0
+
+    def _flaky_dns(host: str, port: int, *args: Any, **kwargs: Any) -> list[Any]:
+        nonlocal dns_calls
+        dns_calls += 1
+        if dns_calls == 1:
+            _time.sleep(0.05)
+            raise socket.gaierror(11001, "DNS down")
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", _flaky_dns)
+
+    seen_hosts: list[str] = []
+
+    def _ok_handler(req: httpx.Request) -> httpx.Response:
+        seen_hosts.append(req.url.host)
+        return httpx.Response(
+            200,
+            json={
+                "id": "c1",
+                "model": "gpt-4o",
+                "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "ok"}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 2, "total_tokens": 12},
+            },
+        )
+
+    async def _run_concurrent() -> tuple[Any, int]:
+        ticks = 0
+        done = asyncio.Event()
+
+        async def _ticker() -> None:
+            nonlocal ticks
+            while not done.is_set():
+                ticks += 1
+                await asyncio.sleep(0.005)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_ok_handler), follow_redirects=False) as client:
+            t_task = asyncio.create_task(_ticker())
+            try:
+                res = await execute_upstream_request(
+                    inbound,
+                    sel,
+                    http_client=client,
+                    sidecar=InMemoryLRUSidecar(),
+                    options=ExecutionOptions(aead_key=key, ssrf_resolve_dns=True, pin_dns_ip=False),
+                )
+            finally:
+                done.set()
+                await t_task
+        return res, ticks
+
+    res, ticks = asyncio.run(_run_concurrent())
+    assert ticks >= 2
+    assert dns_calls == 2
+    assert seen_hosts == ["primary.example.com"]
+    assert res.ok is True and res.status_code == 200 and res.outcome_category == "recovered"
+    assert res.leg.id == "leg-primary"
+    assert len(res.attempts) == 2
+    a0, a1 = res.attempts
+    assert a0.leg_id == "leg-primary" and a0.status_code == 502
+    assert a0.error_class == "5xx" and a0.error_code == "dns_resolution_failed" and a0.script_action == "retry"
+    assert a0.latency_ms >= 30.0
+    assert a1.leg_id == "leg-primary" and a1.status_code == 200
+
+
+def test_dns_failure_fail_closed_no_key_streak_and_real_ssrf_still_skips_retry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.atoms.L2_domain.error_script_custom_rules import peek_cred_failures
+
+    key = Fernet.generate_key()
+    dns_script = {
+        "5xx": [
+            {"action": "cooldown_key", "seconds": 30, "after_failures": 2},
+            {"action": "retry", "times": 1},
+            {"action": "next_leg"},
+        ],
+        "429": [{"action": "next_leg"}],
+        "timeout": [{"action": "next_leg"}],
+        "stream_error": [{"action": "stop"}],
+        "key_exhausted": [{"action": "next_leg"}],
+        "turn_limit": [{"action": "next_leg"}],
+        "4xx": [{"action": "stop"}],
+    }
+    snap, cli = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[
+            {"leg_id": "leg-dns", "base_url": "https://down.example.com", "model_id": "gpt-4o", "error_script": dns_script},
+            {"leg_id": "leg-ok", "base_url": "https://ok.example.com", "model_id": "gpt-4o", "preset": "standard"},
+        ],
+    )
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions",
+        headers={},
+        payload={"model": "router", "messages": [{"role": "user", "content": "hi"}]},
+        client_id=cli.id,
+        request_id="req-dns-fail-closed",
+    )
+    sel = select_candidate_legs(snap, inbound.profile, client_id=cli.id)
+
+    def _dns_always_fail_on_down(host: str, port: int, *args: Any, **kwargs: Any) -> list[Any]:
+        if host == "down.example.com":
+            raise socket.gaierror(11001, "DNS down")
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", _dns_always_fail_on_down)
+    seen_hosts: list[str] = []
+
+    def _ok_handler(req: httpx.Request) -> httpx.Response:
+        seen_hosts.append(req.url.host)
+        return httpx.Response(
+            200,
+            json={
+                "id": "c1",
+                "model": "gpt-4o",
+                "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "ok"}}],
+                "usage": {"prompt_tokens": 5, "completion_tokens": 1, "total_tokens": 6},
+            },
+        )
+
+    async def _run_dns_fail_closed():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_ok_handler), follow_redirects=False) as client:
+            return await execute_upstream_request(
+                inbound,
+                sel,
+                http_client=client,
+                sidecar=InMemoryLRUSidecar(),
+                options=ExecutionOptions(aead_key=key, ssrf_resolve_dns=True, pin_dns_ip=False),
+            )
+
+    res = asyncio.run(_run_dns_fail_closed())
+    assert res.ok is True and res.leg.id == "leg-ok"
+    assert seen_hosts == ["ok.example.com"]
+    assert peek_cred_failures("leg-dns-c0", "leg-dns") == 0
+    dns_atts = [a for a in res.attempts if a.leg_id == "leg-dns"]
+    assert len(dns_atts) == 2
+    assert dns_atts[0].error_class == "5xx" and dns_atts[0].error_code == "dns_resolution_failed" and dns_atts[0].script_action == "retry"
+    assert dns_atts[1].error_class == "5xx" and dns_atts[1].error_code == "dns_resolution_failed" and dns_atts[1].script_action == "next_leg"
+
+    # Real SSRF (DNS returns private IP) must still classify as ssrf_blocked and short-circuit with 0 retries
+    snap_reb, cli_reb = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[
+            {"leg_id": "leg-rebind", "base_url": "https://rebind.example.com", "model_id": "gpt-4o", "preset": "persistent"},
+            {"leg_id": "leg-ok", "base_url": "https://ok.example.com", "model_id": "gpt-4o", "preset": "standard"},
+        ],
+    )
+    inbound_reb = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions",
+        headers={},
+        payload={"model": "router", "messages": [{"role": "user", "content": "hi"}]},
+        client_id=cli_reb.id,
+        request_id="req-dns-rebind",
+    )
+    sel_reb = select_candidate_legs(snap_reb, inbound_reb.profile, client_id=cli_reb.id)
+
+    def _dns_private(host: str, port: int, *args: Any, **kwargs: Any) -> list[Any]:
+        if host == "rebind.example.com":
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.1", port))]
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", _dns_private)
+    seen_hosts.clear()
+
+    async def _run_rebind():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_ok_handler), follow_redirects=False) as client:
+            return await execute_upstream_request(
+                inbound_reb,
+                sel_reb,
+                http_client=client,
+                sidecar=InMemoryLRUSidecar(),
+                options=ExecutionOptions(aead_key=key, ssrf_resolve_dns=True, pin_dns_ip=False),
+            )
+
+    res_reb = asyncio.run(_run_rebind())
+    assert res_reb.ok is True and res_reb.leg.id == "leg-ok"
+    assert seen_hosts == ["ok.example.com"]
+    reb_atts = [a for a in res_reb.attempts if a.leg_id == "leg-rebind"]
+    assert len(reb_atts) == 1 and reb_atts[0].error_class == "ssrf_blocked" and reb_atts[0].script_action == "next_leg"

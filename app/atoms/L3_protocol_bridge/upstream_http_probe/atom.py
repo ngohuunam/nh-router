@@ -9,6 +9,7 @@ import json
 import time
 from collections.abc import Callable, Mapping
 from contextlib import ExitStack
+from functools import partial
 from typing import Any
 
 import anyio
@@ -84,10 +85,12 @@ def split_sse_segments(
 
 async def probe_http_get_json(url: str, hdrs: Mapping[str, str], timeout_s: float, secret: str) -> tuple[Any, float]:
     eff_t = validate_probe_timeout(timeout_s)
-    pinned = prepare_pinned_target(url, resolve_dns=True)
+    t0 = time.perf_counter()
+    pinned = await anyio.to_thread.run_sync(
+        partial(prepare_pinned_target, url, resolve_dns=True), abandon_on_cancel=True
+    )
     client = get_async_http_client()
     s_url, s_hdrs, ext = build_pinned_request_args(pinned, hdrs, http_client=client)
-    t0 = time.perf_counter()
     async with client.stream(
         "GET", s_url, headers=s_hdrs, timeout=eff_t, extensions=ext, follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS,
     ) as resp:
@@ -192,12 +195,15 @@ async def send_upstream_attempt(
                         inbound_headers=opts.inbound_headers,
                         passthrough_mock_headers=opts.passthrough_mock_headers,
                     )
-                pinned = prepare_pinned_target(cur_url, resolve_dns=opts.ssrf_resolve_dns)
+                t0 = time.perf_counter()
+                pinned = await anyio.to_thread.run_sync(
+                    partial(prepare_pinned_target, cur_url, resolve_dns=opts.ssrf_resolve_dns),
+                    abandon_on_cancel=True,
+                )
                 s_url, s_hdrs, ext = build_pinned_request_args(
                     pinned, cur_hdrs, http_client=client, pin_dns_ip=opts.pin_dns_ip
                 )
                 eff_payload = eff_tx.payload if eff_tx is not None else payload
-                t0 = time.perf_counter()
                 req = client.build_request("POST", s_url, headers=s_hdrs, json=eff_payload, extensions=ext)
                 resp = await client.send(req, stream=upstream_stream, follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS)
                 ms = (time.perf_counter() - t0) * 1000.0

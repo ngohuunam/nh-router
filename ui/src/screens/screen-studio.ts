@@ -35,6 +35,7 @@ import {
   type DraftTemplate,
 } from "../lib/draft-store";
 import { formatTokens } from "../lib/format-vi";
+import { getActiveUserId, patchUserUiState, readUserUiState } from "../lib/ui-state";
 import { icons } from "../lib/icons";
 import { createReadyLatch, readScreenCache, writeScreenCache } from "../lib/screen-cache";
 import { navigateTo, pushToast } from "../lib/toast-bus";
@@ -138,6 +139,8 @@ export class NhScreenStudio extends LitElement {
 
   private _dragCleanup: (() => void) | null = null;
   private _ready = createReadyLatch();
+  private _hasData = false;
+  private _selectionUserId = getActiveUserId();
 
   get whenReady(): Promise<void> {
     return this._ready.promise;
@@ -147,6 +150,8 @@ export class NhScreenStudio extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    this._restoreSelection();
+    window.addEventListener("nh-user-changed", this._onUserChanged);
     window.addEventListener("nh-draft-updated", this._onDraftSync as EventListener);
     window.addEventListener("nh-sse-event", this._onSse);
     const cached = readScreenCache<StudioCacheData>(this, "studio:data");
@@ -161,7 +166,9 @@ export class NhScreenStudio extends LitElement {
   }
 
   disconnectedCallback() {
+    this._saveSelection();
     super.disconnectedCallback();
+    window.removeEventListener("nh-user-changed", this._onUserChanged);
     this._ready.resolve();
     this._dragCleanup?.();
     this._dragCleanup = null;
@@ -169,10 +176,50 @@ export class NhScreenStudio extends LitElement {
     window.removeEventListener("nh-sse-event", this._onSse);
   }
 
-  protected updated(changed: PropertyValues<this>) {
-    if (changed.has("focusLegId") && this.focusLegId) this.selectedLegId = this.focusLegId;
+  protected willUpdate(changed: PropertyValues) {
+    if (this.focusLegId && (changed.has("focusLegId") || !this._hasData)) {
+      this.selectedLegId = this.focusLegId;
+      this.selectedTplId = "";
+      this.selectedChainNode = null;
+      this.hookDraft = null;
+      if (this._hasData) this._validateSelection();
+    }
+  }
+
+  protected updated(changed: PropertyValues) {
+    if (this.isConnected && (changed.has("selectedLegId") || changed.has("selectedTplId")
+      || changed.has("selectedChainNode") || changed.has("loading") || changed.has("focusLegId"))) {
+      this._saveSelection();
+    }
     if (changed.has("refreshTick") && changed.get("refreshTick") !== undefined) void this._load(false);
   }
+
+  private _restoreSelection(): void {
+    this._selectionUserId = getActiveUserId();
+    const saved = readUserUiState(this._selectionUserId).studio;
+    this.selectedLegId = typeof saved?.legId === "string" ? saved.legId : "";
+    this.selectedTplId = typeof saved?.tplId === "string" ? saved.tplId : "";
+    const node = saved?.chainNode;
+    this.selectedChainNode = node && typeof node.tplId === "string"
+      && typeof node.index === "number" && Number.isInteger(node.index) && node.index >= 0
+      ? { tplId: node.tplId, index: node.index } : null;
+    this.hookDraft = null;
+  }
+
+  private _saveSelection(): void {
+    if (!this._hasData || this._selectionUserId !== getActiveUserId()) return;
+    patchUserUiState({ studio: {
+      legId: this.selectedLegId,
+      tplId: this.selectedTplId,
+      chainNode: this.selectedChainNode,
+    } }, this._selectionUserId);
+  }
+
+  private _onUserChanged = (): void => {
+    this._restoreSelection();
+    this.scriptDlgOpen = false;
+    if (this._hasData) this._validateSelection();
+  };
 
   private _onDraftSync = (e: CustomEvent<ActiveDraftSession | null>) => {
     const prev = this.draft;
@@ -204,12 +251,17 @@ export class NhScreenStudio extends LitElement {
     this.providersMap = payload.providersMap;
     this.providersStatusMap = payload.providersStatusMap;
     this.providersTurnMap = payload.providersTurnMap;
-    if (!this.legs.some((l) => l.id === this.selectedLegId)) {
-      const nextLeg = this.focusLegId && this.legs.some((l) => l.id === this.focusLegId) ? this.focusLegId : this.legs[0]?.id;
-      this.selectedLegId = nextLeg || "";
+    this._hasData = true;
+    this._validateSelection(prevNodeItem);
+    if (!this.clients.some((c) => c.name === this.simClient || c.id === this.simClient)) {
+      this.simClient = this.clients[0]?.name || "";
     }
+  }
+
+  private _validateSelection(prevNodeItem?: ChainItem): void {
+    if (!this.legs.some((l) => l.id === this.selectedLegId)) this.selectedLegId = "";
     const curTpls = this._templates();
-    if (!curTpls.some((t) => t.id === this.selectedTplId)) this.selectedTplId = curTpls[0]?.id || "";
+    if (!curTpls.some((t) => t.id === this.selectedTplId)) this.selectedTplId = "";
     if (this.selectedChainNode) {
       const nodeTpl = curTpls.find((t) => t.id === this.selectedChainNode!.tplId);
       const nodeItem = nodeTpl ? getChainItems(nodeTpl)[this.selectedChainNode.index] : undefined;
@@ -221,9 +273,6 @@ export class NhScreenStudio extends LitElement {
       } else if (prevNodeItem !== undefined && JSON.stringify(prevNodeItem) !== JSON.stringify(nodeItem)) {
         this.hookDraft = hookToFormDraft(nodeItem);
       }
-    }
-    if (!this.clients.some((c) => c.name === this.simClient || c.id === this.simClient)) {
-      this.simClient = this.clients[0]?.name || "";
     }
   }
 
@@ -623,8 +672,7 @@ export class NhScreenStudio extends LitElement {
     const leg = this._effectiveLeg(this.selectedLegId);
     const tpl = nodeTpl
       ?? tpls.find((t) => t.id === this.selectedTplId)
-      ?? tpls.find((t) => getChainItems(t).some((it) => it.type === "leg" && it.leg_id === this.selectedLegId))
-      ?? tpls[0];
+      ?? tpls.find((t) => getChainItems(t).some((it) => it.type === "leg" && it.leg_id === this.selectedLegId));
     const tplHeader = tpl
       ? html`<div class="nh-inspector-bounds" data-tpl-header=${tpl.id}>
           <div class="nh-row-wrap" style="gap:0.375rem;">
@@ -1155,7 +1203,7 @@ export class NhScreenStudio extends LitElement {
         this.hookDraft = null;
       }
       if (this.selectedTplId === this.deleteTplId) {
-        this.selectedTplId = this._templates()[0]?.id || "";
+        this.selectedTplId = "";
       }
       this.querySelector<NhDialog>("#studio-del-tpl-dlg")?.close();
       pushToast({ variant: "success", title: `Đã xóa Template "${this.deleteTplName}"` });

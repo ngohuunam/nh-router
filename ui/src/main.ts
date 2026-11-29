@@ -271,22 +271,23 @@ export class NhApp extends LitElement {
     applyThemeMode(next, true);
   }
 
-  private _openUsersDlg(): void {
+  private async _openUsersDlg(): Promise<void> {
     this.usersDlgOpen = true;
     this.newUserName = "";
     this.renamingUserId = "";
     this.renamingUserName = "";
     void loadWorkspaceConfig();
+    // Apply form resets before showModal measures the dialog and moves focus.
+    await this.updateComplete;
     const dlg = this.querySelector<NhDialog>("#nh-users-dlg");
-    if (dlg) {
-      if (dlg.hasUpdated) dlg.show();
-      else void dlg.updateComplete.then(() => dlg.show());
-    }
+    if (!dlg) return;
+    await dlg.updateComplete;
+    if (this.usersDlgOpen && this.isConnected) dlg.show();
   }
 
   private _closeUsersDlg(): void {
     this.usersDlgOpen = false;
-    this.renamingUserId = "";
+    // Keep the body (including an active rename form) intact during exit.
     this.querySelector<NhDialog>("#nh-users-dlg")?.close();
   }
 
@@ -507,7 +508,7 @@ export class NhApp extends LitElement {
         id="nh-users-dlg"
         heading="Quản lý người dùng (Workspace)"
         closedby="closerequest"
-        .body=${this.usersDlgOpen ? html`<div class="nh-stack">
+        .body=${html`<div class="nh-stack">
           <p class="nh-kpi-sub" style="margin:0;">
             Danh sách user và gán Client dùng chung trên server; trạng thái giao diện (theme, bộ lọc, đóng/mở) lưu riêng trên từng trình duyệt.
           </p>
@@ -562,7 +563,7 @@ export class NhApp extends LitElement {
                   </div>`;
                 })}
               </div>`}
-        </div>` : nothing}
+        </div>`}
         .footer=${html`
           <nh-button variant="ghost" label="Mở Clients & Gán User" @nh-click=${() => { this._closeUsersDlg(); this._switchTab("clients"); }}></nh-button>
           <nh-button variant="secondary" label="Đóng" @nh-click=${() => this._closeUsersDlg()}></nh-button>

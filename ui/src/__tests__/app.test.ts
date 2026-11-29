@@ -4,6 +4,7 @@ import "../components/studio/error-script-dialog";
 import "../main";
 import { UI_VERSION, type NhApp } from "../main";
 import type { NhSegmented } from "../components/common/segmented";
+import type { NhDialog } from "../components/common/dialog";
 import { resetWorkspaceConfigForTests } from "../lib/ui-state";
 
 const MOCK_HEALTH_APP_PAYLOAD = {
@@ -88,6 +89,52 @@ describe("NH Router App Shell & Core Dialogs", () => {
     await app.updateComplete;
     const palette = app.querySelector<HTMLElement & { open: boolean }>("nh-command-palette")!;
     expect(palette.open).toBe(true);
+  });
+
+  it("renders user form before opening and retains its DOM throughout close/reopen", async () => {
+    stubAppFetch({ version: UI_VERSION, routing_version: 3 });
+    const app = document.createElement("nh-app") as NhApp;
+    document.body.appendChild(app);
+    await app.updateComplete;
+    const dialog = app.querySelector<NhDialog>("#nh-users-dlg")!;
+    await dialog.updateComplete;
+    const trigger = app.querySelector('[aria-label="Quản lý người dùng"]')!;
+    const opened = vi.fn(() => {
+      expect(dialog.querySelector('nh-form-field input')).not.toBeNull();
+    });
+    dialog.addEventListener("nh-dialog-open", opened);
+    trigger.dispatchEvent(new CustomEvent("nh-click", { bubbles: true }));
+    await vi.waitFor(() => expect(opened).toHaveBeenCalledOnce());
+    const form = dialog.querySelector(".nh-stack");
+    const closeButton = dialog.querySelector('nh-button[label="Đóng"]')!;
+    closeButton.dispatchEvent(new CustomEvent("nh-click", { bubbles: true }));
+    await app.updateComplete;
+    await dialog.updateComplete;
+    expect(dialog.querySelector("dialog")!.open).toBe(false);
+    expect(dialog.querySelector(".nh-stack")).toBe(form);
+    expect(dialog.querySelector('nh-form-field input')).not.toBeNull();
+    trigger.dispatchEvent(new CustomEvent("nh-click", { bubbles: true }));
+    await vi.waitFor(() => expect(opened).toHaveBeenCalledTimes(2));
+    expect(dialog.querySelector(".nh-stack")).toBe(form);
+  });
+
+  it("cancels a pending user-dialog open when closed before render settles", async () => {
+    stubAppFetch({ version: UI_VERSION, routing_version: 3 });
+    const app = document.createElement("nh-app") as NhApp;
+    document.body.appendChild(app);
+    await app.updateComplete;
+    const dialog = app.querySelector<NhDialog>("#nh-users-dlg")!;
+    await dialog.updateComplete;
+    const opened = vi.fn();
+    dialog.addEventListener("nh-dialog-open", opened);
+    app.querySelector('[aria-label="Quản lý người dùng"]')!
+      .dispatchEvent(new CustomEvent("nh-click", { bubbles: true }));
+    dialog.querySelector('nh-button[label="Đóng"]')!
+      .dispatchEvent(new CustomEvent("nh-click", { bubbles: true }));
+    await app.updateComplete;
+    await dialog.updateComplete;
+    expect(opened).not.toHaveBeenCalled();
+    expect(dialog.querySelector("dialog")!.open).toBe(false);
   });
 
   it("highlights backend/UI version mismatch with warning badge and handles offline health", async () => {

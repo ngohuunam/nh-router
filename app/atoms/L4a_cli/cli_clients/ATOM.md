@@ -5,7 +5,7 @@ Layer: L4a_cli
 Tx: owner
 CLI: nhctl client | Tool: none
 Test File: tests/atoms/test_L4a_cli_clients.py
-Verified At: 2026-11-23 06:17
+Verified At: 2026-11-29
 
 ## 1. Trách Nhiệm Nguyên Tử
 Nhóm lệnh CLI quản trị vòng đời client (`list`, `add`, `toggle`, `rotate-token`, `delete`), phân giải `--template` theo ID hoặc tên, bảo vệ RBAC và che token mặc định trong `list`.
@@ -24,9 +24,10 @@ Nhóm lệnh CLI quản trị vòng đời client (`list`, `add`, `toggle`, `rot
 - RBAC: `client list` yêu cầu `CLIENTS_READ_MASKED | CLIENTS_READ_TOKENS` (chặn `proxy_client` -> exit `5`) và luôn gọi `list_clients(rx, None)` để không bao giờ lộ plaintext token trong `list`. Các lệnh ghi (`add`, `toggle`, `rotate-token`, `delete`) yêu cầu `Permission.CLIENT_MUTATE` (non-`ui_admin` -> exit `5`).
 - Phân giải `--template`: tra theo `id` trước, sau đó `name` qua `repo_routing_drafts.list_templates(tx)`; không tìm thấy -> `CatalogNotFoundError` (exit `3`).
 - `client delete` trên client đang `enabled` hoặc `is_internal` (`cli-assistant`) -> exit `4`; không tìm thấy -> exit `3`.
+- Sau khi xóa client và commit SQLite thành công, gỡ `client_owners[client_id]` qua `prune_client_owner(get_settings().ui_users_path, client_id)` trước khi notify Daemon. Tôn trọng `NH_ROUTER_UI_USERS_FILE` / `NH_ROUTER_DATA_DIR`, không suy ra JSON path từ DB path. Xóa bị từ chối không sửa ownership; lỗi `OSError` khi cleanup không làm thất bại thao tác DB đã commit (parity HTTP).
 - Dual-Mode: chỉ gọi `notify_daemon_reload()` hậu commit trên `add`/`toggle`/`rotate-token`/`delete`; không gọi trên `list` hoặc khi transaction thất bại.
 
 ## 4. Kết Quả Kiểm Chứng (Cập nhật tại Bước 5)
 - Command: `python -m pytest -v tests/atoms/test_L4a_cli_clients.py tests/atoms/test_arch_guard.py`
-- Passed: `3/3` (`test_L4a_cli_clients.py`) PASS (`atom.py`: `148` lines)
+- Passed: `5/5` (`test_L4a_cli_clients.py`) PASS (`atom.py`: `152` lines). Regression RED trước fix: `2/2` ca cấu hình thất bại do owner cũ còn tồn tại; GREEN sau fix. Guard B1–B9 PASS; B10 báo UI dirty do công việc song song ngoài phạm vi atom.
 - Chưa verify: Tương tác với Daemon live `L4b_http` (kiểm bằng `httpx.MockTransport`).

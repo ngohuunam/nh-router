@@ -2,7 +2,7 @@
 
 > **Nguồn sự thật quy trình, rules (`IR-01`..`IR-05`) & khuôn mẫu hồ sơ:** [`INVESTIGATION-GUIDE.md`](file:///d:/Code/nh-router/docs/investigations/INVESTIGATION-GUIDE.md)  
 > **Skill tác chiến nhanh cho AI Agent:** [`skills/request-investigation/SKILL.md`](file:///d:/Code/nh-router/skills/request-investigation/SKILL.md)  
-> **Cập nhật:** `2026-11-28` (`v0.5.11`)
+> **Cập nhật:** `2026-11-29` (`v0.5.18`)
 
 ---
 
@@ -20,6 +20,7 @@ Select-String -Path "d:\Code\nh-router\docs\investigations\**\*.md","d:\Code\nh-
 | Mã INV | Ngày | Request mẫu / Phạm vi | Mã sự kiện / HTTP | Provider / Leg | Triệu chứng & Root Cause tóm tắt | Phán quyết | Hồ sơ |
 |---|---|---|---|---|---|---|---|
 | **`INV-20261128-001`** | `2026-11-28` | `req-ba4b60ca03434533bc6b72f8708fde03` (`RL 836`, chuỗi `RL 833..836`) | `200 OK` · `WARNING` `sse_unknown_event_type` (`response.relay_ready`) | `prov-xingchi-api` / `XING-5` (`gpt-6.1-sol`) | Relay trung gian của Xingchi chèn `response.relay_ready` giữa luồng SSE khi chuyển kênh phụ, trùng khớp 4 lượt sụt KV-Cache (`97.59% → 42.06%`); `cli-dsh` (`tap_mode=False`) đã lọc sạch `31→28` frames nhưng không được ignore mù quáng | `UPSTREAM_PROXY_RELAY_DRIFT` (`KEEP_WARNING`) | [`INV-20261128-001`](file:///d:/Code/nh-router/docs/investigations/cases/INV-20261128-001-xingchi-relay-ready-warning.md) |
+| **`INV-20261129-001`** | `2026-11-29` | `req-a3b53055634946bcb7418b066de119dc` (`RL 1813`, chuỗi `RL 1808..1813`) | `502` · `ssrf_blocked` (`dns_resolution_failed`) | `prov-xingchi-api` / `XING-5` · `prov-apikey-fan` / `FAN-5` | Đứt mạng/DNS host `48s` (`e1dexpress` Event 27 + `Hyper-V-VmSwitch`) làm `getaddrinfo` lỗi, bị gộp thành `ssrf_blocked` (`force_next_leg=True`, bỏ qua `retry(1)`), block event loop tới `1,104.9 ms` và ghi `attempt.latency_ms=0.0` | `ROUTER_OR_BRIDGE_BUG` + `HOST_NETWORK_DNS_OUTAGE` (`FIXED_IN_V0518`) | [`INV-20261129-001`](file:///d:/Code/nh-router/docs/investigations/cases/INV-20261129-001-dns-outage-misclassified-as-ssrf-blocked.md) |
 
 ---
 
@@ -34,6 +35,7 @@ Select-String -Path "d:\Code\nh-router\docs\investigations\**\*.md","d:\Code\nh-
 | `405 Method Not Allowed` (`NH_HTTP_METHOD_NOT_ALLOWED`) tại `http_spa_static` | Client gọi path thiếu `/v1` hoặc có tiền tố lạ rơi vào `_SpaStaticFiles`; đối chiếu `AdaptiveProxyPathMiddleware` (`http_proxy_path_adapter` #127) | [`SPEC.md`](file:///d:/Code/nh-router/SPEC.md) (`ADAPTIVE-PROXY-PATH-059`) |
 | `499 client_disconnected` kèm `latency_ms` phình bất thường hoặc mất `NH_WIRE_TRACE` | Rò rỉ async generator không gọi `aclose()` / nhiễm `ContextVar` khi hủy `StreamingResponse` | [`SPEC.md`](file:///d:/Code/nh-router/SPEC.md) (`STREAM-CLOSE-057`) |
 | `200 OK` SSE rớt `response.failed` ngay sau các frame prelude rỗng | Lỗi relay pool upstream phát sau khi mở HTTP 200; kiểm tra `PreCommitSseShield` (#126) & `stream_health_guard` (#125) | [`SPEC.md`](file:///d:/Code/nh-router/SPEC.md) (`STREAM-053`, `STREAM-054`) |
+| `502 ssrf_blocked` với `error_code = dns_resolution_failed` (`"DNS failed for ..."`) | Phân biệt đứt mạng/DNS host (`getaddrinfo` `OSError`) với vi phạm SSRF thật (`blocked_ip`/`loopback_disabled`); kiểm tra DNS live + Windows Event Log (`e1dexpress`/`VmSwitch`) và 3 lỗi phân loại/blocking/latency (`ssrf_ip_policy`, `upstream_http_probe`, `upstream_attempt_io`) | [`INV-20261129-001`](file:///d:/Code/nh-router/docs/investigations/cases/INV-20261129-001-dns-outage-misclassified-as-ssrf-blocked.md) |
 | Chuỗi thử bị rác bởi `gate_blocked` của leg đang tạm dừng/tắt trên dây | Kiểm tra `PAUSED_GATE_REASONS` & `upstream_http_executor._run_route` | [`SPEC.md`](file:///d:/Code/nh-router/SPEC.md) (`SKIP-PAUSED-056`) |
 
 ---

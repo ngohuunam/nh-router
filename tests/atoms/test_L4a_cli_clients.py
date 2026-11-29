@@ -10,6 +10,7 @@ import pytest
 
 from app.atoms.L0_foundation.crypto_aead import decrypt_secret, hash_token
 from app.atoms.L1_persistence.sqlite_tx import transaction
+from app.atoms.L1_persistence.ui_users_store import create_ui_user, load_ui_users, set_client_owner
 from app.atoms.L4a_cli.cli_clients import register_commands
 from app.atoms.L4a_cli.cli_runtime import (
     EXIT_AUTH,
@@ -20,6 +21,7 @@ from app.atoms.L4a_cli.cli_runtime import (
     open_cli_db,
     run_cli,
 )
+from app.config import get_settings
 
 _REAL_HTTPX_CLIENT = httpx.Client
 
@@ -27,6 +29,8 @@ _REAL_HTTPX_CLIENT = httpx.Client
 def _setup_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     db_file = tmp_path / "clients_test.db"
     monkeypatch.setenv("NH_ROUTER_DB", str(db_file))
+    monkeypatch.setenv("NH_ROUTER_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("NH_ROUTER_UI_USERS_FILE", str(tmp_path / "data" / "ui_users.json"))
     monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-secret-key-for-m3-clients")
     monkeypatch.delenv("NH_CLI_DEFAULT_PRINCIPAL", raising=False)
     with closing(open_cli_db(db_file)) as conn:
@@ -123,6 +127,50 @@ def test_client_add_by_template_id_and_name_and_errors(monkeypatch: pytest.Monke
 
     monkeypatch.setenv("NH_CLI_DEFAULT_PRINCIPAL", "external_agent")
     assert run_cli(["client", "add", "--name", "AgentX", "--template", "tpl-chuan", "--json"], emit=False)[0] == EXIT_AUTH
+
+
+@pytest.mark.parametrize("explicit_users_file", [False, True])
+def test_client_delete_prunes_configured_owner_before_id_reuse(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, explicit_users_file: bool,
+) -> None:
+    db_file = _setup_env(monkeypatch, tmp_path)
+    reload_calls = _mock_reload(monkeypatch, online=True)
+    if explicit_users_file:
+        monkeypatch.setenv("NH_ROUTER_UI_USERS_FILE", str(tmp_path / "custom" / "owners.json"))
+    else:
+        monkeypatch.delenv("NH_ROUTER_UI_USERS_FILE")
+    users_path = get_settings().ui_users_path
+    assert users_path.parent != db_file.parent
+    create_ui_user(users_path, "Owner", "owner")
+    set_client_owner(users_path, "cli-owned", "owner")
+    set_client_owner(users_path, "cli-assistant", "owner")
+    set_client_owner(users_path, "cli-missing", "owner")
+    original_store = load_ui_users(users_path)
+    add_args = ["client", "add", "--id", "cli-owned", "--name", "Owned", "--template", "tpl-chuan", "--json"]
+    assert run_cli(add_args, emit=False)[0] == EXIT_OK
+
+    # Rejected deletions must leave the JSON store and reload count untouched.
+    for client_id, expected in (("cli-owned", EXIT_CONFLICT), ("cli-assistant", EXIT_CONFLICT), ("cli-missing", EXIT_NOT_FOUND)):
+        assert run_cli(["client", "delete", client_id, "--json"], emit=False)[0] == expected
+        assert load_ui_users(users_path) == original_store
+    monkeypatch.setenv("NH_CLI_DEFAULT_PRINCIPAL", "external_agent")
+    assert run_cli(["client", "delete", "cli-owned", "--json"], emit=False)[0] == EXIT_AUTH
+    monkeypatch.delenv("NH_CLI_DEFAULT_PRINCIPAL")
+    assert len(reload_calls) == 1
+
+    assert run_cli(["client", "toggle", "cli-owned", "--enabled", "false", "--json"], emit=False)[0] == EXIT_OK
+    code, envelope = run_cli(["client", "delete", "cli-owned", "--json"], emit=False)
+    assert code == EXIT_OK
+    assert envelope["data"]["deleted"] is True
+    expected_store = {**original_store, "client_owners": {"cli-assistant": "owner", "cli-missing": "owner"}}
+    assert load_ui_users(users_path) == expected_store
+    with closing(open_cli_db(db_file)) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM clients WHERE id = 'cli-owned'").fetchone()[0] == 0
+    assert len(reload_calls) == 3
+
+    # Explicit ID reuse must not inherit the deleted client's workspace owner.
+    assert run_cli(add_args, emit=False)[0] == EXIT_OK
+    assert load_ui_users(users_path) == expected_store
 
 
 def test_client_toggle_rotate_delete_and_offline_sync(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

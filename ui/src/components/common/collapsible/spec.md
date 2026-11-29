@@ -26,6 +26,12 @@ Khối thu gọn/mở rộng hai biến thể chuẩn:
 | `storageKey` | `string` | `''` | Khóa nhớ trạng thái thu/mở trong `localStorage` |
 | `tone` | `'neutral' \| 'chain-text' \| 'chain-vision' \| 'chain-image' \| 'chain-video'` | `'neutral'` | Màu tint đầu lane |
 
+## Persistence (`0.5.16`)
+
+- Trạng thái thu/mở được lưu riêng theo user; khi đổi sang user chưa lưu, khôi phục giá trị `open` được truyền lúc component kết nối lần đầu (mặc định `false`).
+- Đổi lại user cũ khôi phục giá trị đã lưu; component không có `storageKey` giữ cơ chế điều khiển bằng prop.
+- Hồi quy default-open/default-closed được kiểm chứng bằng Vitest; không thay đổi hình thức hay public API.
+
 ## Events phát (`bubbles: true`)
 
 | Event | Detail | Khi nào |

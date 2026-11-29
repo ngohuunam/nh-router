@@ -2,6 +2,60 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.5.19] - 2026-11-29
+
+### Fixed — Studio Inspector khôi phục lựa chọn thay vì tự chọn ANT-1
+
+- Bỏ lựa chọn leg/template đầu tiên và fallback template ngầm trong Inspector. Chưa có lựa chọn hợp lệ thì hiển thị trạng thái trống.
+- Lưu leg, lane và hook/sub-chain đã chọn vào UI state riêng theo từng user trong trình duyệt; khôi phục khi mở lại Studio, reload hoặc chuyển user, kể cả chuyển user từ tab khác.
+- Kiểm tra kiểu dữ liệu và sự tồn tại của lựa chọn đã lưu; không ghi đè state trước khi tải dữ liệu. Leg được chỉ định qua điều hướng được ưu tiên hơn lựa chọn đã lưu.
+- Thêm 12 test hồi quy về default/cache, khôi phục lựa chọn, chuyển user, điều hướng và state sai/hết hiệu lực. Các test tính năng Inspector hiện có chọn leg tường minh trước khi kiểm tra.
+- Kiểm chứng: `43` files / `206` Vitest PASS (`12` test mới), không có unhandled errors; `npm run build` (`tsc && vite build`) PASS; `tests/test_design_spec.py` `15/15` PASS. Đồng bộ phiên bản `0.5.19` và rebuild UI. Chưa nghiệm thu lại trên trình duyệt live.
+
+### Modern Web Guidance
+
+- Đã tra cứu `restore UI state selection` và `restore inspector selection`; không có hướng dẫn phù hợp cho persistence này. Tái sử dụng cơ chế UI state hiện có; không thay đổi layout/CSS hay public API component.
+
+## [0.5.18] - 2026-11-29
+
+> Agent: **Antigravity** · Session Ref: `0f3a949d-8f86-4d48-a9eb-1f934e676a9e`
+
+### Fixed — Vá 3 lỗi phân loại DNS, blocking event loop & mất `attempt.latency_ms` (`INV-20261129-001`)
+
+- **`app/atoms/L3_protocol_bridge/upstream_attempt_io/atom.py`:** Trong `classify_and_record_turn_failure()`, tách `SsrfBlockedError(code="dns_resolution_failed")` khỏi `ssrf_blocked`: vẫn chặn fail-closed không mở kết nối upstream, nhưng phân loại là lỗi mạng tạm thời (`error_class="5xx"`, `failure_kind="dns_resolution_failed"`, `status_code=502`, `force_next_leg=False`) để giữ bám dính Cache-Safe Priority #1 (`retry(1)` trên cùng leg trước khi nhảy dây). Vi phạm chính sách SSRF thật (`blocked_ip`, `loopback_disabled`, `blocked_scheme`, `blocked_host`, `userinfo_forbidden`, `invalid_url`) giữ nguyên `ssrf_blocked` + `force_next_leg=True`.
+- **`app/atoms/L3_protocol_bridge/upstream_stream_outcome/atom.py`:** Thêm `"dns_resolution_failed"` vào `skip_streak` ở `handle_attempt_failure()` để sự cố DNS mạng không tăng `consecutive_failures` làm phạt oan API key.
+- **`app/atoms/L3_protocol_bridge/wire_trace_recorder/atom.py`:** Trong `classify_error_stage()`, nhận diện `error_code == "dns_resolution_failed"` (áp dụng cho cả log mới và log lịch sử) để trả `{"code": "upstream_dns", "label": "Lỗi phân giải DNS", "source": "upstream_network"}` thay vì gắn nhầm `"SSRF guard chặn"`.
+- **`app/atoms/L3_protocol_bridge/upstream_http_probe/atom.py`:** Bọc `prepare_pinned_target()` trong `anyio.to_thread.run_sync(partial(...), abandon_on_cancel=True)` ở cả `probe_http_get_json()` và `send_upstream_attempt()` để `socket.getaddrinfo` không block asyncio event loop, đồng thời khởi tạo `t0 = time.perf_counter()` **trước** bước phân giải DNS để ghi đầy đủ `attempt.latency_ms`.
+- **Tests & Build:** Thêm 2 regression tests ở `tests/atoms/test_L3_upstream_http_executor.py` và mở rộng `tests/atoms/test_L3_wire_trace_recorder.py`; đồng bộ version `0.5.18` và rebuild `ui/dist/` (`npm run build` `5.61s`). Kiểm chứng `57/57` atom tests L0/L2/L3 PASS (`4.01s`); `tests/test_design_spec.py` (`15/15`) + `tests/atoms/test_arch_guard.py` `B1–B9` (`9/9`, bỏ `test_b10_ui_untouched` do bump UI version): `24 passed, 1 deselected` (`9.58s`).
+
+## [0.5.17] - 2026-11-29
+
+### Fixed — Modal User giật/chớp khi mở và đóng
+
+- Render form trước khi `show()` để dialog không mở ở chiều cao chỉ có header/footer rồi nhảy lên chiều cao đầy đủ.
+- Giữ nguyên body và trạng thái rename trong animation đóng; reset form ở lần mở tiếp theo. Hủy pending open nếu đã đóng trước khi render hoàn tất.
+- Thêm 2 test hồi quy trong `app.test.ts`, xác nhận test đỏ trước sửa và xanh sau sửa. Nâng đồng bộ phiên bản và rebuild UI `0.5.17`.
+- Kiểm chứng: `42` files / `194` Vitest PASS; `npm run build` PASS; `tests/test_design_spec.py` `15/15` PASS. Chromium desktop/mobile `390px`, sáng/tối và reduced-motion đều giữ kích thước ổn định trong animation: desktop `560 × 276px`, mobile `358 × 296px` với danh sách user rỗng. Escape, focus, đóng khi đang rename và mở lại reset form đều PASS; `0` page errors. Fixture rename chỉ mock GET trong trình duyệt, không ghi dữ liệu live.
+- UI live đã nhận bundle `0.5.17`; backend đang chạy `0.5.16` nên badge cảnh báo đúng. Chưa restart backend/tray đang hoạt động.
+
+### Modern Web Guidance
+
+- `animate-to-from-top-layer`: “This ensures the element stays in the top layer for the duration of the animation”. Giữ nội dung ổn định trong suốt vòng đời animation của native dialog; tái sử dụng `display`/`overlay` allow-discrete và reduced-motion hiện có.
+
+## [0.5.16] - 2026-11-29
+
+### Fixed — Bốn lỗi User Workspace sau audit `0dc6206`
+
+- Đồng bộ active user giữa các tab bằng sự kiện `storage`, kể cả khi xóa toàn bộ localStorage; giao diện, theme và scope truy vấn cùng đổi user.
+- Đồng bộ URL Logs sau khi khôi phục bộ lọc của user mới, tránh hash của user cũ ghi đè trạng thái khi reload.
+- Khôi phục giá trị `open` mặc định ban đầu của collapse khi user mới chưa có giá trị lưu, hỗ trợ cả default-open và default-closed.
+- Dọn ownership khi xóa client bằng CLI để client tạo lại cùng ID không kế thừa workspace cũ.
+- Kiểm chứng: UI `42` files / `192` tests PASS; CLI client `5/5` PASS; đặc tả `15/15` và kiến trúc B1–B9 `9/9` PASS (B10 không áp dụng cho phiên sửa UI). Nâng đồng bộ phiên bản và rebuild UI `0.5.16`.
+
+### Modern Web Guidance
+
+- `dark-mode-toggle`: áp dụng quy tắc “The override can change from another tab: handle window's storage event to stay in sync.” cho active-user key, tái sử dụng luồng đổi user hiện có mà không ghi ngược storage.
+
 ## [0.5.15] - 2026-11-29
 
 > Agent: **Antigravity** · Session Ref: `b09fdb88-e4e9-4dba-bcc8-7095986def8d`

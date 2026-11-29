@@ -198,7 +198,7 @@ def handle_attempt_failure(
     live_gen = read_live_key_generation(opts.db_path, cid, gen0)
     skip_streak = (
         cls.error_class in ("ssrf_blocked", "turn_limit")
-        or cls.failure_kind in ("client_not_allowed", "provider_quota_exhausted")
+        or cls.failure_kind in ("client_not_allowed", "provider_quota_exhausted", "dns_resolution_failed")
         or (cls.is_client_4xx and match_custom_error_rule(script, status_code=cls.status_code, body_text=clean_err) is None)
     )
     streak = 1 if skip_streak else record_cred_failure(cid, lid)

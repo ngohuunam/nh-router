@@ -1,5 +1,13 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
+**Bản vá hiện hành `0.5.19` (2026-11-29):** Studio Inspector mặc định trống khi chưa có lựa chọn đã lưu; khôi phục leg/lane/hook/sub-chain theo từng user trong trình duyệt, loại bỏ lựa chọn không còn hợp lệ và ưu tiên leg điều hướng tường minh. Bổ sung 12 test hồi quy; đồng bộ phiên bản và rebuild UI `0.5.19`.
+
+**Bản vá trước `0.5.18` (2026-11-29):** vá 3 lỗi `INV-20261129-001`: tách `dns_resolution_failed` khỏi `ssrf_blocked` (giữ fail-closed + Cache-Safe `retry(1)` + `upstream_dns` + `skip_streak`), bọc `prepare_pinned_target()` bằng `anyio.to_thread.run_sync`, và đo `t0` trước DNS resolve; `57/57` atom tests L0/L2/L3 PASS + rebuild `ui/dist/` `0.5.18`.
+
+**Bản vá trước `0.5.17` (2026-11-29):** sửa modal User giật/chớp: chờ render form trước `show()` và giữ body trong animation đóng; thêm 2 test hồi quy ở `app.test.ts`. UI build `0.5.17`.
+
+**Bản vá trước `0.5.16` (2026-11-29):** sửa 4 lỗi audit Workspace: đồng bộ active user giữa tab, URL Logs sau đổi user, mặc định collapse cho user mới và cleanup ownership khi CLI xóa client. Các số liệu `0.5.15` bên dưới là baseline trước bản vá.
+
 > **Nạp tự động cho mọi AI Coding Agent** (Claude Code, Cursor, Cline, Codex, Antigravity, Hermes...).  
 > **Triết lý lõi:** Router chỉ định tuyến, dịch giao thức 4×4 (`protocol-bridge 1.0.0`) và ghi log siêu dữ liệu (không quản lý hay cắt xén context). **CLI `nhctl` là bề mặt chính (Agent-First); Web UI (`ui/dist/`) & REST API là bề mặt phụ.**
 

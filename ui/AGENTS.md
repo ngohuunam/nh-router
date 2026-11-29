@@ -1,5 +1,13 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
+**Bản vá hiện hành `0.5.19` (2026-11-29):** Studio Inspector mặc định trống khi chưa có lựa chọn đã lưu; khôi phục leg/lane/hook/sub-chain theo từng user trong trình duyệt, loại bỏ lựa chọn không còn hợp lệ và ưu tiên leg điều hướng tường minh. Bổ sung 12 test hồi quy; đồng bộ phiên bản và rebuild UI `0.5.19`.
+
+**Bản vá trước `0.5.18` (2026-11-29):** đồng bộ phiên bản và rebuild `ui/dist/` `0.5.18` cho bản vá backend `INV-20261129-001` (không thay đổi `ui/src/`).
+
+**Bản vá trước `0.5.17` (2026-11-29):** modal User chờ form render trước khi mở và giữ DOM khi đóng, tránh thay đổi chiều cao giữa animation; hủy pending open khi đã đóng. Thêm 2 test hồi quy trong `app.test.ts`; UI build `0.5.17`.
+
+**Bản vá trước `0.5.16` (2026-11-29):** đồng bộ active user qua `storage` giữa các tab; khôi phục URL Logs theo user mới; collapse chưa có state trở về giá trị `open` ban đầu. Test hồi quy trong `ui-state-users.test.ts`; số liệu `0.5.15` bên dưới là baseline.
+
 > **Đọc file này ĐẦU TIÊN khi chạm vào `d:\Code\nh-router\ui\`.** Nó là điểm vào: thứ tự đọc tài liệu,
 > lệnh copy-paste, cái SAI đã biết và điều kiện dừng. Chi tiết quy trình nằm ở guide — file này
 > KHÔNG chép lại, chỉ trỏ và cảnh báo.

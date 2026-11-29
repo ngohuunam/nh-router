@@ -27,12 +27,13 @@ export class NhCollapsible extends LitElement {
     return this;
   }
 
+  private _defaultOpen: boolean | undefined;
+
   private _readPersistedOpen(): void {
     if (!this.storageKey) return;
     try {
       const saved = localStorage.getItem(getUserStorageKey(`nh_col_${this.storageKey}`));
-      if (saved === "1") this.open = true;
-      else if (saved === "0") this.open = false;
+      this.open = saved === "1" ? true : saved === "0" ? false : (this._defaultOpen ?? false);
     } catch {
       // Ignore storage error
     }
@@ -44,6 +45,7 @@ export class NhCollapsible extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
+    this._defaultOpen ??= this.open;
     this._readPersistedOpen();
     if (typeof window !== "undefined") {
       window.addEventListener("nh-user-changed", this._onUserChanged);

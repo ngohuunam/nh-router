@@ -6,7 +6,7 @@ Tx: owner
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_upstream_http_executor.py
-Verified At: 2026-11-27
+Verified At: 2026-11-29
 
 ## 1. Trách Nhiệm Nguyên Tử
 Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x credential)` (`RC04`) cùng `L2/error_script_engine`, bảo vệ SSRF & DNS-TOCTOU IP pinning (`L0/ssrf_net_guard`, `follow_redirects=False`), phục hồi đơn-lần HTTP 400 (`RC11`) cho cả non-stream lẫn stream pre-byte (`await resp.aread()` + đóng stream cũ trước khi retry), điều phối semaphore đồng thời cho SSE stream (`stream_max_concurrency` / `stream_slot_wait_sec` -> `503 StreamConcurrencyError`) với `OpenUpstreamStream.aclose()` giải phóng idempotent, đồng bộ SQLite credential/provider quota (`Tx: owner`) + `refresh_snapshot_from_db`, và passthrough JSON cho `/v1/images/generations`, `/v1/videos/generations`.
@@ -29,7 +29,7 @@ Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x crede
   - `async def execute_media_passthrough(endpoint_path: str, payload: Mapping[str, Any], selection: RouteSelection, *, http_client: httpx.AsyncClient | None = None, options: ExecutionOptions | None = None) -> UpstreamExecutionOutcome`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
-- Mọi URL outbound (bao gồm retry `RC11` và `execute_media_passthrough`) đi qua `inspect_outbound_url(..., resolve_dns=opts.ssrf_resolve_dns)` và `follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS` (`False`). `SsrfBlockedError` chuyển thẳng `next_leg` (không retry trên cùng leg).
+- Mọi URL outbound (bao gồm retry `RC11` và `execute_media_passthrough`) đi qua `inspect_outbound_url(..., resolve_dns=opts.ssrf_resolve_dns)` trong threadpool (`anyio.to_thread.run_sync`) và `follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS` (`False`). Vi phạm SSRF thật (`SsrfBlockedError` ngoài `dns_resolution_failed`) chuyển thẳng `next_leg` (không retry trên cùng leg); riêng `dns_resolution_failed` được phân loại lỗi mạng `5xx` để giữ Cache-Safe `retry(1)` và không tăng failure streak.
 - Khi `http_client._transport` là `httpx.AsyncHTTPTransport` (không có `_mounts`) hoặc `pin_dns_ip=True`, URL được ghim về IP đã kiểm tra (`pinned_url`) kèm `Host: host_header` và `extensions={"sni_hostname": ...}` để triệt tiêu DNS rebinding TOCTOU.
 - `OutboundClientError` dừng ngay (`400`, `outcome_category="client_4xx"`, không failover); `OutboundLegPolicyError` chuyển sang leg tiếp theo (theo dõi `any_leg_dispatched` + `last_resp_err_body` để lỗi `502`/upstream từ leg đã gọi thật không bị che bởi `CapabilityViolationError` từ leg bị skip trước đó; chỉ khi mọi leg đều từ chối bởi policy mới trả `last_cap_err.http_status` + `to_error_dict()`); `OutboundCredentialError` kích hoạt `ErrorScriptCursor`.
 - Truyền `warnings=rec_warnings` vào `build_recovery_request(..., err_raw)` (giữ nguyên raw `str`/`bytes` khi HTTP 400 non-JSON / JSON array), đồng bộ lại `ctx.attempt_no` qua `sync_attempt_log_context(len(attempts) + 1)` sau khi `send_upstream_attempt` (kể cả RC11 retry) trả về, re-slice `att_w` sau `handle_stream_success` để giữ `cres.warnings` trên nhánh lỗi, cộng thời gian `stream_consumer` vào `ms`, và truyền `stream_wire_trace` vào `UpstreamExecutionOutcome`.
@@ -40,5 +40,5 @@ Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x crede
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_upstream_http_executor.py tests/atoms/test_arch_guard.py`
-- Passed: `26/26` (`test_L3_upstream_http_executor.py`) PASS (`2026-11-27`), `atom.py` `248` dòng (`<= 250`).
+- Passed: `28/28` (`test_L3_upstream_http_executor.py`) PASS (`2026-11-29`), `atom.py` `248` dòng (`<= 250`).
 - Đã verify: Live TCP `AsyncHTTPTransport` với `mock_lab` External (`39/39`) và `RouterConformanceHarness` (`7/7 + RC11`).

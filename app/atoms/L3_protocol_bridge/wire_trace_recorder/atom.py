@@ -69,6 +69,8 @@ def classify_error_stage(
         return {"code": "client_inbound", "label": "Client gửi sai (4xx)", "source": "client_inbound"}
     if ec == "client_disconnected" or st == 499:
         return {"code": "client_disconnect", "label": "Client tự ngắt (499)", "source": "client_disconnect"}
+    if _att_attr(last_a, "error_code", "") == "dns_resolution_failed":
+        return {"code": "upstream_dns", "label": "Lỗi phân giải DNS", "source": "upstream_network"}
     if ec == "ssrf_blocked":
         return {"code": "ssrf_guard", "label": "SSRF guard chặn", "source": "ssrf_guard"}
     if ec == "timeout" or st == 504:

@@ -306,6 +306,7 @@ export class NhScreenLogs extends LitElement {
     this.diagFilter = saved?.diagFilter ? { ...EMPTY_DIAG_FILTER, ...saved.diagFilter } : { ...EMPTY_DIAG_FILTER };
     this.sysFilter = saved?.sysFilter ? { ...EMPTY_SYS_FILTER, ...saved.sysFilter } : { ...EMPTY_SYS_FILTER };
     this._sanitizeSortForView(this.viewMode);
+    this._persistState();
     this.page = 1;
     this.newRowsCount = 0;
     this._clearExpandedCaches();

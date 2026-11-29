@@ -206,6 +206,8 @@ def classify_and_record_turn_failure(
     ctype: str, ts: float, opts: ExecutionOptions, sse_terminal: bool = False,
 ) -> FailureClassification:
     if isinstance(net_exc, SsrfBlockedError):
+        if net_exc.code == "dns_resolution_failed":
+            return FailureClassification("5xx", "dns_resolution_failed", 502, force_next_leg=False, reason=clean_err)
         return FailureClassification("ssrf_blocked", "ssrf_blocked", 502, force_next_leg=True, reason=clean_err)
     active_c = next((c for c in cand.credentials if _cid(c) == cid), cand.credentials[0] if cand.credentials else None)
     tl_pats = _f(cand.provider, "turn_limit_error_patterns", ()) or ()

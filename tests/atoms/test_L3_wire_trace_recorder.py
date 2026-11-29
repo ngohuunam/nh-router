@@ -22,6 +22,18 @@ def test_classify_error_stage_covers_all_sources() -> None:
     assert classify_error_stage(outcome_category="client_4xx", status_code=400)["code"] == "client_inbound"
     assert classify_error_stage(outcome_category="final_error", status_code=499, error_class="client_disconnected")["code"] == "client_disconnect"
     assert classify_error_stage(outcome_category="final_error", status_code=502, error_class="ssrf_blocked")["code"] == "ssrf_guard"
+    assert classify_error_stage(
+        outcome_category="final_error", status_code=502, error_class="5xx",
+        attempts=[{"attempt_kind": "upstream_call", "error_code": "dns_resolution_failed"}],
+    ) == {"code": "upstream_dns", "label": "Lỗi phân giải DNS", "source": "upstream_network"}
+    assert classify_error_stage(
+        outcome_category="final_error", status_code=502, error_class="ssrf_blocked",
+        attempts=[{"attempt_kind": "upstream_call", "error_code": "dns_resolution_failed"}],
+    )["code"] == "upstream_dns"
+    assert classify_error_stage(
+        outcome_category="final_error", status_code=502, error_class="ssrf_blocked",
+        attempts=[{"attempt_kind": "upstream_call", "error_code": "blocked_ip"}],
+    )["code"] == "ssrf_guard"
 
     t_pre = classify_error_stage(outcome_category="final_error", status_code=504, error_class="timeout", stream_started=False)
     t_mid = classify_error_stage(outcome_category="final_error", status_code=504, error_class="timeout", stream_started=True)

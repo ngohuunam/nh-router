@@ -829,6 +829,9 @@ describe("M5 Feature Suite (Items 1, 2, 3, 5)", () => {
       expect(studio.querySelector('nh-leg-card[leg-id="L1"]')).not.toBeNull();
     });
 
+    studio.querySelector("nh-leg-card")!.dispatchEvent(new CustomEvent("nh-leg-select"));
+    await studio.updateComplete;
+
     // Add a draft hook so draft bar ("Hủy thay đổi") appears
     const hookPopover = Array.from(studio.querySelectorAll("nh-popover")).find(
       (p) => p.getAttribute("trigger-label") === "+ Hook",
@@ -958,6 +961,9 @@ describe("M5 Feature Suite (Items 1, 2, 3, 5)", () => {
     await vi.waitFor(() => {
       expect(studio.querySelectorAll("nh-collapsible").length).toBe(2);
     });
+
+    studio.querySelector("nh-leg-card")!.dispatchEvent(new CustomEvent("nh-leg-select"));
+    await studio.updateComplete;
 
     // Select hook hB in second template tpl-b and edit hookDraft
     const lanes = Array.from(studio.querySelectorAll("nh-collapsible"));
@@ -1193,9 +1199,10 @@ describe("M5 Feature Suite (Items 1, 2, 3, 5)", () => {
 
     const studio = document.createElement("nh-screen-studio") as NhScreenStudio;
     document.body.appendChild(studio);
-    await vi.waitFor(() => {
-      expect(studio.querySelector('[data-inspector-blocked-keys="XING-3"]')).not.toBeNull();
-    });
+    await vi.waitFor(() => expect(studio.querySelector("nh-leg-card")).not.toBeNull());
+    studio.querySelector("nh-leg-card")!.dispatchEvent(new CustomEvent("nh-leg-select"));
+    await studio.updateComplete;
+    expect(studio.querySelector('[data-inspector-blocked-keys="XING-3"]')).not.toBeNull();
 
     const blockedBox = studio.querySelector('[data-inspector-blocked-keys="XING-3"]')!;
     expect(blockedBox.textContent).toContain("Dead");
@@ -1445,6 +1452,9 @@ describe("M5 Feature Suite (Items 1, 2, 3, 5)", () => {
     const cardsL1 = Array.from(studio.querySelectorAll<HTMLElement>('nh-leg-card[leg-id="L1"]'));
     const cardA = cardsL1[0]!;
     const cardB = cardsL1[1]!;
+
+    cardA.dispatchEvent(new CustomEvent("nh-leg-select"));
+    await studio.updateComplete;
 
     // Toggle L1 OFF on Dây A via inline switch
     cardA.querySelector<HTMLInputElement>('input[role="switch"]')!.click();

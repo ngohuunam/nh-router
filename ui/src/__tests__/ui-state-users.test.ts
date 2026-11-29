@@ -4,6 +4,7 @@ import type { NhCollapsible } from "../components/common/collapsible";
 import { loadSavedPresets, persistSavedPresets } from "../components/logs/filter-bar";
 import { applyThemeMode, getThemeMode } from "../lib/theme";
 import {
+  ACTIVE_USER_STORAGE_KEY,
   ALL_USERS_ID,
   EMPTY_SCOPE_CLIENT_ID,
   getActiveUserId,
@@ -81,6 +82,7 @@ describe("Per-browser per-user UI state & workspace filtering", () => {
     expect(getThemeMode()).toBe("auto");
     expect(loadSavedPresets()).toEqual([]);
     expect(loadLogsSessionState()).toBeNull();
+    expect(col.open).toBe(false);
 
     setActiveUserId("huy");
     await col.updateComplete;
@@ -271,6 +273,79 @@ describe("Per-browser per-user UI state & workspace filtering", () => {
     await vi.waitFor(() => {
       expect(store.client_owners["cli-2"]).toBe("qa");
     });
+  });
+
+  it("syncs the displayed user and theme after another tab changes or clears localStorage", async () => {
+    const config = { version: 1, users: [{ id: "huy", name: "Huy" }, { id: "qa", name: "QA" }], client_owners: {} };
+    setWorkspaceConfigLocal(config);
+    setActiveUserId("huy");
+    localStorage.setItem("nh_u_qa::color-scheme", "dark");
+    window.history.replaceState(null, "", "#providers");
+    vi.stubGlobal("EventSource", class { addEventListener() {} close() {} });
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => url === "/api/ui/users" ? config : { providers: [], legs: [], version: UI_VERSION },
+    })));
+    const app = document.createElement("nh-app") as NhApp;
+    document.body.appendChild(app);
+    await vi.waitFor(() => expect(app.querySelector<HTMLSelectElement>(".nh-user-select")?.value).toBe("huy"));
+
+    localStorage.setItem(ACTIVE_USER_STORAGE_KEY, "qa");
+    window.dispatchEvent(new StorageEvent("storage", {
+      key: ACTIVE_USER_STORAGE_KEY, oldValue: "huy", newValue: "qa", storageArea: localStorage,
+    }));
+    await app.updateComplete;
+    expect(app.querySelector<HTMLSelectElement>(".nh-user-select")?.value).toBe("qa");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(getActiveUserId()).toBe("qa");
+
+    localStorage.clear();
+    window.dispatchEvent(new StorageEvent("storage", { key: null, storageArea: localStorage }));
+    await app.updateComplete;
+    expect(app.querySelector<HTMLSelectElement>(".nh-user-select")?.value).toBe(ALL_USERS_ID);
+  });
+
+  it("replaces the previous user's Logs URL before a reload", async () => {
+    setWorkspaceConfigLocal({
+      version: 1, users: [{ id: "huy", name: "Huy" }, { id: "qa", name: "QA" }],
+      client_owners: { "cli-a": "huy", "cli-b": "qa" },
+    });
+    setActiveUserId("huy");
+    window.history.replaceState(null, "", "#logs?client_id=cli-a");
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      calls.push(url);
+      return { ok: true, json: async () => ({ total: 0, summary: {}, items: [], clients: [], providers: [], legs: [], tags: [] }) };
+    }));
+    const logs = document.createElement("nh-screen-logs") as NhScreenLogs;
+    document.body.appendChild(logs);
+    await logs.updateComplete;
+    setActiveUserId("qa");
+    await logs.updateComplete;
+    expect(window.location.hash).not.toContain("cli-a");
+    logs.remove();
+    calls.length = 0;
+    const reloaded = document.createElement("nh-screen-logs") as NhScreenLogs;
+    document.body.appendChild(reloaded);
+    await vi.waitFor(() => expect(calls.some((url) => url.includes("/api/logs/requests?") && url.includes("client_id=cli-b"))).toBe(true));
+  });
+
+  it("restores a default-open collapsible for a user without saved state", async () => {
+    setActiveUserId("huy");
+    const col = document.createElement("nh-collapsible") as NhCollapsible;
+    col.variant = "lane";
+    col.open = true;
+    col.storageKey = "default-open";
+    document.body.appendChild(col);
+    await col.updateComplete;
+    col.querySelector<HTMLButtonElement>(".nh-collapsible__trigger")!.click();
+    expect(col.open).toBe(false);
+    setActiveUserId("qa");
+    await col.updateComplete;
+    expect(col.open).toBe(true);
+    setActiveUserId("huy");
+    await col.updateComplete;
+    expect(col.open).toBe(false);
   });
 
   it("scopes Logs API queries and short-circuits empty user scopes cleanly", async () => {

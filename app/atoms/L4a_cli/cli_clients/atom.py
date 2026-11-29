@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import argparse
 import sqlite3
-from contextlib import closing
+from contextlib import closing, suppress
 from typing import Any
 
 from app.atoms.L0_foundation.principal_auth import (
@@ -27,6 +27,7 @@ from app.atoms.L1_persistence.repo_catalog_clients import (
 )
 from app.atoms.L1_persistence.repo_routing_drafts import list_templates
 from app.atoms.L1_persistence.sqlite_tx import read_transaction, transaction
+from app.atoms.L1_persistence.ui_users_store import prune_client_owner
 from app.atoms.L4a_cli.cli_runtime import (
     EXIT_VALIDATION,
     CliCommandError,
@@ -34,6 +35,7 @@ from app.atoms.L4a_cli.cli_runtime import (
     notify_daemon_reload,
     open_cli_db,
 )
+from app.config import get_settings
 
 
 def _parse_bool(raw: Any) -> bool:
@@ -118,6 +120,8 @@ def _cmd_client_delete(ns: argparse.Namespace, ctx: InvocationContext) -> CliRes
     with closing(open_cli_db()) as conn:
         with transaction(conn) as tx:
             delete_client(tx, ns.client_id)
+    with suppress(OSError):
+        prune_client_owner(get_settings().ui_users_path, ns.client_id)
     return CliResult(
         data={"deleted": True, "client_id": ns.client_id, **notify_daemon_reload()},
         command="client delete",

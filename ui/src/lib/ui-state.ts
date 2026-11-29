@@ -28,6 +28,11 @@ export interface LocalUserUiState {
     expandedLegs?: Record<string, boolean>;
   };
   logs?: Record<string, unknown>;
+  studio?: {
+    legId?: string;
+    tplId?: string;
+    chainNode?: { tplId: string; index: number } | null;
+  };
 }
 
 let _workspace: UiWorkspaceConfig = { version: 1, users: [], client_owners: {} };
@@ -207,6 +212,19 @@ export function setActiveUserId(userId: string): void {
   if (next !== prev && typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("nh-user-changed", { detail: { userId: next, prevUserId: prev } }));
   }
+}
+
+// Storage events fire only in other documents; reuse the same user-change path
+// without writing back to storage (which could race with a newer selection).
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event: StorageEvent) => {
+    if (event.storageArea !== localStorage || (event.key !== ACTIVE_USER_STORAGE_KEY && event.key !== null)) return;
+    const prevUserId = (event.oldValue || "").trim().toLowerCase() || ALL_USERS_ID;
+    const userId = getActiveUserId();
+    if (event.key === null || userId !== prevUserId) {
+      window.dispatchEvent(new CustomEvent("nh-user-changed", { detail: { userId, prevUserId } }));
+    }
+  });
 }
 
 export function getUserStorageKey(baseKey: string, userId: string = getActiveUserId()): string {

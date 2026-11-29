@@ -142,6 +142,8 @@ describe("turn-limit UI & helpers (v0.4.0)", () => {
     await new Promise((r) => setTimeout(r, 15));
     await el.updateComplete;
 
+    el.querySelector("nh-leg-card")!.dispatchEvent(new CustomEvent("nh-leg-select"));
+    await el.updateComplete;
     expect(el.textContent || "").toContain("≤ 8/10 lượt");
     const simDlg = el.querySelector<HTMLElement>("#studio-sim-dlg");
     const turnField = Array.from(simDlg!.querySelectorAll("nh-form-field")).find((f) => f.getAttribute("label")?.includes("Số lượt đã gọi"));
@@ -224,6 +226,9 @@ describe("turn-limit UI & helpers (v0.4.0)", () => {
     await vi.waitFor(() => {
       expect(studio.querySelector("nh-leg-card")).not.toBeNull();
     });
+
+    studio.querySelector("nh-leg-card")!.dispatchEvent(new CustomEvent("nh-leg-select"));
+    await studio.updateComplete;
 
     // Template-level stop_on_turn_limit switch & badge must be gone
     const insp = studio.querySelector(".nh-studio-inspector")!;

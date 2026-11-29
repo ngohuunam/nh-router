@@ -1,7 +1,11 @@
 # COMPONENT-DEV-GUIDE.md — Quy trình phát triển bộ component UI (Lit + Vite)
 
 **Phiên bản:** `1.2-nh-router`
-**Ngày lập:** `2026-11-21` · **Cập nhật:** `2026-11-22`
+**Ngày lập:** `2026-11-21` · **Cập nhật:** `2026-11-29`
+
+Bản vá `0.5.17`: khi dùng `nh-dialog`, render body trước `show()` và giữ body trong animation thoát; không gate nội dung bằng trạng thái mở. Modal User được sửa tại shell, giữ nguyên API/CSS của component.
+
+Bản vá `0.5.16`: persistence của `nh-collapsible` khôi phục giá trị `open` ban đầu cho user chưa có state, giữ public API/hình thức; test default-open/default-closed trong `ui-state-users.test.ts`. Toàn bộ UI `192/192` tests PASS.
 **Nguồn:** điều chỉnh từ bản guide `1.1` do người dùng cung cấp cùng ngày. **Hai điều chỉnh đã chốt** so với bản 1.1:
 
 1. **File nguồn đặt tên theo tag** (`nh-button.ts` thay vì `button.ts` trong mẫu gốc) — tên file = tên tag = grep 1-hop, khớp pattern `nh-command-palette.ts` sẵn có và triết lý đặt tên `1-Hop Glob` (`A4`) của backend.

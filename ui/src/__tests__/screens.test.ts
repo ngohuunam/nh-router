@@ -177,6 +177,10 @@ describe("Production Screens (§10–§17)", () => {
     document.body.appendChild(el);
     await vi.waitFor(() => {
       expect(el.querySelector("nh-leg-card")).not.toBeNull();
+    });
+    el.querySelector("nh-leg-card")!.dispatchEvent(new CustomEvent("nh-leg-select"));
+    await el.updateComplete;
+    await vi.waitFor(() => {
       const inspText = el.querySelector(".nh-studio-inspector")?.textContent || "";
       expect(inspText).toContain("Claude Sonnet");
       expect(inspText).toContain("A-1");
@@ -327,6 +331,11 @@ describe("Production Screens (§10–§17)", () => {
 
     const el = document.createElement("nh-screen-studio") as NhScreenStudio;
     document.body.appendChild(el);
+    await vi.waitFor(() => {
+      expect(el.querySelector("nh-leg-card")).not.toBeNull();
+    });
+    el.querySelector("nh-leg-card")!.dispatchEvent(new CustomEvent("nh-leg-select"));
+    await el.updateComplete;
     await vi.waitFor(() => {
       const insp = el.querySelector(".nh-studio-inspector");
       expect(insp).not.toBeNull();
