@@ -2,6 +2,16 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.5.20] - 2026-11-29
+
+> Agent: **Antigravity** · Session Ref: `654ce87b-0f31-4982-9c3f-d55582a7b2fc`
+
+### Fixed — `404`/`405` Tự Động `next_leg` & Sửa Nhãn Nhầm `upstream_turn_limit` Trong `NH_WIRE_TRACE` (`INV-20261129-002`)
+
+- **`app/atoms/L2_domain/error_script_classifier/atom.py`:** Trong `classify_upstream_failure()`, tách `HTTP 404` và `HTTP 405` (lỗi endpoint/method/model cấu hình sai ở cấp leg/provider) thành `FailureClassification("4xx", f"upstream_http_{code}", code, is_client_4xx=False, force_next_leg=True)` tương tự `403 client_not_allowed`: tự động chuyển sang leg dự phòng (`next_leg`) mà không phạt/cooldown key, đồng thời giữ `400`/`422` (lỗi payload) ở `is_client_4xx=True` (`stop`). Custom rule theo `status_codes` trên leg (nếu có) vẫn được ưu tiên.
+- **`app/atoms/L3_protocol_bridge/wire_trace_recorder/atom.py`:** Trong `classify_error_stage()`, sửa nhánh `outcome_category == "client_4xx"` để không quét `gate_reason` của các attempt `gate_blocked` trước đó khi `last_a` là `upstream_call` non-turn-limit `4xx` — chấm dứt lỗi gán nhầm `upstream_turn_limit` ("Hết lượt prompt (upstream → 400)") cho `404 Not Found` sau khi leg trước vừa xoay gate (`INV-20261129-002`).
+- **Hồ sơ & Tests:** Thêm hồ sơ [`INV-20261129-002`](file:///d:/Code/nh-router/docs/investigations/cases/INV-20261129-002-xing5-turn-limit-failover-to-cli1-404-misclassified.md), cập nhật [`docs/investigations/INDEX.md`](file:///d:/Code/nh-router/docs/investigations/INDEX.md), bổ sung unit test hồi quy ở `tests/atoms/test_L2_error_script_classifier.py` (`7/7` PASS) và `tests/atoms/test_l3_wire_trace_recorder.py`, đồng bộ phiên bản `0.5.20` và rebuild `ui/dist/`.
+
 ## [0.5.19] - 2026-11-29
 
 ### Fixed — Studio Inspector khôi phục lựa chọn thay vì tự chọn ANT-1

@@ -1,6 +1,8 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.5.19` (`v0.5.19-greenfield`)
+**Phiên bản:** `0.5.20` (`v0.5.20-greenfield`)
+
+**Bản vá 0.5.20:** Tách `404`/`405` (lỗi endpoint/method/model của leg/provider) thành `is_client_4xx=False`, `force_next_leg=True` không cooldown key (giữ `400`/`422` ở `stop`), và sửa `wire_trace_recorder.classify_error_stage()` không lấy `gate_reason` của attempt `gate_blocked` trước đó gán nhầm `upstream_turn_limit` cho `upstream_call` `4xx` (`INV-20261129-002`). Rebuild `ui/dist/` `0.5.20`.
 
 **Bản vá 0.5.19:** Studio Inspector không tự chọn leg/template đầu tiên. Lựa chọn leg/lane/hook/sub-chain được lưu riêng theo user trong trình duyệt; khôi phục khi mở lại hoặc đổi user, bỏ qua state sai/hết hiệu lực, và ưu tiên leg được yêu cầu qua điều hướng. Thêm 12 test hồi quy và rebuild UI `0.5.19`.
 

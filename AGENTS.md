@@ -1,6 +1,8 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Bản vá hiện hành `0.5.19` (2026-11-29):** Studio Inspector mặc định trống khi chưa có lựa chọn đã lưu; khôi phục leg/lane/hook/sub-chain theo từng user trong trình duyệt, loại bỏ lựa chọn không còn hợp lệ và ưu tiên leg điều hướng tường minh. Bổ sung 12 test hồi quy; đồng bộ phiên bản và rebuild UI `0.5.19`.
+**Bản vá hiện hành `0.5.20` (2026-11-29):** Tách `404`/`405` (lỗi endpoint/method/model của leg/provider) sang `next_leg` không phạt key (`error_script_classifier`) và sửa `wire_trace_recorder.classify_error_stage()` không lấy `gate_reason` của attempt `gate_blocked` trước đó gán nhầm `upstream_turn_limit` cho `upstream_call` `4xx` (`INV-20261129-002`). Đồng bộ phiên bản và rebuild `ui/dist/` `0.5.20`.
+
+**Bản vá trước `0.5.19` (2026-11-29):** Studio Inspector mặc định trống khi chưa có lựa chọn đã lưu; khôi phục leg/lane/hook/sub-chain theo từng user trong trình duyệt, loại bỏ lựa chọn không còn hợp lệ và ưu tiên leg điều hướng tường minh. Bổ sung 12 test hồi quy; đồng bộ phiên bản và rebuild UI `0.5.19`.
 
 **Bản vá trước `0.5.18` (2026-11-29):** vá 3 lỗi `INV-20261129-001`: tách `dns_resolution_failed` khỏi `ssrf_blocked` (giữ fail-closed + Cache-Safe `retry(1)` + `upstream_dns` + `skip_streak`), bọc `prepare_pinned_target()` bằng `anyio.to_thread.run_sync`, và đo `t0` trước DNS resolve; `57/57` atom tests L0/L2/L3 PASS + rebuild `ui/dist/` `0.5.18`.
 

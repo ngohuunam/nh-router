@@ -4,7 +4,7 @@
 
 # nh-router
 
-**Phiên bản hiện tại: `0.5.19`.** Studio Inspector mặc định trống nếu chưa có state; khôi phục mục đã mở theo từng user trong trình duyệt và ưu tiên leg được chỉ định khi điều hướng. Bao gồm bản vá DNS/Cache-Safe `0.5.18` (`INV-20261129-001`).
+**Phiên bản hiện tại: `0.5.20`.** Tách `404`/`405` (lỗi endpoint/method/model của leg/provider) sang `next_leg` không phạt key và sửa nhãn `NH_WIRE_TRACE` không gán nhầm `upstream_turn_limit` (`INV-20261129-002`). Bao gồm bản vá Studio Inspector `0.5.19` và bản vá DNS/Cache-Safe `0.5.18` (`INV-20261129-001`).
 
 **Bản vá trước `0.5.17`:** Sửa modal User giật/chớp khi mở và đóng bằng cách giữ ổn định nội dung xuyên suốt animation.
 

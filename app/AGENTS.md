@@ -1,6 +1,8 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.5.19-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.5.20-greenfield`)
 
-**Bản vá hiện hành `0.5.19` (2026-11-29):** Studio Inspector mặc định trống khi chưa có lựa chọn đã lưu; khôi phục leg/lane/hook/sub-chain theo từng user trong trình duyệt, loại bỏ lựa chọn không còn hợp lệ và ưu tiên leg điều hướng tường minh. Bổ sung 12 test hồi quy; đồng bộ phiên bản và rebuild UI `0.5.19`.
+**Bản vá hiện hành `0.5.20` (2026-11-29):** Tách `404`/`405` thành `is_client_4xx=False`, `force_next_leg=True` không phạt key trong `L2/error_script_classifier`, và sửa `L3/wire_trace_recorder.classify_error_stage()` không gán nhầm `upstream_turn_limit` cho `upstream_call` `4xx` sau `gate_blocked` (`INV-20261129-002`).
+
+**Bản vá trước `0.5.19` (2026-11-29):** Studio Inspector mặc định trống khi chưa có lựa chọn đã lưu; khôi phục leg/lane/hook/sub-chain theo từng user trong trình duyệt, loại bỏ lựa chọn không còn hợp lệ và ưu tiên leg điều hướng tường minh. Bổ sung 12 test hồi quy; đồng bộ phiên bản và rebuild UI `0.5.19`.
 
 **Bản vá trước `0.5.18` (2026-11-29):** vá 3 lỗi `INV-20261129-001` (`upstream_attempt_io`, `upstream_stream_outcome`, `wire_trace_recorder`, `upstream_http_probe`): tách `dns_resolution_failed` khỏi `ssrf_blocked` (giữ fail-closed + Cache-Safe `retry(1)` + `skip_streak` + nhãn `upstream_dns`), bọc `prepare_pinned_target()` bằng `anyio.to_thread.run_sync(partial(...))`, và đặt `t0` trước DNS để ghi đúng `attempt.latency_ms`.
 

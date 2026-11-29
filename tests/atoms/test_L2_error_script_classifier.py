@@ -112,6 +112,31 @@ def test_classify_403_client_not_allowed_fails_over_without_killing_keys() -> No
     assert cls_500.error_class == "5xx"
 
 
+def test_classify_404_and_405_fail_over_without_killing_keys() -> None:
+    from app.atoms.L2_domain.error_script_engine import step_error_script
+
+    keys = [{"id": "k1", "status": "active", "key_generation": 1}, {"id": "k2", "status": "active", "key_generation": 1}]
+    for code in (404, 405):
+        cls = classify_upstream_failure(status_code=code, body_text='{"error":"Not Found","success":false}')
+        assert cls.error_class == "4xx"
+        assert cls.failure_kind == f"upstream_http_{code}"
+        assert cls.status_code == code
+        assert cls.is_client_4xx is False
+        assert cls.force_next_leg is True
+
+        cur = ErrorScriptCursor("CLI-1", "k1", 1, ("k1",))
+        dec = step_error_script(cur, cls, None, available_keys=keys, now=100.0)
+        assert dec.directive == "next_leg"
+        assert dec.mutations == ()
+
+    for payload_4xx in (400, 422):
+        cls_bad = classify_upstream_failure(status_code=payload_4xx, body_text="invalid payload")
+        assert cls_bad.is_client_4xx is True
+        assert cls_bad.force_next_leg is False
+        dec_stop = step_error_script(ErrorScriptCursor("CLI-1", "k1", 1, ("k1",)), cls_bad, None, available_keys=keys, now=100.0)
+        assert dec_stop.directive == "stop"
+
+
 def test_persist_credential_success_clears_stale_error_and_expired_cooldown(tmp_path: Path) -> None:
     from app.atoms.L1_persistence.repo_catalog_creds import update_credential_status
 

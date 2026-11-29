@@ -58,13 +58,14 @@ def classify_error_stage(
     if outcome_category == "client_disabled":
         return {"code": "client_disabled", "label": "Client đang tắt", "source": "router_auth"}
     if outcome_category == "client_4xx":
-        if (
-            ec == "turn_limit"
-            or _att_attr(last_a, "error_code", "") == "turn_limit_reached"
-            or any(classify_turn_limit_gate_reason(str(_att_attr(a, "gate_reason", ""))) for a in attempts)
-        ):
-            if _att_attr(last_a, "attempt_kind", "") == "upstream_call":
+        last_is_upstream = _att_attr(last_a, "attempt_kind", "") == "upstream_call"
+        if ec == "turn_limit" or _att_attr(last_a, "error_code", "") == "turn_limit_reached":
+            if last_is_upstream:
                 return {"code": "upstream_turn_limit", "label": "Hết lượt prompt (upstream → 400)", "source": "upstream_turn_limit"}
+            return {"code": "routing_turn_limit", "label": "Hết lượt prompt (Gate → 400)", "source": "router_gate"}
+        if not last_is_upstream and any(
+            classify_turn_limit_gate_reason(str(_att_attr(a, "gate_reason", ""))) for a in attempts
+        ):
             return {"code": "routing_turn_limit", "label": "Hết lượt prompt (Gate → 400)", "source": "router_gate"}
         return {"code": "client_inbound", "label": "Client gửi sai (4xx)", "source": "client_inbound"}
     if ec == "client_disconnected" or st == 499:

@@ -6,7 +6,7 @@ Tx: owner
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L2_error_script_classifier.py
-Verified At: 2026-11-27
+Verified At: 2026-11-29
 
 ## 1. Trách Nhiệm Nguyên Tử
 Phân loại lỗi upstream thành các lớp (`5xx`, `429`, `turn_limit`, `4xx`, `timeout`, `stream_error`, `key_exhausted`), tách riêng `403 client_not_allowed` thành lỗi chính sách `force_next_leg=True` không giết key, nhận diện hết số dư/subscription quota/turn limit (`turn_limit_reached`), khử bí mật trong thông điệp lỗi (`sanitize_error_message`), đọc `key_generation` hiện hành và lưu đột biến credential/provider xuống SQLite (`Tx: owner`).
@@ -23,4 +23,4 @@ Phân loại lỗi upstream thành các lớp (`5xx`, `429`, `turn_limit`, `4xx`
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_error_script_classifier.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `6/6` (`test_L2_error_script_classifier.py`) (`atom.py` `235` lines)
+- Passed: `7/7` (`test_L2_error_script_classifier.py`) (`atom.py` `244` lines)

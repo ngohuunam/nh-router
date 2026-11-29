@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Bóp lượt agent",
+    "description": "Giảm lượt gọi model bằng chỉ dẫn gom việc cố định, turn_batch chỉ đọc (tối đa 16 thao tác) và ngân sách mềm 150 lượt với cảnh báo tăng dần ở 50/70/85/95%. Không khóa gì: notice chỉ ép model và báo người dùng để router chuyển sang model khác. Giữ kiểm tra quyền và hủy của DSH."
+  }
+}

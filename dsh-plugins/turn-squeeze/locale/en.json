@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Turn squeeze",
+    "description": "Cuts model roundtrips with a stable batching policy, read-only turn_batch (up to 16 calls) and a soft 150-turn budget with escalating notices at 50/70/85/95%. Nothing is ever locked: notices pressure the model and inform the user so a router can continue. Keeps DSH permissions and cancellation."
+  }
+}

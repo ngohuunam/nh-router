@@ -1,6 +1,8 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Bản vá hiện hành `0.5.19` (2026-11-29):** Studio Inspector mặc định trống khi chưa có lựa chọn đã lưu; khôi phục leg/lane/hook/sub-chain theo từng user trong trình duyệt, loại bỏ lựa chọn không còn hợp lệ và ưu tiên leg điều hướng tường minh. Bổ sung 12 test hồi quy; đồng bộ phiên bản và rebuild UI `0.5.19`.
+**Bản vá hiện hành `0.5.20` (2026-11-29):** đồng bộ phiên bản và rebuild `ui/dist/` `0.5.20` cho bản vá backend `INV-20261129-002` (không thay đổi `ui/src/`).
+
+**Bản vá trước `0.5.19` (2026-11-29):** Studio Inspector mặc định trống khi chưa có lựa chọn đã lưu; khôi phục leg/lane/hook/sub-chain theo từng user trong trình duyệt, loại bỏ lựa chọn không còn hợp lệ và ưu tiên leg điều hướng tường minh. Bổ sung 12 test hồi quy; đồng bộ phiên bản và rebuild UI `0.5.19`.
 
 **Bản vá trước `0.5.18` (2026-11-29):** đồng bộ phiên bản và rebuild `ui/dist/` `0.5.18` cho bản vá backend `INV-20261129-001` (không thay đổi `ui/src/`).
 

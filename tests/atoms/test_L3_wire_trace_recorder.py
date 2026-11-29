@@ -63,6 +63,21 @@ def test_classify_error_stage_covers_all_sources() -> None:
         outcome_category="client_4xx", status_code=400, error_class="turn_limit",
         attempts=[{"attempt_kind": "gate_blocked", "gate_reason": "Hết lượt prompt Provider (18/20, xoay ở 18)"}],
     )["code"] == "routing_turn_limit"
+    # Prior gate_blocked turn-limit attempt must NOT misclassify a later upstream 4xx call as upstream_turn_limit (INV-20261129-002)
+    assert classify_error_stage(
+        outcome_category="client_4xx", status_code=404, error_class="4xx",
+        attempts=[
+            {"attempt_kind": "gate_blocked", "gate_reason": "Hết lượt phiên Provider (104/105, xoay ở 104)"},
+            {"attempt_kind": "upstream_call", "status_code": 404, "error_class": "4xx", "error_code": ""},
+        ],
+    )["code"] == "client_inbound"
+    assert classify_error_stage(
+        outcome_category="final_error", status_code=404, error_class="4xx",
+        attempts=[
+            {"attempt_kind": "gate_blocked", "gate_reason": "Hết lượt phiên Provider (104/105, xoay ở 104)"},
+            {"attempt_kind": "upstream_call", "status_code": 404, "error_class": "4xx", "error_code": ""},
+        ],
+    )["code"] == "upstream_http_4xx"
     assert classify_error_stage(outcome_category="recovered", status_code=200)["code"] == "recovered"
     assert classify_error_stage(outcome_category="success", status_code=200)["code"] == "ok"
     assert classify_error_stage(outcome_category="final_error", status_code=502, error_class="5xx")["code"] == "upstream_http_5xx"
