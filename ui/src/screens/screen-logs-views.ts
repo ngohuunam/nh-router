@@ -298,9 +298,11 @@ export function renderDiagnosticsView(opts: {
       ${hasAny ? html`<div class="nh-row-wrap"><nh-button size="sm" variant="secondary" label="Đặt lại lọc chẩn đoán" @nh-click=${onReset}></nh-button></div>` : nothing}
     </search>
 
-    ${!loading && items.length === 0
-      ? html`<nh-empty-state heading="Không có sự kiện chẩn đoán nào" description="Thử nới lỏng mức độ hoặc khoảng thời gian."></nh-empty-state>`
-      : html`<div class="nh-card">
+    ${loading && items.length === 0
+      ? html`<nh-loading variant="skeleton" preset="table-row" rows="5"></nh-loading>`
+      : !loading && items.length === 0
+        ? html`<nh-empty-state heading="Không có sự kiện chẩn đoán nào" description="Thử nới lỏng mức độ hoặc khoảng thời gian."></nh-empty-state>`
+        : html`<div class="nh-card">
           <nh-table
             caption="Sự kiện chẩn đoán (Diagnostics)"
             sticky-first-col
@@ -347,9 +349,11 @@ export function renderSystemView(opts: {
       ${hasAny ? html`<div class="nh-row-wrap"><nh-button size="sm" variant="secondary" label="Đặt lại lọc hệ thống" @nh-click=${onReset}></nh-button></div>` : nothing}
     </search>
 
-    ${!loading && items.length === 0
-      ? html`<nh-empty-state heading="Chưa có sự kiện hệ thống nào" description="Các sự kiện khởi động, nạp snapshot và quản trị sẽ hiển thị ở đây."></nh-empty-state>`
-      : html`<div class="nh-card">
+    ${loading && items.length === 0
+      ? html`<nh-loading variant="skeleton" preset="table-row" rows="5"></nh-loading>`
+      : !loading && items.length === 0
+        ? html`<nh-empty-state heading="Chưa có sự kiện hệ thống nào" description="Các sự kiện khởi động, nạp snapshot và quản trị sẽ hiển thị ở đây."></nh-empty-state>`
+        : html`<div class="nh-card">
           <nh-table
             caption="Sự kiện hệ thống (System Events)"
             sticky-first-col

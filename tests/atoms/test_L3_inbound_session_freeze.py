@@ -135,3 +135,40 @@ def test_resolve_turn_id_groups_tool_loops_across_all_4_protocols() -> None:
     sec_tid, sec_src = resolve_turn_id(None, {"messages": [{"role": "user", "content": secret_prompt}]}, request_id="req-sec")
     assert sec_src == "payload:user_turn" and sec_tid.startswith("turn_1_")
     assert secret_prompt not in sec_tid and "SuperSecret" not in sec_tid
+
+
+def test_resolve_turn_id_ignores_dsh_synthetic_user_injections() -> None:
+    s1 = {
+        "model": "gpt-6.1-sol",
+        "input": [
+            {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Fix logs"}]},
+            {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "<system-reminder>ctx</system-reminder>"}]},
+            {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Time sampled while preparing turn 1, step 1: 2026-11-29"}]},
+        ],
+    }
+    s2 = {
+        "model": "gpt-6.1-sol",
+        "input": [
+            *s1["input"],
+            {"type": "function_call", "call_id": "c1", "name": "Read", "arguments": "{}"},
+            {"type": "function_call_output", "call_id": "c1", "output": "ok"},
+            {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "<system-reminder>step 2</system-reminder>"}]},
+            {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Background subagent rev finished"}]},
+            {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Agent lead sent a message: check"}]},
+            {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "background job pwsh-1 finished"}]},
+        ],
+    }
+    s3 = {
+        "model": "gpt-6.1-sol",
+        "input": [
+            *s2["input"],
+            {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "commit + push"}]},
+            {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Time sampled while preparing turn 2, step 1: 2026-11-29"}]},
+        ],
+    }
+    t1_a, src_a = resolve_turn_id(None, s1, request_id="d1")
+    t1_b, src_b = resolve_turn_id(None, s2, request_id="d2")
+    t2, src_c = resolve_turn_id(None, s3, request_id="d3")
+    assert src_a == src_b == src_c == "payload:user_turn"
+    assert t1_a.startswith("turn_1_") and t1_a == t1_b
+    assert t2.startswith("turn_2_") and t2 != t1_a

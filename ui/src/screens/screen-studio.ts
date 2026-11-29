@@ -36,6 +36,7 @@ import {
 } from "../lib/draft-store";
 import { formatTokens } from "../lib/format-vi";
 import { icons } from "../lib/icons";
+import { createReadyLatch, readScreenCache, writeScreenCache } from "../lib/screen-cache";
 import { navigateTo, pushToast } from "../lib/toast-bus";
 import { LEG_CAP_META, parseExtraHeadersText, type TurnLimitScope } from "./screen-providers-dialogs";
 import {
@@ -87,6 +88,16 @@ interface StudioClientInfo {
   assignments?: Record<string, string | null>;
 }
 
+interface StudioCacheData {
+  version: number;
+  liveTemplates: DraftTemplate[];
+  clients: StudioClientInfo[];
+  legs: StudioLeg[];
+  providersMap: Record<string, string>;
+  providersStatusMap: Record<string, string>;
+  providersTurnMap: Record<string, { max?: number | null; allow?: number | null; scope?: TurnLimitScope }>;
+}
+
 const CAP_KEYS: Array<NhLegCapChip["key"]> = ["TEXT", "TOOL", "VISION", "IMAGE", "VIDEO"];
 
 @customElement("nh-screen-studio")
@@ -126,6 +137,11 @@ export class NhScreenStudio extends LitElement {
   @state() private simResult: Record<string, unknown> | null = null;
 
   private _dragCleanup: (() => void) | null = null;
+  private _ready = createReadyLatch();
+
+  get whenReady(): Promise<void> {
+    return this._ready.promise;
+  }
 
   protected createRenderRoot() { return this; }
 
@@ -133,11 +149,20 @@ export class NhScreenStudio extends LitElement {
     super.connectedCallback();
     window.addEventListener("nh-draft-updated", this._onDraftSync as EventListener);
     window.addEventListener("nh-sse-event", this._onSse);
-    void this._load(true);
+    const cached = readScreenCache<StudioCacheData>(this, "studio:data");
+    if (cached) {
+      this._applyLoadedData(cached);
+      this.loading = false;
+      this._ready.resolve();
+      void this._load(false);
+    } else {
+      void this._load(true);
+    }
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this._ready.resolve();
     this._dragCleanup?.();
     this._dragCleanup = null;
     window.removeEventListener("nh-draft-updated", this._onDraftSync as EventListener);
@@ -167,6 +192,41 @@ export class NhScreenStudio extends LitElement {
     }
   };
 
+  private _applyLoadedData(payload: StudioCacheData, prevNodeItem?: ChainItem): void {
+    this.version = payload.version;
+    const active = getActiveDraft();
+    if (active && active.changes_count === 0 && active.base_version !== this.version) {
+      clearEmptyActiveDraft();
+    }
+    this.liveTemplates = payload.liveTemplates;
+    this.clients = payload.clients;
+    this.legs = payload.legs;
+    this.providersMap = payload.providersMap;
+    this.providersStatusMap = payload.providersStatusMap;
+    this.providersTurnMap = payload.providersTurnMap;
+    if (!this.legs.some((l) => l.id === this.selectedLegId)) {
+      const nextLeg = this.focusLegId && this.legs.some((l) => l.id === this.focusLegId) ? this.focusLegId : this.legs[0]?.id;
+      this.selectedLegId = nextLeg || "";
+    }
+    const curTpls = this._templates();
+    if (!curTpls.some((t) => t.id === this.selectedTplId)) this.selectedTplId = curTpls[0]?.id || "";
+    if (this.selectedChainNode) {
+      const nodeTpl = curTpls.find((t) => t.id === this.selectedChainNode!.tplId);
+      const nodeItem = nodeTpl ? getChainItems(nodeTpl)[this.selectedChainNode.index] : undefined;
+      if (!nodeItem || (nodeItem.type !== "hook" && nodeItem.type !== "template")) {
+        this.selectedChainNode = null;
+        this.hookDraft = null;
+      } else if (nodeItem.type === "template") {
+        this.hookDraft = null;
+      } else if (prevNodeItem !== undefined && JSON.stringify(prevNodeItem) !== JSON.stringify(nodeItem)) {
+        this.hookDraft = hookToFormDraft(nodeItem);
+      }
+    }
+    if (!this.clients.some((c) => c.name === this.simClient || c.id === this.simClient)) {
+      this.simClient = this.clients[0]?.name || "";
+    }
+  }
+
   private async _load(showSkeleton: boolean): Promise<void> {
     if (showSkeleton) this.loading = true;
     this.error = "";
@@ -182,42 +242,22 @@ export class NhScreenStudio extends LitElement {
         apiGet<{ version: number; templates: DraftTemplate[]; clients: StudioClientInfo[] }>("/api/routing/state"),
         apiGet<{ providers: Array<{ id: string; name: string; status?: string; max_requests_per_turn?: number | null; allow_requests_per_turn?: number | null; turn_limit_scope?: TurnLimitScope }>; legs: StudioLeg[] }>("/api/routing/catalog"),
       ]);
-      this.version = sRes.version ?? 1;
-      const active = getActiveDraft();
-      if (active && active.changes_count === 0 && active.base_version !== this.version) {
-        clearEmptyActiveDraft();
-      }
-      this.liveTemplates = sRes.templates ?? [];
-      this.clients = sRes.clients ?? [];
-      this.legs = cRes.legs ?? [];
-      this.providersMap = Object.fromEntries((cRes.providers ?? []).map((p) => [p.id, p.name]));
-      this.providersStatusMap = Object.fromEntries((cRes.providers ?? []).map((p) => [p.id, p.status ?? "active"]));
-      this.providersTurnMap = Object.fromEntries((cRes.providers ?? []).map((p) => [p.id, { max: p.max_requests_per_turn, allow: p.allow_requests_per_turn, scope: p.turn_limit_scope }]));
-      if (!this.legs.some((l) => l.id === this.selectedLegId)) {
-        const nextLeg = this.focusLegId && this.legs.some((l) => l.id === this.focusLegId) ? this.focusLegId : this.legs[0]?.id;
-        this.selectedLegId = nextLeg || "";
-      }
-      const curTpls = this._templates();
-      if (!curTpls.some((t) => t.id === this.selectedTplId)) this.selectedTplId = curTpls[0]?.id || "";
-      if (this.selectedChainNode) {
-        const nodeTpl = curTpls.find((t) => t.id === this.selectedChainNode!.tplId);
-        const nodeItem = nodeTpl ? getChainItems(nodeTpl)[this.selectedChainNode.index] : undefined;
-        if (!nodeItem || (nodeItem.type !== "hook" && nodeItem.type !== "template")) {
-          this.selectedChainNode = null;
-          this.hookDraft = null;
-        } else if (nodeItem.type === "template") {
-          this.hookDraft = null;
-        } else if (JSON.stringify(prevNodeItem) !== JSON.stringify(nodeItem)) {
-          this.hookDraft = hookToFormDraft(nodeItem);
-        }
-      }
-      if (!this.clients.some((c) => c.name === this.simClient || c.id === this.simClient)) {
-        this.simClient = this.clients[0]?.name || "";
-      }
+      const payload: StudioCacheData = {
+        version: sRes.version ?? 1,
+        liveTemplates: sRes.templates ?? [],
+        clients: sRes.clients ?? [],
+        legs: cRes.legs ?? [],
+        providersMap: Object.fromEntries((cRes.providers ?? []).map((p) => [p.id, p.name])),
+        providersStatusMap: Object.fromEntries((cRes.providers ?? []).map((p) => [p.id, p.status ?? "active"])),
+        providersTurnMap: Object.fromEntries((cRes.providers ?? []).map((p) => [p.id, { max: p.max_requests_per_turn, allow: p.allow_requests_per_turn, scope: p.turn_limit_scope }])),
+      };
+      this._applyLoadedData(payload, prevNodeItem);
+      writeScreenCache(this, "studio:data", payload);
     } catch (err) {
       this.error = err instanceof Error ? err.message : String(err);
     } finally {
       this.loading = false;
+      this._ready.resolve();
     }
   }
 
@@ -839,12 +879,13 @@ export class NhScreenStudio extends LitElement {
           ></nh-process-bar>`
         : nothing}
 
-      ${this.loading && tpls.length === 0 ? html`<nh-loading variant="skeleton" preset="table-row" rows="3" delay-ms="0"></nh-loading>` : nothing}
       ${this.error ? html`<nh-loading variant="error" error-message=${this.error} @nh-retry=${() => void this._load(true)}></nh-loading>` : nothing}
 
       <div class="nh-grid-main-side">
         <div class="nh-stack">
-          ${tpls.map((tpl) => {
+          ${this.loading && tpls.length === 0
+            ? html`<nh-loading variant="skeleton" preset="table-row" rows="3"></nh-loading>`
+            : tpls.map((tpl) => {
             const chainItems = getChainItems(tpl);
             const directLegItems = chainItems.filter((it): it is Extract<ChainItem, { type: "leg" }> => it.type === "leg");
             const directLegIds = new Set(directLegItems.map((it) => it.leg_id));
@@ -964,13 +1005,15 @@ export class NhScreenStudio extends LitElement {
               </div>`}
             ></nh-collapsible>`;
           })}
-          <div class="nh-studio-add-lane">
-            <nh-button variant="primary" size="sm" label="Template mới" .icon=${icons.plus(14)} @nh-click=${() => {
-              this.cloneSourceId = "";
-              this.createName = "";
-              this._showDlg("studio-create-tpl-dlg");
-            }}></nh-button>
-          </div>
+          ${!this.loading || tpls.length > 0
+            ? html`<div class="nh-studio-add-lane">
+                <nh-button variant="primary" size="sm" label="Template mới" .icon=${icons.plus(14)} @nh-click=${() => {
+                  this.cloneSourceId = "";
+                  this.createName = "";
+                  this._showDlg("studio-create-tpl-dlg");
+                }}></nh-button>
+              </div>`
+            : nothing}
         </div>
 
         <aside class="nh-card nh-studio-inspector" aria-label="Inspector thuộc tính Leg">

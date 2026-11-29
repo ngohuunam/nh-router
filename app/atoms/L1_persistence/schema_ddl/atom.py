@@ -18,7 +18,12 @@ from app.atoms.L1_persistence.schema_chain_ddl import (
     LEG_CREDENTIALS_REBUILD_SQL,
     LEG_CREDENTIALS_TARGET_COLS,
 )
-from app.atoms.L1_persistence.schema_logging_ddl import LOGGING_MIGRATION_VERSION, LOGGING_POST_MIGRATION_INDEXES
+from app.atoms.L1_persistence.schema_logging_ddl import (
+    LOGGING_MIGRATION_VERSION,
+    LOGGING_POST_MIGRATION_INDEXES,
+    TURN_COALESCE_MIGRATION_VERSION,
+    coalesce_historical_turn_ids,
+)
 from app.atoms.L1_persistence.schema_statements import (
     _BASELINE_SNAPSHOT_JSON,
     _GREENFIELD_COLUMN_MIGRATIONS,
@@ -128,6 +133,17 @@ def migrate_schema(conn: sqlite3.Connection) -> tuple[str, ...]:
             conn.execute(
                 "INSERT OR IGNORE INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
                 (LOGGING_MIGRATION_VERSION, "logging_v040_schema", utc_iso_ms()),
+            )
+        coalesced_already = conn.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = ?",
+            (TURN_COALESCE_MIGRATION_VERSION,),
+        ).fetchone()
+        if coalesced_already is None:
+            if {"turn_id", "src_proto"} <= req_cols and coalesce_historical_turn_ids(conn) > 0:
+                applied.append("request_logs.turn_id_coalesce")
+            conn.execute(
+                "INSERT OR IGNORE INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
+                (TURN_COALESCE_MIGRATION_VERSION, "turn_loop_coalesce_v0512", utc_iso_ms()),
             )
     return tuple(applied)
 

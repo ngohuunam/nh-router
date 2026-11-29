@@ -18,6 +18,7 @@ import "../components/providers/quota-bar";
 import { formatTokens, formatVnd } from "../lib/format-vi";
 import { icons } from "../lib/icons";
 import { getProtocolDisplayInfo, previewProviderUrls } from "../lib/provider-protocol";
+import { createReadyLatch, readScreenCache, writeScreenCache } from "../lib/screen-cache";
 import { navigateTo, pushToast } from "../lib/toast-bus";
 import {
   LEG_CAP_KEYS,
@@ -187,6 +188,11 @@ export class NhScreenProviders extends LitElement {
   @state() private pendingDeleteCred: CredItem | null = null;
 
   private _loadSeq = 0;
+  private _ready = createReadyLatch();
+
+  get whenReady(): Promise<void> {
+    return this._ready.promise;
+  }
 
   private _onSse = (e: Event): void => {
     const det = (e as CustomEvent<{ ev?: string }>).detail;
@@ -198,12 +204,22 @@ export class NhScreenProviders extends LitElement {
   connectedCallback() {
     super.connectedCallback();
     window.addEventListener("nh-sse-event", this._onSse);
-    void this._load(true);
+    const cached = readScreenCache<{ providers: ProviderItem[]; legs: LegItem[] }>(this, "providers:data");
+    if (cached) {
+      this.providers = cached.providers;
+      this.legs = cached.legs;
+      this.loading = false;
+      this._ready.resolve();
+      void this._load(false);
+    } else {
+      void this._load(true);
+    }
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
     this._loadSeq += 1;
+    this._ready.resolve();
     window.removeEventListener("nh-sse-event", this._onSse);
     this.revealed = {};
   }
@@ -222,11 +238,15 @@ export class NhScreenProviders extends LitElement {
       this.expiredCooldownIds = {};
       this.providers = cat.providers ?? [];
       this.legs = cat.legs ?? [];
+      writeScreenCache(this, "providers:data", { providers: this.providers, legs: this.legs });
     } catch (err) {
       if (seq !== this._loadSeq) return;
       this.error = err instanceof Error ? err.message : String(err);
     } finally {
-      if (seq === this._loadSeq) this.loading = false;
+      if (seq === this._loadSeq) {
+        this.loading = false;
+        this._ready.resolve();
+      }
     }
   }
 
@@ -568,7 +588,7 @@ export class NhScreenProviders extends LitElement {
         @nh-filter-reset=${() => { this.query = ""; this.billingFilter = "all"; }}
       ></nh-quick-filter>
 
-      ${this.loading && this.providers.length === 0 ? html`<nh-loading variant="skeleton" preset="table-row" rows="3" delay-ms="0"></nh-loading>` : nothing}
+      ${this.loading && this.providers.length === 0 ? html`<nh-loading variant="skeleton" preset="table-row" rows="3"></nh-loading>` : nothing}
       ${this.error ? html`<nh-loading variant="error" error-message=${this.error} @nh-retry=${() => void this._load(true)}></nh-loading>` : nothing}
 
       ${!this.loading && filtered.length === 0

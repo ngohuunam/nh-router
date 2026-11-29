@@ -2,7 +2,6 @@ import { html, nothing } from "lit";
 import "../components/common/badge";
 import "../components/common/button";
 import "../components/common/empty-state";
-import "../components/common/loading";
 import "../components/common/select";
 import "../components/logs/turn-row";
 import type { NhTurnChildRequest } from "../components/logs/turn-row";
@@ -103,6 +102,10 @@ export function renderSessionsView(opts: {
                 const turnsList = bucket?.items ?? [];
                 const totalTurns = Math.max(bucket?.total ?? 0, s.turn_count ?? 0, turnsList.length);
                 const remaining = Math.max(0, totalTurns - turnsList.length);
+                const isInitialLoading = (!bucket || bucket.loading) && turnsList.length === 0;
+                const expectedSkeletonRows = Math.min(10, Math.max(1, totalTurns));
+                const showLoadingMore = isInitialLoading && totalTurns > 10;
+                const showRealMore = !isInitialLoading && turnsList.length > 0 && remaining > 0;
                 const stVariant = s.session_status === "error" ? "error" : (s.recovered_count ?? 0) > 0 ? "warning" : "success";
                 const stLabel = s.session_status === "error" ? "Lỗi" : (s.recovered_count ?? 0) > 0 ? "Đã cứu" : "Thành công";
                 const errStage = formatTurnErrorStageBadge({ ...s, turn_status: s.session_status });
@@ -170,8 +173,11 @@ export function renderSessionsView(opts: {
 
                   ${expanded
                     ? html`<div id=${regionId} class="nh-turn-row__children">
-                        ${bucket?.loading && turnsList.length === 0
-                          ? html`<nh-loading variant="skeleton" preset="table-row" rows="3" delay-ms="0"></nh-loading>`
+                        ${isInitialLoading
+                          ? html`<span class="sr-only" role="status">Đang tải dữ liệu</span>${Array.from(
+                              { length: expectedSkeletonRows },
+                              () => html`<div class="nh-skeleton nh-turn-row__child-skeleton nh-turn-row__child-skeleton--turn" aria-hidden="true"></div>`,
+                            )}`
                           : turnsList.length === 0
                             ? html`<p class="nh-kpi-sub" style="margin:0.25rem 0;">Chưa có lượt prompt nào khớp bộ lọc trong session này.</p>`
                             : turnsList.map((t) => {
@@ -207,7 +213,7 @@ export function renderSessionsView(opts: {
                                   .requests=${ch?.items ?? []}
                                   total-child-count=${ch?.total ?? t.request_count}
                                   ?expanded=${Boolean(expandedTurns[tKey])}
-                                  ?loading=${Boolean(ch?.loading)}
+                                  ?loading=${Boolean(ch?.loading || (expandedTurns[tKey] && !ch))}
                                   @nh-turn-toggle=${(e: CustomEvent<{ expanded: boolean }>) => onToggleTurn(t.session_id, t.turn_id, e.detail.expanded)}
                                   @nh-turn-load-more=${(e: CustomEvent<{ offset: number }>) => onLoadMoreTurnRequests(t.session_id, t.turn_id, e.detail.offset)}
                                   @nh-turn-request-select=${(e: CustomEvent<{ requestId: string }>) => onSelectRequest(e.detail.requestId)}
@@ -216,17 +222,19 @@ export function renderSessionsView(opts: {
                                   @nh-hop-click=${(e: CustomEvent<{ legId: string }>) => onHopClick(e.detail.legId)}
                                 ></nh-turn-row>`;
                               })}
-                        ${remaining > 0
-                          ? html`<div class="nh-turn-row__more">
-                              <nh-button
-                                size="sm"
-                                variant="secondary"
-                                label=${`Hiện thêm 10 lượt (còn ${remaining})`}
-                                ?loading=${Boolean(bucket?.loading)}
-                                @nh-click=${() => onLoadMoreSessionTurns(sid, turnsList.length)}
-                              ></nh-button>
-                            </div>`
-                          : nothing}
+                        ${showLoadingMore
+                          ? html`<div class="nh-turn-row__more"><div class="nh-skeleton nh-turn-row__more-skeleton" aria-hidden="true"></div></div>`
+                          : showRealMore
+                            ? html`<div class="nh-turn-row__more">
+                                <nh-button
+                                  size="sm"
+                                  variant="secondary"
+                                  label=${`Hiện thêm 10 lượt (còn ${remaining})`}
+                                  ?loading=${Boolean(bucket?.loading)}
+                                  @nh-click=${() => onLoadMoreSessionTurns(sid, turnsList.length)}
+                                ></nh-button>
+                              </div>`
+                            : nothing}
                       </div>`
                     : nothing}
                 </div>`;

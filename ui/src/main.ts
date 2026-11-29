@@ -174,16 +174,29 @@ export class NhApp extends LitElement {
 
   private _switchTab(next: NavKey, payload: Partial<NhNavigatePayload> = {}): void {
     if (!NAV_ITEMS.some((n) => n.key === next)) return;
+    if (next === this.tab && Object.keys(payload).length === 0) return;
     const apply = () => {
       this.tab = next;
       this.screenPayload = payload;
     };
+    const waitScreenReady = async () => {
+      await this.updateComplete;
+      const screen = this.querySelector<HTMLElement & { whenReady?: Promise<void>; updateComplete?: Promise<boolean> }>(
+        "main > nh-screen-dashboard, main > nh-screen-studio, main > nh-screen-providers, main > nh-screen-clients, main > nh-screen-logs",
+      );
+      if (screen?.whenReady) {
+        await Promise.race([screen.whenReady, new Promise<void>((r) => setTimeout(r, 160))]);
+      }
+      if (screen?.updateComplete) {
+        await screen.updateComplete;
+      }
+    };
     const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const docAny = document as Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } };
+    const docAny = document as Document & { startViewTransition?: (cb: () => void | Promise<void>) => { finished: Promise<void> } };
     if (typeof docAny.startViewTransition === "function" && !reduce) {
       const vt = docAny.startViewTransition(async () => {
         apply();
-        await this.updateComplete;
+        await waitScreenReady();
       });
       void vt.finished.then(() => this._focusScreenHeading()).catch(() => {});
     } else {
@@ -235,16 +248,6 @@ export class NhApp extends LitElement {
       <header class="nh-topbar">
         <div class="nh-topbar__left">
           <span class="nh-brand">${icons.zap(18)} NH Router</span>
-          <nh-badge
-            class="nh-version-badge"
-            size="sm"
-            variant=${versionBadge.variant}
-            label=${versionBadge.label}
-            title=${versionBadge.title}
-            data-app-version=${this.backendVersion || UI_VERSION}
-            data-ui-version=${UI_VERSION}
-          ></nh-badge>
-          <nh-badge size="sm" variant=${sseMeta.variant} dot label=${sseMeta.label}></nh-badge>
           <nav class="nh-nav-desktop" aria-label="Điều hướng chính">
             ${NAV_ITEMS.map(
               (n) => html`<button
@@ -258,6 +261,16 @@ export class NhApp extends LitElement {
               </button>`,
             )}
           </nav>
+          <nh-badge
+            class="nh-version-badge"
+            size="sm"
+            variant=${versionBadge.variant}
+            label=${versionBadge.label}
+            title=${versionBadge.title}
+            data-app-version=${this.backendVersion || UI_VERSION}
+            data-ui-version=${UI_VERSION}
+          ></nh-badge>
+          <nh-badge size="sm" variant=${sseMeta.variant} dot label=${sseMeta.label}></nh-badge>
         </div>
 
         <div class="nh-topbar__right">

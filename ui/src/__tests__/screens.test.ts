@@ -847,4 +847,33 @@ describe("Production Screens (§10–§17)", () => {
     expect(items[1]?.textContent).toContain("FAN-1 (200): OK");
     expect(items[1]?.getAttribute("style") || "").toBe("");
   });
+
+  it("avoids double-rendered empty tables/skeletons during cold loading in Clients, Studio, and Logs", async () => {
+    const pendingFetch = vi.fn(() => new Promise(() => {}));
+    vi.stubGlobal("fetch", pendingFetch);
+
+    const cliEl = document.createElement("nh-screen-clients") as NhScreenClients;
+    document.body.appendChild(cliEl);
+    await cliEl.updateComplete;
+    expect(cliEl.querySelector("nh-loading[variant='skeleton']")).not.toBeNull();
+    expect(cliEl.querySelector("nh-table")).toBeNull();
+    cliEl.remove();
+
+    const stuEl = document.createElement("nh-screen-studio") as NhScreenStudio;
+    document.body.appendChild(stuEl);
+    await stuEl.updateComplete;
+    const grid = stuEl.querySelector(".nh-grid-main-side")!;
+    expect(grid.previousElementSibling?.tagName).not.toBe("NH-LOADING");
+    expect(grid.querySelector("nh-loading[variant='skeleton']")).not.toBeNull();
+    expect(grid.querySelector(".nh-studio-add-lane")).toBeNull();
+    stuEl.remove();
+
+    const logsEl = document.createElement("nh-screen-logs") as NhScreenLogs;
+    logsEl.initialView = "diagnostics";
+    document.body.appendChild(logsEl);
+    await logsEl.updateComplete;
+    expect(logsEl.querySelector(".nh-logs-stage")).not.toBeNull();
+    expect(logsEl.querySelectorAll("nh-loading[variant='skeleton']").length).toBe(1);
+    expect(logsEl.querySelector("nh-table")).toBeNull();
+  });
 });

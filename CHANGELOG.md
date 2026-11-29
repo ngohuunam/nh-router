@@ -2,6 +2,63 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.5.14] - 2026-11-29
+
+> Agent: **Antigravity** · Session Ref: `7388274b-0e42-44f7-a970-2b2ff9665c36`
+
+### Fixed — Chống Giật Cục Khi Tải Trang & Chuyển Tab Trên Toàn Bộ 5 Màn Hình (`SWR Cache` + `ViewTransition` Latch + `scrollbar-gutter`)
+- **Root Cause (Mỗi lần tải trang hoặc chuyển tab đều xuất hiện khung trắng/skeleton chớp rồi bung chiều cao gây giật cục):**
+  1. `startViewTransition` trong `<nh-app>` chỉ chờ `this.updateComplete` (khi screen con vừa mount còn rỗng, chưa tải dữ liệu) nên snapshot chuyển cảnh chụp trạng thái trống rồi mới bung toàn bộ trang; đồng thời `<nh-loading delay-ms="0">` ở cả 5 màn hình ép skeleton bật lập tức kể cả khi API phản hồi trong vài chục ms.
+  2. Không có cache dữ liệu theo phiên `<nh-app>`, nên mỗi lần chuyển qua lại giữa `Tổng quan`, `Studio`, `Providers`, `Clients`, `Nhật ký` (và các sub-tab Logs) đều xóa trắng DOM cũ và dựng skeleton lại từ đầu.
+  3. `Clients` (`screen-clients.ts`) và `Logs Chẩn đoán/Hệ thống` (`screen-logs-views.ts`, `screen-logs.ts`) render song song `<nh-loading>` và bảng `<nh-table>` rỗng; `Studio` (`screen-studio.ts`) đặt `<nh-loading>` phía trên `.nh-grid-main-side` đẩy `Inspector` nhảy dọc khi tải xong; `.nh-logs-busy-bar` chiếm 3px trong flow dọc; `.nh-topbar__left` đặt nav tabs phía sau badge version/SSE khiến tab dịch ngang khi `/health` & SSE kết nối; và `html` thiếu `scrollbar-gutter: stable`.
+- **Thay đổi Frontend:**
+  - Tạo [ui/src/lib/screen-cache.ts](file:///d:/Code/nh-router/ui/src/lib/screen-cache.ts): cache SWR theo scope `<nh-app>` (`WeakMap<Element, Map<string, unknown>>`) và `createReadyLatch()` cho tín hiệu `whenReady`.
+  - [ui/src/styles/app.css](file:///d:/Code/nh-router/ui/src/styles/app.css): thêm `html { scrollbar-gutter: stable; }`, bọc khu vực dữ liệu Logs bằng `.nh-logs-stage` (`min-block-size: 20rem`) và neo `.nh-logs-busy-bar` `position: absolute` (không đẩy layout).
+  - [ui/src/main.ts](file:///d:/Code/nh-router/ui/src/main.ts): bỏ qua chuyển tab thừa nếu đang ở cùng tab không payload; chờ `screen.whenReady` (capped `160ms`) + `screen.updateComplete` trong `startViewTransition`; đưa `<nav class="nh-nav-desktop">` lên trước `.nh-version-badge` và SSE badge để cố định vị trí các nút điều hướng.
+  - [screen-dashboard.ts](file:///d:/Code/nh-router/ui/src/screens/screen-dashboard.ts), [screen-studio.ts](file:///d:/Code/nh-router/ui/src/screens/screen-studio.ts), [screen-providers.ts](file:///d:/Code/nh-router/ui/src/screens/screen-providers.ts), [screen-clients.ts](file:///d:/Code/nh-router/ui/src/screens/screen-clients.ts), [screen-logs.ts](file:///d:/Code/nh-router/ui/src/screens/screen-logs.ts), [screen-logs-views.ts](file:///d:/Code/nh-router/ui/src/screens/screen-logs-views.ts): đồng bộ nạp ngay từ SWR cache khi quay lại tab/sub-tab kèm silent refresh, bỏ `delay-ms="0"` (dùng độ trễ chuẩn `300ms`), loại bỏ double-render skeleton + bảng rỗng ở `Clients` và `Diagnostics`/`System`, đặt skeleton `Studio` vào cột trái của `.nh-grid-main-side` để cố định `Inspector`, và giữ lưới 4 cột KPI khi Dashboard tải lạnh chậm.
+
+### Tests & Docs
+- Thêm test hồi quy trong `ui/src/__tests__/app.test.ts` và `ui/src/__tests__/screens.test.ts`: `41/41` files · `185/185` Vitest PASS, `npm run build` (`tsc && vite build`) thành công ra `ui/dist/` với `UI_VERSION = "0.5.14"`.
+- Nâng SemVer `0.5.13 -> 0.5.14` đồng bộ trên `app/__init__.py`, `pyproject.toml`, `ui/package.json`, `SPEC.md`, `README.md`, `AGENTS.md`, `app/AGENTS.md`, `ui/AGENTS.md`, `CHANGELOG.md`. Backend `app/` và hợp đồng API giữ nguyên.
+
+## [0.5.13] - 2026-11-29
+
+> Agent: **Antigravity** · Session Ref: `7388274b-0e42-44f7-a970-2b2ff9665c36`
+
+### Fixed — Loại Bỏ Nhảy Giật Layout Khi Mở Collapse Lần Đầu Trên Trang Logs (`Theo Lượt prompt` & `Theo Session`)
+- **Root Cause (Mở collapse lần đầu bị nhảy giật chiều cao trước khi dữ liệu con tải xong, trong khi lần mở sau mượt do đã có cache):**
+  1. `<nh-turn-row>` đặt `this.expanded = next` trước khi bắn `nh-turn-toggle` nên khung mở đầu tiên render khi parent chưa kịp đặt `loading = true`; hơn nữa `<nh-loading preset="table-row" rows="3">` luôn dựng cứng 3 khung `40px` kèm khoảng trống khác với chiều cao thực của từng dòng con (`30px` cho request con, `36px` cho nested turn), làm chiều cao co/giãn đột ngột ngay khi dữ liệu thật trả về.
+  2. Trong cả `<nh-turn-row>` (`ui/src/components/logs/turn-row/nh-turn-row.ts`) và danh sách Session (`ui/src/screens/screen-logs-sessions.ts`), footer `"Hiện thêm 10 (còn n)"` tính từ `totalExpected - 0` nên xuất hiện thừa trong lúc danh sách con còn rỗng đang tải rồi biến mất khi nhận batch đầu tiên.
+- **Thay đổi Frontend (`ui/src/components/logs/turn-row/nh-turn-row.ts`, `nh-turn-row.styles.ts`, `ui/src/screens/screen-logs-sessions.ts`, `ui/src/screens/screen-logs.ts`):**
+  - Đảo thứ tự trong `NhTurnRow._toggle()` để phát `nh-turn-toggle` trước khi cập nhật `this.expanded`, đồng thời tính `loading` fallback từ `expandedTurns[key] && !ch` tại `screen-logs.ts` và `screen-logs-sessions.ts` để khung đầu tiên luôn nhận trạng thái đang tải.
+  - Thay `<nh-loading rows="3">` bằng các dòng skeleton inline khớp số lượng dự kiến (`min(10, max(1, totalExpected))`) và khớp chiều cao thực tế: `.nh-turn-row__child-skeleton` (`1.875rem` = `30px` khớp `.nh-turn-row__child-btn`) và `.nh-turn-row__child-skeleton--turn` (`2.25rem` = `36px` khớp `.nh-turn-row__summary` `min-block-size: 2.125rem` + border `2px`, cùng breakpoint `pointer: coarse` và `forced-colors: active`).
+  - Ẩn footer `"Hiện thêm 10"` thật trong lúc `isInitialLoading`, chỉ hiển thị placeholder `.nh-turn-row__more-skeleton` (`1.75rem`) khi `totalExpected > 10`.
+
+### Tests & Docs
+- Thêm test hồi quy trong `ui/src/__tests__/nh-turn-row.test.ts` và `ui/src/__tests__/limit-usage-sessions.test.ts`: `41/41` files · `183/183` Vitest PASS, `npm run build` (`tsc && vite build`) thành công ra `ui/dist/` với `UI_VERSION = "0.5.13"`.
+- Nâng SemVer `0.5.12 -> 0.5.13` đồng bộ trên `app/__init__.py`, `pyproject.toml`, `ui/package.json`, `SPEC.md`, `README.md`, `AGENTS.md`, `app/AGENTS.md`, `ui/AGENTS.md`, `ui/src/components/logs/turn-row/spec.md`, `CHANGELOG.md`. Backend `app/` và hợp đồng API giữ nguyên.
+
+## [0.5.12] - 2026-11-29
+
+> Agent: **Antigravity** · Session Ref: `e0c9f85c-0d19-43a1-a705-9e664278c463`
+
+### Fixed — Gom Lượt Prompt Cho Agent Loop Chèn Synthetic User Message & Sửa Lọc Khi Mở Rộng Row Logs (`TURN-LOOP-COALESCE-0512`)
+- **Root Cause (Trang Logs tab `Theo Lượt prompt` hiện `1r` từng row cho `cli-dsh` & mở rộng row không mang theo bộ lọc):**
+  1. `cli-dsh` (`openai_responses`) chèn các message `role: "user"` tổng hợp từ harness (`<system-reminder>`, `Time sampled while preparing turn ...`, `Current runtime context...`, `Background subagent ...`, `Agent ... sent a message:`, `background job ...`, `[model changed: ...]`, `The user changed the approval policy ...`, `This is an automatically generated checkpoint ...`, `<goal_complete>`) trên mỗi bước tool-call, khiến `L3/inbound_session_freeze` tạo mới `turn_<N>_<hash>` ở mọi request thay vì gom chung một lượt prompt.
+  2. Trên Frontend Logs (`ui/src/screens/screen-logs.ts`), `_loadTurnChildren` không truyền bộ lọc đang bật khi mở rộng row (kể cả khi `turnScope === "requests"`), `_onFilterChange`/`_onFilterReset`/`_applyQuickFilter` không xóa cache `turnChildren`/`sessionTurns`, `_outcomeCount` ở `nh-logs-filter-bar.ts` hiện số đếm request thay vì số lượt/session, và `nh-turn-row.ts` bọc `<nh-path-cell>` bên trong `<button>` (gây lồng `<button>` không hợp lệ).
+- **Backend (`L3_protocol_bridge/inbound_session_freeze`, `L1_persistence/schema_logging_ddl`, `L1_persistence/schema_ddl`):**
+  - `L3/inbound_session_freeze` (`atom.py` `<= 250` dòng): thêm `_SYNTHETIC_USER_PREFIXES` và `_is_synthetic_user_norm` để lọc các `role: "user"` tổng hợp của harness trong `_norm_turn_content` và `_extract_user_turns` (fallback về `turns` chỉ khi toàn bộ payload là synthetic).
+  - `L1/schema_logging_ddl` & `L1/schema_ddl`: thêm `TURN_COALESCE_MIGRATION_VERSION = "0002_turn_loop_coalesce_v0512"` và `coalesce_historical_turn_ids(conn)` gom các vòng tool-call `openai_responses` lịch sử dựa trên `NH_WIRE_TRACE` (`function_call_output` tăng dần), giữ nguyên request phụ 2-message tạo tiêu đề và cập nhật `log_tags` (`target_type='turn'`).
+- **Frontend (`ui/src/screens/screen-logs.ts`, `ui/src/components/logs/filter-bar/nh-logs-filter-bar.ts`, `ui/src/components/logs/turn-row/nh-turn-row.ts`):**
+  - Truyền query filter vào `/api/logs/turns/{sid}/{tid}/requests` khi `turnScope !== "turns"`, thêm `_clearExpandedCaches()` khi đổi/reset/quick filter.
+  - Chỉ hiển thị live facet counts theo request trên outcome chips khi `viewMode === "requests"`; ở `turns`/`sessions` chỉ hiện tổng khớp trên chip `Tất cả`.
+  - Đổi `.nh-turn-row__child-btn` từ `<button>` sang `<div role="button" tabindex="0">` hỗ trợ `Enter`/`Space` để loại bỏ `<button>` lồng nhau.
+
+### Tests & Docs
+- `tests/atoms/test_L3_inbound_session_freeze.py` (`4/4` PASS), `tests/atoms/test_L1_schema_ddl.py` (`11/11` PASS), `tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"` (`9/9` `B1–B9` PASS).
+- `ui/`: `41/41` files · `181/181` Vitest PASS, rebuild `ui/dist/` (`UI_VERSION = "0.5.12"`).
+- Nâng SemVer `0.5.11 -> 0.5.12` đồng bộ trên `app/__init__.py`, `pyproject.toml`, `ui/package.json`, `SPEC.md`, `README.md`, `AGENTS.md`, `app/AGENTS.md`, `ui/AGENTS.md`, `CHANGELOG.md`. Các tài liệu thiết kế kiến trúc/CLI không đổi vì giữ nguyên cấu trúc bảng và hợp đồng API.
+
 ## [0.5.11] - 2026-11-28
 
 > Agent: **Antigravity** · Session Ref: `a6ad468a-bcb0-420d-a589-a29425983ce0` (cùng `471782bb-5c51-4b51-a60a-9b4da0e76a2b`)

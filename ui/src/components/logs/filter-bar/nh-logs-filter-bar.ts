@@ -114,6 +114,9 @@ export class NhLogsFilterBar extends LitElement {
   }
 
   private _outcomeCount(value: string): number | undefined {
+    if (this.viewMode !== "requests") {
+      return value === "all" && this.filter.outcomes.length === 0 && this.totalCount > 0 ? this.totalCount : undefined;
+    }
     if (!this.facets) return undefined;
     if (value === "all") return typeof this.facets.total === "number" ? this.facets.total : undefined;
     const buckets = this.facets.outcomes ?? [];

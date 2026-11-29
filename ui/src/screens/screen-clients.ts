@@ -27,6 +27,7 @@ import {
 } from "../lib/draft-store";
 import { icons } from "../lib/icons";
 import { truncateMiddle } from "../lib/format-vi";
+import { createReadyLatch, readScreenCache, writeScreenCache } from "../lib/screen-cache";
 import { navigateTo, pushToast } from "../lib/toast-bus";
 import { renderClientDialogs, type ClientRow } from "./screen-clients-dialogs";
 
@@ -162,6 +163,12 @@ export class NhScreenClients extends LitElement {
   @state() private editingClient: ClientRow | null = null;
   @state() private editName = "";
 
+  private _ready = createReadyLatch();
+
+  get whenReady(): Promise<void> {
+    return this._ready.promise;
+  }
+
   protected createRenderRoot() {
     return this;
   }
@@ -170,11 +177,31 @@ export class NhScreenClients extends LitElement {
     super.connectedCallback();
     window.addEventListener("nh-draft-updated", this._onDraftSync as EventListener);
     window.addEventListener("nh-sse-event", this._onSse);
-    void this._load(true);
+    const cached = readScreenCache<{
+      clients: ClientRow[];
+      templates: ClientGateTemplate[];
+      legs: ClientGateLeg[];
+      providersStatus: Record<string, string>;
+      routingVersion: number;
+    }>(this, "clients:data");
+    if (cached) {
+      this.clients = cached.clients;
+      this.templates = cached.templates;
+      this.legs = cached.legs;
+      this.providersStatus = cached.providersStatus;
+      this.routingVersion = cached.routingVersion;
+      if (!this.newTpl && this.templates.length > 0) this.newTpl = this.templates[0].id;
+      this.loading = false;
+      this._ready.resolve();
+      void this._load(false);
+    } else {
+      void this._load(true);
+    }
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this._ready.resolve();
     window.removeEventListener("nh-draft-updated", this._onDraftSync as EventListener);
     window.removeEventListener("nh-sse-event", this._onSse);
   }
@@ -213,10 +240,18 @@ export class NhScreenClients extends LitElement {
       this.providersStatus = Object.fromEntries((catRes.providers ?? []).map((p) => [p.id, p.status ?? "active"]));
       this.routingVersion = sRes.version ?? 1;
       if (!this.newTpl && this.templates.length > 0) this.newTpl = this.templates[0].id;
+      writeScreenCache(this, "clients:data", {
+        clients: this.clients,
+        templates: this.templates,
+        legs: this.legs,
+        providersStatus: this.providersStatus,
+        routingVersion: this.routingVersion,
+      });
     } catch (err) {
       this.error = err instanceof Error ? err.message : String(err);
     } finally {
       this.loading = false;
+      this._ready.resolve();
     }
   }
 
@@ -422,12 +457,13 @@ export class NhScreenClients extends LitElement {
           ></nh-note-box>`
         : nothing}
 
-      ${this.loading && this.clients.length === 0 ? html`<nh-loading variant="skeleton" preset="table-row" rows="4" delay-ms="0"></nh-loading>` : nothing}
       ${this.error ? html`<nh-loading variant="error" error-message=${this.error} @nh-retry=${() => void this._load(true)}></nh-loading>` : nothing}
 
-      ${!this.loading && this.clients.length === 0
-        ? html`<nh-empty-state heading="Chưa có Client nào" description="Tạo client để cấp Bearer Token và định tuyến request." action-label="Thêm Client" @nh-empty-state-action=${() => { this.addOpen = true; this._openDlg("cli-add-dlg"); }}></nh-empty-state>`
-        : html`<div class="nh-card">
+      ${this.loading && this.clients.length === 0
+        ? html`<nh-loading variant="skeleton" preset="table-row" rows="4"></nh-loading>`
+        : !this.loading && this.clients.length === 0
+          ? html`<nh-empty-state heading="Chưa có Client nào" description="Tạo client để cấp Bearer Token và định tuyến request." action-label="Thêm Client" @nh-empty-state-action=${() => { this.addOpen = true; this._openDlg("cli-add-dlg"); }}></nh-empty-state>`
+          : html`<div class="nh-card">
             <nh-table
               caption="Danh sách Client và phân dây template"
               .columns=${[

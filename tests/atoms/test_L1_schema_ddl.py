@@ -430,3 +430,48 @@ def test_migrate_rebuilds_leg_credentials_for_disabled_and_backfills_template_it
             tx.execute("UPDATE legs SET turn_limit_scope = 'bad' WHERE id = 'P-1'")
         with pytest.raises(sqlite3.IntegrityError):
             tx.execute("UPDATE leg_credentials SET turn_limit_scope = 'bad' WHERE id = 'c1'")
+
+
+def test_coalesce_historical_turn_ids_groups_tool_loops_and_preserves_title_calls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-coalesce-secret-key")
+    db_file = tmp_path / "coalesce.db"
+    init_database(db_file)
+    with transaction(db_file) as tx:
+        tx.execute("DELETE FROM schema_migrations WHERE version = '0002_turn_loop_coalesce_v0512'")
+        rows = [
+            ("r1", 10.0, "s1", "turn_4_aaaa", 5, 0),
+            ("r2", 10.5, "s1", "turn_1_title", 2, 0),
+            ("r3", 20.0, "s1", "turn_5_bbbb", 7, 1),
+            ("r4", 30.0, "s1", "turn_6_cccc", 8, 2),
+            ("r5", 40.0, "s1", "turn_7_dddd", 9, 2),
+            ("r6", 50.0, "s1", "turn_8_eeee", 10, 3),
+        ]
+        for rid, ts, sid, tid, msg, fco in rows:
+            tx.execute(
+                "INSERT INTO request_logs (request_id, timestamp, session_id, turn_id, src_proto, turn_source, request_type, outcome_category) "
+                "VALUES (?, ?, ?, ?, 'openai_responses', 'payload:user_turn', 'TEXT_TOOL', 'success')",
+                (rid, ts, sid, tid),
+            )
+            ws = json.dumps({"stages": {"client_req": {"item_types": {"message": msg, "function_call_output": fco}}}})
+            tx.execute(
+                "INSERT INTO diagnostic_events (ts_utc, severity, category, event_code, source, request_id, wire_shape_json) "
+                "VALUES ('2026-11-29T00:00:00Z', 'INFO', 'wire_trace', 'NH_WIRE_TRACE', 'bridge', ?, ?)",
+                (rid, ws),
+            )
+        tx.execute("INSERT INTO log_tags (target_type, target_id, tag, created_at) VALUES ('turn', 's1::turn_5_bbbb', 'loop-tag', 1.0)")
+        applied = migrate_schema(tx)
+        assert "request_logs.turn_id_coalesce" in applied
+        assert migrate_schema(tx) == ()
+
+    with read_connection(db_file) as rconn:
+        got = dict(rconn.execute("SELECT request_id, turn_id FROM request_logs ORDER BY timestamp ASC").fetchall())
+        assert got == {
+            "r1": "turn_4_aaaa",
+            "r2": "turn_1_title",
+            "r3": "turn_4_aaaa",
+            "r4": "turn_4_aaaa",
+            "r5": "turn_7_dddd",
+            "r6": "turn_7_dddd",
+        }
+        tag_target = rconn.execute("SELECT target_id FROM log_tags WHERE tag = 'loop-tag'").fetchone()[0]
+        assert tag_target == "s1::turn_4_aaaa"

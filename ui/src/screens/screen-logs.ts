@@ -45,6 +45,7 @@ import {
 } from "../lib/format-vi";
 import { icons } from "../lib/icons";
 import { renderLimitPill, shortSessionId } from "../lib/limit-usage";
+import { createReadyLatch, readScreenCache, writeScreenCache } from "../lib/screen-cache";
 import { navigateTo, pushToast, type LogViewMode } from "../lib/toast-bus";
 import {
   EMPTY_DIAG_FILTER,
@@ -157,11 +158,47 @@ export class NhScreenLogs extends LitElement {
   private _reqCopyTimer: ReturnType<typeof setTimeout> | null = null;
   private _sessCopyTimer: ReturnType<typeof setTimeout> | null = null;
   private _undoFilter: { toastId: string; prev: LogsFilterState } | null = null;
+  private _ready = createReadyLatch();
+
+  get whenReady(): Promise<void> {
+    return this._ready.promise;
+  }
 
   protected createRenderRoot() { return this; }
 
   private _isRequestFamily(v: LogViewMode): boolean {
     return v === "requests" || v === "turns" || v === "sessions";
+  }
+
+  private _paramsForView(v: LogViewMode): Record<string, string> {
+    if (v === "diagnostics") return diagFilterToRecord(this.diagFilter);
+    if (v === "system") return sysFilterToRecord(this.sysFilter);
+    return filterToQueryRecord(this.filter);
+  }
+
+  private _viewCacheKey(view: LogViewMode = this.viewMode): string {
+    const params = Object.entries(this._paramsForView(view))
+      .filter(([, val]) => Boolean(val))
+      .sort(([a], [b]) => a.localeCompare(b));
+    return `logs:view:${view}:p${this.page}:s${this.pageSize}:${JSON.stringify(params)}`;
+  }
+
+  private _hydrateViewFromCache(view: LogViewMode = this.viewMode): boolean {
+    const cached = readScreenCache<{ total: number; summary: Record<string, number>; items: unknown[] }>(
+      this,
+      this._viewCacheKey(view),
+    );
+    if (!cached) return false;
+    this.total = cached.total;
+    this.summary = cached.summary;
+    if (view === "requests") this.requests = cached.items as LogRequestItem[];
+    else if (view === "turns") this.turns = cached.items as LogTurnItem[];
+    else if (view === "sessions") this.sessions = cached.items as LogSessionItem[];
+    else if (view === "diagnostics") this.diagEvents = cached.items as DiagnosticEventItem[];
+    else this.sysEvents = cached.items as SystemEventItem[];
+    this._hasLoadedOnce = true;
+    this.loading = false;
+    return true;
   }
 
   private _sanitizeSortForView(v: LogViewMode): void {
@@ -209,13 +246,25 @@ export class NhScreenLogs extends LitElement {
     window.addEventListener("nh-sse-event", this._onSse);
     window.addEventListener("keydown", this._onKeyDown);
     window.addEventListener("nh-toast-action", this._onToastAction as EventListener);
+    const cachedCat = readScreenCache<{ allTags: string[]; catalog: LogsCatalogOptions }>(this, "logs:catalog");
+    if (cachedCat) {
+      this.allTags = cachedCat.allTags;
+      this.catalog = cachedCat.catalog;
+    }
+    const cachedFacets = readScreenCache<LogFacetsData>(this, "logs:facets");
+    if (cachedFacets) {
+      this.facets = cachedFacets;
+    }
+    const hit = this._hydrateViewFromCache();
+    if (hit) this._ready.resolve();
     void this._loadCatalogAndTags();
-    void this._load(true);
+    void this._load(!hit);
     if (this._isRequestFamily(this.viewMode)) void this._loadFacets();
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this._ready.resolve();
     this._loadSeq += 1;
     this._facetsSeq += 1;
     this._detailSeq += 1;
@@ -403,6 +452,7 @@ export class NhScreenLogs extends LitElement {
       ? Array.from(new Set((catRes.value.legs ?? []).map((l) => l.model_id || "").filter(Boolean)))
       : [];
     this.catalog = { clients, providers, legs, models, tags };
+    writeScreenCache(this, "logs:catalog", { allTags: this.allTags, catalog: this.catalog });
   }
 
   private async _loadFacets(): Promise<void> {
@@ -418,16 +468,17 @@ export class NhScreenLogs extends LitElement {
       }
       const res = await apiGet<LogFacetsData>(`/api/logs/facets${qs.toString() ? `?${qs}` : ""}`, { signal: ctrl?.signal });
       if (seq !== this._facetsSeq) return;
-      if (res && typeof res === "object") this.facets = res;
+      if (res && typeof res === "object") {
+        this.facets = res;
+        writeScreenCache(this, "logs:facets", res);
+      }
     } catch {
       // Facets are best-effort enhancement; ignore abort or offline errors
     }
   }
 
   private _activeParams(): Record<string, string> {
-    if (this.viewMode === "diagnostics") return diagFilterToRecord(this.diagFilter);
-    if (this.viewMode === "system") return sysFilterToRecord(this.sysFilter);
-    return filterToQueryRecord(this.filter);
+    return this._paramsForView(this.viewMode);
   }
 
   private async _load(showSkeleton: boolean, opts?: { pageFlip?: boolean }): Promise<void> {
@@ -441,7 +492,9 @@ export class NhScreenLogs extends LitElement {
       !this._hasLoadedOnce ||
       (targetView === "requests" && this.requests.length === 0) ||
       (targetView === "turns" && this.turns.length === 0) ||
-      (targetView === "sessions" && this.sessions.length === 0)
+      (targetView === "sessions" && this.sessions.length === 0) ||
+      (targetView === "diagnostics" && this.diagEvents.length === 0) ||
+      (targetView === "system" && this.sysEvents.length === 0)
     );
     if (useFullSkeleton) this.loading = true;
     else if (showSkeleton) this.refreshing = true;
@@ -500,6 +553,11 @@ export class NhScreenLogs extends LitElement {
         this.sysEvents = list as SystemEventItem[];
       }
 
+      writeScreenCache(this, this._viewCacheKey(targetView), {
+        total: this.total,
+        summary: this.summary,
+        items: list,
+      });
       this.newRowsCount = 0;
       this._hasLoadedOnce = true;
       loadedOk = true;
@@ -511,6 +569,7 @@ export class NhScreenLogs extends LitElement {
       if (seq === this._loadSeq) {
         this.loading = false;
         this.refreshing = false;
+        this._ready.resolve();
       }
     }
 
@@ -627,9 +686,17 @@ export class NhScreenLogs extends LitElement {
     }
   };
 
+  private _clearExpandedCaches(): void {
+    this._turnChildSeq = {};
+    if (Object.keys(this.turnChildren).length > 0) this.turnChildren = {};
+    this._sessionTurnSeq = {};
+    if (Object.keys(this.sessionTurns).length > 0) this.sessionTurns = {};
+  }
+
   private _onFilterChange(next: LogsFilterState): void {
     this.filter = next;
     this.page = 1;
+    this._clearExpandedCaches();
     this._persistState();
     void this._load(true);
     void this._loadFacets();
@@ -638,6 +705,7 @@ export class NhScreenLogs extends LitElement {
   private _onFilterReset(empty: LogsFilterState): void {
     this.filter = empty;
     this.page = 1;
+    this._clearExpandedCaches();
     this._persistState();
     void this._load(true);
     void this._loadFacets();
@@ -650,6 +718,7 @@ export class NhScreenLogs extends LitElement {
     if (this.viewMode === "diagnostics" || this.viewMode === "system") this.viewMode = "requests";
     this.filter = { ...this.filter, ...patch };
     this.page = 1;
+    this._clearExpandedCaches();
     this.querySelector<NhDialog>("#logs-detail-dlg")?.close();
     this._persistState();
     pushToast({ id: toastId, variant: "info", title: `Đã lọc: ${desc}`, actionLabel: "Hoàn tác", durationMs: 5000 });
@@ -671,8 +740,9 @@ export class NhScreenLogs extends LitElement {
       this._sessionTurnSeq = {};
       if (Object.keys(this.sessionTurns).length > 0) this.sessionTurns = {};
     }
+    const hit = this._hydrateViewFromCache(next);
     this._persistState();
-    void this._load(true);
+    void this._load(!hit);
     if (this._isRequestFamily(next)) void this._loadFacets();
   }
 
@@ -795,8 +865,15 @@ export class NhScreenLogs extends LitElement {
     const prev = this.turnChildren[key]?.items ?? [];
     this.turnChildren = { ...this.turnChildren, [key]: { items: prev, total: this.turnChildren[key]?.total ?? 0, loading: true } };
     try {
+      const qs = new URLSearchParams({ offset: String(offset), limit: "10" });
+      if (this.filter.turnScope !== "turns") {
+        const skip = new Set(["session_id", "turn_id", "sort_by", "sort_dir", "turn_scope", "min_turn_requests", "min_turn_cost_vnd"]);
+        for (const [k, v] of Object.entries(filterToQueryRecord(this.filter))) {
+          if (v && !skip.has(k)) qs.set(k, v);
+        }
+      }
       const res = await apiGet<{ items: LogRequestItem[]; turn_totals?: { cnt?: number } }>(
-        `/api/logs/turns/${encodeURIComponent(sessionId)}/${encodeURIComponent(turnId)}/requests?offset=${offset}&limit=10`,
+        `/api/logs/turns/${encodeURIComponent(sessionId)}/${encodeURIComponent(turnId)}/requests?${qs}`,
       );
       if (seq !== this._turnChildSeq[key] || (this.viewMode !== "turns" && this.viewMode !== "sessions")) return;
       const mapped: NhTurnChildRequest[] = (res.items ?? []).map((r) => {
@@ -940,9 +1017,10 @@ export class NhScreenLogs extends LitElement {
           ></nh-logs-filter-bar>`
         : nothing}
 
-      ${this.refreshing ? html`<div class="nh-logs-busy-bar" role="status" aria-label="Đang cập nhật nhật ký"></div>` : nothing}
-      ${this.loading ? html`<nh-loading variant="skeleton" preset="table-row" rows="5" delay-ms="0"></nh-loading>` : nothing}
-      ${this.error ? html`<nh-loading variant="error" error-message=${this.error} @nh-retry=${() => void this._load(true)}></nh-loading>` : nothing}
+      <div class="nh-logs-stage">
+        ${this.refreshing ? html`<div class="nh-logs-busy-bar" role="status" aria-label="Đang cập nhật nhật ký"></div>` : nothing}
+        ${isReqFamily && this.loading ? html`<nh-loading variant="skeleton" preset="table-row" rows="5"></nh-loading>` : nothing}
+        ${this.error ? html`<nh-loading variant="error" error-message=${this.error} @nh-retry=${() => void this._load(true)}></nh-loading>` : nothing}
 
       ${!this.loading && this.viewMode === "requests"
         ? (this.requests.length === 0
@@ -1132,7 +1210,7 @@ export class NhScreenLogs extends LitElement {
                           .requests=${ch?.items ?? []}
                           total-child-count=${ch?.total ?? t.request_count}
                           ?expanded=${Boolean(this.expandedTurns[key])}
-                          ?loading=${Boolean(ch?.loading)}
+                          ?loading=${Boolean(ch?.loading || (this.expandedTurns[key] && !ch))}
                           @nh-turn-toggle=${(e: CustomEvent<{ expanded: boolean }>) => {
                             this.expandedTurns = { ...this.expandedTurns, [key]: e.detail.expanded };
                             if (e.detail.expanded && !ch) void this._loadTurnChildren(t.session_id, t.turn_id, 0);
@@ -1206,6 +1284,7 @@ export class NhScreenLogs extends LitElement {
             onReset: () => { this.sysFilter = { ...EMPTY_SYS_FILTER }; this.page = 1; this._persistState(); void this._load(true); },
           })
         : nothing}
+      </div>
 
       <nh-pagination
         page=${this.page}

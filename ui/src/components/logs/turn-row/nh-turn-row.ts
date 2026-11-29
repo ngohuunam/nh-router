@@ -5,7 +5,6 @@ import { icons } from "../../../lib/icons";
 import { renderLimitPill, shortSessionId, type LimitUsageEntry } from "../../../lib/limit-usage";
 import "../../common/badge";
 import "../../common/button";
-import "../../common/loading";
 import { writeClipboardText } from "../../providers/masked-secret/nh-masked-secret.helpers";
 import "../path-cell";
 import type { NhPathHop } from "../path-cell";
@@ -101,8 +100,9 @@ export class NhTurnRow extends LitElement {
   }
 
   private _toggle(): void {
-    this.expanded = !this.expanded;
-    this.dispatchEvent(new CustomEvent("nh-turn-toggle", { bubbles: true, detail: { sessionId: this.sessionId, turnId: this.turnId, expanded: this.expanded } }));
+    const next = !this.expanded;
+    this.dispatchEvent(new CustomEvent("nh-turn-toggle", { bubbles: true, detail: { sessionId: this.sessionId, turnId: this.turnId, expanded: next } }));
+    this.expanded = next;
   }
 
   private _loadMore(): void {
@@ -123,6 +123,10 @@ export class NhTurnRow extends LitElement {
     const totalExpected = Math.max(this.totalChildCount, this.requestCount, this.requests.length);
     const visibleChildren = this.requests.slice(0, this._visibleLimit);
     const remaining = Math.max(0, totalExpected - visibleChildren.length);
+    const isInitialLoading = this.loading && this.requests.length === 0;
+    const expectedSkeletonRows = Math.min(this._visibleLimit, Math.max(1, totalExpected));
+    const showLoadingMore = isInitialLoading && totalExpected > this._visibleLimit;
+    const showRealMore = !isInitialLoading && visibleChildren.length > 0 && remaining > 0;
     const st = this._statusMeta(this.status);
     const pb = formatBridgeBadge(this.srcProto, this.protocol);
     const hasBd = this.inputTokens > 0 || this.outputTokens > 0 || this.cachedTokens > 0;
@@ -166,37 +170,55 @@ export class NhTurnRow extends LitElement {
 
       ${this.expanded
         ? html`<div id=${regionId} class="nh-turn-row__children">
-            ${this.loading && this.requests.length === 0
-              ? html`<nh-loading variant="skeleton" preset="table-row" rows="3" delay-ms="0"></nh-loading>`
-              : visibleChildren.map((c) => {
-                  const cs = this._statusMeta(c.status);
-                  const cpb = formatBridgeBadge(c.srcProto, c.protocol);
-                  const hasChildBd = c.inputTokens !== undefined || c.outputTokens !== undefined || c.cachedTokens !== undefined;
-                  const ctb = hasChildBd ? formatTokenBreakdown(c.inputTokens, c.outputTokens, c.cachedTokens, c.cachePct) : null;
-                  return html`<button type="button" class="nh-turn-row__child-btn" @click=${() => this.dispatchEvent(new CustomEvent("nh-turn-request-select", { bubbles: true, detail: { requestId: c.id } }))}>
-                    <span class="nh-turn-row__main">
-                      <span class="nh-ts-inline" title=${c.timeTitle || c.timeText}>${c.timeText}</span>
-                      <nh-badge size="xs" variant=${chainVariantForType(c.requestType)} label=${chainLabelForType(c.requestType)}></nh-badge>
-                      <code class="nh-turn-row__model" title=${c.modelId}>${c.modelId}</code>
-                      ${cpb ? html`<span title=${cpb.title}><nh-badge size="xs" variant=${cpb.bridged ? "info" : "neutral"} label=${cpb.label}></nh-badge></span>` : nothing}
-                      <nh-path-cell .hops=${c.pathHops} ?gate-blocked=${Boolean(c.gateBlocked || c.status === "gate_blocked")} ?final-error=${Boolean(c.finalError)} error-snippet=${c.errorSnippet || ""}></nh-path-cell>
-                      ${renderLimitPill(c.limitUsage)}
-                      ${c.errorStageLabel && c.errorStageLabel !== cs.label ? html`<nh-badge size="xs" variant=${c.errorStageVariant ?? "error"} label=${c.errorStageLabel}></nh-badge>` : nothing}
-                      ${(c.driftCount ?? 0) > 0 ? html`<nh-badge size="xs" variant="warning" label=${`⚠ Wire (${c.driftCount})`}></nh-badge>` : nothing}
-                    </span>
-                    <span class="nh-turn-row__metrics">
-                      ${ctb
-                        ? html`<span class="nh-tok-cell" title=${ctb.title}><span class="nh-tok-in">In ${ctb.inputText}</span> <span class="nh-tok-sep">|</span> <span class="nh-tok-out">Out ${ctb.outputText}</span> <span class="nh-tok-sep">|</span> <span class=${`nh-tok-cache${ctb.hasCache ? " nh-tok-cache--hit" : ""}`}>${ctb.hasCache ? "⚡" : ""}${ctb.pctText}</span></span>`
-                        : html`<span>${formatTokens(c.totalTokens)} tok</span><span>Cache ${formatPct(c.cachePct, 0)}</span>`}
-                      <span title=${`${formatNumber(c.latencyMs)} ms`}>${formatDurationCompact(c.latencyMs)}</span>
-                      ${typeof c.costVnd === "number" ? html`<strong class="nh-turn-row__cost">${formatVnd(c.costVnd)}</strong>` : nothing}
-                      <nh-badge size="xs" variant=${cs.variant} label=${cs.label}></nh-badge>
-                    </span>
-                  </button>`;
-                })}
-            ${remaining > 0
-              ? html`<div class="nh-turn-row__more"><nh-button size="sm" variant="secondary" label=${`Hiện thêm 10 (còn ${remaining})`} ?loading=${this.loading} @nh-click=${() => this._loadMore()}></nh-button></div>`
-              : nothing}
+            ${isInitialLoading
+              ? html`<span class="sr-only" role="status">Đang tải dữ liệu</span>${Array.from(
+                  { length: expectedSkeletonRows },
+                  () => html`<div class="nh-skeleton nh-turn-row__child-skeleton" aria-hidden="true"></div>`,
+                )}`
+              : visibleChildren.length === 0
+                ? html`<p class="nh-kpi-sub" style="margin:0.25rem 0;">Chưa có request nào khớp bộ lọc trong lượt này.</p>`
+                : visibleChildren.map((c) => {
+                    const cs = this._statusMeta(c.status);
+                    const cpb = formatBridgeBadge(c.srcProto, c.protocol);
+                    const hasChildBd = c.inputTokens !== undefined || c.outputTokens !== undefined || c.cachedTokens !== undefined;
+                    const ctb = hasChildBd ? formatTokenBreakdown(c.inputTokens, c.outputTokens, c.cachedTokens, c.cachePct) : null;
+                    return html`<div
+                      role="button"
+                      tabindex="0"
+                      class="nh-turn-row__child-btn"
+                      @click=${() => this.dispatchEvent(new CustomEvent("nh-turn-request-select", { bubbles: true, detail: { requestId: c.id } }))}
+                      @keydown=${(e: KeyboardEvent) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          this.dispatchEvent(new CustomEvent("nh-turn-request-select", { bubbles: true, detail: { requestId: c.id } }));
+                        }
+                      }}
+                    >
+                      <span class="nh-turn-row__main">
+                        <span class="nh-ts-inline" title=${c.timeTitle || c.timeText}>${c.timeText}</span>
+                        <nh-badge size="xs" variant=${chainVariantForType(c.requestType)} label=${chainLabelForType(c.requestType)}></nh-badge>
+                        <code class="nh-turn-row__model" title=${c.modelId}>${c.modelId}</code>
+                        ${cpb ? html`<span title=${cpb.title}><nh-badge size="xs" variant=${cpb.bridged ? "info" : "neutral"} label=${cpb.label}></nh-badge></span>` : nothing}
+                        <nh-path-cell .hops=${c.pathHops} ?gate-blocked=${Boolean(c.gateBlocked || c.status === "gate_blocked")} ?final-error=${Boolean(c.finalError)} error-snippet=${c.errorSnippet || ""}></nh-path-cell>
+                        ${renderLimitPill(c.limitUsage)}
+                        ${c.errorStageLabel && c.errorStageLabel !== cs.label ? html`<nh-badge size="xs" variant=${c.errorStageVariant ?? "error"} label=${c.errorStageLabel}></nh-badge>` : nothing}
+                        ${(c.driftCount ?? 0) > 0 ? html`<nh-badge size="xs" variant="warning" label=${`⚠ Wire (${c.driftCount})`}></nh-badge>` : nothing}
+                      </span>
+                      <span class="nh-turn-row__metrics">
+                        ${ctb
+                          ? html`<span class="nh-tok-cell" title=${ctb.title}><span class="nh-tok-in">In ${ctb.inputText}</span> <span class="nh-tok-sep">|</span> <span class="nh-tok-out">Out ${ctb.outputText}</span> <span class="nh-tok-sep">|</span> <span class=${`nh-tok-cache${ctb.hasCache ? " nh-tok-cache--hit" : ""}`}>${ctb.hasCache ? "⚡" : ""}${ctb.pctText}</span></span>`
+                          : html`<span>${formatTokens(c.totalTokens)} tok</span><span>Cache ${formatPct(c.cachePct, 0)}</span>`}
+                        <span title=${`${formatNumber(c.latencyMs)} ms`}>${formatDurationCompact(c.latencyMs)}</span>
+                        ${typeof c.costVnd === "number" ? html`<strong class="nh-turn-row__cost">${formatVnd(c.costVnd)}</strong>` : nothing}
+                        <nh-badge size="xs" variant=${cs.variant} label=${cs.label}></nh-badge>
+                      </span>
+                    </div>`;
+                  })}
+            ${showLoadingMore
+              ? html`<div class="nh-turn-row__more"><div class="nh-skeleton nh-turn-row__more-skeleton" aria-hidden="true"></div></div>`
+              : showRealMore
+                ? html`<div class="nh-turn-row__more"><nh-button size="sm" variant="secondary" label=${`Hiện thêm 10 (còn ${remaining})`} ?loading=${this.loading} @nh-click=${() => this._loadMore()}></nh-button></div>`
+                : nothing}
           </div>`
         : nothing}
     </div>`;

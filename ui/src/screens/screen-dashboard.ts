@@ -28,6 +28,7 @@ import {
 } from "../lib/format-vi";
 import { icons } from "../lib/icons";
 import { renderLimitPill, shortSessionId, type LimitUsageEntry } from "../lib/limit-usage";
+import { createReadyLatch, readScreenCache, writeScreenCache } from "../lib/screen-cache";
 import { navigateTo, pushToast } from "../lib/toast-bus";
 
 interface LiveRequestRow {
@@ -123,6 +124,11 @@ export class NhScreenDashboard extends LitElement {
   @state() private pausedPending = 0;
 
   private _loadSeq = 0;
+  private _ready = createReadyLatch();
+
+  get whenReady(): Promise<void> {
+    return this._ready.promise;
+  }
 
   protected createRenderRoot() {
     return this;
@@ -131,11 +137,20 @@ export class NhScreenDashboard extends LitElement {
   connectedCallback() {
     super.connectedCallback();
     window.addEventListener("nh-sse-event", this._onSse);
-    void this._load(true);
+    const cached = readScreenCache<DashboardMetrics>(this, `dashboard:${this.windowSec}`);
+    if (cached) {
+      this.data = cached;
+      this.loading = false;
+      this._ready.resolve();
+      void this._load(false);
+    } else {
+      void this._load(true);
+    }
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this._ready.resolve();
     window.removeEventListener("nh-sse-event", this._onSse);
   }
 
@@ -166,11 +181,15 @@ export class NhScreenDashboard extends LitElement {
       const res = await apiGet<DashboardMetrics>(`/api/dashboard/metrics?window_seconds=${this.windowSec}`);
       if (seq !== this._loadSeq) return;
       this.data = res;
+      writeScreenCache(this, `dashboard:${this.windowSec}`, res);
     } catch (err) {
       if (seq !== this._loadSeq) return;
       this.error = err instanceof Error ? err.message : String(err);
     } finally {
-      if (seq === this._loadSeq) this.loading = false;
+      if (seq === this._loadSeq) {
+        this.loading = false;
+        this._ready.resolve();
+      }
     }
   }
 
@@ -593,12 +612,26 @@ export class NhScreenDashboard extends LitElement {
           .value=${this.windowSec}
           @nh-change=${(e: CustomEvent<{ value: string }>) => {
             this.windowSec = e.detail.value;
-            void this._load(true);
+            const cached = readScreenCache<DashboardMetrics>(this, `dashboard:${this.windowSec}`);
+            if (cached) {
+              this.data = cached;
+              this.loading = false;
+              void this._load(false);
+            } else {
+              void this._load(true);
+            }
           }}
         ></nh-segmented>
       </div>
 
-      ${this.loading && !d ? html`<nh-loading variant="skeleton" preset="kpi" rows="4" delay-ms="0"></nh-loading>` : nothing}
+      ${this.loading && !d
+        ? html`<div class="nh-grid-4">
+            <nh-loading variant="skeleton" preset="kpi"></nh-loading>
+            <nh-loading variant="skeleton" preset="kpi"></nh-loading>
+            <nh-loading variant="skeleton" preset="kpi"></nh-loading>
+            <nh-loading variant="skeleton" preset="kpi"></nh-loading>
+          </div>`
+        : nothing}
       ${this.error ? html`<nh-loading variant="error" error-message=${this.error} @nh-retry=${() => void this._load(true)}></nh-loading>` : nothing}
 
       ${d ? html`

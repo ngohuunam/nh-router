@@ -151,4 +151,78 @@ describe("<nh-turn-row> (§W)", () => {
     await el.updateComplete;
     expect(el.querySelector(".nh-turn-row__copy-btn")).toBeNull();
   });
+
+  it("uses role=button without nested button tags on child request rows and supports Enter/Space", async () => {
+    const el = document.createElement("nh-turn-row") as NhTurnRow;
+    el.sessionId = "sess-kb";
+    el.turnId = "turn-kb";
+    el.expanded = true;
+    el.requestCount = 1;
+    el.requests = [makeChild(7)];
+    document.body.appendChild(el);
+    await el.updateComplete;
+
+    const childRow = el.querySelector<HTMLElement>(".nh-turn-row__child-btn")!;
+    expect(childRow.tagName).toBe("DIV");
+    expect(childRow.getAttribute("role")).toBe("button");
+    expect(childRow.closest("button")).toBeNull();
+
+    const selected: string[] = [];
+    el.addEventListener("nh-turn-request-select", (e) => selected.push((e as CustomEvent<{ requestId: string }>).detail.requestId));
+    childRow.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    childRow.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+    childRow.click();
+    expect(selected).toEqual(["req-7", "req-7", "req-7"]);
+  });
+
+  it("renders count-matched inline skeleton rows without spurious load-more footer on initial expand", async () => {
+    const el1 = document.createElement("nh-turn-row") as NhTurnRow;
+    el1.sessionId = "sess-skel-1";
+    el1.turnId = "turn-skel-1";
+    el1.requestCount = 1;
+    el1.totalChildCount = 1;
+    el1.loading = true;
+    el1.expanded = true;
+    el1.requests = [];
+    document.body.appendChild(el1);
+    await el1.updateComplete;
+
+    expect(el1.querySelectorAll(".nh-turn-row__child-skeleton").length).toBe(1);
+    expect(el1.querySelector("nh-loading")).toBeNull();
+    expect(el1.querySelector(".nh-turn-row__more")).toBeNull();
+
+    const el15 = document.createElement("nh-turn-row") as NhTurnRow;
+    el15.sessionId = "sess-skel-15";
+    el15.turnId = "turn-skel-15";
+    el15.requestCount = 15;
+    el15.totalChildCount = 15;
+    el15.loading = true;
+    el15.expanded = true;
+    el15.requests = [];
+    document.body.appendChild(el15);
+    await el15.updateComplete;
+
+    expect(el15.querySelectorAll(".nh-turn-row__child-skeleton").length).toBe(10);
+    expect(el15.querySelector(".nh-turn-row__more .nh-turn-row__more-skeleton")).not.toBeNull();
+    expect(el15.querySelector(".nh-turn-row__more nh-button")).toBeNull();
+
+    const elToggle = document.createElement("nh-turn-row") as NhTurnRow;
+    elToggle.sessionId = "sess-skel-toggle";
+    elToggle.turnId = "turn-skel-toggle";
+    elToggle.requestCount = 4;
+    elToggle.totalChildCount = 4;
+    elToggle.requests = [];
+    elToggle.addEventListener("nh-turn-toggle", (e) => {
+      if ((e as CustomEvent<{ expanded: boolean }>).detail.expanded) {
+        elToggle.loading = true;
+      }
+    });
+    document.body.appendChild(elToggle);
+    await elToggle.updateComplete;
+
+    elToggle.querySelector<HTMLButtonElement>(".nh-turn-row__toggle")!.click();
+    await elToggle.updateComplete;
+    expect(elToggle.querySelectorAll(".nh-turn-row__child-skeleton").length).toBe(4);
+    expect(elToggle.textContent).not.toContain("Chưa có request nào khớp bộ lọc");
+  });
 });

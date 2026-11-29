@@ -343,4 +343,40 @@ describe("<nh-logs-filter-bar> & Logs v0.5.0 Overhaul", () => {
     expect(cp.textContent).toContain("Logs: Wire Drift");
     expect(cp.textContent).toContain("Logs: Chẩn đoán");
   });
+
+  it("forwards active filters to turn child requests when turnScope=requests, clears child cache on filter change, and keeps outcome chips unit-consistent in turns view", async () => {
+    const calls: Array<{ url: string }> = [];
+    const baseFetch = mockLogsFetch();
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url });
+      if (url.includes("/api/logs/turns/s1/t1/requests")) {
+        return { ok: true, json: async () => ({ items: [{ request_id: "req-1", session_id: "s1", turn_id: "t1", timestamp: 1700000000, request_type: "TEXT_TOOL", model_id: "claude-sonnet-4", path_summary: "A-1", outcome_category: "final_error", status_code: 502, latency_ms: 100, input_tokens: 10, cached_tokens: 0, output_tokens: 5, total_tokens: 15, cost_vnd: 10 }], turn_totals: { cnt: 1 } }) };
+      }
+      return baseFetch(url, init);
+    }));
+
+    const el = document.createElement("nh-screen-logs") as NhScreenLogs;
+    el.initialView = "turns";
+    el.initialFilterMap = { outcome: "final_error", since: "24h" };
+    document.body.appendChild(el);
+    await vi.waitFor(() => {
+      expect(el.querySelector("nh-turn-row")).not.toBeNull();
+    });
+
+    const chipTexts = Array.from(el.querySelectorAll<HTMLButtonElement>(".nh-logs-filter__chip")).map((c) => c.textContent?.trim() || "");
+    expect(chipTexts.some((t) => t.includes("Thành công (7)"))).toBe(false);
+
+    el.querySelector<HTMLButtonElement>("nh-turn-row .nh-turn-row__toggle")!.click();
+    await vi.waitFor(() => {
+      expect(calls.some((c) => c.url.includes("/api/logs/turns/s1/t1/requests") && c.url.includes("outcome=final_error") && c.url.includes("since=24h"))).toBe(true);
+    });
+
+    const prevCount = calls.filter((c) => c.url.includes("/api/logs/turns/s1/t1/requests")).length;
+    Array.from(el.querySelectorAll<HTMLButtonElement>(".nh-logs-filter__chip")).find((c) => c.textContent?.includes("Đã cứu"))!.click();
+    await vi.waitFor(() => {
+      const nextCalls = calls.filter((c) => c.url.includes("/api/logs/turns/s1/t1/requests"));
+      expect(nextCalls.length).toBeGreaterThan(prevCount);
+      expect(nextCalls[nextCalls.length - 1]?.url).toContain("outcome=final_error%2Crecovered");
+    });
+  });
 });

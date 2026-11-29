@@ -112,4 +112,93 @@ describe("NH Router App Shell & Core Dialogs", () => {
     expect(offBadge.variant).toBe("neutral");
     expect(offBadge.label).toBe(`UI v${UI_VERSION}`);
   });
+
+  it("places nav tabs before dynamic badges and hydrates cached tab data immediately on revisit without redundant ViewTransitions", async () => {
+    let dashboardCalls = 0;
+    let resolveSecondDash!: (v: unknown) => void;
+    vi.stubGlobal("EventSource", class {
+      addEventListener() {}
+      close() {}
+    });
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/health")) {
+        return { ok: true, json: async () => ({ version: UI_VERSION, routing_version: 3 }) };
+      }
+      if (url.includes("/api/dashboard/metrics")) {
+        dashboardCalls += 1;
+        if (dashboardCalls === 2) {
+          return {
+            ok: true,
+            json: async () => await new Promise((res) => { resolveSecondDash = res; }),
+          };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            ...MOCK_HEALTH_APP_PAYLOAD,
+            kpis: {
+              ...MOCK_HEALTH_APP_PAYLOAD.kpis,
+              cache_hit: { ...MOCK_HEALTH_APP_PAYLOAD.kpis.cache_hit, hit_rate_pct: dashboardCalls === 1 ? 50 : 77 },
+            },
+          }),
+        };
+      }
+      if (url.includes("/api/routing/catalog")) {
+        return { ok: true, json: async () => ({ providers: [], legs: [] }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    }));
+
+    const startVtSpy = vi.fn((cb: () => void | Promise<void>) => {
+      const done = Promise.resolve(cb()).then(() => undefined);
+      return { finished: done };
+    });
+    const docVt = document as unknown as { startViewTransition?: unknown };
+    docVt.startViewTransition = startVtSpy;
+
+    try {
+      const app = document.createElement("nh-app") as NhApp;
+      document.body.appendChild(app);
+      await vi.waitFor(() => {
+        expect(app.textContent).toContain("50,0%");
+      });
+
+      const leftBar = app.querySelector(".nh-topbar__left")!;
+      const navIdx = Array.from(leftBar.children).findIndex((c) => c.classList.contains("nh-nav-desktop"));
+      const badgeIdx = Array.from(leftBar.children).findIndex((c) => c.classList.contains("nh-version-badge"));
+      expect(navIdx).toBeGreaterThan(-1);
+      expect(badgeIdx).toBeGreaterThan(navIdx);
+
+      // Clicking already-active dashboard tab must not fire a redundant transition
+      app.querySelector<HTMLButtonElement>('[data-nav-tab="dashboard"]')!.click();
+      expect(startVtSpy).toHaveBeenCalledTimes(0);
+
+      // Switch to Providers, then back to Dashboard while 2nd dashboard fetch is pending
+      app.querySelector<HTMLButtonElement>('[data-nav-tab="providers"]')!.click();
+      await vi.waitFor(() => {
+        expect(app.querySelector("nh-screen-providers")).not.toBeNull();
+      });
+
+      app.querySelector<HTMLButtonElement>('[data-nav-tab="dashboard"]')!.click();
+      await vi.waitFor(() => {
+        const dash = app.querySelector("nh-screen-dashboard");
+        expect(dash).not.toBeNull();
+        expect(dash!.textContent).toContain("50,0%");
+        expect(dash!.querySelector("nh-loading[variant='skeleton']")).toBeNull();
+      });
+
+      resolveSecondDash({
+        ...MOCK_HEALTH_APP_PAYLOAD,
+        kpis: {
+          ...MOCK_HEALTH_APP_PAYLOAD.kpis,
+          cache_hit: { ...MOCK_HEALTH_APP_PAYLOAD.kpis.cache_hit, hit_rate_pct: 77 },
+        },
+      });
+      await vi.waitFor(() => {
+        expect(app.querySelector("nh-screen-dashboard")?.textContent).toContain("77,0%");
+      });
+    } finally {
+      delete docVt.startViewTransition;
+    }
+  });
 });

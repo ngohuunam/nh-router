@@ -425,4 +425,100 @@ describe("Logs screen: limit_usage + session_id + Theo Session nested drill-down
       expect(reqCall).not.toContain("sort_by=turn_count");
     });
   });
+
+  it("renders exact-count inline skeleton rows without load-more footer jump while session and nested turn requests are pending", async () => {
+    let resolveSessionTurns!: (value: unknown) => void;
+    let resolveTurnRequests!: (value: unknown) => void;
+    const sessionTurnsPending = new Promise((res) => { resolveSessionTurns = res; });
+    const turnRequestsPending = new Promise((res) => { resolveTurnRequests = res; });
+
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/api/logs/tags")) return { ok: true, json: async () => ({ tags: [] }) };
+      if (url.includes("/api/clients")) return { ok: true, json: async () => ({ clients: [{ id: "c1", name: "Cursor" }] }) };
+      if (url.includes("/api/routing/catalog")) return { ok: true, json: async () => ({ providers: [], legs: [] }) };
+      if (url.includes("/api/logs/facets")) return { ok: true, json: async () => ({ total: 1, outcomes: [], counters: {} }) };
+      if (url.includes("/api/logs/sessions/sess_xingchi_001/turns")) {
+        return { ok: true, json: async () => await sessionTurnsPending };
+      }
+      if (url.includes("/api/logs/turns/sess_xingchi_001/turn-9/requests")) {
+        return { ok: true, json: async () => await turnRequestsPending };
+      }
+      if (url.includes("/api/logs/sessions")) {
+        return {
+          ok: true,
+          json: async () => ({
+            total: 1,
+            summary: { total_sessions: 1, avg_cache_pct: 50, avg_cost_per_session_vnd: 900, total_cost_vnd: 900 },
+            items: [{
+              session_id: "sess_xingchi_001", started_at: 1700000000, last_at: 1700000300,
+              client_id: "c1", client_label: "Cursor", turn_count: 2, request_count: 5,
+              request_types: ["TEXT_TOOL"], src_proto: "openai", protocol: "openai",
+              input_tokens: 2000, cached_tokens: 1000, output_tokens: 500, total_tokens: 2500,
+              latency_ms: 900, cost_vnd: 450, cache_pct: 50, session_status: "ok", recovered_count: 0,
+              limit_usage: [],
+            }],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    }));
+
+    const el = document.createElement("nh-screen-logs") as NhScreenLogs;
+    el.initialView = "sessions";
+    document.body.appendChild(el);
+    await vi.waitFor(() => {
+      expect(el.querySelector(".nh-session-row")).not.toBeNull();
+    });
+
+    const sessRow = el.querySelector<HTMLElement>(".nh-session-row")!;
+    sessRow.querySelector<HTMLButtonElement>(".nh-turn-row__toggle")!.click();
+
+    await vi.waitFor(() => {
+      expect(sessRow.querySelectorAll(".nh-turn-row__child-skeleton--turn").length).toBe(2);
+    });
+    expect(sessRow.querySelector("nh-loading")).toBeNull();
+    expect(sessRow.querySelector(".nh-turn-row__more")).toBeNull();
+
+    resolveSessionTurns({
+      session_totals: { turn_count: 2, request_count: 5 },
+      items: [{
+        session_id: "sess_xingchi_001", turn_id: "turn-9", started_at: 1700000000,
+        client_id: "c1", client_label: "Cursor", request_count: 5, request_types: ["TEXT_TOOL"],
+        input_tokens: 2000, cached_tokens: 1000, output_tokens: 500, total_tokens: 2500,
+        latency_ms: 900, cost_vnd: 450, cache_pct: 50, turn_status: "ok", recovered_count: 0, tags: [],
+        limit_usage: [],
+      }],
+    });
+
+    await vi.waitFor(() => {
+      expect(sessRow.querySelector("nh-turn-row")).not.toBeNull();
+      expect(sessRow.querySelectorAll(".nh-turn-row__child-skeleton--turn").length).toBe(0);
+    });
+
+    const nestedTurn = sessRow.querySelector("nh-turn-row")!;
+    nestedTurn.querySelector<HTMLButtonElement>(".nh-turn-row__toggle")!.click();
+
+    await vi.waitFor(() => {
+      expect(nestedTurn.querySelectorAll(".nh-turn-row__child-skeleton").length).toBe(5);
+    });
+    expect(nestedTurn.querySelector("nh-loading")).toBeNull();
+    expect(nestedTurn.querySelector(".nh-turn-row__more")).toBeNull();
+
+    resolveTurnRequests({
+      turn_totals: { cnt: 1 },
+      items: [{
+        request_id: "req-1", session_id: "sess_xingchi_001", turn_id: "turn-9",
+        timestamp: 1700000000, client_id: "c1", client_label: "Cursor", request_type: "TEXT_TOOL",
+        src_proto: "openai", protocol: "openai", model_id: "gpt-5", path_summary: "X-1",
+        outcome_category: "success", status_code: 200, latency_ms: 210,
+        input_tokens: 500, cached_tokens: 200, output_tokens: 100, total_tokens: 800, cost_vnd: 150,
+        cache_pct: 40, final_error_message: "", limit_usage: [],
+      }],
+    });
+
+    await vi.waitFor(() => {
+      expect(nestedTurn.querySelector(".nh-turn-row__child-btn")).not.toBeNull();
+      expect(nestedTurn.querySelectorAll(".nh-turn-row__child-skeleton").length).toBe(0);
+    });
+  });
 });

@@ -13,11 +13,13 @@ Lưu trữ DDL cho 3 bảng log mới (`schema_migrations`, `diagnostic_events`,
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
 - Export trong `__init__.py` (`__all__`):
   - `LOGGING_MIGRATION_VERSION = "0001_logging_v040"`
+  - `TURN_COALESCE_MIGRATION_VERSION = "0002_turn_loop_coalesce_v0512"`
   - `LOGGING_TABLES` (`3` bảng)
   - `LOGGING_INDEXES` (`8` non-migrated indexes)
   - `LOGGING_DDL_STATEMENTS` (`11` câu lệnh DDL)
   - `LOGGING_POST_MIGRATION_INDEXES` (`6` indexes chạy sau `ALTER TABLE`)
   - `LOGGING_COLUMN_MIGRATIONS` (`14` entries)
+  - `coalesce_historical_turn_ids(conn: sqlite3.Connection) -> int`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
 - `idx_logs_trace` tuyệt đối không nằm trong `LOGGING_DDL_STATEMENTS` (tránh lỗi `no such column: trace_id` trên DB `16` bảng cũ).

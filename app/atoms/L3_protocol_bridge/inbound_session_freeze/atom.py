@@ -18,15 +18,30 @@ TURN_HEADER_PRIORITY: tuple[str, ...] = ("x-turn-id", "x-claude-turn-id")
 _TEXT_BLK_TYPES = frozenset({"", "text", "input_text", "output_text"})
 _MEDIA_KEYS = ("image_url", "source", "inlineData", "inline_data", "fileData", "file_data")
 _MAX_DEPTH = 128
+_SYNTHETIC_USER_PREFIXES: tuple[str, ...] = (
+    "<system-reminder>",
+    "<goal_complete>",
+    "Current runtime context. This snapshot supersedes",
+    "Time sampled while preparing turn ",
+    "[model changed: assistant turns above this point",
+    "The user changed the approval policy from ",
+    "This is an automatically generated checkpoint condensing an earlier ",
+    "background job ",
+    "Background subagent ",
+)
 
+
+def _is_synthetic_user_norm(norm: Any) -> bool:
+    if not isinstance(norm, str):
+        return False
+    s = norm.strip()
+    return s.startswith(_SYNTHETIC_USER_PREFIXES) or (s.startswith("Agent ") and " sent a message:" in s[:80])
 
 def _ro_err(*_a: Any, **_kw: Any) -> NoReturn:
     raise TypeError("original_payload is read-only")
 
-
 class _ReadOnlyDict(dict):  # type: ignore[type-arg]
     __setitem__ = __delitem__ = pop = popitem = update = clear = setdefault = __ior__ = _ro_err
-
     def __deepcopy__(self, memo: dict[int, Any]) -> dict[Any, Any]:
         out: dict[Any, Any] = {}
         memo[id(self)] = out
@@ -38,7 +53,6 @@ class _ReadOnlyDict(dict):  # type: ignore[type-arg]
 class _ReadOnlyList(list):  # type: ignore[type-arg]
     __setitem__ = __delitem__ = append = extend = insert = pop = _ro_err
     remove = clear = sort = reverse = __iadd__ = __imul__ = _ro_err
-
     def __deepcopy__(self, memo: dict[int, Any]) -> list[Any]:
         out: list[Any] = []
         memo[id(self)] = out
@@ -59,18 +73,13 @@ def _clone_json_value(value: Any, _depth: int = 0) -> Any:
         return tuple(_clone_json_value(item, _depth + 1) for item in value)
     return copy.deepcopy(value)
 
-
 def freeze_payload(payload: Mapping[str, Any]) -> Mapping[str, Any]:
     if not isinstance(payload, Mapping):
         raise InvalidProtocolPayloadError("Payload must be a JSON object.", code="invalid_protocol_payload", http_status=400)
     return _clone_json_value(payload)
 
-
 def _lower_headers(headers: Mapping[str, str] | None) -> dict[str, str]:
-    if not headers:
-        return {}
-    return {str(k).lower(): str(v) for k, v in headers.items() if v is not None}
-
+    return {str(k).lower(): str(v) for k, v in headers.items() if v is not None} if headers else {}
 
 def _flat_blocks(val: Any) -> Any:
     if not isinstance(val, list) or not val:
@@ -88,7 +97,6 @@ def _flat_blocks(val: Any) -> Any:
         else:
             return val
     return " ".join(parts) if len(parts) > 1 else parts[0]
-
 
 def _fp_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
     out = dict(payload)
@@ -116,12 +124,8 @@ def _fp_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
         out[k] = items
     return out
 
-
 def resolve_session_id(
-    headers: Mapping[str, str] | None,
-    payload: Mapping[str, Any],
-    *,
-    client_id: str,
+    headers: Mapping[str, str] | None, payload: Mapping[str, Any], *, client_id: str,
 ) -> tuple[str, str, str]:
     prefix_hash = compute_prefix_fingerprint(client_id, _fp_payload(payload))
     hdrs = _lower_headers(headers)
@@ -139,7 +143,6 @@ def resolve_session_id(
             if isinstance(raw, str) and raw.strip():
                 return raw.strip(), f"payload:metadata.{mk}", prefix_hash
     return prefix_hash, "prefix_fingerprint", prefix_hash
-
 
 def _strip_volatile(val: Any, _depth: int = 0) -> Any:
     if _depth > _MAX_DEPTH:
@@ -163,7 +166,6 @@ def _is_plain_text_block(item: Any) -> str | None:
         return t
     return None
 
-
 def _norm_turn_content(val: Any) -> Any:
     if isinstance(val, str):
         return val.strip()
@@ -178,16 +180,15 @@ def _norm_turn_content(val: Any) -> Any:
                 all_text = False
                 normed.append(_strip_volatile(item))
         if all_text:
+            if len(normed) > 1:
+                real_parts = [p for p in normed if not _is_synthetic_user_norm(p)]
+                normed = real_parts or normed
             return " ".join(normed) if len(normed) > 1 else (normed[0] if normed else "")
         return normed
-    if isinstance(val, Mapping):
-        return _strip_volatile(val)
-    return val
-
+    return _strip_volatile(val) if isinstance(val, Mapping) else val
 
 def _has_tool_result(content: Any) -> bool:
     return isinstance(content, list) and any(isinstance(b, Mapping) and b.get("type") == "tool_result" for b in content)
-
 
 def _extract_user_turns(payload: Mapping[str, Any]) -> list[Any]:
     turns: list[Any] = []
@@ -216,17 +217,15 @@ def _extract_user_turns(payload: Mapping[str, Any]) -> list[Any]:
                 )
                 if not is_fr and (norm := _norm_turn_content(parts)):
                     turns.append(norm)
-    return turns
-
+    real_turns = [t for t in turns if not _is_synthetic_user_norm(t)]
+    return real_turns or turns
 
 def _derive_user_turn_id(payload: Mapping[str, Any]) -> str | None:
     turns = _extract_user_turns(payload)
     if not turns:
         return None
     raw = json.dumps(turns[-1], ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:8]
-    return f"turn_{len(turns)}_{digest}"
-
+    return f"turn_{len(turns)}_{hashlib.sha256(raw.encode('utf-8')).hexdigest()[:8]}"
 
 def resolve_turn_id(headers: Mapping[str, str] | None, payload: Mapping[str, Any], *, request_id: str) -> tuple[str, str]:
     hdrs = _lower_headers(headers)
@@ -241,7 +240,6 @@ def resolve_turn_id(headers: Mapping[str, str] | None, payload: Mapping[str, Any
     if (derived := _derive_user_turn_id(payload)) is not None:
         return derived, "payload:user_turn"
     return f"single_{request_id}", "fallback"
-
 
 def extract_user_prompt_preview(payload: Mapping[str, Any], *, max_chars: int = 500) -> str:
     # Adaptive Zero-Content policy (v0.4.0 G01): never persist user prompts to logs.

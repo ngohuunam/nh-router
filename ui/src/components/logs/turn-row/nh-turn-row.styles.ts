@@ -15,6 +15,7 @@ nh-turn-row {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+  min-block-size: 2.125rem;
   padding: 0.3125rem 0.625rem;
   flex-wrap: nowrap;
   white-space: nowrap;
@@ -141,6 +142,7 @@ nh-turn-row {
   justify-content: space-between;
   gap: 0.5rem;
   width: 100%;
+  min-block-size: 1.875rem;
   padding: 0.25rem 0.5rem;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -151,6 +153,28 @@ nh-turn-row {
   cursor: pointer;
   flex-wrap: nowrap;
   white-space: nowrap;
+}
+
+.nh-turn-row__child-skeleton {
+  box-sizing: border-box;
+  width: 100%;
+  block-size: 1.875rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.nh-turn-row__child-skeleton--turn {
+  block-size: 2.25rem;
+  border-radius: var(--radius-inner);
+}
+
+.nh-turn-row__more-skeleton {
+  inline-size: 11rem;
+  block-size: 1.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
 }
 
 .nh-turn-row__child-btn .nh-path-cell {
@@ -187,11 +211,26 @@ nh-turn-row {
     min-height: 2.75rem;
     min-width: 2.75rem;
   }
+
+  .nh-turn-row__child-skeleton--turn {
+    block-size: 3.5rem;
+  }
+
+  .nh-turn-row__more-skeleton {
+    block-size: 2.75rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .nh-turn-row__copy-btn {
     transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .nh-turn-row__child-skeleton,
+  .nh-turn-row__more-skeleton {
+    border-color: CanvasText;
   }
 }
 `;
