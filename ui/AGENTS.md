@@ -1,6 +1,9 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Bản vá hiện hành `0.5.20` (2026-11-29):** đồng bộ phiên bản và rebuild `ui/dist/` `0.5.20` cho bản vá backend `INV-20261129-002` (không thay đổi `ui/src/`).
+**Bản vá hiện hành `0.5.21` (2026-12-01):** UI dùng artifact `@nh/ui` + `@nh/router-ui` `0.1.0` từ `D:/Code/nh-ui`; component cũ là compatibility entry. Router sở hữu HTTP/SSE, draft, user storage và adapter collapse/preset. Thư viện đang ở giai đoạn pilot; xem `docs/design/UI-LIBRARY-MIGRATION.md`.
+
+
+**Bản vá trước `0.5.20` (2026-11-29):** đồng bộ phiên bản và rebuild `ui/dist/` `0.5.20` cho bản vá backend `INV-20261129-002` (không thay đổi `ui/src/`).
 
 **Bản vá trước `0.5.19` (2026-11-29):** Studio Inspector mặc định trống khi chưa có lựa chọn đã lưu; khôi phục leg/lane/hook/sub-chain theo từng user trong trình duyệt, loại bỏ lựa chọn không còn hợp lệ và ưu tiên leg điều hướng tường minh. Bổ sung 12 test hồi quy; đồng bộ phiên bản và rebuild UI `0.5.19`.
 

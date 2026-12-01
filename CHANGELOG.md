@@ -2,6 +2,42 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Docs — Kế hoạch tách thư viện UI (`2026-12-01`)
+
+> Agent: **DeepSeek Harness** · Session Ref: `ui-library-plan-20261201`
+
+- Thêm [kế hoạch tách UI](docs/design/UI-LIBRARY-EXTRACTION-PLAN.md): kiểm kê đủ 31 component, phân lớp 21 core / 10 Router trong một repo mới, xử lý phụ thuộc CSS/theme/storage/API, hợp đồng package, catalog, migration từng atom, rollback và gate consumer thứ hai.
+- Đồng bộ mục lục tại [README.md](README.md) và [SPEC.md](SPEC.md). Chỉ sửa Markdown, giữ nguyên version `0.5.20`; chưa tạo repo/package, chưa migration hoặc publish.
+- Kiểm chứng: `43` file / `206` Vitest PASS (`34.86s`), TypeScript `--noEmit` PASS, `tests/test_design_spec.py` `15/15` PASS (`2.86s`), `git diff --check` và liên kết nội bộ PASS. Chưa nghiệm thu browser/package hoặc consumer thứ hai.
+
+### Modern Web Guidance
+
+- Đối chiếu guide `web-components` và `custom-elements` cho native controls, lifecycle cleanup và registration; áp dụng vào tiêu chí nghiệm thu của kế hoạch, chưa thay đổi component runtime.
+
+## [0.5.21] - 2026-12-01
+
+> Agent: **DeepSeek Harness / Codex** · Session Ref: `ui-library-extraction-20261201`
+
+### Changed — UI library extraction pilot
+
+- Tách implementation 31 component sang workspace `D:/Code/nh-ui`: 21 core trong `@nh/ui`, 10 presentation trong `@nh/router-ui`, version library `0.1.0`.
+- Router cài tarball local tại `ui/vendor/`; các đường dẫn component cũ là compatibility entries. HTTP/SSE, draft, navigation, active user và storage vẫn do Router quản lý qua host adapters.
+- Tách registration khỏi class/type imports, styles theo Document với fallback/nonce, namespace token và CSS ownership; giữ Light DOM và props/events hiện hữu. Masked secret không đưa plaintext vào live region ẩn.
+- Đồng bộ version sản phẩm `0.5.21`, rebuild UI. Xem [hồ sơ migration](docs/design/UI-LIBRARY-MIGRATION.md).
+
+### Verified
+
+- Router **43 files / 206 tests PASS**; build PASS; design/version guard **15/15 PASS**.
+- Workspace library **34 files / 156 tests PASS**; typecheck/build, declarations và HTML/Lit consumer cài tarball độc lập PASS.
+- Chromium kiểm tra catalog 31 entries, table controls, iframe adoption/reconnect, nonce CSP và 5 màn hình Router trước/sau ở desktop Light/mobile Dark trong fixture.
+- Package **pilot**, chưa publish; P5 cần sản phẩm thực thứ hai. Firefox/WebKit, screen reader/cảm ứng thật và toàn bộ flow server live chưa nghiệm thu.
+
+### Modern Web Guidance
+
+- Đối chiếu `custom-elements` và `web-components` về lifecycle connect/disconnect, cleanup, ownerDocument và native controls. Không chuyển trạng thái APPROVED lịch sử thành nghiệm thu library mới.
+
 ## [0.5.20] - 2026-11-29
 
 > Agent: **Antigravity** · Session Ref: `654ce87b-0f31-4982-9c3f-d55582a7b2fc`

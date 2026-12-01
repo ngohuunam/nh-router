@@ -1,4 +1,0 @@
-- insert:
-    - id: local-turn-squeeze
-      name: "@local/dsh-turn-squeeze"
-      config: {}

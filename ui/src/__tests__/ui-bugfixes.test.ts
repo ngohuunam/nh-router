@@ -430,7 +430,7 @@ describe("UI Bug Fixes (UI-01, UI-02, UI-03, UI-09)", () => {
       await confirmReveal();
       await vi.waitFor(() => {
         expect(revealCalls).toBe(2);
-        expect(srSpan()).toBe("sk-live-secret-999");
+        expect(srSpan()).toBe("");
         expect(ms.querySelector(".nh-masked-secret__code")?.textContent?.trim()).toBe("sk-live-secret-999");
       });
 
@@ -445,7 +445,8 @@ describe("UI Bug Fixes (UI-01, UI-02, UI-03, UI-09)", () => {
       await confirmReveal();
       await vi.waitFor(() => {
         expect(revealCalls).toBe(3);
-        expect(srSpan()).toBe("sk-live-secret-999");
+        expect(srSpan()).toBe("");
+        expect(ms.querySelector(".nh-masked-secret__code")?.textContent?.trim()).toBe("sk-live-secret-999");
       });
 
       // 4. Manual hide ("Ẩn") also clears .sr-only immediately and forces next reveal to hit server (count=4)

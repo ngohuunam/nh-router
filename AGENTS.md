@@ -1,6 +1,9 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Bản vá hiện hành `0.5.20` (2026-11-29):** Tách `404`/`405` (lỗi endpoint/method/model của leg/provider) sang `next_leg` không phạt key (`error_script_classifier`) và sửa `wire_trace_recorder.classify_error_stage()` không lấy `gate_reason` của attempt `gate_blocked` trước đó gán nhầm `upstream_turn_limit` cho `upstream_call` `4xx` (`INV-20261129-002`). Đồng bộ phiên bản và rebuild `ui/dist/` `0.5.20`.
+**Bản vá hiện hành `0.5.21` (2026-12-01):** UI dùng artifact `@nh/ui` + `@nh/router-ui` `0.1.0` từ `D:/Code/nh-ui`; component cũ là compatibility entry. Router sở hữu HTTP/SSE, draft, user storage và adapter collapse/preset. Thư viện đang ở giai đoạn pilot; xem `docs/design/UI-LIBRARY-MIGRATION.md`.
+
+
+**Bản vá trước `0.5.20` (2026-11-29):** Tách `404`/`405` (lỗi endpoint/method/model của leg/provider) sang `next_leg` không phạt key (`error_script_classifier`) và sửa `wire_trace_recorder.classify_error_stage()` không lấy `gate_reason` của attempt `gate_blocked` trước đó gán nhầm `upstream_turn_limit` cho `upstream_call` `4xx` (`INV-20261129-002`). Đồng bộ phiên bản và rebuild `ui/dist/` `0.5.20`.
 
 **Bản vá trước `0.5.19` (2026-11-29):** Studio Inspector mặc định trống khi chưa có lựa chọn đã lưu; khôi phục leg/lane/hook/sub-chain theo từng user trong trình duyệt, loại bỏ lựa chọn không còn hợp lệ và ưu tiên leg điều hướng tường minh. Bổ sung 12 test hồi quy; đồng bộ phiên bản và rebuild UI `0.5.19`.
 
@@ -62,6 +65,22 @@
 > **4. `IR-04` (Chỉ Đọc & Zero-Secret):** Mở SQLite bằng URI `?mode=ro` (`uri=True`) hoặc dùng `nhctl --json logs ...`; cấm ghi DB live; cấm giải mã secret.
 >
 > **5. `IR-05` (Tra Ngược Trước, Lưu Hồ Sơ Sau):** Đầu phiên quét `d:\Code\nh-router\docs\investigations\INDEX.md` + `SPEC.md`; cuối phiên có phát hiện/kết luận mới bắt buộc lưu hồ sơ tại `d:\Code\nh-router\docs\investigations\cases\INV-YYYYMMDD-NNN-<slug>.md` (đủ 9 mục, có `Nhận định SAI → Sự thật ĐÚNG`, `Điều kiện dừng`, `Chưa làm / Chưa verify`) và cập nhật `INDEX.md`.
+
+---
+
+<!-- graphify-rules-start (managed by `graphify init`) -->
+## Use Graphify before grep
+
+This repository is indexed by Graphify: a code graph over its call, dependency, and test structure, exposed through a connected Graphify MCP server. Before reaching for grep or reading files, use the Graphify tools your MCP client lists (their exact names and descriptions are in the server's tool list) for what the graph knows and a text search does not:
+
+- find where a symbol, function, or class is defined (instead of grepping for it)
+- understand how something works, or where a behavior is handled
+- find who calls a function, or what it calls
+- see what a change affects (its blast radius) and which tests cover it
+- map a file's dependencies and dependents
+
+Fall back to grep or file reads only for what the graph does not model: literal string or comment matches, non-indexed files, or reading a file you have already located. If no Graphify tools are listed, check the MCP server connection.
+<!-- graphify-rules-end -->
 
 ---
 

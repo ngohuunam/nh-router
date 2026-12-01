@@ -1,7 +1,11 @@
 # COMPONENT-DEV-GUIDE.md — Quy trình phát triển bộ component UI (Lit + Vite)
 
-**Phiên bản:** `1.2-nh-router`
-**Ngày lập:** `2026-11-21` · **Cập nhật:** `2026-11-29`
+**Phiên bản:** `1.3-nh-router`
+**Ngày lập:** `2026-11-21` · **Cập nhật:** `2026-12-01`
+
+**Migration `0.5.21`:** implementation component hiện được phát triển tại `D:/Code/nh-ui/packages/ui` (21 core) và `D:/Code/nh-ui/packages/router-ui` (10 presentation); thư mục component tại Router là compatibility entries. Các mục cấu trúc/quy trình bên dưới mô tả baseline Router lịch sử; dùng `D:/Code/nh-ui/AGENTS.md` và `docs/DEVELOPMENT.md` ở repo mới khi sửa library. Router giữ screen/API/SSE/draft/user storage, tiêu thụ tarball local. Xem [hồ sơ migration](UI-LIBRARY-MIGRATION.md). Library/catalog mới là TESTED/pilot, không kế thừa tự động APPROVED lịch sử.
+
+Kiểm chứng migration: Router **206/206 Vitest**, library **156/156 Vitest**, design guard **15/15 pytest**, typecheck/build/packed-consumer checks PASS. Chromium fixture: 31 catalog entries và 5 màn hình Router trước/sau desktop Light/mobile Dark; gate sản phẩm thực thứ hai, browser khác và thiết bị/screen reader thật còn mở.
 
 Bản vá `0.5.17`: khi dùng `nh-dialog`, render body trước `show()` và giữ body trong animation thoát; không gate nội dung bằng trạng thái mở. Modal User được sửa tại shell, giữ nguyên API/CSS của component.
 

@@ -4,7 +4,7 @@
 
 # nh-router
 
-**Phiên bản hiện tại: `0.5.20`.** Tách `404`/`405` (lỗi endpoint/method/model của leg/provider) sang `next_leg` không phạt key và sửa nhãn `NH_WIRE_TRACE` không gán nhầm `upstream_turn_limit` (`INV-20261129-002`). Bao gồm bản vá Studio Inspector `0.5.19` và bản vá DNS/Cache-Safe `0.5.18` (`INV-20261129-001`).
+**Phiên bản hiện tại: `0.5.21`.** UI tiêu thụ thư viện `@nh/ui` / `@nh/router-ui` `0.1.0` tại `D:/Code/nh-ui`; xem [migration](docs/design/UI-LIBRARY-MIGRATION.md). Baseline `0.5.20`: Tách `404`/`405` (lỗi endpoint/method/model của leg/provider) sang `next_leg` không phạt key và sửa nhãn `NH_WIRE_TRACE` không gán nhầm `upstream_turn_limit` (`INV-20261129-002`). Bao gồm bản vá Studio Inspector `0.5.19` và bản vá DNS/Cache-Safe `0.5.18` (`INV-20261129-001`).
 
 **Bản vá trước `0.5.17`:** Sửa modal User giật/chớp khi mở và đóng bằng cách giữ ổn định nội dung xuyên suốt animation.
 
@@ -110,6 +110,7 @@ Menu khay hệ thống hỗ trợ đầy đủ: **Mở Web UI** (click mặc đ�
 | [docs/investigations/INDEX.md](docs/investigations/INDEX.md) · [INVESTIGATION-GUIDE.md](docs/investigations/INVESTIGATION-GUIDE.md) · [skills/request-investigation/SKILL.md](skills/request-investigation/SKILL.md) | Kho lưu trữ hồ sơ điều tra request (`INV-YYYYMMDD-NNN`), chỉ mục tra ngược, quy trình 7 bước, rules `IR-01..IR-05` & skill điều tra cho AI Agent. |
 | [SPEC.md](SPEC.md) · [CHANGELOG.md](CHANGELOG.md) | Đặc tả tổng thể, Audit & Bug Fix Matrix và nhật ký thay đổi dự án. |
 | [ui/AGENTS.md](ui/AGENTS.md) · [docs/design/](docs/design/UI-SPEC.md) | Tài liệu Frontend (`31/31 APPROVED`, giữ nguyên không sửa khi rebuild thuần Backend). |
+| [Kế hoạch tách thư viện UI](docs/design/UI-LIBRARY-EXTRACTION-PLAN.md) | Nghiên cứu `2026-12-01`: repo riêng, 21 component dùng chung + 10 component Router, catalog, package API, migration và rollback. Baseline `43` file / `206` Vitest PASS; chưa di chuyển mã. |
 
 ---
 

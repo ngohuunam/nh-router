@@ -302,23 +302,12 @@ describe("<nh-error-script-dialog> (§P)", () => {
 
   it("validates ReDoS/length/count, preserves raw invalid codes, keeps gear in sync on step move, auto-sets delay_ms on exponential backoff, prunes turn_limit stop targets, and is idempotent on style registration", async () => {
     const mod = await import("../components/studio/error-script-dialog");
-    const fakeSheets: CSSStyleSheet[] = [];
-    const desc = Object.getOwnPropertyDescriptor(document, "adoptedStyleSheets");
-    vi.stubGlobal("CSSStyleSheet", class { replaceSync = vi.fn(); });
-    Object.defineProperty(document, "adoptedStyleSheets", {
-      configurable: true,
-      get: () => fakeSheets,
-      set: (v: CSSStyleSheet[]) => { fakeSheets.splice(0, fakeSheets.length, ...v); },
-    });
-    try {
-      mod.registerErrorScriptDialogStyles();
-      mod.registerErrorScriptDialogStyles();
-      expect(fakeSheets.length).toBe(1);
-    } finally {
-      vi.unstubAllGlobals();
-      if (desc) Object.defineProperty(document, "adoptedStyleSheets", desc);
-      else delete (document as any).adoptedStyleSheets;
-    }
+    const styleDocument = document.implementation.createHTMLDocument("isolated styles");
+    mod.registerErrorScriptDialogStyles(styleDocument, "fixture-nonce");
+    mod.registerErrorScriptDialogStyles(styleDocument, "fixture-nonce");
+    const styles = styleDocument.querySelectorAll<HTMLStyleElement>('style[data-nh-style="nh-error-script-dialog-styles"]');
+    expect(styles.length).toBe(1);
+    expect(styles[0].nonce).toBe("fixture-nonce");
 
     const redos = validateErrorScriptMap({
       custom_rules: [{ id: "bad", name: "ReDoS", enabled: true, status_codes: [400], body_pattern: "re:(a+)+$", steps: [{ action: "next_leg" }] }],

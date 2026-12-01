@@ -1,6 +1,9 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.5.20-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.5.21-greenfield`)
 
-**Bản vá hiện hành `0.5.20` (2026-11-29):** Tách `404`/`405` thành `is_client_4xx=False`, `force_next_leg=True` không phạt key trong `L2/error_script_classifier`, và sửa `L3/wire_trace_recorder.classify_error_stage()` không gán nhầm `upstream_turn_limit` cho `upstream_call` `4xx` sau `gate_blocked` (`INV-20261129-002`).
+**Bản vá hiện hành `0.5.21` (2026-12-01):** UI dùng artifact `@nh/ui` + `@nh/router-ui` `0.1.0` từ `D:/Code/nh-ui`; component cũ là compatibility entry. Router sở hữu HTTP/SSE, draft, user storage và adapter collapse/preset. Thư viện đang ở giai đoạn pilot; xem `docs/design/UI-LIBRARY-MIGRATION.md`.
+
+
+**Bản vá trước `0.5.20` (2026-11-29):** Tách `404`/`405` thành `is_client_4xx=False`, `force_next_leg=True` không phạt key trong `L2/error_script_classifier`, và sửa `L3/wire_trace_recorder.classify_error_stage()` không gán nhầm `upstream_turn_limit` cho `upstream_call` `4xx` sau `gate_blocked` (`INV-20261129-002`).
 
 **Bản vá trước `0.5.19` (2026-11-29):** Studio Inspector mặc định trống khi chưa có lựa chọn đã lưu; khôi phục leg/lane/hook/sub-chain theo từng user trong trình duyệt, loại bỏ lựa chọn không còn hợp lệ và ưu tiên leg điều hướng tường minh. Bổ sung 12 test hồi quy; đồng bộ phiên bản và rebuild UI `0.5.19`.
 

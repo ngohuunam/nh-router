@@ -1,6 +1,8 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.5.20` (`v0.5.20-greenfield`)
+**Phiên bản:** `0.5.21` (`v0.5.21-greenfield`)
+
+**Tách UI `0.5.21`:** 31 implementation chuyển sang `D:/Code/nh-ui` (`@nh/ui` 21 + `@nh/router-ui` 10, version độc lập `0.1.0`). Router cài tarball và giữ host adapters; [báo cáo migration](docs/design/UI-LIBRARY-MIGRATION.md) ghi kiểm chứng và các gate còn mở.
 
 **Bản vá 0.5.20:** Tách `404`/`405` (lỗi endpoint/method/model của leg/provider) thành `is_client_4xx=False`, `force_next_leg=True` không cooldown key (giữ `400`/`422` ở `stop`), và sửa `wire_trace_recorder.classify_error_stage()` không lấy `gate_reason` của attempt `gate_blocked` trước đó gán nhầm `upstream_turn_limit` cho `upstream_call` `4xx` (`INV-20261129-002`). Rebuild `ui/dist/` `0.5.20`.
 
@@ -63,6 +65,7 @@
 | `docs/investigations/INDEX.md`, `INVESTIGATION-GUIDE.md`, `skills/request-investigation/SKILL.md` | Kho lưu trữ hồ sơ điều tra request (`INV-YYYYMMDD-NNN`), chỉ mục tra cứu ngược, quy tắc `IR-01..IR-05`, quy trình 7 bước & ma trận phán quyết |
 | `ui/AGENTS.md` | Điểm vào phiên UI (`"dev ui tiếp"`) — hiện UI đã hoàn chỉnh `31/31 APPROVED` (cấm sửa khi chỉ dev thuần Backend) |
 | `docs/DESIGN.md`, `docs/design/UI-SPEC.md`, `COMPONENTS.md`, `COMPONENT-DEV-GUIDE.md`, `tokens.css`, `animation.css`, `mockups/INDEX.md` | Bộ đặc tả thiết kế & kiểm thử giao diện Light/Dark WCAG AA |
+| [docs/design/UI-LIBRARY-EXTRACTION-PLAN.md](docs/design/UI-LIBRARY-EXTRACTION-PLAN.md) | **ĐỀ XUẤT `2026-12-01`**, chưa migration: tách đủ 31 component sang repo UI riêng, phân lớp `@nh/ui` / `@nh/router-ui`, CSS/theme, package API, lộ trình và gate hai consumer |
 | `docs/BACKEND-PLAN.md`, `BACKEND-SPEC.md`, `ATOMIC-ARCHITECTURE-RULES.md`, `BACKEND-AUDIT-2026-11-20.md` | **[LEGACY `0.2.0` / SUPERSEDED]** Tài liệu Backend cũ — giữ tham khảo DDL gốc & bảo toàn `tests/test_design_spec.py` |
 
 ### 3.2. Tài liệu Người dùng & Vận hành (Human Docs)
