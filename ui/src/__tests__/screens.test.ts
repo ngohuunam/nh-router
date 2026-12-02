@@ -888,4 +888,82 @@ describe("Production Screens (§10–§17)", () => {
     expect(logsEl.querySelectorAll("nh-loading[variant='skeleton']").length).toBe(1);
     expect(logsEl.querySelector("nh-table")).toBeNull();
   });
+
+  it("exposes Reasoning kèm Tools (Chat API) in Provider and Leg dialogs and persists protocol_capabilities", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/api/routing/catalog") && (!init?.method || init.method === "GET")) {
+        return {
+          ok: true,
+          json: async () => ({
+            providers: [{
+              id: "prov-cline", name: "Cline", prefix: "CLI", base_url: "https://api.cline.bot/api/v1",
+              protocol: "openai", auth_mode: "api_key", billing_mode: "subscription", status: "active",
+              protocol_capabilities: { supports_chat_tools_with_reasoning: false, supports_auto_caching: true },
+            }],
+            legs: [{
+              id: "CLI-1", provider_id: "prov-cline", name: "DeepSeek", model_id: "cline-pass/deepseek-v4.1-flash-1017",
+              enabled: true, max_context: 200000, allow_context_up_to: 200000, max_output: 65536, allow_output_up_to: 65536,
+              capabilities: { TEXT: { supported: true, mode: "allow" }, TOOL: { supported: true, mode: "allow" } },
+              protocol_capabilities: { reasoning_min_max_tokens: 1024 },
+              credentials: [{ id: "k1", cred_type: "api_key", label: "K1", masked_value: "sk-••11", status: "active" }],
+            }],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const el = document.createElement("nh-screen-providers") as NhScreenProviders;
+    document.body.appendChild(el);
+    await vi.waitFor(() => {
+      expect(el.textContent).toContain("CLI-1");
+    });
+
+    const editProvBtn = Array.from(el.querySelectorAll("nh-button")).find((b) => b.getAttribute("label") === "Sửa");
+    expect(editProvBtn).toBeDefined();
+    editProvBtn!.querySelector("button")?.click();
+    await el.updateComplete;
+
+    const provDlg = el.querySelector("#prov-dlg")!;
+    const provSelect = provDlg.querySelector('nh-select[label="Reasoning kèm Tools (Chat API)"]') as HTMLElement & { value?: string };
+    expect(provSelect).not.toBeNull();
+    expect(provSelect.value).toBe("false");
+    provSelect.dispatchEvent(new CustomEvent("nh-change", { detail: { value: "" }, bubbles: true }));
+    await el.updateComplete;
+    const saveProvBtn = Array.from(provDlg.querySelectorAll("nh-button")).find((b) => b.getAttribute("label") === "Lưu Provider");
+    saveProvBtn!.querySelector("button")?.click();
+
+    await vi.waitFor(() => {
+      const patchProv = fetchMock.mock.calls.find(([u, init]) => String(u).includes("/api/providers/prov-cline") && init?.method === "PATCH");
+      expect(patchProv).toBeDefined();
+      const body = JSON.parse(String(patchProv![1]!.body));
+      expect(body.protocol_capabilities).toEqual({ supports_auto_caching: true });
+    });
+    await vi.waitFor(() => {
+      expect((el as unknown as { busy: boolean }).busy).toBe(false);
+    });
+    await el.updateComplete;
+
+    const editLegBtn = Array.from(el.querySelectorAll("nh-button")).find((b) => b.getAttribute("label") === "Sửa Leg");
+    expect(editLegBtn).toBeDefined();
+    editLegBtn!.querySelector("button")?.click();
+    await el.updateComplete;
+
+    const legDlg = el.querySelector("#leg-dlg")!;
+    const legSelect = legDlg.querySelector('nh-select[label="Reasoning kèm Tools (Chat API)"]') as HTMLElement & { value?: string };
+    expect(legSelect).not.toBeNull();
+    expect(legSelect.value).toBe("");
+    legSelect.dispatchEvent(new CustomEvent("nh-change", { detail: { value: "true" }, bubbles: true }));
+    await el.updateComplete;
+    const saveLegBtn = Array.from(legDlg.querySelectorAll("nh-button")).find((b) => b.getAttribute("label") === "Lưu Leg");
+    saveLegBtn!.querySelector("button")?.click();
+
+    await vi.waitFor(() => {
+      const patchLeg = fetchMock.mock.calls.find(([u, init]) => String(u).includes("/api/legs/CLI-1") && init?.method === "PATCH");
+      expect(patchLeg).toBeDefined();
+      const body = JSON.parse(String(patchLeg![1]!.body));
+      expect(body.protocol_capabilities).toEqual({ reasoning_min_max_tokens: 1024, supports_chat_tools_with_reasoning: true });
+    });
+  });
 });

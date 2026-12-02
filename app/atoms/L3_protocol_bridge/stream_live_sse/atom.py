@@ -66,6 +66,7 @@ async def iter_live_sse_stream(
     bytes_yielded, stream_ok, err_msg, err_cls, pre_byte, aborted = 0, False, "", "stream_error", False, False
     pending, shield = [], PreCommitSseShield()
     err_hit, err_done, tail_4, line_nonempty, prev_cr = False, False, b"", False, False
+    stream_t0 = time.perf_counter()
     try:
         if has_explicit_non_sse_content_type(open_stream.response.headers):
             raw_b = await read_bounded_bytes(open_stream.response, max_bytes=262144)
@@ -196,18 +197,21 @@ async def iter_live_sse_stream(
             finally:
                 if not pre_byte:
                     with bind_log_context(own_ctx, collector=own_col, active_secrets=own_secs):
-                        ms = (time.perf_counter() - start_mono) * 1000.0 if start_mono else 0.0
+                        now_m = time.perf_counter()
+                        ms = (now_m - start_mono) * 1000.0 if start_mono else 0.0
+                        base_ms = open_stream.attempts[-1].latency_ms if open_stream.attempts else 0.0
+                        att_ms = base_ms + (now_m - stream_t0) * 1000.0
                         sa, ec_code, err_ws, final_st = finalize_post_byte_stream_outcome(
                             open_stream, session_id=inbound.session_id, turn_id=inbound.turn_id,
                             turn_source=inbound.turn_source, db_path=db_path, stream_ok=stream_ok, aborted=aborted,
                             err_cls=err_cls, terminal_error=tr.terminal_error if tr is not None else None,
-                            err_msg=err_msg, ts=time.time(), duration_s=(ms / 1000.0) if start_mono else None,
+                            err_msg=err_msg, ts=time.time(), duration_s=att_ms / 1000.0,
                         )
                         tr_w = tuple(tr.warnings) if tr is not None else ()
                         cat = ("recovered" if open_stream.has_prior_error else "success") if stream_ok else "final_error"
                         eff_atts = merge_live_attempt_traces(
                             open_stream, tr_w, stream_ok=stream_ok, final_st=final_st, err_cls=err_cls, err_msg=err_msg,
-                            ms=ms, script_action=sa, error_code=ec_code, error_wire_shape=err_ws,
+                            ms=att_ms, script_action=sa, error_code=ec_code, error_wire_shape=err_ws,
                         )
                         emit_attempt_bridge_warnings(
                             LOGGER, eff_atts, fallback_warnings=(*open_stream.warnings, *tr_w),

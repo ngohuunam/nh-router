@@ -33,6 +33,7 @@ import {
   type LegFormState,
   type ProviderFieldKey,
   type ProviderFormState,
+  type TriBoolChoice,
   type TurnLimitScope,
   type UaMode,
 } from "./screen-providers-dialogs";
@@ -60,6 +61,7 @@ interface ProviderItem {
   allow_requests_per_turn?: number | null;
   turn_limit_scope?: TurnLimitScope;
   turn_limit_error_patterns?: string[];
+  protocol_capabilities?: Record<string, unknown>;
   extra?: Record<string, unknown>;
 }
 
@@ -93,7 +95,23 @@ interface LegItem {
   turn_limit_scope?: TurnLimitScope;
   capabilities?: Record<string, { supported?: boolean; mode?: string }>;
   catalog_capabilities?: Record<string, { supported?: boolean; mode?: string }>;
+  protocol_capabilities?: Record<string, unknown>;
   credentials?: CredItem[];
+}
+
+function readReasoningWithToolsChoice(raw?: Record<string, unknown>): TriBoolChoice {
+  const val = raw?.supports_chat_tools_with_reasoning;
+  if (val === true) return "true";
+  if (val === false) return "false";
+  return "";
+}
+
+function buildProtocolCaps(raw: Record<string, unknown>, choice: TriBoolChoice): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...raw };
+  if (choice === "true") next.supports_chat_tools_with_reasoning = true;
+  else if (choice === "false") next.supports_chat_tools_with_reasoning = false;
+  else delete next.supports_chat_tools_with_reasoning;
+  return next;
 }
 
 export function defaultLegCaps(
@@ -135,7 +153,9 @@ const EMPTY_PROV: ProviderFormState = {
   ua_mode: "passthrough",
   user_agent: "",
   extra_headers_text: "",
+  supports_chat_tools_with_reasoning: "",
   raw_extra: {},
+  raw_protocol_capabilities: {},
 };
 const EMPTY_LEG: LegFormState = {
   id: "",
@@ -151,6 +171,8 @@ const EMPTY_LEG: LegFormState = {
   allow_requests_per_turn: "",
   turn_limit_scope: "turn",
   capabilities: defaultLegCaps(),
+  supports_chat_tools_with_reasoning: "",
+  raw_protocol_capabilities: {},
   copy_keys_from_leg_id: "",
   copy_provider_keys: false,
 };
@@ -469,6 +491,7 @@ export class NhScreenProviders extends LitElement {
         quota_limit: Number(pf.quota_limit || 0),
         turn_limit_scope: pf.turn_limit_scope === "session" ? "session" : "turn",
         turn_limit_error_patterns: pf.turn_limit_error_patterns.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+        protocol_capabilities: buildProtocolCaps(pf.raw_protocol_capabilities, pf.supports_chat_tools_with_reasoning),
         extra,
         ...this._turnLimitBody(pf.max_requests_per_turn, pf.allow_requests_per_turn),
       };
@@ -525,6 +548,8 @@ export class NhScreenProviders extends LitElement {
       allow_requests_per_turn: l.allow_requests_per_turn != null ? String(l.allow_requests_per_turn) : "",
       turn_limit_scope: l.turn_limit_scope === "session" ? "session" : "turn",
       capabilities: defaultLegCaps(l.capabilities, l.catalog_capabilities),
+      supports_chat_tools_with_reasoning: readReasoningWithToolsChoice(l.protocol_capabilities),
+      raw_protocol_capabilities: l.protocol_capabilities && typeof l.protocol_capabilities === "object" ? { ...l.protocol_capabilities } : {},
       copy_keys_from_leg_id: cloneMode ? l.id : "",
       copy_provider_keys: cloneMode && (l.credentials?.length ?? 0) > 0,
     };
@@ -546,6 +571,7 @@ export class NhScreenProviders extends LitElement {
         allow_output_up_to: Number(lf.allow_output_up_to || mo),
         capabilities: lf.capabilities,
         catalog_capabilities: lf.capabilities,
+        protocol_capabilities: buildProtocolCaps(lf.raw_protocol_capabilities, lf.supports_chat_tools_with_reasoning),
         turn_limit_scope: lf.turn_limit_scope === "session" ? "session" : "turn",
         ...this._turnLimitBody(lf.max_requests_per_turn, lf.allow_requests_per_turn),
       };
@@ -740,7 +766,9 @@ export class NhScreenProviders extends LitElement {
                       ua_mode: uaMode,
                       user_agent: typeof ex.user_agent === "string" ? ex.user_agent : "",
                       extra_headers_text: formatExtraHeadersText(ex.extra_headers ?? ex.headers),
+                      supports_chat_tools_with_reasoning: readReasoningWithToolsChoice(p.protocol_capabilities),
                       raw_extra: { ...ex },
+                      raw_protocol_capabilities: p.protocol_capabilities && typeof p.protocol_capabilities === "object" ? { ...p.protocol_capabilities } : {},
                     };
                     this.provIsEdit = true;
                     this._showDlg("prov-dlg");

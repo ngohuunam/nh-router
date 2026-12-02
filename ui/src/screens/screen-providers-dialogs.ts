@@ -22,6 +22,19 @@ export const LEG_CAP_META: Record<LegCapKey, { name: string; desc: string }> = {
 
 export type UaMode = "passthrough" | "fallback" | "override";
 export type TurnLimitScope = "turn" | "session";
+export type TriBoolChoice = "" | "true" | "false";
+
+export const PROV_REASONING_TOOLS_OPTIONS: Array<{ value: TriBoolChoice; label: string }> = [
+  { value: "", label: "Mặc định theo giao thức" },
+  { value: "true", label: "Bật (true) — cho phép gửi kèm" },
+  { value: "false", label: "Tắt (false) — hạ về none" },
+];
+
+export const LEG_REASONING_TOOLS_OPTIONS: Array<{ value: TriBoolChoice; label: string }> = [
+  { value: "", label: "Mặc định (kế thừa Provider)" },
+  { value: "true", label: "Bật (true) — cho phép gửi kèm" },
+  { value: "false", label: "Tắt (false) — hạ về none" },
+];
 
 export const UA_MODE_OPTIONS: Array<{ value: UaMode; label: string }> = [
   { value: "passthrough", label: "Passthrough (giữ UA client)" },
@@ -104,10 +117,12 @@ export interface ProviderFormState {
   ua_mode: UaMode;
   user_agent: string;
   extra_headers_text: string;
+  supports_chat_tools_with_reasoning: TriBoolChoice;
   raw_extra: Record<string, unknown>;
+  raw_protocol_capabilities: Record<string, unknown>;
 }
 
-export type ProviderFieldKey = Exclude<keyof ProviderFormState, "raw_extra">;
+export type ProviderFieldKey = Exclude<keyof ProviderFormState, "raw_extra" | "raw_protocol_capabilities">;
 
 export interface LegFormState {
   id: string;
@@ -123,6 +138,8 @@ export interface LegFormState {
   allow_requests_per_turn: string;
   turn_limit_scope: TurnLimitScope;
   capabilities: LegCapsMap;
+  supports_chat_tools_with_reasoning: TriBoolChoice;
+  raw_protocol_capabilities: Record<string, unknown>;
   copy_keys_from_leg_id: string;
   copy_provider_keys: boolean;
 }
@@ -136,7 +153,8 @@ export type LegFieldKey =
   | "allow_output_up_to"
   | "max_requests_per_turn"
   | "allow_requests_per_turn"
-  | "turn_limit_scope";
+  | "turn_limit_scope"
+  | "supports_chat_tools_with_reasoning";
 
 export function syncTurnLimitPair(prevMax: string, prevAllow: string, nextMax: string): string {
   const trimmed = nextMax.trim();
@@ -260,6 +278,13 @@ export function renderProviderDialogs(opts: {
             ? html`<nh-form-field label="Hạn mức gói (số)" type="number" .value=${pf.quota_limit} @nh-input=${(e: CustomEvent) => opts.onProvField("quota_limit", e.detail.value)}></nh-form-field>`
             : nothing}
         </div>
+        <nh-select
+          label="Reasoning kèm Tools (Chat API)"
+          hint="supports_chat_tools_with_reasoning — Mặc định OpenAI Chat tắt; bật nếu upstream hỗ trợ reasoning_effort cùng tools"
+          .options=${PROV_REASONING_TOOLS_OPTIONS}
+          .value=${pf.supports_chat_tools_with_reasoning}
+          @nh-change=${(e: CustomEvent<{ value: string }>) => opts.onProvField("supports_chat_tools_with_reasoning", e.detail.value)}
+        ></nh-select>
         <div class="nh-turn-limit-box">
           <div class="nh-grid-2">
             <nh-form-field label="Giới hạn lượt/prompt tối đa (max)" type="number" placeholder="Để trống = không giới hạn" hint="Ví dụ: 20 lượt" error=${provTurnErr.maxErr} .value=${pf.max_requests_per_turn} @nh-input=${(e: CustomEvent) => opts.onProvField("max_requests_per_turn", e.detail.value)}></nh-form-field>
@@ -421,6 +446,13 @@ export function renderProviderDialogs(opts: {
             })}
           </div>
         </div>
+        <nh-select
+          label="Reasoning kèm Tools (Chat API)"
+          hint="Ghi đè riêng cho model/leg này (Mặc định = kế thừa từ Provider)"
+          .options=${LEG_REASONING_TOOLS_OPTIONS}
+          .value=${lf.supports_chat_tools_with_reasoning}
+          @nh-change=${(e: CustomEvent<{ value: string }>) => opts.onLegField("supports_chat_tools_with_reasoning", e.detail.value)}
+        ></nh-select>
         ${!opts.legIsEdit && opts.cloneKeyCount > 0
           ? html`<nh-form-field
               kind="switch"

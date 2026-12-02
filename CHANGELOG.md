@@ -4,6 +4,21 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [Unreleased]
 
+## [0.5.22] - 2026-12-02
+
+> Agent: **Antigravity** · Session Ref: `inv-20261202-001-fixes`
+
+### Added
+- **Web UI (`ui/src/screens/screen-providers-dialogs.ts`, `ui/src/screens/screen-providers.ts`):** Bổ sung select cấu hình `Reasoning kèm Tools (Chat API)` (`protocol_capabilities.supports_chat_tools_with_reasoning`: Mặc định / `true` / `false`) cho cả form Provider lẫn Leg, giữ nguyên các key `protocol_capabilities` khác khi lưu.
+- **OpenAI Chat Spoke (`D:\Code\protocol-bridge\src\protocol_bridge\openai_chat.py`, `stream_openai.py`):** Hỗ trợ `reasoning_details` (trích `thinking_delta` dự phòng khi vắng `reasoning`/`reasoning_content`, không nhân đôi) và `provider_metadata` trong `_KNOWN_CHAT_MSG_KEYS`, loại bỏ nhiễu `sse_unknown_delta_keys` trên gateway Cline/OpenRouter (`INV-20261202-001`).
+
+### Fixed
+- **Live SSE Attempt Latency (`app/atoms/L3_protocol_bridge/stream_live_sse/atom.py`):** Đo mốc `stream_t0` riêng cho stream live để tách `attempt.latency_ms` (`base_ms + stream_elapsed_ms`) và `duration_s` của attempt cuối khỏi tổng `request_logs.latency_ms` qua các attempt failover trước đó (`INV-20261202-001`).
+
+### Docs & Investigations
+- Lưu hồ sơ [`INV-20261202-001`](docs/investigations/cases/INV-20261202-001-cli1-unknown-delta-keys-and-xing5-cyber-policy-failover.md) & cập nhật [`INDEX.md`](docs/investigations/INDEX.md); nâng cấp [`INVESTIGATION-GUIDE.md`](docs/investigations/INVESTIGATION-GUIDE.md) và [`skills/request-investigation/SKILL.md`](skills/request-investigation/SKILL.md) bắt buộc đề xuất hướng xử lý sau phân tích.
+- Đồng bộ phiên bản `0.5.22` (`app/__init__.py`, `pyproject.toml`, `ui/package.json`, `SPEC.md`, `README.md`, `AGENTS.md`, `app/AGENTS.md`, `ui/AGENTS.md`) và rebuild `ui/dist/`.
+
 ### Docs — Kế hoạch tách thư viện UI (`2026-12-01`)
 
 > Agent: **DeepSeek Harness** · Session Ref: `ui-library-plan-20261201`

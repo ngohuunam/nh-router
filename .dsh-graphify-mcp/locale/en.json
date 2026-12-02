@@ -1,0 +1,1 @@
+{"meta":{"title":"Graphify MCP","description":"Connects to Graphify using browser OAuth through mcp-remote 0.17.2. DSH uses local stdio; the upstream uses Streamable HTTP only. No API key is required."}}

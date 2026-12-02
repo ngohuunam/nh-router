@@ -1,6 +1,8 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.5.21` (`v0.5.21-greenfield`)
+**Phiên bản:** `0.5.22` (`v0.5.22-greenfield`)
+
+**Bản vá 0.5.22 (`INV-20261202-001`):** Bổ sung `reasoning_details` & `provider_metadata` vào `_KNOWN_CHAT_MSG_KEYS` + fallback `thinking_delta` trong `protocol-bridge` (`openai_chat.py`, `stream_openai.py`); thêm cấu hình `Reasoning kèm Tools (Chat API)` (`protocol_capabilities.supports_chat_tools_with_reasoning`) vào form Provider & Leg trên Web UI; sửa `stream_live_sse/atom.py` tách `attempt.latency_ms` & `duration_s` của attempt failover cuối khỏi tổng `request_logs.latency_ms`. Rebuild `ui/dist/` `0.5.22`.
 
 **Tách UI `0.5.21`:** 31 implementation chuyển sang `D:/Code/nh-ui` (`@nh/ui` 21 + `@nh/router-ui` 10, version độc lập `0.1.0`). Router cài tarball và giữ host adapters; [báo cáo migration](docs/design/UI-LIBRARY-MIGRATION.md) ghi kiểm chứng và các gate còn mở.
 

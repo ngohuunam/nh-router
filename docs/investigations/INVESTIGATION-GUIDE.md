@@ -1,7 +1,7 @@
 # Cẩm Nang & Quy Trình Điều Tra Request, Warning & Sự Cố Live (`nh-router`)
 
 > **Đối tượng đọc mặc định:** AI Agent chưa có ngữ cảnh phiên trước (`GLOBAL-RULES.md` §2).  
-> **Cập nhật:** `2026-11-28` (Áp dụng từ `v0.5.11`)  
+> **Cập nhật:** `2026-12-02` (Bổ sung bắt buộc đề xuất hướng xử lý / giải pháp từ `v0.5.21`)  
 > **Chỉ mục tra cứu ngược:** [`d:\Code\nh-router\docs\investigations\INDEX.md`](file:///d:/Code/nh-router/docs/investigations/INDEX.md)  
 > **Skill tác chiến nhanh:** [`d:\Code\nh-router\skills\request-investigation\SKILL.md`](file:///d:/Code/nh-router/skills/request-investigation/SKILL.md)
 
@@ -84,11 +84,15 @@ C:\Python314\python.exe -c "import sqlite3, json; from app.config import get_set
 | **`UPSTREAM_CAPACITY_OR_POLICY_LIMIT`** | Upstream trả `400`/`403`/`429`/`5xx` hoặc `response.failed` với lý do chính sách/hạn mức/relay pool (chú ý `stream_health_guard` & `turn_limit_policy`). | `STREAM-053`, `STREAM-054`, `V048-403` | Điều chỉnh rule error-script / UA / turn-limit / shield theo `AGENTS.md` §0.1; không xoay key sớm sau 1 lỗi đơn lẻ. |
 | **`CLIENT_INBOUND_ISSUE`** | Request vào thiếu/sai schema, URL thiếu `/v1` hoặc client tự ngắt (`499 client_disconnected` sau vài giây). | `RL 839` (`499` sau `12.6s`), `405` trước `v0.5.9` | Xác nhận `error_stage.source == "client_disconnect"` / `"client_inbound"`; đối chiếu xem có rò rỉ resource hay không. |
 
-### `P6`. Ghi Hồ Sơ Lưu Trữ & Cập Nhật Chỉ Mục
+### `P6`. Đề Xuất Hướng Xử Lý, Ghi Hồ Sơ Lưu Trữ & Cập Nhật Chỉ Mục
 1. Cấp mã định danh tăng dần trong ngày: `INV-YYYYMMDD-NNN` (ví dụ `INV-20261128-001`).
-2. Tạo file `d:\Code\nh-router\docs\investigations\cases\INV-YYYYMMDD-NNN-<slug>.md` theo **đúng Khuôn Mẫu 9 Mục ở Mục 3** dưới đây.
-3. Đăng ký dòng mới vào Bảng 1 và cập nhật Bảng 2 của [`d:\Code\nh-router\docs\investigations\INDEX.md`](file:///d:/Code/nh-router/docs/investigations/INDEX.md).
-4. Nếu có phát hiện bug mới hoặc kết luận cần lưu vết cấp kiến trúc, thêm dòng đối chiếu vào `SPEC.md` §4 (và `CHANGELOG.md`).
+2. **Bắt buộc đề xuất hướng xử lý / giải pháp cụ thể** ngay sau khi chốt phán quyết (trong cả Mục `## 6` của hồ sơ `INV-*` lẫn câu trả lời cuối cho người dùng), gồm đủ 3 phần:
+   - Phân nhóm rõ: **Khuyến nghị làm ngay** / **Tùy chọn tối ưu** / **Giữ nguyên theo thiết kế (kèm lý do)**.
+   - Chỉ rõ file mã nguồn hoặc cấu hình (`nhctl` / `protocol_capabilities` / `protocol-bridge`) cần chạm tới.
+   - Đánh giá tác động lên Prompt Cache (`AGENTS.md` §0.1) & cả `tap_mode = False/True` (`IR-03`), nêu rõ **phương án khuyến nghị** để người dùng duyệt triển khai ngay.
+3. Tạo file `d:\Code\nh-router\docs\investigations\cases\INV-YYYYMMDD-NNN-<slug>.md` theo **đúng Khuôn Mẫu 9 Mục ở Mục 3** dưới đây.
+4. Đăng ký dòng mới vào Bảng 1 và cập nhật Bảng 2 của [`d:\Code\nh-router\docs\investigations\INDEX.md`](file:///d:/Code/nh-router/docs/investigations/INDEX.md).
+5. Nếu có phát hiện bug mới hoặc kết luận cần lưu vết cấp kiến trúc, thêm dòng đối chiếu vào `SPEC.md` §4 (và `CHANGELOG.md`).
 
 ### `P7`. Kiểm Chứng & Tự Kiểm
 Chạy 1 lệnh sau để xác nhận toàn bộ chỉ mục, hồ sơ, rule và spec đều đồng bộ:
@@ -124,7 +128,8 @@ Mọi hồ sơ trong `docs/investigations/cases/` **bắt buộc** giữ đủ 9
 ## 3. Số liệu thực đo & Diễn biến chuỗi lân cận
 ## 4. Truy vết mã nguồn Liên-Repo & Phân tích cơ chế
 ## 5. Nhận định SAI ban đầu → Sự thật ĐÚNG (Anti-Regression Lesson)
-## 6. Phán quyết & Hành động đã thực hiện
+## 6. Phán quyết, Đề xuất hướng xử lý / Giải pháp & Hành động đã thực hiện
+<!-- Bắt buộc phân nhóm: Khuyến nghị làm ngay / Tùy chọn tối ưu / Giữ nguyên theo thiết kế; ghi rõ file/config tác động, đánh giá Cache-Safe & tap_mode = False/True, và phương án khuyến nghị -->
 ## 7. Điều kiện dừng / Dấu hiệu hỏng (Khi nào phải mở lại thành Bug Fix)
 ## 8. Chưa làm / Chưa verify
 ```

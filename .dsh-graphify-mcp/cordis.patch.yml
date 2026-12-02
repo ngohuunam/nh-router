@@ -1,0 +1,18 @@
+- insert:
+    - id: graphify-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: graphify
+        transport: stdio
+        command: 'C:\Program Files\nodejs\npx.cmd'
+        args:
+          - '-y'
+          - 'mcp-remote@0.17.2'
+          - 'https://api.graphify.com/mcp'
+          - '--transport'
+          - 'http-only'
+          - '--auth-timeout'
+          - '600'
+        startupTimeoutMs: 660000
+        toolCallTimeoutMs: 60000
+        failOnStartupError: true

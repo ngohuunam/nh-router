@@ -50,10 +50,14 @@ Ngay sau khi lấy được `session_id` và `event_code` từ kết quả trên
 
 ## 4. Nghĩa Vụ Khi Kết Thúc Phiên Điều Tra
 
-1. Nếu phiên tạo ra phân tích nguyên nhân/kết luận mới:
-   - Lưu hồ sơ đủ 9 mục chuẩn tại `d:\Code\nh-router\docs\investigations\cases\INV-YYYYMMDD-NNN-<slug>.md` (bắt buộc có `Nhận định SAI → Sự thật ĐÚNG`, `Điều kiện dừng / Dấu hiệu hỏng`, và `Chưa làm / Chưa verify`).
+1. **Bắt buộc đề xuất hướng xử lý / giải pháp cụ thể ngay sau khi phân tích** (trong cả Mục `## 6` của hồ sơ `INV-*` lẫn câu trả lời cho người dùng):
+   - Phân nhóm rõ: **Khuyến nghị làm ngay** / **Tùy chọn tối ưu** / **Giữ nguyên theo thiết kế (kèm lý do)**.
+   - Chỉ rõ file mã nguồn hoặc cấu hình (`nhctl` / `protocol_capabilities` / `protocol-bridge`) cần chạm tới.
+   - Đánh giá tác động lên **Cache-Safe Priority #1** (`AGENTS.md` §0.1) và cả **`tap_mode = False/True`** (`IR-03`), nêu rõ **phương án khuyến nghị** để người dùng duyệt triển khai ngay.
+2. Nếu phiên tạo ra phân tích nguyên nhân/kết luận mới:
+   - Lưu hồ sơ đủ 9 mục chuẩn tại `d:\Code\nh-router\docs\investigations\cases\INV-YYYYMMDD-NNN-<slug>.md` (bắt buộc có `Nhận định SAI`, `Điều kiện dừng`, và `Chưa làm / Chưa verify`).
    - Cập nhật bảng tra cứu trong [`INDEX.md`](file:///d:/Code/nh-router/docs/investigations/INDEX.md) (và [`SPEC.md`](file:///d:/Code/nh-router/SPEC.md) §4 nếu có tác động kiến trúc/bug).
-2. Chạy kiểm chứng đặc tả trước khi báo cáo:
+3. Chạy kiểm chứng đặc tả trước khi báo cáo:
 
 ```powershell
 C:\Python314\python.exe -m pytest -v tests/test_design_spec.py

@@ -4,7 +4,7 @@
 
 # nh-router
 
-**Phiên bản hiện tại: `0.5.21`.** UI tiêu thụ thư viện `@nh/ui` / `@nh/router-ui` `0.1.0` tại `D:/Code/nh-ui`; xem [migration](docs/design/UI-LIBRARY-MIGRATION.md). Baseline `0.5.20`: Tách `404`/`405` (lỗi endpoint/method/model của leg/provider) sang `next_leg` không phạt key và sửa nhãn `NH_WIRE_TRACE` không gán nhầm `upstream_turn_limit` (`INV-20261129-002`). Bao gồm bản vá Studio Inspector `0.5.19` và bản vá DNS/Cache-Safe `0.5.18` (`INV-20261129-001`).
+**Phiên bản hiện tại: `0.5.22`.** Bổ sung `provider_metadata`/`reasoning_details` trong `protocol-bridge` (`INV-20261202-001`), tách `attempt.latency_ms` failover live SSE, và thêm cấu hình `Reasoning kèm Tools (Chat API)` trên form Provider & Leg (`ui/`). Baseline `0.5.21`: UI tiêu thụ thư viện `@nh/ui` / `@nh/router-ui` `0.1.0` tại `D:/Code/nh-ui`; xem [migration](docs/design/UI-LIBRARY-MIGRATION.md). Baseline `0.5.20`: Tách `404`/`405` (lỗi endpoint/method/model của leg/provider) sang `next_leg` không phạt key và sửa nhãn `NH_WIRE_TRACE` không gán nhầm `upstream_turn_limit` (`INV-20261129-002`). Bao gồm bản vá Studio Inspector `0.5.19` và bản vá DNS/Cache-Safe `0.5.18` (`INV-20261129-001`).
 
 **Bản vá trước `0.5.17`:** Sửa modal User giật/chớp khi mở và đóng bằng cách giữ ổn định nội dung xuyên suốt animation.
 

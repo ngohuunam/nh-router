@@ -843,3 +843,62 @@ def test_live_sse_aclose_under_foreign_contextvars_does_not_hijack_or_steal_coll
     assert codes == ["NH_WIRE_TRACE"]
     assert bundle["diagnostics"][0]["request_id"] == "req-live-gc-a"
     assert bundle["diagnostics"][0]["trace_id"] == "trc-live-gc-a"
+
+
+def test_iter_live_sse_stream_failover_attempt_latency_isolated_from_prior_attempts(tmp_path: Path) -> None:
+    import sqlite3
+    import time
+    import httpx
+    from protocol_bridge import translate_request
+    from app.atoms.L1_persistence.repo_logs_metrics import get_request_detail
+    from app.atoms.L1_persistence.schema_ddl import init_database
+    from app.atoms.L3_protocol_bridge.upstream_exec_types import AttemptTrace
+
+    db_path = tmp_path / "failover_att_latency.db"
+    init_database(db_path)
+    prov = {"id": "p-cli", "protocol": "openai_responses"}
+    leg = {"id": "CLI-1", "provider_id": "p-cli", "model_id": "gpt-5"}
+    rb = resolve_leg_capabilities(prov, leg)
+    pay = {"model": "gpt-5", "store": False, "stream": True, "input": [{"type": "message", "role": "user", "content": [{"type": "input_text", "text": "hi"}]}]}
+    inb = adapt_inbound_request(endpoint_path="/v1/responses", headers={}, payload=pay, client_id="cli-1", request_id="req-failover-ms")
+    tx = translate_request(inb.original_payload, "openai_responses", "openai_responses", target_model="gpt-5", issuer_id="CLI-1:c2", session_id=inb.session_id)
+
+    class _OkStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield (
+                b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r1","model":"gpt-5","status":"in_progress"}}\n\n'
+                b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","sequence_number":1,"output_index":0,"delta":"ok"}\n\n'
+                b'event: response.completed\ndata: {"type":"response.completed","sequence_number":2,"response":{"id":"r1","status":"completed","usage":{"input_tokens":10,"output_tokens":2,"total_tokens":12}}}\n\n'
+            )
+
+    req = httpx.Request("POST", "https://api.example.com/v1/responses")
+    att1 = AttemptTrace(attempt_no=1, leg_id="XING-5", provider_id="p-x", model_id="m-x", status_code=502, error_class="5xx", latency_ms=50000.0, attempt_uid="req-failover-ms:a1")
+    att2 = AttemptTrace(attempt_no=2, leg_id="CLI-1", provider_id="p-cli", model_id="gpt-5", status_code=200, stream=True, latency_ms=120.0, attempt_uid="req-failover-ms:a2")
+    os_obj = OpenUpstreamStream(
+        response=httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=_OkStream(), request=req),
+        leg=leg, provider=prov, cred={"id": "c2"}, gate=GateResult(True), resolved_bridge=rb,
+        effective_tx=tx, issuer_id="CLI-1:c2", attempts=(att1, att2), known_secrets=(), has_prior_error=True,
+    )
+
+    async def _run() -> list[bytes]:
+        gen = iter_live_sse_stream(
+            os_obj, inbound=inb, selection=None, client_caps=resolve_client_capabilities("openai_responses"),
+            sidecar=None, db_path=db_path, start_mono=time.perf_counter() - 50.0,
+        )
+        return [chunk async for chunk in gen]
+
+    chunks = asyncio.run(_run())
+    assert b"ok" in b"".join(chunks)
+
+    with sqlite3.connect(db_path) as rconn:
+        rconn.row_factory = sqlite3.Row
+        det = get_request_detail(rconn, "req-failover-ms")
+        atts = rconn.execute(
+            "SELECT * FROM request_attempts WHERE request_log_id = ? ORDER BY attempt_no",
+            (int(det["id"]),),
+        ).fetchall()
+    assert det is not None
+    assert det["latency_ms"] >= 50000.0
+    assert len(atts) == 2
+    assert atts[0]["latency_ms"] == 50000.0
+    assert 120.0 <= atts[1]["latency_ms"] < 5000.0

@@ -1,6 +1,8 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Bản vá hiện hành `0.5.21` (2026-12-01):** UI dùng artifact `@nh/ui` + `@nh/router-ui` `0.1.0` từ `D:/Code/nh-ui`; component cũ là compatibility entry. Router sở hữu HTTP/SSE, draft, user storage và adapter collapse/preset. Thư viện đang ở giai đoạn pilot; xem `docs/design/UI-LIBRARY-MIGRATION.md`.
+**Bản vá hiện hành `0.5.22` (2026-12-02):** Khắc phục 3 hạng mục từ `INV-20261202-001`: hỗ trợ `reasoning_details` & `provider_metadata` trong `protocol-bridge` (`openai_chat.py`, `stream_openai.py`), thêm cấu hình `supports_chat_tools_with_reasoning` vào form Provider/Leg trên Web UI, và sửa `L3/stream_live_sse` tách `attempt.latency_ms`/`duration_s` khỏi tổng latency khi failover. Đồng bộ phiên bản và rebuild `ui/dist/` `0.5.22`.
+
+**Bản vá trước `0.5.21` (2026-12-01):** UI dùng artifact `@nh/ui` + `@nh/router-ui` `0.1.0` từ `D:/Code/nh-ui`; component cũ là compatibility entry. Router sở hữu HTTP/SSE, draft, user storage và adapter collapse/preset. Thư viện đang ở giai đoạn pilot; xem `docs/design/UI-LIBRARY-MIGRATION.md`.
 
 
 **Bản vá trước `0.5.20` (2026-11-29):** Tách `404`/`405` (lỗi endpoint/method/model của leg/provider) sang `next_leg` không phạt key (`error_script_classifier`) và sửa `wire_trace_recorder.classify_error_stage()` không lấy `gate_reason` của attempt `gate_blocked` trước đó gán nhầm `upstream_turn_limit` cho `upstream_call` `4xx` (`INV-20261129-002`). Đồng bộ phiên bản và rebuild `ui/dist/` `0.5.20`.
