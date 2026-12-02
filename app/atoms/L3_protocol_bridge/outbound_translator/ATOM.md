@@ -34,5 +34,11 @@ Dịch request theo từng cặp `(leg x credential)` bên trong vòng lặp fai
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_outbound_translator.py tests/atoms/test_arch_guard.py`
-- Passed: `23/23` (`test_L3_outbound_translator.py`, 16 test functions incl. 8 parametrized cases, gồm regression `B-R6-1`/`B-R6-2` & UA/hook/RC11) PASS (`2026-11-25`, `atom.py` `198` dòng)
-- Đã verify tích hợp runtime với `L3/upstream_http_executor`, `RouterConformanceHarness`, và `mock_lab` external (`39/39`).
+- Command: `C:\Python314\python.exe -m pytest -q tests/atoms/test_L3_outbound_translator.py`
+- Passed: `28/28` (includes the expired/fresh snapshot-only Codex refresh regression), verified 2026-12-02.
+- Guard command: `C:\Python314\python.exe -m pytest -q tests/atoms/test_L3_outbound_translator.py tests/atoms/test_L3_codex_token_refresh.py tests/atoms/test_arch_guard.py -k "not test_b8_no_monkeypatch_empty_tests_or_skip_abuse and not test_b10_ui_untouched"`
+- Guard result: `43 passed, 2 deselected` (exit 0). The excluded repository-wide checks currently flag a pre-existing `pytest.skip()` in `tests/atoms/test_L2_antigravity_surface_sync.py` and existing dirty UI files.
+
+## Audit regression contract (2026-12-02)
+- When `db_path` is omitted, refresh uses snapshot credential fields and decrypts the refresh ciphertext with `key=aead_key`; it never enters the DB-authoritative loader. With a supplied `db_path`, the loader still reads/persists the authoritative DB generation and updates SnapshotStore. Stable issuer identity and Codex headers are retained. AGY-AUD-01/02.
+- Regression uses custom AEAD key, HTTPX MockTransport, a poisoned `NH_ROUTER_DB` setting and a loader trap. Expired credentials refresh; fresh credentials do not make a request. Existing singleflight regressions remain covered by the Codex refresh atom tests. No live provider/browser verification.

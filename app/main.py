@@ -50,10 +50,14 @@ from app.atoms.L3_protocol_bridge.log_event_pipeline import (
     emit_system_event,
     record_http_rejection,
 )
+from app.atoms.L4b_http.http_antigravity import router as antigravity_router
 from app.atoms.L4b_http.http_catalog import router as catalog_router
 from app.atoms.L4b_http.http_clients import router as clients_router
+from app.atoms.L4b_http.http_cloudcode_proxy import router as cloudcode_proxy_router
 from app.atoms.L4b_http.http_health_sse import SseHub, router as health_sse_router
+from app.atoms.L4b_http.http_local_llm import router as local_llm_router
 from app.atoms.L4b_http.http_logs_dashboard import router as logs_dashboard_router
+from app.atoms.L4b_http.http_oauth_chatgpt import router as oauth_chatgpt_router
 from app.atoms.L4b_http.http_proxy import router as proxy_router
 from app.atoms.L4b_http.http_proxy_path_adapter import AdaptiveProxyPathMiddleware
 from app.atoms.L4b_http.http_routing import router as routing_router
@@ -117,7 +121,7 @@ class _SpaStaticFiles(StaticFiles):
         if scope["type"] == "http":
             path = scope.get("path", "")
             method = str(scope.get("method") or "")
-            if path in ("/api", "/v1", "/v1beta") or path.startswith(("/api/", "/v1/", "/v1beta/")):
+            if path in ("/api", "/v1", "/v1beta") or path.startswith(("/api/", "/v1/", "/v1beta/", "/v1internal", "/v1alpha", "/v1main")):
                 partial_methods: set[str] = set()
                 for route in self._api_routes:
                     match, _ = route.matches(scope)
@@ -386,8 +390,12 @@ def create_app(
         catalog_router,
         clients_router,
         ui_users_router,
+        antigravity_router,
+        oauth_chatgpt_router,
+        local_llm_router,
         routing_router,
         logs_dashboard_router,
+        cloudcode_proxy_router,
         proxy_router,
     ):
         fastapi_app.include_router(r)

@@ -20,4 +20,4 @@ Thực thi HTTP GET probe `/models` & `balance_api_path` an toàn SSRF (`probe_h
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_upstream_http_probe.py`
-- Passed: `4/4` PASS (`atom.py`: `200` lines)
+- Passed: `4/4` (`atom.py`: `250` lines); post-audit targeted rerun `37 passed` (DNS/SSRF latency + architecture guards); fail-closed SSRF reports `0.0 ms`, DNS resolution failures retain elapsed latency.

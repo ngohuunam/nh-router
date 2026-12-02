@@ -28,6 +28,59 @@ from app.atoms.L3_protocol_bridge.outbound_translator import (
 )
 
 
+@pytest.mark.parametrize("base", ["https://chatgpt.com/backend-api/codex", "https://chatgpt.com/backend-api/codex/", "https://chatgpt.com/backend-api/codex/responses"])
+def test_aud02_codex_initial_and_recovery_url(base: str) -> None:
+    out = translate_for_attempt(original_payload={"messages": [{"role": "user", "content": "hi"}]},
+        src_proto="openai", up_proto="openai_responses", leg=_leg(), provider=_prov(base_url=base),
+        cred=_cred(cred_type="oauth"), session_id="s", sidecar=None, aead_key="test-master-key")
+    assert out.url == "https://chatgpt.com/backend-api/codex/responses"
+    recovery_url, headers = rebuild_translation_wire(out.tx, base_url=base, target_model=out.target_model, base_headers=out.base_headers)
+    assert recovery_url == out.url
+    assert headers.get("originator") == "codex_cli_rs"
+    assert build_upstream_url("https://api.openai.com", "openai_responses", "m") == "https://api.openai.com/v1/responses"
+
+
+@pytest.mark.parametrize("expires_at,expected_calls,expected_token", [(1.0, 1, "fresh-access"), (9999999999.0, 0, "still-fresh")])
+def test_aud_snapshot_only_codex_refresh_uses_custom_key_without_db(
+    expires_at: float, expected_calls: int, expected_token: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import importlib
+    from app.atoms.L0_foundation.crypto_aead import encrypt_secret, redact_secrets
+
+    key = "snapshot-only-custom-key"
+    calls: list[httpx.Request] = []
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(200, json={"access_token": "fresh-access", "refresh_token": "rotated-refresh", "expires_in": 3600})
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    monkeypatch.setenv("NH_ROUTER_DB", "Z:\\must-not-be-opened\\router.db")
+    translator_module = importlib.import_module("app.atoms.L3_protocol_bridge.outbound_translator.atom")
+    def db_forbidden(*_args: object, **_kwargs: object) -> tuple[str, str]:
+        raise AssertionError("snapshot-only refresh must not consult the environment DB")
+    monkeypatch.setattr(translator_module, "load_and_refresh_codex_cred", db_forbidden)
+    credential = _cred(
+        "still-fresh", key=key, cred_type="oauth", cred_id="snapshot-codex",
+        secret_ciphertext=encrypt_secret("still-fresh", key=key),
+        oauth_refresh_ciphertext=encrypt_secret("refresh-secret", key=key),
+        oauth_expires_at=expires_at,
+        oauth_meta={"provider": "chatgpt_codex", "account_id": "acct-stable"},
+    )
+    out = translate_for_attempt(
+        original_payload={"messages": [{"role": "user", "content": "hi"}]},
+        src_proto="openai", up_proto="openai_responses", leg=_leg(),
+        provider=_prov(base_url="https://chatgpt.com/backend-api/codex", auth_mode="oauth"),
+        cred=credential, session_id="snapshot-session", sidecar=None, aead_key=key,
+        http_client=client,
+    )
+    token = out.headers["Authorization"].removeprefix("Bearer ")
+    assert token == expected_token
+    assert len(calls) == expected_calls
+    assert out.issuer_id == "leg_1:snapshot-codex"
+    assert out.headers["ChatGPT-Account-ID"] == "acct-stable"
+    assert "refresh-secret" not in repr(out)
+    assert redact_secrets(f"rejected {token}", known_secrets=[token]) == "rejected [REDACTED]"
+
+
 def _prov(**overrides: object) -> SnapshotProvider:
     base: dict[str, object] = {
         "id": "prov_1",

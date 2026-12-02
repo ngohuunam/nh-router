@@ -53,7 +53,7 @@ def _cmd_leg_add(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
     )
     jsons = (
         "capabilities_json", "catalog_capabilities_json", "protocol_capabilities_json",
-        "time_windows_json", "error_script_json", "pricing_json",
+        "time_windows_json", "error_script_json", "pricing_json", "antigravity_config_json",
     )
     data = _collect(ns, scalars, jsons)
     data.setdefault("name", data["model_id"])
@@ -84,7 +84,7 @@ def _cmd_leg_update(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult
     )
     jsons = (
         "capabilities_json", "catalog_capabilities_json", "protocol_capabilities_json",
-        "time_windows_json", "error_script_json", "pricing_json",
+        "time_windows_json", "error_script_json", "pricing_json", "antigravity_config_json",
     )
     patch = _collect(ns, scalars, jsons)
     if ns.enabled is not None:

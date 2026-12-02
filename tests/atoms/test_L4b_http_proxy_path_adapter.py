@@ -258,3 +258,13 @@ def test_middleware_canonical_non_http_and_streaming_passthrough() -> None:
     assert dict(sent_messages[0]["headers"])[b"x-nh-adapted-path"] == b"/responses -> /v1/responses"
     assert sent_messages[1] == {"type": "http.response.body", "body": b"data: 1\n\n", "more_body": True}
     assert sent_messages[2] == {"type": "http.response.body", "body": b"data: 2\n\n", "more_body": False}
+
+
+def test_antigravity_gemini_count_tokens_and_v1beta_models_paths() -> None:
+    assert normalize_proxy_path("/v1beta/models") == ("/v1beta/models", None)
+    assert normalize_proxy_path("/v1beta/models/gemini-2.5-pro:countTokens") == (
+        "/v1beta/models/gemini-2.5-pro:countTokens", None,
+    )
+    assert normalize_proxy_path("/models/gpt-5-codex@high:countTokens") == (
+        "/v1beta/models/gpt-5-codex@high:countTokens", "missing_v1beta_prefix",
+    )

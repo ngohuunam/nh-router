@@ -4,14 +4,14 @@
 
 # nh-router
 
-**Phiên bản hiện tại: `0.5.22`.** Bổ sung `provider_metadata`/`reasoning_details` trong `protocol-bridge` (`INV-20261202-001`), tách `attempt.latency_ms` failover live SSE, và thêm cấu hình `Reasoning kèm Tools (Chat API)` trên form Provider & Leg (`ui/`). Baseline `0.5.21`: UI tiêu thụ thư viện `@nh/ui` / `@nh/router-ui` `0.1.0` tại `D:/Code/nh-ui`; xem [migration](docs/design/UI-LIBRARY-MIGRATION.md). Baseline `0.5.20`: Tách `404`/`405` (lỗi endpoint/method/model của leg/provider) sang `next_leg` không phạt key và sửa nhãn `NH_WIRE_TRACE` không gán nhầm `upstream_turn_limit` (`INV-20261129-002`). Bao gồm bản vá Studio Inspector `0.5.19` và bản vá DNS/Cache-Safe `0.5.18` (`INV-20261129-001`).
+**Phiên bản hiện tại: `0.6.2`.** Sửa thêm CloudCode encoding khi thiếu decoder tùy chọn, argument launcher Windows và Codex refresh không truyền DB. Bản vá 15 mục [audit 0.6.0](docs/BUG-AUDIT-0.6.0.md): Codex OAuth/refresh, CloudCode compression, sync cấu hình/Desktop, Local LLM và clone BYOM. Bổ sung tích hợp **Google Antigravity BYOM** (App 2.0, IDE, CLI qua `nhctl antigravity sync` và Web UI không patch binary), **ChatGPT Free/Plus/Pro (Codex OAuth PKCE & `~/.codex/auth.json`)**, và **Local LLM Auto-Detect** (`Ollama`, `LM Studio`, `vLLM`, `llama.cpp` với `auth_optional: true` khi bật `NH_ALLOW_LOOPBACK_UPSTREAM=1`). Baseline `0.5.22`: `INV-20261202-001` (`reasoning_details`/`provider_metadata`, `attempt.latency_ms`, `supports_chat_tools_with_reasoning`); `0.5.21`: UI tiêu thụ `@nh/ui` / `@nh/router-ui` `0.1.0`; `0.5.20`: `INV-20261129-002`.
 
 **Bản vá trước `0.5.17`:** Sửa modal User giật/chớp khi mở và đóng bằng cách giữ ổn định nội dung xuyên suốt animation.
 
-![UI Tests](https://img.shields.io/badge/UI%20Vitest-206%2F206%20PASS-047857)
-![UI Components](https://img.shields.io/badge/UI%20Components-31%2F31%20APPROVED-047857)
-![Backend Tests](https://img.shields.io/badge/Backend%20Tests-0.5.18%20Verified-047857)
-![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-130%2F130%20APPROVED-047857)
+![UI Tests](https://img.shields.io/badge/UI%20Vitest-213%2F213%20PASS-047857)
+![UI Components](https://img.shields.io/badge/UI%20Components-32%2F32%20APPROVED-047857)
+![Backend Tests](https://img.shields.io/badge/Backend%20Tests-1299%20PASS%20%C2%B7%200.6.1-047857)
+![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-146%2F146%20APPROVED-047857)
 
 **Proxy định tuyến AI đa giao thức 4×4, Agent-First & kiểm soát chi phí minh bạch** cho các coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Gemini CLI, Hermes...).  
 Nguyên tắc cốt lõi: **Router chỉ định tuyến, biên dịch giao thức chuẩn mực và ghi log siêu dữ liệu — không quản lý hay cắt xén context hội thoại của bạn.**

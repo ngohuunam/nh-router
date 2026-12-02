@@ -106,6 +106,8 @@ def build_upstream_url(base_url: str, dst_proto: str, target_model: str, action_
         raise ValueError("base_url must be non-empty.")
     parts = urlsplit(raw)
     path = parts.path.rstrip("/")
+    if dst_proto == "openai_responses" and path.endswith("/backend-api/codex"):
+        return urlunsplit((parts.scheme, parts.netloc, f"{path}/responses", parts.query, parts.fragment))
     if (tail := _STATIC_URL_PATHS.get(dst_proto)) is not None:
         if path.endswith(f"/v1{tail}") or path.endswith(tail):
             new_path = path

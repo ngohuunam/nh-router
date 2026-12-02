@@ -150,14 +150,15 @@ async def _run_route(
                             "message_redacted": "RC11 400 recovery retry triggered"})
 
                     any_leg_dispatched = True
-                    resp, st, err_txt, rh, net_exc, eff_tx, e_url, e_hdrs, rc11, rel, ms = await send_upstream_attempt(
-                        client, url, hdrs, pay, up_st, opts, tx=tr.tx if tr else None,
-                        base_url=str(_f(cand.provider, "base_url", "")), target_model=mid, base_headers=bh,
-                        session_id=inbound.session_id if inbound else "", sidecar=sc,
-                        caps=rb.capabilities if rb else None, warnings_out=warnings,
-                        on_rc11=_rec_400, recovery_fn=build_recovery_request,
-                    )
-                with sync_attempt_log_context(len(attempts) + 1):
+                    with sync_attempt_log_context(len(attempts) + 1, secrets):
+                        resp, st, err_txt, rh, net_exc, eff_tx, e_url, e_hdrs, rc11, rel, ms = await send_upstream_attempt(
+                            client, url, hdrs, pay, up_st, opts, tx=tr.tx if tr else None,
+                            base_url=str(_f(cand.provider, "base_url", "")), target_model=mid, base_headers=bh,
+                            session_id=inbound.session_id if inbound else "", sidecar=sc,
+                            caps=rb.capabilities if rb else None, warnings_out=warnings,
+                            on_rc11=_rec_400, recovery_fn=build_recovery_request,
+                        )
+                with sync_attempt_log_context(len(attempts) + 1, secrets):
                     att_w = tuple(warnings[att_w0:])
                     if resp is not None and 200 <= st < 300:
                         if up_st:

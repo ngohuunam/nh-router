@@ -140,6 +140,11 @@ export interface LegFormState {
   capabilities: LegCapsMap;
   supports_chat_tools_with_reasoning: TriBoolChoice;
   raw_protocol_capabilities: Record<string, unknown>;
+  antigravity_enabled: boolean;
+  antigravity_alias: string;
+  antigravity_display_name: string;
+  antigravity_roles: string;
+  raw_antigravity_config: Record<string, unknown>;
   copy_keys_from_leg_id: string;
   copy_provider_keys: boolean;
 }
@@ -154,7 +159,10 @@ export type LegFieldKey =
   | "max_requests_per_turn"
   | "allow_requests_per_turn"
   | "turn_limit_scope"
-  | "supports_chat_tools_with_reasoning";
+  | "supports_chat_tools_with_reasoning"
+  | "antigravity_alias"
+  | "antigravity_display_name"
+  | "antigravity_roles";
 
 export function syncTurnLimitPair(prevMax: string, prevAllow: string, nextMax: string): string {
   const trimmed = nextMax.trim();
@@ -213,6 +221,7 @@ export function renderProviderDialogs(opts: {
   onProvClose: () => void;
   onLegField: (k: LegFieldKey, v: string) => void;
   onLegEnabledToggle: (checked: boolean) => void;
+  onLegAntigravityToggle: (checked: boolean) => void;
   onLegCapChange: (k: LegCapKey, mode: "allow" | "block") => void;
   onLegCopyKeysToggle: (checked: boolean) => void;
   onLegSave: () => void;
@@ -453,6 +462,22 @@ export function renderProviderDialogs(opts: {
           .value=${lf.supports_chat_tools_with_reasoning}
           @nh-change=${(e: CustomEvent<{ value: string }>) => opts.onLegField("supports_chat_tools_with_reasoning", e.detail.value)}
         ></nh-select>
+        <details ?open=${lf.antigravity_enabled}>
+          <summary class="nh-kpi-sub" style="cursor:pointer;font-weight:600;">Google Antigravity (BYOM)</summary>
+          <div class="nh-stack" style="margin-top:0.5rem;">
+            <nh-form-field
+              kind="switch"
+              label="Xuất model này sang Antigravity BYOM picker"
+              .checked=${lf.antigravity_enabled}
+              @nh-change=${(e: CustomEvent<{ checked: boolean }>) => opts.onLegAntigravityToggle(Boolean(e.detail.checked))}
+            ></nh-form-field>
+            <div class="nh-grid-2">
+              <nh-form-field label="Alias trên Antigravity" placeholder="Để trống = slug từ model_id" .value=${lf.antigravity_alias} @nh-input=${(e: CustomEvent) => opts.onLegField("antigravity_alias", e.detail.value)}></nh-form-field>
+              <nh-form-field label="Tên hiển thị (BYOM)" placeholder="Để trống = tên Leg" .value=${lf.antigravity_display_name} @nh-input=${(e: CustomEvent) => opts.onLegField("antigravity_display_name", e.detail.value)}></nh-form-field>
+            </div>
+            <nh-form-field label="Vai trò (roles, ngăn cách dấu phẩy)" placeholder="orchestrator,executor" .value=${lf.antigravity_roles} @nh-input=${(e: CustomEvent) => opts.onLegField("antigravity_roles", e.detail.value)}></nh-form-field>
+          </div>
+        </details>
         ${!opts.legIsEdit && opts.cloneKeyCount > 0
           ? html`<nh-form-field
               kind="switch"

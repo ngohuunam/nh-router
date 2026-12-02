@@ -443,3 +443,15 @@ def test_m7_r1_non_string_model_rejected_with_400(bad_model: Any) -> None:
         )
     assert exc_info.value.http_status == 400
     assert exc_info.value.code == "invalid_model"
+
+
+def test_antigravity_effort_suffix_extracted_into_override() -> None:
+    ctx = adapt_inbound_request(
+        endpoint_path="/v1beta/models/gpt-5-codex@high:streamGenerateContent",
+        headers={},
+        payload={"contents": [{"role": "user", "parts": [{"text": "hello"}]}]},
+        client_id="cli-antigravity-byom",
+        request_id="req_eff",
+    )
+    assert ctx.model == "gpt-5-codex"
+    assert ctx.reasoning_effort_override == "high"

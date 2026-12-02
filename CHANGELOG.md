@@ -4,6 +4,50 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-02
+
+### Fixed
+- **CloudCode:** Giữ header/body compression tương thích khi môi trường HTTPX thiếu decoder tùy chọn.
+- **Windows Desktop launcher:** Giữ argument chứa khoảng trắng qua cmd/PowerShell và tiến trình ứng dụng.
+- **Codex OAuth:** Khôi phục refresh token hết hạn cho snapshot-only caller không truyền DB; giữ nhánh refresh/persist/publish khi có DB.
+
+### Verification
+- Kết quả regression, kiểm tra tích hợp và build hiện hành được ghi tại [audit §10](docs/BUG-AUDIT-0.6.0.md#10-kết-quả-vá-bổ-sung-062).
+
+## [0.6.1] - 2026-12-02
+
+### Fixed
+- **Codex OAuth (AGY-AUD-01/02/06/07/08/14/15):** Sửa metadata snapshot, refresh authoritative DB dưới per-credential lock, lưu token rotation và publish snapshot; giữ credential/cache identity. Initial/recovery dùng đúng `/backend-api/codex/responses`; access expiry độc lập ID token; CLI chờ callback mặc định và cleanup timeout/bind failure.
+- **CloudCode (AGY-AUD-03/04):** Dùng decoded body HTTPX nhất quán, bỏ giải nén gzip lần hai và content-encoding cũ; kiểm metadata, errors, passthrough và cleanup.
+- **Antigravity sync (AGY-AUD-05/09/12):** Chỉ sửa model thuộc đúng endpoint, auto-create reserved client trước validation; Desktop env chỉ bật trong resolver context có health 200, scrub inherited overrides, giữ nguyên nội dung rc của user.
+- **Local LLM (AGY-AUD-10/13):** Simulation dùng synthetic no-auth credential nhất quán; provisioning phân biệt model có slug/prefix trùng bằng stable hash và giữ ID đã tồn tại.
+- **UI (AGY-AUD-11):** Clone mặc định tắt BYOM/xóa alias nguồn; giữ edit và lựa chọn copy keys.
+
+### Verification
+- Backend + integration + E2E + design spec: `1,299 passed`, `1 deselected` (B10, `ui/` được phép sửa), exit `0`.
+- UI: `213/213` Vitest PASS (`45` files); `npm run build` PASS, artifact `0.6.1`.
+- Test hồi quy dùng temporary DB/home, token giả, MockTransport và shell cô lập; xem [hồ sơ audit](docs/BUG-AUDIT-0.6.0.md) cho lệnh, kết quả và giới hạn kiểm chứng.
+
+## [0.6.0] - 2026-12-02
+
+> Agent: **Antigravity** · Session Ref: `1a86d628-0219-460a-8b47-735869a3c2e9`
+
+### Added
+- **L1 Persistence (`schema_chain_ddl`, `schema_statements`, `schema_ddl`, `repo_antigravity_settings`, `snapshot_records`, `snapshot_ram_cache`, `repo_catalog_legs`, `repo_catalog_creds`):** Bổ sung bảng `antigravity_settings`, cột `legs.antigravity_config_json` và `leg_credentials.oauth_meta_json`, seed mặc định, và `RoutingSnapshot.resolve_antigravity_legs()`.
+- **CloudCode & Gemini BYOM Proxy (`L3/gemini_replay_cache`, `L3/cloudcode_catalog_injector`, `L3/cloudcode_proxy_upstream`, `L4b_http/http_cloudcode_proxy`, `app/main.py`):** Hỗ trợ `/v1internal:*`, `/v1alpha:*`, `/v1main:*`, `/v1beta/models`, `:countTokens`, tiêm model BYOM và `gemini-pro-orchestrator` (`--unlock-orchestrator`), tách `@<effort>` reasoning suffix (`inbound_adapter`, `outbound_translator`, `upstream_attempt_io`, `routing_candidate_picker`).
+- **Surface Sync & JSONC Merge (`L2/antigravity_jsonc_merge`, `L2/antigravity_surface_sync`, `L4a/cli_antigravity`, `L4b_http/http_antigravity`):** Đồng bộ an toàn không ghi đè khóa thật cho Antigravity IDE (`settings.json`), CLI (`customModelsConfig`), Desktop (`env.sh`, `launch-antigravity.cmd`, shell RC), và flag `nhctl leg add|update --antigravity-json`.
+- **ChatGPT Codex OAuth (`L3/codex_oauth_flow`, `L3/codex_token_refresh`, `L3/codex_quota_client`, `L4a/cli_oauth_chatgpt`, `L4b_http/http_oauth_chatgpt`):** PKCE S256 (`127.0.0.1:1455/auth/callback`), nhập `~/.codex/auth.json` (chặn symlink & `>1 MiB`), singleflight refresh, adapt wire `/backend-api/codex`, và `/backend-api/wham/usage` + `/models`.
+- **Local LLM Auto-Detect (`L3/local_llm_detector`, `L4b_http/http_local_llm`, `L4a/cli_catalog`, `L4a/cli_catalog_providers`):** Dò song song Ollama (`:11434`), LM Studio (`:1234`), vLLM (`:8000`, bỏ qua `nh-router`), llama.cpp (`:8080`) và hỗ trợ runtime không cần API key (`auth_optional: true`) qua `capability_and_gate`, `routing_overlay_view`, `outbound_translator` (tuân thủ SSRF guard `NH_ALLOW_LOOPBACK_UPSTREAM=1`).
+- **Web UI (`ui/` `0.6.0`):** Thêm Light DOM component `<nh-antigravity-sync-card>` trong `screen-clients.ts`, nút `Quét Local LLM`, section `Google Antigravity (BYOM)` trong form Leg, và nút kết nối/nhập/xem quota ChatGPT Codex trong `screen-providers.ts`; rebuild `ui/dist/`.
+
+### Changed
+- Đồng bộ phiên bản `0.6.0` trên `app/__init__.py`, `pyproject.toml`, `ui/package.json`, `SPEC.md`, `README.md`, `AGENTS.md`, `app/AGENTS.md`, `ui/AGENTS.md`.
+- `L4b_http/http_proxy_path_adapter`: Giữ nguyên `/v1beta/models` và chuẩn hóa `:countTokens`.
+
+### Tests & Docs
+- Thêm đặc tả `docs/backend/ANTIGRAVITY-BYOM-SPEC.md` và kế hoạch `docs/backend/ANTIGRAVITY-BYOM-IMPLEMENTATION-PLAN.md`.
+- Viết mới unit tests cho toàn bộ 16 Micro-Atoms `P0–P4` và `<nh-antigravity-sync-card>`; Vitest `208/208` PASS (`44` files).
+
 ## [0.5.22] - 2026-12-02
 
 > Agent: **Antigravity** · Session Ref: `inv-20261202-001-fixes`

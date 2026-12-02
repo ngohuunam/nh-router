@@ -218,3 +218,21 @@ def test_select_candidate_legs_all_paused_vs_mixed_turn_limit_and_paused() -> No
     sel_mixed = select_client_route(view2, "Claude", profile_for_request_type("TEXT_TOOL"), turn_usage=tu)
     assert sel_mixed.blocked_status == 503
     assert sel_mixed.reason == "Mọi leg trong chuỗi đều hết lượt prompt"
+
+
+def test_select_candidate_legs_antigravity_alias_and_orchestrator() -> None:
+    view = _view()
+    view["antigravity_settings"] = {"unlock_orchestrator": True}
+    view["legs_by_id"]["L-2"]["antigravity_config"] = {
+        "enabled": True,
+        "alias": "codex-orch",
+        "roles": ["orchestrator", "executor"],
+    }
+    prof = profile_for_request_type("TEXT_TOOL")
+    sel_alias = select_client_route(view, "Claude", prof, requested_model="codex-orch")
+    assert sel_alias.status_code == 200
+    assert [c.leg["id"] for c in sel_alias.usable_legs] == ["L-2", "L-1"]
+
+    sel_orch = select_client_route(view, "Claude", prof, requested_model="gemini-pro-orchestrator")
+    assert sel_orch.status_code == 200
+    assert [c.leg["id"] for c in sel_orch.usable_legs] == ["L-2", "L-1"]

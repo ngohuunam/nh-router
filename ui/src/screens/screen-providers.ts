@@ -78,6 +78,7 @@ interface CredItem {
   max_requests_per_turn?: number | null;
   allow_requests_per_turn?: number | null;
   turn_limit_scope?: TurnLimitScope;
+  oauth_meta?: { provider?: string; account_id?: string; plan_type?: string };
 }
 
 interface LegItem {
@@ -96,6 +97,7 @@ interface LegItem {
   capabilities?: Record<string, { supported?: boolean; mode?: string }>;
   catalog_capabilities?: Record<string, { supported?: boolean; mode?: string }>;
   protocol_capabilities?: Record<string, unknown>;
+  antigravity_config?: Record<string, unknown>;
   credentials?: CredItem[];
 }
 
@@ -173,6 +175,11 @@ const EMPTY_LEG: LegFormState = {
   capabilities: defaultLegCaps(),
   supports_chat_tools_with_reasoning: "",
   raw_protocol_capabilities: {},
+  antigravity_enabled: false,
+  antigravity_alias: "",
+  antigravity_display_name: "",
+  antigravity_roles: "orchestrator,executor",
+  raw_antigravity_config: {},
   copy_keys_from_leg_id: "",
   copy_provider_keys: false,
 };
@@ -550,6 +557,13 @@ export class NhScreenProviders extends LitElement {
       capabilities: defaultLegCaps(l.capabilities, l.catalog_capabilities),
       supports_chat_tools_with_reasoning: readReasoningWithToolsChoice(l.protocol_capabilities),
       raw_protocol_capabilities: l.protocol_capabilities && typeof l.protocol_capabilities === "object" ? { ...l.protocol_capabilities } : {},
+      antigravity_enabled: !cloneMode && Boolean(l.antigravity_config?.enabled),
+      antigravity_alias: cloneMode ? "" : String(l.antigravity_config?.alias || ""),
+      antigravity_display_name: String(l.antigravity_config?.display_name || ""),
+      antigravity_roles: Array.isArray(l.antigravity_config?.roles)
+        ? (l.antigravity_config!.roles as unknown[]).map((x) => String(x)).join(",")
+        : "orchestrator,executor",
+      raw_antigravity_config: l.antigravity_config && typeof l.antigravity_config === "object" ? { ...l.antigravity_config } : {},
       copy_keys_from_leg_id: cloneMode ? l.id : "",
       copy_provider_keys: cloneMode && (l.credentials?.length ?? 0) > 0,
     };
@@ -575,6 +589,17 @@ export class NhScreenProviders extends LitElement {
         turn_limit_scope: lf.turn_limit_scope === "session" ? "session" : "turn",
         ...this._turnLimitBody(lf.max_requests_per_turn, lf.allow_requests_per_turn),
       };
+      const hasAgy = lf.antigravity_enabled || Object.keys(lf.raw_antigravity_config).length > 0;
+      if (hasAgy) {
+        const ag: Record<string, unknown> = { ...lf.raw_antigravity_config, enabled: lf.antigravity_enabled };
+        if (lf.antigravity_alias.trim()) ag.alias = lf.antigravity_alias.trim();
+        else delete ag.alias;
+        if (lf.antigravity_display_name.trim()) ag.display_name = lf.antigravity_display_name.trim();
+        else delete ag.display_name;
+        const roles = lf.antigravity_roles.split(",").map((r) => r.trim().toLowerCase()).filter(Boolean);
+        ag.roles = roles.length > 0 ? roles : ["orchestrator", "executor"];
+        body.antigravity_config = ag;
+      }
       if (this.legIsEdit) body.enabled = lf.enabled;
       if (!this.legIsEdit && lf.copy_provider_keys) {
         if (lf.copy_keys_from_leg_id) body.copy_keys_from_leg_id = lf.copy_keys_from_leg_id;
@@ -622,6 +647,7 @@ export class NhScreenProviders extends LitElement {
           ${filtered.length > 0
             ? html`<nh-button variant="ghost" size="sm" label=${allExpanded ? "Thu gọn" : "Mở hết"} @nh-click=${() => this._setAllProvidersOpen(filteredIds, !allExpanded)}></nh-button>`
             : nothing}
+          <nh-button variant="secondary" size="sm" label="Quét Local LLM" ?disabled=${this.busy} @nh-click=${() => void this._detectLocalLlms()}></nh-button>
           <nh-button variant="primary" size="sm" label="Thêm Provider" .icon=${icons.plus(14)} @nh-click=${() => {
             this.provForm = { ...EMPTY_PROV };
             this.provIsEdit = false;
@@ -829,6 +855,10 @@ export class NhScreenProviders extends LitElement {
                   .actions=${html`
                     <nh-button size="sm" variant="ghost" label="Xem Logs" @nh-click=${() => navigateTo({ tab: "logs", legId: l.id, logFilter: { leg_id: l.id } })}></nh-button>
                     <nh-button size="sm" variant="ghost" label="+ Key" @nh-click=${() => { this.keyTargetLegId = l.id; this.keyEditCredId = ""; this.keyLabel = ""; this.keySecret = ""; this.keyMaxTurns = ""; this.keyAllowTurns = ""; this.keyTurnLimitScope = "turn"; this.keyCopyFromId = ""; this.keyStatus = "active"; this.keyInitialStatus = "active"; this._showDlg("key-dlg"); }}></nh-button>
+                    ${p.auth_mode === "oauth" || p.auth_mode === "both"
+                      ? html`<nh-button size="sm" variant="ghost" label="Đăng nhập ChatGPT" ?disabled=${this.busy} @nh-click=${() => void this._startCodexOAuth(l.id)}></nh-button>
+                          <nh-button size="sm" variant="ghost" label="Nhập Codex CLI" ?disabled=${this.busy} @nh-click=${() => void this._importCodexAuth(l.id)}></nh-button>`
+                      : nothing}
                     <nh-button size="sm" variant="ghost" label="Nhân bản" .icon=${icons.copy(13)} @nh-click=${() => {
                       this.legCopyCredIds = (l.credentials ?? []).map((c) => c.id);
                       this.legForm = this._buildLegFormFromItem(l, true);
@@ -849,7 +879,12 @@ export class NhScreenProviders extends LitElement {
                       : (l.credentials ?? []).map((c) => {
                           const effSt = this._effectiveCredStatus(c);
                           return c.cred_type === "oauth"
-                          ? html`<nh-oauth-row provider-name=${p.name} account-email=${c.oauth_email || c.label} status=${effSt === "active" ? "connected" : "expired"} @nh-oauth-action=${() => void this._probeProvider(p.id)}></nh-oauth-row>`
+                          ? html`<div class="nh-between nh-row-wrap" style="gap:0.5rem;">
+                              <nh-oauth-row provider-name=${p.name} account-email=${c.oauth_email || c.label} status=${effSt === "active" ? "connected" : "expired"} @nh-oauth-action=${() => void this._probeProvider(p.id)}></nh-oauth-row>
+                              ${c.oauth_meta?.provider === "chatgpt_codex" || p.base_url.includes("chatgpt.com")
+                                ? html`<nh-button size="sm" variant="ghost" label="Quota Codex" @nh-click=${() => void this._checkCodexUsage(c.id)}></nh-button>`
+                                : nothing}
+                            </div>`
                           : html`<div class="nh-key-item" data-cred-id=${c.id} data-cred-status=${effSt}>
                               <div class="nh-between nh-key-item__row">
                                 <div class="nh-row-wrap nh-key-item__info">
@@ -940,6 +975,9 @@ export class NhScreenProviders extends LitElement {
         onLegField: (k, v) => this._updateLegField(k, v),
         onLegEnabledToggle: (checked: boolean) => {
           this.legForm = { ...this.legForm, enabled: checked };
+        },
+        onLegAntigravityToggle: (checked: boolean) => {
+          this.legForm = { ...this.legForm, antigravity_enabled: checked };
         },
         onLegCapChange: (k: LegCapKey, mode: "allow" | "block") => {
           const prevSup = this.legForm.capabilities[k]?.supported ?? true;
@@ -1043,5 +1081,78 @@ export class NhScreenProviders extends LitElement {
         onDeleteKeyCancel: () => { this.pendingDeleteCred = null; this.querySelector<NhDialog>("#key-del-dlg")?.close(); },
       })}
     </div>`;
+  }
+
+  private async _detectLocalLlms(): Promise<void> {
+    this.busy = true;
+    try {
+      const res = await apiPost<{
+        detected?: Array<{ kind: string; models?: string[] }>;
+        created_providers?: unknown[];
+        created_legs?: unknown[];
+      }>("/api/catalog/detect-local", { add: true, antigravity: true });
+      const found = res.detected ?? [];
+      if (found.length === 0) {
+        pushToast({ variant: "info", title: "Không phát hiện Local LLM", description: "Đã quét Ollama (:11434), LM Studio (:1234), vLLM (:8000), llama.cpp (:8080)." });
+      } else {
+        pushToast({
+          variant: "success",
+          title: `Tìm thấy ${found.length} Local LLM`,
+          description: `Tạo mới ${(res.created_providers ?? []).length} provider, ${(res.created_legs ?? []).length} leg (đã bật BYOM).`,
+        });
+        await this._load(false);
+      }
+    } catch (err) {
+      pushToast({ variant: "error", title: "Quét Local LLM thất bại", description: err instanceof Error ? err.message : String(err) });
+    } finally { this.busy = false; }
+  }
+
+  private async _startCodexOAuth(legId: string): Promise<void> {
+    this.busy = true;
+    try {
+      const st = await apiPost<{ authorize_url?: string }>("/api/oauth/chatgpt/start", { leg_id: legId });
+      if (st.authorize_url) window.open(st.authorize_url, "_blank", "noopener,noreferrer");
+      pushToast({ variant: "info", title: "Đang chờ đăng nhập ChatGPT", description: "Hoàn tất đăng nhập trên tab trình duyệt vừa mở." });
+      for (let i = 0; i < 60; i += 1) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const cur = await apiGet<{ active?: boolean; status?: string; email?: string; error?: string }>("/api/oauth/chatgpt/status");
+        if (!cur.active) {
+          if (cur.status === "completed") {
+            pushToast({ variant: "success", title: "Đã kết nối ChatGPT Codex", description: cur.email || "" });
+            await this._load(false);
+          } else if (cur.status === "error") {
+            pushToast({ variant: "error", title: "Đăng nhập ChatGPT thất bại", description: cur.error || "" });
+          }
+          break;
+        }
+      }
+    } catch (err) {
+      pushToast({ variant: "error", title: "Không thể bắt đầu OAuth", description: err instanceof Error ? err.message : String(err) });
+    } finally { this.busy = false; }
+  }
+
+  private async _importCodexAuth(legId: string): Promise<void> {
+    this.busy = true;
+    try {
+      const res = await apiPost<{ email?: string; plan_type?: string }>("/api/oauth/chatgpt/import-codex", { leg_id: legId });
+      pushToast({ variant: "success", title: "Đã nhập ~/.codex/auth.json", description: `${res.email || ""} (${res.plan_type || "codex"})` });
+      await this._load(false);
+    } catch (err) {
+      pushToast({ variant: "error", title: "Nhập Codex CLI thất bại", description: err instanceof Error ? err.message : String(err) });
+    } finally { this.busy = false; }
+  }
+
+  private async _checkCodexUsage(credId: string): Promise<void> {
+    try {
+      const res = await apiGet<{ usage?: { plan_type?: string; primary_window?: { used_percent?: number }; secondary_window?: { used_percent?: number } } }>(
+        `/api/oauth/chatgpt/usage?cred_id=${encodeURIComponent(credId)}`,
+      );
+      const u = res.usage;
+      const p5 = u?.primary_window?.used_percent ?? 0;
+      const p7 = u?.secondary_window?.used_percent ?? 0;
+      pushToast({ variant: "info", title: `Quota Codex (${u?.plan_type || "account"})`, description: `5h đã dùng: ${p5}% · 7d đã dùng: ${p7}%` });
+    } catch (err) {
+      pushToast({ variant: "error", title: "Lỗi tải Quota Codex", description: err instanceof Error ? err.message : String(err) });
+    }
   }
 }

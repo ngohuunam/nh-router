@@ -5,6 +5,7 @@ Tx: participant | Inputs: sqlite3.Connection, leg_id, cred_id, InvocationContext
 """
 from __future__ import annotations
 
+import json
 import secrets
 import sqlite3
 from collections.abc import Mapping
@@ -19,20 +20,21 @@ from app.atoms.L1_persistence.repo_catalog_policy import validate_cred_turn_limi
 from app.atoms.L1_persistence.repo_catalog_providers import _enum, _ts
 from app.atoms.L1_persistence.repo_row_codec import (
     CatalogNotFoundError, CatalogValidationError, bump_catalog_revision, insert_catalog_row,
-    one_row, parse_catalog_float, parse_catalog_int, req_str_field, rows_to_dicts, validate_entity_id,
+    one_row, parse_catalog_float, parse_catalog_int, pick_json_field, req_str_field, rows_to_dicts, validate_entity_id,
 )
 from app.atoms.L1_persistence.turn_usage_tracker import normalize_turn_limit_pair, normalize_turn_limit_scope
 
 
+_CRED_JSON = {"oauth_meta_json": ("oauth_meta", {})}
+
+
 def _insert_cred_row(conn: sqlite3.Connection, leg_id: str, row: Mapping[str, Any], new_gen: int, ts: float) -> dict[str, Any]:
     insert_catalog_row(conn, "leg_credentials", row, "Credential")
-    conn.execute(
-        "UPDATE legs SET key_generation = ?, entity_revision = entity_revision + 1, updated_at = ? WHERE id = ?",
-        (new_gen, ts, leg_id),
-    )
+    sql_u = "UPDATE legs SET key_generation = ?, entity_revision = entity_revision + 1, updated_at = ? WHERE id = ?"
+    conn.execute(sql_u, (new_gen, ts, leg_id))
     bump_catalog_revision(conn, ts)
-    return rows_to_dicts(conn.execute(f"SELECT {_CRED_COLS} FROM leg_credentials WHERE id = ?", (row["id"],)))[0]
-
+    sql = f"SELECT {_CRED_COLS} FROM leg_credentials WHERE id = ?"
+    return rows_to_dicts(conn.execute(sql, (row["id"],)), _CRED_JSON)[0]
 
 def _opt_oauth_str(v: Any, k: str) -> str:
     if v is None:
@@ -60,6 +62,7 @@ def add_leg_credential(conn: sqlite3.Connection, leg_id: str, data: Mapping[str,
         "oauth_email": _opt_oauth_str(data.get("oauth_email"), "oauth_email"),
         "oauth_refresh_ciphertext": encrypt_secret(refresh) if refresh else "",
         "oauth_expires_at": parse_catalog_float(data.get("oauth_expires_at", 0.0), "oauth_expires_at"),
+        "oauth_meta_json": json.dumps(pick_json_field(data, "oauth_meta", {}, dict)),
         "status": _enum(data.get("status", "active"), "status", "cred_status"),
         "cooldown_until": parse_catalog_float(data.get("cooldown_until", 0.0), "cooldown_until"),
         "sort_order": parse_catalog_int(data.get("sort_order", 0), "sort_order"),
@@ -77,7 +80,7 @@ def clone_leg_credential(
     src = one_row(
         conn,
         "SELECT leg_id, cred_type, label, secret_ciphertext, masked_value, key_fingerprint, "
-        "oauth_email, oauth_refresh_ciphertext, oauth_expires_at, sort_order, "
+        "oauth_email, oauth_refresh_ciphertext, oauth_expires_at, oauth_meta_json, sort_order, "
         "max_requests_per_turn, allow_requests_per_turn, turn_limit_scope FROM leg_credentials WHERE id = ?",
         (source_cred_id,),
         f"Credential not found: {source_cred_id}",
@@ -92,7 +95,8 @@ def clone_leg_credential(
         "secret_ciphertext": src["secret_ciphertext"], "masked_value": src["masked_value"],
         "key_fingerprint": src["key_fingerprint"], "key_generation": new_gen,
         "oauth_email": src["oauth_email"], "oauth_refresh_ciphertext": src["oauth_refresh_ciphertext"],
-        "oauth_expires_at": src["oauth_expires_at"], "status": "active", "cooldown_until": 0.0,
+        "oauth_expires_at": src["oauth_expires_at"], "oauth_meta_json": src.get("oauth_meta_json") or "{}",
+        "status": "active", "cooldown_until": 0.0,
         "sort_order": src["sort_order"], "max_requests_per_turn": src["max_requests_per_turn"],
         "allow_requests_per_turn": src["allow_requests_per_turn"],
         "turn_limit_scope": src.get("turn_limit_scope") or "turn", "created_at": ts,
@@ -124,6 +128,9 @@ def update_leg_credential(
     if "sort_order" in patch:
         sets.append("sort_order = ?")
         args.append(parse_catalog_int(patch["sort_order"], "sort_order"))
+    if "oauth_meta" in patch or "oauth_meta_json" in patch:
+        sets.append("oauth_meta_json = ?")
+        args.append(json.dumps(pick_json_field(patch, "oauth_meta", {}, dict)))
     if "turn_limit_scope" in patch:
         sets.append("turn_limit_scope = ?")
         args.append(normalize_turn_limit_scope(patch["turn_limit_scope"], default=None))
@@ -144,28 +151,20 @@ def update_leg_credential(
         conn.execute(f"UPDATE leg_credentials SET {', '.join(sets)} WHERE id = ?", [*args, cred_id])
         conn.execute("UPDATE legs SET entity_revision = entity_revision + 1, updated_at = ? WHERE id = ?", (ts, cur["leg_id"]))
         bump_catalog_revision(conn, ts)
-    return rows_to_dicts(conn.execute(f"SELECT {_CRED_COLS} FROM leg_credentials WHERE id = ?", (cred_id,)))[0]
-
+    return rows_to_dicts(conn.execute(f"SELECT {_CRED_COLS} FROM leg_credentials WHERE id = ?", (cred_id,)), _CRED_JSON)[0]
 
 def clone_leg_credentials_from_leg(
     conn: sqlite3.Connection, target_leg_id: str, source_leg_id: str, *, now: float | None = None,
 ) -> list[dict[str, Any]]:
-    tgt = get_leg(conn, target_leg_id, include_credentials=False)
-    src = get_leg(conn, source_leg_id, include_credentials=False)
+    tgt, src = get_leg(conn, target_leg_id, include_credentials=False), get_leg(conn, source_leg_id, include_credentials=False)
     if src["provider_id"] != tgt["provider_id"]:
         raise CatalogValidationError("Source leg must belong to the same provider")
-    rows = conn.execute(
-        "SELECT id FROM leg_credentials WHERE leg_id = ? ORDER BY sort_order ASC, created_at ASC, rowid ASC, id ASC",
-        (source_leg_id,),
-    ).fetchall()
-    return [clone_leg_credential(conn, target_leg_id, str(r[0]), now=now) for r in rows]
-
+    sql = "SELECT id FROM leg_credentials WHERE leg_id = ? ORDER BY sort_order ASC, created_at ASC, rowid ASC, id ASC"
+    return [clone_leg_credential(conn, target_leg_id, str(r[0]), now=now) for r in conn.execute(sql, (source_leg_id,)).fetchall()]
 
 def get_credential_secret_for_runtime(conn: sqlite3.Connection, cred_id: str) -> tuple[dict[str, Any], str]:
-    row = one_row(
-        conn, f"SELECT {_CRED_COLS}, secret_ciphertext FROM leg_credentials WHERE id = ?",
-        (cred_id,), f"Credential not found: {cred_id}",
-    )
+    sql = f"SELECT {_CRED_COLS}, secret_ciphertext FROM leg_credentials WHERE id = ?"
+    row = one_row(conn, sql, (cred_id,), f"Credential not found: {cred_id}", _CRED_JSON)
     return row, decrypt_secret(row.pop("secret_ciphertext"))
 
 

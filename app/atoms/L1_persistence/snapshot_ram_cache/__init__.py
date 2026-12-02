@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from app.atoms.L1_persistence.snapshot_records import (
     RoutingSnapshot,
+    SnapshotAntigravitySettings,
     SnapshotClient,
     SnapshotCredential,
     SnapshotLeg,
@@ -22,6 +23,7 @@ from .atom import (
 )
 
 __all__ = [
+    "SnapshotAntigravitySettings",
     "SnapshotCredential",
     "SnapshotProvider",
     "SnapshotLeg",

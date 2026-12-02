@@ -15,6 +15,7 @@ from protocol_bridge import InvalidProtocolPayloadError, StatelessGuardError
 from protocol_bridge.types import ProtocolName
 
 from app.atoms.L2_domain.request_classifier import RequestProfile, classify_request
+from app.atoms.L3_protocol_bridge.gemini_replay_cache import split_model_effort
 from app.atoms.L3_protocol_bridge.inbound_history_turns import count_history_model_turns
 from app.atoms.L3_protocol_bridge.inbound_session_freeze import (
     SESSION_HEADER_PRIORITY,
@@ -41,6 +42,7 @@ class InboundRouteSpec:
     route_model: str
     client_stream: bool
     route_stream_flag: bool | None
+    reasoning_effort_override: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +64,7 @@ class InboundContext:
     user_prompt: str
     profile: RequestProfile
     history_model_turns: int = 0
+    reasoning_effort_override: str = ""
 
 
 def parse_inbound_route(endpoint_path: str, payload: Mapping[str, Any] | None = None) -> InboundRouteSpec:
@@ -86,7 +89,8 @@ def parse_inbound_route(endpoint_path: str, payload: Mapping[str, Any] | None = 
             route_stream_flag=True if client_stream else None,
         )
     if (gm := _GEMINI_ROUTE_RE.match(path)) is not None:
-        route_model = unquote(gm.group(1)).strip().removeprefix("models/").strip()
+        raw_rm = unquote(gm.group(1)).strip().removeprefix("models/").strip()
+        route_model, effort_override = split_model_effort(raw_rm)
         if not route_model:
             raise InvalidProtocolPayloadError(
                 "Gemini route model is empty.",
@@ -103,6 +107,7 @@ def parse_inbound_route(endpoint_path: str, payload: Mapping[str, Any] | None = 
                 route_model=route_model,
                 client_stream=True,
                 route_stream_flag=True,
+                reasoning_effort_override=effort_override,
             )
         return InboundRouteSpec(
             src_proto="gemini_v1beta",
@@ -110,6 +115,7 @@ def parse_inbound_route(endpoint_path: str, payload: Mapping[str, Any] | None = 
             route_model=route_model,
             client_stream=False,
             route_stream_flag=False if raw_stream is True else None,
+            reasoning_effort_override=effort_override,
         )
     raise InvalidProtocolPayloadError(
         f"Unsupported inbound route: {path!r}",
@@ -190,4 +196,5 @@ def adapt_inbound_request(
         user_prompt=extract_user_prompt_preview(frozen),
         profile=profile,
         history_model_turns=count_history_model_turns(route.src_proto, frozen),
+        reasoning_effort_override=route.reasoning_effort_override,
     )

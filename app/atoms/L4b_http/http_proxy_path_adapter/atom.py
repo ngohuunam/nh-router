@@ -21,7 +21,7 @@ def _match_gemini_tail(rest: list[str]) -> str | None:
     if len(rest) < 2 or rest[0].lower() != "models":
         return None
     tail = "/".join(rest[1:])
-    for action in (":generateContent", ":streamGenerateContent"):
+    for action in (":generateContent", ":streamGenerateContent", ":countTokens"):
         if tail.endswith(action) and (model := tail[: -len(action)]) and not model.startswith("/") and not model.endswith("/"):
             return f"/v1beta/models/{model}{action}"
     return None
@@ -55,7 +55,9 @@ def normalize_proxy_path(path: str) -> tuple[str, str | None]:
             break
     rest = segs[idx:]
     rest_lower = "/".join(rest).lower()
-    if rest_lower in _V1_ENDPOINTS:
+    if rest_lower == "models" and versions and all(v.lower() == "v1beta" for v in versions) and not vendors:
+        canonical, target = "/v1beta/models", "v1beta"
+    elif rest_lower in _V1_ENDPOINTS:
         canonical, target = f"/v1/{rest_lower}", "v1"
     elif (gemini_path := _match_gemini_tail(rest)) is not None:
         canonical, target = gemini_path, "v1beta"

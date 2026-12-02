@@ -18,34 +18,19 @@ from app.atoms.L0_foundation.crypto_aead import redact_secrets
 from app.atoms.L0_foundation.principal_auth import InvocationContext, Permission, require_permission
 from app.atoms.L0_foundation.ssrf_net_guard import SsrfBlockedError
 from app.atoms.L1_persistence.repo_catalog_clients import (
-    CatalogValidationError,
-    create_provider,
-    delete_provider,
-    get_credential_secret_for_runtime,
-    get_leg,
-    get_provider,
-    parse_catalog_bool,
-    record_wallet_snapshot,
-    update_provider,
+    CatalogValidationError, create_provider, delete_provider, get_credential_secret_for_runtime,
+    get_leg, get_provider, parse_catalog_bool, record_wallet_snapshot, update_provider,
 )
 from app.atoms.L1_persistence.sqlite_tx import read_transaction, transaction
 from app.atoms.L2_domain.draft_ops_engine import list_catalog
 from app.atoms.L3_protocol_bridge.bridge_client_pool import make_catalog_caps_validator
+from app.atoms.L3_protocol_bridge.local_llm_detector import detect_local_llms_sync, provision_detected_local_llms
 from app.atoms.L3_protocol_bridge.outbound_probe_and_pin import probe_target_sync, validate_probe_timeout
 from app.atoms.L3_protocol_bridge.outbound_translator import (
-    OutboundCredentialError,
-    build_probe_request,
-    extract_balance_vnd,
-    extract_probe_models,
-    resolve_balance_probe_target,
+    OutboundCredentialError, build_probe_request, extract_balance_vnd, extract_probe_models, resolve_balance_probe_target,
 )
 from app.atoms.L4a_cli.cli_runtime import (
-    EXIT_NETWORK,
-    EXIT_VALIDATION,
-    CliCommandError,
-    CliResult,
-    notify_daemon_reload,
-    open_cli_db,
+    EXIT_NETWORK, EXIT_VALIDATION, CliCommandError, CliResult, notify_daemon_reload, open_cli_db,
 )
 
 _URL_SYNTAX_CODES = frozenset({"blocked_scheme", "missing_host"})
@@ -121,6 +106,19 @@ def _cmd_catalog_list(_ns: argparse.Namespace, ctx: InvocationContext) -> CliRes
     with closing(open_cli_db()) as conn:
         data = list_catalog(conn, ctx=ctx)
     return CliResult(data=data, next_suggested_commands=["nhctl state show --json"], command="catalog list")
+
+
+def _cmd_catalog_detect_local(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
+    add = bool(ns.add)
+    require_permission(ctx, Permission.CATALOG_MUTATE if add else Permission.CATALOG_READ)
+    detected = detect_local_llms_sync(float(ns.timeout or 1.5))
+    out: dict[str, Any] = {"ok": True, "detected": detected, "count": len(detected)}
+    if add and detected:
+        with closing(open_cli_db()) as conn:
+            with transaction(conn) as tx:
+                out.update(provision_detected_local_llms(tx, detected, enable_antigravity=bool(ns.antigravity)))
+        out.update(notify_daemon_reload())
+    return CliResult(data=out, command="catalog detect-local")
 
 
 def _cmd_provider_list(_ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:

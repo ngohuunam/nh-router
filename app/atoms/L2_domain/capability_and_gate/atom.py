@@ -110,7 +110,11 @@ def evaluate_leg_gate(
     tl_ok, tl_reason = evaluate_turn_limit_gate(leg, provider, turn_usage)
     if not tl_ok:
         return GateResult(allowed=False, reason=tl_reason)
-    if not has_usable_credential(leg, now_ts=now_ts, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=turn_usage):
+    pe = _val(provider, "extra", {})
+    noauth_ok = isinstance(pe, Mapping) and bool(pe.get("auth_optional")) and not (_val(leg, "credentials", ()) or ())
+    if not noauth_ok and not has_usable_credential(
+        leg, now_ts=now_ts, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=turn_usage,
+    ):
         if turn_usage is not None and has_usable_credential(leg, now_ts=now_ts, short_cooldown_wait_s=short_cooldown_wait_s):
             return GateResult(allowed=False, reason="Hết lượt prompt trên mọi key khả dụng")
         return GateResult(allowed=False, reason="Không có key/OAuth khả dụng")

@@ -56,12 +56,12 @@ def bind_attempt_log_context(
 
 
 @contextmanager
-def sync_attempt_log_context(attempt_no: int) -> Iterator[LogCorrelationContext | None]:
+def sync_attempt_log_context(attempt_no: int, secrets: list[str] | None = None) -> Iterator[LogCorrelationContext | None]:
     cur = get_log_context()
-    if cur is None or cur.attempt_no == attempt_no:
+    if cur is None or (cur.attempt_no == attempt_no and secrets is None):
         yield cur
         return
-    with bind_log_context(attempt_no=attempt_no) as updated:
+    with bind_log_context(attempt_no=attempt_no, active_secrets=secrets) as updated:
         yield updated
 
 
@@ -79,12 +79,19 @@ def prepare_attempt_wire(
             include_stream_usage=opts.include_stream_usage, inbound_headers=opts.inbound_headers,
             passthrough_mock_headers=opts.passthrough_mock_headers, aead_key=opts.aead_key,
             hook_ua_mode=hk_um, hook_user_agent=hk_ua, hook_headers=hk_hdrs,
+            reasoning_effort_override=inbound.reasoning_effort_override,
+            db_path=opts.db_path, snapshot_store=opts.snapshot_store,
         )
         new_iid = tr.issuer_id or eff_iid
         warnings.extend(tr.warnings)
         with suppress(OutboundCredentialError):
             if (sec := decrypt_credential_secret(cred, aead_key=opts.aead_key)) not in secrets:
                 secrets.append(sec)
+        for name, value in tr.headers.items():
+            if name.lower() in ("authorization", "x-api-key", "x-goog-api-key"):
+                secret = value[7:] if value.lower().startswith("bearer ") else value
+                if secret and secret not in secrets:
+                    secrets.append(secret)
         return tr, tr.url, tr.headers, tr.tx.payload, tr.upstream_stream, tr.dst_proto, tr.base_headers, new_iid
     url, hdrs, pay, sec = build_media_wire(
         endpoint_path, media_payload or {}, cand.provider, cand.leg, cred,

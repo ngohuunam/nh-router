@@ -22,4 +22,4 @@ Chuẩn hóa đường dẫn proxy đầu vào thích ứng (`normalize_proxy_pa
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_proxy_path_adapter.py`
-- Passed: `71/71` PASS (`atom.py`: `114` lines)
+- Passed: `72/72` PASS (`atom.py`: `114` lines)

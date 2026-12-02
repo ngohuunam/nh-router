@@ -24,6 +24,8 @@ Chuẩn bị ngữ cảnh correlation kèm `active_secrets` đã giải mã (`bi
 - JSON lỗi, non-object, hoặc thiếu container (`InvalidProtocolPayloadError`) trả `502` cùng `wire_shape` để failover.
 - `classify_and_record_turn_failure` không bao giờ tạo cooldown/dead mutation cho key khi gặp lỗi turn limit upstream; chỉ đánh dấu `mark_turn_exhausted` trong RAM cho đúng `(session_id, turn_id)`.
 
+- AGY-AUD-01 (`0.6.1`): `prepare_attempt_wire` chuyển tiếp `opts.db_path`/`opts.snapshot_store` cho Codex refresh owner; không dùng DB ngầm cho synthetic callers.
+
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_upstream_attempt_io.py tests/atoms/test_L3_upstream_http_executor.py`
 - Passed: `8/8` (`test_L3_upstream_attempt_io.py`) + `23/23` (`test_L3_upstream_http_executor.py`) PASS (`2026-11-25`, `atom.py`: `236` lines)

@@ -33,3 +33,7 @@ Duy trì bản chụp định tuyến bất biến sâu (`RoutingSnapshot`) tron
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_snapshot_ram_cache.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `15/15` (`test_L1_snapshot_ram_cache.py`)
+
+## Audit regression contract (2026-12-02)
+- Credential oauth_meta_json is assigned by keyword to immutable oauth_meta, never antigravity_config. AGY-AUD-06.
+- Verified 2026-12-02: scoped atom suite 15/15 passed (combined seven-atom invocation: 64 passed, exit 0). Synthetic tokens, MockTransport and temporary DB only; live provider/browser not verified.
