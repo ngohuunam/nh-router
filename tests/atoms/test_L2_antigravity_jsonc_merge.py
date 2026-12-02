@@ -105,3 +105,21 @@ def test_write_file_with_backup_if_changed_byte_diff_and_single_bak(tmp_path: Pa
     assert write_file_with_backup_if_changed(target, b'{"a":3}\n') is True
     assert bak.read_bytes() == b'{"a":1}\n'
     assert target.read_bytes() == b'{"a":3}\n'
+
+
+def test_cli_ownership_requires_exact_router_endpoint_and_is_idempotent() -> None:
+    base = "http://127.0.0.1:8080"
+    urls = [
+        "http://127.0.0.1:9000/models/personal", "http://localhost:8080/models/personal",
+        "http://[::1]:8080/models/personal", "http://127.0.0.1:8080/other/models/personal",
+        "https://remote.example/models/personal", "http://127.0.0.1:80800/models/personal",
+    ]
+    kept = [{"modelName": "gemini-api://" + url} for url in urls]
+    doc = {"customModelsConfig": {"customModels": kept + [{"modelName": f"gemini-api://{base}/models/old"}]}}
+    merged = merge_cli_settings_doc(doc, router_base_url=base, models=[{"alias": "new"}])
+    assert merged["customModelsConfig"]["customModels"][:-1] == kept
+    assert merge_cli_settings_doc(merged, router_base_url=base, models=[{"alias": "new"}]) == merged
+    expected = {"customModelsConfig": {"customModels": kept}}
+    assert unmerge_cli_settings_doc(merged, router_base_url=base) == expected
+    assert unmerge_cli_settings_doc(expected, router_base_url=base) == expected
+    assert unmerge_cli_settings_doc(doc) == doc

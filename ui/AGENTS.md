@@ -1,6 +1,10 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Phiên bản hiện hành `0.6.0` (2026-12-02):** Bổ sung `<nh-antigravity-sync-card>` trong `screen-clients.ts`, nút `Quét Local LLM`, section `Google Antigravity (BYOM)` trong form Leg, và kết nối/nhập/xem quota ChatGPT Codex trong `screen-providers.ts` (`208/208` Vitest PASS across `44` files). Rebuild `ui/dist/` `0.6.0`.
+**Phiên bản hiện hành `0.6.2` (2026-12-02):** Đồng bộ version với ba bản vá backend/launcher sau review; không đổi UI source trong phiên này. Kết quả build/kiểm chứng hiện hành tại [audit §10](../docs/BUG-AUDIT-0.6.0.md#10-kết-quả-vá-bổ-sung-062).
+
+**Bản vá `0.6.1` (2026-12-02):** Clone BYOM mặc định disabled và alias rỗng; giữ edit/key-copy và kiểm payload reserved client cho fresh sync. `213/213` Vitest PASS across `45` files; `npm run build` PASS → `ui/dist/` `0.6.1`. Chưa kiểm browser live; xem [audit](../docs/BUG-AUDIT-0.6.0.md).
+
+**Baseline `0.6.0` (2026-12-02):** Bổ sung `<nh-antigravity-sync-card>` trong `screen-clients.ts`, nút `Quét Local LLM`, section `Google Antigravity (BYOM)` trong form Leg, và kết nối/nhập/xem quota ChatGPT Codex trong `screen-providers.ts` (`208/208` Vitest PASS across `44` files). Rebuild `ui/dist/` `0.6.0`.
 
 **Bản vá trước `0.5.22` (2026-12-02):** Thêm select `Reasoning kèm Tools (Chat API)` (`protocol_capabilities.supports_chat_tools_with_reasoning`) trong form Provider & Leg (`screen-providers-dialogs.ts`, `screen-providers.ts`) kèm test hồi quy ở `screens.test.ts` (`16/16` PASS). Rebuild `ui/dist/` `0.5.22`.
 

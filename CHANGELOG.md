@@ -4,6 +4,30 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-02
+
+### Fixed
+- **CloudCode:** Giữ header/body compression tương thích khi môi trường HTTPX thiếu decoder tùy chọn.
+- **Windows Desktop launcher:** Giữ argument chứa khoảng trắng qua cmd/PowerShell và tiến trình ứng dụng.
+- **Codex OAuth:** Khôi phục refresh token hết hạn cho snapshot-only caller không truyền DB; giữ nhánh refresh/persist/publish khi có DB.
+
+### Verification
+- Kết quả regression, kiểm tra tích hợp và build hiện hành được ghi tại [audit §10](docs/BUG-AUDIT-0.6.0.md#10-kết-quả-vá-bổ-sung-062).
+
+## [0.6.1] - 2026-12-02
+
+### Fixed
+- **Codex OAuth (AGY-AUD-01/02/06/07/08/14/15):** Sửa metadata snapshot, refresh authoritative DB dưới per-credential lock, lưu token rotation và publish snapshot; giữ credential/cache identity. Initial/recovery dùng đúng `/backend-api/codex/responses`; access expiry độc lập ID token; CLI chờ callback mặc định và cleanup timeout/bind failure.
+- **CloudCode (AGY-AUD-03/04):** Dùng decoded body HTTPX nhất quán, bỏ giải nén gzip lần hai và content-encoding cũ; kiểm metadata, errors, passthrough và cleanup.
+- **Antigravity sync (AGY-AUD-05/09/12):** Chỉ sửa model thuộc đúng endpoint, auto-create reserved client trước validation; Desktop env chỉ bật trong resolver context có health 200, scrub inherited overrides, giữ nguyên nội dung rc của user.
+- **Local LLM (AGY-AUD-10/13):** Simulation dùng synthetic no-auth credential nhất quán; provisioning phân biệt model có slug/prefix trùng bằng stable hash và giữ ID đã tồn tại.
+- **UI (AGY-AUD-11):** Clone mặc định tắt BYOM/xóa alias nguồn; giữ edit và lựa chọn copy keys.
+
+### Verification
+- Backend + integration + E2E + design spec: `1,299 passed`, `1 deselected` (B10, `ui/` được phép sửa), exit `0`.
+- UI: `213/213` Vitest PASS (`45` files); `npm run build` PASS, artifact `0.6.1`.
+- Test hồi quy dùng temporary DB/home, token giả, MockTransport và shell cô lập; xem [hồ sơ audit](docs/BUG-AUDIT-0.6.0.md) cho lệnh, kết quả và giới hạn kiểm chứng.
+
 ## [0.6.0] - 2026-12-02
 
 > Agent: **Antigravity** · Session Ref: `1a86d628-0219-460a-8b47-735869a3c2e9`

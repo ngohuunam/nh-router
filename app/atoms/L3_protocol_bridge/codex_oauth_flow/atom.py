@@ -31,7 +31,6 @@ CODEX_USER_AGENT = "codex_cli_rs/0.167.1"
 CODEX_BASE_URL = "https://chatgpt.com/backend-api/codex"
 _MAX_AUTH_FILE_BYTES = 1_048_576
 
-
 def parse_jwt_claims(token: str) -> dict[str, Any]:
     parts = str(token or "").split(".")
     if len(parts) < 2 or not parts[1]:
@@ -54,7 +53,6 @@ def parse_jwt_claims(token: str) -> dict[str, Any]:
         "exp": float(doc.get("exp") or 0.0),
     }
 
-
 def normalize_oauth_token_payload(
     data: dict[str, Any], *, fallback_refresh: str = "", now: float | None = None,
 ) -> dict[str, Any]:
@@ -66,7 +64,7 @@ def normalize_oauth_token_payload(
     claims = {**parse_jwt_claims(access_tok), **{k: v for k, v in parse_jwt_claims(id_tok).items() if v}}
     ts = float(now if now is not None else time.time())
     expires_in = float(data.get("expires_in") or 0.0)
-    exp = float(claims.get("exp") or 0.0)
+    exp = float(parse_jwt_claims(access_tok).get("exp") or 0.0)
     if exp <= 0.0 and expires_in > 0.0:
         exp = ts + expires_in
     return {
@@ -78,7 +76,6 @@ def normalize_oauth_token_payload(
         "plan_type": str(claims.get("plan_type") or ""),
         "provider": "chatgpt_codex",
     }
-
 
 def import_codex_auth_file(path: Path | None = None) -> dict[str, Any]:
     target = path or (Path.home() / ".codex" / "auth.json")
@@ -95,12 +92,10 @@ def import_codex_auth_file(path: Path | None = None) -> dict[str, Any]:
     tokens = doc.get("tokens") if isinstance(doc.get("tokens"), dict) else doc
     return normalize_oauth_token_payload(tokens)
 
-
 def generate_pkce_pair() -> tuple[str, str]:
     verifier = base64.urlsafe_b64encode(secrets.token_bytes(32)).rstrip(b"=").decode("ascii")
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
     return verifier, challenge
-
 
 def build_authorize_url(state: str, code_challenge: str) -> str:
     params = {
@@ -117,7 +112,6 @@ def build_authorize_url(state: str, code_challenge: str) -> str:
     }
     return f"{CODEX_AUTHORIZE_URL}?{urlencode(params)}"
 
-
 class CodexOAuthManager:
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -129,7 +123,10 @@ class CodexOAuthManager:
     def _stop_server_locked(self) -> None:
         srv, self._server = self._server, None
         if srv is not None:
-            threading.Thread(target=srv.shutdown, daemon=True).start()
+            def close() -> None:
+                srv.shutdown()
+                srv.server_close()
+            threading.Thread(target=close, daemon=True).start()
 
     def status(self) -> dict[str, Any]:
         with self._lock:
@@ -236,14 +233,17 @@ class CodexOAuthManager:
                         self.end_headers()
                         self.wfile.write(raw)
 
-                srv = HTTPServer(("127.0.0.1", callback_port), _Handler)
+                try:
+                    srv = HTTPServer(("127.0.0.1", callback_port), _Handler)
+                except OSError as exc:
+                    self._verifier, self._expected_state = "", ""
+                    self._state = {"status": "error", "active": False, "error": "OAuth callback port unavailable"}
+                    raise RuntimeError("Cannot bind OAuth callback listener; close the other sign-in and retry") from exc
                 self._server = srv
                 threading.Thread(target=srv.serve_forever, daemon=True).start()
             return dict(self._state)
 
-
 _DEFAULT_MANAGER = CodexOAuthManager()
-
 
 def get_codex_oauth_manager() -> CodexOAuthManager:
     return _DEFAULT_MANAGER

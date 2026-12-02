@@ -95,7 +95,7 @@ async def proxy_post(request: Request, model: str | None = None) -> Any:  # noqa
     try:
         res = await bridge_proxy_request(
             endpoint_path=request.url.path, headers=inbound_hdrs, payload=payload, client=cli, snapshot=snap,
-            request_id=req_id, db_path=get_db_path(request),
+            request_id=req_id, db_path=get_db_path(request), snapshot_store=get_snapshot_store(request),
             on_request_logged=lambda ev: hub.broadcast(str(ev.get("event") or "request_logged"), ev.get("data")),
         )
     except SqliteTxError:

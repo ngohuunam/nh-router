@@ -14,6 +14,8 @@ Verified At: 2026-11-25
 - `StreamConcurrencyError`, `ExecutionOptions`, `AttemptTrace`, `OpenUpstreamStream`, `StreamConsumerResult`, `UpstreamExecutionOutcome`
 - `get_active_stream_count`, `reset_stream_semaphores`, `acquire_stream_slot`
 
+- `ExecutionOptions.snapshot_store` optional (`0.6.1`) carries the request's snapshot publisher through execution to credential refresh; default `None` preserves synthetic callers.
+
 ## 3. Bất Biến & Các Trường Hợp Lỗi
 - `OpenUpstreamStream.aclose()` giải phóng stream và slot semaphore idempotent; timeout slot ném `StreamConcurrencyError` (`503`).
 

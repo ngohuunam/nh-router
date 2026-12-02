@@ -10,7 +10,6 @@ import sqlite3
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
-
 from app.atoms.L1_persistence.repo_catalog_clients import CatalogValidationError
 from app.atoms.L1_persistence.snapshot_ram_cache import RoutingSnapshot
 from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot, normalize_turn_limit_scope
@@ -81,7 +80,8 @@ def _simulate_leg_loop(
     total_attempts: int, now_ts: float, short_cooldown_wait_s: float, tid: str | None, cid: str | None, rt: str,
     turn_usage: TurnUsageSnapshot | None = None,
 ) -> tuple[SimResult | None, int, Any, bool, TurnUsageSnapshot | None]:
-    usable_creds = iter_usable_credentials(lg, now_ts=now_ts, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=turn_usage)
+    usable_creds = iter_usable_credentials(
+        lg, provider=prov, now_ts=now_ts, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=turn_usage)
     c0 = usable_creds[0]
     c0_id, gen0 = _cid(c0), int(c0.get("key_generation") or lg.get("key_generation") or 1)
     cur = ErrorScriptCursor(lid, c0_id, gen0, (c0_id,), 0, 0, total_attempts)
@@ -101,7 +101,7 @@ def _simulate_leg_loop(
             return r_ok, cur.total_attempts, last_cls, has_err, eff_tu
         has_err = True
         sc, ec_raw, tl_body = parse_sim_failure(fail)
-        active_c = next((c for c in lg["credentials"] if _cid(c) == cur.current_cred_id), c0)
+        active_c = next((c for c in usable_creds if _cid(c) == cur.current_cred_id), c0)
         tl_pats = prov.get("turn_limit_error_patterns", ()) if prov else ()
         tl_scope, tl_eid, tl_limit_scope = resolve_reactive_exhaust_target(prov, lg, active_c)
         tl_hit = is_turn_limit_error(sc, tl_body, tl_pats)
@@ -129,7 +129,7 @@ def _simulate_leg_loop(
             now=now_ts, response_headers=rh_map, body_text=tl_body, consecutive_failures=streak,
         )
         for mut in dec.mutations:
-            if mut.applied and (mc := next((c for c in lg["credentials"] if _cid(c) == mut.cred_id), None)) is not None:
+            if mut.applied and (mc := next((c for c in usable_creds if _cid(c) == mut.cred_id), None)) is not None:
                 mc["status"], mc["cooldown_until"] = mut.target_status, mut.cooldown_until
                 streaks.pop(mut.cred_id, None)
         if dec.provider_quota_until is not None and prov is not None:

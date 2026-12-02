@@ -312,6 +312,54 @@ def test_simulate_all_four_target_forms_and_fe_contract() -> None:
         assert set(["final_status", "outcome_category", "path_summary", "path_full", "steps", "leg_id", "route_reason", "gate_blocked", "error_reason"]).issubset(d.keys())
 
 
+@pytest.mark.parametrize(
+    ("failures", "status", "outcome", "leg_id", "results"),
+    [
+        ([], 200, "success", "A-1", ["200"]),
+        ([{"leg_id": "A-1", "cred_id": "noauth:A-1", "error_class": "5xx"}],
+         200, "recovered", "A-1", ["5xx", "200"]),
+        ([{"leg_id": "A-1", "cred_id": "noauth:A-1", "error_class": "5xx", "repeat": 2}],
+         200, "recovered", "A-2", ["5xx", "5xx", "200"]),
+        ([{"leg_id": lid, "error_class": "timeout"} for lid in ("A-1", "A-2")],
+         504, "final_error", None, ["timeout", "timeout"]),
+        ([{"leg_id": "A-1", "status_code": 400}], 400, "client_4xx", "A-1", ["4xx"]),
+        ([{"leg_id": "A-1", "error_class": "429"}], 200, "recovered", "A-2", ["429", "200"]),
+    ],
+    ids=["success", "sticky-retry", "retry-failover", "timeout-failure", "client-failure", "no-key-failover"],
+)
+def test_simulate_local_noauth_public_paths(failures, status, outcome, leg_id, results) -> None:
+    cat = _base_catalog()
+    cat["providers"][0]["extra"] = {"auth_optional": True}
+    for leg in cat["legs"][:2]:
+        leg["credentials"] = []
+    view = overlay_draft_state(_base_draft_state(), cat, _base_clients())
+    original = copy.deepcopy(view)
+
+    res = simulate(view, client="MainClient", at_utc=1000.0, simulated_failures=failures)
+
+    assert (res.final_status, res.outcome_category, res.leg_id) == (status, outcome, leg_id)
+    assert [step["result"] for step in res.steps] == results
+    assert res.gate_blocked is False
+    assert view == original
+    assert all(view["legs_by_id"][lid]["credentials"] == [] for lid in ("A-1", "A-2"))
+    if results == ["5xx", "200"]:
+        assert [step["leg_id"] for step in res.steps] == ["A-1", "A-1"]
+        assert res.steps[0]["reason"].endswith(" -> retry")
+
+
+@pytest.mark.parametrize("extra", [{}, {"auth_optional": False}])
+def test_simulate_auth_required_without_credentials_stays_gate_blocked(extra) -> None:
+    cat = _base_catalog()
+    cat["providers"][0]["extra"] = extra
+    for leg in cat["legs"][:2]:
+        leg["credentials"] = []
+    view = overlay_draft_state(_base_draft_state(), cat, _base_clients())
+    res = simulate(view, client="MainClient", at_utc=1000.0)
+    assert res.final_status == 503 and res.outcome_category == "gate_blocked_all"
+    assert res.gate_blocked is True and res.leg_id is None
+    assert [step["result"] for step in res.steps] == ["gate_blocked", "gate_blocked"]
+
+
 def test_simulate_gate_skip_vs_gate_blocked_all() -> None:
     draft = _base_draft_state()
     draft["leg_overrides"] = {

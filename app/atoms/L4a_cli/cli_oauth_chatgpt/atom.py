@@ -6,6 +6,7 @@ Tx: owner | Inputs: Namespace, InvocationContext -> Outputs: CliResult
 from __future__ import annotations
 
 import argparse
+import sys
 import time
 import webbrowser
 from contextlib import closing
@@ -24,7 +25,6 @@ from app.config import get_settings
 
 def _cmd_login(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
     require_permission(ctx, Permission.CATALOG_MUTATE)
-    db_path = get_settings().db_path
     with closing(open_cli_db()) as conn:
         with read_transaction(conn) as rx:
             get_leg(rx, ns.leg_id, include_credentials=False)
@@ -37,17 +37,27 @@ def _cmd_login(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
         notify_daemon_reload()
         return str(cr["id"])
 
-    st = mgr.start(ns.leg_id, on_complete=_on_complete)
-    if not ns.no_browser and st.get("authorize_url"):
-        webbrowser.open(str(st["authorize_url"]))
-    if ns.wait:
-        deadline = time.time() + float(ns.timeout)
-        while time.time() < deadline:
+    try:
+        st = mgr.start(ns.leg_id, on_complete=_on_complete)
+    except (RuntimeError, OSError) as exc:
+        raise ValueError(str(exc)) from exc
+    if st.get("authorize_url"):
+        print(f"Complete ChatGPT sign-in: {st['authorize_url']}", file=sys.stderr, flush=True)
+        if not ns.no_browser:
+            webbrowser.open(str(st["authorize_url"]))
+    deadline = time.monotonic() + max(0.0, float(ns.timeout))
+    try:
+        while time.monotonic() < deadline:
             cur = mgr.status()
             if not cur.get("active"):
+                if cur.get("status") != "completed":
+                    raise ValueError("ChatGPT OAuth sign-in did not complete")
                 return CliResult(data={**cur, **notify_daemon_reload()}, command="oauth chatgpt login")
             time.sleep(0.25)
-    return CliResult(data=st, command="oauth chatgpt login")
+        raise ValueError("ChatGPT OAuth sign-in timed out")
+    finally:
+        if mgr.status().get("active") or time.monotonic() >= deadline:
+            mgr.cancel()
 
 
 def _cmd_import_codex(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
@@ -98,7 +108,7 @@ def register_commands(subparsers: Any, common: argparse.ArgumentParser) -> None:
     lg = cg.add_parser("login", parents=[common])
     lg.add_argument("--leg", "--leg-id", dest="leg_id", required=True)
     lg.add_argument("--no-browser", action="store_true")
-    lg.add_argument("--wait", action="store_true")
+    lg.add_argument("--wait", action="store_true", help="Compatibility flag; login always waits for completion")
     lg.add_argument("--timeout", type=float, default=180.0)
     lg.set_defaults(handler=_cmd_login, command_name="oauth chatgpt login")
 

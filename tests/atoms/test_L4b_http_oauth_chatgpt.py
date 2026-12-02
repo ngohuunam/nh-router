@@ -41,6 +41,13 @@ def test_http_oauth_chatgpt_start_cancel_import_usage_and_models(
     with TestClient(app) as tc:
         assert tc.post("/api/oauth/chatgpt/start", json={"leg_id": "L-oa"}).status_code == 403
 
+        import app.atoms.L3_protocol_bridge.codex_oauth_flow.atom as flow
+        def fail_bind(*args):
+            raise OSError("synthetic port busy")
+        monkeypatch.setattr(flow, "HTTPServer", fail_bind)
+        busy = tc.post("/api/oauth/chatgpt/start", headers=hdr, json={"leg_id": "L-oa"})
+        assert busy.status_code == 400
+        assert tc.get("/api/oauth/chatgpt/status").json()["active"] is False
         r_st = tc.post("/api/oauth/chatgpt/start", headers=hdr, json={"leg_id": "L-oa", "bind_server": False})
         assert r_st.status_code == 200 and r_st.json()["status"] == "pending"
         assert tc.get("/api/oauth/chatgpt/status").json()["active"] is True

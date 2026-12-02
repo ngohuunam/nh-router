@@ -40,6 +40,7 @@ class StreamConcurrencyError(RuntimeError):
 @dataclass(frozen=True, slots=True)
 class ExecutionOptions:
     db_path: DbPath | None = None
+    snapshot_store: Any = None
     aead_key: str | bytes | None = None
     inbound_headers: Mapping[str, str] | None = None
     passthrough_mock_headers: bool | None = None

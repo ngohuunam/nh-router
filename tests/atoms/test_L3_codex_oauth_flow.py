@@ -100,3 +100,64 @@ def test_codex_oauth_manager_pkce_state_callback_and_cancel() -> None:
     mgr.start("L-codex", bind_server=False)
     cancelled = mgr.cancel()
     assert cancelled["status"] == "cancelled" and cancelled["active"] is False
+
+
+@pytest.mark.parametrize("id_exp", [500.0, 5000.0])
+def test_aud14_access_expiry_is_independent(id_exp: float) -> None:
+    from app.atoms.L3_protocol_bridge.codex_oauth_flow.atom import normalize_oauth_token_payload
+    result = normalize_oauth_token_payload({
+        "access_token": _fake_jwt({"exp": 1000}),
+        "id_token": _fake_jwt({"exp": id_exp, "email": "identity@example.test"}),
+        "expires_in": 100,
+    }, now=10)
+    assert result["expires_at"] == 1000
+    assert result["email"] == "identity@example.test"
+    opaque = normalize_oauth_token_payload({"access_token": "opaque", "expires_in": 100,
+        "id_token": _fake_jwt({"exp": id_exp})}, now=10)
+    assert opaque["expires_at"] == 110
+
+
+def test_aud15_bind_failure_cleans_state_and_allows_retry(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.atoms.L3_protocol_bridge.codex_oauth_flow.atom as mod
+    def fail_bind(*args: object) -> None:
+        raise OSError("synthetic port busy")
+    monkeypatch.setattr(mod, "HTTPServer", fail_bind)
+    mgr = CodexOAuthManager()
+    with pytest.raises(RuntimeError, match="callback"):
+        mgr.start("leg")
+    assert mgr.status()["active"] is False
+    assert mgr._verifier == mgr._expected_state == ""
+    assert mgr._server is None
+    assert mgr.start("leg", bind_server=False)["active"] is True
+    mgr.cancel()
+
+
+@pytest.mark.parametrize("complete", [False, True])
+def test_aud15_listener_closed_after_cancel_or_completion(monkeypatch, complete):
+    import threading
+    from urllib.parse import parse_qs, urlparse
+    import app.atoms.L3_protocol_bridge.codex_oauth_flow.atom as mod
+    started, shutdown, closed = threading.Event(), threading.Event(), threading.Event()
+    class FakeServer:
+        def __init__(self, *args):
+            pass
+        def serve_forever(self):
+            started.set()
+        def shutdown(self):
+            shutdown.set()
+        def server_close(self):
+            closed.set()
+    monkeypatch.setattr(mod, "HTTPServer", FakeServer)
+    mgr = CodexOAuthManager()
+    st = mgr.start("l")
+    assert started.wait(timeout=3)
+    if complete:
+        state = parse_qs(urlparse(st["authorize_url"]).query)["state"][0]
+        with httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(200,
+            json={"access_token": "synthetic", "expires_in": 3600}))) as cli:
+            assert mgr.handle_callback("code", state, http_client=cli)["status"] == "completed"
+    else:
+        mgr.cancel()
+    assert shutdown.wait(timeout=3) and closed.wait(timeout=3)
+    assert mgr._server is None
+    assert not mgr.status()["active"]

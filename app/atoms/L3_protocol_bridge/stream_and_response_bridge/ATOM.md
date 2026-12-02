@@ -22,7 +22,7 @@ Cầu nối phản hồi non-stream & SSE streaming (`RC07` unalias, `RC08` stre
   - `translate_non_stream_response(raw_body, *, up_proto, src_proto, target_model, issuer_id, session_id, sidecar, unalias_tools, dst_caps, client_caps) -> tuple[dict[str, Any], CanonicalUsage, list[DiagnosticWarning]]`
   - `async def consume_upstream_stream(open_stream, *, src_proto, session_id, sidecar, client_caps, bridge_to_json) -> StreamConsumerResult`
   - `async def iter_live_sse_stream(open_stream, *, inbound, selection, client_caps, sidecar, db_path=None, on_request_logged=None, start_mono=0.0, config_version=1, client=None) -> AsyncIterator[bytes]`
-  - `async def bridge_proxy_request(*, endpoint_path, headers, payload, client, snapshot, request_id, db_path=None, http_client=None, sidecar=None, on_request_logged=None, buffer_stream=False, options=None) -> BridgedResponse`
+  - `async def bridge_proxy_request(*, endpoint_path, headers, payload, client, snapshot, request_id, db_path=None, snapshot_store=None, http_client=None, sidecar=None, on_request_logged=None, buffer_stream=False, options=None) -> BridgedResponse`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
 - Luôn kiểm `tr.is_complete and tr.terminal_error is None` sau `tail = tr.finalize()`; khi stream bị cắt ngang (`not tr.is_complete and tr.terminal_error is None`), TUYỆT ĐỐI không yield `tail` (tránh phát frame `[DONE]`/`message_stop`/`response.completed` giả của `BaseStreamTranslator.finalize()`).

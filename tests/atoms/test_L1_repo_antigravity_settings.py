@@ -31,6 +31,8 @@ def test_antigravity_settings_crud_and_client_bootstrap(tmp_path: Path, monkeypa
         assert st0["enabled"] is False
         assert st0["preferred_cloudcode_url"] == DEFAULT_PREFERRED_CLOUDCODE_URL
 
+        selected = update_antigravity_settings(conn, {"client_id": DEFAULT_AGY_CLIENT_ID})
+        assert selected["client_id"] == DEFAULT_AGY_CLIENT_ID
         cli = ensure_antigravity_client(conn)
         assert cli["id"] == DEFAULT_AGY_CLIENT_ID
         assert cli["token"].startswith("sk-client-")

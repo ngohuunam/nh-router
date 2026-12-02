@@ -50,7 +50,6 @@ async def read_bounded_bytes(resp: httpx.Response, max_bytes: int = 262144) -> b
         if len(buf) >= max_bytes:
             break
     return bytes(buf)
-
 def split_sse_segments(
     raw: bytes, line_nonempty: bool, prev_cr: bool,
 ) -> tuple[list[tuple[bytes, bool]], bool, bool]:
@@ -240,7 +239,9 @@ async def send_upstream_attempt(
     except StreamConcurrencyError:
         raise
     except (SsrfBlockedError, httpx.HTTPError, TimeoutError, OSError) as exc:
-        if t0 is not None:
+        if isinstance(exc, SsrfBlockedError) and exc.code != "dns_resolution_failed":
+            ms = 0.0
+        elif t0 is not None:
             ms = (time.perf_counter() - t0) * 1000.0
         return None, 0, str(exc), {}, exc, eff_tx, cur_url, cur_hdrs, rc11_done, None, ms
     finally:

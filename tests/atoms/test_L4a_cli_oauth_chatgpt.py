@@ -14,6 +14,79 @@ from app.atoms.L1_persistence.sqlite_tx import transaction
 from app.atoms.L4a_cli.cli_runtime import main
 
 
+def test_aud07_default_login_waits_and_timeout_cancels(tmp_path, monkeypatch, capsys):
+    import app.atoms.L4a_cli.cli_oauth_chatgpt.atom as mod
+    db = tmp_path / "login.db"
+    monkeypatch.setenv("NH_ROUTER_DB", str(db))
+    init_database(db)
+    with transaction(db) as tx:
+        create_provider(tx, {"id": "p", "name": "P", "prefix": "P", "base_url": "https://example.test", "protocol": "openai", "auth_mode": "oauth", "billing_mode": "subscription"})
+        create_leg(tx, {"id": "l", "provider_id": "p", "name": "L", "model_id": "m"})
+    class FakeManager:
+        def __init__(self):
+            self.polls = 0
+            self.cancelled = False
+        def start(self, *a, **kw):
+            return {"active": True, "status": "pending"}
+        def status(self):
+            self.polls += 1
+            return {"active": False, "status": "completed", "cred_id": "fake"}
+        def cancel(self):
+            self.cancelled = True
+            return {"active": False, "status": "cancelled"}
+    mgr = FakeManager()
+    monkeypatch.setattr(mod, "get_codex_oauth_manager", lambda: mgr)
+    monkeypatch.setattr(mod, "notify_daemon_reload", lambda: {})
+    rc, result = _cli(["--json", "oauth", "chatgpt", "login", "--leg", "l", "--no-browser"], capsys)
+    assert rc == 0 and result["data"]["status"] == "completed"
+    assert mgr.polls > 0
+    rc, result = _cli(["--json", "oauth", "chatgpt", "login", "--leg", "l", "--no-browser", "--timeout", "0"], capsys)
+    assert mgr.cancelled
+    assert rc != 0
+
+
+def test_aud07_callback_completion_saves_credential(tmp_path, monkeypatch, capsys):
+    import threading
+    from urllib.parse import parse_qs, urlparse
+    import app.atoms.L4a_cli.cli_oauth_chatgpt.atom as mod
+    from app.atoms.L3_protocol_bridge.codex_oauth_flow import CodexOAuthManager
+    from app.atoms.L1_persistence.sqlite_tx import read_transaction
+    db = tmp_path / "callback.db"
+    monkeypatch.setenv("NH_ROUTER_DB", str(db))
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "callback-test-key")
+    init_database(db)
+    with transaction(db) as tx:
+        create_provider(tx, {"id": "p", "name": "P", "prefix": "P", "base_url": "https://example.test", "protocol": "openai", "auth_mode": "oauth", "billing_mode": "subscription"})
+        create_leg(tx, {"id": "l", "provider_id": "p", "name": "L", "model_id": "m"})
+    mgr = CodexOAuthManager()
+    threads = []
+    class LocalFlow:
+        def start(self, leg_id, on_complete):
+            st = mgr.start(leg_id, bind_server=False)
+            state = parse_qs(urlparse(st["authorize_url"]).query)["state"][0]
+            def callback():
+                with httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(200,
+                    json={"access_token": "synthetic-callback", "refresh_token": "synthetic-refresh", "expires_in": 3600}))) as cli:
+                    mgr.handle_callback("synthetic-code", state, http_client=cli, on_complete=on_complete)
+            thread = threading.Thread(target=callback)
+            threads.append(thread)
+            thread.start()
+            return st
+        def status(self):
+            return mgr.status()
+        def cancel(self):
+            return mgr.cancel()
+    monkeypatch.setattr(mod, "get_codex_oauth_manager", lambda: LocalFlow())
+    monkeypatch.setattr(mod, "notify_daemon_reload", lambda: {})
+    rc, result = _cli(["--json", "oauth", "chatgpt", "login", "--leg", "l", "--no-browser"], capsys)
+    for thread in threads:
+        thread.join(timeout=3)
+        assert not thread.is_alive()
+    assert rc == 0 and result["data"]["status"] == "completed"
+    with read_transaction(db) as rx:
+        assert rx.execute("SELECT count(*) FROM leg_credentials WHERE leg_id='l'").fetchone()[0] == 1
+
+
 def _fake_jwt(exp: float = 9999999999.0) -> str:
     body = base64.urlsafe_b64encode(
         json.dumps({"email": "cli@example.com", "exp": exp, "https://api.openai.com/auth": {"chatgpt_account_id": "acct-cli", "chatgpt_plan_type": "pro"}}).encode("utf-8")

@@ -17,6 +17,7 @@ Quản lý cấu hình singleton `antigravity_settings` (id=1), chuẩn hóa/ki�
 ## 3. Bất Biến & Các Trường Hợp Lỗi
 - `Tx: participant`: không gọi `.commit()`/`.rollback()`; chỉ nhận `sqlite3.Connection` đang trong transaction.
 - Hai Leg đang bật `antigravity_config.enabled == True` không được trùng `alias`.
+- Selecting the reserved default client bootstraps it before validation, including fresh DB updates; missing custom client IDs remain errors. Bootstrap is idempotent in the caller-owned transaction.
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_antigravity_settings.py tests/atoms/test_arch_guard.py`

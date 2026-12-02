@@ -1,7 +1,14 @@
 """Unit tests for L2_domain/antigravity_surface_sync."""
 from __future__ import annotations
 
+import base64
 import json
+import os
+import shutil
+import subprocess
+import sys
+
+import pytest
 from pathlib import Path
 
 from app.atoms.L1_persistence.schema_ddl import init_database
@@ -94,3 +101,112 @@ def test_apply_idempotent_and_remove_across_surfaces_and_multiple_rc_files(tmp_p
     assert "jetski.cloudCodeUrl" not in json.loads(ide_p.read_text(encoding="utf-8"))
     assert [m["displayName"] for m in json.loads(cli_p.read_text(encoding="utf-8"))["customModelsConfig"]["customModels"]] == ["User Model"]
     assert "# >>> nh-router (Antigravity) >>>" not in (home / ".bashrc").read_text(encoding="utf-8")
+    assert (home / ".bashrc").read_text(encoding="utf-8") == "# bashrc existing\n"
+    assert (home / ".bashrc.nh-router.bak").read_text(encoding="utf-8") == "# bashrc existing\n"
+    assert remove_antigravity_sync(
+        snap, router_port=8000, data_dir=data_dir, home=home, platform_name="win32",
+        env={"APPDATA": str(home / "AppData" / "Roaming")},
+    )["settings_changed"] is False
+
+
+@pytest.mark.parametrize("resolver,health,child,active", [
+    ("", "200", False, False), ("1", "200", False, True),
+    ("1", "503", False, False), ("1", "000", False, False), ("1", "200", True, False),
+    ("1", "200", "health-failed", False),
+])
+def test_desktop_shell_environment_is_resolver_health_scoped_and_scrubbed(
+    tmp_path: Path, resolver: str, health: str, child: bool | str, active: bool,
+) -> None:
+    from app.atoms.L2_domain.antigravity_surface_sync.atom import _render_desktop, _update_rc_file
+
+    shell = Path("C:/Program Files/Git/bin/bash.exe") if os.name == "nt" else Path(shutil.which("bash") or "/bin/sh")
+    assert shell.is_file(), "A POSIX shell is required for the desktop environment contract"
+    token = "synthetic-'\"$`\\-token"
+    sh, cmd = _render_desktop("http://127.0.0.1:8123", token)
+    path = tmp_path / "env quoted ' file.sh"
+    path.write_bytes(sh)
+    rc = tmp_path / "temporary.bashrc"
+    rc.write_bytes(b"export USER_SETTING=preserved\n\n\n")
+    assert _update_rc_file(rc, path, remove=False)
+    assert not _update_rc_file(rc, path, remove=False)
+    env = dict(os.environ)
+    names = ("CLOUD_CODE_URL", "GOOGLE_CLOUD_CODE_URL", "GOOGLE_GEMINI_BASE_URL", "AICODE_ENDPOINT_URL", "GEMINI_API_KEY")
+    for name in (*names, "NH_ROUTER_ANTIGRAVITY_ENV"):
+        env.pop(name, None)
+    env.update(ANTIGRAVITY_RESOLVING_ENVIRONMENT=resolver, FAKE_HEALTH=health)
+    script = 'curl() { printf "%s" "$FAKE_HEALTH"; }; . "$1"\n'
+    if child == "health-failed":
+        script += 'export FAKE_HEALTH=503\n. "$1"\n'
+    elif child:
+        script += 'export ANTIGRAVITY_RESOLVING_ENVIRONMENT=0\n. "$1"\n'
+    script += "env"
+    result = subprocess.run(
+        [str(shell), "--noprofile", "--norc", "-c", script, "test-env", rc.as_posix()],
+        env=env, text=True, capture_output=True, timeout=10, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    actual = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
+    assert actual["USER_SETTING"] == "preserved"
+    for name in names:
+        if active:
+            assert actual.get(name) == (token if name == "GEMINI_API_KEY" else "http://127.0.0.1:8123")
+        else:
+            assert name not in actual
+    assert b"setlocal" in cmd.lower()
+    assert _update_rc_file(rc, path, remove=True)
+    assert rc.read_bytes() == b"export USER_SETTING=preserved\n\n\n"
+
+
+def test_windows_launcher_preserves_arguments_through_cmd_and_start_process(tmp_path: Path) -> None:
+    if os.name != "nt":
+        assert os.name != "nt"
+        return
+    from app.atoms.L2_domain.antigravity_surface_sync.atom import _render_desktop
+
+    powershell = shutil.which("powershell.exe")
+    cmd_exe = shutil.which("cmd.exe")
+    assert powershell and cmd_exe
+    _, launcher = _render_desktop("http://127.0.0.1:1", "synthetic-token")
+    # Stub health and route Start-Process to Python while preserving its real argument join.
+    encoded = launcher.split(b"FromBase64String('", 1)[1].split(b"')", 1)[0]
+    script = base64.b64decode(encoded).decode("utf-16-le")
+    script = script.replace("$launch = @{FilePath='Antigravity'}", "$launch = @{FilePath=$env:PYTHON}")
+    script = script.replace(
+        "Start-Process @launch",
+        "$launch.ArgumentList = @('-c', \"__import__('json').dump(__import__('sys').argv[1:],open(__import__('os').environ['ARGV_LOG'],'w'))\") + "
+        "@($launch.ArgumentList); Start-Process @launch -Wait -NoNewWindow",
+    )
+    script = "function Invoke-WebRequest { [pscustomobject]@{StatusCode=200} };\n" + script
+    encoded_mock = base64.b64encode(script.encode("utf-16-le"))
+    launcher = launcher.replace(encoded, encoded_mock, 1)
+    launcher_path = tmp_path / "launcher folder" / "launch-antigravity.cmd"
+    launcher_path.parent.mkdir()
+    launcher_path.write_bytes(launcher)
+    log_path = tmp_path / "arguments.json"
+    command = 'call launch-antigravity.cmd --new-window "C:\\folder with spaces\\workspace\\" --flag "" "quoted value"'
+    result = subprocess.run(
+        [cmd_exe, "/d", "/c", command], cwd=launcher_path.parent,
+        env={**os.environ, "ARGV_LOG": str(log_path), "PYTHON": sys.executable},
+        text=True, capture_output=True, timeout=20, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert log_path.exists(), result.stdout + result.stderr
+    assert json.loads(log_path.read_text(encoding="utf-8")) == [
+        "--new-window", "C:\\folder with spaces\\workspace\\", "--flag", "", "quoted value",
+    ]
+
+
+def test_invalid_jsonc_is_unchanged_and_has_no_backup(tmp_path: Path) -> None:
+    db = tmp_path / "invalid.db"
+    init_database(db)
+    with transaction(db) as tx:
+        snap = rebuild_snapshot_from_db(tx)
+    home = tmp_path / "home"
+    ide = default_ide_settings_path("linux", {}, home)
+    ide.parent.mkdir(parents=True)
+    original = b'{ // user data\n "broken": '
+    ide.write_bytes(original)
+    with pytest.raises(ValueError):
+        apply_antigravity_sync(snap, client_token="synthetic", data_dir=tmp_path / "data", home=home, platform_name="linux", env={})
+    assert ide.read_bytes() == original
+    assert not ide.with_name(ide.name + ".nh-router.bak").exists()

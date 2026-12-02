@@ -42,7 +42,7 @@ def oauth_start(request: Request, body: dict[str, Any] = Body(...)) -> JSONRespo
 
     try:
         st = get_codex_oauth_manager().start(leg_id, bind_server=bool(body.get("bind_server", True)), on_complete=_on_complete)
-    except RuntimeError as exc:
+    except (RuntimeError, OSError) as exc:
         raise to_http_error(ValueError(str(exc))) from exc
     audit_mutation(request, ctx, "oauth_start", "leg", leg_id)
     return no_store_json(st)
@@ -85,7 +85,7 @@ def oauth_import_codex(request: Request, body: dict[str, Any] = Body(...)) -> JS
 def oauth_usage(request: Request, cred_id: str = Query(...), force: bool = Query(default=False)) -> JSONResponse:
     require_control_ctx(request, Permission.CATALOG_READ)
     try:
-        acc, acct = load_and_refresh_codex_cred(get_db_path(request), cred_id)
+        acc, acct = load_and_refresh_codex_cred(get_db_path(request), cred_id, snapshot_store=get_snapshot_store(request))
         usage = fetch_codex_usage(acc, acct, cache_key=cred_id, force=force)
     except Exception as exc:
         raise to_http_error(exc) from exc
@@ -96,7 +96,7 @@ def oauth_usage(request: Request, cred_id: str = Query(...), force: bool = Query
 def oauth_models(request: Request, cred_id: str = Query(...), force: bool = Query(default=False)) -> JSONResponse:
     require_control_ctx(request, Permission.CATALOG_READ)
     try:
-        acc, acct = load_and_refresh_codex_cred(get_db_path(request), cred_id)
+        acc, acct = load_and_refresh_codex_cred(get_db_path(request), cred_id, snapshot_store=get_snapshot_store(request))
         models = fetch_codex_models(acc, acct, cache_key=cred_id, force=force)
     except Exception as exc:
         raise to_http_error(exc) from exc

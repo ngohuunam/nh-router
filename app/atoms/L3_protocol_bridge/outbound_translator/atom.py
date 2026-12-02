@@ -27,6 +27,7 @@ from app.atoms.L0_foundation.log_correlation import record_context_event
 from app.atoms.L3_protocol_bridge.codex_token_refresh import (
     adapt_codex_responses_wire,
     ensure_fresh_codex_token,
+    load_and_refresh_codex_cred,
     is_codex_upstream,
 )
 
@@ -55,7 +56,6 @@ from app.atoms.L3_protocol_bridge.outbound_wire_headers import (
     merge_upstream_headers,
 )
 from app.config import get_settings
-
 
 @dataclass(frozen=True, slots=True)
 class OutboundTranslation:
@@ -91,7 +91,8 @@ def translate_for_attempt(
     inbound_headers: Mapping[str, str] | None = None, extra_base_headers: Mapping[str, str] | None = None,
     passthrough_mock_headers: bool | None = None, aead_key: str | bytes | None = None,
     hook_ua_mode: str | None = None, hook_user_agent: str | None = None, hook_headers: Mapping[str, Any] | None = None,
-    reasoning_effort_override: str = "",
+    reasoning_effort_override: str = "", db_path: Any = None, snapshot_store: Any = None,
+    http_client: Any = None,
 ) -> OutboundTranslation:
     leg_id = str(_val(leg, "id", "") or "")
     target_model = str(_val(leg, "model_id", "") or "")
@@ -152,14 +153,26 @@ def translate_for_attempt(
         secret, auth_hdrs = "", {}
     else:
         secret = decrypt_credential_secret(cred, aead_key=aead_key)
-        if codex and (exp := float(_val(cred, "oauth_expires_at", 0.0) or 0.0)) > 0.0:
-            if isinstance((rct := _val(cred, "oauth_refresh_ciphertext", "")), str) and rct.strip():
-                try:
-                    rtok = decrypt_secret(rct, key=aead_key)
-                except CryptoError:
-                    rtok = ""
-                if rtok:
-                    secret = ensure_fresh_codex_token(cred_id, secret, rtok, exp)
+        if codex:
+            if db_path is not None:
+                secret, acct = load_and_refresh_codex_cred(
+                    db_path, cred_id, http_client=http_client, snapshot_store=snapshot_store,
+                )
+                oauth_meta = {**dict(oauth_meta), "account_id": acct}
+            elif (exp := float(_val(cred, "oauth_expires_at", 0.0) or 0.0)) > 0.0:
+                refresh_ciphertext = _val(cred, "oauth_refresh_ciphertext", "")
+                if isinstance(refresh_ciphertext, str) and refresh_ciphertext.strip():
+                    try:
+                        refresh_token = decrypt_secret(refresh_ciphertext, key=aead_key)
+                    except CryptoError:
+                        refresh_token = ""
+                    refreshed_meta: dict[str, Any] = {}
+                    secret = ensure_fresh_codex_token(
+                        cred_id, secret, refresh_token, exp, http_client=http_client,
+                        on_refreshed=refreshed_meta.update,
+                    )
+                    if refreshed_meta.get("account_id"):
+                        oauth_meta = {**dict(oauth_meta), "account_id": refreshed_meta["account_id"]}
         auth_hdrs = build_auth_headers(tx.dst_proto, secret, auth_mode=auth_mode, cred_type=cred_type)
     base_headers = build_attempt_base_headers(
         provider=provider, auth_headers=auth_hdrs, extra_base_headers=extra_base_headers,
@@ -174,6 +187,7 @@ def translate_for_attempt(
         acct = str(oauth_meta.get("account_id") or "") if isinstance(oauth_meta, Mapping) else ""
         codex_pay, codex_hdrs = adapt_codex_responses_wire(tx.payload, session_id=session_id, account_id=acct, access_token=secret)
         tx = replace(tx, payload=codex_pay)
+        base_headers = {**base_headers, **codex_hdrs}
         headers = {**headers, **codex_hdrs}
     url = build_upstream_url(base_url, tx.dst_proto, target_model, tx.action_suffix)
     upstream_stream = bool(

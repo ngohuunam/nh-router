@@ -11,4 +11,5 @@ Passed: 1/1
 
 ## Contract
 - `GET /api/antigravity/status`, `POST /api/antigravity/sync`, `POST /api/antigravity/unsync` control-plane endpoints.
+- Sync accepts the explicit reserved default client ID on a fresh DB and creates it exactly once; arbitrary missing custom clients remain HTTP 404.
 - Preserves RBAC (`CATALOG_READ`/`CATALOG_MUTATE`), writes audit logs, refreshes snapshot cache, and never leaks client token in HTTP JSON responses.

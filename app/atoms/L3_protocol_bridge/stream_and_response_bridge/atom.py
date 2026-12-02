@@ -77,13 +77,14 @@ async def _log_bridge_error(
 async def bridge_proxy_request(
     *, endpoint_path: str, headers: Mapping[str, str] | None, payload: Mapping[str, Any],
     client: Any, snapshot: RoutingSnapshot, request_id: str, db_path: DbPath | None = None,
-    http_client: httpx.AsyncClient | None = None, sidecar: SidecarStore | None = None,
+    snapshot_store: Any = None, http_client: httpx.AsyncClient | None = None, sidecar: SidecarStore | None = None,
     on_request_logged: Callable[[dict[str, Any]], Any] | None = None,
     buffer_stream: bool = False, options: ExecutionOptions | None = None,
 ) -> BridgedResponse:
     t0 = time.perf_counter()
-    opts = ExecutionOptions(db_path=db_path, inbound_headers=headers) if options is None else replace(
+    opts = ExecutionOptions(db_path=db_path, snapshot_store=snapshot_store, inbound_headers=headers) if options is None else replace(
         options, db_path=options.db_path if options.db_path is not None else db_path,
+        snapshot_store=options.snapshot_store if options.snapshot_store is not None else snapshot_store,
         inbound_headers=options.inbound_headers if options.inbound_headers is not None else headers,
     )
     eff_db = opts.db_path

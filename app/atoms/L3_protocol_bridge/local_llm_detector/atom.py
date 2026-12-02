@@ -6,6 +6,7 @@ Tx: participant | Inputs: timeout_s, targets -> Outputs: list[DetectedLocalRunti
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import re
 import sqlite3
 import time
@@ -116,12 +117,24 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-zA-Z0-9._-]+", "-", str(text or "").strip()).strip("-") or "model"
 
 
+def _available_leg_id(provider_id: str, model: str, used_ids: set[str]) -> str:
+    base = f"leg-{provider_id}-{_slug(model)}"
+    candidate, attempt = base[:64], 0
+    while candidate in used_ids:
+        identity = f"{provider_id}\0{model}\0{attempt}".encode("utf-8")
+        suffix = hashlib.sha256(identity).hexdigest()[:12]
+        candidate = f"{base[:51]}-{suffix}"
+        attempt += 1
+    return candidate
+
+
 def provision_detected_local_llms(
     conn: sqlite3.Connection, detected: Sequence[Mapping[str, Any]], *, enable_antigravity: bool = False,
 ) -> dict[str, Any]:
     cat = list_catalog(conn)
     provs_by_url = {str(p.get("base_url") or "").rstrip("/"): p for p in cat["providers"]}
     existing_legs = {(str(lg["provider_id"]), str(lg["model_id"])): lg for lg in cat["legs"]}
+    used_leg_ids = {str(lg["id"]) for lg in cat["legs"]}
     created_provs: list[dict[str, Any]] = []
     created_legs: list[dict[str, Any]] = []
     for rt in detected:
@@ -155,7 +168,7 @@ def provision_detected_local_llms(
             model = str(raw_model or "").strip()
             if not model or (pid, model) in existing_legs:
                 continue
-            lid = f"leg-{pid}-{_slug(model)}"[:64]
+            lid = _available_leg_id(pid, model, used_leg_ids)
             ag_cfg = {"enabled": True, "display_name": model} if enable_antigravity else {}
             caps_val = make_catalog_caps_validator(model, base_layers=(prov.get("protocol_capabilities"),))
             lg = create_leg(
@@ -164,5 +177,6 @@ def provision_detected_local_llms(
                 caps_validator=caps_val,
             )
             existing_legs[(pid, model)] = lg
+            used_leg_ids.add(lid)
             created_legs.append(lg)
     return {"created_providers": created_provs, "created_legs": created_legs}

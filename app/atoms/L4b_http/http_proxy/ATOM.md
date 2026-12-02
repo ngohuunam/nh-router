@@ -18,7 +18,7 @@ Xuất khẩu trong `__init__.py` (`__all__`): `ProxyAuthError`, `router` (`APIR
    - Hỗ trợ 4 cách truyền token: `Authorization: Bearer <tok>`, `x-api-key`, `x-goog-api-key`, query `?key=<tok>` (xóa query param khỏi `endpoint_path` trước khi gọi `bridge_proxy_request`).
    - Kiểm tra `Content-Length` và `len(await request.body()) <= max_body_size_bytes` (`413 payload_too_large`).
    - Parse JSON object (`400 invalid_json`), dùng `starlette.datastructures.Headers(raw=...)` để lọc bỏ `authorization`/`x-api-key`/`x-goog-api-key` nhưng vẫn bảo toàn header lặp đa giá trị (ví dụ `X-Mock-Org`, `X-Mock-Scenario`, `Anthropic-Beta`) khi chuyển tiếp vào L3.
-   - Gọi `bridge_proxy_request(...)` kèm `on_request_logged` giải nén `ev["event"], ev["data"]` vào `hub.broadcast(...)`.
+   - Gọi `bridge_proxy_request(...)` kèm `on_request_logged` giải nén `ev["event"], ev["data"]` vào `hub.broadcast(...)`; chuyển `snapshot_store` tường minh khi HTTP dùng store runtime để OAuth refresh publish đúng snapshot.
    - Trả `JSONResponse` cho non-stream hoặc lỗi (`!res.ok`), hoặc `ClosingStreamingResponse` (`media_type="text/event-stream"`) truyền trực tiếp `res.stream_iter` (hoặc `res.chunks` nếu `None`), đóng tất định iterator trong `anyio.CancelScope(shield=True)` ở `finally:` của `stream_response` để chống rò rỉ stream/ContextVar khi client ngắt kết nối giữa chừng.
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi

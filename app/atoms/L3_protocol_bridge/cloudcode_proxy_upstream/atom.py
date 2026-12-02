@@ -5,7 +5,6 @@ Tx: none | Inputs: HTTP method, path, query, headers, body, RoutingSnapshot -> O
 """
 from __future__ import annotations
 
-import gzip
 import json
 import threading
 from collections.abc import AsyncIterator, Callable, Mapping
@@ -28,7 +27,8 @@ CLOUDCODE_PROD_UPSTREAM = "https://cloudcode-pa.googleapis.com"
 AICODE_DEFAULT_UPSTREAM = "https://aicode.googleapis.com"
 _RETRYABLE_STATUSES = frozenset({401, 403, 404})
 _DROP_REQ_HDRS = frozenset({"host", "connection", "content-length", "transfer-encoding"})
-_DROP_RESP_HDRS = frozenset({"connection", "content-length", "transfer-encoding"})
+_DROP_RESP_HDRS = frozenset({"connection", "transfer-encoding"})
+_DECODED_ENCODINGS = frozenset({"gzip", "deflate"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,14 +61,23 @@ def _build_fwd_headers(src: Mapping[str, str], *, preserve_encoding: bool) -> di
     return out
 
 
-def _build_resp_headers(src: httpx.Headers, *, strip_encoding: bool) -> dict[str, str]:
+def _build_resp_headers(
+    src: httpx.Headers, *, strip_encoding: bool, preserve_length: bool = False,
+) -> dict[str, str]:
     out: dict[str, str] = {}
     for k, v in src.items():
         lk = k.lower()
-        if lk in _DROP_RESP_HDRS or (strip_encoding and lk == "content-encoding"):
+        if lk in _DROP_RESP_HDRS or (lk == "content-length" and not preserve_length):
+            continue
+        if strip_encoding and lk == "content-encoding":
             continue
         out[k] = v
     return out
+
+
+def _has_httpx_decoder(headers: httpx.Headers) -> bool:
+    encoding = headers.get("content-encoding", "").strip().lower()
+    return not encoding or encoding in _DECODED_ENCODINGS
 
 
 class CloudCodeUpstreamClient:
@@ -102,6 +111,8 @@ class CloudCodeUpstreamClient:
         headers: Mapping[str, str], body: bytes, *, preserve_encoding: bool, stream: bool,
     ) -> tuple[httpx.Response, str]:
         fwd_hdrs = _build_fwd_headers(headers, preserve_encoding=preserve_encoding)
+        if not preserve_encoding:
+            fwd_hdrs["accept-encoding"] = "gzip, deflate"
         last_resp: httpx.Response | None = None
         last_url = ""
         last_exc: Exception | None = None
@@ -155,16 +166,22 @@ class CloudCodeUpstreamClient:
         if not is_aicode and resp.status_code < 400:
             self.set_preferred(used)
 
+        raw_passthrough = not _has_httpx_decoder(resp.headers)
+
         async def _iter() -> AsyncIterator[bytes]:
             try:
-                async for chunk in resp.aiter_bytes():
+                iterator = resp.aiter_raw() if raw_passthrough else resp.aiter_bytes()
+                async for chunk in iterator:
                     if chunk:
                         yield chunk
             finally:
                 await resp.aclose()
 
         return CloudCodeProxyResponse(
-            status_code=resp.status_code, headers=_build_resp_headers(resp.headers, strip_encoding=False),
+            status_code=resp.status_code,
+            headers=_build_resp_headers(
+                resp.headers, strip_encoding=not raw_passthrough, preserve_length=raw_passthrough,
+            ),
             stream_iter=_iter(), used_upstream=used,
         )
 
@@ -174,21 +191,25 @@ class CloudCodeUpstreamClient:
         mutator: Callable[[dict[str, Any], RoutingSnapshot], None], track_preferred: bool,
     ) -> CloudCodeProxyResponse:
         resp, used = await self._send_with_fallback(
-            client, method, request_uri, upstreams, headers, body, preserve_encoding=False, stream=False,
+            client, method, request_uri, upstreams, headers, body, preserve_encoding=False, stream=True,
         )
         try:
-            raw = resp.content
+            raw_passthrough = not _has_httpx_decoder(resp.headers)
+            iterator = resp.aiter_raw() if raw_passthrough else resp.aiter_bytes()
+            raw = b"".join([chunk async for chunk in iterator])
+            if raw_passthrough:
+                hdrs = _build_resp_headers(resp.headers, strip_encoding=False, preserve_length=True)
+                return CloudCodeProxyResponse(resp.status_code, hdrs, raw, used_upstream=used)
             if resp.status_code != 200:
-                hdrs = _build_resp_headers(resp.headers, strip_encoding=False)
+                hdrs = _build_resp_headers(resp.headers, strip_encoding=True)
                 return CloudCodeProxyResponse(resp.status_code, hdrs, raw, used_upstream=used)
             if track_preferred:
                 self.set_preferred(used)
-            if resp.headers.get("content-encoding", "").strip().lower() == "gzip":
-                raw = gzip.decompress(raw)
             try:
                 doc = json.loads(raw.decode("utf-8"))
             except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
-                return CloudCodeProxyResponse(200, _build_resp_headers(resp.headers, strip_encoding=True), raw, used_upstream=used)
+                hdrs = _build_resp_headers(resp.headers, strip_encoding=True)
+                return CloudCodeProxyResponse(200, hdrs, raw, used_upstream=used)
             if isinstance(doc, dict):
                 mutator(doc, snapshot)
                 out = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")

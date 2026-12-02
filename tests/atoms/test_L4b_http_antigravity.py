@@ -52,7 +52,7 @@ def test_http_antigravity_status_sync_and_unsync(tmp_path: Path, monkeypatch: py
         r_sync = tc.post(
             "/api/antigravity/sync",
             headers=hdr,
-            json={"unlock_orchestrator": True, "model_prefix": "[BYOM]", "ide_settings_path": str(ide_p), "cli_settings_path": str(cli_p)},
+            json={"client_id": "cli-antigravity-byom", "unlock_orchestrator": True, "model_prefix": "[BYOM]", "ide_settings_path": str(ide_p), "cli_settings_path": str(cli_p)},
         )
         assert r_sync.status_code == 200
         body = r_sync.json()
@@ -62,9 +62,14 @@ def test_http_antigravity_status_sync_and_unsync(tmp_path: Path, monkeypatch: py
         assert "sk-client-" not in r_sync.text
 
         # Second call is idempotent
-        r_sync2 = tc.post("/api/antigravity/sync", headers=hdr, json={})
+        r_sync2 = tc.post("/api/antigravity/sync", headers=hdr, json={"client_id": "cli-antigravity-byom"})
         assert r_sync2.status_code == 200
         assert r_sync2.json()["settings_changed"] is False
+        with transaction(db) as tx:
+            assert tx.execute("SELECT COUNT(*) FROM clients WHERE id = 'cli-antigravity-byom'").fetchone()[0] == 1
+        missing = tc.post("/api/antigravity/sync", headers=hdr, json={"client_id": "missing-custom"})
+        assert missing.status_code == 404
+        assert "Client not found" in missing.text
 
         r_st = tc.get("/api/antigravity/status")
         assert r_st.status_code == 200

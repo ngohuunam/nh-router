@@ -161,10 +161,7 @@ def _is_managed_cli_entry(entry: Any, router_base_url: str | None = None) -> boo
     if not murl.startswith("gemini-api://"):
         return False
     inner = murl[len("gemini-api://"):]
-    if router_base_url and inner.startswith(router_base_url.rstrip("/") + "/models/"):
-        return True
-    parsed = urlparse(inner)
-    return (parsed.hostname or "").lower() in _LOOPBACK_HOSTS and "/models/" in (parsed.path or "")
+    return bool(router_base_url and inner.startswith(router_base_url.rstrip("/") + "/models/"))
 
 
 def merge_cli_settings_doc(

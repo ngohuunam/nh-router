@@ -1,7 +1,7 @@
 """[ATOM] L3_protocol_bridge/codex_token_refresh — Per-credential singleflight Codex token refresh and upstream wire adapter
 Layer: L3_protocol_bridge
 CLI: none | Tool: none
-Tx: participant | Inputs: SnapshotCredential, Responses payload -> Outputs: fresh access token, Codex-normalized wire
+Tx: owner | Inputs: SnapshotCredential, Responses payload -> Outputs: fresh access token, Codex-normalized wire
 """
 from __future__ import annotations
 
@@ -9,12 +9,13 @@ import json
 import sqlite3
 import threading
 import time
+from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from typing import Any
 
 import httpx
 
-from app.atoms.L0_foundation.crypto_aead import CryptoError, decrypt_secret, encrypt_secret, fingerprint_secret
+from app.atoms.L0_foundation.crypto_aead import decrypt_secret, encrypt_secret, fingerprint_secret
 from app.atoms.L1_persistence.repo_catalog_creds import add_leg_credential, get_credential_secret_for_runtime
 from app.atoms.L1_persistence.repo_row_codec import bump_catalog_revision
 from app.atoms.L1_persistence.sqlite_tx import read_transaction, transaction
@@ -28,6 +29,7 @@ from app.atoms.L3_protocol_bridge.codex_oauth_flow import (
 
 _LOCKS_GUARD = threading.Lock()
 _CRED_LOCKS: dict[str, threading.Lock] = {}
+_REFRESHED: OrderedDict[tuple[str, str, str, float], dict[str, Any]] = OrderedDict()
 
 
 def _get_cred_lock(cred_id: str) -> threading.Lock:
@@ -89,12 +91,21 @@ def ensure_fresh_codex_token(
 ) -> str:
     if not needs_refresh(expires_at, now=now, skew_s=skew_s) or not str(refresh_token or "").strip():
         return access_token
+    key = (cred_id, fingerprint_secret(access_token), fingerprint_secret(refresh_token), float(expires_at))
     with _get_cred_lock(cred_id):
-        if not needs_refresh(expires_at, now=now, skew_s=skew_s):
-            return access_token
-        refreshed = refresh_codex_tokens(refresh_token, http_client=http_client, now=now)
+        with _LOCKS_GUARD:
+            previous = _REFRESHED.get(key)
+        if previous is not None and not needs_refresh(previous["expires_at"], now=now, skew_s=skew_s):
+            return str(previous["access_token"])
+        current_refresh = str(previous["refresh_token"]) if previous else refresh_token
+        refreshed = refresh_codex_tokens(current_refresh, http_client=http_client, now=now)
         if on_refreshed is not None:
             on_refreshed(refreshed)
+        with _LOCKS_GUARD:
+            _REFRESHED[key] = refreshed
+            _REFRESHED.move_to_end(key)
+            while len(_REFRESHED) > 256:
+                _REFRESHED.popitem(last=False)
         return str(refreshed["access_token"])
 
 
@@ -148,46 +159,38 @@ def persist_refreshed_codex_tokens(
 ) -> None:
     acc = str(refreshed["access_token"])
     ref = str(refreshed.get("refresh_token") or "")
-    meta = {
-        "provider": "chatgpt_codex",
-        "account_id": str(refreshed.get("account_id") or ""),
-        "plan_type": str(refreshed.get("plan_type") or ""),
-    }
+    row = conn.execute("SELECT oauth_meta_json, oauth_email FROM leg_credentials WHERE id = ?", (cred_id,)).fetchone()
+    meta = json.loads(row[0] or "{}") if row else {}
+    meta.update({k: str(refreshed[k]) for k in ("account_id", "plan_type") if refreshed.get(k)})
+    meta["provider"] = "chatgpt_codex"
     conn.execute(
-        "UPDATE leg_credentials SET secret_ciphertext = ?, key_fingerprint = ?, oauth_refresh_ciphertext = ?, "
+        "UPDATE leg_credentials SET secret_ciphertext = ?, oauth_refresh_ciphertext = ?, "
         "oauth_expires_at = ?, oauth_meta_json = ?, oauth_email = ? WHERE id = ?",
         (
-            encrypt_secret(acc), fingerprint_secret(acc), encrypt_secret(ref) if ref else "",
+            encrypt_secret(acc), encrypt_secret(ref) if ref else "",
             float(refreshed.get("expires_at") or 0.0), json.dumps(meta),
-            str(refreshed.get("email") or ""), cred_id,
+            str(refreshed.get("email") or (row[1] if row else "") or ""), cred_id,
         ),
     )
     bump_catalog_revision(conn, float(now if now is not None else time.time()))
 
 
 def load_and_refresh_codex_cred(
-    db_path: Any, cred_id: str, *, http_client: httpx.Client | None = None,
+    db_path: Any, cred_id: str, *, http_client: httpx.Client | None = None, snapshot_store: Any = None,
 ) -> tuple[str, str]:
-    with read_transaction(db_path) as rx:
-        cr, acc = get_credential_secret_for_runtime(rx, cred_id)
-        row = rx.execute("SELECT oauth_refresh_ciphertext FROM leg_credentials WHERE id = ?", (cred_id,)).fetchone()
-    rtok = ""
-    if row and isinstance(row[0], str) and row[0].strip():
-        try:
+    from app.atoms.L1_persistence.snapshot_ram_cache import get_default_store
+    with _get_cred_lock(f"{db_path}:{cred_id}"):
+        with read_transaction(db_path) as rx:
+            cr, acc = get_credential_secret_for_runtime(rx, cred_id)
+            row = rx.execute("SELECT oauth_refresh_ciphertext FROM leg_credentials WHERE id = ?", (cred_id,)).fetchone()
+        meta = cr.get("oauth_meta") if isinstance(cr.get("oauth_meta"), Mapping) else {}
+        acct = str(meta.get("account_id") or "")
+        if needs_refresh(float(cr.get("oauth_expires_at") or 0.0)) and row and row[0]:
             rtok = decrypt_secret(row[0])
-        except CryptoError:
-            rtok = ""
-    meta = cr.get("oauth_meta") if isinstance(cr.get("oauth_meta"), Mapping) else {}
-    acct = str(meta.get("account_id") or "")
-    exp = float(cr.get("oauth_expires_at") or 0.0)
-    updated_acct = acct
-
-    def _on_ref(refreshed: dict[str, Any]) -> None:
-        nonlocal updated_acct
-        if refreshed.get("account_id"):
-            updated_acct = str(refreshed["account_id"])
-        with transaction(db_path) as tx:
-            persist_refreshed_codex_tokens(tx, cred_id, refreshed)
-
-    fresh = ensure_fresh_codex_token(cred_id, acc, rtok, exp, on_refreshed=_on_ref, http_client=http_client)
-    return fresh, updated_acct
+            refreshed = refresh_codex_tokens(rtok, http_client=http_client)
+            with transaction(db_path) as tx:
+                persist_refreshed_codex_tokens(tx, cred_id, refreshed)
+            acc = str(refreshed["access_token"])
+            acct = str(refreshed.get("account_id") or acct)
+        (snapshot_store or get_default_store()).refresh_snapshot_from_db(db_path)
+        return acc, acct

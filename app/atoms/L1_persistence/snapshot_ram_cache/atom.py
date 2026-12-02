@@ -85,7 +85,7 @@ def rebuild_snapshot_from_db(conn: sqlite3.Connection) -> RoutingSnapshot:
                 int(r[7]), r[8], r[9], float(r[10]), r[11], float(r[12]), int(r[13]),
                 int(r[14]) if r[14] is not None else None,
                 int(r[15]) if r[15] is not None else None,
-                str(r[16] or "turn"), _parse_json_frozen(r[17], dict),
+                str(r[16] or "turn"), oauth_meta=_parse_json_frozen(r[17], dict),
             )
             creds_by_id[cred.cred_id] = cred
             creds_by_leg.setdefault(cred.leg_id, []).append(cred)

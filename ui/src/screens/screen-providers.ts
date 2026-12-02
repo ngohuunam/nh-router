@@ -557,8 +557,8 @@ export class NhScreenProviders extends LitElement {
       capabilities: defaultLegCaps(l.capabilities, l.catalog_capabilities),
       supports_chat_tools_with_reasoning: readReasoningWithToolsChoice(l.protocol_capabilities),
       raw_protocol_capabilities: l.protocol_capabilities && typeof l.protocol_capabilities === "object" ? { ...l.protocol_capabilities } : {},
-      antigravity_enabled: Boolean(l.antigravity_config?.enabled),
-      antigravity_alias: String(l.antigravity_config?.alias || ""),
+      antigravity_enabled: !cloneMode && Boolean(l.antigravity_config?.enabled),
+      antigravity_alias: cloneMode ? "" : String(l.antigravity_config?.alias || ""),
       antigravity_display_name: String(l.antigravity_config?.display_name || ""),
       antigravity_roles: Array.isArray(l.antigravity_config?.roles)
         ? (l.antigravity_config!.roles as unknown[]).map((x) => String(x)).join(",")

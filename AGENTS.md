@@ -1,6 +1,12 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Phiên bản hiện hành `0.6.0` (2026-12-02):** Hoàn tất Antigravity BYOM (`P0–P5`, `146` Micro-Atoms): hỗ trợ CloudCode/Gemini BYOM proxy, `--unlock-orchestrator`, JSONC non-destructive surface sync (`nhctl antigravity sync|status|unsync`), ChatGPT Codex OAuth (`nhctl oauth chatgpt ...`), Local LLM auto-detect (`nhctl catalog detect-local`, `auth_optional`), và Web UI `<nh-antigravity-sync-card>` + Providers BYOM/Local/Codex (`208/208` Vitest PASS, rebuild `ui/dist/` `0.6.0`).
+**Phiên bản hiện hành `0.6.2` (2026-12-02):** Sửa ba lỗi review bổ sung: CloudCode encoding không được hỗ trợ, argument launcher Windows và snapshot-only Codex refresh. Kiểm chứng được ghi riêng ở [hồ sơ audit §10](docs/BUG-AUDIT-0.6.0.md#10-kết-quả-vá-bổ-sung-062); không dùng số liệu full-suite `0.6.1` thay cho kết quả bản vá này.
+
+**Bản vá `0.6.1` (2026-12-02):** Bản vá AGY-AUD-01..15; backend + integration + E2E + design spec `1,299 passed` (`1` deselected `B10`), UI `213/213` Vitest PASS và production build `0.6.1`. Bằng chứng từng mục tại [BUG-AUDIT-0.6.0](docs/BUG-AUDIT-0.6.0.md).
+
+**Baseline `0.6.0` (2026-12-02):** Hoàn tất Antigravity BYOM (`P0–P5`, `146` Micro-Atoms): hỗ trợ CloudCode/Gemini BYOM proxy, `--unlock-orchestrator`, JSONC non-destructive surface sync (`nhctl antigravity sync|status|unsync`), ChatGPT Codex OAuth (`nhctl oauth chatgpt ...`), Local LLM auto-detect (`nhctl catalog detect-local`, `auth_optional`), và Web UI `<nh-antigravity-sync-card>` + Providers BYOM/Local/Codex (`208/208` Vitest PASS, rebuild `ui/dist/` `0.6.0`).
+
+**Audit baseline `0.6.0` (2026-12-02; xem kết quả vá `0.6.1` trong hồ sơ):** Xem [BUG-AUDIT-0.6.0 — bàn giao 15 lỗi (4 P1, 11 P2)](docs/BUG-AUDIT-0.6.0.md) của commit `6db2bce`; tài liệu có vị trí code, trigger, bằng chứng, hướng sửa và regression cần bổ sung. Agent sửa phải xác nhận lại trên HEAD hiện tại và cập nhật trạng thái từng mục theo kết quả kiểm chứng.
 
 **Bản vá trước `0.5.22` (2026-12-02):** Khắc phục 3 hạng mục từ `INV-20261202-001`: hỗ trợ `reasoning_details` & `provider_metadata` trong `protocol-bridge` (`openai_chat.py`, `stream_openai.py`), thêm cấu hình `supports_chat_tools_with_reasoning` vào form Provider/Leg trên Web UI, và sửa `L3/stream_live_sse` tách `attempt.latency_ms`/`duration_s` khỏi tổng latency khi failover. Đồng bộ phiên bản và rebuild `ui/dist/` `0.5.22`.
 

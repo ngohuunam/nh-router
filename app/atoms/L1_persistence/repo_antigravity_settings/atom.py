@@ -154,7 +154,9 @@ def update_antigravity_settings(
         if sk in patch:
             raw_v = patch[sk]
             val = "" if raw_v is None else req_str_field(raw_v, sk) if str(raw_v).strip() else ""
-            if sk == "client_id" and val and not conn.execute("SELECT 1 FROM clients WHERE id = ?", (val,)).fetchone():
+            if sk == "client_id" and val == DEFAULT_AGY_CLIENT_ID:
+                ensure_antigravity_client(conn, client_id=val, now=ts)
+            elif sk == "client_id" and val and not conn.execute("SELECT 1 FROM clients WHERE id = ?", (val,)).fetchone():
                 raise CatalogNotFoundError(f"Client not found: {val}")
             sets.append(f"{sk} = ?")
             args.append(val)
