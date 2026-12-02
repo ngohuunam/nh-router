@@ -4,6 +4,7 @@ from __future__ import annotations
 from .atom import (
     _EMPTY_MAP,
     RoutingSnapshot,
+    SnapshotAntigravitySettings,
     SnapshotClient,
     SnapshotCredential,
     SnapshotLeg,
@@ -17,6 +18,7 @@ from .atom import (
 
 __all__ = [
     "_EMPTY_MAP",
+    "SnapshotAntigravitySettings",
     "SnapshotCredential",
     "SnapshotProvider",
     "SnapshotLeg",

@@ -1,6 +1,8 @@
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { apiDelete, apiGet, apiPatch, apiPost } from "../api/client";
+import "../components/clients/antigravity-sync-card";
+import type { AntigravitySyncStatus } from "../components/clients/antigravity-sync-card";
 import "../components/clients/assign-cell";
 import type { NhAssignCell } from "../components/clients/assign-cell";
 import "../components/common/badge";
@@ -176,6 +178,11 @@ export class NhScreenClients extends LitElement {
   @state() private activeUserId = getActiveUserId();
   @state() private uiUsers: UiUser[] = getWorkspaceConfig().users;
   @state() private clientOwners: Record<string, string> = getWorkspaceConfig().client_owners;
+  @state() private agyStatus: AntigravitySyncStatus | null = null;
+  @state() private agyBusy = false;
+  @state() private agyClientId = "";
+  @state() private agyModelPrefix = "";
+  @state() private agyUnlock = false;
 
   private _ready = createReadyLatch();
 
@@ -257,12 +264,19 @@ export class NhScreenClients extends LitElement {
     if (showSkeleton) this.loading = true;
     this.error = "";
     try {
-      const [cRes, sRes, catRes] = await Promise.all([
+      const [cRes, sRes, catRes, agyRes] = await Promise.all([
         apiGet<{ clients: ClientRow[] }>("/api/clients"),
         apiGet<{ version: number; templates: ClientGateTemplate[]; legs?: ClientGateLeg[] }>("/api/routing/state"),
         apiGet<{ providers?: Array<{ id: string; status?: string }>; legs?: ClientGateLeg[] }>("/api/routing/catalog")
           .catch(() => ({ providers: [], legs: [] })),
+        apiGet<AntigravitySyncStatus>("/api/antigravity/status").catch(() => null),
       ]);
+      this.agyStatus = agyRes;
+      if (agyRes) {
+        if (!this.agyClientId) this.agyClientId = agyRes.client_id || "cli-antigravity-byom";
+        this.agyModelPrefix = agyRes.model_prefix ?? "";
+        this.agyUnlock = Boolean(agyRes.unlock_orchestrator);
+      }
       this.clients = cRes.clients ?? [];
       this.templates = sRes.templates ?? [];
       this.legs = (catRes.legs && catRes.legs.length > 0 ? catRes.legs : sRes.legs) ?? [];
@@ -495,6 +509,22 @@ export class NhScreenClients extends LitElement {
         </div>
       </div>
 
+      ${this.agyStatus
+        ? html`<nh-antigravity-sync-card
+            .status=${this.agyStatus}
+            .clients=${this.clients}
+            ?busy=${this.agyBusy}
+            .clientId=${this.agyClientId}
+            .modelPrefix=${this.agyModelPrefix}
+            ?unlockOrchestrator=${this.agyUnlock}
+            @nh-agy-client-change=${(e: CustomEvent<{ clientId: string }>) => { this.agyClientId = e.detail.clientId; }}
+            @nh-agy-prefix-change=${(e: CustomEvent<{ modelPrefix: string }>) => { this.agyModelPrefix = e.detail.modelPrefix; }}
+            @nh-agy-toggle-unlock=${(e: CustomEvent<{ unlock: boolean }>) => { this.agyUnlock = e.detail.unlock; }}
+            @nh-agy-sync=${() => void this._syncAntigravity()}
+            @nh-agy-unsync=${() => void this._unsyncAntigravity()}
+          ></nh-antigravity-sync-card>`
+        : nothing}
+
       ${this.draft && this.draft.changes_count > 0
         ? html`<nh-process-bar
             variant="draft"
@@ -666,6 +696,48 @@ export class NhScreenClients extends LitElement {
       await this._load(false);
     } catch (err) {
       pushToast({ variant: "error", title: "Áp dụng thay đổi thất bại", description: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  private async _syncAntigravity(): Promise<void> {
+    this.agyBusy = true;
+    try {
+      const res = await apiPost<{
+        settings_changed?: boolean;
+        restart_required?: boolean;
+        warnings?: string[];
+        exported_models?: Array<{ alias: string }>;
+      }>("/api/antigravity/sync", {
+        client_id: this.agyClientId || undefined,
+        model_prefix: this.agyModelPrefix,
+        unlock_orchestrator: this.agyUnlock,
+      });
+      pushToast({
+        variant: "success",
+        title: `Đã đồng bộ ${(res.exported_models ?? []).length} model vào Antigravity`,
+        description: res.restart_required ? "Khởi động lại Antigravity IDE/Desktop để áp dụng danh sách model mới." : "Cấu hình không thay đổi.",
+      });
+      if ((res.warnings ?? []).length > 0) {
+        pushToast({ variant: "warning", title: "Lưu ý bảo toàn khóa", description: res.warnings!.join(" · ") });
+      }
+      await this._load(false);
+    } catch (err) {
+      pushToast({ variant: "error", title: "Đồng bộ Antigravity thất bại", description: err instanceof Error ? err.message : String(err) });
+    } finally {
+      this.agyBusy = false;
+    }
+  }
+
+  private async _unsyncAntigravity(): Promise<void> {
+    this.agyBusy = true;
+    try {
+      await apiPost("/api/antigravity/unsync", {});
+      pushToast({ variant: "info", title: "Đã gỡ cấu hình Antigravity BYOM" });
+      await this._load(false);
+    } catch (err) {
+      pushToast({ variant: "error", title: "Gỡ đồng bộ thất bại", description: err instanceof Error ? err.message : String(err) });
+    } finally {
+      this.agyBusy = false;
     }
   }
 }

@@ -33,5 +33,5 @@ Chuẩn hóa HTTP proxy request đầu vào từ 4 giao thức (`/v1/chat/comple
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_inbound_adapter.py tests/atoms/test_arch_guard.py`
-- Passed: `17/17` (`test_L3_inbound_adapter.py`, 10 test functions incl. 8 parametrized cases) PASS (`2026-11-28 16:38`, `atom.py` `193` dòng)
+- Passed: `18/18` (`test_L3_inbound_adapter.py`) PASS (`2026-12-02`, `atom.py` `200` dòng)
 - Chưa verify: Tích hợp runtime với `L4b_http/http_proxy` và `L3/upstream_http_executor`.

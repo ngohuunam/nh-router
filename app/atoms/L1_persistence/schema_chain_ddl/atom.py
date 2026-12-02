@@ -45,6 +45,7 @@ LEG_CREDENTIALS_TARGET_COLS: tuple[str, ...] = (
     "oauth_email",
     "oauth_refresh_ciphertext",
     "oauth_expires_at",
+    "oauth_meta_json",
     "status",
     "cooldown_until",
     "last_used_at",
@@ -63,9 +64,30 @@ LEG_CREDENTIALS_REBUILD_SQL = """CREATE TABLE leg_credentials__new (
     secret_ciphertext TEXT NOT NULL, masked_value TEXT NOT NULL, key_fingerprint TEXT NOT NULL,
     key_generation INTEGER NOT NULL DEFAULT 1, oauth_email TEXT NOT NULL DEFAULT '',
     oauth_refresh_ciphertext TEXT NOT NULL DEFAULT '', oauth_expires_at REAL NOT NULL DEFAULT 0,
+    oauth_meta_json TEXT NOT NULL DEFAULT '{}',
     status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'cooldown', 'dead', 'reauth_required', 'disabled')),
     cooldown_until REAL NOT NULL DEFAULT 0, last_used_at REAL, total_requests INTEGER NOT NULL DEFAULT 0,
     last_error TEXT NOT NULL DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0,
     max_requests_per_turn INTEGER, allow_requests_per_turn INTEGER,
     turn_limit_scope TEXT NOT NULL DEFAULT 'turn' CHECK (turn_limit_scope IN ('turn', 'session')),
     created_at REAL NOT NULL)"""
+
+ANTIGRAVITY_TABLES: tuple[str, ...] = ("antigravity_settings",)
+
+ANTIGRAVITY_DDL_STATEMENTS: tuple[str, ...] = (
+    """CREATE TABLE IF NOT EXISTS antigravity_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    enabled INTEGER NOT NULL DEFAULT 0,
+    client_id TEXT NOT NULL DEFAULT '',
+    unlock_orchestrator INTEGER NOT NULL DEFAULT 0,
+    model_prefix TEXT NOT NULL DEFAULT '',
+    cli_settings_path TEXT NOT NULL DEFAULT '',
+    ide_settings_path TEXT NOT NULL DEFAULT '',
+    preferred_cloudcode_url TEXT NOT NULL DEFAULT 'https://daily-cloudcode-pa.googleapis.com',
+    updated_at REAL NOT NULL DEFAULT 0.0)""",
+)
+
+ANTIGRAVITY_COLUMN_MIGRATIONS: tuple[tuple[str, str, str], ...] = (
+    ("legs", "antigravity_config_json", "TEXT NOT NULL DEFAULT '{}'"),
+    ("leg_credentials", "oauth_meta_json", "TEXT NOT NULL DEFAULT '{}'"),
+)

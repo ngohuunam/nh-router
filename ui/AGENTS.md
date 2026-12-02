@@ -1,6 +1,8 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Bản vá hiện hành `0.5.22` (2026-12-02):** Thêm select `Reasoning kèm Tools (Chat API)` (`protocol_capabilities.supports_chat_tools_with_reasoning`) trong form Provider & Leg (`screen-providers-dialogs.ts`, `screen-providers.ts`) kèm test hồi quy ở `screens.test.ts` (`16/16` PASS). Rebuild `ui/dist/` `0.5.22`.
+**Phiên bản hiện hành `0.6.0` (2026-12-02):** Bổ sung `<nh-antigravity-sync-card>` trong `screen-clients.ts`, nút `Quét Local LLM`, section `Google Antigravity (BYOM)` trong form Leg, và kết nối/nhập/xem quota ChatGPT Codex trong `screen-providers.ts` (`208/208` Vitest PASS across `44` files). Rebuild `ui/dist/` `0.6.0`.
+
+**Bản vá trước `0.5.22` (2026-12-02):** Thêm select `Reasoning kèm Tools (Chat API)` (`protocol_capabilities.supports_chat_tools_with_reasoning`) trong form Provider & Leg (`screen-providers-dialogs.ts`, `screen-providers.ts`) kèm test hồi quy ở `screens.test.ts` (`16/16` PASS). Rebuild `ui/dist/` `0.5.22`.
 
 **Bản vá trước `0.5.21` (2026-12-01):** UI dùng artifact `@nh/ui` + `@nh/router-ui` `0.1.0` từ `D:/Code/nh-ui`; component cũ là compatibility entry. Router sở hữu HTTP/SSE, draft, user storage và adapter collapse/preset. Thư viện đang ở giai đoạn pilot; xem `docs/design/UI-LIBRARY-MIGRATION.md`.
 

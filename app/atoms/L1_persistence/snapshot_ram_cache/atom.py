@@ -13,6 +13,7 @@ from types import MappingProxyType
 
 from app.atoms.L1_persistence.snapshot_records import (
     RoutingSnapshot,
+    SnapshotAntigravitySettings,
     SnapshotClient,
     SnapshotCredential,
     SnapshotLeg,
@@ -64,7 +65,7 @@ def rebuild_snapshot_from_db(conn: sqlite3.Connection) -> RoutingSnapshot:
             "capabilities_json, catalog_capabilities_json, protocol_capabilities_json, "
             "max_context, allow_context_up_to, max_output, allow_output_up_to, "
             "time_windows_json, error_script_preset, error_script_json, pricing_json, "
-            "max_requests_per_turn, allow_requests_per_turn, turn_limit_scope "
+            "max_requests_per_turn, allow_requests_per_turn, turn_limit_scope, antigravity_config_json "
             "FROM legs ORDER BY id"
         ).fetchall()
         leg_ids_present = {r[0] for r in leg_rows}
@@ -73,7 +74,7 @@ def rebuild_snapshot_from_db(conn: sqlite3.Connection) -> RoutingSnapshot:
         cred_rows = tx_conn.execute(
             "SELECT id, leg_id, cred_type, label, secret_ciphertext, masked_value, key_fingerprint, "
             "key_generation, oauth_email, oauth_refresh_ciphertext, oauth_expires_at, status, "
-            "cooldown_until, sort_order, max_requests_per_turn, allow_requests_per_turn, turn_limit_scope "
+            "cooldown_until, sort_order, max_requests_per_turn, allow_requests_per_turn, turn_limit_scope, oauth_meta_json "
             "FROM leg_credentials ORDER BY leg_id, sort_order, created_at, rowid, id"
         ).fetchall()
         for r in cred_rows:
@@ -84,7 +85,7 @@ def rebuild_snapshot_from_db(conn: sqlite3.Connection) -> RoutingSnapshot:
                 int(r[7]), r[8], r[9], float(r[10]), r[11], float(r[12]), int(r[13]),
                 int(r[14]) if r[14] is not None else None,
                 int(r[15]) if r[15] is not None else None,
-                str(r[16] or "turn"),
+                str(r[16] or "turn"), _parse_json_frozen(r[17], dict),
             )
             creds_by_id[cred.cred_id] = cred
             creds_by_leg.setdefault(cred.leg_id, []).append(cred)
@@ -97,7 +98,7 @@ def rebuild_snapshot_from_db(conn: sqlite3.Connection) -> RoutingSnapshot:
                 _parse_json_frozen(r[17], dict), tuple(creds_by_leg.get(r[0], ())),
                 int(r[18]) if r[18] is not None else None,
                 int(r[19]) if r[19] is not None else None,
-                str(r[20] or "turn"),
+                str(r[20] or "turn"), _parse_json_frozen(r[21], dict),
             )
             for r in leg_rows
         }
@@ -145,6 +146,22 @@ def rebuild_snapshot_from_db(conn: sqlite3.Connection) -> RoutingSnapshot:
                 MappingProxyType(dict(assign_by_client.get(r[0], {}))),
             )
             token_hash_map[r[2]] = r[0]
+        agy_row = None
+        try:
+            agy_row = tx_conn.execute(
+                "SELECT enabled, client_id, unlock_orchestrator, model_prefix, cli_settings_path, "
+                "ide_settings_path, preferred_cloudcode_url FROM antigravity_settings WHERE id = 1"
+            ).fetchone()
+        except sqlite3.OperationalError:
+            agy_row = None
+        agy_settings = (
+            SnapshotAntigravitySettings(
+                bool(agy_row[0]), str(agy_row[1] or ""), bool(agy_row[2]), str(agy_row[3] or ""),
+                str(agy_row[4] or ""), str(agy_row[5] or ""),
+                str(agy_row[6] or "https://daily-cloudcode-pa.googleapis.com"),
+            )
+            if agy_row is not None else SnapshotAntigravitySettings()
+        )
         return RoutingSnapshot(
             version=version,
             catalog_rev=catalog_rev,
@@ -159,6 +176,7 @@ def rebuild_snapshot_from_db(conn: sqlite3.Connection) -> RoutingSnapshot:
             token_hash_map=MappingProxyType(token_hash_map),
             assignments=MappingProxyType(assignments),
             template_items=MappingProxyType({t.id: t.items for t in templates_list}),
+            antigravity_settings=agy_settings,
         )
 
 

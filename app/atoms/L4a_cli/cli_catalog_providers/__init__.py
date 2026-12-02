@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from .atom import (
+    _cmd_catalog_detect_local,
     _cmd_catalog_list,
     _cmd_provider_add,
     _cmd_provider_delete,
@@ -15,6 +16,7 @@ from .atom import (
 )
 
 __all__ = [
+    "_cmd_catalog_detect_local",
     "_cmd_catalog_list",
     "_cmd_provider_add",
     "_cmd_provider_delete",

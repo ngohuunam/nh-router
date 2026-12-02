@@ -55,6 +55,42 @@ def _eligible_ignore_turn(leg_id: str, cred: Any, now_ts: float, wait_s: float) 
     return False
 
 
+def _reorder_antigravity_or_model(
+    source: RoutingSnapshot | Mapping[str, Any], steps: Any, legs: Mapping[str, Any], requested_model: str | None,
+) -> tuple[Any, ...]:
+    rm = str(requested_model or "").strip()
+    unlock = (
+        source.antigravity_settings.unlock_orchestrator
+        if isinstance(source, RoutingSnapshot)
+        else bool(((source.get("antigravity_settings") if isinstance(source, Mapping) else None) or {}).get("unlock_orchestrator"))
+    )
+    if rm == "gemini-pro-orchestrator" and unlock:
+        pairs = source.resolve_antigravity_legs() if isinstance(source, RoutingSnapshot) else (
+            (None, legs[s.leg_id]) for s in steps if s.leg_id in legs
+        )
+        for _, lg in pairs:
+            ac = _v(lg, "antigravity_config")
+            if not isinstance(ac, Mapping) or not ac.get("enabled"):
+                continue
+            roles = ac.get("roles") or ("orchestrator", "executor")
+            if "orchestrator" in {str(r).strip().lower() for r in roles}:
+                lid = _v(lg, "id")
+                if (matched := [s for s in steps if s.leg_id == lid]):
+                    return (*matched, *(s for s in steps if s.leg_id != lid))
+                break
+    if rm:
+        low_rm = rm.lower()
+        alias_matched = [
+            s for s in steps if (lg := legs.get(s.leg_id)) is not None
+            and isinstance((ac := _v(lg, "antigravity_config")), Mapping) and bool(ac.get("enabled"))
+            and str(ac.get("alias") or "").strip().lower() == low_rm
+        ]
+        if alias_matched:
+            mids = {id(s) for s in alias_matched}
+            return (*alias_matched, *(s for s in steps if id(s) not in mids))
+    return reorder_steps_for_requested_model(steps, legs, requested_model)
+
+
 def select_candidate_legs(
     source: RoutingSnapshot | Mapping[str, Any],
     profile: RequestProfile | Mapping[str, Any],
@@ -93,19 +129,15 @@ def select_candidate_legs(
     if not tmap and tpl is not None:
         tmap = {str(_v(tpl, "id") or ""): tpl}
     exp = expand_template_chain(tpl, tmap)
-    steps = reorder_steps_for_requested_model(exp.steps, legs, requested_model)
+    steps = _reorder_antigravity_or_model(source, exp.steps, legs, requested_model)
     cands: list[CandidateLegDecision] = []
     tl_stopped_reason = ""
     for step in steps:
         lid, hk = step.leg_id, step.hook_context
         lg = legs.get(lid)
         if lg is None:
-            cands.append(
-                CandidateLegDecision(
-                    {"id": lid}, None, GateResult(False, f"Leg {lid} không tồn tại"), None, (),
-                    hk.ua_mode, hk.user_agent, hk.headers, hk.hook_ids,
-                )
-            )
+            gr = GateResult(False, f"Leg {lid} không tồn tại")
+            cands.append(CandidateLegDecision({"id": lid}, None, gr, None, (), hk.ua_mode, hk.user_agent, hk.headers, hk.hook_ids))
             continue
         prov = provs.get(str(_v(lg, "provider_id", "")))
         gate = evaluate_leg_gate(
@@ -160,16 +192,15 @@ def select_candidate_legs(
                     "context": {"scope": "credential", "phase": "proactive", "skipped_cred_ids": skipped_ids},
                 })
         creds = (
-            iter_usable_credentials(lg, now_ts=now_ts, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=turn_usage)
+            iter_usable_credentials(
+                lg, now_ts=now_ts, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=turn_usage, provider=prov,
+            )
             if gate.allowed
             else ()
         )
-        cands.append(
-            CandidateLegDecision(
-                lg, prov, gate, creds[0] if creds else None, creds,
-                hk.ua_mode, hk.user_agent, hk.headers, hk.hook_ids, step.enabled,
-            )
-        )
+        cands.append(CandidateLegDecision(
+            lg, prov, gate, creds[0] if creds else None, creds, hk.ua_mode, hk.user_agent, hk.headers, hk.hook_ids, step.enabled,
+        ))
     if tl_stopped_reason:
         return RouteSelection(tpl, cli, tuple(cands), 400, "client_4xx", tl_stopped_reason)
     usable = any(c.gate.allowed for c in cands)
@@ -192,42 +223,23 @@ def select_candidate_legs(
                 "All candidate legs blocked by turn limit template=%s count=%s",
                 tid, len(cands), extra={"code": "NH_GATE_BLOCKED_ALL", "field": "turn_limit"},
             )
-        record_context_event(
-            {
-                "severity": "WARNING",
-                "category": "routing_gate",
-                "event_code": "NH_GATE_BLOCKED_ALL",
-                "source": "routing_candidate_picker",
-                "message_redacted": block_reason if (all_tl or all_paused) else "All candidate legs blocked by gate",
-                "context": {"template_id": tid, "candidate_count": len(cands), "all_turn_limit": all_tl, "all_paused": all_paused},
-            }
-        )
+        record_context_event({
+            "severity": "WARNING", "category": "routing_gate", "event_code": "NH_GATE_BLOCKED_ALL",
+            "source": "routing_candidate_picker",
+            "message_redacted": block_reason if (all_tl or all_paused) else "All candidate legs blocked by gate",
+            "context": {"template_id": tid, "candidate_count": len(cands), "all_turn_limit": all_tl, "all_paused": all_paused},
+        })
     return RouteSelection(
-        tpl,
-        cli,
-        tuple(cands),
-        None if usable else 503,
-        "" if usable else "gate_blocked_all",
-        "" if usable else block_reason,
+        tpl, cli, tuple(cands), None if usable else 503,
+        "" if usable else "gate_blocked_all", "" if usable else block_reason,
     )
 
-
 def select_client_route(
-    source: RoutingSnapshot | Mapping[str, Any],
-    client_id_or_name: str,
-    profile: RequestProfile | Mapping[str, Any],
-    *,
-    requested_model: str | None = None,
-    at_utc: datetime | float | int | None = None,
-    short_cooldown_wait_s: float = DEFAULT_SHORT_COOLDOWN_WAIT_S,
-    turn_usage: TurnUsageSnapshot | None = None,
+    source: RoutingSnapshot | Mapping[str, Any], client_id_or_name: str, profile: RequestProfile | Mapping[str, Any],
+    *, requested_model: str | None = None, at_utc: datetime | float | int | None = None,
+    short_cooldown_wait_s: float = DEFAULT_SHORT_COOLDOWN_WAIT_S, turn_usage: TurnUsageSnapshot | None = None,
 ) -> RouteSelection:
     return select_candidate_legs(
-        source,
-        profile,
-        client=client_id_or_name,
-        requested_model=requested_model,
-        at_utc=at_utc,
-        short_cooldown_wait_s=short_cooldown_wait_s,
-        turn_usage=turn_usage,
+        source, profile, client=client_id_or_name, requested_model=requested_model,
+        at_utc=at_utc, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=turn_usage,
     )

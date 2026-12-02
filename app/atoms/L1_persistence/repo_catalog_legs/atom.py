@@ -11,6 +11,7 @@ import sqlite3
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+from app.atoms.L1_persistence.repo_antigravity_settings import validate_leg_antigravity_config
 from app.atoms.L1_persistence.repo_catalog_policy import validate_leg_error_script_turn_limit
 from app.atoms.L1_persistence.repo_catalog_providers import _PROV_JSON, _chk_pcaps, _enum, _ts, get_provider
 from app.atoms.L1_persistence.repo_row_codec import (
@@ -34,13 +35,14 @@ DEFAULT_ERROR_SCRIPT: dict[str, list[dict[str, Any]]] = {
 }
 _CRED_COLS = (
     "id, leg_id, cred_type, label, masked_value, key_fingerprint, key_generation, "
-    "oauth_email, oauth_expires_at, status, cooldown_until, last_used_at, total_requests, "
+    "oauth_email, oauth_expires_at, oauth_meta_json, status, cooldown_until, last_used_at, total_requests, "
     "last_error, sort_order, max_requests_per_turn, allow_requests_per_turn, turn_limit_scope, created_at"
 )
 _LEG_JSON = {
     "catalog_capabilities_json": ("catalog_capabilities", {}), "capabilities_json": ("capabilities", {}),
     "protocol_capabilities_json": ("protocol_capabilities", {}), "time_windows_json": ("time_windows", []),
     "error_script_json": ("error_script", {}), "pricing_json": ("pricing", {}),
+    "antigravity_config_json": ("antigravity_config", {}),
 }
 _LEG_BOUNDS = ("max_context", "allow_context_up_to", "max_output", "allow_output_up_to")
 _LEG_SCALAR = {"name", "model_id", "enabled", *_LEG_BOUNDS, "error_script_preset", "turn_limit_scope"}
@@ -50,24 +52,19 @@ def list_catalog(conn: sqlite3.Connection) -> dict[str, list[dict[str, Any]]]:
     provs = rows_to_dicts(conn.execute("SELECT * FROM providers ORDER BY name ASC, id ASC"), _PROV_JSON)
     cmap: dict[str, list[dict[str, Any]]] = {}
     cred_sql = f"SELECT {_CRED_COLS} FROM leg_credentials ORDER BY sort_order ASC, created_at ASC, rowid ASC, id ASC"
-    for cr in rows_to_dicts(conn.execute(cred_sql)):
+    for cr in rows_to_dicts(conn.execute(cred_sql), {"oauth_meta_json": ("oauth_meta", {})}):
         cmap.setdefault(cr["leg_id"], []).append(cr)
     legs = rows_to_dicts(conn.execute("SELECT * FROM legs ORDER BY provider_id ASC, id ASC"), _LEG_JSON, ("enabled",))
     for lg in legs:
         lg["credentials"] = cmap.get(lg["id"], [])
     return {"providers": provs, "legs": legs}
 
-
 def get_leg(conn: sqlite3.Connection, leg_id: str, *, include_credentials: bool = True) -> dict[str, Any]:
     leg = one_row(conn, "SELECT * FROM legs WHERE id = ?", (leg_id,), f"Leg not found: {leg_id}", _LEG_JSON, ("enabled",))
     if include_credentials:
-        cred_sql = (
-            f"SELECT {_CRED_COLS} FROM leg_credentials WHERE leg_id = ? "
-            "ORDER BY sort_order ASC, created_at ASC, rowid ASC, id ASC"
-        )
-        leg["credentials"] = rows_to_dicts(conn.execute(cred_sql, (leg_id,)))
+        sql = f"SELECT {_CRED_COLS} FROM leg_credentials WHERE leg_id = ? ORDER BY sort_order ASC, created_at ASC, rowid ASC, id ASC"
+        leg["credentials"] = rows_to_dicts(conn.execute(sql, (leg_id,)), {"oauth_meta_json": ("oauth_meta", {})})
     return leg
-
 
 def _chk_bounds(mc: int, ac: int, mo: int, ao: int) -> None:
     if mc <= 0 or ac <= 0 or ac > mc or mo <= 0 or ao <= 0 or ao > mo:
@@ -146,10 +143,12 @@ def create_leg(
     pcaps = _chk_pcaps(pick_json_field(data, "protocol_capabilities", {}, dict), prov["protocol"], caps_validator)
     tw = _chk_tw(pick_json_field(data, "time_windows", [], list), time_windows_validator)
     es = _chk_es(pick_json_field(data, "error_script", DEFAULT_ERROR_SCRIPT, dict), error_script_validator)
+    mid = req_str_field(data.get("model_id"), "model_id")
+    agy = validate_leg_antigravity_config(conn, None, pick_json_field(data, "antigravity_config", {}, dict), mid)
     validate_leg_error_script_turn_limit(conn, None, mt, prov, es)
     row = {
         "id": lid, "provider_id": prov["id"],
-        "name": req_str_field(data.get("name"), "name"), "model_id": req_str_field(data.get("model_id"), "model_id"),
+        "name": req_str_field(data.get("name"), "name"), "model_id": mid,
         "enabled": 1 if parse_catalog_bool(data.get("enabled", True), "enabled") else 0,
         "entity_revision": 1, "key_generation": 1,
         "max_context": mc, "allow_context_up_to": ac, "max_output": mo, "allow_output_up_to": ao,
@@ -159,18 +158,14 @@ def create_leg(
         "protocol_capabilities_json": json.dumps(pcaps), "time_windows_json": json.dumps(tw),
         "error_script_preset": _enum(data.get("error_script_preset", "standard"), "error_script_preset"),
         "error_script_json": json.dumps(es), "pricing_json": json.dumps(pick_json_field(data, "pricing", {}, dict)),
-        "created_at": ts, "updated_at": ts,
+        "antigravity_config_json": json.dumps(agy), "created_at": ts, "updated_at": ts,
     }
     insert_catalog_row(conn, "legs", row, "Leg", ts)
     return get_leg(conn, lid)
 
 
 def update_leg(
-    conn: sqlite3.Connection,
-    leg_id: str,
-    patch: Mapping[str, Any],
-    *,
-    now: float | None = None,
+    conn: sqlite3.Connection, leg_id: str, patch: Mapping[str, Any], *, now: float | None = None,
     caps_validator: Callable[[Mapping[str, Any], str], None] | None = None,
     time_windows_validator: Callable[[Sequence[Mapping[str, Any]]], Sequence[str]] | None = None,
     error_script_validator: Callable[[Mapping[str, Any]], None] | None = None,
@@ -222,6 +217,8 @@ def update_leg(
             elif b == "error_script":
                 val = _chk_es(obj, error_script_validator)
                 eff_es, has_es = val, True
+            elif b == "antigravity_config":
+                val = validate_leg_antigravity_config(conn, leg_id, obj, str(patch.get("model_id") or cur["model_id"]))
             else:
                 val = obj
             sets.append(f"{b}_json = ?")

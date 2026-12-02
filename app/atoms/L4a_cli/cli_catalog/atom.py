@@ -21,6 +21,7 @@ from app.atoms.L4a_cli.cli_catalog_legs_keys import (
     _cmd_leg_update,
 )
 from app.atoms.L4a_cli.cli_catalog_providers import (
+    _cmd_catalog_detect_local,
     _cmd_catalog_list,
     _cmd_provider_add,
     _cmd_provider_delete,
@@ -95,6 +96,12 @@ def _add_leg_flags(p: argparse.ArgumentParser, req: bool) -> None:
         dest="protocol_capabilities_json",
         default=None,
     )
+    p.add_argument(
+        "--antigravity-json",
+        "--antigravity-config-json",
+        dest="antigravity_config_json",
+        default=None,
+    )
 
 
 def register_commands(subparsers: Any, common: argparse.ArgumentParser) -> None:
@@ -104,6 +111,11 @@ def register_commands(subparsers: Any, common: argparse.ArgumentParser) -> None:
         parser_class=pcls,
     )
     cat.add_parser("list", parents=[common]).set_defaults(handler=_cmd_catalog_list, command_name="catalog list")
+    cdl = cat.add_parser("detect-local", parents=[common])
+    cdl.add_argument("--timeout", type=float, default=1.5)
+    cdl.add_argument("--add", action="store_true")
+    cdl.add_argument("--antigravity", action="store_true")
+    cdl.set_defaults(handler=_cmd_catalog_detect_local, command_name="catalog detect-local")
 
     pr = subparsers.add_parser("provider", parents=[common], help="Manage providers").add_subparsers(
         dest="provider_cmd",

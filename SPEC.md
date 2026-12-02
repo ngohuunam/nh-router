@@ -1,6 +1,8 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.5.22` (`v0.5.22-greenfield`)
+**Phiên bản:** `0.6.0` (`v0.6.0-greenfield`)
+
+**Tính năng mới 0.6.0 (`Antigravity BYOM, Codex OAuth & Local LLM`):** Bổ sung khả năng đưa model ngoài (API key, Local LLM không cần key qua `NH_ALLOW_LOOPBACK_UPSTREAM=1` / `ALLOWED_LOCAL_UPSTREAM_HOSTS`, và ChatGPT Free/Plus/Pro qua Codex PKCE S256 OAuth hoặc nhập `~/.codex/auth.json`) vào Google Antigravity (Desktop App 2.0, IDE, CLI) qua `cli-antigravity-byom` mà không patch binary gốc. Hỗ trợ tiêm model BYOM + `--unlock-orchestrator` trên `/v1internal:*` / `/v1alpha:*` / `/v1main:*` / `/v1beta/models*`, `ReplayCache` cho `thoughtSignature` & reasoning effort `@<effort>`, sync JSONC không phá hủy cho IDE/CLI/Desktop (`L2_domain/antigravity_jsonc_merge`, `L2_domain/antigravity_surface_sync`), Codex token refresh singleflight & `/backend-api/wham/usage`, Local LLM auto-detect (`Ollama`/`LM Studio`/`vLLM`/`llama.cpp`), CLI (`nhctl antigravity ...`, `nhctl oauth chatgpt ...`, `nhctl catalog detect-local`) và Web UI `0.6.0` (`<nh-antigravity-sync-card>`, form Leg BYOM, nút Quét Local LLM, kết nối ChatGPT Codex). Xem đặc tả chi tiết tại [ANTIGRAVITY-BYOM-SPEC.md](docs/backend/ANTIGRAVITY-BYOM-SPEC.md) và [ANTIGRAVITY-BYOM-IMPLEMENTATION-PLAN.md](docs/backend/ANTIGRAVITY-BYOM-IMPLEMENTATION-PLAN.md).
 
 **Bản vá 0.5.22 (`INV-20261202-001`):** Bổ sung `reasoning_details` & `provider_metadata` vào `_KNOWN_CHAT_MSG_KEYS` + fallback `thinking_delta` trong `protocol-bridge` (`openai_chat.py`, `stream_openai.py`); thêm cấu hình `Reasoning kèm Tools (Chat API)` (`protocol_capabilities.supports_chat_tools_with_reasoning`) vào form Provider & Leg trên Web UI; sửa `stream_live_sse/atom.py` tách `attempt.latency_ms` & `duration_s` của attempt failover cuối khỏi tổng `request_logs.latency_ms`. Rebuild `ui/dist/` `0.5.22`.
 

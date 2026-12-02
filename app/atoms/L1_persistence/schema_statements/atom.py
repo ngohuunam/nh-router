@@ -8,6 +8,9 @@ from __future__ import annotations
 import json
 
 from app.atoms.L1_persistence.schema_chain_ddl import (
+    ANTIGRAVITY_COLUMN_MIGRATIONS,
+    ANTIGRAVITY_DDL_STATEMENTS,
+    ANTIGRAVITY_TABLES,
     CHAIN_DDL_STATEMENTS,
     CHAIN_INDEXES,
     CHAIN_TABLES,
@@ -33,6 +36,7 @@ EXPECTED_TABLES: tuple[str, ...] = (
     "templates", "template_legs", *CHAIN_TABLES, "clients", "client_assignments",
     "routing_state_meta", "routing_drafts", "routing_versions",
     "sessions", "request_logs", "request_attempts", "log_tags", *LOGGING_TABLES,
+    *ANTIGRAVITY_TABLES,
 )
 EXPECTED_INDEXES: tuple[str, ...] = (
     "idx_legs_provider", "idx_creds_leg", "idx_creds_fp", "idx_wallet_prov_ts", "idx_tpl_legs_pos",
@@ -81,6 +85,7 @@ DDL_STATEMENTS: tuple[str, ...] = (
     error_script_preset TEXT NOT NULL DEFAULT 'standard'
         CHECK (error_script_preset IN ('standard', 'persistent', 'fail_fast', 'custom')),
     error_script_json TEXT NOT NULL, pricing_json TEXT NOT NULL DEFAULT '{}',
+    antigravity_config_json TEXT NOT NULL DEFAULT '{}',
     created_at REAL NOT NULL, updated_at REAL NOT NULL)""",
     "CREATE INDEX IF NOT EXISTS idx_legs_provider ON legs(provider_id)",
     """CREATE TABLE IF NOT EXISTS leg_credentials (
@@ -89,6 +94,7 @@ DDL_STATEMENTS: tuple[str, ...] = (
     secret_ciphertext TEXT NOT NULL, masked_value TEXT NOT NULL, key_fingerprint TEXT NOT NULL,
     key_generation INTEGER NOT NULL DEFAULT 1, oauth_email TEXT NOT NULL DEFAULT '',
     oauth_refresh_ciphertext TEXT NOT NULL DEFAULT '', oauth_expires_at REAL NOT NULL DEFAULT 0,
+    oauth_meta_json TEXT NOT NULL DEFAULT '{}',
     status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'cooldown', 'dead', 'reauth_required', 'disabled')),
     cooldown_until REAL NOT NULL DEFAULT 0, last_used_at REAL, total_requests INTEGER NOT NULL DEFAULT 0,
     last_error TEXT NOT NULL DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0,
@@ -213,6 +219,7 @@ DDL_STATEMENTS: tuple[str, ...] = (
     "CREATE INDEX IF NOT EXISTS idx_tags_target ON log_tags(target_type, target_id)",
     "CREATE INDEX IF NOT EXISTS idx_tags_tag ON log_tags(tag)",
     *LOGGING_DDL_STATEMENTS,
+    *ANTIGRAVITY_DDL_STATEMENTS,
 )
 
 _GREENFIELD_COLUMN_MIGRATIONS: tuple[tuple[str, str, str], ...] = (
@@ -234,4 +241,5 @@ _GREENFIELD_COLUMN_MIGRATIONS: tuple[tuple[str, str, str], ...] = (
     ("request_logs", "prior_session_turns", "INTEGER NOT NULL DEFAULT 0"),
     *TURN_LIMIT_SCOPE_MIGRATIONS,
     *LOGGING_COLUMN_MIGRATIONS,
+    *ANTIGRAVITY_COLUMN_MIGRATIONS,
 )

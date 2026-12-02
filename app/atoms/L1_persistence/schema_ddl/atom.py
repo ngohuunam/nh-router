@@ -185,6 +185,7 @@ def seed_defaults(conn: sqlite3.Connection, *, now: float | None = None) -> tupl
             ),
         )
         seeded_assistant = True
+    conn.execute("INSERT OR IGNORE INTO antigravity_settings (id, updated_at) VALUES (1, ?)", (ts,))
     return cur_meta.rowcount > 0, cur_ver.rowcount > 0, seeded_assistant
 
 

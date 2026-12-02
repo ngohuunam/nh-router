@@ -13,9 +13,9 @@ from app.atoms.L1_persistence.schema_statements import (
 
 
 def test_expected_tables_indexes_and_ddl_count() -> None:
-    assert len(EXPECTED_TABLES) == 20
+    assert len(EXPECTED_TABLES) == 21
     assert len(EXPECTED_INDEXES) == 30
-    assert len(DDL_STATEMENTS) == 44
+    assert len(DDL_STATEMENTS) == 45
     assert ASSISTANT_CLIENT_ID == "cli-assistant"
     assert ASSISTANT_CLIENT_NAME == "Assistant"
     assert '"templates":[]' in _BASELINE_SNAPSHOT_JSON
@@ -35,5 +35,8 @@ def test_greenfield_migrations_and_ddl_clauses_present() -> None:
     assert "template_items" in joined
     assert "turn_limit_scope" in joined
     assert "prior_session_turns" in joined
+    assert "antigravity_settings" in joined
+    assert "antigravity_config_json" in joined
+    assert "oauth_meta_json" in joined
     assert "'disabled'" in joined
-    assert len(_GREENFIELD_COLUMN_MIGRATIONS) == 33
+    assert len(_GREENFIELD_COLUMN_MIGRATIONS) == 35

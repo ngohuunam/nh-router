@@ -79,6 +79,7 @@ def prepare_attempt_wire(
             include_stream_usage=opts.include_stream_usage, inbound_headers=opts.inbound_headers,
             passthrough_mock_headers=opts.passthrough_mock_headers, aead_key=opts.aead_key,
             hook_ua_mode=hk_um, hook_user_agent=hk_ua, hook_headers=hk_hdrs,
+            reasoning_effort_override=inbound.reasoning_effort_override,
         )
         new_iid = tr.issuer_id or eff_iid
         warnings.extend(tr.warnings)

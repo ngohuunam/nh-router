@@ -80,6 +80,22 @@ class SnapshotCredential:
     max_requests_per_turn: int | None = None
     allow_requests_per_turn: int | None = None
     turn_limit_scope: str = "turn"
+    antigravity_config: Mapping[str, Any] = _EMPTY_MAP
+    oauth_meta: Mapping[str, Any] = _EMPTY_MAP
+
+
+@dataclass(frozen=True, slots=True)
+class SnapshotAntigravitySettings:
+    enabled: bool = False
+    client_id: str = ""
+    unlock_orchestrator: bool = False
+    model_prefix: str = ""
+    cli_settings_path: str = ""
+    ide_settings_path: str = ""
+    preferred_cloudcode_url: str = "https://daily-cloudcode-pa.googleapis.com"
+
+
+_DEFAULT_AGY_SETTINGS = SnapshotAntigravitySettings()
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,6 +147,7 @@ class SnapshotLeg:
     max_requests_per_turn: int | None = None
     allow_requests_per_turn: int | None = None
     turn_limit_scope: str = "turn"
+    antigravity_config: Mapping[str, Any] = _EMPTY_MAP
 
 
 @dataclass(frozen=True, slots=True)
@@ -170,6 +187,7 @@ class RoutingSnapshot:
     token_hash_map: Mapping[str, str]
     assignments: Mapping[tuple[str, str], str]
     template_items: Mapping[str, tuple[Mapping[str, Any], ...]] = _EMPTY_MAP
+    antigravity_settings: SnapshotAntigravitySettings = _DEFAULT_AGY_SETTINGS
 
     def get_client_by_token_hash(self, token_hash: str) -> SnapshotClient | None:
         cid = self.token_hash_map.get(token_hash)
@@ -190,6 +208,20 @@ class RoutingSnapshot:
         if cli is not None:
             return cli
         return next((c for c in self.clients_by_id.values() if c.name == id_or_name), None)
+
+    def resolve_antigravity_legs(self) -> tuple[tuple[SnapshotProvider, SnapshotLeg], ...]:
+        out: list[tuple[SnapshotProvider, SnapshotLeg]] = []
+        for lg in sorted(self.legs_by_id.values(), key=lambda item: (item.provider_id, item.id)):
+            if not lg.enabled or not bool(lg.antigravity_config.get("enabled")):
+                continue
+            prov = self.providers_by_id.get(lg.provider_id)
+            if prov is None or prov.status != "active":
+                continue
+            auth_opt = bool(prov.extra.get("auth_optional"))
+            has_cred = any(c.status in ("active", "cooldown") for c in lg.credentials)
+            if has_cred or auth_opt:
+                out.append((prov, lg))
+        return tuple(out)
 
 
 def _empty_snapshot(built_at: float | None = None) -> RoutingSnapshot:

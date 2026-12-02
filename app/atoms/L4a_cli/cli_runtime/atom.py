@@ -39,6 +39,8 @@ from app.atoms.L4a_cli.cli_system_commands import _cmd_doctor, _cmd_map, _cmd_sc
 _SUBMODULE_MODULES = (
     "app.atoms.L4a_cli.cli_catalog",
     "app.atoms.L4a_cli.cli_clients",
+    "app.atoms.L4a_cli.cli_antigravity",
+    "app.atoms.L4a_cli.cli_oauth_chatgpt",
     "app.atoms.L4a_cli.cli_routing_draft",
     "app.atoms.L4a_cli.cli_logs_ask",
     "app.atoms.L4a_cli.cli_tray_app",

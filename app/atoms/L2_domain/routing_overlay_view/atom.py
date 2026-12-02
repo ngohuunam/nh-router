@@ -66,7 +66,6 @@ class RouteSelection:
     def status_code(self) -> int:
         return self.blocked_status if self.blocked_status is not None else (200 if self.usable_legs else 503)
 
-
 @dataclass(frozen=True, slots=True)
 class SimResult:
     final_status: int
@@ -106,9 +105,7 @@ def _ts(at_utc: datetime | float | int | None) -> tuple[datetime, float]:
     return dt, dt.timestamp()
 
 
-def _src_maps(
-    source: RoutingSnapshot | Mapping[str, Any],
-) -> tuple[Mapping[str, Any], Mapping[str, Any], Mapping[tuple[str, str], str]]:
+def _src_maps(source: RoutingSnapshot | Mapping[str, Any]) -> tuple[Mapping[str, Any], Mapping[str, Any], Mapping[tuple[str, str], str]]:
     if isinstance(source, RoutingSnapshot):
         return source.providers_by_id, source.legs_by_id, source.assignments
     return source.get("providers_by_id", {}), source.get("legs_by_id", {}), source.get("assignments", {})
@@ -214,12 +211,19 @@ def build_live_routing_view(conn: sqlite3.Connection, *, draft_id: str | None = 
 
 def iter_usable_credentials(
     leg: Any, *, now_ts: float | None = None, short_cooldown_wait_s: float = DEFAULT_SHORT_COOLDOWN_WAIT_S,
-    turn_usage: TurnUsageSnapshot | None = None,
+    turn_usage: TurnUsageSnapshot | None = None, provider: Any = None,
 ) -> tuple[Any, ...]:
     ts = time.time() if now_ts is None else float(now_ts)
     lid = str(_v(leg, "id", "") or "")
+    raw_creds = _v(leg, "credentials", ()) or ()
+    pe = _v(provider, "extra", {})
+    if not raw_creds and isinstance(pe, Mapping) and pe.get("auth_optional"):
+        return ({
+            "id": f"noauth:{lid}", "leg_id": lid, "cred_type": "api_key", "label": "Local (No Auth)",
+            "secret_ciphertext": "", "status": "active", "auth_optional": True,
+        },)
     active, expired, short = [], [], []
-    for cred in _v(leg, "credentials", ()) or ():
+    for cred in raw_creds:
         if not is_credential_turn_usable(cred, lid, turn_usage):
             continue
         st = str(_v(cred, "status", "")).lower()

@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 from .atom import (
+    ANTIGRAVITY_COLUMN_MIGRATIONS,
+    ANTIGRAVITY_DDL_STATEMENTS,
+    ANTIGRAVITY_TABLES,
     CHAIN_DDL_STATEMENTS,
     CHAIN_INDEXES,
     CHAIN_TABLES,
@@ -11,6 +14,9 @@ from .atom import (
 )
 
 __all__ = [
+    "ANTIGRAVITY_TABLES",
+    "ANTIGRAVITY_DDL_STATEMENTS",
+    "ANTIGRAVITY_COLUMN_MIGRATIONS",
     "CHAIN_TABLES",
     "CHAIN_INDEXES",
     "CHAIN_DDL_STATEMENTS",

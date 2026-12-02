@@ -32,10 +32,10 @@ def test_init_database_creates_all_19_tables_and_23_indexes(
 
     result = init_database()
     assert isinstance(result, SchemaInitResult)
-    assert result.tables_count == 20
-    assert len(EXPECTED_TABLES) == 20
+    assert result.tables_count == 21
+    assert len(EXPECTED_TABLES) == 21
     assert len(EXPECTED_INDEXES) == 30
-    assert len(DDL_STATEMENTS) == 44
+    assert len(DDL_STATEMENTS) == 45
     assert result.seeded_meta is True
     assert result.seeded_baseline_version is True
     assert result.seeded_assistant is True
@@ -224,7 +224,7 @@ def test_migrate_schema_adds_missing_greenfield_columns_idempotently(tmp_path: P
         conn.commit()
 
         applied = migrate_schema(conn)
-        assert len(applied) == 32
+        assert len(applied) == 34
         assert {
             "providers.protocol_capabilities_json",
             "providers.max_requests_per_turn",
@@ -284,7 +284,7 @@ def test_apply_and_seed_work_inside_caller_transaction_without_implicit_commit(
 
     with pytest.raises(RuntimeError):
         with transaction(db_file) as conn:
-            assert apply_schema(conn) == 20
+            assert apply_schema(conn) == 21
             assert migrate_schema(conn) == ()
             seeded = seed_defaults(conn, now=1234.5)
             assert seeded == (True, True, True)
@@ -341,7 +341,7 @@ def test_legacy_16_table_migration_creates_idx_logs_trace_and_scrubs_user_prompt
         conn.close()
 
     res = init_database(legacy_db)
-    assert res.tables_count == 20
+    assert res.tables_count == 21
     assert "request_logs.trace_id" in res.applied_migrations
     res2 = init_database(legacy_db)
     assert res2.applied_migrations == ()

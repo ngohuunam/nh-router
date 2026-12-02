@@ -1,6 +1,8 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.5.22-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.6.0-greenfield`)
 
-**Bản vá hiện hành `0.5.22` (2026-12-02):** Sửa `L3/stream_live_sse` (`atom.py` `249` dòng, `12/12` PASS) tách `attempt.latency_ms` & `duration_s` khỏi tổng latency request khi failover (`INV-20261202-001`), đồng bộ `protocol-bridge` (`reasoning_details` & `provider_metadata`) và UI `0.5.22`.
+**Phiên bản hiện hành `0.6.0` (2026-12-02):** **`146/146` Micro-Atoms `APPROVED`** (130 baseline + 16 atoms `P0–P4`: `L1/repo_antigravity_settings`, `L2/antigravity_jsonc_merge`, `L2/antigravity_surface_sync`, `L3/gemini_replay_cache`, `L3/cloudcode_catalog_injector`, `L3/cloudcode_proxy_upstream`, `L3/codex_oauth_flow`, `L3/codex_token_refresh`, `L3/codex_quota_client`, `L3/local_llm_detector`, `L4a/cli_antigravity`, `L4a/cli_oauth_chatgpt`, `L4b/http_cloudcode_proxy`, `L4b/http_antigravity`, `L4b/http_oauth_chatgpt`, `L4b/http_local_llm` — xem [ANTIGRAVITY-BYOM-SPEC.md](../docs/backend/ANTIGRAVITY-BYOM-SPEC.md)). Đồng bộ UI `0.6.0`.
+
+**Bản vá trước `0.5.22` (2026-12-02):** Sửa `L3/stream_live_sse` (`atom.py` `249` dòng, `12/12` PASS) tách `attempt.latency_ms` & `duration_s` khỏi tổng latency request khi failover (`INV-20261202-001`), đồng bộ `protocol-bridge` (`reasoning_details` & `provider_metadata`) và UI `0.5.22`.
 
 **Bản vá trước `0.5.21` (2026-12-01):** UI dùng artifact `@nh/ui` + `@nh/router-ui` `0.1.0` từ `D:/Code/nh-ui`; component cũ là compatibility entry. Router sở hữu HTTP/SSE, draft, user storage và adapter collapse/preset. Thư viện đang ở giai đoạn pilot; xem `docs/design/UI-LIBRARY-MIGRATION.md`.
 

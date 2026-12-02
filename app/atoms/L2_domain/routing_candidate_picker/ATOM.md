@@ -19,4 +19,4 @@ Chọn chuỗi leg ứng viên (`select_candidate_legs`, `select_client_route`) 
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_routing_candidate_picker.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `9/9` (`test_L2_routing_candidate_picker.py`) PASS (`atom.py` `233` lines)
+- Passed: `10/10` (`test_L2_routing_candidate_picker.py`) PASS (`atom.py` `243` lines)
