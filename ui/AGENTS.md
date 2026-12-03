@@ -1,6 +1,12 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Phiên bản hiện hành `0.7.3` (2026-12-03):** Native title/footer lấy version Cargo, bổ sung guard chống lệch version. Kiểm chứng cuối và giới hạn H-01..H-04 tại [audit §10](../docs/BUG-AUDIT-0.7.1.md). Phiên 0.7.2 bên dưới là lịch sử.
+**Phiên bản hiện hành `0.7.6` (2026-12-03):** Đồng bộ package/build với ba bản vá audit backend (legacy SDK, telemetry zero-content và owner context); không đổi `ui/src/`. Kiểm chứng: `45` files / `213` tests PASS; `npm run build` PASS (`215` modules), bundle nhúng `0.7.6`; chưa kiểm browser live.
+
+**Bản vá trước `0.7.5` (2026-12-03):** Đồng bộ package/build với telemetry zero-content của `PreCommitSseShield` và atom tách `L3/stream_post_byte_outcome`; không thay đổi `ui/src/`.
+
+**Bản vá trước `0.7.4` (2026-12-03):** Nhánh JSON gateway opt-in `chat_response_envelope=data`, mặc định tắt; giữ chuẩn Chat/SSE và usage/cache. Xem [ghi chú bản vá](../docs/backend/CHAT-RESPONSE-ENVELOPE-COMPAT.md).
+
+**Bản vá trước `0.7.3` (2026-12-03):** Native title/footer lấy version Cargo, bổ sung guard chống lệch version. Kiểm chứng cuối và giới hạn H-01..H-04 tại [audit §10](../docs/BUG-AUDIT-0.7.1.md). Phiên 0.7.2 bên dưới là lịch sử.
 
 **Bản vá trước `0.7.2` (2026-12-03):** Đồng bộ package/build với bản vá FL-AUD-01..05. Kết quả kiểm chứng mới tại [audit](../docs/BUG-AUDIT-0.7.1.md); giữ nguyên hành vi consumer Web UI.
 

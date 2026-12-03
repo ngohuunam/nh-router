@@ -1,6 +1,12 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.7.3-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.7.6-greenfield`)
 
-**Phiên bản hiện hành `0.7.3` (2026-12-03):** Native title/footer lấy version Cargo, bổ sung guard chống lệch version. Kiểm chứng cuối và giới hạn H-01..H-04 tại [audit §10](../docs/BUG-AUDIT-0.7.1.md). Phiên 0.7.2 bên dưới là lịch sử.
+**Phiên bản hiện hành `0.7.6` (2026-12-03):** Vá audit: JSON Chat chuẩn tương thích SDK chưa có `chat_response_envelope`; telemetry chỉ lưu loại event trong tập hữu hạn (giá trị lạ thành `unknown`) và luôn dùng context/collector sở hữu shield.
+
+**Bản vá trước `0.7.5` (2026-12-03):** Telemetry zero-content `NH_STREAM_PRECOMMIT_COMMITTED` trong `L3/stream_precommit_shield` (`commit_reason`, frame/byte, loại event, `tap_mode`), và tách `finalize_post_byte_stream_outcome` sang atom mới `L3/stream_post_byte_outcome` (`153` atoms). Không đổi payload/SSE/cache identity.
+
+**Bản vá trước `0.7.4` (2026-12-03):** Nhánh JSON gateway opt-in `chat_response_envelope=data`, mặc định tắt; giữ chuẩn Chat/SSE và usage/cache. Xem [ghi chú bản vá](../docs/backend/CHAT-RESPONSE-ENVELOPE-COMPAT.md).
+
+**Bản vá trước `0.7.3` (2026-12-03):** Native title/footer lấy version Cargo, bổ sung guard chống lệch version. Kiểm chứng cuối và giới hạn H-01..H-04 tại [audit §10](../docs/BUG-AUDIT-0.7.1.md). Phiên 0.7.2 bên dưới là lịch sử.
 
 **Bản vá trước `0.7.2` (2026-12-03):** Vá FL-AUD-01..05: giữ identity log khi redaction, publication sau commit có giới hạn và ack riêng, exact group lookup, launcher theo endpoint và geometry DPI native. Bằng chứng mới ghi tại [audit](../docs/BUG-AUDIT-0.7.1.md).
 
@@ -209,12 +215,28 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **v0.5.1 Lim/Sess** | `L4a_cli` | 123 | `L4a_cli/cli_logs_sessions` | `test_L4a_cli_logs_sessions.py` | `APPROVED` (`100L`, `2/2`) |
 | **v0.5.1 Lim/Sess** | `L4b_http` | 124 | `L4b_http/http_logs_sessions` | `test_L4b_http_logs_sessions.py` | `APPROVED` (`79L`, `2/2`) |
 | **v0.5.3–0.5.4** | `L2_domain` | 125 | `L2_domain/stream_health_guard` | `test_L2_stream_health_guard.py` | `APPROVED` (`153L`, `6/6`) |
-| **v0.5.3–0.5.4** | `L3_protocol_bridge` | 126 | `L3_protocol_bridge/stream_precommit_shield` | `test_L3_stream_precommit_shield.py` | `APPROVED` (`248L`, `8/8`) |
+| **v0.5.3–0.5.4** | `L3_protocol_bridge` | 126 | `L3_protocol_bridge/stream_precommit_shield` | `test_L3_stream_precommit_shield.py` | `APPROVED` (`247L`, `19/19`, audit `0.7.6`) |
 | **v0.5.9 Proxy** | `L4b_http` | 127 | `L4b_http/http_proxy_path_adapter` | `test_L4b_http_proxy_path_adapter.py` | `APPROVED` (`114L`, `71/71`) |
 | **v0.5.10 Resume** | `L3_protocol_bridge` | 128 | `L3_protocol_bridge/inbound_history_turns` | `test_L3_inbound_history_turns.py` | `APPROVED` (`141L`, `15/15`) |
 | **v0.5.15 Users** | `L1_persistence` | 129 | `L1_persistence/ui_users_store` | `test_L1_ui_users_store.py` | `APPROVED` (`224L`, `6/6`) |
 | **v0.5.15 Users** | `L4b_http` | 130 | `L4b_http/http_ui_users` | `test_L4b_http_ui_users.py` | `APPROVED` (`90L`, `4/4`) |
 
+
+### Vá audit `0.7.6` (2026-12-03)
+
+Sáu regression audit đã RED trước sửa và GREEN sau sửa: legacy SDK thiếu capability, EOF flush dưới context request khác, bốn dạng `type` upstream tùy ý. Shield `247L`, `19/19` PASS; consumer + envelope `20/20` PASS. Cụm stream/envelope + architecture + design/version: `81 passed, 1 deselected` trong `33.02s` (B10 được loại riêng vì bump package/build UI bắt buộc). UI `213/213`, build Web `0.7.6` PASS. Chưa chạy lại full-suite backend, chưa restart daemon hoặc kiểm lưu lượng live.
+
+### Telemetry commit của lá chắn SSE `0.7.5` (2026-12-03)
+
+Thêm atom #153 `L3_protocol_bridge/stream_post_byte_outcome` (`91L`, `6/6`) tách `finalize_post_byte_stream_outcome` khỏi `stream_precommit_shield`; lá chắn còn `246L` và có telemetry `NH_STREAM_PRECOMMIT_COMMITTED` (`14/14` PASS). Cụm stream `live_sse` + `sse_consumer` + `shield` + `post_byte` → `40 passed`; `test_arch_guard.py -k "not test_b10_ui_untouched"` → `9 passed, 1 deselected`. Không đổi payload/byte SSE/prompt cache; UI `213/213`, Web/native build `0.7.5` thành công.
+
+| # | Atom | Test File `tests/atoms/` | Kết quả |
+|---|---|---|---|
+| 153 | `L3_protocol_bridge/stream_post_byte_outcome` | `test_L3_stream_post_byte_outcome.py` | `APPROVED` (`91L`, `6/6`) |
+
+### Vá JSON envelope `0.7.4` (2026-12-03)
+
+`L3_protocol_bridge/stream_sse_consumer` giữ `246` dòng: lấy usage từ envelope sau SDK xác thực, chỉ cho JSON Chat đã opt-in. Test atom + regression envelope: `19/19` PASS; targeted router + guard/design: `101 passed, 1 deselected` (B10 vì đồng bộ version/UI artifact). Không thêm atom, không đổi SSE/request/cache identity. Bridge full `204/204`, Mock Lab `46/46`, Client Simulator `23/23`; UI `213/213`, Web/native build `0.7.4` thành công. [Hợp đồng và giới hạn triển khai](../docs/backend/CHAT-RESPONSE-ENVELOPE-COMPAT.md).
 
 ### Bổ sung desktop `0.7.0` (2026-12-03)
 

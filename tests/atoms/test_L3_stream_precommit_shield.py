@@ -30,7 +30,16 @@ from app.atoms.L3_protocol_bridge.inbound_adapter import adapt_inbound_request
 from app.atoms.L3_protocol_bridge.stream_and_response_bridge import bridge_proxy_request
 from app.atoms.L3_protocol_bridge.stream_live_sse import iter_live_sse_stream
 from app.atoms.L3_protocol_bridge.stream_log_flusher import StreamPreByteFailure
-from app.atoms.L3_protocol_bridge.stream_precommit_shield import PreCommitSseShield, finalize_post_byte_stream_outcome
+from app.atoms.L3_protocol_bridge.stream_precommit_shield import (
+    EVENT_COMMIT,
+    REASON_BOTH_LIMITS,
+    REASON_BYTE_LIMIT,
+    REASON_EOF_FLUSH,
+    REASON_FRAME_LIMIT,
+    REASON_NON_HOLDABLE,
+    PreCommitSseShield,
+)
+from app.atoms.L3_protocol_bridge.stream_post_byte_outcome import finalize_post_byte_stream_outcome
 from app.atoms.L3_protocol_bridge.upstream_exec_types import AttemptTrace, ExecutionOptions, OpenUpstreamStream
 
 
@@ -399,6 +408,183 @@ def test_finalize_post_byte_duration_aware_recovery_respects_60s_threshold() -> 
         stream_ok=True, duration_s=65.0, ts=710.0,
     )
     assert get_mid_stream_cooldown_until("XING-1", "c1", now=710.0) == 0.0
+
+
+_F_CREATED = b'event: response.created\ndata: {"type":"response.created","response":{"id":"r1"}}\n\n'
+_F_CODEX_META = b'event: codex.rate_limits\ndata: {"type":"codex.rate_limits","remaining":9}\n\n'
+_F_TEXT_DELTA = b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"hello"}\n\n'
+
+
+def test_precommit_commit_telemetry_reports_reason_counts_and_event_types() -> None:
+    col = RequestEventCollector()
+    with bind_log_context(LogCorrelationContext(request_id="req-tel-1", trace_id="trc-tel-1"), collector=col):
+        shield = PreCommitSseShield(tap_mode=True)
+        assert shield.accept(_F_CREATED) == b""
+        assert shield.accept(_F_CODEX_META) == b""
+        out = shield.accept(_F_TEXT_DELTA)
+    assert out == _F_CREATED + _F_CODEX_META + _F_TEXT_DELTA
+    evs = col.drain_with_cap_summary()
+    assert [e["event_code"] for e in evs] == [EVENT_COMMIT]
+    ev = evs[0]
+    assert (ev["severity"], ev["category"], ev["source"]) == ("INFO", "stream_lifecycle", "stream_precommit_shield")
+    assert ev["field"] == "commit_reason" and ev["request_id"] == "req-tel-1"
+    c = ev["context"]
+    assert (c["commit_reason"], c["tap_mode"]) == (REASON_NON_HOLDABLE, True)
+    assert (c["buffered_frames"], c["released_frames"]) == (2, 3)
+    assert c["buffered_bytes"] == len(_F_CREATED) + len(_F_CODEX_META)
+    assert c["released_bytes"] == len(out)
+    assert c["held_event_types"] == ["response.created", "codex.rate_limits"]
+    assert c["trigger_event_types"] == ["response.output_text.delta"]
+    assert "hello" not in json.dumps(ev)
+
+
+def test_precommit_commit_telemetry_reports_limit_and_eof_reasons() -> None:
+    big = b'event: response.created\ndata: {"type":"response.created","pad":"' + b"x" * 80 + b'"}\n\n'
+    col = RequestEventCollector()
+    with bind_log_context(LogCorrelationContext(request_id="req-tel-2", trace_id="trc-tel-2"), collector=col):
+        frame_lim = PreCommitSseShield(max_frames=1)
+        assert frame_lim.accept(_F_CREATED) == b""
+        assert frame_lim.accept(_F_CREATED) == _F_CREATED + _F_CREATED
+        both = PreCommitSseShield(max_frames=1, max_bytes=len(_F_CREATED) + len(big) - 1)
+        assert both.accept(_F_CREATED) == b""
+        assert both.accept(big) == _F_CREATED + big
+        byte_lim = PreCommitSseShield(max_bytes=64)
+        assert byte_lim.accept(big) == big
+        eof = PreCommitSseShield()
+        assert eof.accept(_F_CREATED) == b""
+        assert eof.flush() == _F_CREATED
+    reasons = [e["context"]["commit_reason"] for e in col.drain_with_cap_summary()]
+    assert reasons == [REASON_FRAME_LIMIT, REASON_BOTH_LIMITS, REASON_BYTE_LIMIT, REASON_EOF_FLUSH]
+
+
+def test_precommit_commit_telemetry_never_changes_released_bytes() -> None:
+    def _drain(col: RequestEventCollector | None) -> bytes:
+        def _go() -> bytes:
+            shield = PreCommitSseShield()
+            return b"".join(shield.accept(f) for f in (_F_CREATED, _F_CODEX_META, _F_TEXT_DELTA)) + shield.flush()
+
+        if col is None:
+            return _go()
+        with bind_log_context(LogCorrelationContext(request_id="req-tel-3", trace_id="trc-tel-3"), collector=col):
+            return _go()
+
+    baseline = _drain(None)
+    assert baseline == _F_CREATED + _F_CODEX_META + _F_TEXT_DELTA
+    assert _drain(RequestEventCollector()) == baseline
+    assert _drain(RequestEventCollector(max_events=1, reserve_error_slots=1)) == baseline
+
+
+def test_precommit_commit_telemetry_survives_late_eof_flush_and_skips_discard() -> None:
+    col = RequestEventCollector()
+    with bind_log_context(LogCorrelationContext(request_id="req-tel-4", trace_id="trc-tel-4"), collector=col):
+        late = PreCommitSseShield()
+        assert late.accept(_F_CREATED) == b""
+        dropped = PreCommitSseShield()
+        assert dropped.accept(_F_CREATED) == b""
+        dropped.discard()
+    # A late EOF flush runs outside the owning request context and must still report exactly once.
+    assert late.flush() == _F_CREATED
+    assert late.flush() == b""
+    evs = col.drain_with_cap_summary()
+    assert [e["event_code"] for e in evs] == [EVENT_COMMIT]
+    assert evs[0]["context"]["commit_reason"] == REASON_EOF_FLUSH and evs[0]["request_id"] == "req-tel-4"
+
+
+def test_precommit_shield_preserves_multibyte_utf8_bytes_split_mid_character() -> None:
+    text = "xin chào buổi sáng"
+    frame = b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"' + text.encode("utf-8") + b'"}\n\n'
+    cut = frame.index("à".encode("utf-8")) + 1
+    col = RequestEventCollector()
+    with bind_log_context(LogCorrelationContext(request_id="req-tel-5", trace_id="trc-tel-5"), collector=col):
+        shield = PreCommitSseShield()
+        out = shield.accept(frame[:cut]) + shield.accept(frame[cut:])
+    assert out == frame and text.encode("utf-8") in out
+    assert [e["event_code"] for e in col.drain_with_cap_summary()] == [EVENT_COMMIT]
+
+
+def _make_live_open_stream(sse_bytes: bytes, *, src_proto: str, up_proto: str, req_id: str) -> tuple[object, object]:
+    prov = {"id": "prov-live", "protocol": up_proto}
+    lg = {"id": "LIVE-1", "provider_id": "prov-live", "model_id": "m-1", "error_script_preset": "standard"}
+    rb = resolve_leg_capabilities(prov, lg)
+    payload = {"model": "m-1", "messages": [{"role": "user", "content": "hi"}], "stream": True}
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions", headers={}, payload=payload, client_id="cli-1", request_id=req_id,
+    )
+    tx = translate_request(
+        inbound.original_payload, src_proto, up_proto, target_model="m-1", issuer_id="LIVE-1:c1",
+        session_id=inbound.session_id, stream=True,
+    )
+    req = httpx.Request("POST", "https://live.example.com/v1/x")
+    os_obj = OpenUpstreamStream(
+        response=httpx.Response(200, headers={"content-type": "text/event-stream"}, content=sse_bytes, request=req),
+        leg=lg, provider=prov, cred={"id": "c1", "key_generation": 1}, gate=GateResult(True),
+        resolved_bridge=rb, effective_tx=tx, issuer_id="LIVE-1:c1", attempts=(), known_secrets=(),
+    )
+    return os_obj, inbound
+
+
+def _collect_live_commit_events(os_obj: object, inbound: object, *, req_id: str) -> tuple[bytes, list[dict]]:
+    col = RequestEventCollector()
+
+    async def _run() -> bytes:
+        with bind_log_context(LogCorrelationContext(request_id=req_id, trace_id=f"trc-{req_id}"), collector=col):
+            gen = iter_live_sse_stream(
+                os_obj, inbound=inbound, selection=None, client_caps=resolve_client_capabilities("openai"), sidecar=None,
+            )
+            return b"".join([ch async for ch in gen])
+
+    out = asyncio.run(_run())
+    return out, [e for e in col.drain_with_cap_summary() if e["event_code"] == EVENT_COMMIT]
+
+
+def test_live_sse_commit_telemetry_labels_tap_and_translating_modes() -> None:
+    tap_sse = (
+        b'data: {"id":"1","object":"chat.completion.chunk","model":"m-1","choices":[{"index":0,"delta":{"role":"assistant"}}]}\n\n'
+        b'data: {"id":"1","object":"chat.completion.chunk","model":"m-1","choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\n'
+        b"data: [DONE]\n\n"
+    )
+    os_tap, inb_tap = _make_live_open_stream(tap_sse, src_proto="openai", up_proto="openai", req_id="req-tap-live")
+    out_tap, ev_tap = _collect_live_commit_events(os_tap, inb_tap, req_id="req-tap-live")
+    assert b'"role":"assistant"' in out_tap and len(ev_tap) == 1
+    assert ev_tap[0]["context"]["tap_mode"] is True
+    assert ev_tap[0]["context"]["commit_reason"] == REASON_NON_HOLDABLE
+
+    gem_sse = (
+        b'data: {"candidates":[{"index":0,"content":{"role":"model","parts":[{"text":"ok"}]},"finishReason":"STOP"}],'
+        b'"usageMetadata":{"promptTokenCount":5,"candidatesTokenCount":2,"totalTokenCount":7}}\n\n'
+    )
+    os_tr, inb_tr = _make_live_open_stream(gem_sse, src_proto="openai", up_proto="gemini_v1beta", req_id="req-tr-live")
+    out_tr, ev_tr = _collect_live_commit_events(os_tr, inb_tr, req_id="req-tr-live")
+    assert b'"content": "ok"' in out_tr and len(ev_tr) == 1
+    assert ev_tr[0]["context"]["tap_mode"] is False
+
+
+def test_commit_telemetry_keeps_owner_when_flushed_under_foreign_context() -> None:
+    owner, foreign = RequestEventCollector(), RequestEventCollector()
+    with bind_log_context(LogCorrelationContext(request_id="req-owner", trace_id="trc-owner"), collector=owner):
+        shield = PreCommitSseShield()
+        assert shield.accept(_F_CREATED) == b""
+    with bind_log_context(LogCorrelationContext(request_id="req-foreign"), collector=foreign):
+        assert shield.flush() == _F_CREATED
+        assert shield.flush() == b""
+    events = owner.snapshot()
+    assert len(events) == 1 and events[0]["request_id"] == "req-owner"
+    assert events[0]["trace_id"] == "trc-owner"
+    assert events[0]["context"]["commit_reason"] == REASON_EOF_FLUSH
+    assert foreign.snapshot() == []
+
+
+@pytest.mark.parametrize("bad_type", [{"private_note": "synthetic private content"}, "private " * 1000, ["private"], 42])
+def test_live_commit_telemetry_does_not_log_arbitrary_upstream_types(bad_type) -> None:
+    obj = {"id": "1", "object": "chat.completion.chunk", "model": "m-1", "type": bad_type,
+           "choices": [{"index": 0, "delta": {"content": "ok"}, "finish_reason": "stop"}]}
+    sse = b"data: " + json.dumps(obj).encode() + b"\n\ndata: [DONE]\n\n"
+    os_obj, inbound = _make_live_open_stream(sse, src_proto="openai", up_proto="openai", req_id="req-private")
+    out, events = _collect_live_commit_events(os_obj, inbound, req_id="req-private")
+    assert out == sse
+    assert len(events) == 1
+    assert events[0]["context"]["trigger_event_types"] == ["unknown"]
+    assert "private" not in json.dumps(events[0]["context"])
 
 
 def test_precommit_shield_holds_responsesapi_websocket_timing_until_real_delta() -> None:

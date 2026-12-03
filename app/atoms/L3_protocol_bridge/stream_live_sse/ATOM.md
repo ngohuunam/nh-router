@@ -20,4 +20,5 @@ Generator SSE trực tiếp (`iter_live_sse_stream`, Tap Mode `RC09`): chụp `(
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_stream_live_sse.py`
-- Passed: `12/12` PASS (`2026-12-02`, `atom.py`: `249` lines)
+- Passed: `12/12` PASS (`2026-12-03`, `atom.py`: `250` lines)
+- Ghi chú `0.7.5`: tạo shield với `tap_mode=(rb.up_proto == inbound.src_proto) and not tx.tool_alias_map` để telemetry `NH_STREAM_PRECOMMIT_COMMITTED` gắn đúng nhánh tap/translate; `finalize_post_byte_stream_outcome` nay import từ `L3_protocol_bridge/stream_post_byte_outcome`.

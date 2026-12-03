@@ -4,6 +4,53 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [Unreleased]
 
+## [0.7.6] — 2026-12-03
+
+### Fixed
+- JSON Chat chuẩn đọc capability `chat_response_envelope` với mặc định `none` khi SDK cũ chưa có field; bật envelope vẫn cần SDK hỗ trợ và được kiểm tra qua capability validation.
+- `NH_STREAM_PRECOMMIT_COMMITTED` chỉ lưu tên event trong tập hữu hạn; object/list/number/chuỗi lạ được thay bằng `unknown`, không ghi nội dung upstream.
+- Telemetry của shield luôn về context/collector đã capture, kể cả EOF flush dưới request khác; byte SSE giữ nguyên.
+
+### Verification
+- Sáu regression mới đã RED trên implementation trước sửa (SDK legacy, foreign-context EOF, bốn dạng `type` bất thường qua live tap), sau sửa đều GREEN.
+- Cụm stream/envelope + architecture + design/version: `81 passed, 1 deselected` trong `33.02s`; loại riêng `test_b10_ui_untouched` vì bump package/build UI bắt buộc. Shield `19/19`; consumer + envelope `20/20`.
+- UI: `45` files / `213` tests PASS; `npm run build` PASS (`215` modules), bundle xác nhận nhúng `0.7.6`.
+- Native: `cargo build --release` PASS (`nh-flying-logs v0.7.6`, `4m12s`); lockfile đồng bộ. Design spec cuối `15/15` PASS; `git diff --check` sạch.
+- Chưa chạy lại full-suite backend hoặc kiểm browser/live traffic; chưa restart daemon hoặc thay catalog live.
+
+## [0.7.5] — 2026-12-03
+
+### Added
+- Telemetry zero-content `NH_STREAM_PRECOMMIT_COMMITTED` (`INFO`, `category=stream_lifecycle`, `source=stream_precommit_shield`): mỗi request phát tối đa 1 sự kiện khi `PreCommitSseShield` xả bộ đệm trước byte đầu, gồm `commit_reason` (`non_holdable` / `frame_limit` / `byte_limit` / `frame_and_byte_limit` / `eof_flush`), `tap_mode`, `buffered_frames`/`buffered_bytes`, `released_frames`/`released_bytes` và danh sách **loại** event (`held_event_types`, `trigger_event_types`). Không có prompt/delta/token/id/header.
+- Atom `L3_protocol_bridge/stream_post_byte_outcome` (`91` dòng) tách `finalize_post_byte_stream_outcome` khỏi lá chắn để giữ trần `B1` `250` dòng; hai sự kiện hậu-byte (`NH_ES_CUSTOM_RULE_MATCHED`, `NH_STREAM_BURST_COOLDOWN`) nay ghi `source="stream_post_byte_outcome"`.
+
+### Changed
+- `PreCommitSseShield(*, max_frames, max_bytes, tap_mode=None)` theo dõi thêm `buffered_bytes`, tự capture `(log_context, collector)` lúc khởi tạo để event `eof_flush` phát muộn ngoài context gốc vẫn gắn đúng `request_id`/`trace_id`; `stream_live_sse` truyền cờ tap suy ra từ `rb.up_proto == inbound.src_proto and not tx.tool_alias_map`.
+- `tests/atoms/test_L3_stream_live_sse.py::test_live_sse_aclose_under_foreign_contextvars_does_not_hijack_or_steal_collector` cập nhật kỳ vọng: bundle của request A nay gồm telemetry commit (`commit_reason=non_holdable`) trước `NH_WIRE_TRACE`, vẫn đúng `request_id`/`trace_id` của A và collector nước ngoài không bị đánh cắp.
+
+### Verification
+- Router: `tests/atoms/test_L3_stream_post_byte_outcome.py` + `test_L3_stream_precommit_shield.py` → `20 passed` (`2.64s`); cụm stream `live_sse` + `sse_consumer` + `shield` + `post_byte` → `40 passed`; `tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"` → `9 passed, 1 deselected` (B10 chỉ đỏ vì `ui/` dirty do chính bản bump version).
+- UI: `npm run build` PASS (`215` modules) và `npm test -- --run` → `45` files / `213` tests PASS. Native: `cargo build --release` PASS (`nh-flying-logs v0.7.5`, `2m23s`).
+- Full regression Backend: `tests/atoms/` + `tests/integration/` + `tests/test_design_spec.py` → `1178 passed, 1 deselected` (`test_b10_ui_untouched`, chỉ đỏ vì `ui/` dirty do chính bản bump version) trong `167.74s`.
+- Chưa kiểm chứng trên lưu lượng live: chưa restart daemon, chưa quan sát sự kiện commit thật trong DB.
+
+### Documentation
+- `docs/backend/LOGGING-SPEC.md` §3.3: thêm dòng taxonomy `NH_STREAM_PRECOMMIT_COMMITTED` kèm hợp đồng zero-content bắt buộc; `docs/investigations/INVESTIGATION-GUIDE.md` §P4 trỏ atom mới.
+
+## [0.7.4] — 2026-12-03
+
+### Fixed
+- Nhánh tương thích JSON gateway `success/data` bật riêng bằng `chat_response_envelope=data`; giữ mặc định và parser chuẩn, không đổi SSE.
+- Router lấy usage từ `data` sau SDK xác thực, tránh ghi sai token/cache bằng 0.
+- Hợp đồng, kiểm chứng và trạng thái triển khai tại [ghi chú bản vá](docs/backend/CHAT-RESPONSE-ENVELOPE-COMPAT.md).
+
+### Verification
+- Router targeted + architecture/design: `101 passed, 1 deselected` (B10 do version/UI artifact); bridge full `204 passed`, Mock Lab `46/46`, Client Simulator `23/23`. UI `213/213`, Web/native build `0.7.4` thành công. Chưa bật capability live hoặc restart daemon.
+
+### Documentation
+- Điều tra `req-fae9f505023b4a06a28a9c9796839aee`: CLI-1 lỗi JSON envelope hai attempt, FAN-3 recovered với cache `96.18%`; cùng session có 12 request SSE CLI-1 thành công và 4 request JSON lỗi wrapper. Lưu [INV-20261203-002](docs/investigations/cases/INV-20261203-002-cli1-json-envelope-missing-choices.md); chưa thay runtime/provider config.
+- Điều tra `req-04b0b509e5c644a68fc6f73c1302dc66` (`RL 9374`): upstream `XING-2` phát lỗi giữa luồng, sequence lùi, chuỗi 5 lỗi dài `189.5–199.5s`; xác nhận cooldown sau lỗi thứ ba và cache thấp từ trước. Lưu bằng chứng, probe tap/replay, giới hạn kiểm chứng và đề xuất tại [INV-20261203-001](docs/investigations/cases/INV-20261203-001-xing2-midstream-failed-sequence-regression.md); cập nhật chỉ mục/SPEC. Không thay runtime, routing hoặc version.
+
 ## [0.7.3] — 2026-12-03
 
 ### Fixed

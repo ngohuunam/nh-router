@@ -108,7 +108,14 @@ def translate_non_stream_response(
         raw_body, up_proto, src_proto, model_id=target_model, issuer_id=issuer_id, session_id=session_id,
         sidecar=sidecar, unalias_tools=unalias_tools, capabilities=dst_caps, dst_capabilities=client_caps, warnings=warns,
     )
-    return out, extract_canonical_usage(raw_body, up_proto), warns
+    usage_body = raw_body
+    # Nonstandard JSON gateway flow only; the SDK has already validated this envelope.
+    # Official top-level choices and all SSE paths retain their existing accounting.
+    if up_proto == "openai" and getattr(dst_caps, "chat_response_envelope", "none") == "data" and "choices" not in raw_body:
+        nested = raw_body.get("data")
+        if isinstance(nested, Mapping):
+            usage_body = nested
+    return out, extract_canonical_usage(usage_body, up_proto), warns
 
 
 async def consume_upstream_stream(

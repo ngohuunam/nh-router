@@ -1,39 +1,40 @@
-"""[ATOM] L3_protocol_bridge/stream_precommit_shield — Pre-commit SSE buffer shield and post-byte error-script finalizer
+"""[ATOM] L3_protocol_bridge/stream_precommit_shield — Pre-commit SSE buffer shield with zero-content commit telemetry
 Layer: L3_protocol_bridge
 CLI: none | Tool: none
-Tx: owner | Inputs: SSE frame bytes, OpenUpstreamStream, terminal error -> Outputs: gated bytes, (action, code, wire_shape, status)
+Tx: owner | Inputs: SSE frame bytes -> Outputs: gated bytes
 """
 from __future__ import annotations
 
 import json
-import time
 from collections.abc import Mapping
 from contextlib import suppress
-from types import SimpleNamespace
 from typing import Any
 
-from app.atoms.L0_foundation.log_correlation import record_context_event
-from app.atoms.L1_persistence.sqlite_tx import DbPath
-from app.atoms.L2_domain.error_script_custom_rules import match_custom_error_rule, record_cred_failure
-from app.atoms.L2_domain.error_script_engine import (
-    PRESET_SCRIPTS, ErrorScriptCursor, FailureClassification, classify_upstream_failure, persist_credential_success,
-    persist_script_mutations, read_live_key_generation, sanitize_error_message, step_error_script,
-)
-from app.atoms.L2_domain.stream_health_guard import record_mid_stream_failure, record_mid_stream_success
-from app.atoms.L3_protocol_bridge.bridge_diagnostics import summarize_upstream_error
-from app.atoms.L3_protocol_bridge.log_event_codec import extract_sse_error_status
-from app.atoms.L3_protocol_bridge.upstream_attempt_io import classify_and_record_turn_failure, note_turn_success
-from app.atoms.L3_protocol_bridge.upstream_exec_types import ExecutionOptions, OpenUpstreamStream, _f
+from app.atoms.L0_foundation.log_correlation import bind_log_context, get_event_collector, get_log_context, record_context_event
 
 DEFAULT_SHIELD_MAX_FRAMES: int = 16
 DEFAULT_SHIELD_MAX_BYTES: int = 4096
+
+EVENT_COMMIT: str = "NH_STREAM_PRECOMMIT_COMMITTED"
+REASON_NON_HOLDABLE: str = "non_holdable"
+REASON_FRAME_LIMIT: str = "frame_limit"
+REASON_BYTE_LIMIT: str = "byte_limit"
+REASON_BOTH_LIMITS: str = "frame_and_byte_limit"
+REASON_EOF_FLUSH: str = "eof_flush"
 
 _HEARTBEAT_EVENTS: frozenset[str] = frozenset({"keepalive", "heartbeat"})
 _LIFECYCLE_EVENTS: frozenset[str] = _HEARTBEAT_EVENTS | frozenset({
     "response.created", "response.in_progress", "response.queued", "response.content_part.added",
     "response.output_text.done", "response.content_part.done", "response.output_item.done",
     "response.reasoning_summary_part.added", "response.reasoning_summary_part.done", "response.metadata",
-    "codex.rate_limits", "codex.response.metadata", "responsesapi.websocket_timing", "message_start", "content_block_stop", "ping",
+    "codex.rate_limits", "codex.response.metadata", "responsesapi.websocket_timing", "message_start",
+    "content_block_stop", "ping",
+})
+_TELEMETRY_EVENT_TYPES = _LIFECYCLE_EVENTS | frozenset({
+    "response.output_item.added", "response.output_text.delta", "response.reasoning_summary_text.delta",
+    "response.reasoning_text.delta", "response.function_call_arguments.delta", "response.function_call_arguments.done",
+    "response.completed", "response.failed", "response.incomplete", "error", "content_block_start",
+    "content_block_delta", "message_delta", "message_stop",
 })
 _SUSPECT_PREFIXES: tuple[str, ...] = ('{"error"', '{"code"')
 
@@ -123,6 +124,18 @@ def _classify_event(ev_name: str, raw_data: str, lead: str) -> tuple[bool, str]:
     return False, lead
 
 
+def _event_types(evs: list[tuple[str, str]]) -> list[str]:
+    """Collect SSE/`type` names only (never payload text) for zero-content telemetry."""
+    names: list[str] = []
+    for ev_name, raw_data in evs:
+        obj = _parse_obj(raw_data) if raw_data and raw_data != "[DONE]" else None
+        raw_name = (obj.get("type") or ev_name) if isinstance(obj, Mapping) else ev_name
+        name = raw_name if isinstance(raw_name, str) and raw_name in _TELEMETRY_EVENT_TYPES else "unknown"
+        if name not in names:
+            names.append(name)
+    return names
+
+
 def _is_heartbeat_only(evs: list[tuple[str, str]]) -> bool:
     for ev_name, raw_data in evs:
         if not raw_data:
@@ -146,103 +159,89 @@ def is_holdable_sse_chunk(chunk: bytes, *, lead_text: str = "") -> tuple[bool, s
 
 
 class PreCommitSseShield:
-    def __init__(self, *, max_frames: int = DEFAULT_SHIELD_MAX_FRAMES, max_bytes: int = DEFAULT_SHIELD_MAX_BYTES) -> None:
+    """Buffer prelude frames; report bounded event types without changing released bytes."""
+
+    def __init__(
+        self, *, max_frames: int = DEFAULT_SHIELD_MAX_FRAMES, max_bytes: int = DEFAULT_SHIELD_MAX_BYTES,
+        tap_mode: bool | None = None,
+    ) -> None:
         self._max_frames, self._max_bytes = max(1, int(max_frames)), max(64, int(max_bytes))
+        self._tap_mode = tap_mode
         self._buf: list[bytes] = []
-        self._buf_bytes, self._lead_text, self.committed = 0, "", False
+        self._buf_bytes, self._lead_text, self._event_types = 0, "", []
+        self._reported = False
+        self._own_ctx, self._own_col = get_log_context(), get_event_collector()
+        self.committed = False
 
     @property
     def buffered_count(self) -> int:
         return len(self._buf)
 
+    @property
+    def buffered_bytes(self) -> int:
+        return self._buf_bytes
+
+    def set_tap_mode(self, tap_mode: bool) -> None:
+        """Record the translator mode for telemetry only (`tap` keeps upstream bytes byte-exact)."""
+        self._tap_mode = bool(tap_mode)
+
+    def _record_commit(self, reason: str, released: bytes, current: list[str]) -> None:
+        if self._reported:
+            return
+        self._reported = True
+        ev = {
+            "severity": "INFO", "category": "stream_lifecycle", "event_code": EVENT_COMMIT,
+            "source": "stream_precommit_shield", "field": "commit_reason",
+            "message_redacted": "Pre-commit SSE shield released its buffer",
+            "context": {
+                "commit_reason": reason, "tap_mode": self._tap_mode,
+                "buffered_frames": len(self._buf), "buffered_bytes": self._buf_bytes,
+                "released_frames": len(self._buf) + (1 if released else 0),
+                "released_bytes": self._buf_bytes + len(released),
+                "held_event_types": self._event_types[:32], "trigger_event_types": current[:16],
+            },
+        }
+        if self._own_col is not None:
+            with bind_log_context(self._own_ctx, collector=self._own_col):
+                record_context_event(ev)
+        elif get_event_collector() is not None:
+            record_context_event(ev)
+
     def accept(self, chunk: bytes) -> bytes:
         if not chunk or self.committed:
             return chunk
-        if _is_heartbeat_only(_extract_sse_events(chunk)):
+        events = _extract_sse_events(chunk)
+        if _is_heartbeat_only(events):
             return b""
         hold, next_lead = is_holdable_sse_chunk(chunk, lead_text=self._lead_text)
-        if hold and (len(self._buf) + 1 <= self._max_frames) and (self._buf_bytes + len(chunk) <= self._max_bytes):
+        over_frames = len(self._buf) + 1 > self._max_frames
+        over_bytes = self._buf_bytes + len(chunk) > self._max_bytes
+        if hold and not over_frames and not over_bytes:
             self._buf.append(chunk)
             self._buf_bytes, self._lead_text = self._buf_bytes + len(chunk), next_lead
+            self._event_types = list(dict.fromkeys([*self._event_types, *_event_types(events)]))
             return b""
-        self.committed = True
+        if not hold:
+            reason = REASON_NON_HOLDABLE
+        elif over_frames and over_bytes:
+            reason = REASON_BOTH_LIMITS
+        else:
+            reason = REASON_FRAME_LIMIT if over_frames else REASON_BYTE_LIMIT
         out = b"".join((*self._buf, chunk))
+        self._record_commit(reason, chunk, _event_types(events))
+        self.committed = True
         self.discard()
         return out
 
     def flush(self) -> bytes:
         if not self._buf:
             return b""
-        self.committed = True
         out = b"".join(self._buf)
+        self._record_commit(REASON_EOF_FLUSH, b"", [])
+        self.committed = True
         self.discard()
         return out
 
     def discard(self) -> None:
         self._buf.clear()
-        self._buf_bytes, self._lead_text = 0, ""
-
-
-def finalize_post_byte_stream_outcome(
-    open_stream: OpenUpstreamStream, *, session_id: str, turn_id: str, turn_source: str, db_path: DbPath | None,
-    stream_ok: bool, aborted: bool = False, err_cls: str = "stream_error", terminal_error: Mapping[str, Any] | None = None,
-    err_msg: str = "", ts: float | None = None, duration_s: float | None = None,
-) -> tuple[str, str, Any, int]:
-    now_ts = time.time() if ts is None else float(ts)
-    cred, leg, prov = open_stream.cred, open_stream.leg, open_stream.provider
-    cid = str(_f(cred, "id") or _f(cred, "cred_id") or "")
-    kfp, lid, pid = str(_f(cred, "key_fingerprint", "") or ""), str(_f(leg, "id", "") or ""), str(_f(prov, "id", "") or "")
-    t_opts = ExecutionOptions(db_path=db_path, session_id=session_id, turn_id=turn_id, turn_source=turn_source)
-    if stream_ok:
-        persist_credential_success(db_path, cid, now_ts)
-        note_turn_success(t_opts, provider_id=pid, leg_id=lid, cred_id=cid, key_fingerprint=kfp, ts=now_ts)
-        record_mid_stream_success(lid, cid, duration_s=duration_s)
-        return "", "", None, 200
-    if aborted:
-        return "", "", None, 499
-    sse_st = extract_sse_error_status(terminal_error) if terminal_error is not None else 502
-    final_st = 504 if err_cls == "timeout" else (sse_st if 400 <= sse_st <= 599 else 502)
-    clean_err = sanitize_error_message(err_msg, known_secrets=open_stream.known_secrets)
-    ctype = str(_f(cred, "cred_type", "api_key") or "api_key")
-    if terminal_error is not None:
-        with suppress(Exception):
-            cand = SimpleNamespace(leg=leg, provider=prov, credentials=(cred,) if cred is not None else ())
-            classify_and_record_turn_failure(
-                cand=cand, cid=cid, st=sse_st, clean_err=clean_err, net_exc=None, ctype=ctype, ts=now_ts, opts=t_opts, sse_terminal=True)
-    script = _f(leg, "error_script") or PRESET_SCRIPTS.get(str(_f(leg, "error_script_preset") or "standard"))
-    cls_base = classify_upstream_failure(
-        status_code=final_st, body_text=clean_err, is_timeout=(err_cls == "timeout"), is_oauth=(ctype == "oauth"),
-        billing_mode=str(_f(prov, "billing_mode", "topup") or "topup"), reset_day=_f(prov, "reset_day", 1),
-        sse_terminal=(terminal_error is not None), now=now_ts)
-    matched_cr = match_custom_error_rule(script, status_code=final_st, body_text=clean_err, stream_started=False)
-    eff_cls = FailureClassification(
-        cls_base.error_class if matched_cr is not None else "stream_error", cls_base.failure_kind or "stream_error", final_st,
-        is_oauth=(ctype == "oauth"), quota_exhausted_until=cls_base.quota_exhausted_until,
-        force_stop=False, reason=clean_err or "mid-stream error")
-    streak = record_cred_failure(cid, lid) if cid else 1
-    live_gen = gen0 = int(_f(cred, "key_generation") or _f(leg, "key_generation") or 1)
-    with suppress(Exception):
-        live_gen = read_live_key_generation(db_path, cid, gen0)
-    dec = step_error_script(ErrorScriptCursor(lid, cid, gen0, (cid,), 0, 0, 0), eff_cls, script, available_keys=(),
-                            current_key_generation=live_gen, now=now_ts, body_text=clean_err, consecutive_failures=streak)
-    with suppress(Exception):
-        persist_script_mutations(db_path, dec, pid, clean_err, now_ts, True)
-    if dec.matched_rule_id:
-        record_context_event({
-            "severity": "INFO", "category": "error_script", "event_code": "NH_ES_CUSTOM_RULE_MATCHED",
-            "source": "stream_precommit_shield", "leg_id": lid, "provider_id": pid,
-            "message_redacted": f"Custom error rule matched mid-stream: {dec.matched_rule_name or dec.matched_rule_id}",
-            "context": {"rule_id": dec.matched_rule_id, "rule_name": dec.matched_rule_name, "post_byte": True}})
-    burst_cnt, burst_cd = record_mid_stream_failure(lid, cid, now=now_ts)
-    if burst_cd > 0.0:
-        cd_s = round(max(0.0, burst_cd - now_ts), 1)
-        record_context_event({
-            "severity": "WARNING", "category": "stream_health", "event_code": "NH_STREAM_BURST_COOLDOWN",
-            "source": "stream_precommit_shield", "leg_id": lid, "provider_id": pid, "field": "credential",
-            "message_redacted": f"Adaptive mid-stream burst cooldown triggered ({burst_cnt} failures)",
-            "context": {"cred_id": cid, "burst_count": burst_cnt, "cooldown_until": round(burst_cd, 3), "cooldown_seconds": cd_s}})
-    err_ws = summarize_upstream_error(final_st, terminal_error if terminal_error is not None else clean_err,
-                                      dst_proto=str(getattr(open_stream.resolved_bridge, "up_proto", "") or ""),
-                                      known_secrets=open_stream.known_secrets)
-    err_code = str((terminal_error or {}).get("code") or (terminal_error or {}).get("type") or "")
-    return dec.script_action or "stop", err_code, err_ws, final_st
+        self._buf_bytes, self._lead_text, self._event_types = 0, "", []

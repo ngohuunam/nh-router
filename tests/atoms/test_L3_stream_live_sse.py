@@ -856,9 +856,12 @@ def test_live_sse_aclose_under_foreign_contextvars_does_not_hijack_or_steal_coll
     assert det["status_code"] == 499
     assert det["trace_id"] == "trc-live-gc-a"
     codes = [e["event_code"] for e in bundle["diagnostics"]]
-    assert codes == ["NH_WIRE_TRACE"]
+    # 0.7.5: shield commit telemetry joins the bundle, but EOF flush runs under the foreign
+    # context — the captured-context fallback must still attribute it to request A.
+    assert codes == ["NH_STREAM_PRECOMMIT_COMMITTED", "NH_WIRE_TRACE"]
     assert bundle["diagnostics"][0]["request_id"] == "req-live-gc-a"
     assert bundle["diagnostics"][0]["trace_id"] == "trc-live-gc-a"
+    assert bundle["diagnostics"][0]["context"]["commit_reason"] == "non_holdable"
 
 
 def test_iter_live_sse_stream_failover_attempt_latency_isolated_from_prior_attempts(tmp_path: Path) -> None:

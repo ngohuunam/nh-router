@@ -29,7 +29,8 @@ from app.atoms.L3_protocol_bridge.log_event_codec import extract_sse_error_statu
 from app.atoms.L3_protocol_bridge.stream_log_flusher import (
     ShieldedLogFlusher, StreamPreByteFailure, _build_log_bundle, format_sse_error_event,
 )
-from app.atoms.L3_protocol_bridge.stream_precommit_shield import PreCommitSseShield, finalize_post_byte_stream_outcome
+from app.atoms.L3_protocol_bridge.stream_post_byte_outcome import finalize_post_byte_stream_outcome
+from app.atoms.L3_protocol_bridge.stream_precommit_shield import PreCommitSseShield
 from app.atoms.L3_protocol_bridge.stream_sse_consumer import encode_sse_lines, merge_live_attempt_traces, sse_frame_separator
 from app.atoms.L3_protocol_bridge.upstream_http_executor import OpenUpstreamStream
 from app.atoms.L3_protocol_bridge.upstream_http_probe import read_bounded_bytes, split_sse_segments
@@ -64,7 +65,7 @@ async def iter_live_sse_stream(
     own_secs = tuple(dict.fromkeys((*get_active_secrets(), *open_stream.known_secrets)))
     tr: Any = None
     bytes_yielded, stream_ok, err_msg, err_cls, pre_byte, aborted = 0, False, "", "stream_error", False, False
-    pending, shield = [], PreCommitSseShield()
+    pending, shield = [], PreCommitSseShield(tap_mode=(rb.up_proto == inbound.src_proto) and not tx.tool_alias_map)
     err_hit, err_done, tail_4, line_nonempty, prev_cr = False, False, b"", False, False
     stream_t0 = time.perf_counter()
     try:

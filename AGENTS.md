@@ -1,6 +1,12 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Phiên bản hiện hành `0.7.3` (2026-12-03):** Native title/footer lấy version Cargo, bổ sung guard chống lệch version. Kiểm chứng cuối và giới hạn H-01..H-04 tại [audit §10](docs/BUG-AUDIT-0.7.1.md). Phiên 0.7.2 bên dưới là lịch sử.
+**Phiên bản hiện hành `0.7.6` (2026-12-03):** Vá audit: JSON Chat chuẩn tương thích SDK chưa có `chat_response_envelope`; telemetry chỉ lưu loại event trong tập hữu hạn (giá trị lạ thành `unknown`) và luôn dùng context/collector sở hữu shield.
+
+**Bản vá trước `0.7.5` (2026-12-03):** Telemetry zero-content `NH_STREAM_PRECOMMIT_COMMITTED` cho `PreCommitSseShield` (`commit_reason`/byte/frame/loại event, đủ 2 tap mode); tách `finalize_post_byte_stream_outcome` sang atom `L3/stream_post_byte_outcome`. Không đổi payload/SSE/cache. Xem [taxonomy log](docs/backend/LOGGING-SPEC.md#33-taxonomy-mã-sự-kiện-nội-bộ-nh-router-nh_).
+
+**Bản vá trước `0.7.4` (2026-12-03):** Nhánh JSON gateway opt-in `chat_response_envelope=data`, mặc định tắt; giữ chuẩn Chat/SSE và usage/cache. Xem [ghi chú bản vá](docs/backend/CHAT-RESPONSE-ENVELOPE-COMPAT.md).
+
+**Bản vá trước `0.7.3` (2026-12-03):** Native title/footer lấy version Cargo, bổ sung guard chống lệch version. Kiểm chứng cuối và giới hạn H-01..H-04 tại [audit §10](docs/BUG-AUDIT-0.7.1.md). Phiên 0.7.2 bên dưới là lịch sử.
 
 **Bản vá trước `0.7.2` (2026-12-03):** Bản vá FL-AUD-01..05; kết quả RED/GREEN và kiểm chứng hiện hành tại [audit 0.7.1](docs/BUG-AUDIT-0.7.1.md). Đồng bộ backend, native và UI artifact `0.7.2`.
 
