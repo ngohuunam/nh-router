@@ -1,0 +1,44 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+_________________ test_version_single_source_of_truth_synced __________________
+
+    def test_version_single_source_of_truth_synced() -> None:
+        """Version trong app/__init__.py, config.py, pyproject.toml, ui/package.json, SPEC.md và AGENTS.md phải khớp 100%."""
+        import json
+        import tomllib
+    
+        import app
+        from app.config import get_settings
+    
+        ver = app.__version__
+        assert re.fullmatch(r"\d+\.\d+\.\d+", ver), f"app.__version__ phải theo SemVer X.Y.Z, nhận {ver!r}"
+        settings = get_settings()
+        assert settings.version == ver, f"Settings.version ({settings.version!r}) != app.__version__ ({ver!r})"
+        assert settings.frontend_version == ver, (
+            f"Settings.frontend_version ({settings.frontend_version!r}) != app.__version__ ({ver!r})"
+        )
+    
+        pyproj = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        assert pyproj["project"]["version"] == ver, (
+            f"pyproject.toml version ({pyproj['project']['version']!r}) != {ver!r}"
+        )
+    
+        ui_pkg = json.loads((ROOT / "ui" / "package.json").read_text(encoding="utf-8"))
+        assert ui_pkg["version"] == ver, f"ui/package.json version ({ui_pkg['version']!r}) != {ver!r}"
+    
+        native_root = ROOT / "desktop" / "flying-logs"
+        native_pkg = tomllib.loads((native_root / "Cargo.toml").read_text(encoding="utf-8"))
+        assert native_pkg["package"]["version"] == ver
+        native_ui = (native_root / "ui" / "main.slint").read_text(encoding="utf-8")
+>       assert not re.search(r"NH Router[^\n]*v\d+\.\d+\.\d+", native_ui), (
+            "Native title/footer must use Cargo package version, not a stale literal"
+        )
+E       AssertionError: Native title/footer must use Cargo package version, not a stale literal
+E       assert not <re.Match object; span=(483, 513), match='NH Router — Flying Logs v0.7.1'>
+E        +  where <re.Match object; span=(483, 513), match='NH Router — Flying Logs v0.7.1'> = <function search at 0x000001405BCE9D20>('NH Router[^\\n]*v\\d+\\.\\d+\\.\\d+', 'import { Button, ScrollView, AboutSlint, Palette } from "std-widgets.slint";\nexport struct LogRow { clock: string, l...root.change-tab(2); return accept; }\n            return reject;\n        }\n    }\n    forward-focus: key-focus;\n}\n')
+E        +    where <function search at 0x000001405BCE9D20> = re.search
+
+tests\test_design_spec.py:488: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_design_spec.py::test_version_single_source_of_truth_synced
+1 failed, 14 deselected in 3.19s

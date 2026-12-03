@@ -4,6 +4,65 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [Unreleased]
 
+## [0.7.3] — 2026-12-03
+
+### Fixed
+- Native Flying Logs title/footer lấy `CARGO_PKG_VERSION` thay literal `0.7.1`; guard version kiểm thêm manifest và binding native.
+- Giữ nguyên bản vá FL-AUD-01..05 của 0.7.2 và các hợp đồng routing/cache, CSV, SSE v1, after-commit, metadata redaction.
+
+### Verification
+- Regression version RED/GREEN, full suite trên source cuối, build và GUI smoke: [audit §10](docs/BUG-AUDIT-0.7.1.md).
+
+## [0.7.2] — 2026-12-03
+
+### Fixed
+- FL-AUD-01: Giữ nguyên các ID liên kết request/session/turn khi redaction metadata, tránh gộp session và mất hydration usage.
+- FL-AUD-02: Xác nhận persistence ngay sau SQL commit; publication FIFO có giới hạn, dựng snapshot theo batch và drain khi đóng writer.
+- FL-AUD-03: Lookup nội bộ session/turn theo ID chính xác, kể cả dấu phẩy; giữ nguyên hợp đồng CSV public API.
+- FL-AUD-04: Launcher log nổi theo dõi endpoint của child, dừng child cũ và mở lại khi endpoint tray thay đổi.
+- FL-AUD-05: Tính kích thước và inset theo logical pixels rồi chuyển sang physical pixels, giữ neo taskbar khi DPI thay đổi.
+
+### Verification
+- Bằng chứng RED/GREEN từng mục, benchmark publication và giới hạn kiểm chứng: [BUG-AUDIT-0.7.1](docs/BUG-AUDIT-0.7.1.md).
+- Đồng bộ version backend/native/UI `0.7.2`; rebuild UI artifact theo AGENTS.md.
+
+## [0.7.1] - 2026-12-03
+
+### Added
+- Contract `request_logged` schema v1: giữ metadata legacy, bổ sung snapshot Request / Prompt / Session, revision, token/cache/chi phí và toàn bộ `limit_usage`; chỉ dựng và phát sau commit thành công.
+- Cửa sổ Rust + Slint, renderer software, ba tab Req / Prompt / Session, RAM tối đa 15 dòng mỗi tab, chế độ 4 / 15 dòng, mỗi record đúng một dòng 22px, bề ngang mặc định bằng 1/3 workarea, Always on top và singleton theo endpoint.
+- Schema/fixture cố định cho kiểm thử liên ngôn ngữ và công cụ đo cùng máy với cửa sổ Tk 0.7.0 trên dữ liệu tạm.
+
+### Changed
+- CLI/tray chuyển đường chạy chính sang executable native; URL được xác định tại lúc mở, cấu hình quản trị truyền qua stdin riêng tư. `--db` được từ chối tường minh vì subscriber live không đọc SQLite.
+- Đồng bộ version và Web UI artifact `0.7.1`. Không thay đổi `ui/src/`; Web UI consumer vẫn dùng luồng refresh hiện có, chưa chuyển sang upsert bundle live trong milestone này.
+- Giữ lại các atoms Tk/adapter 0.7.0 để đối chiếu benchmark và giữ nguyên hồ sơ kiểm chứng baseline bên dưới.
+
+### Verification
+- Kết quả kiểm chứng của phiên Rust được ghi trong [báo cáo triển khai](docs/design/FLYING-LOGS-LIVE-RUST-VERIFICATION.md), tách khỏi baseline 0.7.0.
+
+## [0.7.0] - 2026-12-03
+
+> Agent: Codex · Session Ref: flying-logs-20261203
+
+### Added
+- Cửa sổ desktop native Windows neo trên workarea ngay trên taskbar; toggle Always on top, thu gọn 5 / mở rộng 15 dòng và tabs Req / Prompt / Session.
+- Adapter metadata SQLite chỉ đọc, tải nền một worker, coalesce chuyển tab, chống kết quả cũ, trạng thái loading/empty/lỗi và cleanup khi đóng.
+- `nhctl flying-logs [--db PATH]`, GUI entrypoint `nh-router-flying-logs`, `pythonw -m app.cli.flying_logs`, launcher `.pyw`, và menu **Mở cửa sổ Log nổi** trên Tray; singleton theo DB và dọn tiến trình con khi thoát tray.
+- Đặc tả [FLYING-LOGS-SPEC](docs/design/FLYING-LOGS-SPEC.md); bốn Micro-Atoms L4a_cli.
+
+### Changed
+- Đồng bộ backend/package/docs/UI artifact `0.7.0`; không đổi Web UI source hoặc logic routing/cache.
+
+### Verification
+- Final targeted integration: `89 passed, 1 deselected` (`B10` vì đồng bộ version/UI artifact), exit `0`; gồm bốn atoms mới, Tray/CLI runtime, kiến trúc và design spec.
+- Web UI: `213/213` Vitest PASS (`45` files), `npm run build` PASS; artifact đã kiểm marker `0.7.0`.
+- Cửa sổ Windows thật: đủ `5/15` dòng, giữ cạnh dưới cách taskbar `12px`; đo native topmost `on/off/on`. Test DB tạm kiểm thứ tự mới nhất, read-only, redaction, deadline và cancellation/mixed-error.
+- Native test dùng một session Tcl/Tk interpreter + withdrawn Toplevels; loại bỏ lỗi tái khởi tạo Tcl trong lượt targeted cuối. Không skip hoặc cài cơ chế retry tự động để che lỗi.
+- Full regression khởi chạy khi implementation còn đang hoàn thiện: `1347 passed, 3 failed, 1 deselected` (1190.25s). Ba lỗi là test deadline đang RED, khởi tạo lại Tcl và CLI help subprocess timeout 20s. Sau khi chốt source/fixture, chạy lại đúng ba test trên mã cuối đạt `3 passed` (5.39s), gồm smoke CLI với nguyên timeout 20s; không nới assertion hoặc timeout. Không tuyên bố full suite lần hai trên mã cuối.
+- Chưa nghiệm thu phần cứng nhiều màn hình/DPI hỗn hợp và tương tác menu pystray thật; không tự khởi động lại tray/server, không sửa DB live.
+
+
 ## [0.6.2] - 2026-12-02
 
 ### Fixed

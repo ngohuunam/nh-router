@@ -177,3 +177,28 @@ def test_rem01_attempt_none_values_coerce_safely(tmp_path: Path) -> None:
             (pk,),
         ).fetchone()
         assert tuple(row) == (1, "", "upstream_call", 0, "", 0, 0, 0.0, "exact", 0.0, 1234.5, 0)
+
+
+@pytest.mark.parametrize('sid,tid', [('sk-session-11111111', 'normal-turn'), ('normal-session', 'sk-turn-11111111')])
+def test_identity_redaction_preserves_distinct_linkage_and_fresh_hydration(tmp_path, sid, tid):
+    from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageStore
+    from app.atoms.L3_protocol_bridge.inbound_session_freeze import resolve_session_id, resolve_turn_id
+    db = tmp_path / 'identity.db'
+    init_database(db)
+    pairs = [(sid, tid), (sid.replace('11111111', '22222222'), tid.replace('11111111', '22222222'))]
+    with transaction(db) as conn:
+        for i, (raw_sid, raw_tid) in enumerate(pairs):
+            headers = {'x-session-id': raw_sid, 'x-turn-id': raw_tid}
+            actual_sid, ss, _ = resolve_session_id(headers, {}, client_id='client')
+            actual_tid, ts = resolve_turn_id(headers, {}, request_id=f'identity-{i}')
+            record_request_log(conn, {'request_id': f'identity-{i}', 'session_id': actual_sid, 'turn_id': actual_tid,
+                                     'session_source': ss, 'turn_source': ts, 'provider_id': 'P', 'leg_id': 'L',
+                                     'client_label': 'sk-real-metadata-11111111'})
+        rows = conn.execute('SELECT session_id,turn_id FROM request_logs ORDER BY id').fetchall()
+        assert [tuple(row) for row in rows] == pairs
+        assert conn.execute('SELECT COUNT(*) FROM request_logs r JOIN sessions s ON r.session_id=s.session_id').fetchone()[0] == 2
+        assert 'sk-real-metadata-11111111' not in conn.execute('SELECT client_label FROM request_logs').fetchone()[0]
+    for actual_sid, actual_tid in pairs:
+        usage = TurnUsageStore().get_turn_usage(db, actual_sid, actual_tid, 'header', 'header')
+        assert usage.leg_used('L') == 1
+        assert usage.leg_used('L', scope='session') == (2 if sid == 'normal-session' else 1)

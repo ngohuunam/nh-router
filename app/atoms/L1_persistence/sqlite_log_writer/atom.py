@@ -11,21 +11,18 @@ from typing import Any
 from weakref import WeakKeyDictionary
 from app.atoms.L0_foundation.crypto_aead import redact_secrets
 from app.atoms.L0_foundation.log_correlation import utc_iso_ms
-from app.atoms.L1_persistence.logs_filter_spec import build_request_logged_sse_data
+from app.atoms.L1_persistence.repo_logs_live import build_live_logged_events
 from app.atoms.L1_persistence.repo_logs_diagnostics import fetch_attempt_id_map, insert_diagnostic_events, insert_system_events
 from app.atoms.L1_persistence.repo_logs_tags_wallet import run_wal_checkpoint_autocommit
 from app.atoms.L1_persistence.repo_logs_write import record_request_log
 from app.atoms.L1_persistence.sqlite_tx import DbPath, SqliteTxError, transaction
 from app.config import get_settings
-
 LOGGER = logging.getLogger("app.sqlite_log_writer")
 _REGISTRY_LOCK = threading.Lock()
 _LOOP_WRITERS: WeakKeyDictionary[asyncio.AbstractEventLoop, AsyncSqliteLogWriter] = WeakKeyDictionary()
-
 def register_loop_writer(loop: asyncio.AbstractEventLoop, writer: AsyncSqliteLogWriter | None) -> None:
     with _REGISTRY_LOCK:
         _LOOP_WRITERS.pop(loop, None) if writer is None else _LOOP_WRITERS.__setitem__(loop, writer)
-
 def get_active_log_writer() -> AsyncSqliteLogWriter | None:
     try:
         loop = asyncio.get_running_loop()
@@ -33,12 +30,9 @@ def get_active_log_writer() -> AsyncSqliteLogWriter | None:
         return None
     with _REGISTRY_LOCK:
         return _LOOP_WRITERS.get(loop)
-
-def _sse_logged_payload(ld: Mapping[str, Any], pk: int) -> dict[str, Any]:
-    return {"event": "request_logged", "data": build_request_logged_sse_data(ld, log_pk=pk)}
 def _flush_span(
     conn: sqlite3.Connection, span: Sequence[tuple[str, dict[str, Any]]], default_secrets: tuple[str, ...],
-) -> tuple[list[tuple[Any, dict[str, Any]]], list[tuple[asyncio.Future[int | None], int | None]]]:
+) -> tuple[list[tuple[Any, tuple[int, tuple[str, ...]]]], list[tuple[asyncio.Future[int | None], int | None]]]:
     callbacks, futs, diag_items, sys_items = [], [], [], []
     for kind, payload in span:
         if kind == "request_bundle":
@@ -47,7 +41,7 @@ def _flush_span(
             if diags := payload["diagnostic_events"]:
                 insert_diagnostic_events(conn, diags, request_log_id=pk, attempt_id_map=fetch_attempt_id_map(conn, pk), known_secrets=secs)
             if (cb := payload.get("on_request_logged")) is not None:
-                callbacks.append((cb, _sse_logged_payload(ld, pk)))
+                callbacks.append((cb, (pk, (*default_secrets, *secs))))
             if (df := payload.get("done_fut")) is not None:
                 futs.append((df, pk))
         elif kind == "diagnostic_event":
@@ -61,7 +55,7 @@ def _flush_span(
     return callbacks, futs
 def _flush_batch_sync(
     db_path: DbPath, batch: Sequence[tuple[str, dict[str, Any]]], default_secrets: tuple[str, ...],
-) -> tuple[list[tuple[Any, dict[str, Any]]], list[tuple[asyncio.Future[int | None], int | None]], int, int, bool]:
+) -> tuple[list[tuple[Any, tuple[int, tuple[str, ...]]]], list[tuple[asyncio.Future[int | None], int | None]], int, int, bool]:
     all_futs = [p["done_fut"] for k, p in batch if k == "request_bundle" and p.get("done_fut") is not None]
     try:
         with transaction(db_path) as conn:
@@ -100,11 +94,14 @@ class AsyncSqliteLogWriter:
         self._queue: asyncio.Queue[tuple[str, dict[str, Any]] | None] | None = None
         self._worker_task: asyncio.Task[None] | None = None
         self._inflight: asyncio.Future[Any] | None = None
-
+        self._publications: asyncio.Queue[Any]
+        self._publisher_task: asyncio.Task[None] | None = None
     async def start(self) -> None:
         if self._worker_task is not None and not self._worker_task.done():
             return
         self._closing, self._queue = False, asyncio.Queue(maxsize=self.maxsize)
+        self._publications = asyncio.Queue(maxsize=self.maxsize)
+        self._publisher_task = asyncio.create_task(self._publish_loop())
         self._worker_task = asyncio.create_task(self._worker_loop())
     def _record_drop(self, kind: str, reason: str, payload_hint: str = "") -> None:
         self.dropped_count += 1
@@ -147,26 +144,33 @@ class AsyncSqliteLogWriter:
                 "event_code": "NH_SYS_LOG_WRITER_DROPPED", "message_redacted": f"Dropped {delta} log items due to queue saturation",
                 "details": {"dropped_delta": delta, "dropped_total": self.dropped_count, "queue_size": self._queue.qsize()},
             }}))
-        fut_t = asyncio.get_running_loop().run_in_executor(None, _flush_batch_sync, self.db_path, batch, self.known_secrets)
-        self._inflight = fut_t
-        try:
-            callbacks, futs, flushed_n, failed_n, ok_any = await asyncio.shield(fut_t)
-        finally:
-            if self._inflight is fut_t and fut_t.done():
-                self._inflight = None
+        self._inflight = ft = asyncio.get_running_loop().run_in_executor(None, _flush_batch_sync, self.db_path, batch, self.known_secrets)
+        callbacks, futs, flushed_n, failed_n, ok_any = await asyncio.shield(ft)
+        self._inflight = None
         if not ok_any and delta > 0:
             self._dropped_since_report += delta
         self.flushed_count, self.dropped_count = self.flushed_count + flushed_n, self.dropped_count + failed_n
-        for cb, ev in callbacks:
-            try:
-                res = cb(ev)
-                if inspect.isawaitable(res):
-                    await res
-            except Exception as exc:
-                LOGGER.warning("Post-commit on_request_logged failed: %s", exc)
         for fut, res_pk in futs:
             if not fut.done():
                 fut.set_result(res_pk)
+        if callbacks:
+            await self._publications.put(callbacks)
+    async def _publish_loop(self) -> None:
+        while (callbacks := await self._publications.get()) is not None:
+            try:
+                events = await asyncio.to_thread(build_live_logged_events, self.db_path, [item for _, item in callbacks])
+            except Exception:
+                LOGGER.warning("Post-commit snapshot failed", exc_info=False)
+                continue
+            for (cb, _), ev in zip(callbacks, events, strict=True):
+                if ev is None:
+                    continue
+                try:
+                    res = cb(ev)
+                    if inspect.isawaitable(res):
+                        await res
+                except Exception:
+                    LOGGER.warning("Post-commit on_request_logged failed", exc_info=False)
     def _resolve_pending_futs(self, extra: Sequence[tuple[str, dict[str, Any]]] = ()) -> None:
         while self._queue is not None and not self._queue.empty():
             if (rem := self._queue.get_nowait()) is not None:
@@ -183,35 +187,25 @@ class AsyncSqliteLogWriter:
                     break
                 pending, stop_after = [item], False
                 await asyncio.sleep(0)
-                while len(pending) < self.batch_size and not self._queue.empty():
-                    if (nxt := self._queue.get_nowait()) is None:
+                deadline = time.monotonic() + self.flush_interval_ms / 1000.0
+                while len(pending) < self.batch_size:
+                    if not self._queue.empty():
+                        nxt = self._queue.get_nowait()
+                    elif any(k == "request_bundle" and p.get("done_fut") is not None for k, p in pending):
+                        break
+                    else:
+                        try:
+                            nxt = await asyncio.wait_for(self._queue.get(), max(0, deadline - time.monotonic()))
+                        except TimeoutError:
+                            break
+                    if nxt is None:
                         stop_after = True
                         break
                     pending.append(nxt)
-                has_w = any(k == "request_bundle" and p.get("done_fut") is not None for k, p in pending)
-                if not stop_after and not has_w and len(pending) < self.batch_size:
-                    deadline = time.monotonic() + (self.flush_interval_ms / 1000.0)
-                    while len(pending) < self.batch_size and (rem := deadline - time.monotonic()) > 0:
-                        try:
-                            nxt = await asyncio.wait_for(self._queue.get(), timeout=rem)
-                        except TimeoutError:
-                            break
-                        if nxt is None:
-                            stop_after = True
-                            break
-                        pending.append(nxt)
-                        if nxt[0] == "request_bundle" and nxt[1].get("done_fut") is not None:
-                            break
                 await self._flush_batch(pending)
                 pending = []
                 if stop_after:
                     break
-            while not self._queue.empty():
-                if (rem_item := self._queue.get_nowait()) is not None:
-                    pending.append(rem_item)
-            if pending:
-                await self._flush_batch(pending)
-                pending = []
         finally:
             self._resolve_pending_futs(pending)
     async def flush_and_close(self, timeout_s: float = 5.0) -> dict[str, int]:
@@ -219,13 +213,11 @@ class AsyncSqliteLogWriter:
         if self._queue is None or self._worker_task is None:
             return {"flushed": self.flushed_count, "dropped": self.dropped_count}
         deadline = time.monotonic() + max(0.1, float(timeout_s))
-        while self._queue.full() and not self._worker_task.done() and time.monotonic() < deadline:
-            await asyncio.sleep(0.005)
-        with suppress(asyncio.QueueFull):
-            self._queue.put_nowait(None)
         try:
-            if not self._worker_task.done():
-                await asyncio.wait_for(self._worker_task, timeout=max(0.05, deadline - time.monotonic()))
+            async with asyncio.timeout(max(0.05, deadline - time.monotonic())):
+                if not self._worker_task.done():
+                    await self._queue.put(None)
+                    await self._worker_task
         except TimeoutError:
             self._worker_task.cancel()
             with suppress(asyncio.CancelledError):
@@ -237,6 +229,17 @@ class AsyncSqliteLogWriter:
             with suppress(BaseException):
                 await asyncio.wait_for(asyncio.shield(self._inflight), timeout=0.5)
         self._resolve_pending_futs()
+        if self._publisher_task is not None:
+            try:
+                async with asyncio.timeout(max(0.05, deadline - time.monotonic())):
+                    await self._publications.put(None)
+                    await self._publisher_task
+            except TimeoutError:
+                self._publisher_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await self._publisher_task
+            while not self._publications.empty():
+                self._publications.get_nowait()
         return {"flushed": self.flushed_count, "dropped": self.dropped_count}
 def write_system_event_sync(db_path: DbPath, event: Mapping[str, Any], *, known_secrets: Iterable[str] = ()) -> bool:
     try:

@@ -13,7 +13,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 from app.atoms.L0_foundation.crypto_aead import redact_secrets
-
+_IDENTITY_FIELDS = frozenset('request_id trace_id session_id turn_id client_id provider_id leg_id template_id key_fingerprint'.split())
 _ERR_OUTCOMES = ("final_error", "gate_blocked_all")
 _EMPTY_STR_COLS = (
     "client_id",
@@ -160,7 +160,6 @@ def upsert_session(
         ),
     )
 
-
 def record_request_log(
     conn: sqlite3.Connection,
     log_data: Mapping[str, Any],
@@ -203,6 +202,9 @@ def record_request_log(
         "output_tokens": out,
         "total_tokens": inp + out,
     }
+    for key, value in row.items():
+        row[key] = (redact_secrets(value, known_secrets=secrets_t)
+                    if isinstance(value, str) and key not in _IDENTITY_FIELDS else value)
     cols_sql = ", ".join(row)
     placeholders = ",".join("?" * len(row))
     cur = conn.execute(f"INSERT INTO request_logs ({cols_sql}) VALUES ({placeholders})", tuple(row.values()))

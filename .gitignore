@@ -13,4 +13,5 @@ dist/
 data/
 *.egg-info/
 *.lnk
+/desktop/flying-logs/target/
 

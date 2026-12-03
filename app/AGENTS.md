@@ -1,6 +1,14 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.6.2-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.7.3-greenfield`)
 
-**Phiên bản hiện hành `0.6.2` (2026-12-02):** Sửa CloudCode encoding khi thiếu decoder, argument launcher Windows và snapshot-only Codex refresh; giữ DB-authoritative refresh và cache identity. Xem [hồ sơ audit §10](../docs/BUG-AUDIT-0.6.0.md#10-kết-quả-vá-bổ-sung-062).
+**Phiên bản hiện hành `0.7.3` (2026-12-03):** Native title/footer lấy version Cargo, bổ sung guard chống lệch version. Kiểm chứng cuối và giới hạn H-01..H-04 tại [audit §10](../docs/BUG-AUDIT-0.7.1.md). Phiên 0.7.2 bên dưới là lịch sử.
+
+**Bản vá trước `0.7.2` (2026-12-03):** Vá FL-AUD-01..05: giữ identity log khi redaction, publication sau commit có giới hạn và ack riêng, exact group lookup, launcher theo endpoint và geometry DPI native. Bằng chứng mới ghi tại [audit](../docs/BUG-AUDIT-0.7.1.md).
+
+**Baseline `0.7.1` (2026-12-03):** Backend bundle SSE schema v1 dùng read model chung API và chỉ phát sau commit; CLI/tray mở executable Rust qua stdin cấu hình kín. Kết quả test mới và atoms bổ sung được ghi sau kiểm chứng; giữ lịch sử Tk 0.7.0.
+
+**Baseline `0.7.0` (2026-12-03):** Thêm 4 atoms L4a_cli `cli_flying_logs`, `cli_flying_platform`, `cli_flying_window`, `cli_flying_app` cho desktop log nổi chỉ đọc; `nhctl flying-logs`, launcher pythonw và menu tray. Đặc tả: [FLYING-LOGS-SPEC](../docs/design/FLYING-LOGS-SPEC.md).
+
+**Bản vá trước `0.6.2` (2026-12-02):** Sửa CloudCode encoding khi thiếu decoder, argument launcher Windows và snapshot-only Codex refresh; giữ DB-authoritative refresh và cache identity. Xem [hồ sơ audit §10](../docs/BUG-AUDIT-0.6.0.md#10-kết-quả-vá-bổ-sung-062).
 
 **Bản vá `0.6.1` (2026-12-02):** Sửa audit AGY-AUD-01..15 theo [hồ sơ RED/GREEN](../docs/BUG-AUDIT-0.6.0.md), giữ sticky credential/cache identity. Đồng bộ UI build `0.6.1`.
 
@@ -206,6 +214,42 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **v0.5.10 Resume** | `L3_protocol_bridge` | 128 | `L3_protocol_bridge/inbound_history_turns` | `test_L3_inbound_history_turns.py` | `APPROVED` (`141L`, `15/15`) |
 | **v0.5.15 Users** | `L1_persistence` | 129 | `L1_persistence/ui_users_store` | `test_L1_ui_users_store.py` | `APPROVED` (`224L`, `6/6`) |
 | **v0.5.15 Users** | `L4b_http` | 130 | `L4b_http/http_ui_users` | `test_L4b_http_ui_users.py` | `APPROVED` (`90L`, `4/4`) |
+
+
+### Bổ sung desktop `0.7.0` (2026-12-03)
+
+Hiện có `150/150` atoms (baseline `146` + `4` desktop). Targeted integration cuối: `89 passed, 1 deselected` (B10 do version/UI build); bốn atoms mới có tổng `45` test PASS, kiến trúc `9/9`, design spec `15/15`. Không dùng số liệu full-suite cũ làm kết quả release này.
+
+| # | Atom `L4a_cli/` | Test File `tests/atoms/` | Kết quả |
+|---|---|---|---|
+| 147 | `cli_flying_logs` | `test_L4a_cli_flying_logs.py` | `APPROVED` (`107L`, `26/26`) |
+| 148 | `cli_flying_platform` | `test_L4a_cli_flying_platform.py` | `APPROVED` (`151L`, `6/6`) |
+| 149 | `cli_flying_window` | `test_L4a_cli_flying_window.py` | `APPROVED` (`198L`, `6/6`) |
+| 150 | `cli_flying_app` | `test_L4a_cli_flying_app.py` | `APPROVED` (`87L`, `7/7`) |
+
+### Vá audit Flying Logs `0.7.2` (2026-12-03)
+
+FL-AUD-01..05 đã có regression RED/GREEN trên code dirty hiện hành; giữ `152` atoms, không đổi schema SSE v1 hay routing/cache identity. Bằng chứng từng lỗi, benchmark trước–sau và giới hạn kiểm chứng tại [audit §8](../docs/BUG-AUDIT-0.7.1.md). Các số liệu `0.7.1` dưới đây là lịch sử.
+
+| Atom được sửa | Kết quả test hiện hành |
+|---|---|
+| `L1_persistence/repo_logs_write` | `7/7` PASS; identity/correlation và metadata redaction |
+| `L1_persistence/repo_logs_live` | `25/25` PASS; exact lookup, shared batch, catalog identity/limit targets |
+| `L1_persistence/logs_filter_spec` | `5/5` PASS; public CSV giữ nguyên, internal exact equality |
+| `L1_persistence/sqlite_log_writer` | `9/9` PASS; commit ack độc lập, bounded FIFO, failure/drain |
+| `L4a_cli/cli_flying_app` | `13/13` PASS; live endpoint replacement và cleanup |
+| `L4a_cli/cli_tray_app` | `8/8` PASS; controller + wrapper thật với fake process |
+
+### Bổ sung live Rust/Slint `0.7.1` (2026-12-03)
+
+Hiện có `152/152` atoms (baseline `150` + `L1_persistence/repo_logs_live` + `L4a_cli/cli_flying_native`). Full regression cuối mã: `1135 passed, 1 deselected` (`B10` vì `ui/` dirty sẵn có) trong `176.71s` — gồm `tests/atoms/`, `tests/integration/` và `tests/test_design_spec.py`. Không dùng lại số liệu `0.7.0`.
+
+| # | Atom | Test File `tests/atoms/` | Kết quả |
+|---|---|---|---|
+| 151 | `L1_persistence/repo_logs_live` | `test_L1_repo_logs_live.py` | `APPROVED` (`93L`, `16/16` collected in `7` test functions) |
+| 152 | `L4a_cli/cli_flying_native` | `test_L4a_cli_flying_native.py` | `APPROVED` (`79L`, `12/12`) |
+
+Sửa đổi trong `0.7.1`: `L1_persistence/sqlite_log_writer` (callback sau commit trả `(pk, secrets)`), `L1_persistence/repo_logs_write` (redaction đệ quy toàn bộ chuỗi metadata trước `INSERT`), `L3_protocol_bridge/stream_log_flusher` (chỉ phát `request_logged` schema v1 khi `log_pk` đã commit), `L4a_cli/cli_flying_app` (`11/11`, launcher native + `--db` từ chối), `L4a_cli/cli_tray_app` (`7/7`, mở native theo endpoint động). Hợp đồng: `docs/design/flying-logs-schema-v1.json`; fixture: `tests/fixtures/flying-logs/request-logged-v1.json`; kiểm chứng đầu-cuối: `tests/integration/test_flying_live_contract.py` và `docs/design/FLYING-LOGS-LIVE-RUST-VERIFICATION.md`.
 
 ---
 

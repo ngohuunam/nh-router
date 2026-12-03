@@ -168,6 +168,7 @@ def build_request_where(
     attempt_kind: str = "", gate_reason: str = "", script_action: str = "", error_code: str = "",
     min_latency_ms: Any = None, max_latency_ms: Any = None, min_cost_vnd: Any = None, max_cost_vnd: Any = None,
     min_tokens: Any = None, max_tokens: Any = None, turn_view: bool = False, ignore_outcome: bool = False,
+    exact_session_id: str | None = None, exact_turn_id: str | None = None,
 ) -> tuple[str, list[Any]]:
     clauses, args = [], []
     if q_clean := str(q or "").strip():
@@ -241,4 +242,8 @@ def build_request_where(
         if (num := _opt_float(raw_v, nm)) is not None:
             clauses.append(f"{col} {op} ?")
             args.append(int(num) if "tokens" in nm else num)
+    for col, value in (("session_id", exact_session_id), ("turn_id", exact_turn_id)):
+        if value is not None:
+            clauses.append(f"r.{col} = ?")
+            args.append(value)
     return (f" WHERE {' AND '.join(clauses)}" if clauses else ""), args

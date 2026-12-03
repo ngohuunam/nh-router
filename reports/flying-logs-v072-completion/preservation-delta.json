@@ -1,0 +1,25 @@
+{
+  "changed_from_session_baseline": [
+    "desktop/flying-logs/Cargo.lock",
+    "desktop/flying-logs/Cargo.toml",
+    "desktop/flying-logs/README.md",
+    "desktop/flying-logs/src/main.rs",
+    "desktop/flying-logs/ui/main.slint",
+    "docs/BUG-AUDIT-0.7.1.md",
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "README.md",
+    "SPEC.md",
+    "app/AGENTS.md",
+    "app/__init__.py",
+    "pyproject.toml",
+    "tests/test_design_spec.py",
+    "ui/AGENTS.md",
+    "ui/package-lock.json",
+    "ui/package.json"
+  ],
+  "missing_from_baseline": [],
+  "changed_after_source_freeze": [
+    "docs/BUG-AUDIT-0.7.1.md"
+  ]
+}

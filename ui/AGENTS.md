@@ -1,6 +1,14 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Phiên bản hiện hành `0.6.2` (2026-12-02):** Đồng bộ version với ba bản vá backend/launcher sau review; không đổi UI source trong phiên này. Kết quả build/kiểm chứng hiện hành tại [audit §10](../docs/BUG-AUDIT-0.6.0.md#10-kết-quả-vá-bổ-sung-062).
+**Phiên bản hiện hành `0.7.3` (2026-12-03):** Native title/footer lấy version Cargo, bổ sung guard chống lệch version. Kiểm chứng cuối và giới hạn H-01..H-04 tại [audit §10](../docs/BUG-AUDIT-0.7.1.md). Phiên 0.7.2 bên dưới là lịch sử.
+
+**Bản vá trước `0.7.2` (2026-12-03):** Đồng bộ package/build với bản vá FL-AUD-01..05. Kết quả kiểm chứng mới tại [audit](../docs/BUG-AUDIT-0.7.1.md); giữ nguyên hành vi consumer Web UI.
+
+**Baseline `0.7.1` (2026-12-03):** Đồng bộ package/build với backend SSE schema v1 và cửa sổ Rust + Slint. Không thay đổi `ui/src/`; Web UI vẫn tải lại theo cơ chế live hiện có, chưa dùng bundle để upsert tại chỗ.
+
+**Baseline `0.7.0` (2026-12-03):** Đồng bộ package/build 0.7.0 với cửa sổ log nổi native Windows; không thay đổi `ui/src/`. Xem [FLYING-LOGS-SPEC](../docs/design/FLYING-LOGS-SPEC.md).
+
+**Bản vá trước `0.6.2` (2026-12-02):** Đồng bộ version với ba bản vá backend/launcher sau review; không đổi UI source trong phiên này. Kết quả build/kiểm chứng hiện hành tại [audit §10](../docs/BUG-AUDIT-0.6.0.md#10-kết-quả-vá-bổ-sung-062).
 
 **Bản vá `0.6.1` (2026-12-02):** Clone BYOM mặc định disabled và alias rỗng; giữ edit/key-copy và kiểm payload reserved client cho fresh sync. `213/213` Vitest PASS across `45` files; `npm run build` PASS → `ui/dist/` `0.6.1`. Chưa kiểm browser live; xem [audit](../docs/BUG-AUDIT-0.6.0.md).
 

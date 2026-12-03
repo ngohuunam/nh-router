@@ -2,6 +2,10 @@
 from __future__ import annotations
 
 import asyncio
+import threading
+
+import pytest
+import app.atoms.L1_persistence.sqlite_log_writer.atom as writer_atom
 from pathlib import Path
 
 from app.atoms.L0_foundation.log_correlation import utc_iso_ms
@@ -163,4 +167,153 @@ def test_flush_and_close_full_queue_and_cancelled_worker_resolves_futures(tmp_pa
 
     ab_done, ab_res = asyncio.run(_run_abnormal_exit())
     assert ab_done is True and ab_res is None
+
+
+def test_commit_ack_and_next_batch_are_independent_of_publication(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    db = tmp_path / 'publication.db'
+    init_database(db)
+    entered, release = threading.Event(), threading.Event()
+    from app.atoms.L1_persistence.repo_logs_live import build_live_logged_event as original
+
+    def slow_single(*args, **kwargs):
+        entered.set()
+        assert release.wait(5), 'test did not release snapshot builder'
+        return original(*args, **kwargs)
+
+    def slow_batch(path, requests):
+        return [slow_single(path, pk, known_secrets=secrets) for pk, secrets in requests]
+
+    monkeypatch.setattr(writer_atom, 'build_live_logged_event', slow_single, raising=False)
+    monkeypatch.setattr(writer_atom, 'build_live_logged_events', slow_batch, raising=False)
+
+    async def run() -> None:
+        writer = AsyncSqliteLogWriter(db, batch_size=2)
+        await writer.start()
+        seen = []
+        loop = asyncio.get_running_loop()
+        first = [loop.create_future() for _ in range(2)]
+        for i, fut in enumerate(first):
+            assert writer.enqueue_request_bundle({'request_id': f'first-{i}', 'status_code': 200},
+                                                 done_fut=fut, on_request_logged=seen.append)
+        try:
+            assert await asyncio.to_thread(entered.wait, 2)
+            with read_connection(db) as conn:
+                assert get_request_detail(conn, 'first-0') is not None
+            assert all(f.done() for f in first), 'SQL committed but acknowledgement waits for snapshot'
+            second = loop.create_future()
+            assert writer.enqueue_request_bundle({'request_id': 'second', 'status_code': 200},
+                                                 done_fut=second, on_request_logged=seen.append)
+            assert isinstance(await asyncio.wait_for(asyncio.shield(second), 2), int)
+            assert seen == []
+        finally:
+            release.set()
+            await writer.flush_and_close()
+        assert [ev['data']['request_id'] for ev in seen] == ['first-0', 'first-1', 'second']
+        assert all(isinstance(f.result(), int) for f in first)
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('failure', ['sql', 'snapshot', 'callback'])
+def test_publication_failure_resolves_futures_and_continues(tmp_path: Path, monkeypatch, failure: str) -> None:
+    db = tmp_path / 'failures.db'
+    init_database(db)
+    original = writer_atom.build_live_logged_events
+    builds = []
+
+    def builder(path, items):
+        builds.append(items)
+        if failure == 'snapshot' and len(builds) == 1:
+            raise RuntimeError('snapshot failure')
+        return original(path, items)
+
+    monkeypatch.setattr(writer_atom, 'build_live_logged_events', builder)
+
+    async def run() -> None:
+        writer = AsyncSqliteLogWriter(db, batch_size=1)
+        await writer.start()
+        seen = []
+        first_built = asyncio.Event()
+
+        def callback(event):
+            first_built.set()
+            if failure == 'callback':
+                raise RuntimeError('callback failure')
+            seen.append(event)
+
+        bad = asyncio.get_running_loop().create_future()
+        assert writer.enqueue_request_bundle({'request_id': 'bad', 'status_code': 200},
+                                             attempts=[{'attempt_no': 'bad'}] if failure == 'sql' else [],
+                                             done_fut=bad, on_request_logged=callback)
+        pk = await asyncio.wait_for(bad, 2)
+        assert (pk is None) == (failure == 'sql')
+        # FIFO builder failure is consumed before the following publication on close.
+        good = asyncio.get_running_loop().create_future()
+        assert writer.enqueue_request_bundle({'request_id': 'good', 'status_code': 200},
+                                             done_fut=good, on_request_logged=seen.append)
+        assert isinstance(await asyncio.wait_for(good, 2), int)
+        stats = await writer.flush_and_close()
+        assert [ev['data']['request_id'] for ev in seen] == ['good']
+        assert stats == {'flushed': 1 if failure == 'sql' else 2, 'dropped': 1 if failure == 'sql' else 0}
+        assert writer._publisher_task.done()
+
+    asyncio.run(run())
+
+
+def test_publication_queue_is_bounded_and_close_drains_in_order(tmp_path: Path) -> None:
+    db = tmp_path / 'bounded.db'
+    init_database(db)
+
+    async def run() -> None:
+        writer = AsyncSqliteLogWriter(db, batch_size=1, maxsize=16)
+        await writer.start()
+        entered, release = asyncio.Event(), asyncio.Event()
+        seen = []
+
+        async def callback(event):
+            entered.set()
+            await release.wait()
+            seen.append(event['data']['request_id'])
+
+        for i in range(18):
+            fut = asyncio.get_running_loop().create_future()
+            assert writer.enqueue_request_bundle({'request_id': f'bounded-{i}', 'status_code': 200},
+                                                 done_fut=fut, on_request_logged=callback)
+            assert isinstance(await asyncio.wait_for(fut, 2), int)
+            if i == 0:
+                await asyncio.wait_for(entered.wait(), 2)
+        assert writer._publications.maxsize == writer._publications.qsize() == 16
+        assert seen == []
+        release.set()
+        assert await writer.flush_and_close() == {'flushed': 18, 'dropped': 0}
+        assert seen == [f'bounded-{i}' for i in range(18)]
+        assert writer._publications.empty() and writer._publisher_task.done()
+
+    asyncio.run(run())
+
+
+def test_close_deadline_cancels_blocked_publication_after_commit(tmp_path: Path) -> None:
+    db = tmp_path / 'deadline.db'
+    init_database(db)
+
+    async def run() -> None:
+        writer = AsyncSqliteLogWriter(db, batch_size=1)
+        await writer.start()
+        entered = asyncio.Event()
+
+        async def callback(event):
+            entered.set()
+            await asyncio.Event().wait()
+
+        fut = asyncio.get_running_loop().create_future()
+        assert writer.enqueue_request_bundle({'request_id': 'committed', 'status_code': 200},
+                                             done_fut=fut, on_request_logged=callback)
+        assert isinstance(await asyncio.wait_for(fut, 2), int)
+        await asyncio.wait_for(entered.wait(), 2)
+        assert await writer.flush_and_close(timeout_s=0.1) == {'flushed': 1, 'dropped': 0}
+        assert writer._publisher_task.cancelled()
+        assert isinstance(fut.result(), int)
+        assert writer._publications.empty()
+
+    asyncio.run(run())
 

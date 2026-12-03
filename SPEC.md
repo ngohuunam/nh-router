@@ -1,6 +1,14 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.6.2` (`v0.6.2-greenfield`)
+**Phiên bản:** `0.7.3` (`v0.7.3-greenfield`)
+
+**Bản vá 0.7.3 (2026-12-03):** Native title/footer lấy version từ Cargo thay cho literal cũ 0.7.1; mở rộng guard version và hoàn tất kiểm chứng H-01..H-04 tại [audit §10](docs/BUG-AUDIT-0.7.1.md#10-bàn-giao-và-hoàn-tất-h-01h-04).
+
+**Bản vá 0.7.2 (2026-12-03):** Khắc phục FL-AUD-01..05 của log nổi live: bảo toàn identity khi redaction, tách xác nhận commit khỏi publication có giới hạn, lookup nhóm theo ID chính xác, đổi endpoint child theo tray và tính hình học theo logical pixels. Bằng chứng RED/GREEN và giới hạn kiểm chứng tại [audit 0.7.1](docs/BUG-AUDIT-0.7.1.md).
+
+**Bản mới 0.7.1 (2026-12-03):** Log nổi live Rust + Slint, bundle SSE schema v1 sau commit và launcher theo endpoint. Theo [đặc tả live](docs/design/FLYING-LOGS-LIVE-RUST-SPEC.md); kết quả kiểm chứng ghi riêng, không kế thừa số test baseline. Consumer Web UI giữ hành vi hiện có trong milestone này.
+
+**Tính năng mới 0.7.0 (2026-12-03):** Cửa sổ log nổi native Windows neo trên taskbar, luôn ở trên cùng bật/tắt, thu gọn 5 dòng / mở rộng 15 dòng và ba tab Req / Prompt / Session. Mở từ System Tray hoặc `nhctl flying-logs`; tải metadata nền qua SQLite chỉ đọc, singleton theo DB. Thêm 4 Micro-Atoms L4a_cli; xem [FLYING-LOGS-SPEC.md](docs/design/FLYING-LOGS-SPEC.md).
 
 **Bản vá 0.6.2:** Sửa ba lỗi review bổ sung: header/body CloudCode tương thích khi thiếu decoder compression tùy chọn; launcher Windows giữ nguyên argument chứa khoảng trắng; Codex refresh hoạt động với snapshot-only caller không truyền DB. Kiểm chứng hiện hành được ghi riêng tại [hồ sơ audit §10](docs/BUG-AUDIT-0.6.0.md#10-kết-quả-vá-bổ-sung-062).
 

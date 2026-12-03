@@ -1,0 +1,138 @@
+import { Button, ScrollView, AboutSlint, Palette } from "std-widgets.slint";
+export struct LogRow { clock: string, label: string, tokens: string, cache: string, cost: string, counter: string, status: string, details: string, severity: int }
+component SmallButton inherits Button {
+    min-width: 28px; min-height: 22px;
+    Tooltip { text: @markdown("\{root.accessible-label != "" ? root.accessible-label : root.text}"); }
+}
+export component FlyingLogs inherits Window {
+    in property <string> app-version;
+    title: "NH Router — Flying Logs v" + root.app-version;
+    no-frame: true;
+    always-on-top: root.pinned;
+    resize-border-width: 4px;
+    // Geometry is computed from the monitor workarea in Rust before the window is
+    // mapped; these are only fallbacks. Compact = 4 single-line rows + 90px chrome.
+    preferred-width: 640px;
+    preferred-height: 178px;
+    min-width: 380px;
+    min-height: 150px;
+    background: Palette.background;
+    default-font-family: "Segoe UI";
+    default-font-size: 12px;
+    in property <[LogRow]> rows;
+    in-out property <int> tab: 0;
+    in-out property <bool> expanded: false;
+    in-out property <bool> pinned: true;
+    in-out property <bool> about-visible: false;
+    in-out property <string> selected-details: "";
+    in property <string> connection-status: "Đang chờ request mới";
+    callback close-requested();
+    callback change-tab(int);
+    callback expand-requested(bool);
+    callback select-row(int);
+    key-focus := FocusScope {
+    border := Rectangle {
+        border-width: 1px;
+        border-color: Palette.border;
+        VerticalLayout {
+            padding: 5px;
+            spacing: 2px;
+            HorizontalLayout {
+                height: 24px;
+                spacing: 3px;
+                SmallButton { text: "Req"; checked: root.tab == 0; checkable: true; clicked => { root.change-tab(0); } }
+                SmallButton { text: "Prompt"; checked: root.tab == 1; checkable: true; clicked => { root.change-tab(1); } }
+                SmallButton { text: "Session"; checked: root.tab == 2; checkable: true; clicked => { root.change-tab(2); } }
+                WindowMoveArea { horizontal-stretch: 1; }
+                SmallButton { text: root.expanded ? "15 ▴" : "4 ▾"; accessible-label: "Đổi 4 hoặc 15 dòng"; clicked => { root.expand-requested(!root.expanded); } }
+                SmallButton { text: root.pinned ? "Ghim ✓" : "Ghim"; accessible-label: "Always on top"; checkable: true; checked <=> root.pinned; }
+                SmallButton { text: "?"; accessible-label: "About Slint"; clicked => { root.about-visible = !root.about-visible; } }
+                SmallButton { text: "×"; accessible-label: "Đóng cửa sổ"; clicked => { root.close-requested(); } }
+            }
+            Rectangle { height: 1px; background: Palette.border; }
+            HorizontalLayout {
+                height: 16px; spacing: 8px;
+                Text { text: "Giờ"; width: 48px; font-size: 10px; color: Palette.foreground; }
+                Text { text: "Client / Leg"; horizontal-stretch: 1; font-size: 10px; color: Palette.foreground; }
+                Text { text: "In/Out"; width: 64px; horizontal-alignment: right; font-size: 10px; color: Palette.foreground; }
+                Text { text: "Cache"; width: 32px; horizontal-alignment: right; font-size: 10px; color: Palette.foreground; }
+                Text { text: "₫"; width: 48px; horizontal-alignment: right; font-size: 10px; color: Palette.foreground; }
+                Text { text: "Limit"; width: 78px; horizontal-alignment: right; font-size: 10px; color: Palette.foreground; }
+            }
+            content := Rectangle {
+                vertical-stretch: 1;
+                clip: true;
+                if root.rows.length == 0: Text { text: "Đang chờ request mới"; font-size: 10px; color: Palette.foreground; horizontal-alignment: center; vertical-alignment: center; }
+                ScrollView {
+                    visible: root.rows.length > 0;
+                    content-width: self.width;
+                    VerticalLayout {
+                        spacing: 0px;
+                        // One single line per record: label and status share one elided Text.
+                        for row[index] in root.rows: Rectangle {
+                            height: 22px;
+                            background: row-touch.has-hover ? Palette.alternate-background : Palette.background;
+                            HorizontalLayout {
+                                padding-left: 0px; padding-right: 3px; spacing: 8px;
+                                Text { text: row.clock; width: 48px; font-size: 10px; color: Palette.foreground; }
+                                Text { text: row.label + " · " + row.status; horizontal-stretch: 1; font-size: 10px; overflow: elide; color: Palette.foreground; }
+                                Text { text: row.tokens; width: 64px; font-size: 10px; horizontal-alignment: right; color: Palette.foreground; }
+                                Text { text: row.cache; width: 32px; font-size: 10px; horizontal-alignment: right; color: Palette.foreground; }
+                                Text { text: row.cost; width: 48px; font-size: 10px; horizontal-alignment: right; color: Palette.foreground; }
+                                Text { text: row.counter; width: 78px; font-size: 10px; horizontal-alignment: right; color: row.severity == 2 ? #e05858 : row.severity == 1 ? #c18b24 : Palette.foreground; }
+                            }
+                            row-focus := FocusScope {
+                                accessible-role: button;
+                                accessible-label: row.label + " · " + row.status + " · " + row.counter;
+                                accessible-action-default => { root.select-row(index); }
+                                key-pressed(event) => {
+                                    if event.text == Key.Return || event.text == Key.Space { root.select-row(index); return accept; }
+                                    return reject;
+                                }
+                                row-touch := TouchArea { clicked => { row-focus.focus(); root.select-row(index); } }
+                            }
+                        }
+                        Rectangle { vertical-stretch: 1; }
+                    }
+                }
+            }
+            Rectangle { height: 1px; background: Palette.border; }
+            Text { text: root.selected-details != "" ? root.selected-details : root.connection-status; height: 13px; wrap: no-wrap; overflow: elide; font-size: 9px; color: Palette.foreground; }
+            Text { text: "NH Router v" + root.app-version + " · schema v1 · " + root.connection-status; height: 13px; font-size: 9px; color: Palette.foreground; overflow: elide; }
+        }
+    }
+    if root.about-visible: Rectangle {
+        background: Palette.background;
+        border-width: 1px; border-color: Palette.border;
+        x: max(0px, (root.width - self.width) / 2); y: 28px;
+        width: min(root.width - 12px, 420px); height: min(root.height - 34px, 220px);
+        VerticalLayout { padding: 10px; AboutSlint {} Button { text: "Đóng About"; clicked => { root.about-visible = false; } } }
+    }
+    if root.selected-details != "": Rectangle {
+        background: Palette.background;
+        border-width: 1px; border-color: Palette.border;
+        x: 8px; y: 28px; width: root.width - 16px; height: root.height - 36px;
+        VerticalLayout {
+            padding: 10px; spacing: 8px;
+            ScrollView {
+                content-width: self.width;
+                Text { text: root.selected-details; wrap: word-wrap; font-size: 10px; color: Palette.foreground; }
+            }
+            Button { text: "Đóng chi tiết (Esc)"; clicked => { root.selected-details = ""; } }
+        }
+    }
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                if root.selected-details != "" { root.selected-details = ""; }
+                else if root.about-visible { root.about-visible = false; }
+                else { root.close-requested(); }
+                return accept;
+            }
+            if event.text == "1" { root.change-tab(0); return accept; }
+            if event.text == "2" { root.change-tab(1); return accept; }
+            if event.text == "3" { root.change-tab(2); return accept; }
+            return reject;
+        }
+    }
+    forward-focus: key-focus;
+}

@@ -29,7 +29,7 @@ def _reset_live_sse_ram_state():
     clear_all_failure_streaks()
 
 
-def test_iter_live_sse_stream_success_emits_bytes_and_logs() -> None:
+def test_iter_live_sse_stream_success_emits_bytes_and_logs(tmp_path) -> None:
     prov = {"id": "p1", "protocol": "openai"}
     leg = {"id": "l1", "provider_id": "p1", "model_id": "gpt-5"}
     rb = resolve_leg_capabilities(prov, leg)
@@ -67,6 +67,12 @@ def test_iter_live_sse_stream_success_emits_bytes_and_logs() -> None:
         known_secrets=(),
     )
     logged: list[dict[str, object]] = []
+    # 0.7.1 contract: the live bundle is published only after a successful DB commit, so the
+    # stream needs a real (temporary) database for the post-commit fan-out to happen at all.
+    from app.atoms.L1_persistence.schema_ddl import init_database
+
+    db_path = tmp_path / "live_success.db"
+    init_database(db_path)
 
     async def _run() -> bytes:
         gen = iter_live_sse_stream(
@@ -75,6 +81,7 @@ def test_iter_live_sse_stream_success_emits_bytes_and_logs() -> None:
             selection=None,
             client_caps=resolve_client_capabilities("openai"),
             sidecar=None,
+            db_path=db_path,
             on_request_logged=lambda ev: logged.append(ev),
         )
         return b"".join([chunk async for chunk in gen])
@@ -82,6 +89,15 @@ def test_iter_live_sse_stream_success_emits_bytes_and_logs() -> None:
     out = asyncio.run(_run())
     assert b"ok" in out
     assert len(logged) == 1
+    ev = logged[0]
+    assert ev["event"] == "request_logged"
+    data = ev["data"]
+    assert data["request_id"] == "req-live-1"
+    assert data["schema_version"] == 1
+    assert isinstance(data["published_at"], str) and data["published_at"]
+    assert data["request"]["revision"] >= 1
+    assert data["prompt"]["revision"] == data["request"]["revision"]
+    assert data["session"]["revision"] == data["request"]["revision"]
 
 
 def test_iter_live_sse_stream_prebyte_exception_propagates_warnings() -> None:

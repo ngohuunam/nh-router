@@ -17,6 +17,8 @@ Bộ xây dựng thuần túy (`Tx: none`) cho truy vấn lọc nhật ký `v0.5
   - `like_pattern`, `cache_pct`, `split_csv`, `parse_opt_bool`, `parse_int_csv`
   - `build_request_logged_sse_data`, `build_order_by`, `build_turn_having`, `build_request_where`
 
+Internal `build_request_where` optionally accepts `exact_session_id: str | None` and `exact_turn_id: str | None`; these add parameterized equality clauses without CSV splitting. Existing public CSV parameters retain their semantics.
+
 ## 3. Bất Biến & Các Trường Hợp Lỗi
 - `Tx: none`: không mở kết nối SQLite hay thực thi SQL; toàn bộ giá trị động gắn qua `?` để chống SQL injection và whitelist tên cột `sort_by`/`sort_dir`.
 - Loại trừ hoàn toàn cột chết `user_prompt` khỏi tìm kiếm `q`; `SSE_REQUEST_LOGGED_DEFAULTS` đảm bảo Zero-Content tuyệt đối.

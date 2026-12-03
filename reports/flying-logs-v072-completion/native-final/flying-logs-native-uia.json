@@ -1,0 +1,534 @@
+{
+  "process_id": 19676,
+  "invoked": false,
+  "elements": [
+    {
+      "name": "NH Router — Flying Logs v0.7.3",
+      "type": "ControlType.Window",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1268.0,
+        842.0,
+        640.0,
+        178.0
+      ]
+    },
+    {
+      "name": "Req",
+      "type": "ControlType.Button",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1273.0,
+        847.0,
+        45.0,
+        24.0
+      ]
+    },
+    {
+      "name": "Prompt",
+      "type": "ControlType.Button",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1321.0,
+        847.0,
+        64.0,
+        24.0
+      ]
+    },
+    {
+      "name": "Session",
+      "type": "ControlType.Button",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1388.0,
+        847.0,
+        64.0,
+        24.0
+      ]
+    },
+    {
+      "name": "Đổi 4 hoặc 15 dòng",
+      "type": "ControlType.Button",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1721.0,
+        847.0,
+        42.0,
+        24.0
+      ]
+    },
+    {
+      "name": "Always on top",
+      "type": "ControlType.Button",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1766.0,
+        847.0,
+        68.0,
+        24.0
+      ]
+    },
+    {
+      "name": "About Slint",
+      "type": "ControlType.Button",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1837.0,
+        847.0,
+        30.0,
+        24.0
+      ]
+    },
+    {
+      "name": "Đóng cửa sổ",
+      "type": "ControlType.Button",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1870.0,
+        847.0,
+        33.0,
+        24.0
+      ]
+    },
+    {
+      "name": "Giờ",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1273.0,
+        876.0,
+        48.0,
+        16.0
+      ]
+    },
+    {
+      "name": "Client / Leg",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1329.0,
+        876.0,
+        320.0,
+        16.0
+      ]
+    },
+    {
+      "name": "In/Out",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1657.0,
+        876.0,
+        64.0,
+        16.0
+      ]
+    },
+    {
+      "name": "Cache",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1729.0,
+        876.0,
+        32.0,
+        16.0
+      ]
+    },
+    {
+      "name": "₫",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1769.0,
+        876.0,
+        48.0,
+        16.0
+      ]
+    },
+    {
+      "name": "Limit",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1825.0,
+        876.0,
+        78.0,
+        16.0
+      ]
+    },
+    {
+      "name": "16:17:55",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1273.0,
+        894.0,
+        48.0,
+        22.0
+      ]
+    },
+    {
+      "name": "Benchmark · leg-bench · fixture-model · 200",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1329.0,
+        894.0,
+        317.0,
+        22.0
+      ]
+    },
+    {
+      "name": "1000 / 200",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1654.0,
+        894.0,
+        64.0,
+        22.0
+      ]
+    },
+    {
+      "name": "80%",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1726.0,
+        894.0,
+        32.0,
+        22.0
+      ]
+    },
+    {
+      "name": "12.50",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1766.0,
+        894.0,
+        48.0,
+        22.0
+      ]
+    },
+    {
+      "name": "—",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1822.0,
+        894.0,
+        78.0,
+        22.0
+      ]
+    },
+    {
+      "name": "Benchmark · leg-bench · fixture-model · 200 · —",
+      "type": "ControlType.Button",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1273.0,
+        894.0,
+        630.0,
+        22.0
+      ]
+    },
+    {
+      "name": "16:17:55",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1273.0,
+        916.0,
+        48.0,
+        22.0
+      ]
+    },
+    {
+      "name": "Benchmark · leg-bench · fixture-model · 200",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1329.0,
+        916.0,
+        317.0,
+        22.0
+      ]
+    },
+    {
+      "name": "1000 / 200",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1654.0,
+        916.0,
+        64.0,
+        22.0
+      ]
+    },
+    {
+      "name": "80%",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1726.0,
+        916.0,
+        32.0,
+        22.0
+      ]
+    },
+    {
+      "name": "12.50",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1766.0,
+        916.0,
+        48.0,
+        22.0
+      ]
+    },
+    {
+      "name": "—",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1822.0,
+        916.0,
+        78.0,
+        22.0
+      ]
+    },
+    {
+      "name": "Benchmark · leg-bench · fixture-model · 200 · —",
+      "type": "ControlType.Button",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1273.0,
+        916.0,
+        630.0,
+        22.0
+      ]
+    },
+    {
+      "name": "16:17:55",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1273.0,
+        938.0,
+        48.0,
+        22.0
+      ]
+    },
+    {
+      "name": "Benchmark · leg-bench · fixture-model · 200",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1329.0,
+        938.0,
+        317.0,
+        22.0
+      ]
+    },
+    {
+      "name": "1000 / 200",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1654.0,
+        938.0,
+        64.0,
+        22.0
+      ]
+    },
+    {
+      "name": "80%",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1726.0,
+        938.0,
+        32.0,
+        22.0
+      ]
+    },
+    {
+      "name": "12.50",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1766.0,
+        938.0,
+        48.0,
+        22.0
+      ]
+    },
+    {
+      "name": "—",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1822.0,
+        938.0,
+        78.0,
+        22.0
+      ]
+    },
+    {
+      "name": "Benchmark · leg-bench · fixture-model · 200 · —",
+      "type": "ControlType.Button",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1273.0,
+        938.0,
+        630.0,
+        22.0
+      ]
+    },
+    {
+      "name": "16:17:55",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1273.0,
+        960.0,
+        48.0,
+        22.0
+      ]
+    },
+    {
+      "name": "Benchmark · leg-bench · fixture-model · 200",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1329.0,
+        960.0,
+        317.0,
+        22.0
+      ]
+    },
+    {
+      "name": "1000 / 200",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1654.0,
+        960.0,
+        64.0,
+        22.0
+      ]
+    },
+    {
+      "name": "80%",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1726.0,
+        960.0,
+        32.0,
+        22.0
+      ]
+    },
+    {
+      "name": "12.50",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1766.0,
+        960.0,
+        48.0,
+        22.0
+      ]
+    },
+    {
+      "name": "—",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1822.0,
+        960.0,
+        78.0,
+        22.0
+      ]
+    },
+    {
+      "name": "Benchmark · leg-bench · fixture-model · 200 · —",
+      "type": "ControlType.Button",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1273.0,
+        960.0,
+        630.0,
+        22.0
+      ]
+    },
+    {
+      "name": "Live · đang chờ request mới",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1273.0,
+        987.0,
+        630.0,
+        13.0
+      ]
+    },
+    {
+      "name": "NH Router v0.7.3 · schema v1 · Live · đang chờ request mới",
+      "type": "ControlType.Text",
+      "enabled": true,
+      "offscreen": false,
+      "rect": [
+        1273.0,
+        1002.0,
+        630.0,
+        13.0
+      ]
+    }
+  ]
+}

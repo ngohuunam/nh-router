@@ -1,0 +1,14 @@
+{
+  "scope": "H-04 bounded read-only assessment, 2026-12-03 Asia/Saigon",
+  "sqlite_mode": "Path.as_uri() + '?mode=ro', uri=True; PRAGMA query_only=ON returned 1; BEGIN; SELECT/PRAGMA only; rollback close; no application import or migration",
+  "live_snapshot": {"requests": 8966, "sessions": 354, "diagnostics": 17381, "identity_marker_count": 0, "affected_session_or_turn_rows": 0, "range_utc": ["2026-11-24T10:29:25Z", "2026-12-03T09:07:08Z"]},
+  "backup_snapshot": {"path": "data/nh_router.db.bak-20261125", "requests": 200, "sessions": 13, "diagnostics": 429, "identity_marker_count": 0, "exact_request_id_overlap": 200, "identity_differences": 0, "last_request_utc": "2026-11-25T15:17:44Z"},
+  "fields_checked": ["request_id", "trace_id", "session_id", "turn_id", "client_id", "provider_id", "leg_id", "template_id", "key_fingerprint", "prefix_hash"],
+  "diagnostic_candidates": {"session_id": [0,0,0,0], "turn_id": [0,0,0,0], "trace_id": [0,0,0,0]},
+  "jsonl_each_file": {"files": ["data/logs/nh-router.jsonl", "data/logs/nh-router-error.jsonl"], "objects": 10271, "parse_failures": 0, "lines_with_any_marker": 34, "request_trace_top_level": 8777, "attempt_uid": 7542, "leg_id": 9036, "provider_id": 7542, "session_turn_top_level": 0, "identity_markers": 0, "deduplicated": false},
+  "legacy_text_log": {"lines": 3715, "lines_with_any_marker": 17},
+  "wal_inventory_bytes": [0,0],
+  "checks": [{"command": "C:\\Python314\\python.exe -B -c <inline SQLite aggregate and exact-FK diagnostic candidates>", "seconds": 0.556306, "exit": 0}, {"command": "C:\\Python314\\python.exe -B -c <inline exact backup overlap and JSONL structural aggregate>", "seconds": 0.817221, "exit": 0}],
+  "conclusion": "No observed affected rows requiring recovery in inspected databases. Constant [REDACTED] is not reversible; conditional recovery would require exact unique intact correlation from diagnostic FK or pre-damage backup. Timestamp/model/latest session state is insufficient.",
+  "limitations": ["Separate read snapshots while live writer active", "No completeness proof, missing-insert detection, deleted-page or WAL forensics", "No machine-wide/external backup search", "Backup cannot recover requests after 2026-11-25", "No sensitive identity values printed, no guessing, decryption, migration or live DB writes"]
+}

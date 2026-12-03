@@ -757,7 +757,9 @@ def test_m7_r1_sse_midstream_attempt_502_protocol_bridge_error_media_prompt_and_
     )
     assert cons_res.ok is False and cons_res.status_code == 502 and "pre-byte bridge fail" in cons_res.error_message
 
-    # Imp #9: ShieldedLogFlusher with _best_effort=True catches sqlite3.Error and still invokes on_request_logged
+    # Imp #9: ShieldedLogFlusher keeps swallowing sqlite3.Error in best-effort mode, but as of
+    # 0.7.1 the live bundle is published only AFTER a successful commit, so an uncommitted or
+    # missing database must produce no fan-out at all instead of a legacy (unpersisted) event.
     logged_cb: list[dict[str, Any]] = []
     flusher = ShieldedLogFlusher(
         db_path=tmp_path / "missing_dir" / "nonexistent.db",
@@ -766,8 +768,36 @@ def test_m7_r1_sse_midstream_attempt_502_protocol_bridge_error_media_prompt_and_
         on_request_logged=lambda item: logged_cb.append(item),
         _best_effort=True,
     )
-    asyncio.run(flusher.flush_once())
-    assert len(logged_cb) == 1 and logged_cb[0]["data"]["request_id"] == "req-missing"
+    assert asyncio.run(flusher.flush_once()) is None
+    assert flusher.log_pk is None
+    assert logged_cb == []
+
+    # ... and with a real committed row the same flusher publishes exactly one schema-v1 bundle.
+    db_live = tmp_path / "flusher_live.db"
+    init_database(db_live)
+    logged_live: list[dict[str, Any]] = []
+    flusher_live = ShieldedLogFlusher(
+        db_path=db_live,
+        log_data={
+            "request_id": "req-committed", "timestamp": 1.0, "session_id": "s", "turn_id": "t",
+            "request_type": "TEXT_TOOL", "outcome_category": "success", "status_code": 200,
+        },
+        attempts=[],
+        on_request_logged=lambda item: logged_live.append(item),
+        _best_effort=True,
+    )
+    pk = asyncio.run(flusher_live.flush_once())
+    assert isinstance(pk, int) and pk > 0
+    assert len(logged_live) == 1
+    live_event = logged_live[0]
+    assert live_event["event"] == "request_logged"
+    live_data = live_event["data"]
+    assert live_data["request_id"] == "req-committed"
+    assert live_data["id"] == pk
+    assert live_data["schema_version"] == 1
+    for key in ("published_at", "request", "prompt", "session"):
+        assert key in live_data
+    assert live_data["request"]["revision"] == pk
 
     # Imp #8: Media prompt preview extracted in bridge_proxy_request
     monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")

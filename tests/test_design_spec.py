@@ -481,6 +481,17 @@ def test_version_single_source_of_truth_synced() -> None:
     ui_pkg = json.loads((ROOT / "ui" / "package.json").read_text(encoding="utf-8"))
     assert ui_pkg["version"] == ver, f"ui/package.json version ({ui_pkg['version']!r}) != {ver!r}"
 
+    native_root = ROOT / "desktop" / "flying-logs"
+    native_pkg = tomllib.loads((native_root / "Cargo.toml").read_text(encoding="utf-8"))
+    assert native_pkg["package"]["version"] == ver
+    native_ui = (native_root / "ui" / "main.slint").read_text(encoding="utf-8")
+    assert not re.search(r"NH Router[^\n]*v\d+\.\d+\.\d+", native_ui), (
+        "Native title/footer must use Cargo package version, not a stale literal"
+    )
+    assert 'root.app-version' in native_ui
+    native_main = (native_root / "src" / "main.rs").read_text(encoding="utf-8")
+    assert 'ui.set_app_version(env!("CARGO_PKG_VERSION").into());' in native_main
+
     spec_txt = (ROOT / "SPEC.md").read_text(encoding="utf-8")
     assert f"**Phiên bản:** `{ver}`" in spec_txt, f"SPEC.md thiếu **Phiên bản:** `{ver}`"
 

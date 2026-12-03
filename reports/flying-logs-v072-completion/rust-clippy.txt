@@ -1,0 +1,2 @@
+   Compiling nh-flying-logs v0.7.3 (D:\Code\nh-router\desktop\flying-logs)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 49.08s

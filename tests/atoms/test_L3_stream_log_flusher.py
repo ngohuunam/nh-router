@@ -49,7 +49,7 @@ def test_shielded_log_flusher_idempotent_and_event_builder() -> None:
         await flusher.flush_once()
 
     asyncio.run(_run())
-    assert len(events) == 1
+    assert events == []
     built = build_request_logged_sse_event(flusher.log_data, log_pk=9)
     assert built["event"] == "request_logged"
     assert built["data"]["id"] == 9
@@ -151,8 +151,7 @@ def test_rem12_fut_none_falls_back_sync_notifies_callback_and_raises_on_non200_d
 
     pk2, events2 = asyncio.run(_run_broken_200())
     assert pk2 is None
-    assert len(events2) == 1
-    assert events2[0]["data"]["id"] is None  # type: ignore[index]
+    assert events2 == []
 
 
 def test_build_request_logged_sse_event_contains_all_20_zero_content_keys() -> None:

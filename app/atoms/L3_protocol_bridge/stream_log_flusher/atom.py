@@ -20,6 +20,7 @@ from protocol_bridge import CanonicalUsage, DiagnosticWarning
 
 from app.atoms.L0_foundation.log_correlation import get_event_collector, get_log_context
 from app.atoms.L1_persistence.logs_filter_spec import build_request_logged_sse_data
+from app.atoms.L1_persistence.repo_logs_live import build_live_logged_event
 from app.atoms.L1_persistence.repo_logs_diagnostics import fetch_attempt_id_map, insert_diagnostic_events
 from app.atoms.L1_persistence.repo_logs_metrics import record_request_log
 from app.atoms.L1_persistence.sqlite_log_writer import get_active_log_writer
@@ -155,9 +156,12 @@ class ShieldedLogFlusher:
                 if not self._best_effort and int(self.log_data.get("status_code") or 0) != 200:
                     raise
                 LOGGER.exception("Best-effort proxy log flush failed for request_id=%s", self.log_data.get("request_id"))
-        if self.on_request_logged is not None:
+        if self.on_request_logged is not None and self.log_pk is not None:
             try:
-                res = self.on_request_logged(build_request_logged_sse_event(self.log_data, log_pk=self.log_pk))
+                ev = build_live_logged_event(self.db_path, self.log_pk, known_secrets=self.known_secrets)
+                if ev is None:
+                    return self.log_pk
+                res = self.on_request_logged(ev)
                 if inspect.isawaitable(res):
                     await res
             except Exception as exc:

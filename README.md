@@ -4,7 +4,11 @@
 
 # nh-router
 
-**Phiên bản hiện tại: `0.6.2`.** Sửa thêm CloudCode encoding khi thiếu decoder tùy chọn, argument launcher Windows và Codex refresh không truyền DB. Bản vá 15 mục [audit 0.6.0](docs/BUG-AUDIT-0.6.0.md): Codex OAuth/refresh, CloudCode compression, sync cấu hình/Desktop, Local LLM và clone BYOM. Bổ sung tích hợp **Google Antigravity BYOM** (App 2.0, IDE, CLI qua `nhctl antigravity sync` và Web UI không patch binary), **ChatGPT Free/Plus/Pro (Codex OAuth PKCE & `~/.codex/auth.json`)**, và **Local LLM Auto-Detect** (`Ollama`, `LM Studio`, `vLLM`, `llama.cpp` với `auth_optional: true` khi bật `NH_ALLOW_LOOPBACK_UPSTREAM=1`). Baseline `0.5.22`: `INV-20261202-001` (`reasoning_details`/`provider_metadata`, `attempt.latency_ms`, `supports_chat_tools_with_reasoning`); `0.5.21`: UI tiêu thụ `@nh/ui` / `@nh/router-ui` `0.1.0`; `0.5.20`: `INV-20261129-002`.
+**Phiên bản hiện tại: `0.7.3`.** Native title/footer đồng bộ version Cargo; kết quả kiểm chứng cuối và giới hạn H-01..H-04 tại [audit §10](docs/BUG-AUDIT-0.7.1.md). Bản vá [FL-AUD-01..05](docs/BUG-AUDIT-0.7.1.md): identity/redaction, commit/publication, nhóm ID chứa dấu phẩy, đổi endpoint và geometry DPI. Log nổi Rust + Slint nhận bundle SSE sau commit, không đọc DB hoặc polling log. Build/cách dùng: [hướng dẫn native](desktop/flying-logs/README.md); [đặc tả live](docs/design/FLYING-LOGS-LIVE-RUST-SPEC.md). Web UI live consumer chưa chuyển sang upsert bundle trong milestone này.
+
+**Baseline 0.7.0:** Cửa sổ log nổi Windows: neo trên taskbar, toggle Always on top, thu gọn 5 dòng / mở rộng 15 dòng, ba tab Req / Prompt / Session; mở từ menu tray **Mở cửa sổ Log nổi** hoặc `nhctl flying-logs`. Xem [đặc tả và cách dùng](docs/design/FLYING-LOGS-SPEC.md).
+
+**Bản vá trước `0.6.2`:** Sửa thêm CloudCode encoding khi thiếu decoder tùy chọn, argument launcher Windows và Codex refresh không truyền DB. Bản vá 15 mục [audit 0.6.0](docs/BUG-AUDIT-0.6.0.md): Codex OAuth/refresh, CloudCode compression, sync cấu hình/Desktop, Local LLM và clone BYOM. Bổ sung tích hợp **Google Antigravity BYOM** (App 2.0, IDE, CLI qua `nhctl antigravity sync` và Web UI không patch binary), **ChatGPT Free/Plus/Pro (Codex OAuth PKCE & `~/.codex/auth.json`)**, và **Local LLM Auto-Detect** (`Ollama`, `LM Studio`, `vLLM`, `llama.cpp` với `auth_optional: true` khi bật `NH_ALLOW_LOOPBACK_UPSTREAM=1`). Baseline `0.5.22`: `INV-20261202-001` (`reasoning_details`/`provider_metadata`, `attempt.latency_ms`, `supports_chat_tools_with_reasoning`); `0.5.21`: UI tiêu thụ `@nh/ui` / `@nh/router-ui` `0.1.0`; `0.5.20`: `INV-20261129-002`.
 
 **Bản vá trước `0.5.17`:** Sửa modal User giật/chớp khi mở và đóng bằng cách giữ ổn định nội dung xuyên suốt animation.
 
@@ -83,6 +87,18 @@ pythonw scripts/nh-router-tray.pyw          # Double-click trực tiếp trên W
 Menu khay hệ thống hỗ trợ đầy đủ: **Mở Web UI** (click mặc định), **Khởi động / Dừng / Khởi động lại Server**, **Tải lại Snapshot (Reload)**, **Sao chép URL Proxy (`/v1`)**, **Kiểm tra sức khỏe (Doctor)**, hộp thoại **Cấu hình (`Host` / `Port` / `Bridge Log Level` / `Loopback` / `Auto-start`)**, **Mở `data/`**, **Xem file Log Server**, bật/tắt **Tự khởi động cùng Windows**, và **Thoát sạch** (tự dừng server nền).
 
 ---
+
+### Cửa sổ log nổi trên Windows
+
+```powershell
+python -m app.cli flying-logs                # Chạy ngay từ checkout
+pythonw scripts/nh-router-flying-logs.pyw    # Không hiện console
+nhctl flying-logs --db "D:\logs\nh_router.db" # DB tùy chọn, chỉ đọc
+```
+
+Mặc định hiển thị 5 log mới nhất ở góc phải trên taskbar. Dùng **Expand · 15 / Collapse · 5** và **Always on top**; bấm **Req / Prompt / Session** để đổi loại. Tự cập nhật khoảng 2 giây; chọn dòng để xem metadata chi tiết. Tab Prompt không lưu/hiển thị nội dung prompt. Escape hoặc nút đóng đóng cửa sổ. Sau khi nâng cấp, khởi động lại tray để có menu mới.
+
+Cần Python có Tkinter (bộ cài Python Windows chuẩn). `nh-router-flying-logs` có sau khi cài lại package entrypoint; launcher `.pyw` chạy trực tiếp từ checkout. Không tự mở cùng Windows và không tự restart server.
 
 ## Danh mục tài liệu
 

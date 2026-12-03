@@ -1,0 +1,50 @@
+{
+  "launch_route": "actual Python CLI/tray lifecycle",
+  "checks": {
+    "owned_child_deduplicated": true,
+    "accessible_controls": true,
+    "workarea_12_logical_px": true,
+    "frameless_topmost_default": true,
+    "expand_preserves_bottom": true,
+    "topmost_on_off_on": true,
+    "tabs_invokable": true,
+    "endpoint_singleton": true,
+    "close_button": true,
+    "ticket_and_stream_only": true
+  },
+  "pid": 18732,
+  "compact_rect": [
+    1268,
+    842,
+    1908,
+    1020
+  ],
+  "dpi": 96,
+  "workarea": [
+    0,
+    0,
+    1920,
+    1032
+  ],
+  "window_style": 382664704,
+  "non_client": [
+    0,
+    0
+  ],
+  "expanded_rect": [
+    1268,
+    600,
+    1908,
+    1020
+  ],
+  "http_calls": [
+    [
+      "POST",
+      "/api/sse/ticket"
+    ],
+    [
+      "GET",
+      "/api/events"
+    ]
+  ]
+}

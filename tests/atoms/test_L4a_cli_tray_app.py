@@ -139,6 +139,7 @@ def test_tray_controller_menu_states_and_actions(tmp_path: Path) -> None:
     assert any(f"v{get_settings().version}" in x for x in labels)
     assert any("Phiên bản:" in x for x in labels)
     assert any("Mở Web UI" in x for x in labels)
+    assert any("Mở cửa sổ Log nổi" in x for x in labels)
     assert any("Khởi động Server" in x for x in labels)
     assert any("Cấu hình" in x for x in labels)
     assert any("Tự khởi động cùng Windows" in x for x in labels)
@@ -252,3 +253,90 @@ def test_nhctl_tray_exits_conflict_when_run_tray_returns_nonzero(monkeypatch: py
     assert code_ok == EXIT_OK
     assert env_ok["ok"] is True
     assert env_ok["data"]["exit_code"] == 0
+
+
+def test_tray_flying_menu_launch_and_quit_cleanup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    events = []
+
+    class FakeFlying:
+        def __init__(self, url_provider):
+            self.url_provider = url_provider
+
+        def show(self):
+            events.append(("show", self.url_provider()))
+
+        def close(self):
+            events.append("close")
+
+    monkeypatch.setattr(tray_app_mod, "FlyingLogProcess", FakeFlying)
+    cfg = TrayConfig(port=9123)
+    ctrl = TrayAppController(cfg=cfg, data_dir=tmp_path, process=_FakeProcess(cfg, tmp_path))
+    menu = ctrl.build_menu(_fake_pystray_mod())
+    item = next(item for item in menu if item != "---" and item.text == "Mở cửa sổ Log nổi")
+    item.action(None, None)
+    ctrl._proc.cfg = TrayConfig(port=9124)
+    item.action(None, None)
+    ctrl.on_quit()
+    assert events == [("show", "http://127.0.0.1:9123"), ("show", "http://127.0.0.1:9124"), "close"]
+
+
+def test_tray_missing_native_executable_notifies_without_callback_exception(tmp_path, monkeypatch):
+    monkeypatch.setenv("NH_FLYING_LOGS_EXE", str(tmp_path / "missing.exe"))
+    cfg = TrayConfig()
+    ctrl = TrayAppController(cfg=cfg, data_dir=tmp_path, process=_FakeProcess(cfg, tmp_path))
+    notices = []
+    ctrl.attach_icon(types.SimpleNamespace(notify=lambda msg, title: notices.append(msg)))
+    menu = ctrl.build_menu(_fake_pystray_mod())
+    item = next(item for item in menu if item != "---" and item.text == "Mở cửa sổ Log nổi")
+    item.action(None, None)
+    assert notices and "NH_FLYING_LOGS_EXE" in notices[0]
+
+
+def test_real_tray_flying_wrapper_tracks_settings_endpoint_and_failure(tmp_path, monkeypatch):
+    import app.atoms.L4a_cli.cli_flying_app.atom as flying
+    from types import SimpleNamespace
+    calls, children, saved, notices = [], [], [], []
+    fail_next = [False]
+    def spawn(url):
+        calls.append(url)
+        if fail_next[0]:
+            fail_next[0] = False
+            raise flying.NativeLaunchError("safe launch failure")
+        state = {"running": True, "terminated": 0, "waits": []}
+        def terminate():
+            state["terminated"] += 1
+            state["running"] = False
+        child = SimpleNamespace(poll=lambda: None if state["running"] else 0,
+                                terminate=terminate, wait=lambda timeout: state["waits"].append(timeout))
+        children.append(state)
+        return child
+    monkeypatch.setattr(flying, "launch_native", spawn)
+    monkeypatch.setattr(tray_app_mod, "save_tray_config", lambda directory, cfg: saved.append((directory, cfg)))
+    cfg, new_cfg = TrayConfig(port=9123), TrayConfig(port=9124)
+    router = _FakeProcess(cfg, tmp_path)
+    router.state = "running"
+    ctrl = TrayAppController(cfg=cfg, data_dir=tmp_path, process=router,
+                             settings_dialog_fn=lambda *a, **kw: new_cfg)
+    ctrl.attach_icon(SimpleNamespace(notify=lambda message, title: notices.append(message),
+                                     update_menu=lambda: None, stop=lambda: None))
+    ctrl.on_flying_logs()
+    ctrl.on_flying_logs()
+    assert calls == ["http://127.0.0.1:9123"]
+    ctrl.on_settings()
+    assert saved == [(tmp_path, new_cfg)] and router.calls == ["restart"]
+    ctrl.on_flying_logs()
+    assert calls == ["http://127.0.0.1:9123", "http://127.0.0.1:9124"]
+    assert children[0]["terminated"] == 1 and children[0]["waits"] == [2.0]
+    children[-1]["running"] = False
+    ctrl.on_flying_logs()
+    assert len(calls) == 3 and children[1]["terminated"] == 0
+    router.cfg = TrayConfig(port=9125)
+    fail_next[0] = True
+    ctrl.on_flying_logs()
+    assert notices[-1] == "safe launch failure" and ctrl._flying._proc is None
+    assert children[-1]["terminated"] == 1
+    ctrl.on_flying_logs()
+    assert calls[-1] == "http://127.0.0.1:9125"
+    ctrl.on_quit()
+    ctrl._flying.close()
+    assert children[-1]["terminated"] == 1 and router.calls[-1] == "stop"

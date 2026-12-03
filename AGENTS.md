@@ -1,6 +1,14 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Phiên bản hiện hành `0.6.2` (2026-12-02):** Sửa ba lỗi review bổ sung: CloudCode encoding không được hỗ trợ, argument launcher Windows và snapshot-only Codex refresh. Kiểm chứng được ghi riêng ở [hồ sơ audit §10](docs/BUG-AUDIT-0.6.0.md#10-kết-quả-vá-bổ-sung-062); không dùng số liệu full-suite `0.6.1` thay cho kết quả bản vá này.
+**Phiên bản hiện hành `0.7.3` (2026-12-03):** Native title/footer lấy version Cargo, bổ sung guard chống lệch version. Kiểm chứng cuối và giới hạn H-01..H-04 tại [audit §10](docs/BUG-AUDIT-0.7.1.md). Phiên 0.7.2 bên dưới là lịch sử.
+
+**Bản vá trước `0.7.2` (2026-12-03):** Bản vá FL-AUD-01..05; kết quả RED/GREEN và kiểm chứng hiện hành tại [audit 0.7.1](docs/BUG-AUDIT-0.7.1.md). Đồng bộ backend, native và UI artifact `0.7.2`.
+
+**Baseline `0.7.1` (2026-12-03):** Log nổi Rust + Slint và SSE read model schema v1 sau commit; launcher CLI/tray theo endpoint, không truyền secret qua argv. Xem [đặc tả live](docs/design/FLYING-LOGS-LIVE-RUST-SPEC.md). Web UI consumer chưa chuyển trong milestone này.
+
+**Baseline `0.7.0` (2026-12-03):** Thêm cửa sổ log nổi Windows, 3 tab Req/Prompt/Session, 5/15 dòng, toggle Always on top; CLI `nhctl flying-logs` + menu Tray. Thêm 4 atoms L4a_cli; version/UI artifact đồng bộ 0.7.0. Đặc tả: [FLYING-LOGS-SPEC](docs/design/FLYING-LOGS-SPEC.md).
+
+**Bản vá trước `0.6.2` (2026-12-02):** Sửa ba lỗi review bổ sung: CloudCode encoding không được hỗ trợ, argument launcher Windows và snapshot-only Codex refresh. Kiểm chứng được ghi riêng ở [hồ sơ audit §10](docs/BUG-AUDIT-0.6.0.md#10-kết-quả-vá-bổ-sung-062); không dùng số liệu full-suite `0.6.1` thay cho kết quả bản vá này.
 
 **Bản vá `0.6.1` (2026-12-02):** Bản vá AGY-AUD-01..15; backend + integration + E2E + design spec `1,299 passed` (`1` deselected `B10`), UI `213/213` Vitest PASS và production build `0.6.1`. Bằng chứng từng mục tại [BUG-AUDIT-0.6.0](docs/BUG-AUDIT-0.6.0.md).
 
