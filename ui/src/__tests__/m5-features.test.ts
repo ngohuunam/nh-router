@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { render } from "lit";
+import { hookToFormDraft, renderHookInspector } from "../screens/screen-studio-chain";
 import {
   expandTemplateLegIds,
   extractLegIds,
@@ -29,6 +31,35 @@ afterEach(() => {
 });
 
 describe("M5 Feature Suite (Items 1, 2, 3, 5)", () => {
+  it("explains terminal hook scope locally and preserves the parent-chain exception", () => {
+    const tpl: DraftTemplate = {
+      id: "child", name: "Child", sort_order: 0, leg_ids: ["A-1"],
+      items: [
+        { type: "leg", leg_id: "A-1" },
+        { type: "hook", id: "tail", hook_type: "set_headers", headers: { "X-Child": "1" } },
+      ],
+    };
+    const hook = getChainItems(tpl)[1]!;
+    if (hook.type !== "hook") throw new Error("Expected terminal hook fixture");
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const inspector = (index: number) => renderHookInspector({
+      tpl, index, hookDraft: hookToFormDraft(hook), busy: false,
+      onChange: () => {}, onSave: () => {}, onRemove: () => {},
+    });
+    render(inspector(1), host);
+    const note = host.querySelector('nh-note-box[heading="Hook ở cuối template này"]');
+    expect(note).not.toBeNull();
+    expect(note!.getAttribute("variant")).toBe("info");
+    const message = note!.getAttribute("message")!;
+    expect(message).toContain("Khi chạy riêng template này");
+    expect(message).toContain("leg tiếp theo trong dây cha");
+    expect(message).toContain("Chỉ di chuyển");
+    expect(host.querySelector('nh-note-box[variant="warning"]')).toBeNull();
+    tpl.items = [hook, { type: "leg", leg_id: "A-1" }];
+    render(inspector(0), host);
+    expect(host.querySelector("nh-note-box")).toBeNull();
+  });
   it("Item 1: Provider UA 3-mode & custom headers parse/validate cleanly and preserve raw_extra keys like issuer_scope", async () => {
     expect(parseExtraHeadersText("")).toEqual({ headers: {}, error: "" });
     expect(parseExtraHeadersText("X-Test: a:b\nAccept-Language: vi")).toEqual({
@@ -339,15 +370,29 @@ describe("M5 Feature Suite (Items 1, 2, 3, 5)", () => {
     const mainLane = lanes[0]!;
     const subLane = lanes[1]!;
 
-    // 1. Add UA Hook at start of Main lane
+    // 1. Both hook types append like legs, then move freely through the mixed chain.
     const hookPopover = Array.from(mainLane.querySelectorAll("nh-popover")).find(
       (p) => p.getAttribute("trigger-label") === "+ Hook",
-    )!;
-    hookPopover.dispatchEvent(new CustomEvent("nh-popover-select", { detail: { id: "override_ua_start" }, bubbles: true }));
+    )! as HTMLElement & { items: Array<{ id: string; label: string; description: string }> };
+    expect(hookPopover.items.map((item) => item.id)).toEqual(["override_ua", "set_headers"]);
+    expect(hookPopover.items.every((item) => item.description.includes("Thêm cuối dây"))).toBe(true);
+    hookPopover.dispatchEvent(new CustomEvent("nh-popover-select", { detail: { id: "override_ua" }, bubbles: true }));
     await vi.waitFor(() => {
-      expect(mainLane.querySelector('[data-chain-type="hook"]')).not.toBeNull();
+      expect(mainLane.querySelector('[data-chain-type="hook"]')?.getAttribute("data-chain-index")).toBe("1");
     });
     expect(studio.querySelector('[data-inspector-kind="hook"]')).not.toBeNull();
+    expect(studio.querySelector('nh-note-box[heading="Hook ở cuối template này"]')).not.toBeNull();
+    expect(mainLane.querySelector<HTMLButtonElement>('[aria-label="Đưa Hook sang phải"]')!.disabled).toBe(true);
+    expect(opCalls.at(-1)?.args.value).toEqual([
+      { type: "leg", leg_id: "A-1" },
+      expect.objectContaining({ type: "hook", hook_type: "override_ua" }),
+    ]);
+    mainLane.querySelector<HTMLButtonElement>('[aria-label="Đưa Hook sang trái"]')!.click();
+    await vi.waitFor(() => {
+      expect(mainLane.querySelector('[data-chain-type="hook"]')?.getAttribute("data-chain-index")).toBe("0");
+    });
+    expect(mainLane.querySelector<HTMLButtonElement>('[aria-label="Đưa Hook sang trái"]')!.disabled).toBe(true);
+    expect(studio.querySelector('nh-note-box[heading="Hook ở cuối template này"]')).toBeNull();
 
     // Edit Hook UA & headers in Inspector and save
     const insp = studio.querySelector(".nh-studio-inspector")!;
@@ -383,8 +428,16 @@ describe("M5 Feature Suite (Items 1, 2, 3, 5)", () => {
     )! as HTMLElement & { items: Array<{ id: string }>; disabled: boolean };
     expect(subLanePicker.items.length).toBe(0);
 
-    // 3. Reorder Hook right (index 0 -> index 1) via keyboard button
+    // 3. Native buttons must receive Enter/Space without the card cancelling activation.
     const moveRightBtn = mainLane.querySelector<HTMLButtonElement>('[data-chain-type="hook"] button[aria-label="Đưa Hook sang phải"]')!;
+    const subMoveBtn = mainLane.querySelector<HTMLButtonElement>('[data-chain-type="template"] button[aria-label="Đưa Dây con sang trái"]')!;
+    for (const button of [moveRightBtn, subMoveBtn]) {
+      for (const key of ["Enter", " "]) {
+        const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+        button.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(false);
+      }
+    }
     moveRightBtn.click();
     await vi.waitFor(() => {
       const types = Array.from(mainLane.querySelectorAll(".nh-studio-chain-item")).map((el) =>
@@ -409,6 +462,27 @@ describe("M5 Feature Suite (Items 1, 2, 3, 5)", () => {
     await vi.waitFor(() => {
       expect(mainLane.querySelector('[data-chain-type="hook"]')).toBeNull();
     });
+
+    // Headers also append while an earlier node is selected; arrows cross sub-chains too.
+    mainLane.querySelector('nh-leg-card')!.dispatchEvent(new CustomEvent("nh-leg-select", { bubbles: true }));
+    hookPopover.dispatchEvent(new CustomEvent("nh-popover-select", { detail: { id: "set_headers" }, bubbles: true }));
+    await vi.waitFor(() => {
+      expect(mainLane.querySelector('[data-chain-type="hook"]')?.getAttribute("data-chain-index")).toBe("2");
+    });
+    expect(opCalls.at(-1)?.args.value).toEqual([
+      { type: "leg", leg_id: "A-1" },
+      { type: "template", template_id: "tpl-sub" },
+      expect.objectContaining({ type: "hook", hook_type: "set_headers", headers: {} }),
+    ]);
+    mainLane.querySelector<HTMLButtonElement>('[aria-label="Đưa Hook sang trái"]')!.click();
+    await vi.waitFor(() => {
+      expect(mainLane.querySelector('[data-chain-type="hook"]')?.getAttribute("data-chain-index")).toBe("1");
+    });
+    expect(opCalls.at(-1)?.args.value).toEqual([
+      { type: "leg", leg_id: "A-1" },
+      expect.objectContaining({ type: "hook", hook_type: "set_headers" }),
+      { type: "template", template_id: "tpl-sub" },
+    ]);
 
     // 6. Test mixed drag helper handleChainItemPointerDown directly
     const chainEl = document.createElement("div");
@@ -744,7 +818,7 @@ describe("M5 Feature Suite (Items 1, 2, 3, 5)", () => {
       const hookPopover = Array.from(studio.querySelectorAll("nh-popover")).find(
         (p) => p.getAttribute("trigger-label") === "+ Hook",
       )!;
-      hookPopover.dispatchEvent(new CustomEvent("nh-popover-select", { detail: { id: "set_headers_end" }, bubbles: true }));
+      hookPopover.dispatchEvent(new CustomEvent("nh-popover-select", { detail: { id: "set_headers" }, bubbles: true }));
       await vi.waitFor(() => {
         expect(toasts.some((t) => t.title === "Không thêm được Hook")).toBe(true);
       });
@@ -836,7 +910,7 @@ describe("M5 Feature Suite (Items 1, 2, 3, 5)", () => {
     const hookPopover = Array.from(studio.querySelectorAll("nh-popover")).find(
       (p) => p.getAttribute("trigger-label") === "+ Hook",
     )!;
-    hookPopover.dispatchEvent(new CustomEvent("nh-popover-select", { detail: { id: "set_headers_end" }, bubbles: true }));
+    hookPopover.dispatchEvent(new CustomEvent("nh-popover-select", { detail: { id: "set_headers" }, bubbles: true }));
     await vi.waitFor(() => {
       expect(studio.querySelectorAll('[data-chain-type="hook"]').length).toBe(2);
       expect(studio.querySelector("nh-process-bar")).not.toBeNull();
@@ -1002,7 +1076,7 @@ describe("M5 Feature Suite (Items 1, 2, 3, 5)", () => {
     const addHookPop = Array.from(studio.querySelectorAll("nh-popover")).find(
       (p) => p.getAttribute("trigger-label") === "+ Hook",
     )!;
-    addHookPop.dispatchEvent(new CustomEvent("nh-popover-select", { detail: { id: "override_ua_start" }, bubbles: true }));
+    addHookPop.dispatchEvent(new CustomEvent("nh-popover-select", { detail: { id: "override_ua" }, bubbles: true }));
     await vi.waitFor(() => {
       expect(studio.querySelector('[data-inspector-kind="hook"]')).not.toBeNull();
     });

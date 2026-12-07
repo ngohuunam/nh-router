@@ -1,6 +1,10 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Phiên bản hiện hành `0.7.10` (2026-12-07):** Hợp nhất ba branch Dependabot: Vite `^7.3.7`, Vitest `^5.1.1`, đồng bộ package/lockfile/artifact. Kết quả và hướng dẫn tooling hiện hành tại [CHANGELOG](../CHANGELOG.md#0710--2026-12-07).
+**Phiên bản hiện hành `0.7.12` (2026-12-07):** Inspector dùng ghi chú thông tin "Hook ở cuối template này", phân biệt chạy riêng với dùng làm dây con; không mặc định khuyên di chuyển hook đang tác động lên leg của dây cha. Regression UI và chain expander khóa ngữ nghĩa này. [Kết quả và giới hạn kiểm chứng](../CHANGELOG.md#0712--2026-12-07).
+
+**Bản vá trước `0.7.11` (2026-12-07):** UX Studio `+ Hook` chỉ có `override_ua` / `set_headers`; thêm cuối dây như Leg bất kể node đang chọn, chọn hook mới trong Inspector. Kéo thả / nút trái-phải dùng thứ tự hỗn hợp hiện có. Inspector giải thích cộng dồn xuống leg phía sau, ghi đè giá trị trùng và cảnh báo cuối dây (di chuyển trước leg đích hoặc thêm leg). [Hợp đồng UI-SPEC §10](../docs/design/UI-SPEC.md#10-trang-routing-studio); kết quả test/build và giới hạn browser verification tại [CHANGELOG](../CHANGELOG.md#0711--2026-12-07).
+
+**Bản vá trước `0.7.10` (2026-12-07):** Hợp nhất ba branch Dependabot: Vite `^7.3.7`, Vitest `^5.1.1`, đồng bộ package/lockfile/artifact. Kết quả và hướng dẫn tooling hiện hành tại [CHANGELOG](../CHANGELOG.md#0710--2026-12-07).
 
 **Bản vá trước `0.7.9` (2026-12-07):** Đồng bộ package/lockfile/artifact với bản vá status pre-byte SSE. Không thay `ui/src/`; [bằng chứng chốt commit](../docs/backend/STREAM-RECOVERY.md#7-chốt-commit-079-2026-12-07). Chưa kiểm browser/live traffic.
 

@@ -1,6 +1,10 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Phiên bản hiện hành `0.7.10` (2026-12-07):** Hợp nhất stream recovery `0.7.9` và ba branch Dependabot vào `main`; Web tooling dùng Vite `^7.3.7`, Vitest `^5.1.1`, yêu cầu Node.js `^22.12.0 || ^24.0.0 || >=26.0.0` (khuyến nghị Node 24 LTS; không dùng Node 23/25). Kết quả tích hợp và giới hạn kiểm chứng tại [CHANGELOG](CHANGELOG.md#0710--2026-12-07).
+**Phiên bản hiện hành `0.7.12` (2026-12-07):** Inspector Hook phân biệt cuối template với cuối chuỗi mở rộng: ghi chú thông tin nêu rõ hook cuối dây con vẫn có thể áp dụng cho leg tiếp theo trong dây cha; không tự khuyên di chuyển hook. Thêm regression UI/backend, giữ nguyên backend/schema/API. [Kết quả và giới hạn kiểm chứng](CHANGELOG.md#0712--2026-12-07).
+
+**Bản vá trước `0.7.11` (2026-12-07):** Studio có menu `+ Hook` chỉ gồm `override_ua` / `set_headers`; thêm cuối dây bất kể lựa chọn hiện tại, chọn Inspector và dùng kéo thả / trái-phải để đổi vị trí trong dây hỗn hợp. Inspector giải thích phạm vi cộng dồn xuống các leg phía sau, giá trị trùng bị hook sau ghi đè và cảnh báo hook cuối dây chưa có leg phía sau. Không đổi backend/schema/API; [UI-SPEC §10](docs/design/UI-SPEC.md#10-trang-routing-studio), [kết quả và giới hạn kiểm chứng](CHANGELOG.md#0711--2026-12-07).
+
+**Bản vá trước `0.7.10` (2026-12-07):** Hợp nhất stream recovery `0.7.9` và ba branch Dependabot vào `main`; Web tooling dùng Vite `^7.3.7`, Vitest `^5.1.1`, yêu cầu Node.js `^22.12.0 || ^24.0.0 || >=26.0.0` (khuyến nghị Node 24 LTS; không dùng Node 23/25). Kết quả tích hợp và giới hạn kiểm chứng tại [CHANGELOG](CHANGELOG.md#0710--2026-12-07).
 
 **Bản vá trước `0.7.9` (2026-12-07):** Pre-byte live SSE phân loại status từ field có cấu trúc `code/type/status_code/status/http_status`, giữ extractor fallback; chuỗi JSON lỗi nhúng trong message không đổi `upstream_error` 502 thành 400. Shared classifier post-commit/buffered giữ denial precedence. [Hợp đồng và kiểm chứng](docs/backend/STREAM-RECOVERY.md#7-chốt-commit-079-2026-12-07); chưa rollout/live verify.
 

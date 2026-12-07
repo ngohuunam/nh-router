@@ -70,6 +70,30 @@ def test_expand_template_chain_diamond_dag_and_hook_propagation() -> None:
     assert exp.steps[2].hook_context.hook_ids == ("hk-top", "hk-b")
 
 
+def test_terminal_subchain_hook_affects_parent_leg_but_not_previous_child_leg() -> None:
+    tpls = {
+        "child": {
+            "id": "child",
+            "items": [
+                {"type": "leg", "leg_id": "L1"},
+                {"type": "hook", "id": "tail", "hook_type": "set_headers", "headers": {"X-Child": "1"}},
+            ],
+        },
+        "parent": {
+            "id": "parent",
+            "items": [{"type": "template", "template_id": "child"}, {"type": "leg", "leg_id": "L2"}],
+        },
+    }
+    child = expand_template_chain("child", tpls)
+    assert child.steps[0].hook_context.hook_ids == ()
+    assert dict(child.steps[0].hook_context.headers) == {}
+    parent = expand_template_chain("parent", tpls)
+    assert [step.leg_id for step in parent.steps] == ["L1", "L2"]
+    assert parent.steps[0].hook_context.hook_ids == ()
+    assert parent.steps[1].hook_context.hook_ids == ("tail",)
+    assert dict(parent.steps[1].hook_context.headers) == {"X-Child": "1"}
+
+
 def test_expand_template_chain_detects_cycles_and_missing_templates() -> None:
     cyc_tpls = {
         "a": {"id": "a", "name": "A", "items": [{"type": "template", "template_id": "b"}]},

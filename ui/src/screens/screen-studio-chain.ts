@@ -2,6 +2,7 @@ import { html, nothing } from "lit";
 import "../components/common/badge";
 import "../components/common/button";
 import "../components/common/form-field";
+import "../components/common/note-box";
 import "../components/common/select";
 import {
   expandTemplateLegIds,
@@ -37,10 +38,8 @@ export function hookToFormDraft(item: ChainHookItem): HookFormDraft {
 }
 
 export const HOOK_ADD_ITEMS = [
-  { id: "override_ua_start", label: "Hook đổi User-Agent (đầu dây)", description: "Áp dụng UA cho mọi leg phía sau" },
-  { id: "override_ua_end", label: "Hook đổi User-Agent (cuối dây)", description: "Thêm cuối dây rồi kéo thả vị trí" },
-  { id: "set_headers_start", label: "Hook thêm Headers (đầu dây)", description: "Gắn custom headers cho các leg sau" },
-  { id: "set_headers_end", label: "Hook thêm Headers (cuối dây)", description: "Thêm cuối dây rồi kéo thả vị trí" },
+  { id: "override_ua", label: "Hook đổi User-Agent", description: "Thêm cuối dây · Kéo thả hoặc bấm ← → để đổi vị trí" },
+  { id: "set_headers", label: "Hook thêm Headers", description: "Thêm cuối dây · Kéo thả hoặc bấm ← → để đổi vị trí" },
 ];
 
 export function renderHookChainNode(opts: {
@@ -68,6 +67,7 @@ export function renderHookChainNode(opts: {
     aria-pressed=${opts.selected ? "true" : "false"}
     @click=${(e: Event) => { e.stopPropagation(); opts.onSelect(); }}
     @keydown=${(e: KeyboardEvent) => {
+      if (e.target !== e.currentTarget) return;
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); opts.onSelect(); }
     }}
   >
@@ -109,6 +109,7 @@ export function renderSubchainNode(opts: {
     aria-pressed=${opts.selected ? "true" : "false"}
     @click=${(e: Event) => { e.stopPropagation(); opts.onSelect(); }}
     @keydown=${(e: KeyboardEvent) => {
+      if (e.target !== e.currentTarget) return;
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); opts.onSelect(); }
     }}
   >
@@ -145,6 +146,10 @@ export function renderHookInspector(opts: {
       </div>
       <nh-badge size="sm" variant="info" label=${hookDraft.hook_type === "set_headers" ? "Headers" : "UA"}></nh-badge>
     </div>
+    <p class="nh-kpi-sub" style="margin:0;">Đặt Hook trước leg cần áp dụng. Hook phía sau ghi đè UA/header cùng tên; các header khác tiếp tục được giữ. Kéo thả hoặc bấm ← → trên thẻ để đổi vị trí.</p>
+    ${index === getChainItems(tpl).length - 1
+      ? html`<nh-note-box variant="info" heading="Hook ở cuối template này" message="Khi chạy riêng template này, hook không có leg phía sau để áp dụng. Khi dùng làm dây con, hook vẫn có thể áp dụng cho leg tiếp theo trong dây cha. Chỉ di chuyển hook sang trái nếu muốn áp dụng cho leg trước đó trong template này."></nh-note-box>`
+      : nothing}
     <nh-select
       label="Loại Hook"
       .options=${[

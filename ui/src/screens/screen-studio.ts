@@ -467,14 +467,13 @@ export class NhScreenStudio extends LitElement {
   private async _addHook(tplId: string, presetId: string): Promise<void> {
     const tpl = this._templates().find((t) => t.id === tplId);
     if (!tpl) return;
-    const isHeaders = presetId.startsWith("set_headers");
-    const atStart = presetId.endsWith("_start");
+    const isHeaders = presetId === "set_headers";
     const hook: ChainHookItem = isHeaders
       ? { type: "hook", hook_type: "set_headers", id: `hook-${Date.now()}`, headers: {} }
       : { type: "hook", hook_type: "override_ua", id: `hook-${Date.now()}`, ua_mode: "override", user_agent: "" };
     const items = [...getChainItems(tpl)];
-    const insertIdx = atStart ? 0 : items.length;
-    items.splice(insertIdx, 0, hook);
+    const insertIdx = items.length;
+    items.push(hook);
     const ok = await this._commitChainItems(tplId, items, "Không thêm được Hook");
     if (!ok) return;
     this.selectedTplId = tplId;

@@ -1,6 +1,10 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.7.10-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.7.12-greenfield`)
 
-**Phiên bản hiện hành `0.7.10` (2026-12-07):** Hợp nhất stream recovery `0.7.9` và Dependabot vào `main`, đồng bộ version backend/Web/native; kết quả tích hợp tại [CHANGELOG](../CHANGELOG.md#0710--2026-12-07).
+**Phiên bản hiện hành `0.7.12` (2026-12-07):** Đồng bộ version với bản vá thông tin Inspector Hook. Regression xác nhận hook cuối dây con vẫn truyền header sang leg tiếp theo của dây cha, không tác động ngược lên leg trước đó; giữ nguyên logic backend/schema/API. [Kết quả và giới hạn kiểm chứng](../CHANGELOG.md#0712--2026-12-07).
+
+**Bản vá trước `0.7.11` (2026-12-07):** Đồng bộ version với UX Hook của Studio; không thay logic backend, scope hook, schema hoặc API. Hook tiếp tục cộng dồn xuống các leg phía sau, giá trị trùng được hook sau ghi đè; [UI-SPEC §10](../docs/design/UI-SPEC.md#10-trang-routing-studio). Kết quả test/build và giới hạn kiểm chứng tại [CHANGELOG](../CHANGELOG.md#0711--2026-12-07).
+
+**Bản vá trước `0.7.10` (2026-12-07):** Hợp nhất stream recovery `0.7.9` và Dependabot vào `main`, đồng bộ version backend/Web/native; kết quả tích hợp tại [CHANGELOG](../CHANGELOG.md#0710--2026-12-07).
 
 **Bản vá trước `0.7.9` (2026-12-07):** Pre-byte live chỉ phân loại structured `code/type/status_code/status/http_status`, không lấy message nhúng JSON làm denial; fallback extractor khi chưa có status. Buffered ưu tiên shared terminal classifier trước extractor, giữ terminal exception trước `TimeoutError` và outward 4xx auth/quota; shared error-script classifier không để timeout lấn 400..499. Shared classifier/formatter sau commit, budgets và cache identity giữ nguyên. [Hợp đồng và kiểm chứng](../docs/backend/STREAM-RECOVERY.md); chưa rollout/live verify.
 

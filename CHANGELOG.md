@@ -13,6 +13,59 @@ Các ghi nhận dưới đây là baseline điều tra trước sửa; bản vá
 - Điều tra `req-49968ebd951f47719ce22133b686e0e0` (`RL 26718`, XING-2): upstream gửi terminal SSE `upstream_stream_read_error`, sequence lùi `0 <= 2`; shield live tap mở `byte_limit` từ chunk `response.created` 86089 B trước lỗi 5.421s. Đối chiếu 10 trước + 8 sau: cache sát lỗi `99.338% → 99.994%`, lỗi thiếu usage là N/A; prelude lớn và sidecar warning còn có trên success. Lưu [INV-20261207-001](docs/investigations/cases/INV-20261207-001-xing2-oversized-prelude-stream-read-error.md), cập nhật INDEX/SPEC để phân biệt với ca non_holdable 2026-12-06; probe synthetic hai tap mode xác nhận replay compact giữ được trước byte đầu nhưng tap commit; phát hiện exact code/message chưa được classifier 0.7.7 nhận là server transient, buffered force_stop không retry; SDK pi-ai/Harness nguyên trạng trả PI_AI_ERROR (chưa có receipt ZCode). Ghi giới hạn vào STREAM-RECOVERY. Khuyến nghị sửa/kiểm chứng classifier tại router và buffered opt-in có giới hạn sau nghiệm thu ZCode, không sửa/bật runtime. `/health` hiện báo 0.7.7, không chứng minh exact revision/policy lúc lỗi. README/AGENTS/API/operation contract không đổi vì phiên chỉ điều tra, không thay CLI/API/cài đặt/version hoặc cơ chế recovery.
 - Điều tra `req-3b5a20681a2940be9b77ad79573cec1e` (`RL 24334`, XING-5): telemetry live chốt shield mở vì reasoning `non_holdable`; upstream phát 120 text deltas rồi `response.failed / upstream_error`, sequence lùi. Cache lân cận cùng identity `66.71% → 67.67%`; lỗi thiếu usage là N/A. Lưu [INV-20261206-001](docs/investigations/cases/INV-20261206-001-xing5-postcommit-upstream-failure-harness-recovery.md), đối chiếu hai tap mode và source DSH `0.2.2-rc.5`, đã đính chính phạm vi theo người dùng: đề xuất chuẩn hóa terminal lỗi tại nh-router, tùy chọn buffered recovery có giới hạn trước khi phát nội dung; không sửa Harness. Đây là baseline trước triển khai; bản vá source 0.7.7 ở dưới. Không thay runtime/routing live.
 
+## [0.7.12] — 2026-12-07
+
+### Fixed
+- Audit P2: Inspector đổi cảnh báo cuối dây thành ghi chú thông tin "Hook ở cuối template này". Phân biệt chạy riêng template (không có leg phía sau) với dùng làm dây con (hook vẫn có thể tác động lên leg tiếp theo trong dây cha); chỉ gợi ý di chuyển sang trái khi muốn áp dụng cho leg trước đó. Không suy ra hook vô tác dụng từ vị trí cuối template.
+- Regression UI kiểm nội dung/ngữ cảnh ghi chú và việc ẩn ghi chú khi hook được đưa trước leg. Regression backend khóa ví dụ `Con: Leg A → Hook X`, `Cha: [Con] → Leg B`: B nhận header của X, A không nhận. Không sửa logic backend/schema/API.
+
+### Changed
+- Đồng bộ Python/Web/npm-lock/native/Cargo-lock và docs hiện hành lên `0.7.12`; giữ nguyên dependency versions và lịch sử 0.7.11.
+
+### Modern Web Guidance
+- Dùng lại component note-box và biến thể info hiện có; hướng dẫn theo ngữ cảnh, không thêm tương tác, CSS, dependency hoặc thay đổi focus/keyboard.
+
+### Verification
+- RED trước sửa source: regression Inspector mới **1 failed, 16 deselected** vì chưa có ghi chú phân biệt cuối template; các test khác không được chọn trong lượt RED.
+- GREEN sau sửa: `npm test -- --testTimeout=20000` **214/214 PASS, 45 files, 52.57s** (Node 24.13.1, Vitest 5.1.1); `npm run build` **PASS**, typecheck + **215 modules, 8.86s**, bundle `ui/dist/assets/main-17bjPWuP.js`.
+- `C:/Python314/python.exe -m pytest -q tests/test_design_spec.py tests/atoms/test_L2_chain_expander.py tests/atoms/test_L2_draft_ops_chains.py tests/atoms/test_L2_routing_candidate_picker.py`: **37 PASS, 6.17s**, gồm regression cuối dây con và guard đồng bộ version.
+- Native Windows `cargo build --release --locked --offline`: **PASS, 2m57s**, `nh-flying-logs v0.7.12`; không mở GUI. Kiểm trực tiếp bundle Web có version **0.7.12**, heading và hướng dẫn dây cha mới; design/version kiểm lại sau chốt docs **15 PASS, 3.23s** (tập con, không cộng dồn). `git diff --check` sạch.
+- Chưa kiểm browser/thiết bị thật cho bản vá 0.7.12 hoặc chạy lại toàn bộ backend suite. Không rollout/restart runtime, commit hoặc chạm catalog/DB live.
+
+## [0.7.11] — 2026-12-07
+
+> Agent: **ZCode (new-provider-4/default)** · Session Ref: `7fdbdabe-375c-4899-bb8d-7a43347bce65`
+
+### Changed
+- Studio: menu `+ Hook` chỉ có `override_ua` / `set_headers`; thêm vào **cuối dây như Leg** bất kể node đang chọn, chọn hook mới trong Inspector. Dùng kéo thả / nút trái-phải hiện có để di chuyển trong dây hỗn hợp Leg / Hook / Sub-chain.
+- Inspector giải thích tác dụng cộng dồn xuống các leg phía sau: hook sau ghi đè UA/header trùng khóa, header khác khóa được giữ, không reset sau một leg. Ví dụ `Hook UA=A → Leg1 → Hook UA=B → Leg2`: Leg1 nhận A, Leg2 nhận B. Hook cuối dây chưa có leg phía sau hiện cảnh báo di chuyển trước leg đích hoặc thêm leg.
+- Đồng bộ `app/__init__.py`, `pyproject.toml`, `ui/package.json`, hai version root của `ui/package-lock.json`, `desktop/flying-logs/Cargo.toml` và riêng package `nh-flying-logs` trong `Cargo.lock` lên `0.7.11`; giữ nguyên dependency versions. Không thêm scope backend hoặc thay schema/API.
+
+### Fixed
+- Thẻ Hook / Sub-chain: handler `keydown` của thẻ từng chặn Enter/Space từ nút con di chuyển/xóa, làm nút không kích hoạt bằng bàn phím. Cả hai renderer chỉ xử lý khi `event.target === event.currentTarget`; regression kiểm `defaultPrevented === false` trên nút con.
+
+### Documentation
+- Cập nhật header hiện hành README/SPEC/root/app/ui AGENTS, giữ lịch sử; bổ sung UI-SPEC §10 và USER-GUIDE §4/§5 về thêm, di chuyển, phạm vi cộng dồn và cảnh báo Hook.
+- CLI-GUIDE/OPERATIONS, backend specs/ATOM docs, LOGGING-SPEC/TURN-LIMIT-SPEC, native README và đặc tả log nổi không đổi vì CLI/vận hành/backend/schema/API/telemetry/native UX giữ nguyên. UI library/component guides, rebuild plans, investigation records và audit/legacy giữ baseline vì không đổi thư viện/quy trình hoặc kết luận lịch sử. README dùng badge focused UI 42/42 và hooks/version 36/36 đo ở 0.7.11; số liệu 0.7.10 giữ nhãn baseline, không coi là full-suite hiện hành.
+
+### Verification
+- Đo ngày **2026-12-07**, Node **24.13.1**, Vitest **5.1.1**: lượt cuối sau sửa bàn phím **42/42 UI PASS, 4 files, 12.03s**; gồm thêm cả hai loại hook ở cuối dây, trái/phải qua Leg/Sub-chain, biên di chuyển, selection/error/discard/undo, mixed drag và Enter/Space không bị thẻ cha chặn. Lượt trước sửa bàn phím: **42/42 PASS, 17.03s**, chưa phủ lỗi phím vừa tìm ra; không dùng làm bằng chứng bàn phím.
+- Design/version + chain expander/draft ops/picker: **36 PASS, 2.50s**; design/version kiểm lại sau chốt docs **15 PASS, 1.40s** (tập con, không cộng dồn). Bảy khai báo version và bundle được kiểm trực tiếp cùng **0.7.11**; `git diff --check` sạch. Web typecheck/build cuối: **215 modules, 2.29s**, bundle `ui/dist/assets/main-B93D__zh.js` nhúng **0.7.11**. Native Windows release build `--locked --offline`: **PASS, 1m27s**; chỉ đồng bộ version, không mở GUI.
+- Browser với fixture bộ nhớ cô lập, không chạm routing/DB live: desktop **1280×720** xác nhận menu hai loại, thêm cuối dây, Inspector/cảnh báo, nút trái đưa hook giữa hai leg; kéo hook index **1 → 0** được xác nhận qua snapshot dù công cụ `cuaDrag` timeout **30s**. Mobile **390×844**: `innerWidth=390px`, `documentElement.scrollWidth=380px`, không tràn trang; DOM Enter giữ `defaultPrevented=false` và click native kế tiếp đổi hook bước **#1 → #2**. Bundle mới được xác nhận qua resource URL và badge **v0.7.11 · r1**.
+- **Nhận định SAI → bằng chứng đúng:** thao tác `.press('Enter')`/CUA không đổi vị trí chưa chứng minh source vẫn lỗi: listener kiểm tra không nhận key event từ automation. Vì vậy bàn phím thật sau sửa vẫn **chưa verify live**; unit tests và DOM event chỉ chứng minh không còn cancel Enter/Space. Screenshot đầu timeout **30s**; ảnh crop desktop/mobile tối đã xem nhưng có các dải lặp compositor, giới hạn bằng chứng trực quan. Đối chiếu Modern Web Guidance: dùng lại drag/move chung, thứ tự mixed items và nút native; không dùng CSS order để giả đổi dây.
+- Lệnh tái kiểm đúng phạm vi (PowerShell; dừng nếu test fail hoặc không có test):
+
+```powershell
+Set-Location D:/Code/nh-router/ui
+npm test -- src/__tests__/m5-features.test.ts src/__tests__/studio-selection.test.ts src/__tests__/ui-bugfixes.test.ts src/__tests__/ui-bugfixes-042.test.ts --testTimeout=20000
+npm run build
+Set-Location D:/Code/nh-router
+C:/Python314/python.exe -m pytest -q tests/test_design_spec.py tests/atoms/test_L2_chain_expander.py tests/atoms/test_L2_draft_ops_chains.py tests/atoms/test_L2_routing_candidate_picker.py
+cargo build --manifest-path D:/Code/nh-router/desktop/flying-logs/Cargo.toml --release --locked --offline
+```
+
+- **Chưa làm / chưa verify:** bàn phím/cảm ứng và screen reader trên thiết bị thật, Firefox/Safari, Linux/macOS, native GUI và toàn bộ ma trận sáng/tối. Giữ nguyên các khác biệt drag/spec có trước phiên (Lit sở hữu DOM, chưa nâng cấp drop marker/autoscroll/cancel); không mở rộng lần sửa menu này thành viết lại drag engine. Không chạy full backend/UI suite trong phạm vi này; không rollout/restart/reload, commit hoặc thay catalog/DB live.
+
 ## [0.7.10] — 2026-12-07
 
 > Agent: **ZCode (new-provider-4/default)** · Session Ref: `2d774fb6-6d23-43ea-b93c-159e105cea13`

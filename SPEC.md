@@ -1,8 +1,12 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.7.10` (`v0.7.10-greenfield`)
+**Phiên bản:** `0.7.12` (`v0.7.12-greenfield`)
 
 **Cập nhật bản vá:** `2026-12-07`.
+
+**Bản vá 0.7.12 (2026-12-07):** Sửa audit Inspector Hook: cuối template chỉ hiện ghi chú thông tin phân biệt chạy riêng và dùng làm dây con; hook cuối dây con vẫn có thể tác động lên leg tiếp theo trong dây cha. Regression UI/backend xác nhận ngữ nghĩa, không đổi backend/schema/API. [Kiểm chứng 0.7.12](CHANGELOG.md#0712--2026-12-07).
+
+**Bản vá 0.7.11 (2026-12-07):** UX Studio `+ Hook` chỉ gồm `override_ua` / `set_headers`, luôn thêm cuối dây như Leg bất kể lựa chọn, chọn hook mới trong Inspector và dùng kéo thả / trái-phải trên thứ tự hỗn hợp hiện có. Inspector nêu tác dụng cộng dồn xuống các leg phía sau, hook sau ghi đè giá trị trùng và cảnh báo cuối dây chưa có leg (di chuyển trước leg đích hoặc thêm leg). Không thêm scope backend, không đổi schema/API; [UI-SPEC §10](docs/design/UI-SPEC.md#10-trang-routing-studio), [hướng dẫn](docs/guides/USER-GUIDE.md#4-hiểu-nhanh-mô-hình-routing-studio-trong-2-phút). [Kết quả và giới hạn kiểm chứng 0.7.11](CHANGELOG.md#0711--2026-12-07).
 
 **Bản vá 0.7.10 (2026-12-07):** Hợp nhất stream recovery `0.7.9` và ba branch Dependabot vào `main`; tooling Web dùng Vite `^7.3.7` và Vitest `^5.1.1`, đồng bộ backend/Web/native. Hợp đồng recovery tại [STREAM-RECOVERY](docs/backend/STREAM-RECOVERY.md); kết quả tích hợp tại [CHANGELOG](CHANGELOG.md#0710--2026-12-07).
 
@@ -115,6 +119,7 @@
 
 | Mã | Nguồn phát hiện | Vấn đề | Giải pháp / Trạng thái |
 |---|---|---|---|
+| `UI-HOOK-0.7.11` | Yêu cầu Hook tự do trong dây, 2026-12-07 | Menu chia đầu/cuối gây hiểu nhầm; thẻ cha chặn Enter/Space từ nút con | **ĐÃ VÁ SOURCE/BUILD 0.7.11**: hai loại hook luôn thêm cuối, di chuyển bằng drag/trái-phải; Inspector giải thích scope phía sau và cảnh báo cuối dây; Hook/Sub-chain chỉ xử lý phím khi chính thẻ là target. 42/42 focused UI và 36/36 design/backend PASS; keyboard thật chưa verify. [Chi tiết](CHANGELOG.md#0711--2026-12-07). |
 | `STREAM-RECOVERY-0.7.9` | Regression pre-byte shield và buffered terminal/status (`2026-12-07`) | Message chứa JSON `invalid_request_error` che outer `upstream_error`; extractor/timeout có thể che terminal denial hoặc làm mất outward 4xx | **SOURCE FIX 0.7.9, CHƯA ROLLOUT**: pre-byte live chỉ phân loại structured fields rồi mới fallback extractor; buffered dùng shared terminal classifier trước extractor, giữ terminal exception trước TimeoutError và outward 4xx auth/quota; shared error-script classifier giữ 400..499 trước timeout. Shared postcommit formatter/classifier, cache identity và budgets giữ nguyên. [Hợp đồng/bằng chứng](docs/backend/STREAM-RECOVERY.md); phiên docs này không chạy test. |
 | `BA-01`..`BA-04` | Audits & QA `2026-11-20..22` | Lịch sử thiết kế control plane 16 bảng, `draft → validate → simulate → commit`, `key_reveal_logs`, AEAD đa tiến trình | Kế thừa nguyên vẹn bài học schema & bảo mật vào `v0.3.0-greenfield` |
 | `UA-C1`..`UA-C4`, `UA-M1`..`UA-M6`, `UA-E2E-1..2` | Audit `modern-web-guidance` & Chromium QA (`2026-11-22`) | WCAG AA contrast Light/Dark, `dialog:modal`, 37 CSS tokens, SVG `svg\`...\``, tràn mobile `.sr-only`, hợp đồng FE (`routing_committed`, `models: list[str]`, `path_summary` `" -> "`) | **ĐÃ VÁ XONG TRONG `ui/`**; khóa cứng 9 điểm tương thích FE vào `BACKEND-REBUILD-PLAN.md` §3.2 để Backend mới khớp 100% |

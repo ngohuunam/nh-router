@@ -4,7 +4,11 @@
 
 # nh-router
 
-**Phiên bản hiện tại: `0.7.10` (2026-12-07).** Hợp nhất stream recovery và các branch Dependabot vào `main`, nâng Vite `^7.3.7` và Vitest `^5.1.1`. [Kết quả kiểm chứng tích hợp](CHANGELOG.md#0710--2026-12-07).
+**Phiên bản hiện tại: `0.7.12` (2026-12-07).** Inspector phân biệt cuối template với cuối chuỗi mở rộng: hook cuối dây con vẫn có thể áp dụng cho leg tiếp theo trong dây cha, nên không mặc định yêu cầu di chuyển hook. [Kết quả và giới hạn kiểm chứng 0.7.12](CHANGELOG.md#0712--2026-12-07).
+
+**Bản vá trước `0.7.11` (2026-12-07).** Studio thêm `+ Hook` (`override_ua` / `set_headers`) vào cuối dây, chọn Inspector và cho di chuyển bằng kéo thả / trái-phải; Inspector giải thích tác dụng cộng dồn xuống các leg phía sau và cảnh báo hook cuối dây. [Cách dùng](docs/guides/USER-GUIDE.md#4-hiểu-nhanh-mô-hình-routing-studio-trong-2-phút); [kết quả và giới hạn kiểm chứng 0.7.11](CHANGELOG.md#0711--2026-12-07).
+
+**Bản vá trước `0.7.10` (2026-12-07).** Hợp nhất stream recovery và các branch Dependabot vào `main`, nâng Vite `^7.3.7` và Vitest `^5.1.1`. [Kết quả kiểm chứng tích hợp](CHANGELOG.md#0710--2026-12-07).
 
 **Bản vá trước `0.7.9`:** Sửa phân loại lỗi live SSE trước byte đầu: status theo field có cấu trúc, giữ `upstream_error` là 502 khi message nhúng JSON lỗi; auth/quota/policy tường minh vẫn giữ status tương ứng. [Kiểm chứng chốt commit](docs/backend/STREAM-RECOVERY.md#7-chốt-commit-079-2026-12-07); chưa rollout/live verify.
 
@@ -20,11 +24,15 @@
 
 **Bản vá trước `0.5.17`:** Sửa modal User giật/chớp khi mở và đóng bằng cách giữ ổn định nội dung xuyên suốt animation.
 
-![UI Tests 0.7.10](https://img.shields.io/badge/UI%20Vitest%200.7.10-213%2F213%20PASS-047857)
+![UI Tests 0.7.12](https://img.shields.io/badge/UI%200.7.12-214%2F214%20PASS-047857)
 ![UI Components](https://img.shields.io/badge/UI%20Components-32%2F32%20APPROVED-047857)
-![Focused recovery and version checks 0.7.10](https://img.shields.io/badge/Focused%20%2B%20Version%200.7.10-384%2F384%20PASS-047857)
+![Focused hook and version checks 0.7.12](https://img.shields.io/badge/Hooks%20%2B%20Version%200.7.12-37%2F37%20PASS-047857)
 
-Kiểm chứng `2026-12-07`: focused recovery/callers/integration + design/version `358` test PASS; SDK cài đặt chạy riêng với môi trường đã ghi trong [CHANGELOG](CHANGELOG.md#0710--2026-12-07) `26` test PASS (hai tập không trùng nhau). UI `213/213` PASS trên Vitest 5; build Web/native `0.7.10` PASS. Đây là kiểm thử phạm vi thay đổi, không phải full backend suite.
+Kiểm chứng `0.7.12`, ngày `2026-12-07`: **214/214 UI** (45 files), **37/37 design/version + backend hook** PASS; production Web build PASS. Chưa kiểm browser/thiết bị thật cho bản vá này; [lệnh và giới hạn](CHANGELOG.md#0712--2026-12-07).
+
+Baseline kiểm chứng `0.7.11`, ngày `2026-12-07`: **42/42 focused UI** (4 files), **36/36 design/version + backend hook** PASS; Web/native Windows build PASS. Browser desktop xác nhận thêm/di chuyển/kéo Hook; mobile 390px không tràn trang. Bàn phím thật, thiết bị cảm ứng và browser khác chưa verify; [lệnh và giới hạn](CHANGELOG.md#0711--2026-12-07).
+
+Baseline `0.7.10`, `2026-12-07`: focused recovery/callers/integration + design/version `358` test PASS; SDK cài đặt chạy riêng với môi trường đã ghi trong [CHANGELOG](CHANGELOG.md#0710--2026-12-07) `26` test PASS (hai tập không trùng nhau). UI `213/213` PASS trên Vitest 5; build Web/native `0.7.10` PASS. Đây là kiểm thử phạm vi thay đổi, không phải full backend suite.
 ![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-158%2F158%20APPROVED-047857)
 
 **Proxy định tuyến AI đa giao thức 4×4, Agent-First & kiểm soát chi phí minh bạch** cho các coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Gemini CLI, Hermes...).  
