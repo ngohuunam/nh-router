@@ -1,6 +1,12 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Phiên bản hiện hành `0.7.6` (2026-12-03):** Đồng bộ package/build với ba bản vá audit backend (legacy SDK, telemetry zero-content và owner context); không đổi `ui/src/`. Kiểm chứng: `45` files / `213` tests PASS; `npm run build` PASS (`215` modules), bundle nhúng `0.7.6`; chưa kiểm browser live.
+**Phiên bản hiện hành `0.7.9` (2026-12-07):** Đồng bộ package/lockfile/artifact với bản vá status pre-byte SSE. Không thay `ui/src/`; [bằng chứng chốt commit](../docs/backend/STREAM-RECOVERY.md#7-chốt-commit-079-2026-12-07). Chưa kiểm browser/live traffic.
+
+**Bản vá trước `0.7.8` (2026-12-07):** Đồng bộ package/lockfile/artifact với bản vá shared terminal classifier `upstream_stream_read_error` (`INV-20261207-001`). Không thay `ui/src/`; bằng chứng build hiện hành ghi tại [CHANGELOG](../CHANGELOG.md#078--2026-12-07), kết quả 0.7.7 bên dưới là lịch sử. Chưa kiểm browser/live traffic.
+
+**Bản vá trước `0.7.7` (2026-12-06):** Đồng bộ package/artifact với terminal SSE và buffered recovery backend; không sửa `ui/src/`. Kết quả build/test hiện hành được ghi tại [STREAM-RECOVERY](../docs/backend/STREAM-RECOVERY.md); số liệu dưới đây là lịch sử.
+
+**Bản vá trước `0.7.6` (2026-12-03):** Đồng bộ package/build với ba bản vá audit backend (legacy SDK, telemetry zero-content và owner context); không đổi `ui/src/`. Kiểm chứng: `45` files / `213` tests PASS; `npm run build` PASS (`215` modules), bundle nhúng `0.7.6`; chưa kiểm browser live.
 
 **Bản vá trước `0.7.5` (2026-12-03):** Đồng bộ package/build với telemetry zero-content của `PreCommitSseShield` và atom tách `L3/stream_post_byte_outcome`; không thay đổi `ui/src/`.
 

@@ -4,6 +4,76 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [Unreleased]
 
+> Agent: **ZCode** · Session Ref: `f9a32c9f-0674-44bf-8fe4-d7401dd50e76` (điều tra `INV-20261207-001`, 2026-12-07)
+
+### Documentation
+
+Các ghi nhận dưới đây là baseline điều tra trước sửa; bản vá source và kiểm chứng mới được ghi riêng tại 0.7.8/0.7.7, không thay kết luận lịch sử thành bằng chứng rollout.
+
+- Điều tra `req-49968ebd951f47719ce22133b686e0e0` (`RL 26718`, XING-2): upstream gửi terminal SSE `upstream_stream_read_error`, sequence lùi `0 <= 2`; shield live tap mở `byte_limit` từ chunk `response.created` 86089 B trước lỗi 5.421s. Đối chiếu 10 trước + 8 sau: cache sát lỗi `99.338% → 99.994%`, lỗi thiếu usage là N/A; prelude lớn và sidecar warning còn có trên success. Lưu [INV-20261207-001](docs/investigations/cases/INV-20261207-001-xing2-oversized-prelude-stream-read-error.md), cập nhật INDEX/SPEC để phân biệt với ca non_holdable 2026-12-06; probe synthetic hai tap mode xác nhận replay compact giữ được trước byte đầu nhưng tap commit; phát hiện exact code/message chưa được classifier 0.7.7 nhận là server transient, buffered force_stop không retry; SDK pi-ai/Harness nguyên trạng trả PI_AI_ERROR (chưa có receipt ZCode). Ghi giới hạn vào STREAM-RECOVERY. Khuyến nghị sửa/kiểm chứng classifier tại router và buffered opt-in có giới hạn sau nghiệm thu ZCode, không sửa/bật runtime. `/health` hiện báo 0.7.7, không chứng minh exact revision/policy lúc lỗi. README/AGENTS/API/operation contract không đổi vì phiên chỉ điều tra, không thay CLI/API/cài đặt/version hoặc cơ chế recovery.
+- Điều tra `req-3b5a20681a2940be9b77ad79573cec1e` (`RL 24334`, XING-5): telemetry live chốt shield mở vì reasoning `non_holdable`; upstream phát 120 text deltas rồi `response.failed / upstream_error`, sequence lùi. Cache lân cận cùng identity `66.71% → 67.67%`; lỗi thiếu usage là N/A. Lưu [INV-20261206-001](docs/investigations/cases/INV-20261206-001-xing5-postcommit-upstream-failure-harness-recovery.md), đối chiếu hai tap mode và source DSH `0.2.2-rc.5`, đã đính chính phạm vi theo người dùng: đề xuất chuẩn hóa terminal lỗi tại nh-router, tùy chọn buffered recovery có giới hạn trước khi phát nội dung; không sửa Harness. Đây là baseline trước triển khai; bản vá source 0.7.7 ở dưới. Không thay runtime/routing live.
+
+## [0.7.9] — 2026-12-07
+
+> Agent: **ZCode (new-provider-4/default)** · Session Ref: `8ad81c2e-88e3-4150-8702-717d9b59038e` (chốt commit/push); triển khai và kiểm chứng trước: `dd489d02-6797-44c5-aa25-c935b0d6e131`
+
+### Fixed
+- `app/atoms/L3_protocol_bridge/stream_live_sse/atom.py`: pre-byte status chỉ phân loại field có cấu trúc `code/type/status_code/status/http_status`, giữ extractor fallback. Sửa regression pending 0.7.7: outer `upstream_error` có JSON `invalid_request_error` trong message phải giữ 502; explicit auth/quota/policy/invalid vẫn giữ status tương ứng. Shared post-commit classifier và denial precedence không đổi; giữ nguyên assertion regression.
+- `error_script_classifier/atom.py`, `stream_buffered_recovery/atom.py`, `upstream_stream_outcome/atom.py`: status HTTP 4xx không bị timeout đọc body đến sau che mất; buffered terminal được phân loại trước numeric fallback, giữ error code/terminal evidence thay vì chuyển sớm thành TimeoutError và giữ 4xx downstream. 10 integration regression RED trước vá (13.73s) rồi PASS trong cụm 375 tests; denial auth/quota/invalid với numeric 504 chỉ một dispatch, không content/sidecar/turn success. Giữ timeout contract cũ cho non-recovery callers. `_SseTerminalError.terminal_error` giữ structured status cho budget, phân biệt explicit numeric 504 (transient) với extractor-defaulted 502 của unknown (stop); 4 integration controls hai mode, RED 2 failed/2 passed trước sửa evidence.
+
+### Changed
+- Đồng bộ backend/Python/Web/npm-lock/native/Cargo-lock và docs hiện hành lên `0.7.9`, rebuild Web/native; giữ lịch sử 0.7.7/0.7.8.
+
+### Documentation
+- Khảo sát toàn bộ tài liệu tracked bằng hai lệnh `git ls-files` theo global rules. Bổ sung cấu hình recovery ở Operations; cập nhật ngoại lệ error-script/RC11, atom contracts, typed I/O, lệnh kiểm chứng và giới hạn chưa verify; cross-reference ranh giới translator/router trong investigation guide/skills và thiết kế.
+- `CLI-GUIDE.md` không đổi vì lệnh/tham số/exit code giữ nguyên; `LOGGING-SPEC.md` và `TURN-LIMIT-SPEC.md` không đổi vì taxonomy/schema và success/turn accounting không đổi. README native, design/UI component docs, rebuild plans, audit và legacy giữ baseline vì không thay GUI/CLI/build command/dependency/schema hoặc các thiết kế lịch sử; docs hiện hành trỏ hợp đồng recovery mới.
+
+### Verification
+- Chạy lại trước commit ngày 2026-12-07, Session Ref `8ad81c2e-88e3-4150-8702-717d9b59038e`: focused recovery/callers/SDK/integration + design/version **394 passed, 31.94s**; UI **213/213 passed, 45 files, 36.36s**; Web build **215 modules, 3.24s**, bundle `main-mZB4V8Qs.js` nhúng `0.7.9`; native Windows **18 tests PASS**, test profile **33.33s**, release build **13.07s**. Architecture nguyên trạng **9 passed, 1 failed (B10), 66.49s**; B10 chỉ báo ba file UI package/lock/docs đã stage, không phải functional regression. Không sửa guard/test hoặc bỏ hook. Người dùng đã cho phép ngoại lệ riêng B10 để commit/push bộ thay đổi này ngày 2026-12-07.
+- Sửa hướng dẫn chuẩn bị release tại `docs/backend/STREAM-RECOVERY.md` từ 0.7.8 thành 0.7.9; badge Micro-Atoms trong README khớp registry **158/158 APPROVED**. Không thay các version lịch sử.
+- Chi tiết lệnh, kết quả và lỗi ban đầu tại [STREAM-RECOVERY §7](docs/backend/STREAM-RECOVERY.md#7-chốt-commit-079-2026-12-07). Lượt chốt **394 passed, 39.15s** gồm 379 recovery/callers/classifier/routing/integration/SDK +15 design/version; source architecture riêng **9 passed, 1 deselected (B10), 23.93s**. Lượt trước khi thêm numeric controls: **375 passed, 39.52s**. Shield/live/terminal/budget riêng sau sửa: **128 passed, 5.84s**; SDK với môi trường cài đặt đúng + executor: **54 passed, 18.23s**; các tập chồng lấn không cộng dồn.
+- UI: **213/213 tests, 45 files PASS, 79.07s** với CLI `--testTimeout=20000` như baseline 0.7.7, không sửa config/test; có thông báo Lit dev-mode. Web build **215 modules, 9.41s**, bundle `main-mZB4V8Qs.js` nhúng 0.7.9. Native 0.7.9: **18 tests thật PASS**, test compile 1m16s, release build **3m58s**.
+- Design/version **15 passed, 1.80s**; outcome +source architecture **12 passed, 1 deselected (B10), 14.62s** sau khi đưa outcome từ 251L về trần 250L. B10 đầy đủ vẫn FAIL do đúng ba file version/docs UI; giữ guard, chưa coi toàn bộ architecture GREEN. `git diff --check` sạch.
+- Chưa rollout/restart/reload router/Harness, chưa gọi upstream trả phí hoặc kiểm browser/thiết bị live; không thay runtime/catalog/DB.
+
+## [0.7.8] — 2026-12-07
+
+> Agent: **ZCode (new-provider-4/default)** · Session Ref: `9da52091-dc2e-4f10-a351-7346c89801ba`
+
+### Fixed
+- `app/atoms/L3_protocol_bridge/stream_terminal_error/atom.py`: thêm điều kiện exact `error.code == upstream_stream_read_error` vào shared classifier sau guard auth/quota/policy/invalid để không gộp lỗi đọc upstream thành `force_stop` (`INV-20261207-001`). Live tap/replay đã commit phát một terminal `server_error`/502 giữ redacted cause/upstream_code, không retry/nối stream. Buffered opt-in đủ điều kiện retry cùng key/leg trong budget hiện có; không đổi mặc định live, request/history/tools/cache identity hoặc warning upstream/sequence.
+
+### Changed
+- Đồng bộ `app/__init__.py`, `pyproject.toml`, `ui/package.json`, `ui/package-lock.json`, `desktop/flying-logs/Cargo.toml` và `Cargo.lock` lên `0.7.8`; Web artifact đã rebuild để hiển thị version mới, native title/footer tiếp tục lấy Cargo version. Không sửa `ui/src/`.
+
+### Verification
+- RED do agent chính chạy: `C:/Python314/python.exe -m pytest -q tests/atoms/test_L3_stream_terminal_error.py tests/atoms/test_L3_stream_recovery_budget.py tests/atoms/test_L3_stream_live_sse.py` → `13 failed, 96 passed` (`10.81s`); GREEN cùng lệnh → `109 passed` (`6.57s`). Các cụm bổ sung dưới đây được ghi riêng, không cộng dồn badge từ các tập test chồng lấn.
+- Integration được sửa để dùng reserved tool `web_search` và ghi actual tap/replay mode: GREEN nguyên file `38 passed` (`39.80s`), review độc lập `18 passed, 20 deselected` (`30.74s`); lệnh/tập test tại STREAM-RECOVERY. Kết quả GREEN ban đầu `38 passed` (`12.28s`) đã rút khỏi bằng chứng replay đầy đủ vì alias của ordinary tool rỗng nên chưa thực sự ép replay; RED ban đầu `13 failed, 25 deselected` (`11.03s`) chỉ là lịch sử fixture cũ. Corrected prepatch emulation RED `13 failed, 25 deselected` (`7.98s`): process riêng chỉ thay exact-code condition bằng inspect/source trong RAM, rebind export trước `pytest.main`, không sửa production file. Caller suite do agent chính chạy: `116 passed, 1 failed` (`31.02s`). Failure kế thừa `test_L3_stream_precommit_shield.py::test_id479_xingchi_prelude_json_error_delta_held_prebyte_no_leak` đòi 502 cho embedded `invalid_request_error`, classifier 0.7.7 trả 400; agent chính đã gỡ riêng điều kiện exact-code trong RAM và vẫn nhận `1 failed` (`2.28s`). Giữ nguyên assertion, không coi caller suite toàn GREEN và không sửa code ngoài phạm vi để đổi 400 thành 502.
+- `npm --prefix D:/Code/nh-router/ui run build` → PASS (`tsc`, Vite `215` modules, `5.01s`, không warning); bundle `ui/dist/assets/main-B-K2eoBy.js` chứa `0.7.8`. `C:/Python314/python.exe -m pytest -q D:/Code/nh-router/tests/test_design_spec.py` → `15 passed` (`3.37s`). Kiểm trực tiếp backend/Python/Web/npm-lock/native/Cargo-lock cùng `0.7.8`; `git diff --check` phạm vi sở hữu sạch (Git chỉ cảnh báo Cargo.lock sẽ chuyển LF→CRLF).
+- Bằng chứng agent chính tại STREAM-RECOVERY §6: routing policy/error script/health guard `38 passed` (`3.08s`); architecture nguyên trạng `9 passed, 1 failed` (`30.41s`), B10 chỉ báo ba file UI version/docs được phép sửa, giữ guard. SDK installed pi-ai1.3.0/Harness mapper0.2.2-rc.5: RED `-k read_error` `4 failed, 10 passed, 12 deselected` (`9.39s`) → GREEN nguyên file `26 passed` (`19.32s`); receipt riêng `tests/fixtures/stream-recovery/INV-20261207-001-installed-sdk-receipt.json`, hash installed files trước=sau. Đây chưa phải receipt ZCode SDK/session thật.
+- Native: `cargo test --manifest-path D:/Code/nh-router/desktop/flying-logs/Cargo.toml --locked --offline` → `18` test thực PASS (`5` geometry + `9` contract + `4` transport; library/doctest target không có test), test profile compile `2m06s`. `cargo build --manifest-path D:/Code/nh-router/desktop/flying-logs/Cargo.toml --release --locked --offline` → PASS `0.7.8` (`5m01s`), artifact `desktop/flying-logs/target/release/nh-flying-logs.exe`; không warning compiler/build, không gặp executable lock. Không thấy native process đang chạy trước build; không khởi động executable. Không chạy lại Vitest vì không đổi UI source; badge UI được gắn baseline 0.7.7, số liệu cũ không dùng làm nghiệm thu 0.7.8.
+- Chưa rollout/restart/reload router hoặc Harness, chưa gọi upstream trả phí hoặc kiểm chứng live/browser/thiết bị. Không đổi catalog/DB/runtime policy.
+
+### Documentation
+- Cập nhật `AGENTS.md`, `app/AGENTS.md`, `ui/AGENTS.md`, `README.md`, `SPEC.md` và Bug Fix Matrix; giữ lịch sử 0.7.7. Hợp đồng recovery, hồ sơ INV/INDEX và ATOM docs được cập nhật tại phạm vi agent chính.
+- Rà tài liệu tracked bằng `git ls-files` trong phạm vi riêng 0.7.8 so với 0.7.7 (các hợp đồng mới của diff gộp được đồng bộ tại 0.7.9): `docs/guides/USER-GUIDE.md`, `CLI-GUIDE.md`, `OPERATIONS.md` không đổi vì CLI/route/schema API/cài đặt/biến môi trường/policy không thay; `LOGGING-SPEC.md`/`TURN-LIMIT-SPEC.md` không đổi vì taxonomy/usage/cooldown giữ nguyên. `BACKEND-REBUILD-PLAN.md`, `ATOM-DEV-GUIDE.md`, tài liệu design/UI/native, README native và audit/legacy giữ baseline vì DAG/schema/UI/protocol/dependency/build command không đổi; native build instructions đã đọc. Hành vi lỗi terminal được đặc tả tại `STREAM-RECOVERY.md`, không thêm tài liệu trùng lặp.
+
+## [0.7.7] — 2026-12-06
+
+### Fixed
+- Terminal lỗi SSE live được chuẩn hóa tại router cho cả tap/replay, một error duy nhất, giữ redacted cause và warning upstream/sequence; tap chỉ rewrite terminal lỗi, giữ bytes thành công. Không fake completion, không retry nối stream đã phát nội dung. SDK/mapper Harness cài đặt được nghiệm thu offline, không chỉnh code/config/binary Harness.
+
+### Added
+- Policy `NH_STREAM_RECOVERY_POLICIES` opt-in, mặc định `[]` (live). Scope exact client/leg, buffer RAM tới completion hợp lệ, bỏ nội dung/tool/sidecar của attempt lỗi; retry cùng key/leg một lần trước fallback qua gate bình thường khi còn budget. Giới hạn chung bytes/time/dispatch, cancellation và cleanup trước headers. Không sửa request/history/tools/prompt_cache_key/encrypted_content.
+- [STREAM-RECOVERY](docs/backend/STREAM-RECOVERY.md) ghi cấu hình, latency/chi phí, budget, tap rewrite exception, các giới hạn và quy trình rollout sau drain. Giữ nguyên cooldown >=3 lỗi/900s và backoff 45→90→180s; không thay catalog/DB live hoặc provider/output cap.
+
+### Verification
+- Web build PASS (215 modules), native release offline PASS (11m37s), version backend/Web/native 0.7.7. UI default 5s: 212 PASS/1 Studio timeout; rerun nguyên suite `--testTimeout=20000`: 213/213 PASS, 45 files, không sửa UI source/test/config.
+- Cụm buffer/executor/consumer/probe/bridge 106/106 PASS; terminal/live 62/62 PASS, cùng architecture 71 passed/1 deselected (36.29s). Installed SDK + integration 35/35 PASS (lần cuối 34.58s), nguyên trạng parser/mapper và hash file cài đặt không đổi. Design/version cuối 15/15 PASS (5.24s).
+- Architecture cuối 9 PASS/1 deselected B10; B9 sau APPROVED PASS. B10 riêng FAIL đúng ba file đồng bộ version/tài liệu UI, không sửa guard hoặc UI sản phẩm. [Bằng chứng và kết quả regression rộng](docs/backend/STREAM-RECOVERY.md#5-bằng-chứng-kiểm-chứng); baseline điều tra 52 PASS vẫn là lịch sử.
+- Review đã sửa cả trường hợp denial SSE/HTTP bị lỗi đọc/close socket đến sau che mất, giữ phân loại auth/quota/policy/invalid và không retry sai. Buffered Codex OAuth đồng bộ và leg ép upstream JSON bị từ chối 400 trước HTTP, có test; giới hạn được ghi rõ trong hợp đồng.
+- Chưa deploy/restart/reload router/Harness, chưa gọi upstream trả phí hoặc verify live traffic/browser/drain.
+
 ## [0.7.6] — 2026-12-03
 
 ### Fixed

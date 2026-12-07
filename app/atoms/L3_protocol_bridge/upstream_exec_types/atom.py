@@ -31,11 +31,9 @@ _SEM_LOCK = threading.Lock()
 _ACTIVE_STREAMS = 0
 _SEMAPHORES: WeakKeyDictionary[asyncio.AbstractEventLoop, dict[int, asyncio.Semaphore]] = WeakKeyDictionary()
 
-
 class StreamConcurrencyError(RuntimeError):
     http_status = 503
     code = "stream_concurrency_exceeded"
-
 
 @dataclass(frozen=True, slots=True)
 class ExecutionOptions:
@@ -54,6 +52,8 @@ class ExecutionOptions:
     session_id: str = ""
     turn_id: str = ""
     turn_source: str = ""
+    stream_recovery_policies: tuple[Any, ...] | None = None
+    stream_recovery_budget: Any = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -26,30 +26,28 @@ from app.atoms.L3_protocol_bridge.bridge_diagnostics import (
 )
 from app.atoms.L3_protocol_bridge.inbound_adapter import InboundContext
 from app.atoms.L3_protocol_bridge.log_event_codec import extract_sse_error_status
-from app.atoms.L3_protocol_bridge.stream_log_flusher import (
-    ShieldedLogFlusher, StreamPreByteFailure, _build_log_bundle, format_sse_error_event,
-)
+from app.atoms.L3_protocol_bridge.stream_log_flusher import ShieldedLogFlusher, StreamPreByteFailure, _build_log_bundle
 from app.atoms.L3_protocol_bridge.stream_post_byte_outcome import finalize_post_byte_stream_outcome
 from app.atoms.L3_protocol_bridge.stream_precommit_shield import PreCommitSseShield
 from app.atoms.L3_protocol_bridge.stream_sse_consumer import encode_sse_lines, merge_live_attempt_traces, sse_frame_separator
+from app.atoms.L3_protocol_bridge.stream_terminal_error import classify_terminal_stream_error, format_terminal_sse_error
 from app.atoms.L3_protocol_bridge.upstream_http_executor import OpenUpstreamStream
 from app.atoms.L3_protocol_bridge.upstream_http_probe import read_bounded_bytes, split_sse_segments
 from app.atoms.L3_protocol_bridge.wire_trace_recorder import record_wire_trace_event
 
 LOGGER = logging.getLogger(__name__)
-
-
 def _pre_byte_term_error(tr_obj: Any, secs: tuple[str, ...]) -> tuple[str, StreamPreByteFailure]:
+    cause = {key: (tr_obj.terminal_error or {}).get(key) for key in ('code', 'type', 'status_code', 'status', 'http_status')}
     err_msg = sanitize_error_message(
         str((tr_obj.terminal_error or {}).get("message") or "Upstream SSE terminal error"), known_secrets=secs,
     )
     exc = StreamPreByteFailure(
-        err_msg, error_class="stream_error", status_code=extract_sse_error_status(tr_obj.terminal_error),
+        err_msg, error_class="stream_error",
+        status_code=classify_terminal_stream_error(cause)[0] or extract_sse_error_status(tr_obj.terminal_error),
         terminal_error=redact_nested_secrets(tr_obj.terminal_error, secs),
         warnings=tuple(tr_obj.warnings), wire_trace=tr_obj.wire_trace_summary(),
     )
     return err_msg, exc
-
 
 async def iter_live_sse_stream(
     open_stream: OpenUpstreamStream, *, inbound: InboundContext, selection: RouteSelection | None,
@@ -90,9 +88,6 @@ async def iter_live_sse_stream(
             for seg, is_blank in segs:
                 frames = tr.feed_sse_bytes(seg)
                 if err_hit:
-                    if (b := encode_sse_lines(frames, known_secrets=open_stream.known_secrets, redact=True)):
-                        bytes_yielded, tail_4 = bytes_yielded + len(b), (tail_4 + b)[-4:]
-                        yield b
                     if is_blank:
                         err_done = True
                         break
@@ -104,9 +99,6 @@ async def iter_live_sse_stream(
                         pending.clear()
                         pre_byte = True
                         raise pre_exc
-                    if (b := encode_sse_lines((*pending, *frames), known_secrets=open_stream.known_secrets, redact=True)):
-                        bytes_yielded, tail_4 = bytes_yielded + len(b), (tail_4 + b)[-4:]
-                        yield b
                     pending.clear()
                     err_hit = True
                     if is_blank:
@@ -135,13 +127,13 @@ async def iter_live_sse_stream(
                     shield.discard()
                     pre_byte = True
                     raise pre_exc
-            if (b := encode_sse_lines((*pending, *tail), known_secrets=open_stream.known_secrets, redact=True)):
-                bytes_yielded, tail_4 = bytes_yielded + len(b), (tail_4 + b)[-4:]
-                yield b
             pending.clear()
-            if bytes_yielded > 0 and (sep := sse_frame_separator(tail_4)):
-                bytes_yielded, tail_4 = bytes_yielded + len(sep), (tail_4 + sep)[-4:]
+            if (sep := sse_frame_separator(tail_4)):
+                bytes_yielded += len(sep)
                 yield sep
+            ef = format_terminal_sse_error(inbound.src_proto, tr.terminal_error, known_secrets=own_secs)
+            bytes_yielded += len(ef)
+            yield ef
         else:
             err_msg, pend_b = "Upstream stream truncated before completion", encode_sse_lines(pending)
             if bytes_yielded == 0 and pend_b and (b := shield.accept(pend_b)):
@@ -161,15 +153,18 @@ async def iter_live_sse_stream(
             if (sep := sse_frame_separator(tail_4)):
                 bytes_yielded += len(sep)
                 yield sep
-            ef = format_sse_error_event(inbound.src_proto, err_msg)
+            ef = format_terminal_sse_error(inbound.src_proto, message=err_msg, error_class="truncated", known_secrets=own_secs)
             bytes_yielded += len(ef)
             yield ef
     except (httpx.TimeoutException, httpx.HTTPError, TimeoutError, OSError, ValueError, ProtocolBridgeError) as exc:
-        err_msg = sanitize_error_message(exc, known_secrets=open_stream.known_secrets)
-        err_cls = "timeout" if isinstance(exc, (httpx.TimeoutException, TimeoutError)) else "stream_error"
+        terminal = tr.terminal_error if tr is not None else None
+        err_msg = sanitize_error_message((terminal or {}).get("message") or exc, known_secrets=open_stream.known_secrets)
+        err_cls = "timeout" if terminal is None and isinstance(exc, (httpx.TimeoutException, TimeoutError)) else "stream_error"
         if bytes_yielded == 0:
             shield.discard()
             pre_byte = True
+            if terminal is not None:
+                raise _pre_byte_term_error(tr, own_secs)[1] from exc
             raise StreamPreByteFailure(
                 err_msg, error_class=err_cls, status_code=504 if err_cls == "timeout" else 502,
                 warnings=tuple(tr.warnings) if tr is not None else (),
@@ -178,7 +173,12 @@ async def iter_live_sse_stream(
         if (sep := sse_frame_separator(tail_4)):
             bytes_yielded += len(sep)
             yield sep
-        ef = format_sse_error_event(inbound.src_proto, err_msg)
+        wire_cls = "invalid_request_error" if isinstance(exc, (ValueError, ProtocolBridgeError)) else "transport_error"
+        ef = format_terminal_sse_error(
+            inbound.src_proto, terminal, message=err_msg,
+            error_class=err_cls if terminal is not None or err_cls == "timeout" else wire_cls,
+            known_secrets=own_secs,
+        )
         bytes_yielded += len(ef)
         yield ef
     except (asyncio.CancelledError, GeneratorExit):

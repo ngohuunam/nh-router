@@ -1,0 +1,180 @@
+{
+  "versions": {
+    "sdk": "1.3.0",
+    "adapter": "0.2.2-rc.5",
+    "node": "24.21.0",
+    "electron": "44.7.0"
+  },
+  "hashes": {
+    "adapter": "e956da3d7300e1426e13e14f47e6f981dd1ca345633a406568ee5058ad93e9d8",
+    "sdk": "abb110a531362658ce21c478a782bcac936ef41e922a80b067f444ccf3c39f7e"
+  },
+  "results": [
+    {
+      "name": "baseline_raw_failed",
+      "calls": 1,
+      "text_deltas": 120,
+      "reasoning_deltas": 2,
+      "finish": {
+        "kind": "error",
+        "failure": {
+          "message": "upstream_error: Upstream request failed",
+          "code": "PI_AI_ERROR"
+        }
+      }
+    },
+    {
+      "name": "server_False",
+      "calls": 1,
+      "text_deltas": 120,
+      "reasoning_deltas": 2,
+      "finish": {
+        "kind": "error",
+        "failure": {
+          "message": "502 upstream stream failed: Upstream request failed",
+          "code": "SERVER"
+        }
+      }
+    },
+    {
+      "name": "auth_False",
+      "calls": 1,
+      "text_deltas": 120,
+      "reasoning_deltas": 2,
+      "finish": {
+        "kind": "error",
+        "failure": {
+          "message": "401 upstream stream failed: Invalid API key; gateway quoted 502",
+          "code": "AUTH"
+        }
+      }
+    },
+    {
+      "name": "quota_False",
+      "calls": 1,
+      "text_deltas": 120,
+      "reasoning_deltas": 2,
+      "finish": {
+        "kind": "error",
+        "failure": {
+          "message": "429 upstream stream failed: Quota exceeded; relay quoted 502",
+          "code": "QUOTA"
+        }
+      }
+    },
+    {
+      "name": "policy_False",
+      "calls": 1,
+      "text_deltas": 120,
+      "reasoning_deltas": 2,
+      "finish": {
+        "kind": "error",
+        "failure": {
+          "message": "400 upstream stream failed: Content policy blocked; relay quoted 502",
+          "code": "INVALID_REQUEST"
+        }
+      }
+    },
+    {
+      "name": "invalid_False",
+      "calls": 1,
+      "text_deltas": 120,
+      "reasoning_deltas": 2,
+      "finish": {
+        "kind": "error",
+        "failure": {
+          "message": "400 upstream stream failed: Invalid request; gateway quoted 502",
+          "code": "INVALID_REQUEST"
+        }
+      }
+    },
+    {
+      "name": "server_True",
+      "calls": 1,
+      "text_deltas": 120,
+      "reasoning_deltas": 2,
+      "finish": {
+        "kind": "error",
+        "failure": {
+          "message": "502 upstream stream failed: Upstream request failed",
+          "code": "SERVER"
+        }
+      }
+    },
+    {
+      "name": "auth_True",
+      "calls": 1,
+      "text_deltas": 120,
+      "reasoning_deltas": 2,
+      "finish": {
+        "kind": "error",
+        "failure": {
+          "message": "401 upstream stream failed: Invalid API key; gateway quoted 502",
+          "code": "AUTH"
+        }
+      }
+    },
+    {
+      "name": "quota_True",
+      "calls": 1,
+      "text_deltas": 120,
+      "reasoning_deltas": 2,
+      "finish": {
+        "kind": "error",
+        "failure": {
+          "message": "429 upstream stream failed: Quota exceeded; relay quoted 502",
+          "code": "QUOTA"
+        }
+      }
+    },
+    {
+      "name": "policy_True",
+      "calls": 1,
+      "text_deltas": 120,
+      "reasoning_deltas": 2,
+      "finish": {
+        "kind": "error",
+        "failure": {
+          "message": "400 upstream stream failed: Content policy blocked; relay quoted 502",
+          "code": "INVALID_REQUEST"
+        }
+      }
+    },
+    {
+      "name": "invalid_True",
+      "calls": 1,
+      "text_deltas": 120,
+      "reasoning_deltas": 2,
+      "finish": {
+        "kind": "error",
+        "failure": {
+          "message": "400 upstream stream failed: Invalid request; gateway quoted 502",
+          "code": "INVALID_REQUEST"
+        }
+      }
+    },
+    {
+      "name": "truncated",
+      "calls": 1,
+      "text_deltas": 120,
+      "reasoning_deltas": 2,
+      "finish": {
+        "kind": "error",
+        "failure": {
+          "message": "OpenAI Responses stream ended before a terminal response event",
+          "code": "TRANSPORT"
+        }
+      }
+    },
+    {
+      "name": "completed",
+      "calls": 1,
+      "text_deltas": 120,
+      "reasoning_deltas": 2,
+      "finish": {
+        "kind": "stop"
+      }
+    }
+  ],
+  "method": "Original installed SDK with mock fetch; original compiled adapter with export-only in-memory load hook; before/after hashes equal; no installed writes"
+}

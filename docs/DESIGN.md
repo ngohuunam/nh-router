@@ -45,7 +45,8 @@
 
 ## 3. Kịch bản xử lý lỗi — riêng từng leg
 
-- Chỉ chạy khi đã qua cổng và lần gọi thất bại. KHÔNG có luật lỗi toàn cục.
+- Chỉ chạy khi đã qua cổng và lần gọi thất bại. KHÔNG có luật lỗi toàn cục trong thiết kế baseline.
+- **Ngoại lệ hiện hành (2026-12-07):** [buffered recovery opt-in](backend/STREAM-RECOVERY.md) thay error script của request được chọn bằng một same-pair retry cho transient rồi gated fallback trong budget chung; denial dừng, RC11 làm đổi payload bị tắt. Live mặc định và sau commit không retry mạng.
 - Loại lỗi: `5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted` (key hết tiền/cooldown).
 - Hành động: `retry(n)` tại leg → `next_key` trong leg → `next_leg` → `stop` (trả lỗi cho client).
 - Có mẫu kịch bản sẵn (Chuẩn / Kiên trì / Dừng ngay) + sao chép từ leg khác, tránh cấu hình lại từ đầu.

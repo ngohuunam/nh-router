@@ -74,6 +74,8 @@ C:\Python314\python.exe -c "import sqlite3, json; from app.config import get_set
 | `inbound_history_turns` / `turn_session_tracker` | [`inbound_history_turns\atom.py`](file:///d:/Code/nh-router/app/atoms/L3_protocol_bridge/inbound_history_turns/atom.py), [`turn_session_tracker\atom.py`](file:///d:/Code/nh-router/app/atoms/L1_persistence/turn_session_tracker/atom.py) | Đếm lượt phiên tiếp tục giữa chừng (`ext_hwm`, `prior_session_turns`) |
 | `http_proxy_path_adapter` / `http_spa_static` | [`http_proxy_path_adapter\atom.py`](file:///d:/Code/nh-router/app/atoms/L4b_http/http_proxy_path_adapter/atom.py), [`app/main.py`](file:///d:/Code/nh-router/app/main.py) | Chuẩn hóa đường dẫn proxy & ghi `NH_HTTP_METHOD_NOT_ALLOWED` |
 
+**Ranh giới quan sát translator (cập nhật 2026-12-07):** `stages.upstream_res` / `stages.client_res` và `tr.wire_trace_summary()` phản ánh đầu vào/đầu ra tại translator, không phải receipt bytes đã tới socket/client. Live parse/observe trước khi giữ hoặc thay terminal bằng `format_terminal_sse_error`; terminal tap vì vậy không còn byte-exact dù success frames vẫn giữ bytes. Buffered còn có thể bỏ toàn bộ output của attempt lỗi trước khi client nhận gì. Đối chiếu thêm shield commit (`NH_STREAM_PRECOMMIT_COMMITTED`), capture downstream và receipt SDK thực tế; không lấy `client_res`/HTTP 200/`ok=true` làm bằng chứng terminal đã được giao hay client sẽ retry. Khi chứng minh tap/replay, capture `_tap_passthrough` và alias map thực tế; tên fixture hoặc tool thường có alias map rỗng không chứng minh replay. Xem [hợp đồng recovery và giới hạn nghiệm thu](../backend/STREAM-RECOVERY.md).
+
 ### `P5`. Ma Trận Phán Quyết 5 Nhánh (`Decision Rubric`)
 
 | Nhánh Phán Quyết | Dấu Hiệu Thực Đo Định Lượng | Tiền Lệ Đã Gặp | Hành Động Bắt Buộc |

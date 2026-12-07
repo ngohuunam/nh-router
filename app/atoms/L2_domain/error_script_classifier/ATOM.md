@@ -18,6 +18,7 @@ Phân loại lỗi upstream thành các lớp (`5xx`, `429`, `turn_limit`, `4xx`
 - `Tx: owner`: sử dụng `sqlite_tx.transaction(db_path)` và `read_transaction(db_path)`.
 - Chỉ cập nhật credential khớp `expected_key_generation`; xóa `known_secrets` trước khi lưu `last_error`.
 - `persist_credential_success(..., *, refresh: bool = True)` xóa `last_error = ''` khi key đang `active` hoặc tự giải phóng cooldown đã hết hạn (`cooldown_until <= ts`) kèm `refresh_snapshot_from_db(db_path, force=True)` khi mở khóa cooldown, không đụng vào key cooldown chưa hết hạn.
+- Từ 0.7.9: status HTTP 400..499 đã quan sát được ưu tiên hơn timeout/read exception phát sinh khi đọc body. Timeout chưa có status hoặc 5xx vẫn phân loại `timeout`. Regression end-to-end: `C:/Python314/python.exe -m pytest -q tests/integration/test_stream_recovery_contract.py -k denial_status_survives`; synthetic 400/401/403/429, một dispatch, không content/sidecar/turn success. Chưa verify: upstream live hoặc rollout.
 - HTTP `403` chứa `client_not_allowed` (không phân biệt hoa thường) đi nhánh `4xx`/`client_not_allowed` với `is_client_4xx=False`, `force_next_leg=True` trước `401/403 -> key_exhausted`; `401` và `500` không bị phân loại nhầm.
 - Lỗi relay/pool nhất thời (`is_upstream_relay_pool_error(body_text)`) sau nhánh auth/429/turn_limit được phân loại thành `FailureClassification("5xx", "upstream_relay_error", code or 502, is_client_4xx=False)` trước nhánh client `4xx` để kịch bản `standard` tự retry/next_leg.
 

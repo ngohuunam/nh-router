@@ -2,6 +2,22 @@
 from __future__ import annotations
 
 import asyncio
+import pytest
+
+
+@pytest.mark.parametrize('status', [400,401,403,429])
+def test_http_client_error_headers_survive_read_failure(status):
+    class BrokenErrorBody(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b'{'
+            raise httpx.ReadError('connection interrupted')
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(
+            lambda req: httpx.Response(status, stream=BrokenErrorBody()))) as client:
+            return await send_upstream_attempt(client, 'https://93.184.216.34/v1/responses', {}, {}, True,
+                ExecutionOptions(ssrf_resolve_dns=False, pin_dns_ip=False))
+    result = asyncio.run(run())
+    assert result[1] == status and isinstance(result[4], httpx.ReadError)
 
 import httpx
 import pytest

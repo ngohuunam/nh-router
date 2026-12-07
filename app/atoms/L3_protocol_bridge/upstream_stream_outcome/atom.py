@@ -42,9 +42,10 @@ def _att_meta(cand: Any, ano: int) -> tuple[str, str]:
 class _SseTerminalError(RuntimeError):
     sse_terminal = True
 
-    def __init__(self, message: str, *, code: str = "") -> None:
+    def __init__(self, message: str, *, terminal_error: dict[str, Any]) -> None:
         super().__init__(message)
-        self.code = code
+        self.code = str(terminal_error.get("code") or terminal_error.get("type") or "")
+        self.terminal_error = terminal_error
 
 
 def handle_non_stream_success(
@@ -164,11 +165,10 @@ async def handle_stream_success(
         return True, out, 0, "", None, None, None, total_ms
     st = cres.status_code or 502
     err_txt = cres.error_message or "Upstream stream incomplete"
-    if st == 504 or cres.error_class == "timeout":
-        net_exc: BaseException | None = TimeoutError(err_txt)
-    elif cres.terminal_error is not None:
-        t_code = str(cres.terminal_error.get("code") or cres.terminal_error.get("type") or "")
-        net_exc = _SseTerminalError(err_txt, code=t_code)
+    if cres.terminal_error is not None and (opts.stream_recovery_budget is not None or cres.error_class != "timeout" and st != 504):
+        net_exc: BaseException | None = _SseTerminalError(err_txt, terminal_error=cres.terminal_error)
+    elif st == 504 or cres.error_class == "timeout":
+        net_exc = TimeoutError(err_txt)
     else:
         net_exc = None
     err_ws = cres.error_wire_shape
@@ -195,6 +195,9 @@ def handle_attempt_failure(
     cls = classify_and_record_turn_failure(
         cand=cand, cid=cid, st=st, clean_err=clean_err, net_exc=net_exc, ctype=ctype, ts=ts, opts=opts,
     )
+    if opts.stream_recovery_budget is not None:
+        cls, script = opts.stream_recovery_budget.failure_policy(cls, script,
+            lid=lid, cid=cid, st=st, message=clean_err, exc=net_exc, retry_count=cur.key_retry_count)
     live_gen = read_live_key_generation(opts.db_path, cid, gen0)
     skip_streak = (
         cls.error_class in ("ssrf_blocked", "turn_limit")
@@ -238,9 +241,9 @@ def handle_attempt_failure(
         ),
         attempt_uid=uid, cap_reached=bool(dec.cap_reached), matched_window_id=wid,
     )
-    last_st = st if cls.is_client_4xx else (504 if cls.error_class == "timeout" else 502)
+    last_st = st if cls.is_client_4xx or (opts.stream_recovery_budget is not None and 400 <= st < 500) else (
+        504 if cls.error_class == 'timeout' or st == 504 else 502)
     return dec, cls, clean_err, last_st, trace
-
 
 async def maybe_sleep_retry(delay_ms: int) -> None:
     if delay_ms > 0:

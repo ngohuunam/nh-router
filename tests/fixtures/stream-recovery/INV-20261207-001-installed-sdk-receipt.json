@@ -1,0 +1,350 @@
+{
+  "investigation": "INV-20261207-001",
+  "method": "Original installed pi-ai parser and Harness mapper with mock fetch; export-only in-memory load hook; no installed file writes or live runtime access",
+  "versions": {
+    "sdk": "1.3.0",
+    "adapter": "0.2.2-rc.5",
+    "node": "24.21.0",
+    "electron": "44.7.0"
+  },
+  "hashes_before": {
+    "adapter": "e956da3d7300e1426e13e14f47e6f981dd1ca345633a406568ee5058ad93e9d8",
+    "sdk": "abb110a531362658ce21c478a782bcac936ef41e922a80b067f444ccf3c39f7e"
+  },
+  "hashes_after": {
+    "adapter": "e956da3d7300e1426e13e14f47e6f981dd1ca345633a406568ee5058ad93e9d8",
+    "sdk": "abb110a531362658ce21c478a782bcac936ef41e922a80b067f444ccf3c39f7e"
+  },
+  "red": {
+    "date": "2026-12-07",
+    "command": "DSH_NODE_EXECUTABLE='C:/Users/ngohu/AppData/Local/Programs/DeepSeek Harness/DeepSeek Harness.exe' NH_SDK_NODE_MODULES='C:/Users/ngohu/AppData/Local/Programs/DeepSeek Harness/resources/app.asar/dsh/node_modules' C:/Python314/python.exe -m pytest -q D:/Code/nh-router/tests/sdk/test_installed_pi_ai.py -k 'read_error'",
+    "exit_code": 1,
+    "failed": 4,
+    "passed": 10,
+    "deselected": 12,
+    "duration_s": 9.39,
+    "failures": [
+      "exact-replay",
+      "exact-tap",
+      "alternate-replay",
+      "alternate-tap"
+    ],
+    "actual": "PI_AI_ERROR",
+    "expected": "SERVER",
+    "passed_controls": "same-code AUTH/QUOTA/INVALID_REQUEST denial precedence in tap/replay; raw exact/alternate PI_AI_ERROR baselines"
+  },
+  "green": {
+    "measured_at_utc": "2026-12-07T03:34:06.293259+00:00",
+    "command": "DSH_NODE_EXECUTABLE='C:/Users/ngohu/AppData/Local/Programs/DeepSeek Harness/DeepSeek Harness.exe' NH_SDK_NODE_MODULES='C:/Users/ngohu/AppData/Local/Programs/DeepSeek Harness/resources/app.asar/dsh/node_modules' C:/Python314/python.exe -m pytest -q D:/Code/nh-router/tests/sdk/test_installed_pi_ai.py",
+    "exit_code": 0,
+    "passed": 26,
+    "failed": 0,
+    "duration_s": 19.32,
+    "results": [
+      {
+        "name": "read_raw_exact",
+        "calls": 1,
+        "text_deltas": 120,
+        "reasoning_deltas": 2,
+        "finish_count": 1,
+        "finish": {
+          "kind": "error",
+          "failure": {
+            "message": "Upstream response stream was interrupted",
+            "code": "PI_AI_ERROR"
+          }
+        },
+        "wire_terminal": {
+          "type": "error",
+          "sequence_number": 0,
+          "code": "upstream_stream_read_error",
+          "message": "Upstream response stream was interrupted",
+          "param": null
+        }
+      },
+      {
+        "name": "read_exact_False",
+        "calls": 1,
+        "text_deltas": 120,
+        "reasoning_deltas": 2,
+        "finish_count": 1,
+        "finish": {
+          "kind": "error",
+          "failure": {
+            "message": "502 upstream stream failed: Upstream response stream was interrupted",
+            "code": "SERVER"
+          }
+        },
+        "wire_terminal": {
+          "type": "error",
+          "code": "server_error",
+          "message": "502 upstream stream failed: Upstream response stream was interrupted",
+          "upstream_code": "upstream_stream_read_error",
+          "param": null
+        }
+      },
+      {
+        "name": "read_exact_True",
+        "calls": 1,
+        "text_deltas": 120,
+        "reasoning_deltas": 2,
+        "finish_count": 1,
+        "finish": {
+          "kind": "error",
+          "failure": {
+            "message": "502 upstream stream failed: Upstream response stream was interrupted",
+            "code": "SERVER"
+          }
+        },
+        "wire_terminal": {
+          "type": "error",
+          "code": "server_error",
+          "message": "502 upstream stream failed: Upstream response stream was interrupted",
+          "upstream_code": "upstream_stream_read_error",
+          "param": null
+        }
+      },
+      {
+        "name": "read_raw_alternate",
+        "calls": 1,
+        "text_deltas": 120,
+        "reasoning_deltas": 2,
+        "finish_count": 1,
+        "finish": {
+          "kind": "error",
+          "failure": {
+            "message": "Read failed while receiving response bytes",
+            "code": "PI_AI_ERROR"
+          }
+        },
+        "wire_terminal": {
+          "type": "error",
+          "sequence_number": 0,
+          "code": "upstream_stream_read_error",
+          "message": "Read failed while receiving response bytes",
+          "param": null
+        }
+      },
+      {
+        "name": "read_alternate_False",
+        "calls": 1,
+        "text_deltas": 120,
+        "reasoning_deltas": 2,
+        "finish_count": 1,
+        "finish": {
+          "kind": "error",
+          "failure": {
+            "message": "502 upstream stream failed: Read failed while receiving response bytes",
+            "code": "SERVER"
+          }
+        },
+        "wire_terminal": {
+          "type": "error",
+          "code": "server_error",
+          "message": "502 upstream stream failed: Read failed while receiving response bytes",
+          "upstream_code": "upstream_stream_read_error",
+          "param": null
+        }
+      },
+      {
+        "name": "read_alternate_True",
+        "calls": 1,
+        "text_deltas": 120,
+        "reasoning_deltas": 2,
+        "finish_count": 1,
+        "finish": {
+          "kind": "error",
+          "failure": {
+            "message": "502 upstream stream failed: Read failed while receiving response bytes",
+            "code": "SERVER"
+          }
+        },
+        "wire_terminal": {
+          "type": "error",
+          "code": "server_error",
+          "message": "502 upstream stream failed: Read failed while receiving response bytes",
+          "upstream_code": "upstream_stream_read_error",
+          "param": null
+        }
+      },
+      {
+        "name": "read_auth_False",
+        "calls": 1,
+        "text_deltas": 120,
+        "reasoning_deltas": 2,
+        "finish_count": 1,
+        "finish": {
+          "kind": "error",
+          "failure": {
+            "message": "401 upstream stream failed: Invalid API key; gateway quoted 502",
+            "code": "AUTH"
+          }
+        },
+        "wire_terminal": {
+          "type": "error",
+          "code": "authentication_error",
+          "message": "401 upstream stream failed: Invalid API key; gateway quoted 502",
+          "upstream_code": "upstream_stream_read_error",
+          "param": null
+        }
+      },
+      {
+        "name": "read_auth_True",
+        "calls": 1,
+        "text_deltas": 120,
+        "reasoning_deltas": 2,
+        "finish_count": 1,
+        "finish": {
+          "kind": "error",
+          "failure": {
+            "message": "401 upstream stream failed: Invalid API key; gateway quoted 502",
+            "code": "AUTH"
+          }
+        },
+        "wire_terminal": {
+          "type": "error",
+          "code": "authentication_error",
+          "message": "401 upstream stream failed: Invalid API key; gateway quoted 502",
+          "upstream_code": "upstream_stream_read_error",
+          "param": null
+        }
+      },
+      {
+        "name": "read_quota_False",
+        "calls": 1,
+        "text_deltas": 120,
+        "reasoning_deltas": 2,
+        "finish_count": 1,
+        "finish": {
+          "kind": "error",
+          "failure": {
+            "message": "429 upstream stream failed: Quota exceeded; gateway quoted 502",
+            "code": "QUOTA"
+          }
+        },
+        "wire_terminal": {
+          "type": "error",
+          "code": "rate_limit_exceeded",
+          "message": "429 upstream stream failed: Quota exceeded; gateway quoted 502",
+          "upstream_code": "upstream_stream_read_error",
+          "param": null
+        }
+      },
+      {
+        "name": "read_quota_True",
+        "calls": 1,
+        "text_deltas": 120,
+        "reasoning_deltas": 2,
+        "finish_count": 1,
+        "finish": {
+          "kind": "error",
+          "failure": {
+            "message": "429 upstream stream failed: Quota exceeded; gateway quoted 502",
+            "code": "QUOTA"
+          }
+        },
+        "wire_terminal": {
+          "type": "error",
+          "code": "rate_limit_exceeded",
+          "message": "429 upstream stream failed: Quota exceeded; gateway quoted 502",
+          "upstream_code": "upstream_stream_read_error",
+          "param": null
+        }
+      },
+      {
+        "name": "read_policy_False",
+        "calls": 1,
+        "text_deltas": 120,
+        "reasoning_deltas": 2,
+        "finish_count": 1,
+        "finish": {
+          "kind": "error",
+          "failure": {
+            "message": "400 upstream stream failed: Content policy blocked; gateway quoted 502",
+            "code": "INVALID_REQUEST"
+          }
+        },
+        "wire_terminal": {
+          "type": "error",
+          "code": "invalid_request_error",
+          "message": "400 upstream stream failed: Content policy blocked; gateway quoted 502",
+          "upstream_code": "upstream_stream_read_error",
+          "param": null
+        }
+      },
+      {
+        "name": "read_policy_True",
+        "calls": 1,
+        "text_deltas": 120,
+        "reasoning_deltas": 2,
+        "finish_count": 1,
+        "finish": {
+          "kind": "error",
+          "failure": {
+            "message": "400 upstream stream failed: Content policy blocked; gateway quoted 502",
+            "code": "INVALID_REQUEST"
+          }
+        },
+        "wire_terminal": {
+          "type": "error",
+          "code": "invalid_request_error",
+          "message": "400 upstream stream failed: Content policy blocked; gateway quoted 502",
+          "upstream_code": "upstream_stream_read_error",
+          "param": null
+        }
+      },
+      {
+        "name": "read_invalid_False",
+        "calls": 1,
+        "text_deltas": 120,
+        "reasoning_deltas": 2,
+        "finish_count": 1,
+        "finish": {
+          "kind": "error",
+          "failure": {
+            "message": "400 upstream stream failed: Invalid request; gateway quoted 502",
+            "code": "INVALID_REQUEST"
+          }
+        },
+        "wire_terminal": {
+          "type": "error",
+          "code": "invalid_request_error",
+          "message": "400 upstream stream failed: Invalid request; gateway quoted 502",
+          "upstream_code": "upstream_stream_read_error",
+          "param": null
+        }
+      },
+      {
+        "name": "read_invalid_True",
+        "calls": 1,
+        "text_deltas": 120,
+        "reasoning_deltas": 2,
+        "finish_count": 1,
+        "finish": {
+          "kind": "error",
+          "failure": {
+            "message": "400 upstream stream failed: Invalid request; gateway quoted 502",
+            "code": "INVALID_REQUEST"
+          }
+        },
+        "wire_terminal": {
+          "type": "error",
+          "code": "invalid_request_error",
+          "message": "400 upstream stream failed: Invalid request; gateway quoted 502",
+          "upstream_code": "upstream_stream_read_error",
+          "param": null
+        }
+      }
+    ]
+  },
+  "historical_receipt_sha256": "92a3a3e05cf216996475f1d4962800eb06a8d767a75e44d9b9610e8483b59203",
+  "files": {
+    "adapter": "C:\\Users\\ngohu\\AppData\\Local\\Programs\\DeepSeek Harness\\resources\\app.asar\\dsh\\node_modules\\@deepseek-ai\\dsh-llm-pi-ai\\lib\\index.js",
+    "sdk": "C:\\Users\\ngohu\\AppData\\Local\\Programs\\DeepSeek Harness\\resources\\app.asar\\dsh\\node_modules\\@earendil-works\\pi-ai\\dist\\api\\openai-responses.js"
+  },
+  "limits": [
+    "Offline synthetic SDK acceptance only; no ZCode client/session receipt",
+    "No deployment, live runtime/database/catalog access or paid upstream calls",
+    "No claim that the client automatically retries; this validates classification and terminal finish only"
+  ]
+}

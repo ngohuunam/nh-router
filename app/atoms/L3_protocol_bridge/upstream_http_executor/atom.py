@@ -34,6 +34,7 @@ from app.atoms.L3_protocol_bridge.upstream_exec_types import (AttemptTrace, Exec
     StreamConcurrencyError, StreamConsumerResult, UpstreamExecutionOutcome, _cid, _f, acquire_stream_slot,
     get_active_stream_count, reset_stream_semaphores)
 from app.atoms.L3_protocol_bridge.upstream_http_probe import probe_http_get_json, probe_target_http, send_upstream_attempt
+from app.atoms.L3_protocol_bridge.stream_recovery_budget import bounded_send, prepare_bounded_wire
 from app.atoms.L3_protocol_bridge.upstream_stream_outcome import (
     handle_attempt_failure, handle_non_stream_success, handle_stream_success, maybe_sleep_retry)
 async def _run_route(
@@ -125,7 +126,7 @@ async def _run_route(
 
             with bind_attempt_log_context(len(attempts) + 1, lid, pid, cred, opts.aead_key, secrets):
                 try:
-                    tr, url, hdrs, pay, up_st, dst_p, bh, eff_iid = prepare_attempt_wire(
+                    tr, url, hdrs, pay, up_st, dst_p, bh, eff_iid = prepare_bounded_wire(prepare_attempt_wire,
                         inbound=inbound, rb=rb, cand=cand, cred=cred, endpoint_path=endpoint_path,
                         media_payload=media_payload, sc=sc, opts=opts, secrets=secrets, warnings=warnings, eff_iid=eff_iid,
                     )
@@ -151,7 +152,8 @@ async def _run_route(
 
                     any_leg_dispatched = True
                     with sync_attempt_log_context(len(attempts) + 1, secrets):
-                        resp, st, err_txt, rh, net_exc, eff_tx, e_url, e_hdrs, rc11, rel, ms = await send_upstream_attempt(
+                        resp, st, err_txt, rh, net_exc, eff_tx, e_url, e_hdrs, rc11, rel, ms = await bounded_send(
+                            send_upstream_attempt, opts.stream_recovery_budget,
                             client, url, hdrs, pay, up_st, opts, tx=tr.tx if tr else None,
                             base_url=str(_f(cand.provider, "base_url", "")), target_model=mid, base_headers=bh,
                             session_id=inbound.session_id if inbound else "", sidecar=sc,
@@ -195,6 +197,8 @@ async def _run_route(
                         net_exc=net_exc, rh=rh, e_url=e_url, eff_tx=eff_tx, e_hdrs=e_hdrs, pay=pay, up_st=up_st,
                         ms=ms, dst_p=dst_p, ts=ts, secrets=secrets, opts=opts, rc11=rc11, att_warnings=att_w,
                         error_wire_shape=err_wire)
+                    if opts.stream_recovery_budget is not None and opts.stream_recovery_budget.limit is not None:
+                        err_body = {'error': {'message': clean_err, 'code': opts.stream_recovery_budget.limit.code}}
                     attempts.append(fail_trace)
             total_att, had_err, last_cls, last_err = dec.cursor.total_attempts, True, cls, clean_err
             last_body, last_stream_wt = err_body, stream_wt
@@ -228,8 +232,6 @@ async def _run_route(
         return _fail(502, "final_error", "5xx", last_err or "Upstream protocol payload invalid", last_resp_err_body)
     msg = selection.reason or "All candidate legs blocked"
     return _fail(503, "gate_blocked_all", "503", msg, {"error": {"message": msg, "code": "gate_blocked_all"}})
-
-
 async def execute_upstream_request(
     inbound: InboundContext, selection: RouteSelection, *, http_client: httpx.AsyncClient | None = None,
     sidecar: SidecarStore | None = None, options: ExecutionOptions | None = None,
@@ -239,7 +241,6 @@ async def execute_upstream_request(
     return await _run_route(selection, inbound=inbound, endpoint_path=inbound.endpoint_path, media_payload=None,
         http_client=http_client, sidecar=sidecar, options=options, stream_consumer=stream_consumer,
         non_stream_translator=non_stream_translator)
-
 
 async def execute_media_passthrough(
     endpoint_path: str, payload: Mapping[str, Any], selection: RouteSelection,

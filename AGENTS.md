@@ -1,6 +1,12 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Phiên bản hiện hành `0.7.6` (2026-12-03):** Vá audit: JSON Chat chuẩn tương thích SDK chưa có `chat_response_envelope`; telemetry chỉ lưu loại event trong tập hữu hạn (giá trị lạ thành `unknown`) và luôn dùng context/collector sở hữu shield.
+**Phiên bản hiện hành `0.7.9` (2026-12-07):** Pre-byte live SSE phân loại status từ field có cấu trúc `code/type/status_code/status/http_status`, giữ extractor fallback; chuỗi JSON lỗi nhúng trong message không đổi `upstream_error` 502 thành 400. Shared classifier post-commit/buffered giữ denial precedence. [Hợp đồng và kiểm chứng](docs/backend/STREAM-RECOVERY.md#7-chốt-commit-079-2026-12-07); chưa rollout/live verify.
+
+**Bản vá trước `0.7.8` (2026-12-07):** `INV-20261207-001`: shared terminal classifier nhận đúng `error.code == upstream_stream_read_error` sau các guard auth/quota/policy/invalid. Live tap/replay đã commit phát một `server_error`/502 với cause/upstream_code, không retry; buffered opt-in đủ điều kiện được retry cùng key/leg trong budget hiện có. Giữ cache identity, warnings và mặc định live; xem [hợp đồng và kiểm chứng](docs/backend/STREAM-RECOVERY.md). Chưa rollout hoặc kiểm chứng live.
+
+**Bản vá trước `0.7.7` (2026-12-06):** Terminal lỗi live SSE chuẩn hóa và buffered recovery opt-in có giới hạn tại router; live mặc định, giữ cache identity. Xem [hợp đồng, cấu hình và bằng chứng](docs/backend/STREAM-RECOVERY.md). Không sửa Harness hoặc catalog/DB live, không restart/reload process phục vụ.
+
+**Bản vá trước `0.7.6` (2026-12-03):** Vá audit: JSON Chat chuẩn tương thích SDK chưa có `chat_response_envelope`; telemetry chỉ lưu loại event trong tập hữu hạn (giá trị lạ thành `unknown`) và luôn dùng context/collector sở hữu shield.
 
 **Bản vá trước `0.7.5` (2026-12-03):** Telemetry zero-content `NH_STREAM_PRECOMMIT_COMMITTED` cho `PreCommitSseShield` (`commit_reason`/byte/frame/loại event, đủ 2 tap mode); tách `finalize_post_byte_stream_outcome` sang atom `L3/stream_post_byte_outcome`. Không đổi payload/SSE/cache. Xem [taxonomy log](docs/backend/LOGGING-SPEC.md#33-taxonomy-mã-sự-kiện-nội-bộ-nh-router-nh_).
 

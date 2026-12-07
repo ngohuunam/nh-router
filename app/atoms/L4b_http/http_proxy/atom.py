@@ -25,6 +25,7 @@ from app.atoms.L4b_http.http_proxy_auth import (
     _AUTH_HDRS_BYTES, ClosingStreamingResponse, ProxyAuthError, authenticate_proxy_client,
     build_proxy_resp_headers, err_json_response, reject_json_const,
 )
+from app.atoms.L4b_http.http_proxy_wait import await_proxy_bridge
 from app.config import get_settings
 
 LOGGER = logging.getLogger(__name__)
@@ -92,12 +93,13 @@ async def proxy_post(request: Request, model: str | None = None) -> Any:  # noqa
     trc_id = sanitize_trace_id(request.headers.get("x-trace-id"), fallback_request_id=req_id)
     err_hdrs = {"x-request-id": req_id, "x-trace-id": trc_id}
     inbound_hdrs = Headers(raw=[(k, v) for k, v in request.headers.raw if k.lower() not in _AUTH_HDRS_BYTES])
+    monitor = bool(json.loads(get_settings().stream_recovery_policies_json))
     try:
-        res = await bridge_proxy_request(
+        res = await await_proxy_bridge(request, bridge_proxy_request(
             endpoint_path=request.url.path, headers=inbound_hdrs, payload=payload, client=cli, snapshot=snap,
             request_id=req_id, db_path=get_db_path(request), snapshot_store=get_snapshot_store(request),
             on_request_logged=lambda ev: hub.broadcast(str(ev.get("event") or "request_logged"), ev.get("data")),
-        )
+        ), monitor=monitor)
     except SqliteTxError:
         return err_json_response(503, "Database temporarily unavailable", "service_unavailable", headers=err_hdrs)
     except CryptoError as exc:

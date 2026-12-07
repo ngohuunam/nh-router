@@ -15,10 +15,19 @@
 | `NH_ALLOW_LOOPBACK_UPSTREAM` | Mặc định `0` (tắt). Chỉ khi đặt `=1` mới cho phép gọi upstream ở `127.0.0.1` / `localhost`. | **Luôn giữ `0` ở production.** Chỉ bật `=1` khi chạy kiểm thử tích hợp hoặc `mock_lab` local. |
 | `NH_BRIDGE_LOG_LEVEL` | Mức log opt-in cho logger `"protocol_bridge"` và `app` (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`). | **Khuyến nghị `WARNING` (mặc định).** Bật `DEBUG` tạm thời khi cần theo dõi request coercions (`wire_shape=None`) hoặc sidecar TTL/LRU diagnostics; luôn giữ `propagate=False` và chỉ xuất `wire_shape` đã ẩn danh. |
 | `NH_ROUTER_MAX_DB_MB` / `NH_DIAG_DEBUG_RETENTION_DAYS` | Trần dung lượng DB+WAL (`512` MB, tối thiểu `32` MB) và hạn lưu `diagnostic_events` mức `DEBUG` (`7` ngày). | Giữ mặc định để tự động purge FIFO khi vượt dung lượng và giữ bảng SQLite gọn nhẹ. |
-| `NH_ROUTER_UPSTREAM_READ_TIMEOUT` | Thời gian chờ tối đa (giây) cho response headers / mỗi chunk từ upstream (`httpx.ReadTimeout`, mặc định `300.0`). | Giữ mặc định `300.0` (đủ cho model thinking/prompt dài hoặc upstream proxy retry nội bộ); chỉ tăng thêm khi cần. |
+| `NH_ROUTER_UPSTREAM_READ_TIMEOUT` | Thời gian chờ đọc response headers / mỗi chunk upstream (`httpx.ReadTimeout`, mặc định `300.0` giây), không phải tổng thời gian request. | Tách biệt với deadline buffered `max_duration_s` và timeout chờ headers của client/reverse proxy; tăng read timeout không gia hạn deadline buffered. |
+| `NH_STREAM_RECOVERY_POLICIES` | JSON list policy có tên, mặc định `[]` giữ live streaming; opt-in buffered theo exact `client_ids` hoặc `leg_ids` (khai cả hai phải khớp cả hai). | Xem [STREAM-RECOVERY](../backend/STREAM-RECOVERY.md) cho schema, budgets, giới hạn credential và rollout/drain. Chỉ bật scope nhỏ trên release đã nghiệm thu. |
 | `NH_LOG_QUEUE_MAXSIZE` / `NH_LOG_FILE_MAX_BYTES` / `NH_LOG_FILE_BACKUPS` | Hàng đợi `AsyncSqliteLogWriter` (`2048`) và kích thước/số file xoay vòng `data/logs/nh-router.jsonl` (`10 MiB` × `5`). | Không đặt `maxsize < 128`; giữ JSONL log tách riêng khỏi DB để điều tra sự cố kể cả khi SQLite bận. |
 
 ---
+
+### 1.1. Buffered recovery opt-in (hợp đồng cập nhật 2026-12-07)
+
+Policy được chọn theo client và leg đầu tiên đủ static/runtime gate, provider và usable credential; giữ chế độ buffered qua retry/fallback. Mặc định mỗi policy: `max_bytes=8388608` (8 MiB, cộng bytes upstream và SSE đã dịch qua mọi attempt), `max_duration_s=120` giây (deadline chung prepare/HTTP/consume/retry/fallback), `max_retries=1` (tối đa một dispatch thêm, gồm fallback). Với budget mặc định, attempt đầu + same-pair retry đã dùng hết lượt; fallback cần budget còn lại và vẫn qua gate. Không xả sớm buffer khi chạm giới hạn. RAM còn có parser/canonical/sidecar overhead ngoài wire-byte budget.
+
+Buffered chờ completion hợp lệ, EOF và đóng attempt trước khi gửi HTTP headers/nội dung, không heartbeat; client/reverse proxy phải cho phép chờ headers theo deadline đã chọn. Lỗi read timeout và deadline tổng là hai giới hạn độc lập; cleanup lỗi/cancel có grace tối đa 1 giây ngoài deadline, không dùng để dispatch thêm. Codex OAuth refresh đồng bộ bị từ chối trước HTTP (`400 / buffer_unsupported_credential`); leg buộc upstream non-stream bị từ chối (`400 / buffer_requires_upstream_stream`). Không tự chuyển live để vượt giới hạn.
+
+Chưa verify rollout/drain thực tế hoặc upstream thật. Chuẩn bị cấu hình trên release riêng, drain request/stream hiện hành trước chuyển traffic; không restart/reload process đang phục vụ để bật policy. Khi không có front proxy/drain, cần cửa sổ bảo trì, không cam kết zero downtime. Quy trình và giới hạn chi tiết tại [STREAM-RECOVERY §2–4](../backend/STREAM-RECOVERY.md).
 
 ## 2. Các bất biến bảo mật bắt buộc
 
