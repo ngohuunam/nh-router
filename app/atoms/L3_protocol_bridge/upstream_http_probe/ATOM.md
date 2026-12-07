@@ -5,7 +5,7 @@ Layer: L3_protocol_bridge
 Tx: none
 CLI: none | Tool: none
 Test File: tests/atoms/test_L3_upstream_http_probe.py
-Verified At: 2026-11-24 22:15
+Verified At: 2026-12-06 19:15 Asia/Saigon
 
 ## 1. Trách Nhiệm Nguyên Tử
 Thực thi HTTP GET probe `/models` & `balance_api_path` an toàn SSRF (`probe_http_get_json`, `probe_target_http`), và gửi từng attempt HTTP upstream (`send_upstream_attempt`) kèm IP pinning, slot semaphore SSE, đo đúng elapsed `latency_ms` cả khi timeout/lỗi mạng sau lúc gửi, và callback phục hồi đơn-lần `RC11` (`recovery_fn`).
@@ -20,4 +20,8 @@ Thực thi HTTP GET probe `/models` & `balance_api_path` an toàn SSRF (`probe_h
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_upstream_http_probe.py`
-- Passed: `4/4` (`atom.py`: `250` lines); post-audit targeted rerun `37 passed` (DNS/SSRF latency + architecture guards); fail-closed SSRF reports `0.0 ms`, DNS resolution failures retain elapsed latency.
+- Passed: `8/8` (2026-12-06 synthetic MockTransport run). Four observed HTTP 400/401/403/429 responses followed by ReadError were RED before fix and GREEN after fix; preserve original denial status. Buffered raw-byte accounting includes error bodies; cleanup is shielded and bounded to one second. No live calls.
+
+
+## Buffered recovery verification (0.7.7)
+Passed: `8/8`. Atom tests passed in the final 106-test owned regression run (2026-12-06); Final architecture guard: 9 passed, 1 deselected (B10 excluded for parent-authorized version/UI build), 30.48s at 2026-12-06 19:23 Asia/Saigon. Initial new-atom imports were RED before implementation. Synthetic streams, MockTransport and isolated SQLite only; no paid/live requests or process changes.

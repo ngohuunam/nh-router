@@ -110,6 +110,9 @@ class Settings:
     upstream_read_timeout_sec: float = field(
         default_factory=lambda: _env_float("NH_ROUTER_UPSTREAM_READ_TIMEOUT", default=300.0)
     )
+    stream_recovery_policies_json: str = field(
+        default_factory=lambda: _env_first('NH_STREAM_RECOVERY_POLICIES', default='[]')
+    )
     bridge_log_level: str = field(default_factory=lambda: _env_first("NH_BRIDGE_LOG_LEVEL", default="WARNING").upper())
     max_db_mb: int = field(default_factory=lambda: _env_int("NH_ROUTER_MAX_DB_MB", default=512))
     diag_debug_retention_days: int = field(default_factory=lambda: _env_int("NH_DIAG_DEBUG_RETENTION_DAYS", default=7))

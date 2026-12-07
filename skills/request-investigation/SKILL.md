@@ -25,6 +25,7 @@ Kích hoạt ngay từ lượt đầu tiên khi người dùng gửi:
 1. **`IR-01` — Cấm Ignore Mù Quáng:** Không bao giờ đề xuất thêm event/warning vào danh sách bỏ qua chỉ vì thấy `200 OK` + `NH_WIRE_TRACE ok = true` trên 1 request đơn lẻ.
 2. **`IR-02` — Bắt Buộc So Chuỗi Lân Cận:** Phải đối chiếu tối thiểu `±5..10` requests cùng `session_id` và `leg_id` (đo `cached_tokens / input_tokens`, `prefix_hash`, `latency_ms`, `provider_request_id`, timeline SSE).
 3. **`IR-03` — Kiểm Tra Cả `tap_mode = False` Lẫn `tap_mode = True`:** Luôn kiểm tra xem frame lạ đang bị `StreamEmitter` lọc sạch hay sẽ đi thẳng xuống Coding Client qua `tap_passthrough` (`BaseStreamTranslator.feed_sse_line`), có chạm `PreCommitSseShield` hoặc chuỗi `sequence_number` không.
+   - **Ranh giới quan sát:** Wire trace `client_res` là output tại translator; router có thể giữ/thay terminal hoặc bỏ buffered attempt trước khi gửi client. Cần capture downstream/receipt SDK và xác nhận mode/alias map thực tế; xem [ghi chú translator tại `P4`](../../docs/investigations/INVESTIGATION-GUIDE.md#p4-truy-vết-mã-nguồn-liên-repo-nh-router--protocol-bridge) và [STREAM-RECOVERY](../../docs/backend/STREAM-RECOVERY.md), không suy khả năng client retry từ trace.
 4. **`IR-04` — Chỉ Đọc & Zero-Secret:** Mở SQLite qua `file:<db_path>?mode=ro` (`uri=True`) hoặc `nhctl --json logs ...`; cấm ghi DB live; cấm giải mã secret.
 5. **`IR-05` — Tra Ngược Trước, Lưu Hồ Sơ Sau:** Luôn tìm tiền lệ trong `INDEX.md` trước và lưu hồ sơ mới vào `docs/investigations/cases/INV-YYYYMMDD-NNN-<slug>.md` khi kết thúc phiên có kết luận mới.
 

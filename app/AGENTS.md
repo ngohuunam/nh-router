@@ -1,6 +1,14 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.7.6-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.7.10-greenfield`)
 
-**Phiên bản hiện hành `0.7.6` (2026-12-03):** Vá audit: JSON Chat chuẩn tương thích SDK chưa có `chat_response_envelope`; telemetry chỉ lưu loại event trong tập hữu hạn (giá trị lạ thành `unknown`) và luôn dùng context/collector sở hữu shield.
+**Phiên bản hiện hành `0.7.10` (2026-12-07):** Hợp nhất stream recovery `0.7.9` và Dependabot vào `main`, đồng bộ version backend/Web/native; kết quả tích hợp tại [CHANGELOG](../CHANGELOG.md#0710--2026-12-07).
+
+**Bản vá trước `0.7.9` (2026-12-07):** Pre-byte live chỉ phân loại structured `code/type/status_code/status/http_status`, không lấy message nhúng JSON làm denial; fallback extractor khi chưa có status. Buffered ưu tiên shared terminal classifier trước extractor, giữ terminal exception trước `TimeoutError` và outward 4xx auth/quota; shared error-script classifier không để timeout lấn 400..499. Shared classifier/formatter sau commit, budgets và cache identity giữ nguyên. [Hợp đồng và kiểm chứng](../docs/backend/STREAM-RECOVERY.md); chưa rollout/live verify.
+
+**Bản vá trước `0.7.8` (2026-12-07):** Shared terminal classifier khớp exact `error.code == upstream_stream_read_error` sau guard auth/quota/policy/invalid (`INV-20261207-001`). Live đã commit chỉ phát một terminal `server_error`/502 giữ cause/upstream_code; buffered opt-in đủ điều kiện retry cùng key/leg với budget hiện có. [Hợp đồng và bằng chứng](../docs/backend/STREAM-RECOVERY.md); chưa rollout/live verify.
+
+**Bản vá trước `0.7.7` (2026-12-06):** Terminal lỗi SSE live chuẩn hóa và buffered recovery opt-in có giới hạn; live mặc định, giữ payload/cache identity, không sửa Harness/runtime/catalog live. [Hợp đồng và kiểm chứng](../docs/backend/STREAM-RECOVERY.md).
+
+**Bản vá trước `0.7.6` (2026-12-03):** Vá audit: JSON Chat chuẩn tương thích SDK chưa có `chat_response_envelope`; telemetry chỉ lưu loại event trong tập hữu hạn (giá trị lạ thành `unknown`) và luôn dùng context/collector sở hữu shield.
 
 **Bản vá trước `0.7.5` (2026-12-03):** Telemetry zero-content `NH_STREAM_PRECOMMIT_COMMITTED` trong `L3/stream_precommit_shield` (`commit_reason`, frame/byte, loại event, `tap_mode`), và tách `finalize_post_byte_stream_outcome` sang atom mới `L3/stream_post_byte_outcome` (`153` atoms). Không đổi payload/SSE/cache identity.
 
@@ -222,6 +230,30 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **v0.5.15 Users** | `L4b_http` | 130 | `L4b_http/http_ui_users` | `test_L4b_http_ui_users.py` | `APPROVED` (`90L`, `4/4`) |
 
 
+### Exact terminal code `0.7.8` (2026-12-07)
+
+`INV-20261207-001`: chỉ thêm điều kiện exact `error.code == upstream_stream_read_error` tại shared terminal classifier sau auth/quota/policy/invalid. Không thêm atom; giữ `158` atoms và cache identity. Live đã commit chỉ một `server_error`/502 giữ cause/upstream_code; buffered opt-in đủ điều kiện retry cùng key/leg trong budget trước gate fallback. Sai ở classifier 0.7.7: exact code/message của ca này rơi vào force_stop; đúng từ 0.7.8: exact code được nhận transient sau các guard ưu tiên.
+
+Lệnh từ repo root: `C:/Python314/python.exe -m pytest -q tests/atoms/test_L3_stream_terminal_error.py tests/atoms/test_L3_stream_recovery_budget.py tests/atoms/test_L3_stream_live_sse.py`. Bằng chứng agent chính ngày 2026-12-07: RED `13 failed, 96 passed` (`10.81s`) → GREEN `109 passed` (`6.57s`). Integration đã dùng reserved `web_search` + actual mode capture: `38 passed` (`39.80s`), review độc lập `18 passed, 20 deselected` (`30.74s`). Kết quả `38 passed` (`12.28s`) trước đó bị rút khỏi bằng chứng replay vì ordinary tool có alias rỗng. Corrected prepatch emulation RED `13 failed, 25 deselected` (`7.98s`) chạy process riêng, chỉ thay exact-code condition/rebind export trong RAM trước `pytest.main`, không sửa production file; caller suite `116 passed, 1 failed` (`31.02s`): failure shield `test_id479_xingchi_prelude_json_error_delta_held_prebyte_no_leak` kế thừa đòi 502 cho `invalid_request_error` trong khi classifier 0.7.7 trả 400, vẫn fail khi gỡ điều kiện exact-code trong RAM; giữ assertion. Lệnh và bằng chứng đầy đủ tại [STREAM-RECOVERY](../docs/backend/STREAM-RECOVERY.md) và [CHANGELOG](../CHANGELOG.md#078--2026-12-07).
+
+Điều kiện dừng: không đổi assertion/guard hoặc cơ chế auth/quota/policy/invalid để làm xanh ca lệch baseline; báo kết quả thực. Chưa rollout, gọi upstream trả phí hoặc verify live/thiết bị; không thay runtime/catalog/DB. Số liệu 0.7.7 bên dưới là lịch sử.
+
+### Terminal SSE và buffered recovery `0.7.7` (2026-12-06)
+
+Thêm 5 atoms, tổng `158` (baseline `153`); live vẫn là mặc định. Hợp đồng/cấu hình/giới hạn và bằng chứng tại [STREAM-RECOVERY](../docs/backend/STREAM-RECOVERY.md), hồ sơ [INV-20261206-001 §9.2](../docs/investigations/cases/INV-20261206-001-xing5-postcommit-upstream-failure-harness-recovery.md#92-bản-vá-source-077-và-bằng-chứng-mới-2026-12-06). Không sửa Harness, không đổi catalog/DB live hoặc restart/reload process phục vụ.
+
+| # | Atom | Test File `tests/atoms/` | Kiểm chứng mới |
+|---|---|---|---|
+| 154 | `L2_domain/stream_recovery_policy` | `test_L2_stream_recovery_policy.py` | `17/17`, `73L` |
+| 155 | `L3_protocol_bridge/stream_recovery_budget` | `test_L3_stream_recovery_budget.py` | `12/12`, `169L` |
+| 156 | `L3_protocol_bridge/stream_buffered_recovery` | `test_L3_stream_buffered_recovery.py` | `4/4`, `135L` |
+| 157 | `L3_protocol_bridge/stream_terminal_error` | `test_L3_stream_terminal_error.py` | `40/40`, `84L` |
+| 158 | `L4b_http/http_proxy_wait` | `test_L4b_http_proxy_wait.py` | `6/6`, `51L` |
+
+Cụm buffer/executor/consumer/probe/bridge: `106/106` PASS; terminal/live: `62/62` PASS; installed SDK + integration: `35/35` PASS (lần cuối `34.58s`). HTTP disconnect + proxy + architecture: `28 passed, 1 deselected`. Guard kiến trúc cuối: `9 passed, 1 deselected` (`30.48s`). B10 riêng vẫn FAIL đúng thiết kế vì chỉ có `ui/AGENTS.md`, `ui/package.json`, `ui/package-lock.json` thay đổi theo yêu cầu đồng bộ version/build; không sửa hoặc làm yếu guard, không sửa `ui/src/`.
+
+Build Web/native `0.7.7` PASS; UI `213/213` PASS khi truyền CLI `--testTimeout=20000` (default 5s có một Studio timeout; không sửa test/config UI). Kết quả bộ regression rộng và design/version cuối được ghi riêng trong STREAM-RECOVERY; không dùng baseline 52 PASS để chứng minh bản sửa.
+
 ### Vá audit `0.7.6` (2026-12-03)
 
 Sáu regression audit đã RED trước sửa và GREEN sau sửa: legacy SDK thiếu capability, EOF flush dưới context request khác, bốn dạng `type` upstream tùy ý. Shield `247L`, `19/19` PASS; consumer + envelope `20/20` PASS. Cụm stream/envelope + architecture + design/version: `81 passed, 1 deselected` trong `33.02s` (B10 được loại riêng vì bump package/build UI bắt buộc). UI `213/213`, build Web `0.7.6` PASS. Chưa chạy lại full-suite backend, chưa restart daemon hoặc kiểm lưu lượng live.
@@ -336,7 +368,7 @@ cd d:\Code\nh-router\ui; npx vitest run; npm run build; cd d:\Code\nh-router
 | **`RC04` Loop & Exception** | Gọi `translate_request()` trước vòng lặp credential; hoặc failover khi gặp `StatelessGuardError` | Gọi `translate_request()` **bên trong** vòng `(leg x cred)`; gặp `(StatelessGuardError, InvalidProtocolPayloadError)` → dừng trả `400` ngay; chỉ `(CapabilityViolationError, UnsupportedFeatureError)` mới được chuyển leg |
 | **`RC07` Headers & Suffix** | `{**base, **extra}` làm trùng `"Anthropic-Version"` với `"anthropic-version"`; mất flag `anthropic-beta`; quên `unalias_tools` hoặc `action_suffix` | Merge lowercase case-insensitive + union danh sách `anthropic-beta`; ghép `tx.action_suffix` cho Gemini; truyền `tool_alias_map` sang `unalias_tools` |
 | **`RC08` / `RC09` Stream** | Pass-through SSE thô bỏ qua `create_stream_translator()`; hoặc vẫn commit sidecar dù có `event: error` / đứt TCP EOF | Luôn đi qua `create_stream_translator()` (Tap Mode khi `src == dst`), dùng `.feed_sse_bytes()`, gọi `.finalize()`, kiểm `tr.is_complete and tr.terminal_error is None` trước billing/commit |
-| **`RC11` Recovery `400`** | Thấy HTTP `400` từ upstream là fail luôn leg không thử phục hồi chữ ký/prefix | Gọi `build_recovery_request(effective_tx, 400, err_body, ...)` cho cả stream & non-stream; retry tối đa `1` lần với `effective_tx = rec` |
+| **`RC11` Recovery `400`** | Bỏ qua phục hồi chữ ký/prefix của live/JSON thông thường; hoặc áp dụng RC11 làm đổi payload trong buffered recovery opt-in | Live/JSON thông thường trước byte đầu: gọi `build_recovery_request(effective_tx, 400, err_body, ...)`, retry tối đa `1` lần khi `rec` tồn tại. Buffered policy tắt RC11; transient đủ điều kiện có một same-pair retry rồi fallback qua gate trong budget chung, denial dừng; live đã commit không retry mạng. [Hợp đồng](../docs/backend/STREAM-RECOVERY.md) |
 | **`RC12` Token Billing** | Cộng `cached_tokens` chồng lên `input_tokens` vào `total_tokens` | `CanonicalUsage` là inclusive: `total_tokens = input_tokens + output_tokens`; `uncached_input = max(0, input_tokens - (cached_tokens or 0) - cache_write_tokens)` |
 | **Tách 2 loại `capabilities_json`** | Trộn cờ Allow/Block cổng Studio (`TEXT/TOOL/VISION`) vào config của `protocol-bridge` → lỗi `unknown_capability_key` | Giữ `legs.capabilities_json` riêng cho Routing Gate của UI Studio; thêm cột **`protocol_capabilities_json`** riêng trên `providers` & `legs` cho `resolve_capabilities()` |
 | **9 Điểm Khóa FE `ui/dist/`** | Đổi SSE thành `route_state_committed`; bắt buộc `draft_revision` ở `⌘K`; dùng `→` trong `path_summary`; trả `probe.models` dạng object | Phát đúng SSE `"routing_committed"`; cho phép `draft_revision` optional với `ui_admin`; `path_summary` phân tách `" -> "`; `probe` trả `models: list[str]`; xem đủ 9 điểm ở `BACKEND-REBUILD-PLAN.md` §3.2 |

@@ -35,7 +35,6 @@ from app.atoms.L3_protocol_bridge.upstream_http_executor import (AttemptTrace, E
 from app.atoms.L3_protocol_bridge.wire_trace_recorder import last_dispatched_attempt, record_wire_trace_event
 LOGGER = logging.getLogger(__name__)
 
-
 async def _log_bridge_error(
     *, request_id: str, client: Any, snapshot: RoutingSnapshot, eff_db: DbPath | None,
     on_request_logged: Callable[[dict[str, Any]], Any] | None, t0: float,
@@ -72,7 +71,6 @@ async def _log_bridge_error(
         False, st, False, _merge_hdrs(rh, _JSON_HDRS), body, outcome_category=cat, attempts=atts,
         warnings=warns, request_id=request_id, session_id=sid, turn_id=tid, trace_id=trc_id,
     )
-
 
 async def bridge_proxy_request(
     *, endpoint_path: str, headers: Mapping[str, str] | None, payload: Mapping[str, Any],
@@ -137,10 +135,13 @@ async def bridge_proxy_request(
                 prior_session_turns=prior_turns,
             )
         with bind_log_context(session_id=sid, turn_id=tid):
+            from app.atoms.L3_protocol_bridge.stream_recovery_budget import resolve_stream_recovery
+            recovery = resolve_stream_recovery(replace(opts, session_id=sid, turn_id=tid, turn_source=turn_src), cid, sel, c_stream)
+            buffer_stream = buffer_stream or recovery is not None
             ccaps = resolve_client_capabilities(src_p)
             async def _buf(os_obj: OpenUpstreamStream) -> StreamConsumerResult:
                 return await consume_upstream_stream(
-                    os_obj, src_proto=src_p, session_id=sid, sidecar=sc, client_caps=ccaps, bridge_to_json=not c_stream
+                    os_obj, src_proto=src_p, session_id=sid, sidecar=sc, client_caps=ccaps, bridge_to_json=not c_stream, recovery=recovery
                 )
             async def _prime_live(os_obj: OpenUpstreamStream) -> StreamConsumerResult:
                 gen = iter_live_sse_stream(
@@ -165,7 +166,7 @@ async def bridge_proxy_request(
                 )
                 return StreamConsumerResult(True, 200, body=body, usage=usage, warnings=tuple(tw))
 
-            opts = replace(opts, session_id=sid, turn_id=tid, turn_source=turn_src)
+            opts = replace(opts, session_id=sid, turn_id=tid, turn_source=turn_src, stream_recovery_budget=recovery)
             try:
                 if is_media:
                     out = await execute_media_passthrough(path, payload, sel, http_client=http_client, options=opts)

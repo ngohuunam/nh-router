@@ -30,10 +30,10 @@ from app.atoms.L3_protocol_bridge.bridge_diagnostics import (
 )
 from app.atoms.L3_protocol_bridge.log_event_codec import extract_sse_error_status
 from app.atoms.L3_protocol_bridge.upstream_attempt_io import classify_and_record_turn_failure, note_turn_success
-from app.atoms.L3_protocol_bridge.upstream_http_executor import (
+from app.atoms.L3_protocol_bridge.upstream_exec_types import (
     AttemptTrace, ExecutionOptions, OpenUpstreamStream, StreamConsumerResult,
 )
-from app.atoms.L3_protocol_bridge.upstream_http_probe import read_bounded_bytes
+from app.atoms.L3_protocol_bridge.stream_buffered_recovery import consume_upstream_stream
 
 
 class _PrimedStreamIter:
@@ -116,75 +116,6 @@ def translate_non_stream_response(
         if isinstance(nested, Mapping):
             usage_body = nested
     return out, extract_canonical_usage(usage_body, up_proto), warns
-
-
-async def consume_upstream_stream(
-    open_stream: OpenUpstreamStream, *, src_proto: ProtocolName, session_id: str,
-    sidecar: SidecarStore | None, client_caps: ProtocolCapabilities, bridge_to_json: bool,
-) -> StreamConsumerResult:
-    rb, tx = open_stream.resolved_bridge, open_stream.effective_tx
-    tr: Any = None
-    out_chunks: list[bytes] = []
-    try:
-        if has_explicit_non_sse_content_type(open_stream.response.headers):
-            raw_b = await read_bounded_bytes(open_stream.response, max_bytes=262144)
-            warn, err_ws = build_non_sse_stream_warning(
-                open_stream.response.status_code, open_stream.response.headers.get("content-type", ""),
-                raw_b, dst_proto=rb.up_proto, known_secrets=open_stream.known_secrets,
-            )
-            return StreamConsumerResult(
-                False, 502, error_message=warn.message, warnings=(warn,),
-                error_wire_shape=err_ws, error_class="stream_error",
-            )
-        tr = create_stream_translator(
-            rb.up_proto, src_proto, model_id=rb.model_id, issuer_id=open_stream.issuer_id,
-            session_id=session_id, include_usage=True, sidecar=sidecar, unalias_tools=tx.tool_alias_map,
-            capabilities=rb.capabilities, dst_capabilities=client_caps, verify_outbound=True,
-        )
-        async for raw in open_stream.response.aiter_bytes():
-            out_chunks.extend(ln.encode("utf-8") for ln in tr.feed_sse_bytes(raw))
-        tail = tr.finalize()
-        w_trace = tr.wire_trace_summary()
-        if not tr.is_complete or tr.terminal_error is not None:
-            raw_msg = str((tr.terminal_error or {}).get("message") or "Upstream stream incomplete")
-            msg = redact_secrets(raw_msg, known_secrets=open_stream.known_secrets)
-            term_err = (
-                redact_nested_secrets(tr.terminal_error, open_stream.known_secrets)
-                if tr.terminal_error is not None else None
-            )
-            st_code = extract_sse_error_status(tr.terminal_error) if tr.terminal_error is not None else 502
-            return StreamConsumerResult(
-                False, st_code, error_message=msg, warnings=tuple(tr.warnings),
-                wire_trace=w_trace, error_class="stream_error", terminal_error=term_err,
-            )
-        out_chunks.extend(ln.encode("utf-8") for ln in tail)
-        usage = tr.get_usage()
-        body = (
-            ir_to_response(
-                tr.get_canonical_response(), src_proto, usage=usage, model_id=rb.model_id,
-                issuer_id=open_stream.issuer_id, session_id=session_id, sidecar=sidecar, capabilities=client_caps,
-            )
-            if bridge_to_json else None
-        )
-        return StreamConsumerResult(
-            True, 200, body=body, chunks=tuple(out_chunks), usage=usage,
-            warnings=tuple(tr.warnings), wire_trace=w_trace,
-        )
-    except (httpx.TimeoutException, TimeoutError) as exc:
-        return StreamConsumerResult(
-            False, 504, error_message=sanitize_error_message(exc, known_secrets=open_stream.known_secrets),
-            warnings=tuple(tr.warnings) if tr is not None else (),
-            wire_trace=tr.wire_trace_summary() if tr is not None else None, error_class="timeout",
-        )
-    except (httpx.HTTPError, OSError, ValueError, ProtocolBridgeError) as exc:
-        return StreamConsumerResult(
-            False, 502, error_message=sanitize_error_message(exc, known_secrets=open_stream.known_secrets),
-            warnings=tuple(tr.warnings) if tr is not None else (),
-            wire_trace=tr.wire_trace_summary() if tr is not None else None, error_class="stream_error",
-        )
-    finally:
-        with anyio.CancelScope(shield=True):
-            await open_stream.aclose()
 
 
 def merge_live_attempt_traces(

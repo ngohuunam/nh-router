@@ -1,6 +1,6 @@
 [package]
 name = "nh-flying-logs"
-version = "0.7.6"
+version = "0.7.10"
 edition = "2024"
 rust-version = "1.95"
 description = "Native metadata-only live log window for NH Router"

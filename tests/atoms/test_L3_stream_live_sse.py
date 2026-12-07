@@ -486,7 +486,9 @@ def test_bug10_split_err_terminator_and_eof_truncation_pending_separator(tmp_pat
             return b"".join([ch async for ch in gen])
 
     out_a = asyncio.run(_run_a())
-    assert out_a.endswith(b'event: error\ndata: {"type":"error","error":{"type":"server_error","message":"split boom"}}\n\n')
+    assert out_a.endswith(b'\n\n') and out_a.count(b'event: error\n') == 1
+    error_a = json.loads(out_a.decode().split('event: error\ndata: ', 1)[1])
+    assert error_a['code'] == 'server_error' and error_a['message'] == '502 upstream stream failed: split boom'
     with sqlite3.connect(db_path) as rconn:
         rconn.row_factory = sqlite3.Row
         b_a = get_request_diagnostics_bundle(rconn, "req-b10-a")
@@ -921,3 +923,159 @@ def test_iter_live_sse_stream_failover_attempt_latency_isolated_from_prior_attem
     assert len(atts) == 2
     assert atts[0]["latency_ms"] == 50000.0
     assert 120.0 <= atts[1]["latency_ms"] < 5000.0
+
+
+@pytest.mark.parametrize(('kind', 'cause', 'top_level'), [
+    ('upstream_error', 'relay broke', False),
+    ('upstream_stream_read_error', 'Upstream response stream was interrupted', True),
+    ('upstream_stream_read_error', 'Connection closed by peer', True),
+])
+@pytest.mark.parametrize('tap', [False, True])
+def test_failed_long_responses_emits_one_server_terminal_preserves_deltas_and_warnings(
+    tap, caplog, tmp_path, kind, cause, top_level,
+):
+    import json
+    import sqlite3
+    from app.atoms.L1_persistence.schema_ddl import init_database
+    from app.atoms.L1_persistence.repo_logs_diagnostics import get_request_diagnostics_bundle
+    from app.atoms.L1_persistence.repo_logs_metrics import get_request_detail
+
+    db_path = tmp_path / 'long-stream.db'
+    init_database(db_path)
+    from dataclasses import replace
+    from protocol_bridge import InMemoryLRUSidecar
+
+    prov = {'id': 'p-long', 'protocol': 'openai_responses'}
+    leg = {'id': 'l-long', 'provider_id': 'p-long', 'model_id': 'gpt-5'}
+    rb = resolve_leg_capabilities(prov, leg)
+    payload = {'model': 'gpt-5', 'store': False, 'stream': True, 'input': 'hi'}
+    inbound = adapt_inbound_request(
+        endpoint_path='/v1/responses', headers={}, payload=payload, client_id='cli-long', request_id=f'req-long-{tap}',
+    )
+    tx = translate_request(
+        inbound.original_payload, 'openai_responses', 'openai_responses', target_model='gpt-5',
+        issuer_id='l-long:c-long', session_id=inbound.session_id,
+    )
+    if not tap:
+        tx = replace(tx, tool_alias_map={'unused_alias': 'original_tool'})
+    events = [
+        {'type': 'response.created', 'sequence_number': 0, 'response': {'id': 'r-long', 'model': 'gpt-5', 'status': 'in_progress'}},
+        {'type': 'response.output_item.added', 'sequence_number': 1, 'output_index': 0,
+         'item': {'id': 'rs-long', 'type': 'reasoning', 'summary': []}},
+        {'type': 'response.reasoning_summary_text.delta', 'sequence_number': 2, 'output_index': 0,
+         'item_id': 'rs-long', 'summary_index': 0, 'delta': 'Reasoning retained'},
+        {'type': 'response.output_item.added', 'sequence_number': 3, 'output_index': 1,
+         'item': {'id': 'msg-long', 'type': 'message', 'role': 'assistant', 'content': []}},
+    ]
+    events += [
+        {'type': 'response.output_text.delta', 'sequence_number': n + 4, 'output_index': 1,
+         'content_index': 0, 'item_id': 'msg-long', 'delta': f'text-{n:03d}|'} for n in range(120)
+    ]
+    secret = 'opaque-long-stream-secret'
+    terminal_cause = {'code': kind, 'message': f'{cause} {secret}'}
+    events.append({'type': 'error', 'sequence_number': 0, **terminal_cause, 'param': None} if top_level else {
+        'type': 'response.failed', 'sequence_number': 0,
+        'response': {'id': 'r-long', 'status': 'failed', 'error': terminal_cause},
+    })
+    frames = [f"event: {event['type']}\ndata: {json.dumps(event)}\n\n".encode() for event in events]
+
+    class LongStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            for frame in frames:
+                yield frame
+
+    sidecar = InMemoryLRUSidecar()
+    req = httpx.Request('POST', 'https://offline.invalid/v1/responses')
+    opened = OpenUpstreamStream(
+        response=httpx.Response(200, stream=LongStream(), request=req), leg=leg, provider=prov,
+        cred={'id': 'c-long'}, gate=GateResult(True), resolved_bridge=rb, effective_tx=tx,
+        issuer_id='l-long:c-long', attempts=(), known_secrets=(secret,),
+    )
+
+    from app.atoms.L0_foundation.log_correlation import LogCorrelationContext, RequestEventCollector, bind_log_context
+    collector = RequestEventCollector()
+
+    async def consume():
+        with bind_log_context(LogCorrelationContext(request_id=inbound.request_id), collector=collector):
+            return b''.join([chunk async for chunk in iter_live_sse_stream(
+                opened, inbound=inbound, selection=None, client_caps=resolve_client_capabilities('openai_responses'), sidecar=sidecar,
+                db_path=db_path,
+            )])
+
+    with caplog.at_level('WARNING', logger='app.atoms.L3_protocol_bridge.stream_live_sse.atom'):
+        raw = asyncio.run(consume())
+    output = raw.decode()
+    assert 'Reasoning retained' in output
+    assert all(f'text-{n:03d}|' in output for n in range(120))
+    assert output.count('event: error\n') == 1
+    assert 'event: response.failed' not in output and 'response.completed' not in output
+    terminal = json.loads(output.split('event: error\ndata: ', 1)[1])
+    assert terminal['code'] == 'server_error' and terminal['message'].startswith('502 ')
+    assert terminal['upstream_code'] == kind and cause in terminal['message']
+    assert '[DONE]' not in output
+    assert secret not in output and '[REDACTED]' in terminal['message']
+    with sqlite3.connect(db_path) as conn:
+        conn.row_factory = sqlite3.Row
+        diagnostics = get_request_diagnostics_bundle(conn, inbound.request_id)['diagnostics']
+        detail = get_request_detail(conn, inbound.request_id)
+    trace = next(event for event in diagnostics if event['event_code'] == 'NH_WIRE_ANOMALY')
+    shape = trace['wire_shape'] if isinstance(trace['wire_shape'], dict) else json.loads(trace['wire_shape'])
+    assert any('sequence' in json.dumps(warning).lower() for warning in shape['anomalies'])
+    assert secret not in json.dumps(diagnostics)
+    assert detail['outcome_category'] == 'final_error' and detail['total_tokens'] == 0 and detail['cost_vnd'] == 0
+
+
+@pytest.mark.parametrize('tap', [False, True])
+@pytest.mark.parametrize('committed', [False, True])
+@pytest.mark.parametrize(('kind', 'status'), [
+    ('authentication_error', 401), ('content_policy_violation', 400),
+    ('insufficient_quota', 429), ('invalid_request_error', 400),
+])
+def test_partial_terminal_then_read_error_preserves_established_nontransient_cause(tap, kind, status, committed):
+    import json
+    from dataclasses import replace
+
+    prov = {'id': 'p-partial', 'protocol': 'openai_responses'}
+    leg = {'id': 'l-partial', 'provider_id': 'p-partial', 'model_id': 'gpt-5'}
+    rb = resolve_leg_capabilities(prov, leg)
+    inbound = adapt_inbound_request(
+        endpoint_path='/v1/responses', headers={}, payload={'model': 'gpt-5', 'stream': True, 'input': 'hi'},
+        client_id='cli-partial', request_id=f'req-partial-{tap}-{kind}',
+    )
+    tx = translate_request(
+        inbound.original_payload, 'openai_responses', 'openai_responses', target_model='gpt-5',
+        issuer_id='l-partial:c-partial', session_id=inbound.session_id,
+    )
+    if not tap:
+        tx = replace(tx, tool_alias_map={'unused_alias': 'tool'})
+
+    class PartialStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            if committed:
+                yield b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","sequence_number":1,"output_index":0,"delta":"retained"}\n\n'
+            yield f'event: error\ndata: {{"type":"error","code":"{kind}","message":"established cause"}}\n'.encode()
+            raise httpx.ReadError('socket disconnected')
+
+    opened = OpenUpstreamStream(
+        response=httpx.Response(200, stream=PartialStream(), request=httpx.Request('POST', 'https://offline.invalid')),
+        leg=leg, provider=prov, cred={'id': 'c-partial'}, gate=GateResult(True), resolved_bridge=rb,
+        effective_tx=tx, issuer_id='l-partial:c-partial', attempts=(), known_secrets=(),
+    )
+
+    async def consume():
+        return b''.join([chunk async for chunk in iter_live_sse_stream(
+            opened, inbound=inbound, selection=None, client_caps=resolve_client_capabilities('openai_responses'), sidecar=None,
+        )])
+
+    if not committed:
+        with pytest.raises(StreamPreByteFailure) as caught:
+            asyncio.run(consume())
+        assert caught.value.status_code == status
+        assert caught.value.terminal_error['code'] == kind
+        assert 'established cause' in str(caught.value)
+        return
+    raw = asyncio.run(consume()).decode()
+    assert raw.count('event: error\n') == 1 and 'retained' in raw
+    error = json.loads(raw.split('event: error\ndata: ', 1)[1])
+    assert error['code'] != 'server_error' and error['message'].startswith(f'{status} ')
+    assert 'established cause' in error['message']

@@ -88,7 +88,7 @@ def classify_upstream_failure(
     is_to_exc = exc is not None and (
         isinstance(exc, TimeoutError) or any("Timeout" in c.__name__ for c in type(exc).__mro__)
     )
-    if is_timeout or is_to_exc:
+    if (is_timeout or is_to_exc) and not 400 <= code < 500:
         return FailureClassification("timeout", "timeout", code, reason="upstream timeout")
     if is_turn_limit_error(code, body_text, turn_limit_patterns, sse_terminal=sse_terminal):
         return FailureClassification(

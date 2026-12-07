@@ -4,18 +4,15 @@ CLI: none | Tool: none
 Tx: none | Inputs: URL, headers, payload, ExecutionOptions -> Outputs: probe dict or httpx.Response tuple
 """
 from __future__ import annotations
-
 import json
 import time
 from collections.abc import Callable, Mapping
 from contextlib import ExitStack
 from functools import partial
 from typing import Any
-
 import anyio
 import httpx
 from protocol_bridge import DiagnosticWarning, ProtocolBridgeError, RequestTranslation, SidecarStore
-
 from app.atoms.L0_foundation.crypto_aead import redact_secrets
 from app.atoms.L0_foundation.log_correlation import bind_log_context, get_log_context
 from app.atoms.L0_foundation.ssrf_net_guard import SAFE_HTTP_FOLLOW_REDIRECTS, SsrfBlockedError
@@ -38,10 +35,11 @@ from app.atoms.L3_protocol_bridge.upstream_exec_types import (
     acquire_stream_slot,
 )
 
-
-async def read_bounded_bytes(resp: httpx.Response, max_bytes: int = 262144) -> bytes:
+async def read_bounded_bytes(resp: httpx.Response, max_bytes: int = 262144, on_chunk: Any = None) -> bytes:
     buf = bytearray()
     async for chunk in resp.aiter_bytes():
+        if on_chunk is not None:
+            on_chunk(len(chunk))
         if not chunk:
             continue
         if (rem := max_bytes - len(buf)) <= 0:
@@ -81,7 +79,6 @@ def split_sse_segments(
         segs.append((raw[i:end], (not line_nonempty) and (not raw[i:pos].strip(b" \t"))))
         line_nonempty, i = False, end
     return segs, line_nonempty, prev_cr
-
 async def probe_http_get_json(url: str, hdrs: Mapping[str, str], timeout_s: float, secret: str) -> tuple[Any, float]:
     eff_t = validate_probe_timeout(timeout_s)
     t0 = time.perf_counter()
@@ -104,7 +101,6 @@ async def probe_http_get_json(url: str, hdrs: Mapping[str, str], timeout_s: floa
             return (json.loads(raw_b) if raw_b else {}), ms
         except ValueError:
             return {}, ms
-
 
 async def probe_target_http(
     prov: Mapping[str, Any],
@@ -144,7 +140,6 @@ async def probe_target_http(
             "latency_ms": round((time.perf_counter() - t_probe) * 1000.0, 2),
         }
 
-
 async def send_upstream_attempt(
     client: httpx.AsyncClient,
     url: str,
@@ -163,6 +158,7 @@ async def send_upstream_attempt(
     warnings_out: list[DiagnosticWarning] | None = None,
     on_rc11: Callable[[int, str, dict[str, str], dict[str, Any], float], None] | None = None,
     recovery_fn: Callable[..., Any] | None = None,
+    on_upstream_chunk: Any = None,
 ) -> tuple[
     httpx.Response | None,
     int,
@@ -179,10 +175,11 @@ async def send_upstream_attempt(
     rel = await acquire_stream_slot(opts.stream_slot_limit, opts.stream_slot_wait_sec) if upstream_stream else None
     eff_tx, cur_url, cur_hdrs, rc11_done, transfer, ms = tx, url, dict(headers), False, False, 0.0
     t0: float | None = None
+    resp: httpx.Response | None = None
     try:
         with ExitStack() as stack:
             for r_idx in range(2):
-                t0, ms = None, 0.0
+                t0, ms, resp = None, 0.0, None
                 if r_idx == 1 and eff_tx is not None:
                     if (cur_ctx := get_log_context()) is not None and cur_ctx.attempt_no is not None:
                         stack.enter_context(bind_log_context(attempt_no=cur_ctx.attempt_no + 1))
@@ -210,10 +207,10 @@ async def send_upstream_attempt(
                     transfer = upstream_stream
                     return resp, resp.status_code, "", _safe_hdrs(resp.headers), None, eff_tx, cur_url, cur_hdrs, rc11_done, rel, ms
                 try:
-                    raw_err = (await read_bounded_bytes(resp)).decode("utf-8", errors="replace") if upstream_stream else resp.text
+                    raw_err = (await read_bounded_bytes(resp, on_chunk=on_upstream_chunk)).decode('utf-8', errors='replace')
                 finally:
                     if upstream_stream:
-                        with anyio.CancelScope(shield=True):
+                        with anyio.move_on_after(1.0 if opts.stream_recovery_budget is not None else float('inf'), shield=True):
                             await resp.aclose()
                 if resp.status_code == 400 and r_idx == 0 and eff_tx is not None and recovery_fn is not None:
                     rw: list[DiagnosticWarning] = []
@@ -243,7 +240,8 @@ async def send_upstream_attempt(
             ms = 0.0
         elif t0 is not None:
             ms = (time.perf_counter() - t0) * 1000.0
-        return None, 0, str(exc), {}, exc, eff_tx, cur_url, cur_hdrs, rc11_done, None, ms
+        status = resp.status_code if resp is not None and 400 <= resp.status_code < 500 else 0
+        return None, status, str(exc), {}, exc, eff_tx, cur_url, cur_hdrs, rc11_done, None, ms
     finally:
         if rel is not None and not transfer:
             rel()

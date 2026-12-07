@@ -1,6 +1,14 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Phiên bản hiện hành `0.7.6` (2026-12-03):** Đồng bộ package/build với ba bản vá audit backend (legacy SDK, telemetry zero-content và owner context); không đổi `ui/src/`. Kiểm chứng: `45` files / `213` tests PASS; `npm run build` PASS (`215` modules), bundle nhúng `0.7.6`; chưa kiểm browser live.
+**Phiên bản hiện hành `0.7.10` (2026-12-07):** Hợp nhất ba branch Dependabot: Vite `^7.3.7`, Vitest `^5.1.1`, đồng bộ package/lockfile/artifact. Kết quả và hướng dẫn tooling hiện hành tại [CHANGELOG](../CHANGELOG.md#0710--2026-12-07).
+
+**Bản vá trước `0.7.9` (2026-12-07):** Đồng bộ package/lockfile/artifact với bản vá status pre-byte SSE. Không thay `ui/src/`; [bằng chứng chốt commit](../docs/backend/STREAM-RECOVERY.md#7-chốt-commit-079-2026-12-07). Chưa kiểm browser/live traffic.
+
+**Bản vá trước `0.7.8` (2026-12-07):** Đồng bộ package/lockfile/artifact với bản vá shared terminal classifier `upstream_stream_read_error` (`INV-20261207-001`). Không thay `ui/src/`; bằng chứng build hiện hành ghi tại [CHANGELOG](../CHANGELOG.md#078--2026-12-07), kết quả 0.7.7 bên dưới là lịch sử. Chưa kiểm browser/live traffic.
+
+**Bản vá trước `0.7.7` (2026-12-06):** Đồng bộ package/artifact với terminal SSE và buffered recovery backend; không sửa `ui/src/`. Kết quả build/test hiện hành được ghi tại [STREAM-RECOVERY](../docs/backend/STREAM-RECOVERY.md); số liệu dưới đây là lịch sử.
+
+**Bản vá trước `0.7.6` (2026-12-03):** Đồng bộ package/build với ba bản vá audit backend (legacy SDK, telemetry zero-content và owner context); không đổi `ui/src/`. Kiểm chứng: `45` files / `213` tests PASS; `npm run build` PASS (`215` modules), bundle nhúng `0.7.6`; chưa kiểm browser live.
 
 **Bản vá trước `0.7.5` (2026-12-03):** Đồng bộ package/build với telemetry zero-content của `PreCommitSseShield` và atom tách `L3/stream_post_byte_outcome`; không thay đổi `ui/src/`.
 
@@ -45,7 +53,8 @@
 - Web UI là **BỀ MẶT PHỤ** của nh-router. Bề mặt chính là CLI `nhctl`. UI không chứa logic nghiệp vụ —
   nó gọi REST API `/api/*` cùng origin (dev: Vite proxy sang `http://127.0.0.1:8000`).
 - **HIỆN TRẠNG PHÁT TRIỂN (chốt 2026-11-29, `v0.5.15`):** ĐÃ HOÀN TẤT `31/31` COMPONENTS `APPROVED` (`42/42` files · `189/189` Vitest PASS · rebuild `ui/dist/` nhúng `UI_VERSION = "0.5.15"`, bổ sung User Workspace switcher & gán `client_owners` + lưu state UI riêng theo `(trình duyệt, user)` trong `ui/src/lib/ui-state.ts` ở `v0.5.15`, chống giật cục khi tải trang & chuyển tab với SWR cache theo `<nh-app>`, `whenReady` latch trong `startViewTransition`, `scrollbar-gutter: stable`, cố định nav topbar trước badge, độ trễ skeleton 300ms chuẩn và loại bỏ double-render ở `v0.5.14`, loại bỏ nhảy giật khi mở collapse lần đầu ở `Theo Lượt prompt` & `Theo Session` bằng inline skeleton khớp chiều cao/số lượng ở `v0.5.13`, truyền filter khi mở rộng row turns + xóa cache khi đổi filter + đồng nhất chip đếm + `<div role="button">` không lồng `<button>` ở `v0.5.12`, mặc định tải `1h` cho 5 chế độ bảng Logs `v0.5.11` · `v0.5.2–0.5.8` thiết kế lại toàn bộ bảng Logs & Dashboard sang **1 dòng cô đọng `28.8–35.0px`/dòng** đo thực tế trên Playwright Chromium, cùng tiến độ giới hạn lượt 3 cấp `.nh-lim-pill`/`.nh-lim-card` qua `ui/src/lib/limit-usage.ts`, chip `session_id` gọn, Dashboard 2 tầng `SESSION MỚI NHẤT` cạnh `LƯỢT PROMPT MỚI NHẤT`, Logs 5 chế độ xem gồm tab `Theo Session` drill-down `Session → Turns → Requests`, tô dịu bước `skipped` trong Simulate với `--text-secondary`, và gom + giới hạn chiều cao Wire Trace timeline dài `.nh-wire-timeline` + `<details class="nh-wire-timeline-raw">` trên nền đại tu Filter Logs `0.5.0` & `0.4.8–0.4.16`). Toàn bộ scaffolding tạm đã được thay thế bằng component chuẩn (Light DOM, CSS tokens + `animation.css`, `adoptedStyleSheets`), kết nối REST + SSE (`/api/events`) và kiểm chứng trực quan bằng Playwright Chromium (Chrome DevTools MCP không khả dụng do `DevToolsActivePort ENOENT`).
-- Stack: **Lit 3 + TypeScript + Vite 6**, **Light DOM bắt buộc** (`createRenderRoot() { return this; }` —
+- Toolchain hiện hành `0.7.10`: Node.js `^22.12.0 || ^24.0.0 || >=26.0.0` (khuyến nghị Node 24 LTS; không hỗ trợ Node 23/25), Vitest `^5.1.1`; jsdom dùng `isolate: false`, `pool: "threads"`, `maxWorkers: 1` trong `vite.config.ts`.
+- Stack: **Lit 3 + TypeScript + Vite 7**, **Light DOM bắt buộc** (`createRenderRoot() { return this; }` —
   cấm Shadow DOM), tokens thuần CSS (`src/styles/tokens.css` + `src/styles/animation.css`, không Tailwind/framework).
 - Backend FastAPI phục vụ sản phẩm build từ `ui/dist/`; `npm run build` = `tsc && vite build` (type-check
   là một phần của build — TS lỗi là build fail).
@@ -70,7 +79,7 @@ cd d:\Code\nh-router\ui
 npm install                # chỉ lần đầu / khi đổi package.json
 npm run dev                # dev server http://localhost:5173 (showcase tại /showcase.html; proxy /api, /health -> 127.0.0.1:8000)
 npx vitest run src/__tests__/nh-<tên>.test.ts  # chạy nhanh 1 atom lúc dev (B2/B4)
-npx vitest run             # đo 2026-11-29 (singleThread jsdom): 41 files / 185 tests PASS (0 Lit warnings)
+npm test -- --testTimeout=20000 # Vitest 5: shared jsdom, 1 worker; số đo hiện hành xem CHANGELOG 0.7.10
 npm run build              # đo 2026-11-29: PASS -> ui/dist/ (tsc + vite, UI_VERSION 0.5.14)
 python -m pytest tests/test_design_spec.py     # CHẠY TỪ GỐC REPO — quét docs/tokens: 15/15 PASS
 python -m pytest -v        # Toàn bộ backend + benchmark 300k — chỉ chạy khi sửa app/ hoặc lúc commit

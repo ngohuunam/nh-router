@@ -526,6 +526,60 @@ def test_proxy_rejects_nan_infinity_and_normalizes_upstream_x_request_id(
         reset_bridge_pool()
 
 
+def test_buffered_proxy_disconnect_before_headers_closes_upstream(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NH_STREAM_RECOVERY_POLICIES", '[{"name":"offline-disconnect","client_ids":["cli-cc"]}]')
+    state: dict[str, Any] = {"calls": 0, "closed": False}
+
+    class BlockingStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            state["started"].set()
+            yield b'data: {"id":"a","choices":[{"delta":{"content":"private"},"index":0}]}\n\n'
+            await asyncio.Event().wait()
+
+        async def aclose(self):
+            state["closed"] = True
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        state["calls"] += 1
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=BlockingStream())
+
+    app, _, _, _, info = _seed_proxy_app(tmp_path, monkeypatch, handler)
+
+    async def run():
+        state["started"] = asyncio.Event()
+        payload = json.dumps({"model": "gpt-4o", "messages": [{"role": "user", "content": "hi"}], "stream": True}).encode()
+        sent, body_sent = [], False
+
+        async def receive():
+            nonlocal body_sent
+            if not body_sent:
+                body_sent = True
+                return {"type": "http.request", "body": payload, "more_body": False}
+            await state["started"].wait()
+            return {"type": "http.disconnect"}
+
+        async def send(message):
+            sent.append(message)
+
+        scope = {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"},
+                 "method": "POST", "scheme": "http", "http_version": "1.1", "path": "/v1/chat/completions",
+                 "raw_path": b"/v1/chat/completions", "root_path": "", "query_string": b"",
+                 "server": ("offline", 80), "client": ("127.0.0.1", 1),
+                 "headers": [(b"content-type", b"application/json"),
+                             (b"authorization", f"Bearer {info['client_token']}".encode())]}
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(app(scope, receive, send), timeout=5)
+        assert sent == [] and state["closed"] and state["calls"] == 1
+        assert get_active_stream_count() == 0
+
+    try:
+        asyncio.run(run())
+    finally:
+        reset_bridge_pool()
+
+
 def test_m7_r2_proxy_maps_sqlite_503_and_masks_unexpected_500(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from app.atoms.L1_persistence.sqlite_tx import SqliteTxError
     from app.atoms.L4b_http import http_proxy as hp_pkg

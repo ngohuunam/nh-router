@@ -4,7 +4,15 @@
 
 # nh-router
 
-**Phiên bản hiện tại: `0.7.6`.** Vá audit: JSON Chat chuẩn tương thích SDK chưa có `chat_response_envelope`; telemetry chỉ lưu loại event trong tập hữu hạn (giá trị lạ thành `unknown`) và luôn dùng context/collector sở hữu shield. **Bản vá trước 0.7.5:** Telemetry zero-content `NH_STREAM_PRECOMMIT_COMMITTED` cho lá chắn SSE trước byte đầu (`commit_reason`, số frame/byte, loại event, cả hai tap mode) và tách bộ kết thúc hậu-byte sang atom `L3/stream_post_byte_outcome`; payload/SSE/cache không đổi. Xem [taxonomy log](docs/backend/LOGGING-SPEC.md#33-taxonomy-mã-sự-kiện-nội-bộ-nh-router-nh_). **Bản vá 0.7.4:** Nhánh JSON gateway ngoài chuẩn tách riêng, mặc định tắt; xem [hợp đồng và kiểm chứng](docs/backend/CHAT-RESPONSE-ENVELOPE-COMPAT.md). **Baseline 0.7.3:** Native title/footer đồng bộ version Cargo; kết quả kiểm chứng cuối và giới hạn H-01..H-04 tại [audit §10](docs/BUG-AUDIT-0.7.1.md). Bản vá [FL-AUD-01..05](docs/BUG-AUDIT-0.7.1.md): identity/redaction, commit/publication, nhóm ID chứa dấu phẩy, đổi endpoint và geometry DPI. Log nổi Rust + Slint nhận bundle SSE sau commit, không đọc DB hoặc polling log. Build/cách dùng: [hướng dẫn native](desktop/flying-logs/README.md); [đặc tả live](docs/design/FLYING-LOGS-LIVE-RUST-SPEC.md). Web UI live consumer chưa chuyển sang upsert bundle trong milestone này.
+**Phiên bản hiện tại: `0.7.10` (2026-12-07).** Hợp nhất stream recovery và các branch Dependabot vào `main`, nâng Vite `^7.3.7` và Vitest `^5.1.1`. [Kết quả kiểm chứng tích hợp](CHANGELOG.md#0710--2026-12-07).
+
+**Bản vá trước `0.7.9`:** Sửa phân loại lỗi live SSE trước byte đầu: status theo field có cấu trúc, giữ `upstream_error` là 502 khi message nhúng JSON lỗi; auth/quota/policy tường minh vẫn giữ status tương ứng. [Kiểm chứng chốt commit](docs/backend/STREAM-RECOVERY.md#7-chốt-commit-079-2026-12-07); chưa rollout/live verify.
+
+**Bản vá trước `0.7.8`:** Vá `INV-20261207-001`: nhận đúng terminal SSE `upstream_stream_read_error`; live đã commit phát một `server_error`/502 giữ cause/upstream_code, không retry. Buffered recovery opt-in đủ điều kiện được retry cùng key/leg trong giới hạn hiện có; giữ mặc định live, cache identity và cảnh báo upstream. [Hợp đồng/giới hạn](docs/backend/STREAM-RECOVERY.md); [kiểm chứng 0.7.8](CHANGELOG.md#078--2026-12-07). Chưa rollout hoặc verify live.
+
+**Bản vá trước `0.7.7`:** Chuẩn hóa lỗi live SSE và thêm buffered recovery opt-in có giới hạn tại router; live streaming mặc định. Xem [cấu hình, đánh đổi latency/chi phí, kiểm chứng offline và cách vận hành](docs/backend/STREAM-RECOVERY.md). Không cần sửa Harness.
+
+**Bản vá trước `0.7.6`:** Vá audit: JSON Chat chuẩn tương thích SDK chưa có `chat_response_envelope`; telemetry chỉ lưu loại event trong tập hữu hạn (giá trị lạ thành `unknown`) và luôn dùng context/collector sở hữu shield. **Bản vá trước 0.7.5:** Telemetry zero-content `NH_STREAM_PRECOMMIT_COMMITTED` cho lá chắn SSE trước byte đầu (`commit_reason`, số frame/byte, loại event, cả hai tap mode) và tách bộ kết thúc hậu-byte sang atom `L3/stream_post_byte_outcome`; payload/SSE/cache không đổi. Xem [taxonomy log](docs/backend/LOGGING-SPEC.md#33-taxonomy-mã-sự-kiện-nội-bộ-nh-router-nh_). **Bản vá 0.7.4:** Nhánh JSON gateway ngoài chuẩn tách riêng, mặc định tắt; xem [hợp đồng và kiểm chứng](docs/backend/CHAT-RESPONSE-ENVELOPE-COMPAT.md). **Baseline 0.7.3:** Native title/footer đồng bộ version Cargo; kết quả kiểm chứng cuối và giới hạn H-01..H-04 tại [audit §10](docs/BUG-AUDIT-0.7.1.md). Bản vá [FL-AUD-01..05](docs/BUG-AUDIT-0.7.1.md): identity/redaction, commit/publication, nhóm ID chứa dấu phẩy, đổi endpoint và geometry DPI. Log nổi Rust + Slint nhận bundle SSE sau commit, không đọc DB hoặc polling log. Build/cách dùng: [hướng dẫn native](desktop/flying-logs/README.md); [đặc tả live](docs/design/FLYING-LOGS-LIVE-RUST-SPEC.md). Web UI live consumer chưa chuyển sang upsert bundle trong milestone này.
 
 **Baseline 0.7.0:** Cửa sổ log nổi Windows: neo trên taskbar, toggle Always on top, thu gọn 5 dòng / mở rộng 15 dòng, ba tab Req / Prompt / Session; mở từ menu tray **Mở cửa sổ Log nổi** hoặc `nhctl flying-logs`. Xem [đặc tả và cách dùng](docs/design/FLYING-LOGS-SPEC.md).
 
@@ -12,10 +20,12 @@
 
 **Bản vá trước `0.5.17`:** Sửa modal User giật/chớp khi mở và đóng bằng cách giữ ổn định nội dung xuyên suốt animation.
 
-![UI Tests](https://img.shields.io/badge/UI%20Vitest-213%2F213%20PASS-047857)
+![UI Tests 0.7.10](https://img.shields.io/badge/UI%20Vitest%200.7.10-213%2F213%20PASS-047857)
 ![UI Components](https://img.shields.io/badge/UI%20Components-32%2F32%20APPROVED-047857)
-![Backend Tests](https://img.shields.io/badge/Backend%20Tests-1299%20PASS%20%C2%B7%200.6.1-047857)
-![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-146%2F146%20APPROVED-047857)
+![Focused recovery and version checks 0.7.10](https://img.shields.io/badge/Focused%20%2B%20Version%200.7.10-384%2F384%20PASS-047857)
+
+Kiểm chứng `2026-12-07`: focused recovery/callers/integration + design/version `358` test PASS; SDK cài đặt chạy riêng với môi trường đã ghi trong [CHANGELOG](CHANGELOG.md#0710--2026-12-07) `26` test PASS (hai tập không trùng nhau). UI `213/213` PASS trên Vitest 5; build Web/native `0.7.10` PASS. Đây là kiểm thử phạm vi thay đổi, không phải full backend suite.
+![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-158%2F158%20APPROVED-047857)
 
 **Proxy định tuyến AI đa giao thức 4×4, Agent-First & kiểm soát chi phí minh bạch** cho các coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Gemini CLI, Hermes...).  
 Nguyên tắc cốt lõi: **Router chỉ định tuyến, biên dịch giao thức chuẩn mực và ghi log siêu dữ liệu — không quản lý hay cắt xén context hội thoại của bạn.**
@@ -57,6 +67,7 @@ pip install -e D:\Code\protocol-bridge
 pip install -e d:\Code\nh-router
 
 # 2. Build Web UI lần đầu sau khi clone (vì ui/dist/ không track trong git)
+# Node.js: ^22.12.0 || ^24.0.0 || >=26.0.0 (khuyến nghị Node 24 LTS; không dùng Node 23/25)
 cd ui; npm install; npm run build; cd ..
 
 # 3. Đặt khóa mã hóa AEAD dùng chung cho Daemon và CLI

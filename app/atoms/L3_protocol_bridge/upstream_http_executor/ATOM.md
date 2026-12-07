@@ -6,10 +6,10 @@ Tx: owner
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_upstream_http_executor.py
-Verified At: 2026-11-29
+Verified At: 2026-12-06 19:15 Asia/Saigon
 
 ## 1. Trách Nhiệm Nguyên Tử
-Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x credential)` (`RC04`) cùng `L2/error_script_engine`, bảo vệ SSRF & DNS-TOCTOU IP pinning (`L0/ssrf_net_guard`, `follow_redirects=False`), phục hồi đơn-lần HTTP 400 (`RC11`) cho cả non-stream lẫn stream pre-byte (`await resp.aread()` + đóng stream cũ trước khi retry), điều phối semaphore đồng thời cho SSE stream (`stream_max_concurrency` / `stream_slot_wait_sec` -> `503 StreamConcurrencyError`) với `OpenUpstreamStream.aclose()` giải phóng idempotent, đồng bộ SQLite credential/provider quota (`Tx: owner`) + `refresh_snapshot_from_db`, và passthrough JSON cho `/v1/images/generations`, `/v1/videos/generations`.
+Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x credential)` (`RC04`) cùng `L2/error_script_engine`, bảo vệ SSRF & DNS-TOCTOU IP pinning (`L0/ssrf_net_guard`, `follow_redirects=False`), phục hồi đơn-lần HTTP 400 (`RC11`) cho live/JSON thông thường trước byte đầu (`await resp.aread()` + đóng stream cũ trước khi retry), tắt `RC11` khi `opts.stream_recovery_budget` tồn tại để giữ nguyên payload/cache identity, điều phối semaphore đồng thời cho SSE stream (`stream_max_concurrency` / `stream_slot_wait_sec` -> `503 StreamConcurrencyError`) với `OpenUpstreamStream.aclose()` giải phóng idempotent, đồng bộ SQLite credential/provider quota (`Tx: owner`) + `refresh_snapshot_from_db`, và passthrough JSON cho `/v1/images/generations`, `/v1/videos/generations`.
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
 - Export trong `__init__.py` (`__all__`):
@@ -29,6 +29,7 @@ Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x crede
   - `async def execute_media_passthrough(endpoint_path: str, payload: Mapping[str, Any], selection: RouteSelection, *, http_client: httpx.AsyncClient | None = None, options: ExecutionOptions | None = None) -> UpstreamExecutionOutcome`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- Buffered recovery dùng `prepare_bounded_wire` + `bounded_send`: deadline/byte/dispatch budget dùng chung cho mọi retry/fallback; `recovery_fn` trả `None` để tắt RC11. `handle_attempt_failure` áp policy thay error script: transient đủ điều kiện có một same-pair retry trước gated fallback; denial dừng. Live đã commit không retry mạng. Xem [STREAM-RECOVERY](../../../../docs/backend/STREAM-RECOVERY.md).
 - Mọi URL outbound (bao gồm retry `RC11` và `execute_media_passthrough`) đi qua `inspect_outbound_url(..., resolve_dns=opts.ssrf_resolve_dns)` trong threadpool (`anyio.to_thread.run_sync`) và `follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS` (`False`). Vi phạm SSRF thật (`SsrfBlockedError` ngoài `dns_resolution_failed`) chuyển thẳng `next_leg` (không retry trên cùng leg); riêng `dns_resolution_failed` được phân loại lỗi mạng `5xx` để giữ Cache-Safe `retry(1)` và không tăng failure streak.
 - Khi `http_client._transport` là `httpx.AsyncHTTPTransport` (không có `_mounts`) hoặc `pin_dns_ip=True`, URL được ghim về IP đã kiểm tra (`pinned_url`) kèm `Host: host_header` và `extensions={"sni_hostname": ...}` để triệt tiêu DNS rebinding TOCTOU.
 - `OutboundClientError` dừng ngay (`400`, `outcome_category="client_4xx"`, không failover); `OutboundLegPolicyError` chuyển sang leg tiếp theo (theo dõi `any_leg_dispatched` + `last_resp_err_body` để lỗi `502`/upstream từ leg đã gọi thật không bị che bởi `CapabilityViolationError` từ leg bị skip trước đó; chỉ khi mọi leg đều từ chối bởi policy mới trả `last_cap_err.http_status` + `to_error_dict()`); `OutboundCredentialError` kích hoạt `ErrorScriptCursor`.
@@ -42,3 +43,7 @@ Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x crede
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_upstream_http_executor.py tests/atoms/test_arch_guard.py`
 - Passed: `28/28` (`test_L3_upstream_http_executor.py`) PASS (`2026-11-29`), `atom.py` `248` dòng (`<= 250`).
 - Đã verify: Live TCP `AsyncHTTPTransport` với `mock_lab` External (`39/39`) và `RouterConformanceHarness` (`7/7 + RC11`).
+
+
+## Buffered recovery verification (0.7.7)
+Passed: `28/28`. Atom tests passed in the final 106-test owned regression run (2026-12-06); Final architecture guard: 9 passed, 1 deselected (B10 excluded for parent-authorized version/UI build), 30.48s at 2026-12-06 19:23 Asia/Saigon. Initial new-atom imports were RED before implementation. Synthetic streams, MockTransport and isolated SQLite only; no paid/live requests or process changes.
