@@ -31,6 +31,8 @@ Chuẩn hóa HTTP proxy request đầu vào từ 4 giao thức (`/v1/chat/comple
 - `RC01` Session Priority: `X-Session-Id` > `X-Conversation-Id` > `X-Claude-Session-Id` > `prompt_cache_key` > `safety_identifier` > `metadata.session_id` > `metadata.user_id` > `compute_prefix_fingerprint(client_id, _fp_payload(payload))` (`_fp_payload` làm phẳng danh sách content block chỉ chứa text trên bản sao nông riêng biệt, giữ nguyên `original_payload` bất biến `RC03` và giữ nguyên block đa phương thức). `prefix_hash` luôn được tính.
 - `RC06` Stateless Responses Guard: chặn đủ 5 trường (`previous_response_id`, `conversation`, `background=True`, `store=True`, `input[].type == "item_reference"`) bằng `StatelessGuardError` (`400`).
 
+- `0.7.14`: sau phân loại, trong `bind_log_context`, ghi telemetry zero-content `stage=inbound` trước gate/chọn leg, nên request VISION bị chặn vẫn có metadata. Budget có estimate profile/output nhưng các giới hạn leg chưa biết là `null`; không sửa payload hoặc gate. [Hợp đồng](../../../../docs/backend/VISION-REQUEST-TELEMETRY.md).
+
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_inbound_adapter.py tests/atoms/test_arch_guard.py`
 - Passed: `18/18` (`test_L3_inbound_adapter.py`) PASS (`2026-12-02`, `atom.py` `200` dòng)

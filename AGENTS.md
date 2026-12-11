@@ -1,6 +1,10 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Phiên bản hiện hành `0.7.12` (2026-12-07):** Inspector Hook phân biệt cuối template với cuối chuỗi mở rộng: ghi chú thông tin nêu rõ hook cuối dây con vẫn có thể áp dụng cho leg tiếp theo trong dây cha; không tự khuyên di chuyển hook. Thêm regression UI/backend, giữ nguyên backend/schema/API. [Kết quả và giới hạn kiểm chứng](CHANGELOG.md#0712--2026-12-07).
+**Phiên bản hiện hành `0.7.14` (2026-12-11):** Thêm telemetry VISION zero-content inbound/trước-sau translation, ảnh lịch sử/tool output, bytes/dimensions và ngân sách context. Heuristic 256 token/ảnh và scenario 85/170 chỉ tham chiếu; giữ unknown/partial, không đổi payload/gate/cache. [Hợp đồng](docs/backend/VISION-REQUEST-TELEMETRY.md), [kiểm chứng](CHANGELOG.md#0714--2026-12-11).
+
+**Bản vá trước `0.7.13` (2026-12-07):** Hook `time_lock` hỗ trợ `allow` / `block`, nhiều khoảng giờ và đảo kết quả ngoài giờ. Khóa chỉ gắn leg kế tiếp sau mở rộng dây con; chặn thì bỏ qua leg đó, không phạt key. Giữ UA/header cộng dồn. [Hợp đồng](docs/backend/TIME-LOCK-HOOK-SPEC.md), [kết quả kiểm chứng](CHANGELOG.md#0713--2026-12-07).
+
+**Bản vá trước `0.7.12` (2026-12-07):** Inspector Hook phân biệt cuối template với cuối chuỗi mở rộng: ghi chú thông tin nêu rõ hook cuối dây con vẫn có thể áp dụng cho leg tiếp theo trong dây cha; không tự khuyên di chuyển hook. Thêm regression UI/backend, giữ nguyên backend/schema/API. [Kết quả và giới hạn kiểm chứng](CHANGELOG.md#0712--2026-12-07).
 
 **Bản vá trước `0.7.11` (2026-12-07):** Studio có menu `+ Hook` chỉ gồm `override_ua` / `set_headers`; thêm cuối dây bất kể lựa chọn hiện tại, chọn Inspector và dùng kéo thả / trái-phải để đổi vị trí trong dây hỗn hợp. Inspector giải thích phạm vi cộng dồn xuống các leg phía sau, giá trị trùng bị hook sau ghi đè và cảnh báo hook cuối dây chưa có leg phía sau. Không đổi backend/schema/API; [UI-SPEC §10](docs/design/UI-SPEC.md#10-trang-routing-studio), [kết quả và giới hạn kiểm chứng](CHANGELOG.md#0711--2026-12-07).
 

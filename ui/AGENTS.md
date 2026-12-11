@@ -1,6 +1,10 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Phiên bản hiện hành `0.7.12` (2026-12-07):** Inspector dùng ghi chú thông tin "Hook ở cuối template này", phân biệt chạy riêng với dùng làm dây con; không mặc định khuyên di chuyển hook đang tác động lên leg của dây cha. Regression UI và chain expander khóa ngữ nghĩa này. [Kết quả và giới hạn kiểm chứng](../CHANGELOG.md#0712--2026-12-07).
+**Phiên bản hiện hành `0.7.14` (2026-12-11):** Đồng bộ package/lockfile/artifact với telemetry VISION backend; phiên này không sửa UI source. [Hợp đồng và lệnh tra log](../docs/backend/VISION-REQUEST-TELEMETRY.md), [kết quả build/kiểm chứng](../CHANGELOG.md#0714--2026-12-11).
+
+**Bản vá trước `0.7.13` (2026-12-07):** Studio thêm `+ Hook → Khóa thời gian`, chọn Allow/Block, thêm/xóa nhiều khoảng giờ và chỉnh UTC offset (mặc định +7). Inspector nêu rõ đảo kết quả ngoài giờ và phạm vi một leg kế tiếp sau mở rộng dây con. [Hợp đồng](../docs/backend/TIME-LOCK-HOOK-SPEC.md), [kết quả và giới hạn kiểm chứng](../CHANGELOG.md#0713--2026-12-07).
+
+**Bản vá trước `0.7.12` (2026-12-07):** Inspector dùng ghi chú thông tin "Hook ở cuối template này", phân biệt chạy riêng với dùng làm dây con; không mặc định khuyên di chuyển hook đang tác động lên leg của dây cha. Regression UI và chain expander khóa ngữ nghĩa này. [Kết quả và giới hạn kiểm chứng](../CHANGELOG.md#0712--2026-12-07).
 
 **Bản vá trước `0.7.11` (2026-12-07):** UX Studio `+ Hook` chỉ có `override_ua` / `set_headers`; thêm cuối dây như Leg bất kể node đang chọn, chọn hook mới trong Inspector. Kéo thả / nút trái-phải dùng thứ tự hỗn hợp hiện có. Inspector giải thích cộng dồn xuống leg phía sau, ghi đè giá trị trùng và cảnh báo cuối dây (di chuyển trước leg đích hoặc thêm leg). [Hợp đồng UI-SPEC §10](../docs/design/UI-SPEC.md#10-trang-routing-studio); kết quả test/build và giới hạn browser verification tại [CHANGELOG](../CHANGELOG.md#0711--2026-12-07).
 

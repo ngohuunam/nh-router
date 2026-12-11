@@ -19,8 +19,10 @@ import {
   type UaMode,
 } from "./screen-providers-dialogs";
 
-export interface HookFormDraft {
-  hook_type: "override_ua" | "set_headers";
+import { renderTimeLockFields, summarizeTimeLock, timeLockToForm, type TimeLockFormDraft } from "./screen-studio-time-lock";
+
+export interface HookFormDraft extends TimeLockFormDraft {
+  hook_type: ChainHookItem["hook_type"];
   ua_mode: UaMode;
   user_agent: string;
   headers_text: string;
@@ -30,16 +32,18 @@ export function hookToFormDraft(item: ChainHookItem): HookFormDraft {
   const uaRaw = String(item.ua_mode || "override");
   const ua_mode: UaMode = uaRaw === "passthrough" || uaRaw === "fallback" ? uaRaw : "override";
   return {
-    hook_type: item.hook_type === "set_headers" ? "set_headers" : "override_ua",
+    hook_type: item.hook_type,
     ua_mode,
     user_agent: item.user_agent || "",
     headers_text: formatExtraHeadersText(item.headers),
+    ...timeLockToForm(item),
   };
 }
 
 export const HOOK_ADD_ITEMS = [
   { id: "override_ua", label: "Hook đổi User-Agent", description: "Thêm cuối dây · Kéo thả hoặc bấm ← → để đổi vị trí" },
   { id: "set_headers", label: "Hook thêm Headers", description: "Thêm cuối dây · Kéo thả hoặc bấm ← → để đổi vị trí" },
+  { id: "time_lock", label: "Khóa thời gian", description: "Thêm cuối dây · Chỉ khóa leg kế tiếp sau khi mở rộng dây con" },
 ];
 
 export function renderHookChainNode(opts: {
@@ -53,8 +57,9 @@ export function renderHookChainNode(opts: {
 }) {
   const { item, idx, total } = opts;
   const isHeaders = item.hook_type === "set_headers";
+  const isTimeLock = item.hook_type === "time_lock";
   const headerCount = Object.keys(item.headers || {}).length;
-  const summary = isHeaders
+  const summary = isTimeLock ? summarizeTimeLock(item) : isHeaders
     ? `${headerCount} header${headerCount > 0 ? ` (${Object.keys(item.headers || {})[0]})` : ""}`
     : `${item.ua_mode || "override"}${item.user_agent ? ` · ${item.user_agent}` : " · chưa nhập UA"}`;
 
@@ -73,14 +78,14 @@ export function renderHookChainNode(opts: {
   >
     <div class="nh-chain-node__top">
       <button type="button" class="nh-chain-node__handle" aria-label="Kéo thả sắp xếp Hook" @click=${(e: Event) => e.stopPropagation()}>${icons.gripVertical(13)}</button>
-      <nh-badge size="xs" variant="info" label=${isHeaders ? "Hook · Headers" : "Hook · UA"}></nh-badge>
+      <nh-badge size="xs" variant="info" label=${isTimeLock ? "Hook · Thời gian" : isHeaders ? "Hook · Headers" : "Hook · UA"}></nh-badge>
       <div class="nh-chain-node__actions">
         <button type="button" class="nh-chain-node__btn" aria-label="Đưa Hook sang trái" ?disabled=${idx === 0} @click=${(e: Event) => { e.stopPropagation(); opts.onMove(-1); }}>${icons.arrowLeft(12)}</button>
         <button type="button" class="nh-chain-node__btn" aria-label="Đưa Hook sang phải" ?disabled=${idx >= total - 1} @click=${(e: Event) => { e.stopPropagation(); opts.onMove(1); }}>${icons.arrowRight(12)}</button>
         <button type="button" class="nh-chain-node__btn nh-chain-node__btn--danger" aria-label="Xóa Hook" @click=${(e: Event) => { e.stopPropagation(); opts.onRemove(); }}>${icons.x(12)}</button>
       </div>
     </div>
-    <div class="nh-chain-node__title">${isHeaders ? "Custom Headers" : "Ghi đè User-Agent"}</div>
+    <div class="nh-chain-node__title">${isTimeLock ? "Khóa thời gian" : isHeaders ? "Custom Headers" : "Ghi đè User-Agent"}</div>
     <div class="nh-chain-node__meta" title=${summary}>${summary}</div>
   </div>`;
 }
@@ -137,28 +142,42 @@ export function renderHookInspector(opts: {
   onRemove: () => void;
 }) {
   const { tpl, index, hookDraft } = opts;
-  const parsedHeaders = parseExtraHeadersText(hookDraft.headers_text);
+  const isTimeLock = hookDraft.hook_type === "time_lock";
+  const parsedHeaders = parseExtraHeadersText(isTimeLock ? "" : hookDraft.headers_text);
   return html`<div class="nh-stack" data-inspector-kind="hook">
     <div class="nh-between">
       <div>
         <strong>Hook bước #${index + 1}</strong>
-        <div class="nh-kpi-sub">Trong dây: ${tpl.name} · Áp dụng cho các leg phía sau</div>
+        <div class="nh-kpi-sub">Trong dây: ${tpl.name} · ${isTimeLock ? "Chỉ leg kế tiếp sau khi mở rộng dây con" : "Áp dụng cho các leg phía sau"}</div>
       </div>
-      <nh-badge size="sm" variant="info" label=${hookDraft.hook_type === "set_headers" ? "Headers" : "UA"}></nh-badge>
+      <nh-badge size="sm" variant="info" label=${isTimeLock ? "Thời gian" : hookDraft.hook_type === "set_headers" ? "Headers" : "UA"}></nh-badge>
     </div>
-    <p class="nh-kpi-sub" style="margin:0;">Đặt Hook trước leg cần áp dụng. Hook phía sau ghi đè UA/header cùng tên; các header khác tiếp tục được giữ. Kéo thả hoặc bấm ← → trên thẻ để đổi vị trí.</p>
+    <p class="nh-kpi-sub" style="margin:0;">${isTimeLock
+      ? "Khóa chỉ áp dụng cho leg kế tiếp sau khi mở rộng dây con, kể cả leg đã tắt. Khi chặn, bỏ qua leg đó để tới fallback tiếp theo; khóa được tiêu thụ và không khóa các leg sau. Nhiều khóa liên tiếp kết hợp AND. UA/header vẫn cộng dồn như trước."
+      : "Đặt Hook trước leg cần áp dụng. Hook phía sau ghi đè UA/header cùng tên; các header khác tiếp tục được giữ."}
+      Kéo thả hoặc bấm ← → trên thẻ để đổi vị trí.
+    </p>
     ${index === getChainItems(tpl).length - 1
-      ? html`<nh-note-box variant="info" heading="Hook ở cuối template này" message="Khi chạy riêng template này, hook không có leg phía sau để áp dụng. Khi dùng làm dây con, hook vẫn có thể áp dụng cho leg tiếp theo trong dây cha. Chỉ di chuyển hook sang trái nếu muốn áp dụng cho leg trước đó trong template này."></nh-note-box>`
+      ? html`<nh-note-box variant="info" heading="Hook ở cuối template này" message=${isTimeLock
+        ? "Khi chạy riêng template này, hook không có leg phía sau để áp dụng. Khi dùng làm dây con, khóa vẫn có thể áp dụng cho duy nhất leg tiếp theo trong dây cha sau khi mở rộng."
+        : "Khi chạy riêng template này, hook không có leg phía sau để áp dụng. Khi dùng làm dây con, hook vẫn có thể áp dụng cho leg tiếp theo trong dây cha. Chỉ di chuyển hook sang trái nếu muốn áp dụng cho leg trước đó trong template này."}></nh-note-box>`
       : nothing}
     <nh-select
       label="Loại Hook"
       .options=${[
         { value: "override_ua", label: "Đổi User-Agent (override_ua)" },
         { value: "set_headers", label: "Gắn Headers tùy chỉnh (set_headers)" },
+        { value: "time_lock", label: "Khóa thời gian (time_lock)" },
       ]}
       .value=${hookDraft.hook_type}
-      @nh-change=${(e: CustomEvent<{ value: string }>) => opts.onChange({ hook_type: e.detail.value === "set_headers" ? "set_headers" : "override_ua" })}
+      @nh-change=${(e: CustomEvent<{ value: string }>) => {
+        const hook_type = e.detail.value === "time_lock" ? "time_lock" : e.detail.value === "set_headers" ? "set_headers" : "override_ua";
+        if (hook_type === hookDraft.hook_type) return;
+        if (hook_type === "time_lock" || isTimeLock) opts.onChange(hookToFormDraft({ type: "hook", hook_type }));
+        else opts.onChange({ hook_type });
+      }}
     ></nh-select>
+    ${isTimeLock ? renderTimeLockFields({ draft: hookDraft, busy: opts.busy, onChange: opts.onChange }) : nothing}
     ${hookDraft.hook_type === "override_ua"
       ? html`
           <nh-select
@@ -176,7 +195,7 @@ export function renderHookInspector(opts: {
           ></nh-form-field>
         `
       : nothing}
-    <nh-form-field
+    ${!isTimeLock ? html`<nh-form-field
       kind="textarea"
       monospace
       label="Headers tùy chỉnh (Tên: giá trị)"
@@ -185,7 +204,7 @@ export function renderHookInspector(opts: {
       error=${parsedHeaders.error}
       .value=${hookDraft.headers_text}
       @nh-input=${(e: CustomEvent<{ value: string }>) => opts.onChange({ headers_text: e.detail.value })}
-    ></nh-form-field>
+    ></nh-form-field>` : nothing}
     <div class="nh-row-wrap">
       <nh-button size="sm" variant="primary" label="Lưu Hook" ?disabled=${Boolean(parsedHeaders.error) || opts.busy} @nh-click=${opts.onSave}></nh-button>
       <nh-button size="sm" variant="secondary-danger" label="Xóa Hook" ?disabled=${opts.busy} @nh-click=${opts.onRemove}></nh-button>

@@ -131,6 +131,14 @@ nhctl draft commit d1 --base-version 1 --summary "Chuyen Claude Code sang day Ti
 # Hoặc: nhctl version undo --json
 ```
 
+Khóa giờ ở hook (từ `0.7.13`) chỉ áp dụng cho leg mở rộng kế tiếp. Ví dụ chèn trước leg đầu dây:
+
+```powershell
+nhctl draft hook add d1 --template tpl-economy --hook-type time_lock --mode allow --time-windows-json '[{"start_hour":9,"end_hour":11,"tz_offset":7},{"start_hour":13,"end_hour":17,"tz_offset":7}]' --pos 0 --json
+```
+
+Dùng `--mode block` để chặn trong các khoảng và cho qua ngoài giờ; `draft hook update` nhận cùng `--mode` / `--time-windows-json`. Chặn thì bỏ qua leg đích, không phạt key. [Ngữ nghĩa thời gian và phạm vi dây con](../backend/TIME-LOCK-HOOK-SPEC.md).
+
 ### Tình huống 5 — Áp dụng hàng loạt 1 lệnh (`draft apply`)
 Phù hợp cho automation CI hoặc agent muốn gom nhiều thay đổi vào một file JSON duy nhất:
 ```powershell

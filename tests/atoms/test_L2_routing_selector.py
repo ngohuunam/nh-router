@@ -174,6 +174,85 @@ def _base_catalog() -> dict[str, list[dict]]:
     }
 
 
+def _time_lock_view(mode="allow", windows=None, extra_items=()):
+    hook = {"type": "hook", "hook_type": "time_lock", "id": "clock", "mode": mode,
+            "time_windows": windows if windows is not None else [
+                {"start_hour": 9, "end_hour": 11, "tz_offset": 7},
+                {"start_hour": 13, "end_hour": 17, "tz_offset": 7}]}
+    tpl = {"id": "clock-tpl", "name": "Clock", "items": [hook, *extra_items,
+           {"type": "leg", "leg_id": "A-1"}, {"type": "leg", "leg_id": "A-2"}]}
+    return overlay_draft_state({"templates": [tpl]}, _base_catalog())
+
+
+@pytest.mark.parametrize("mode", ["allow", "block"])
+@pytest.mark.parametrize("hour,minute,in_window", [(1, 59, False), (2, 0, True), (3, 59, True),
+    (4, 0, False), (5, 59, False), (6, 0, True), (9, 59, True), (10, 0, False)])
+def test_time_lock_multiple_windows_boundaries_share_live_and_simulation(mode, hour, minute, in_window):
+    view = _time_lock_view(mode)
+    original = copy.deepcopy(view)
+    now = dt.datetime(2026, 1, 1, hour, minute, tzinfo=dt.timezone.utc)
+    allowed = in_window if mode == "allow" else not in_window
+    selected = select_candidate_legs(view, profile_for_request_type("TEXT_TOOL"), template="clock-tpl", at_utc=now.timestamp())
+    assert [c.gate.allowed for c in selected.candidates] == [allowed, True]
+    result = simulate(view, template="clock-tpl", at_utc=now)
+    assert result.leg_id == ("A-1" if allowed else "A-2") and result.outcome_category == "success"
+    if not allowed:
+        assert any(s["result"] == "gate_blocked" and "time_lock" in s["reason"] for s in result.steps)
+    assert view == original
+
+
+@pytest.mark.parametrize("start,end,hour,allowed", [(22, 2, 15, True), (22, 2, 19, False),
+    (22, 24, 16, True), (22, 24, 17, False)])
+def test_time_lock_overnight_and_end24(start, end, hour, allowed):
+    view = _time_lock_view(windows=[{"start_hour": start, "end_hour": end, "tz_offset": 7}])
+    result = simulate(view, template="clock-tpl", at_utc=dt.datetime(2026, 1, 1, hour, tzinfo=dt.timezone.utc))
+    assert result.leg_id == ("A-1" if allowed else "A-2")
+
+
+def test_time_lock_consecutive_and_disabled_consumption_and_requested_model_promotion():
+    extra = [{"type": "hook", "hook_type": "set_headers", "id": "hdr", "headers": {"X-Keep": "1"}},
+             {"type": "hook", "hook_type": "time_lock", "id": "second", "mode": "block",
+              "time_windows": [{"start_hour": 9, "end_hour": 10, "tz_offset": 7}]}]
+    view = _time_lock_view(extra_items=extra)
+    now = dt.datetime(2026, 1, 1, 2, tzinfo=dt.timezone.utc)
+    assert simulate(view, template="clock-tpl", at_utc=now).leg_id == "A-2"
+    promoted = select_candidate_legs(view, profile_for_request_type("TEXT_TOOL"), template="clock-tpl",
+                                     requested_model="gpt-5-mini", at_utc=now)
+    assert [(c.leg["id"], c.gate.allowed) for c in promoted.candidates] == [("A-2", True), ("A-1", False)]
+    assert promoted.candidates[0].hook_ids == ("hdr",)
+    view["templates_by_id"]["clock-tpl"]["items"][-2]["enabled"] = False
+    result = simulate(view, template="clock-tpl", at_utc=now)
+    assert result.leg_id == "A-2" and result.steps[0]["result"] == "skipped"
+
+
+def test_invalid_time_lock_runtime_fails_closed_and_fallback_is_ungated():
+    view = _time_lock_view(windows="invalid")
+    result = simulate(view, template="clock-tpl")
+    assert result.leg_id == "A-2" and result.steps[1]["result"] == "gate_blocked"
+
+
+@pytest.mark.parametrize("hour,parent_allowed", [(3, True), (4, False)])
+def test_nested_time_lock_binding_survives_model_promotion_and_repeated_leg(hour, parent_allowed):
+    view = _time_lock_view()
+    root = view["templates_by_id"]["clock-tpl"]
+    head = {"type": "hook", "hook_type": "time_lock", "id": "head", "mode": "block",
+            "time_windows": [{"start_hour": 0, "end_hour": 24, "tz_offset": 0}]}
+    tail = root["items"][0]
+    child = {"id": "child", "name": "Child", "items": [{"type": "leg", "leg_id": "A-1"}, tail]}
+    root["items"] = [head, {"type": "template", "template_id": "child"},
+                     {"type": "leg", "leg_id": "A-2"}, {"type": "leg", "leg_id": "A-1"}]
+    view["templates_by_id"]["child"] = child
+    now = dt.datetime(2026, 1, 1, hour, tzinfo=dt.timezone.utc)
+    sel = select_candidate_legs(view, profile_for_request_type("TEXT_TOOL"), template="clock-tpl",
+                                requested_model="gpt-5-mini", at_utc=now)
+    assert [(c.leg["id"], c.gate.allowed) for c in sel.candidates] == [
+        ("A-2", parent_allowed), ("A-1", False), ("A-1", True)]
+    result = simulate(view, template="clock-tpl", requested_model="gpt-5-mini", at_utc=now)
+    assert result.leg_id == ("A-2" if parent_allowed else "A-1")
+    if not parent_allowed:
+        assert [s["leg_id"] for s in result.steps if s["result"] == "gate_blocked"] == ["A-2", "A-1"]
+
+
 def _base_clients() -> list[dict]:
     return [
         {

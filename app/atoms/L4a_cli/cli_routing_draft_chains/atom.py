@@ -47,6 +47,8 @@ def _cmd_hook_add(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
             ns.draft_id,
             template_id=ns.template,
             hook_type=ns.hook_type,
+            mode=ns.mode if ns.mode is not None else "allow",
+            time_windows_json=ns.time_windows_json,
             ua_mode=ns.ua_mode,
             user_agent=ns.user_agent,
             headers=hdrs,
@@ -59,7 +61,7 @@ def _cmd_hook_add(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
 
 def _cmd_hook_update(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
     kw: dict[str, Any] = {}
-    for attr in ("hook_type", "ua_mode", "user_agent", "label", "index", "hook_id"):
+    for attr in ("hook_type", "ua_mode", "user_agent", "label", "index", "hook_id", "mode", "time_windows_json"):
         if (val := getattr(ns, attr, None)) is not None:
             kw[attr] = val
     if (raw_h := getattr(ns, "headers_json", None)) is not None:
@@ -146,6 +148,8 @@ def register_chain_commands(dr: Any, common: argparse.ArgumentParser, pcls: type
     ha.add_argument("--template", "--template-id", dest="template", required=True)
     ha.add_argument("--id", "--hook-id", dest="hook_id", default=None)
     ha.add_argument("--hook-type", dest="hook_type", default="override_ua")
+    ha.add_argument("--mode", choices=("allow", "block"), default=None)
+    ha.add_argument("--time-windows-json", default=None)
     ha.add_argument("--ua-mode", dest="ua_mode", default=None)
     ha.add_argument("--user-agent", dest="user_agent", default=None)
     ha.add_argument("--headers-json", "--headers", dest="headers_json", default=None)
@@ -159,6 +163,8 @@ def register_chain_commands(dr: Any, common: argparse.ArgumentParser, pcls: type
     hu.add_argument("--id", "--hook-id", dest="hook_id", default=None)
     hu.add_argument("--index", type=int, default=None)
     hu.add_argument("--hook-type", dest="hook_type", default=None)
+    hu.add_argument("--mode", choices=("allow", "block"), default=None)
+    hu.add_argument("--time-windows-json", default=None)
     hu.add_argument("--ua-mode", dest="ua_mode", default=None)
     hu.add_argument("--user-agent", dest="user_agent", default=None)
     hu.add_argument("--headers-json", "--headers", dest="headers_json", default=None)

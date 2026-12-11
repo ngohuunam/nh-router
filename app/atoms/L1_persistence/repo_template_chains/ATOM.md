@@ -1,12 +1,15 @@
 # ATOM: L1_persistence/repo_template_chains
 
 Status: APPROVED
+
+Time-lock extension: normalize `time_lock` hooks using L0 policy, preserve canonical mode/windows through config_json persistence and hydration, discard incompatible UA/header fields.
 Layer: L1_persistence
 Tx: participant
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_repo_template_chains.py
-Verified At: 2026-11-26 23:45
+Verified At: 2026-12-07 17:43 +07:00
+Passed: 5/5
 
 ## 1. Trách Nhiệm Nguyên Tử
 Chuẩn hóa, lưu trữ 2 lượt (tránh lỗi khóa ngoại `sub_template_id`), đồng bộ ngược bảng `template_legs` cho các mục `leg` trực tiếp, và nạp danh sách phần tử có thứ tự (`leg`, `hook`, `template`) từ `template_items` (fallback về `template_legs` nếu là dữ liệu cũ).
@@ -21,5 +24,6 @@ Chuẩn hóa, lưu trữ 2 lượt (tránh lỗi khóa ngoại `sub_template_id`
 - Mọi `sqlite3.IntegrityError` được chuyển thành `RoutingConflictError`; sai cấu trúc mục ném `RoutingRepoError`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_template_chains.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `4/4` (`test_L1_repo_template_chains.py`)
+- RED: new persistence regression failed with `Invalid hook_type: 'time_lock'` before implementation.
+- GREEN: focused five-file configuration suite `59 passed` in `34.97s`, including `5/5` repo cases; `atom.py` 227 lines.
+- Covers normalized config JSON round-trip, defaults, stale UA/header cleanup and invalid empty windows. Final architecture integration is owned by the lead; no live DB verification.

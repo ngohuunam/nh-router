@@ -1,6 +1,10 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.7.12-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.7.14-greenfield`)
 
-**Phiên bản hiện hành `0.7.12` (2026-12-07):** Đồng bộ version với bản vá thông tin Inspector Hook. Regression xác nhận hook cuối dây con vẫn truyền header sang leg tiếp theo của dây cha, không tác động ngược lên leg trước đó; giữ nguyên logic backend/schema/API. [Kết quả và giới hạn kiểm chứng](../CHANGELOG.md#0712--2026-12-07).
+**Phiên bản hiện hành `0.7.14` (2026-12-11):** Telemetry VISION zero-content qua 3 atoms mới `L0/vision_image_probe`, `L0/vision_payload_metrics`, `L3/vision_request_diagnostics` (tổng 164). Gắn log inbound và trước/sau translation, giới hạn scan/header, giữ unknown và token reference tách usage thực. [Hợp đồng](../docs/backend/VISION-REQUEST-TELEMETRY.md), [kiểm chứng](../CHANGELOG.md#0714--2026-12-11).
+
+**Bản vá trước `0.7.13` (2026-12-07):** Thêm hook `time_lock` và policy thời gian thuần L0, lưu trong JSON `template_items`, dùng chung gate live/mô phỏng. Khóa chỉ tiêu thụ ở leg mở rộng kế tiếp (kể cả leg disabled), nhiều khóa liên tiếp kết hợp AND; không cooldown key. [Hợp đồng](../docs/backend/TIME-LOCK-HOOK-SPEC.md), [kiểm chứng](../CHANGELOG.md#0713--2026-12-07).
+
+**Bản vá trước `0.7.12` (2026-12-07):** Đồng bộ version với bản vá thông tin Inspector Hook. Regression xác nhận hook cuối dây con vẫn truyền header sang leg tiếp theo của dây cha, không tác động ngược lên leg trước đó; giữ nguyên logic backend/schema/API. [Kết quả và giới hạn kiểm chứng](../CHANGELOG.md#0712--2026-12-07).
 
 **Bản vá trước `0.7.11` (2026-12-07):** Đồng bộ version với UX Hook của Studio; không thay logic backend, scope hook, schema hoặc API. Hook tiếp tục cộng dồn xuống các leg phía sau, giá trị trùng được hook sau ghi đè; [UI-SPEC §10](../docs/design/UI-SPEC.md#10-trang-routing-studio). Kết quả test/build và giới hạn kiểm chứng tại [CHANGELOG](../CHANGELOG.md#0711--2026-12-07).
 
@@ -233,6 +237,30 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **v0.5.15 Users** | `L1_persistence` | 129 | `L1_persistence/ui_users_store` | `test_L1_ui_users_store.py` | `APPROVED` (`224L`, `6/6`) |
 | **v0.5.15 Users** | `L4b_http` | 130 | `L4b_http/http_ui_users` | `test_L4b_http_ui_users.py` | `APPROVED` (`90L`, `4/4`) |
 
+
+### Telemetry VISION zero-content `0.7.14` (2026-12-11)
+
+Thêm 3 atoms, tổng `164` (baseline `161`). Ghi metadata ảnh zero-content ở `inbound`, `client_req` (trước translation) và `upstream_req` (sau translation); chỉ phát khi profile là `VISION`, không có collector thì no-op trước mọi scan. Không đổi payload/header/cache identity, không fetch URL/file_id, không decode toàn ảnh. Hợp đồng và cách tra log: [VISION-REQUEST-TELEMETRY](../docs/backend/VISION-REQUEST-TELEMETRY.md). Kết quả và giới hạn: [CHANGELOG](../CHANGELOG.md#0714--2026-12-11).
+
+| # | Atom | Test File `tests/atoms/` | Kết quả riêng |
+|---|---|---|---|
+| 162 | `L0_foundation/vision_image_probe` | `test_L0_vision_image_probe.py` | `APPROVED`, `58/58`, `180L` |
+| 163 | `L0_foundation/vision_payload_metrics` | `test_L0_vision_payload_metrics.py` | `APPROVED`, `34/34`, `203L` |
+| 164 | `L3_protocol_bridge/vision_request_diagnostics` | `test_L3_vision_request_diagnostics.py` | `APPROVED`, `12/12`, `73L` |
+
+Gắn tích hợp: `L3/inbound_adapter` (stage `inbound`, trong `bind_log_context` nên vẫn ghi khi gate/unassigned), `L3/upstream_attempt_io.prepare_attempt_wire` (2 stage quanh `translate_for_attempt`, giữ nguyên `tx` trả về), `L3/log_event_codec` (allowlist 5 key đếm số mới; key `*_token` khác vẫn bị redact).
+
+Kiểm chứng: focused + caller **121 passed** (`4.98s`), đo lại cuối phiên **132 passed** (`2.67s`); integration `test_vision_metadata_contract.py` **109 passed** (`4.58s`, đo lại `3.18s`) phủ tap/replay × live/buffered, retry giữ identity, gate `503` vẫn log `inbound`, SQLite roundtrip, không lộ `image_url`/`call_id`, `context_json <= 4096` bytes; caller + architecture **127 passed, 1 deselected** (`66.87s`); design/version **24 passed, 1 deselected** (`20.56s`, gồm `test_arch_guard.py -k "not test_b10_ui_untouched"`). `B10` loại vì `ui/` dirty sẵn + buộc đồng bộ version/rebuild. Chưa rollout, chưa verify upstream/tokenization vendor thật.
+
+### Hook khóa thời gian `0.7.13` (2026-12-07)
+
+Thêm 3 atoms, tổng `161` (baseline `158`); khóa chỉ gắn với leg mở rộng kế tiếp, nhiều khoảng hợp OR và nhiều khóa liên tiếp kết hợp AND. Gate dùng chung cho định tuyến thật và mô phỏng; dữ liệu snapshot bất biến được sao chép đệ quy, không đổi payload hoặc trạng thái key. Hợp đồng và cách dùng: [TIME-LOCK-HOOK-SPEC](../docs/backend/TIME-LOCK-HOOK-SPEC.md). Kết quả tích hợp và giới hạn: [CHANGELOG](../CHANGELOG.md#0713--2026-12-07).
+
+| # | Atom | Test File `tests/atoms/` | Kết quả riêng |
+|---|---|---|---|
+| 159 | `L0_foundation/time_lock_policy` | `test_L0_time_lock_policy.py` | `APPROVED`, `41/41`, `70L` |
+| 160 | `L2_domain/draft_hook_config` | `test_L2_draft_hook_config.py` | `APPROVED`, `5/5`, `51L` |
+| 161 | `L2_domain/chain_hook_policy` | `test_L2_chain_hook_policy.py` | `APPROVED`, `4/4`, `98L` |
 
 ### Exact terminal code `0.7.8` (2026-12-07)
 

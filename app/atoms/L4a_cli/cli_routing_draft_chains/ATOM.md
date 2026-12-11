@@ -1,11 +1,14 @@
 # ATOM: L4a_cli/cli_routing_draft_chains
 
 Status: APPROVED
+
+Time-lock extension: hook add/update accepts `--mode allow|block` and `--time-windows-json` with unchanged JSON envelopes and validation exit `2`.
 Layer: L4a_cli
 Tx: owner
 CLI: nhctl draft hook|subchain | Tool: none
 Test File: tests/atoms/test_L4a_cli_routing_draft_chains.py
-Verified At: 2026-11-25 21:40
+Verified At: 2026-12-07 17:43 +07:00
+Passed: 3/3
 
 ## 1. Trách Nhiệm Nguyên Tử
 Đăng ký parser và handler CLI cho các thao tác chỉnh sửa chuỗi con (composable sub-chains) và nút hook trong bản nháp định tuyến:
@@ -25,5 +28,6 @@ Verified At: 2026-11-25 21:40
 - Vòng lặp sub-chain / `to_index` ngoài biên trả exit `2`; hook/sub-template không tồn tại trả exit `3` hoặc `2`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_routing_draft_chains.py`
-- Passed: `2/2` PASS (`atom.py`: `207` lines)
+- RED: new CLI regression failed with unrecognized `--mode` / `--time-windows-json` before implementation.
+- GREEN: focused five-file configuration suite `59 passed` in `34.97s`, including `3/3` CLI cases; `atom.py` 213 lines.
+- Covers add/update flags, omitted update fields, overnight windows and invalid JSON/mode/empty/missing windows exit `2`. Final architecture integration is owned by the lead; no daemon restart or live mutation.

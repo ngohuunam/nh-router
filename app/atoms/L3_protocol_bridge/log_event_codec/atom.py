@@ -42,6 +42,8 @@ _TOKEN_COUNT_KEYS = frozenset({
     "input_tokens", "output_tokens", "cached_tokens", "cache_read_tokens", "cache_write_tokens",
     "cache_creation_tokens", "total_tokens", "prompt_tokens", "completion_tokens", "reasoning_tokens",
     "max_tokens", "max_completion_tokens", "max_output_tokens", "estimated_tokens",
+    "routing_estimated_context_tokens", "routing_image_tokens_each",
+    "image_tokens_reference_low", "image_tokens_reference_high", "image_tokens_reference_unknown",
 })
 _SSE_ERR_STATUS_MAP = {
     "rate_limit_exceeded": 429, "resource_exhausted": 429, "too_many_requests": 429,

@@ -14,7 +14,9 @@ from urllib.parse import unquote, urlsplit
 from protocol_bridge import InvalidProtocolPayloadError, StatelessGuardError
 from protocol_bridge.types import ProtocolName
 
+from app.atoms.L0_foundation.log_correlation import bind_log_context
 from app.atoms.L2_domain.request_classifier import RequestProfile, classify_request
+from app.atoms.L3_protocol_bridge.vision_request_diagnostics import record_vision_request
 from app.atoms.L3_protocol_bridge.gemini_replay_cache import split_model_effort
 from app.atoms.L3_protocol_bridge.inbound_history_turns import count_history_model_turns
 from app.atoms.L3_protocol_bridge.inbound_session_freeze import (
@@ -178,6 +180,8 @@ def adapt_inbound_request(
     if raw_model is not None and not isinstance(raw_model, str):
         raise InvalidProtocolPayloadError("'model' must be a string.", code="invalid_model", http_status=400)
     model = (raw_model.strip() if isinstance(raw_model, str) else "") or route.route_model
+    with bind_log_context(request_id=req_id, client_id=cid, session_id=session_id, turn_id=turn_id):
+        record_vision_request(frozen, stage="inbound", protocol=route.src_proto, profile=profile)
     return InboundContext(
         request_id=req_id,
         client_id=cid,

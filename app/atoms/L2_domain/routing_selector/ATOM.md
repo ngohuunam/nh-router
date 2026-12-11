@@ -6,7 +6,7 @@ Tx: none
 CLI: nhctl draft simulate
 Tool: simulate
 Test File: tests/atoms/test_L2_routing_selector.py
-Verified At: 2026-12-02
+Verified At: 2026-12-07
 
 ## 1. Trách Nhiệm Nguyên Tử
 Giải mã client/template theo ID hoặc tên (ưu tiên ID), áp dụng overlay bản nháp (`leg_overrides`, `templates`, `client_assignments`, `client_renames`, `deleted_client_ids`) không ghi DB, lựa chọn chuỗi leg & credential khả dụng theo AND-Gate (`capability_and_gate`), và thực thi mô phỏng định tuyến + kịch bản lỗi (`error_script_engine`) dùng chung cho cả Data Plane (`L3`) và Control Plane (`M2.3`/`L4a_cli`/`L4b_http`).
@@ -47,5 +47,10 @@ Xuất khẩu tường minh trong `__init__.py` (`__all__`):
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_routing_selector.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `29/29` (`test_L2_routing_selector.py`) PASS (`2026-12-02`, `atom.py` = 250 dòng). AGY-AUD-10: six public no-auth success/retry/failure/failover cases reproduced `IndexError` before the fix; two auth-required controls stayed blocked. No source mutation or synthetic key persistence.
-- Chưa verify: Tích hợp runtime với `L2/draft_ops_engine`, `L3_protocol_bridge`, `L4a_cli/cli_routing_draft`, và `L4b_http/http_routing` (kiểm chứng ở các pha sau).
+- Passed: `53/53` (`tests/atoms/test_L2_routing_selector.py`), 2026-12-07.
+- Verified runtime consumers: 28/28 existing upstream executor cases plus 2/2 dedicated time-lock MockTransport cases. No live upstream verification.
+
+## Time-lock regression verification (2026-12-07)
+- Common scoped gate reevaluates each candidate with its original `hook_time_locks` and injected `at_utc`, so simulated quota changes cannot bypass locks.
+- Coverage: allow/block inversion, both windows and boundaries, overnight/end24, consecutive AND, disabled consumption, nested/repeated leg occurrences, model promotion, invalid fail-closed fallback, and unchanged source state.
+- RED: 12 boundary/routing cases failed before implementation (plus expansion failures); GREEN: 53/53 selector cases. Dedicated live MockTransport regression: 2/2 passed; blocked leg never reaches HTTP transport. No live server/DB changes.

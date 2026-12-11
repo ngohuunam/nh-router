@@ -6,9 +6,17 @@ export interface ChainLegItem {
   enabled?: boolean;
 }
 
+export interface ChainTimeWindow {
+  start_hour: number;
+  end_hour: number;
+  tz_offset: number;
+}
+
 export interface ChainHookItem {
   type: "hook";
-  hook_type: "override_ua" | "set_headers";
+  hook_type: "override_ua" | "set_headers" | "time_lock";
+  mode?: "allow" | "block";
+  time_windows?: ChainTimeWindow[];
   id?: string;
   ua_mode?: "passthrough" | "fallback" | "override";
   user_agent?: string;

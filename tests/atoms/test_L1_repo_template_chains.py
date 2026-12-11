@@ -132,6 +132,25 @@ def test_hook_headers_case_insensitive_dedup_and_corrupt_type_override(tmp_path:
         assert items_map["tpl-c"][0]["hook_type"] == "override_ua"
 
 
+def test_time_lock_normalize_persist_and_hydrate(tmp_path: Path) -> None:
+    raw = {"type": "hook", "id": "clock", "hook_type": "time_lock", "mode": "block",
+           "time_windows": [{"start_hour": 9.5, "end_hour": 11}, {"start_hour": 13, "end_hour": 17, "tz_offset": 0}],
+           "ua_mode": "override", "user_agent": "Stale/1", "headers": {"X-Stale": "1"}}
+    items, leg_ids = normalize_template_items({"items": [raw]})
+    expected = {"type": "hook", "id": "clock", "hook_type": "time_lock", "mode": "block",
+                "time_windows": [{"start_hour": 9.5, "end_hour": 11, "tz_offset": 7},
+                                 {"start_hour": 13, "end_hour": 17, "tz_offset": 0}]}
+    assert items == [expected] and leg_ids == []
+    with pytest.raises(RoutingRepoError):
+        normalize_template_items({"items": [{**raw, "time_windows": []}]})
+    db = tmp_path / "time_lock.db"
+    init_database(db)
+    with transaction(db) as conn:
+        replace_template_chains(conn, [{"id": "clock-tpl", "name": "Clock", "items": items}], 1, opt_bool_fn=opt_bool)
+        hydrated, _ = hydrate_template_items(conn)
+        assert hydrated["clock-tpl"] == (expected,)
+
+
 def test_per_chain_leg_enabled_persist_hydrate_and_validation(tmp_path: Path) -> None:
     items, leg_ids = normalize_template_items(
         {

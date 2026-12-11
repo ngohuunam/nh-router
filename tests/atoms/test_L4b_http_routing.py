@@ -492,3 +492,60 @@ def test_http_routing_live_simulate_hooks_subchains_and_turn_limit_scope(
         )
         assert r_dsim.status_code == 200 and r_dsim.json()["leg_id"] == "leg-oa-1"
 
+
+@pytest.mark.parametrize("mode,expected_leg", [("allow", "leg-oa-1"), ("block", "leg-oa-2")])
+def test_time_lock_http_draft_commit_snapshot_roundtrip(tmp_path, monkeypatch, mode, expected_leg) -> None:
+    app, _, store, _, _ = _seed_app(tmp_path, monkeypatch)
+    windows = [{"start_hour": 0, "end_hour": 24, "tz_offset": 7}]
+    hook = {"type": "hook", "id": "clock-http", "hook_type": "time_lock", "mode": mode, "time_windows": windows}
+    with TestClient(app) as client:
+        draft = client.post("/api/routing/drafts", headers=HDR, json={}).json()
+        did = draft["draft_id"]
+        result = client.post(
+            f"/api/routing/drafts/{did}/ops", headers=HDR,
+            json={"tool": "set_attribute", "args": {
+                "template_id": "tpl-main", "attr": "items", "value": [hook,
+                    {"type": "leg", "leg_id": "leg-oa-1"}, {"type": "leg", "leg_id": "leg-oa-2"}],
+            }},
+        )
+        assert result.status_code == 200, result.text
+        validation = client.post(f"/api/routing/drafts/{did}/validate", headers=HDR)
+        assert validation.status_code == 200 and validation.json()["valid"], validation.text
+        sim = client.post(f"/api/routing/drafts/{did}/simulate", headers=HDR,
+                          json={"template_id": "tpl-main", "request_type": "TEXT_TOOL"})
+        assert sim.status_code == 200 and sim.json()["leg_id"] == expected_leg, sim.text
+        committed = client.post(f"/api/routing/drafts/{did}/commit", headers=HDR, json={
+            "base_version": draft["base_version"], "draft_revision": result.json()["draft_revision"],
+            "summary": "Time lock HTTP contract",
+        })
+        assert committed.status_code == 200, committed.text
+        template = next(t for t in client.get("/api/routing/state").json()["templates"] if t["id"] == "tpl-main")
+        assert template["items"][0] == hook
+        frozen_hook = dict(store.get_current_snapshot().templates_by_id["tpl-main"].items[0])
+        frozen_hook["time_windows"] = [dict(window) for window in frozen_hook["time_windows"]]
+        assert frozen_hook == hook
+        live_sim = client.post("/api/routing/simulate", headers=HDR,
+                               json={"template_id": "tpl-main", "request_type": "TEXT_TOOL"})
+        assert live_sim.status_code == 200 and live_sim.json()["leg_id"] == expected_leg, live_sim.text
+
+
+@pytest.mark.parametrize("patch", [
+    {"time_windows": []}, {"mode": "invalid"},
+    {"time_windows": [{"start_hour": 9, "end_hour": 9}]},
+    {"time_windows": [{"start_hour": 9, "end_hour": 11, "tz_offset": 15}]},
+])
+def test_time_lock_http_invalid_schedule_rejected_without_mutation(tmp_path, monkeypatch, patch) -> None:
+    app, _, _, _, _ = _seed_app(tmp_path, monkeypatch)
+    hook = {"type": "hook", "hook_type": "time_lock", "mode": "allow",
+            "time_windows": [{"start_hour": 9, "end_hour": 11}], **patch}
+    with TestClient(app) as client:
+        did = client.post("/api/routing/drafts", headers=HDR, json={}).json()["draft_id"]
+        result = client.post(f"/api/routing/drafts/{did}/ops", headers=HDR, json={
+            "tool": "set_attribute", "args": {"template_id": "tpl-main", "attr": "items", "value": [
+                hook, {"type": "leg", "leg_id": "leg-oa-1"}],
+            },
+        })
+        assert result.status_code == 400, result.text
+        diff = client.get(f"/api/routing/drafts/{did}/diff").json()
+        assert diff["changes_count"] == 0
+

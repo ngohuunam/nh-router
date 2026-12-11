@@ -374,7 +374,7 @@ describe("M5 Feature Suite (Items 1, 2, 3, 5)", () => {
     const hookPopover = Array.from(mainLane.querySelectorAll("nh-popover")).find(
       (p) => p.getAttribute("trigger-label") === "+ Hook",
     )! as HTMLElement & { items: Array<{ id: string; label: string; description: string }> };
-    expect(hookPopover.items.map((item) => item.id)).toEqual(["override_ua", "set_headers"]);
+    expect(hookPopover.items.map((item) => item.id)).toEqual(["override_ua", "set_headers", "time_lock"]);
     expect(hookPopover.items.every((item) => item.description.includes("Thêm cuối dây"))).toBe(true);
     hookPopover.dispatchEvent(new CustomEvent("nh-popover-select", { detail: { id: "override_ua" }, bubbles: true }));
     await vi.waitFor(() => {

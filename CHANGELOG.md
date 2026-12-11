@@ -10,8 +10,73 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 Các ghi nhận dưới đây là baseline điều tra trước sửa; bản vá source và kiểm chứng mới được ghi riêng tại 0.7.8/0.7.7, không thay kết luận lịch sử thành bằng chứng rollout.
 
+- Điều tra `req-d709f600fc3045a4826f9b266a18eb90` (`RL 32625`, ZCode): `XING-9`/`XING-8` bị provider session turn-limit gate, `CLI-1` bị provider `paused`, `td-1` là leg thực gọi nhưng upstream trả `400` và preset `standard` áp dụng `4xx=stop`, nên không tới `FAN-6`. Kiểm tra tiếp theo yêu cầu người dùng xác nhận `td-1` hiện `VISION=block`, còn `td-2` cùng provider TD đã nhận `image_url` và trả 200; request VISION tự nhiên mới bị gate ở `td-1` rồi fallback qua `FAN-6` thành công. Vì vậy không kết luận provider TD toàn cục thiếu Vision; chưa biết nguyên nhân 400 của request gốc, không có image part trong upstream wire trace. Lưu bằng chứng bổ sung tại [INV-20261211-001](docs/investigations/cases/INV-20261211-001-zcode-400-no-next-leg.md). Chỉ đọc trace/diagnostics/SQLite `mode=ro`, không gửi canary mới, không sửa source, DB live, Harness hay runtime.
 - Điều tra `req-49968ebd951f47719ce22133b686e0e0` (`RL 26718`, XING-2): upstream gửi terminal SSE `upstream_stream_read_error`, sequence lùi `0 <= 2`; shield live tap mở `byte_limit` từ chunk `response.created` 86089 B trước lỗi 5.421s. Đối chiếu 10 trước + 8 sau: cache sát lỗi `99.338% → 99.994%`, lỗi thiếu usage là N/A; prelude lớn và sidecar warning còn có trên success. Lưu [INV-20261207-001](docs/investigations/cases/INV-20261207-001-xing2-oversized-prelude-stream-read-error.md), cập nhật INDEX/SPEC để phân biệt với ca non_holdable 2026-12-06; probe synthetic hai tap mode xác nhận replay compact giữ được trước byte đầu nhưng tap commit; phát hiện exact code/message chưa được classifier 0.7.7 nhận là server transient, buffered force_stop không retry; SDK pi-ai/Harness nguyên trạng trả PI_AI_ERROR (chưa có receipt ZCode). Ghi giới hạn vào STREAM-RECOVERY. Khuyến nghị sửa/kiểm chứng classifier tại router và buffered opt-in có giới hạn sau nghiệm thu ZCode, không sửa/bật runtime. `/health` hiện báo 0.7.7, không chứng minh exact revision/policy lúc lỗi. README/AGENTS/API/operation contract không đổi vì phiên chỉ điều tra, không thay CLI/API/cài đặt/version hoặc cơ chế recovery.
 - Điều tra `req-3b5a20681a2940be9b77ad79573cec1e` (`RL 24334`, XING-5): telemetry live chốt shield mở vì reasoning `non_holdable`; upstream phát 120 text deltas rồi `response.failed / upstream_error`, sequence lùi. Cache lân cận cùng identity `66.71% → 67.67%`; lỗi thiếu usage là N/A. Lưu [INV-20261206-001](docs/investigations/cases/INV-20261206-001-xing5-postcommit-upstream-failure-harness-recovery.md), đối chiếu hai tap mode và source DSH `0.2.2-rc.5`, đã đính chính phạm vi theo người dùng: đề xuất chuẩn hóa terminal lỗi tại nh-router, tùy chọn buffered recovery có giới hạn trước khi phát nội dung; không sửa Harness. Đây là baseline trước triển khai; bản vá source 0.7.7 ở dưới. Không thay runtime/routing live.
+
+## [0.7.14] — 2026-12-11
+
+> Agent: **ZCode (new-provider-4/default)** · Session Ref: `20261211-203640`
+
+### Added
+- Telemetry VISION zero-content: 3 atom mới `L0_foundation/vision_image_probe` (#162), `L0_foundation/vision_payload_metrics` (#163), `L3_protocol_bridge/vision_request_diagnostics` (#164), tổng `164` atom. Sự kiện `NH_VISION_REQUEST_METADATA` (INFO, category `vision_request`) ghi số ảnh theo source/location/detail, byte estimate/decoded inline, kích thước header, `max_image_pixels`, `image_tiles_512`, cờ `scan_truncated` và ngân sách catalog (`max_context`, `allow_context_up_to`, `allow_output_up_to`, requested output, routing estimate).
+- Gắn 3 stage: `inbound` tại `L3/inbound_adapter.adapt_inbound_request` (vẫn ghi khi request bị gate/unassigned), `client_req` trước và `upstream_req` sau `translate_for_attempt` tại `L3/upstream_attempt_io.prepare_attempt_wire` — cho phép thấy ảnh mất qua translation mà không đọc payload.
+- Sự kiện `NH_VISION_METADATA_UNAVAILABLE` (WARNING, thông điệp cố định) khi bước đo lỗi; request không bị ảnh hưởng.
+- [Hợp đồng, cách tra log và giới hạn](docs/backend/VISION-REQUEST-TELEMETRY.md). Không đổi DDL SQLite.
+
+### Changed
+- `L3/log_event_codec`: allowlist tường minh các key đếm số mới (`routing_estimated_context_tokens`, `routing_image_tokens_each`, `image_tokens_reference_low/high/unknown`) để redaction không thay bằng `[REDACTED]`; các key `*_token` khác vẫn bị che.
+- Đồng bộ Python/Web/npm-lock/native/Cargo-lock và docs lên `0.7.14`; `ui/src/` không đổi.
+
+### Modern Web Guidance
+- Không áp dụng: phiên này không sửa component/screen; chỉ rebuild artifact theo Rule §0.
+
+### Verification
+- L0 probe: RED `ImportError` (exit 2) → GREEN **58 passed, 1.33s**; `git diff --check` exit 0.
+- L0 metrics: RED **10 failed, 24 passed** → GREEN cùng `test_arch_guard.py -k "not test_b10_ui_untouched"` **43 passed, 1 deselected, 10.77s**; atom 203 dòng, rộng tối đa 132 cột; stress 128 ảnh PNG cực đại cho JSON compact **1.370 bytes** (dưới cận 2.800).
+- L3 telemetry + caller atom: `test_L3_vision_request_diagnostics.py`, `test_L0_vision_image_probe.py`, `test_L0_vision_payload_metrics.py`, `test_L3_upstream_attempt_io.py`, `test_L3_inbound_adapter.py`, `test_L3_log_event_codec.py` → lần đầu **121 passed, 4.98s**, đo lại cuối phiên **132 passed, 2.67s**, exit 0 (atom L0 nhận thêm case sau lần đo đầu; `test_L3_vision_request_diagnostics.py` riêng `12/12`).
+- `test_design_spec.py` + `test_arch_guard.py -k "not test_b10_ui_untouched"` sau khi cập nhật hồ sơ/ATOM.md → **24 passed, 1 deselected, 20.56s**, exit 0.
+- Integration `tests/integration/test_vision_metadata_contract.py` (+3 file atom VISION) → **109 passed, 4.58s**, exit 0: tap/replay × live/buffered, retry 2 attempt giữ identity, `1 + 2*attempts` sự kiện, stage `inbound`/`client_req`/`upstream_req`, gate `503` vẫn ghi `inbound`, SQLite roundtrip, không lộ `image_url`/`call_id`, mỗi `context_json` <= 4.096 bytes. Lượt đầu **2 failed** vì assert `usage` sai cho nhánh live (`response.usage` là `None`); sửa assertion theo đúng hợp đồng streaming, không nới guard production.
+- Caller + architecture: **127 passed, 1 deselected, 66.87s** exit 0; `test_design_spec.py` **15 passed**. `B10` loại riêng vì `ui/` dirty có sẵn và phiên buộc đồng bộ `ui/package.json`/rebuild; không sửa hoặc làm yếu guard.
+- UI `npx vitest run --testTimeout=20000`: **217/217 PASS**, 46 files, Node **24.13.1**. `npm run build`: PASS, typecheck + Vite **7.3.8**, **216 modules**, bundle nhúng `0.7.14`. Native `cargo build --release --locked --offline`: PASS, `nh-flying-logs v0.7.14`.
+- Chưa chạy lại full backend/E2E suite, không rollout/restart runtime, không gọi upstream trả phí, không chạm catalog/DB live, không commit. Token reference 85/170 chỉ là scenario legacy tham chiếu, không phải token thật của vendor.
+
+### Chốt commit và push — 2026-12-11
+- Kiểm thử trong phiên chốt: **341/341 PASS, 80.54s** gồm `test_L0_time_lock_policy`, `test_L1_repo_template_chains`, `test_L2_draft_hook_config`, `test_L2_draft_ops_chains`, `test_L2_chain_hook_policy`, `test_L2_chain_expander`, `test_L2_routing_selector`, `test_L2_routing_candidate_picker`, `test_L2_routing_overlay_view`, `test_L4a_cli_routing_draft_chains`, `test_L4b_http_routing`, `test_L3_time_lock_routing`, `test_L3_upstream_http_executor`, ba atom VISION, `test_L3_upstream_attempt_io`, `test_L3_inbound_adapter`, `test_L3_log_event_codec`, integration `test_vision_metadata_contract` và `test_design_spec`.
+- Guard kiến trúc: **9 PASS, 1 deselected, 76.25s** với `C:/Python314/python.exe -m pytest -q tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`. B10 chỉ áp dụng khi dev thuần backend; commit này gồm thay đổi UI `time_lock` có sẵn và đồng bộ version bắt buộc, không sửa guard.
+- UI tập trung: `npm --prefix D:/Code/nh-router/ui test -- --testTimeout=20000 src/__tests__/m5-features.test.ts src/__tests__/studio-time-lock.test.ts` → **20/20 PASS, 2 files, 68.89s**, Node **24.13.1**. Badge README ghi phạm vi này; **217/217** phía trên là baseline lần chạy trước, không phải full UI suite vừa chạy.
+- Web `npm --prefix D:/Code/nh-router/ui run build`: PASS, typecheck + Vite **7.3.8**, **216 modules, 28.45s**, bundle `main-DBJ7kLce.js` xác nhận version `0.7.14`. Native Windows `cargo build --manifest-path D:/Code/nh-router/desktop/flying-logs/Cargo.toml --release --locked --offline`: PASS, **1m08s**. Artifact build bị ignore theo quy ước repo.
+- Probe SDK cài đặt: `DSH_NODE_EXECUTABLE='C:/Program Files/nodejs/node.exe' NH_ZCODE_BUNDLE='C:/Users/ngohu/AppData/Local/Programs/ZCode/resources/glm/zcode.cjs' C:/Python314/python.exe -m pytest -q D:/Code/nh-router/tests/sdk/test_installed_zcode.py` → **9/9 PASS, 5.47s**; đọc/trích hàm trong VM, không chạy entrypoint bundle hoặc xác nhận session ZCode end-to-end. Hướng dẫn tái lập và giới hạn tại `INV-20261210-001` §9.
+- Rà soát **291** tài liệu text tracked và **452** ứng viên theo tên/đường dẫn của inventory rộng: cập nhật `LOGGING-SPEC` (taxonomy/allowlist), ba `ATOM.md` caller VISION, `VISION-REQUEST-TELEMETRY` (envelope `.data`, `.context`, trace mặc định full, budget/schema), `skills/routing-studio-agent/SKILL.md` (time_lock/scope/CLI), `INV-20261211-001` (đủ chín mục) và công thức SDK trong `INV-20261210-001`. Các docs chính README/SPEC/root/app/ui AGENTS, UI-SPEC, CLI-GUIDE, USER-GUIDE, INDEX và hợp đồng time-lock đã đồng bộ.
+- `OPERATIONS`, đặc tả/schema DB/API không đổi ngoài phần hướng dẫn tham số đã cập nhật: không có DDL/endpoint/deploy mới; native README/spec log nổi giữ nguyên vì không đổi UX/protocol/schema native. `COMPONENTS`, component contracts/mockups, UI library/dev guides không đổi vì không đổi API component/thư viện/quy trình build. Kế hoạch rebuild, audit/legacy và reports giữ baseline lịch sử; không dùng số liệu cũ làm bằng chứng hiện hành. Không sửa quy tắc AGENTS ngoài header/tiến độ phiên bản.
+- Phạm vi commit gộp source `time_lock` của 0.7.13, VISION của 0.7.14 và hồ sơ điều tra đi kèm. Dòng “`ui/src/` không đổi” ở mục 0.7.14 mô tả riêng bước VISION, không mô tả toàn bộ diff từ 0.7.12.
+- Chưa chạy full backend/UI/E2E hoặc live GUI trong phiên chốt; không rollout/restart, không sửa catalog/DB live. Build native chỉ xác nhận target Windows cục bộ.
+
+## [0.7.13] — 2026-12-07
+
+> Agent: **ZCode (new-provider-4/default)** · Session Ref: `20261211-203640` (chốt commit cùng 0.7.14)
+
+### Added
+- Hook `time_lock`: Allow cho qua trong các khoảng giờ, Block chặn trong khoảng; ngoài giờ đảo kết quả. Một hook có nhiều khoảng (OR), mặc định UTC+7, hỗ trợ qua nửa đêm, bắt đầu inclusive/kết thúc exclusive.
+- Chỉ gắn khóa với leg kế tiếp sau mở rộng dây con; tiêu thụ kể cả leg disabled, giữ binding khi ưu tiên requested model. Nhiều khóa liên tiếp kết hợp AND. Leg bị khóa được bỏ qua trước gọi upstream, không phạt/đổi key; UA/header giữ phạm vi cộng dồn.
+- Studio có `+ Hook → Khóa thời gian`, hai khoảng mẫu 09–11/13–17, chỉnh mode và giờ/UTC offset, thêm/xóa khoảng. CLI hook add/update nhận `--mode` và `--time-windows-json`; JSON draft lưu `mode`/`time_windows`.
+- [Hợp đồng thời gian và cách dùng](docs/backend/TIME-LOCK-HOOK-SPEC.md). Không đổi DDL SQLite.
+
+### Changed
+- Đồng bộ Python/Web/npm-lock/native/Cargo-lock và docs lên `0.7.13`.
+
+### Modern Web Guidance
+- Tra `forms`, `validate-input-after-interaction`, `accessibility`: nhãn rõ cho các ô giờ/mode/offset, dùng control gốc hoặc adapter hiện có; lỗi sau tương tác/lưu, không thêm dependency.
+
+### Verification
+- RED trước sửa: các surface lưu/CLI chưa nhận `time_lock`; HTTP allow/block **2 failed, 4 passed**, trả `Invalid hook_type: 'time_lock'`; hai regression executor chứng minh leg bị khóa vẫn bị gọi. Regression snapshot bất biến tái hiện `TypeError: cannot pickle 'mappingproxy' object` trước khi thay deepcopy bằng sao chép JSON đệ quy.
+- GREEN cấu hình/CLI + design/version: `C:/Python314/python.exe -m pytest -q tests/atoms/test_L0_time_lock_policy.py tests/atoms/test_L1_repo_template_chains.py tests/atoms/test_L2_draft_hook_config.py tests/atoms/test_L2_draft_ops_chains.py tests/atoms/test_L4a_cli_routing_draft_chains.py tests/test_design_spec.py` → **74 PASS, 16.16s** (59 cấu hình/CLI + 15 design/version).
+- GREEN runtime/callers/HTTP: **130/130 PASS** gồm policy 4, expander 11, selector 53, picker 10, overlay 5, executor 28, MockTransport time-lock 2 và HTTP routing 17. Phủ allow/block, hai khoảng, biên giờ, qua đêm, UTC offset, requested-model, dây con, leg disabled, khóa AND, malformed fail-closed, draft → validate → simulate → commit → snapshot. Leg bị khóa có **0 HTTP calls**, fallback 200 hoặc all-blocked 503, payload và key/cooldown giữ nguyên.
+- Lượt runtime + architecture `138 passed, 1 failed, 1 deselected` trong **93.97s** chỉ lỗi B9 đọc metadata `3/3` cũ khi test thứ tư vừa được thêm. Sau sửa metadata, `test_arch_guard.py -k test_b9_atom_md_approved_contract` → **1 PASS, 9 deselected, 6.88s**; tổng **9/9 guard B1–B9** đã PASS. B10 loại riêng vì phiên được yêu cầu sửa UI; không làm yếu guard. Tổng không trùng lặp của các tập cuối: **213 test backend/design/architecture PASS**; không phải full backend suite.
+- UI RED → GREEN: ba regression mới ban đầu FAIL khi thiếu menu/form/scope, sau triển khai **3/3 PASS**. Lượt cuối `npx.cmd vitest run --testTimeout=20000`: **217/217 PASS, 46 files, 57.73s**, Node **24.13.1**, Vitest **5.1.1**. Fixture dùng cùng cách tìm `trigger-label` như test hiện hữu để tránh lỗi CSS attribute selector của jsdom; không đổi source sau build/Chromium.
+- Production Web `npm run build`: **PASS**, typecheck + Vite **7.3.8**, **216 modules, 11.56s**, bundle version **0.7.13**. Native Windows `cargo build --release --locked --offline`: **PASS**, `nh-flying-logs v0.7.13`, **5m58s**, không mở native GUI.
+- Chromium chạy production bundle với API giả lập, không dùng server/DB live: **PASS** title `NH Router v0.7.13`, hai khoảng mặc định, 09:30 lưu thành `9.5`, lưu Block, thêm/xóa khoảng, chặn lưu giờ bằng nhau kèm `aria-invalid`, viewport 390px không tràn ngang và không có page error.
+- Chưa chạy lại full backend/E2E suite, bàn phím/thiết bị cảm ứng thật hoặc browser khác; không rollout/restart runtime, commit hay chạm catalog/DB live.
 
 ## [0.7.12] — 2026-12-07
 

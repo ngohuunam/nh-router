@@ -6,7 +6,7 @@ Tx: none
 CLI: none
 Tool: get_route_state, list_catalog, get_leg_stats, create_draft, create_template, clone_template, rename_template, reorder_templates, delete_template, assign_template, stage_client_changes, add_leg, remove_leg, move_leg, set_attribute, set_error_script, discard_draft, validate, simulate, diff, commit, undo_version
 Test File: tests/atoms/test_L4b_http_routing.py
-Verified At: 2026-11-25 21:40
+Verified At: 2026-12-07 17:44 +07:00
 
 ## 1. Trách Nhiệm Nguyên Tử
 Cung cấp FastAPI `router` cho toàn bộ control-plane định tuyến qua HTTP (`/api/routing/*`, `/api/assistant/ask`, `/api/agent/tool`, `/api/agent/tools`), giữ nguyên hợp đồng UI Studio / `⌘K` (`ui_admin`, `draft_revision` optional khi `commit`, SSE `"routing_committed"`) và cổng công cụ 22-tool cho `external_agent` (tách biệt auth/CSRF, bắt buộc `draft_revision` khi `commit`).
@@ -32,5 +32,5 @@ Xuất khẩu trong `__init__.py` (`__all__`): `router` (`APIRouter`) với 11 e
 
 ## 4. Kết Quả Kiểm Chứng (Cập nhật tại Bước 5)
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_routing.py tests/atoms/test_arch_guard.py`
-- Passed: `11/11` (`test_L4b_http_routing.py`) PASS (`atom.py = 62` lines)
+- Passed: `17/17` (`tests/atoms/test_L4b_http_routing.py`) PASS. Hai mode time_lock đi qua draft → validate → simulate → commit → state/snapshot; bốn cấu hình lỗi trả 400 và không đổi diff. Snapshot được đối chiếu nội dung sau khi bỏ lớp frozen tuple/mappingproxy.
 - Chưa verify: Live uvicorn server và `ui/dist/` E2E (thuộc Pha 6).

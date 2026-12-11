@@ -1,6 +1,6 @@
 # SKILL.md — Agent CLI `nhctl` & Routing Studio Skill (`v1.0.0`)
 
-> **Phiên bản:** `1.0.0` (Router `v0.5.4`) | **Cập nhật:** `2026-11-27`  
+> **Phiên bản:** `1.0.0` (Router `v0.7.14`) | **Cập nhật:** `2026-12-11`
 > **Mục tiêu:** Quy chuẩn thao tác cấu hình định tuyến, catalog, client và nhật ký của `nh-router` bằng **CLI `nhctl ... --json` (ưu tiên số 1)** hoặc HTTP JSON (`/api/agent/tool`), thay cho thao tác click giao diện.  
 > **Trạng thái triển khai (`2026-11-27`):** Đã triển khai hoàn tất trong `L2_domain` + `L4a_cli` + `L4b_http` (`v0.5.4`, **`126/126` atoms `APPROVED`**, **`22/22` tool parity** đã kiểm chứng bằng `nhctl schema --json` và `nhctl map --json`).
 
@@ -8,7 +8,7 @@
 
 ## 1. Mô hình miền — phải thuộc trước khi thao tác
 
-- **Template dây:** một template có tên (`Chuẩn`, `Tiết kiệm`, `Vision mạnh`...) = đúng **MỘT dây** (danh sách bước CÓ THỨ TỰ trong `template_items`: `leg`, `hook` `override_ua`/`set_headers`, và composable `template` sub-chain có chống chu trình & hỗ trợ Diamond DAG). Template không gắn cứng với loại request nào.
+- **Template dây:** một template có tên (`Chuẩn`, `Tiết kiệm`, `Vision mạnh`...) = đúng **MỘT dây** (danh sách bước CÓ THỨ TỰ trong `template_items`: `leg`, `hook` `override_ua`/`set_headers`/`time_lock`, và composable `template` sub-chain có chống chu trình & hỗ trợ Diamond DAG). Template không gắn cứng với loại request nào.
 - **Client:** một ứng dụng gọi router (`Claude Code`, `Cursor`, `Cline`, `Codex`, `Gemini CLI`...). Mỗi client có tối đa `4` ô — một ô cho mỗi loại request; mỗi ô **gán (assign) đúng 1 template**. Ô `TEXT_TOOL` là **bắt buộc**; ba ô còn lại (`VISION`, `IMAGE`, `VIDEO`) để trống được — request thuộc loại chưa nối trả lỗi ngay.
 - **Loại request:** phân loại NGAY Ở ĐẦU VÀO theo endpoint + payload — `TEXT_TOOL` (chat không ảnh; tool là phụ kiện của chat), `VISION` (chat có ảnh; kể cả ảnh+tool), `IMAGE`, `VIDEO`.
 - **Leg (node):** một cặp `Provider + Model`, kèm credentials của nó. Một leg là thực thể độc lập: có thể nằm trong dây của nhiều template, sửa một chỗ ăn mọi nơi.
@@ -21,6 +21,8 @@
 - **Bất biến:** thứ tự trong dây = thứ tự duyệt; chi phí không tham gia sắp xếp thứ tự dây. **Cache-Safe là ưu tiên số 1:** luôn bám dính `(leg_id, cred_id)` để bảo toàn Prompt Cache và `encrypted_content`; ưu tiên `retry(1)` cùng key trước khi `next_key`/`next_leg` khi gặp lỗi tiền-byte.
 
 ---
+
+Hợp đồng `time_lock` hiện hành tại [TIME-LOCK-HOOK-SPEC](../../docs/backend/TIME-LOCK-HOOK-SPEC.md): Allow/Block đảo kết quả ngoài lịch; chỉ khóa leg kế tiếp sau mở rộng, không phạt key, UA/header tiếp tục cộng dồn. Trước khi sửa lịch, đọc ví dụ, điều kiện validation và giới hạn kiểm chứng trong tài liệu đó.
 
 ## 2. Bề mặt điều khiển chuẩn cho Agent (`nhctl` CLI & `/api/agent/tool`)
 
@@ -85,6 +87,9 @@ nhctl key update <cred_id> --status active --max-requests-per-turn 6 --turn-limi
 nhctl key test <cred_id> --json
 
 # Chain Hook Nodes & Composable Sub-Chains trong bản nháp
+# time_lock chỉ gắn leg kế tiếp sau mở rộng dây con; nhiều khóa AND, leg disabled vẫn tiêu thụ khóa.
+nhctl draft hook add <draft_id> --template <tid> --hook-type time_lock --mode allow --time-windows-json '[{"start_hour":9,"end_hour":11,"tz_offset":7},{"start_hour":13,"end_hour":17,"tz_offset":7}]' --pos 0 --json
+nhctl draft hook update <draft_id> --template <tid> --index 0 --mode block --json
 nhctl draft hook add <draft_id> --template <tid> --hook-type override_ua --ua-mode override --user-agent "codex_cli_rs/0.39.0" --pos 0 --json
 nhctl draft hook update <draft_id> --template <tid> --index 0 --headers-json '{"X-App":"cli"}' --json
 nhctl draft hook move <draft_id> --template <tid> --index 0 --to-index 1 --json

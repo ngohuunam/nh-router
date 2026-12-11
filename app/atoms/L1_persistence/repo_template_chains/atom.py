@@ -11,6 +11,7 @@ import sqlite3
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+from app.atoms.L0_foundation.time_lock_policy import normalize_time_lock
 from app.atoms.L1_persistence.repo_routing_records import (
     RoutingConflictError,
     RoutingRepoError,
@@ -21,7 +22,7 @@ from app.atoms.L1_persistence.repo_routing_records import (
 )
 
 ITEM_TYPES: tuple[str, ...] = ("leg", "hook", "template")
-HOOK_TYPES: tuple[str, ...] = ("override_ua", "set_headers")
+HOOK_TYPES: tuple[str, ...] = ("override_ua", "set_headers", "time_lock")
 UA_MODES: tuple[str, ...] = ("passthrough", "fallback", "override")
 _HDR_TOKEN_RE = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 _STRIP_HDRS = frozenset(
@@ -74,6 +75,12 @@ def _norm_hook_item(item: Mapping[str, Any]) -> dict[str, Any]:
         hk["id"] = hid
     if item.get("label") is not None and (lbl := opt_str(item.get("label"), "hook.label")):
         hk["label"] = lbl
+    if ht == "time_lock":
+        try:
+            hk.update(normalize_time_lock(item))
+        except ValueError as exc:
+            raise RoutingRepoError(str(exc)) from exc
+        return hk
     if item.get("ua_mode") is not None:
         if isinstance(item["ua_mode"], bool) or not isinstance(item["ua_mode"], str):
             raise RoutingRepoError("hook.ua_mode must be a string")

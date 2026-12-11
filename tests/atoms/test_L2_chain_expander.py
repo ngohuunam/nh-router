@@ -212,3 +212,39 @@ def test_expand_template_chain_and_validate_preserves_per_chain_leg_enabled() ->
         {"L1": {}},
     )
     assert any("enabled phải là boolean" in e for e in bad_errs)
+
+
+def _lock(hid="clock"):
+    return {"type": "hook", "hook_type": "time_lock", "id": hid, "mode": "allow",
+            "time_windows": [{"start_hour": 9, "end_hour": 11, "tz_offset": 7}]}
+
+
+def test_time_locks_consume_next_disabled_leg_and_keep_header_hooks_cumulative():
+    items = [_lock(), {"type": "hook", "hook_type": "set_headers", "id": "hdr", "headers": {"X-Keep": "1"}},
+             _lock("clock2"), {"type": "leg", "leg_id": "L1", "enabled": False}, {"type": "leg", "leg_id": "L2"}]
+    exp = expand_template_chain({"id": "root", "items": items}, {})
+    first, second = exp.steps
+    assert [h["id"] for h in first.hook_context.time_locks] == ["clock", "clock2"]
+    assert second.hook_context.time_locks == () and exp.final_context.time_locks == ()
+    assert second.hook_context.hook_ids == ("hdr",)
+    assert dict(first.hook_context.headers) == dict(second.hook_context.headers) == {"X-Keep": "1"}
+
+
+def test_time_lock_crosses_subchain_both_directions_and_model_reorder_keeps_binding():
+    tpls = {"child": {"id": "child", "items": [{"type": "leg", "leg_id": "L1"}, _lock("tail")]},
+            "root": {"id": "root", "items": [_lock("head"), {"type": "template", "template_id": "child"},
+                                              {"type": "leg", "leg_id": "L2"}, {"type": "leg", "leg_id": "L3"}]}}
+    exp = expand_template_chain("root", tpls)
+    assert [[h["id"] for h in s.hook_context.time_locks] for s in exp.steps] == [["head"], ["tail"], []]
+    promoted = reorder_steps_for_requested_model(exp.steps, {"L2": {"model_id": "wanted"}}, "wanted")
+    assert promoted[0].leg_id == "L2" and promoted[0].hook_context.time_locks[0]["id"] == "tail"
+
+
+def test_invalid_time_lock_draft_collects_validation_errors_without_expansion_throwing():
+    invalid = {**_lock(), "mode": "invalid", "time_windows": "broken", "headers": {"X-Bad": "ignored"}}
+    tpl = {"id": "bad", "name": "Bad", "items": [invalid, {"type": "leg", "leg_id": "L1"}]}
+    exp = expand_template_chain(tpl, {})
+    assert exp.steps[0].hook_context.time_locks
+    assert dict(exp.steps[0].hook_context.headers) == {}
+    errors, used, expanded = validate_templates_chains([tpl], {"L1": {}})
+    assert errors and used == {"L1"} and expanded == {"bad": ("L1",)}

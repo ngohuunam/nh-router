@@ -1,8 +1,14 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.7.12` (`v0.7.12-greenfield`)
+**Phiên bản:** `0.7.14` (`v0.7.14-greenfield`)
 
-**Cập nhật bản vá:** `2026-12-07`.
+**Cập nhật bản vá:** `2026-12-11`.
+
+**Bản vá 0.7.14:** Telemetry VISION zero-content ở inbound và trước/sau translation từng attempt: số ảnh trong lịch sử/tool output, source/detail, byte estimate, kích thước header và context/output catalog. Ghi rõ heuristic hiện tại 256 token/ảnh và hai scenario legacy 85/170 chỉ tham chiếu, giữ unknown/partial và usage thực tách biệt. Không thay payload/gate/cache. [Hợp đồng và cách tra log](docs/backend/VISION-REQUEST-TELEMETRY.md), [kiểm chứng](CHANGELOG.md#0714--2026-12-11).
+
+**Điều tra vận hành 2026-12-10 (`INV-20261210-001`):** Trace `trc-49b02165518942b8968fae9e94fd942b` thuộc ZCode 4.2.0 (`cli-zcode`), không phải `cli-dsh`. Client chặn retry sau khi đã phát text/reasoning dù retry budget còn; chuẩn hóa terminal `server_error` riêng lẻ chưa đủ. Hướng phục hồi triển khai tách biệt tại gateway loopback: giữ response mỗi attempt tới completion, bỏ attempt lỗi transient và gửi lại cùng request bytes/headers. Không đổi mã nguồn/router version trong phiên điều tra này; kết quả triển khai, watchdog client và giới hạn kiểm chứng phải đọc trong [hồ sơ](docs/investigations/cases/INV-20261210-001-xing2-harness-interrupted-stream.md) §9.
+
+**Bản vá 0.7.13 (2026-12-07):** Hook `time_lock` có chế độ `allow` / `block` và nhiều khoảng giờ mỗi ngày; ngoài các khoảng giờ thì đảo kết quả. Chỉ khóa leg kế tiếp sau mở rộng dây con, chặn thì bỏ qua leg đó và thử leg tiếp theo; giữ phạm vi cộng dồn của UA/header. [Hợp đồng thời gian, cấu hình và giới hạn](docs/backend/TIME-LOCK-HOOK-SPEC.md); [kiểm chứng](CHANGELOG.md#0713--2026-12-07).
 
 **Bản vá 0.7.12 (2026-12-07):** Sửa audit Inspector Hook: cuối template chỉ hiện ghi chú thông tin phân biệt chạy riêng và dùng làm dây con; hook cuối dây con vẫn có thể tác động lên leg tiếp theo trong dây cha. Regression UI/backend xác nhận ngữ nghĩa, không đổi backend/schema/API. [Kiểm chứng 0.7.12](CHANGELOG.md#0712--2026-12-07).
 
@@ -73,7 +79,7 @@
    - Phân loại theo request vào `TEXT_TOOL`, `VISION`, `IMAGE`, `VIDEO`.
    - Ánh xạ HTTP route (`/v1/chat/completions`, `/v1/messages`, `/v1/responses`, `/v1beta/models/{m}:generateContent|streamGenerateContent`) sang `src_proto` chuẩn `protocol-bridge`, xác định `session_id` bất biến (`RC01`: header / payload hint / `compute_prefix_fingerprint`).
 2. **Template & Ma trận gán `(client, loại)`:**
-   - `1 template` = `1 dây có thứ tự các node` trong `template_items`: `leg`, `hook` (`override_ua` / `set_headers` cập nhật ngữ cảnh UA/header cho các leg đứng sau), và composable `template` (nhúng dây con có chống chu trình & hỗ trợ Diamond DAG). Mỗi client có `4` ô (`TEXT_TOOL` bắt buộc; `VISION`/`IMAGE`/`VIDEO` tùy chọn).
+   - `1 template` = `1 dây có thứ tự các node` trong `template_items`: `leg`, `hook` (`override_ua` / `set_headers` cập nhật ngữ cảnh UA/header cho các leg đứng sau; `time_lock` chỉ kiểm tra leg kế tiếp sau mở rộng), và composable `template` (nhúng dây con có chống chu trình & hỗ trợ Diamond DAG). Mỗi client có `4` ô (`TEXT_TOOL` bắt buộc; `VISION`/`IMAGE`/`VIDEO` tùy chọn).
 3. **Leg, Cổng thuộc tính (AND Gate) & Năng lực Giao thức (`ProtocolCapabilities`):**
    - `legs.capabilities_json` quản lý cổng Allow/Block của Studio (`TEXT/TOOL/VISION/IMAGE/VIDEO`, `max_context`, `max_output`, `time_windows`).
    - `protocol_capabilities_json` trên `providers` và `legs` giữ nguyên cấu hình N-tầng cho `protocol_bridge.resolve_capabilities()` (với Protocol-Scoped Reset `13` khóa khi đổi `origin_protocol`), tách biệt hoàn toàn để không xung đột schema.

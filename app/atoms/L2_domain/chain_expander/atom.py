@@ -7,26 +7,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from types import MappingProxyType
 from typing import Any
 
 from app.atoms.L1_persistence.repo_routing_records import RoutingRepoError
-from app.atoms.L1_persistence.repo_template_chains import ITEM_TYPES, UA_MODES, normalize_template_items
+from app.atoms.L1_persistence.repo_template_chains import ITEM_TYPES, normalize_template_items
+from app.atoms.L2_domain.chain_hook_policy import ChainHookContext, apply_hook_to_context, consume_time_locks
 
-_EMPTY_MAP: Mapping[str, str] = MappingProxyType({})
-_STRIP_HDRS = frozenset({
-    "authorization", "x-api-key", "x-goog-api-key", "host", "connection", "keep-alive", "proxy-authenticate",
-    "proxy-authorization", "te", "trailers", "transfer-encoding", "upgrade", "content-length",
-    "x-auth-token", "anthropic-api-key", "openai-api-key",
-})
-
-
-@dataclass(frozen=True, slots=True)
-class ChainHookContext:
-    ua_mode: str | None = None
-    user_agent: str | None = None
-    headers: Mapping[str, str] = _EMPTY_MAP
-    hook_ids: tuple[str, ...] = ()
 
 @dataclass(frozen=True, slots=True)
 class ExpandedChainStep:
@@ -72,33 +58,6 @@ def extract_sub_template_ids(items: Sequence[Mapping[str, Any]]) -> list[str]:
     ]
 
 
-def apply_hook_to_context(ctx: ChainHookContext, hook: Mapping[str, Any]) -> ChainHookContext:
-    htype = str(hook.get("hook_type") or "").strip()
-    raw_um = hook.get("ua_mode")
-    um = str(raw_um).strip().lower() if isinstance(raw_um, str) and raw_um.strip() else None
-    if um is None and htype == "override_ua" and hook.get("user_agent"):
-        um = "override"
-    new_um = um if um in UA_MODES else ctx.ua_mode
-    raw_ua = hook.get("user_agent")
-    new_ua = raw_ua.strip() if isinstance(raw_ua, str) and raw_ua.strip() else ctx.user_agent
-    merged: dict[str, str] = {}
-    ci: dict[str, str] = {}
-    clear_prior_ua = htype == "override_ua" or um is not None or bool(isinstance(raw_ua, str) and raw_ua.strip())
-    for idx, src in enumerate((ctx.headers, hook.get("headers") if isinstance(hook.get("headers"), Mapping) else {})):
-        for rk, rv in src.items():
-            if not isinstance(rk, str) or rv is None:
-                continue
-            sk, lk = rk.strip(), rk.strip().lower()
-            if not sk or lk in _STRIP_HDRS or (idx == 0 and clear_prior_ua and lk == "user-agent"):
-                continue
-            if (prev := ci.get(lk)) is not None and prev != sk:
-                merged.pop(prev, None)
-            ci[lk] = sk
-            merged[sk] = str(rv)
-    hid = str(hook.get("id") or htype or "hook").strip()
-    return ChainHookContext(new_um, new_ua, MappingProxyType(merged), (*ctx.hook_ids, hid))
-
-
 def expand_template_chain(template: Any, templates_by_id: Mapping[str, Any], *, max_depth: int = 16) -> ExpandedChain:
     tpl = templates_by_id.get(template) if isinstance(template, str) else template
     if tpl is None:
@@ -120,6 +79,7 @@ def expand_template_chain(template: Any, templates_by_id: Mapping[str, Any], *, 
             elif itype == "leg":
                 if lid := str(it.get("leg_id") or "").strip():
                     steps.append(ExpandedChainStep(lid, ctx, cur_tid, enabled=(it.get("enabled") is not False)))
+                    ctx = consume_time_locks(ctx)
             elif itype == "template":
                 sub_id = str(it.get("template_id") or it.get("sub_template_id") or "").strip()
                 if not sub_id:

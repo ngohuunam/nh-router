@@ -19,6 +19,8 @@ Phân loại mã chẩn đoán `protocol-bridge` & `nh-router` (`classify_bridge
 - Khóa nhạy cảm thay giá trị thành `"[REDACTED]"`; bản thân tên khóa lộ secret thay thành `"[REDACTED_KEY]"`.
 - `bridge_warning_dedupe_key` dùng chung khóa trích từ `wire_shape` (`event_type` / `event` / `content_type` / `anomaly` / `unknown_keys`) để bảo toàn các cảnh báo khác loại trên cùng `attempt_no` và giữ nguyên cross-dedupe giữa `BridgeRecordCaptureHandler` và `emit_bridge_warnings`.
 
+- `0.7.14`: giữ nguyên năm key số VISION qua redaction: `routing_estimated_context_tokens`, `routing_image_tokens_each`, `image_tokens_reference_low`, `image_tokens_reference_high`, `image_tokens_reference_unknown`. Đây là allowlist tường minh, không mở cho mọi key chứa `token`; các giá trị vẫn qua redaction đệ quy. [Hợp đồng](../../../../docs/backend/VISION-REQUEST-TELEMETRY.md).
+
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_log_event_codec.py tests/atoms/test_arch_guard.py`
 - Passed: `2/2` (`test_L3_log_event_codec.py`) PASS (`2026-11-27`, `atom.py` `234` lines)

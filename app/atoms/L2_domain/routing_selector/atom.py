@@ -13,10 +13,9 @@ from typing import Any
 from app.atoms.L1_persistence.repo_catalog_clients import CatalogValidationError
 from app.atoms.L1_persistence.snapshot_ram_cache import RoutingSnapshot
 from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot, normalize_turn_limit_scope
-from app.atoms.L2_domain.capability_and_gate import (
-    DEFAULT_SHORT_COOLDOWN_WAIT_S, evaluate_leg_gate, is_paused_gate_reason,
-)
+from app.atoms.L2_domain.capability_and_gate import DEFAULT_SHORT_COOLDOWN_WAIT_S, is_paused_gate_reason
 from app.atoms.L2_domain.chain_expander import format_cand_hook_steps
+from app.atoms.L2_domain.chain_hook_policy import evaluate_chain_leg_gate
 from app.atoms.L2_domain.error_script_engine import (
     MAX_TOTAL_ATTEMPTS, PRESET_SCRIPTS, ErrorScriptCursor, classify_upstream_failure, step_error_script,
 )
@@ -202,9 +201,9 @@ def simulate(
         pid = str(_v(lg_raw, "provider_id", ""))
         prov = sim_provs.setdefault(pid, _sim_copy(provs_raw[pid])) if pid in provs_raw else None
         lg = _sim_copy(lg_raw, _v(lg_raw, "credentials", ()))
-        gate = evaluate_leg_gate(
+        gate = evaluate_chain_leg_gate(
             lg, prov, prof, at_utc=now_dt, short_cooldown_wait_s=short_cooldown_wait_s,
-            turn_usage=eff_tu, chain_enabled=cand.chain_enabled,
+            turn_usage=eff_tu, chain_enabled=cand.chain_enabled, time_locks=cand.hook_time_locks,
         )
         if not gate.allowed:
             if is_paused_gate_reason(gate.reason):

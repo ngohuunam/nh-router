@@ -138,6 +138,24 @@ def test_hook_crud_partial_update_and_errors(monkeypatch: pytest.MonkeyPatch, tm
     )[0] == EXIT_NOT_FOUND
 
 
+def test_time_lock_cli_add_update_and_invalid_inputs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    _seed_chain_env(monkeypatch, tmp_path)
+    did = run_cli(["draft", "create", "--base-version", "2", "--json"], emit=False)[1]["data"]["draft_id"]
+    prefix = ["draft", "hook", "add", did, "--template", "tpl-base", "--hook-type", "time_lock"]
+    windows = '[{"start_hour":9,"end_hour":11},{"start_hour":13,"end_hour":17}]'
+    code, added = run_cli([*prefix, "--id", "clock", "--mode", "allow", "--time-windows-json", windows, "--json"], emit=False)
+    assert code == EXIT_OK, added
+    update = ["draft", "hook", "update", did, "--template", "tpl-base", "--id", "clock"]
+    code, updated = run_cli([*update, "--mode", "block", "--json"], emit=False)
+    assert code == EXIT_OK, updated
+    assert updated["data"]["hook"]["mode"] == "block"
+    assert updated["data"]["hook"]["time_windows"] == added["data"]["hook"]["time_windows"]
+    assert run_cli([*update, "--time-windows-json", '[{"start_hour":22,"end_hour":2}]', "--json"], emit=False)[0] == EXIT_OK
+    for extra in (["--time-windows-json", "{bad"], ["--time-windows-json", "[]"],
+                  ["--time-windows-json", windows, "--mode", "bogus"], []):
+        assert run_cli([*prefix, *extra, "--json"], emit=False)[0] == EXIT_VALIDATION
+
+
 def test_subchain_crud_cycle_and_items_attr(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed_chain_env(monkeypatch, tmp_path)
     did = run_cli(["draft", "create", "--base-version", "2", "--json"], emit=False)[1]["data"]["draft_id"]

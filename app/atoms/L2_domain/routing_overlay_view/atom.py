@@ -47,6 +47,7 @@ class CandidateLegDecision:
     hook_headers: Mapping[str, str] = MappingProxyType({})
     hook_ids: tuple[str, ...] = ()
     chain_enabled: bool = True
+    hook_time_locks: tuple[Mapping[str, Any], ...] = ()
 
 @dataclass(frozen=True, slots=True)
 class RouteSelection:

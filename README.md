@@ -4,7 +4,11 @@
 
 # nh-router
 
-**Phiên bản hiện tại: `0.7.12` (2026-12-07).** Inspector phân biệt cuối template với cuối chuỗi mở rộng: hook cuối dây con vẫn có thể áp dụng cho leg tiếp theo trong dây cha, nên không mặc định yêu cầu di chuyển hook. [Kết quả và giới hạn kiểm chứng 0.7.12](CHANGELOG.md#0712--2026-12-07).
+**Phiên bản hiện tại: `0.7.14` (2026-12-11).** Thêm log VISION để đối chiếu số ảnh, dung lượng ước lượng, kích thước pixel và ngân sách context trước/sau dịch giao thức. Token ảnh chỉ là scenario tham chiếu; usage thực lấy từ upstream. [Cách đọc log và giới hạn](docs/backend/VISION-REQUEST-TELEMETRY.md), [kiểm chứng](CHANGELOG.md#0714--2026-12-11).
+
+**Bản vá trước `0.7.13` (2026-12-07).** Thêm hook **Khóa thời gian** (`time_lock`) với Allow/Block và nhiều khoảng giờ, ví dụ **09:00–11:00, 13:00–17:00** (UTC+7). Ngoài giờ đảo kết quả; leg bị khóa được bỏ qua để thử leg kế tiếp. Chỉnh tại Studio → **+ Hook → Khóa thời gian**. [Cách dùng và hợp đồng](docs/backend/TIME-LOCK-HOOK-SPEC.md), [kiểm chứng 0.7.13](CHANGELOG.md#0713--2026-12-07).
+
+**Bản vá trước `0.7.12` (2026-12-07).** Inspector phân biệt cuối template với cuối chuỗi mở rộng: hook cuối dây con vẫn có thể áp dụng cho leg tiếp theo trong dây cha, nên không mặc định yêu cầu di chuyển hook. [Kết quả và giới hạn kiểm chứng 0.7.12](CHANGELOG.md#0712--2026-12-07).
 
 **Bản vá trước `0.7.11` (2026-12-07).** Studio thêm `+ Hook` (`override_ua` / `set_headers`) vào cuối dây, chọn Inspector và cho di chuyển bằng kéo thả / trái-phải; Inspector giải thích tác dụng cộng dồn xuống các leg phía sau và cảnh báo hook cuối dây. [Cách dùng](docs/guides/USER-GUIDE.md#4-hiểu-nhanh-mô-hình-routing-studio-trong-2-phút); [kết quả và giới hạn kiểm chứng 0.7.11](CHANGELOG.md#0711--2026-12-07).
 
@@ -24,16 +28,20 @@
 
 **Bản vá trước `0.5.17`:** Sửa modal User giật/chớp khi mở và đóng bằng cách giữ ổn định nội dung xuyên suốt animation.
 
-![UI Tests 0.7.12](https://img.shields.io/badge/UI%200.7.12-214%2F214%20PASS-047857)
+![Focused UI Tests 0.7.14](https://img.shields.io/badge/Focused%20UI%200.7.14-20%2F20%20PASS-047857)
 ![UI Components](https://img.shields.io/badge/UI%20Components-32%2F32%20APPROVED-047857)
-![Focused hook and version checks 0.7.12](https://img.shields.io/badge/Hooks%20%2B%20Version%200.7.12-37%2F37%20PASS-047857)
+![Focused backend and version checks 0.7.14](https://img.shields.io/badge/Focused%20Backend%20%2B%20Version%200.7.14-341%2F341%20PASS-047857)
 
-Kiểm chứng `0.7.12`, ngày `2026-12-07`: **214/214 UI** (45 files), **37/37 design/version + backend hook** PASS; production Web build PASS. Chưa kiểm browser/thiết bị thật cho bản vá này; [lệnh và giới hạn](CHANGELOG.md#0712--2026-12-07).
+Kiểm chứng chốt commit `0.7.14`, ngày `2026-12-11`: **341/341 focused backend/integration/design** (80.54s) và **20/20 focused UI** (2 files, 68.89s) PASS. Đây không phải full suite; [phạm vi và giới hạn](CHANGELOG.md#0714--2026-12-11).
+
+Baseline kiểm chứng `0.7.13`, ngày `2026-12-07`: **217/217 UI** (46 files), **213/213 focused backend/design/architecture** PASS; production Web/native Windows build PASS. Chromium với API giả lập xác nhận hai khoảng giờ, Allow/Block, lưu giờ phút, validation và viewport 390px; chưa rollout hoặc chạy full backend suite. [Lệnh, phạm vi và giới hạn](CHANGELOG.md#0713--2026-12-07).
+
+Baseline `0.7.12`: **214/214 UI** (45 files), **37/37 design/version + backend hook** PASS; production Web build PASS. [Chi tiết](CHANGELOG.md#0712--2026-12-07).
 
 Baseline kiểm chứng `0.7.11`, ngày `2026-12-07`: **42/42 focused UI** (4 files), **36/36 design/version + backend hook** PASS; Web/native Windows build PASS. Browser desktop xác nhận thêm/di chuyển/kéo Hook; mobile 390px không tràn trang. Bàn phím thật, thiết bị cảm ứng và browser khác chưa verify; [lệnh và giới hạn](CHANGELOG.md#0711--2026-12-07).
 
 Baseline `0.7.10`, `2026-12-07`: focused recovery/callers/integration + design/version `358` test PASS; SDK cài đặt chạy riêng với môi trường đã ghi trong [CHANGELOG](CHANGELOG.md#0710--2026-12-07) `26` test PASS (hai tập không trùng nhau). UI `213/213` PASS trên Vitest 5; build Web/native `0.7.10` PASS. Đây là kiểm thử phạm vi thay đổi, không phải full backend suite.
-![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-158%2F158%20APPROVED-047857)
+![Micro Atoms](https://img.shields.io/badge/Micro--Atoms-164%2F164%20APPROVED-047857)
 
 **Proxy định tuyến AI đa giao thức 4×4, Agent-First & kiểm soát chi phí minh bạch** cho các coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Gemini CLI, Hermes...).  
 Nguyên tắc cốt lõi: **Router chỉ định tuyến, biên dịch giao thức chuẩn mực và ghi log siêu dữ liệu — không quản lý hay cắt xén context hội thoại của bạn.**
@@ -44,7 +52,7 @@ Nguyên tắc cốt lõi: **Router chỉ định tuyến, biên dịch giao th�
 
 - **Biên dịch giao thức 4×4 chuẩn (`protocol-bridge 1.0.0`):** Gọi vào bằng OpenAI Chat (`/v1/chat/completions`), Anthropic Messages (`/v1/messages`), OpenAI Responses (`/v1/responses`) hoặc Gemini (`v1beta`), định tuyến sang bất kỳ nhà cung cấp nào phía sau mà không mất ngữ cảnh `thinking` / chữ ký / tool calls giữa các lượt.
 - **Định tuyến khai báo theo dây (Chain Routing):** Phân loại request ngay đầu vào (`TEXT_TOOL`, `VISION`, `IMAGE`, `VIDEO`) và tra dây theo ma trận `Client × Loại request -> Template`.
-- **Cổng thuộc tính AND Gate & Kịch bản lỗi 7 lớp:** Mỗi Leg (`Provider + Model`) có cổng `Allow/Block` (loại request, giới hạn context/output, khung giờ giá), Hook node (`override_ua` / `set_headers`) & Sub-chain lồng nhau chống chu trình, và kịch bản xử lý lỗi riêng 7 lớp (`5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted`, `turn_limit`: `retry` → `next_key` → `next_leg` → `stop`, kèm failover `403 client_not_allowed` không giết key).
+- **Cổng thuộc tính AND Gate & Kịch bản lỗi 7 lớp:** Mỗi Leg (`Provider + Model`) có cổng `Allow/Block` (loại request, giới hạn context/output, khung giờ giá), Hook node (`override_ua` / `set_headers` / `time_lock` nhiều khoảng giờ) & Sub-chain lồng nhau chống chu trình, và kịch bản xử lý lỗi riêng 7 lớp (`5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted`, `turn_limit`: `retry` → `next_key` → `next_leg` → `stop`, kèm failover `403 client_not_allowed` không giết key).
 - **Người & Agent dùng chung 1 state (`CLI nhctl` + Web UI + `⌘K`):** Agent điều khiển trực tiếp qua CLI `nhctl ... --json`; người dùng giám sát và chỉnh sửa trực quan qua Web UI. Mọi thay đổi định tuyến đi qua quy trình an toàn `draft → validate → simulate → diff → commit` / `undo`, đồng bộ tức thì qua SSE.
 
 ```mermaid

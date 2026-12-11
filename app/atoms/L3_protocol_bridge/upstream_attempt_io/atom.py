@@ -29,6 +29,7 @@ from app.atoms.L3_protocol_bridge.outbound_translator import (
     OutboundCredentialError, OutboundTranslation, build_media_wire, decrypt_credential_secret, translate_for_attempt,
 )
 from app.atoms.L3_protocol_bridge.upstream_exec_types import ExecutionOptions, StreamConsumerResult, _cid, _f
+from app.atoms.L3_protocol_bridge.vision_request_diagnostics import record_vision_request
 
 LOGGER = logging.getLogger(__name__)
 
@@ -72,6 +73,8 @@ def prepare_attempt_wire(
 ) -> tuple[OutboundTranslation | None, str, dict[str, str], dict[str, Any], bool, str, dict[str, str], str]:
     hk_um, hk_ua, hk_hdrs = _f(cand, "hook_ua_mode"), _f(cand, "hook_user_agent"), _f(cand, "hook_headers")
     if inbound is not None and rb is not None:
+        record_vision_request(inbound.original_payload, stage="client_req", protocol=inbound.src_proto,
+                              leg=cand.leg, profile=inbound.profile)
         tr = translate_for_attempt(
             original_payload=inbound.original_payload, src_proto=inbound.src_proto, up_proto=rb.up_proto,
             leg=cand.leg, provider=cand.provider, cred=cred, session_id=inbound.session_id, sidecar=sc,
@@ -82,6 +85,7 @@ def prepare_attempt_wire(
             reasoning_effort_override=inbound.reasoning_effort_override,
             db_path=opts.db_path, snapshot_store=opts.snapshot_store,
         )
+        record_vision_request(tr.tx.payload, stage="upstream_req", protocol=tr.dst_proto, leg=cand.leg, profile=inbound.profile)
         new_iid = tr.issuer_id or eff_iid
         warnings.extend(tr.warnings)
         with suppress(OutboundCredentialError):

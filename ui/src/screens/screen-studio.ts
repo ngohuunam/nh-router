@@ -50,6 +50,7 @@ import {
   type HookFormDraft,
 } from "./screen-studio-chain";
 import { renderStudioDialogs } from "./screen-studio-dialogs";
+import { defaultTimeWindows, timeWindowsToWire, validateTimeWindows } from "./screen-studio-time-lock";
 import { handleChainItemPointerDown } from "./screen-studio-drag";
 
 interface StudioLeg {
@@ -468,9 +469,11 @@ export class NhScreenStudio extends LitElement {
     const tpl = this._templates().find((t) => t.id === tplId);
     if (!tpl) return;
     const isHeaders = presetId === "set_headers";
-    const hook: ChainHookItem = isHeaders
-      ? { type: "hook", hook_type: "set_headers", id: `hook-${Date.now()}`, headers: {} }
-      : { type: "hook", hook_type: "override_ua", id: `hook-${Date.now()}`, ua_mode: "override", user_agent: "" };
+    const hook: ChainHookItem = presetId === "time_lock"
+      ? { type: "hook", hook_type: "time_lock", id: `hook-${Date.now()}`, mode: "allow", time_windows: defaultTimeWindows() }
+      : isHeaders
+        ? { type: "hook", hook_type: "set_headers", id: `hook-${Date.now()}`, headers: {} }
+        : { type: "hook", hook_type: "override_ua", id: `hook-${Date.now()}`, ua_mode: "override", user_agent: "" };
     const items = [...getChainItems(tpl)];
     const insertIdx = items.length;
     items.push(hook);
@@ -485,7 +488,19 @@ export class NhScreenStudio extends LitElement {
     const tpl = this._templates().find((t) => t.id === tplId);
     const hd = this.hookDraft;
     if (!tpl || !hd) return;
-    const parsedHeaders = parseExtraHeadersText(hd.headers_text);
+    if (hd.hook_type === "time_lock") {
+      const errors = validateTimeWindows(hd.time_windows);
+      const invalidIndex = errors.findIndex((e) => Object.keys(e).length > 0);
+      if (!hd.time_windows.length || invalidIndex >= 0) {
+        this.hookDraft = { ...hd, time_touched: errors.flatMap((e, i) => Object.keys(e).map((key) => `${i}.${key}`)) };
+        await this.updateComplete;
+        const invalidKey = Object.keys(errors[invalidIndex] ?? {})[0];
+        this.querySelector<HTMLInputElement>(`[data-time-window="${invalidIndex}"] [data-time-field="${invalidKey}"] input`)?.focus();
+        if (!hd.time_windows.length) pushToast({ variant: "error", title: "Cần ít nhất một khoảng giờ" });
+        return;
+      }
+    }
+    const parsedHeaders = parseExtraHeadersText(hd.hook_type === "time_lock" ? "" : hd.headers_text);
     if (parsedHeaders.error) {
       pushToast({ variant: "error", title: parsedHeaders.error });
       return;
@@ -497,10 +512,14 @@ export class NhScreenStudio extends LitElement {
       type: "hook",
       hook_type: hd.hook_type,
       id: prev.id || `hook-${Date.now()}`,
-      ...(hd.hook_type === "override_ua"
-        ? { ua_mode: hd.ua_mode, ...(hd.user_agent.trim() ? { user_agent: hd.user_agent.trim() } : {}) }
-        : {}),
-      ...(Object.keys(parsedHeaders.headers).length > 0 ? { headers: parsedHeaders.headers } : {}),
+      ...(hd.hook_type === "time_lock"
+        ? { mode: hd.mode, time_windows: timeWindowsToWire(hd.time_windows) }
+        : {
+            ...(hd.hook_type === "override_ua"
+              ? { ua_mode: hd.ua_mode, ...(hd.user_agent.trim() ? { user_agent: hd.user_agent.trim() } : {}) }
+              : {}),
+            ...(Object.keys(parsedHeaders.headers).length > 0 ? { headers: parsedHeaders.headers } : {}),
+          }),
     };
     items[index] = nextHook;
     const ok = await this._commitChainItems(tplId, items, "Lưu Hook thất bại");

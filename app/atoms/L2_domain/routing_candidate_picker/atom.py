@@ -16,10 +16,10 @@ from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot
 from app.atoms.L2_domain.capability_and_gate import (
     DEFAULT_SHORT_COOLDOWN_WAIT_S,
     GateResult,
-    evaluate_leg_gate,
     is_paused_gate_reason,
 )
 from app.atoms.L2_domain.chain_expander import expand_template_chain, reorder_steps_for_requested_model
+from app.atoms.L2_domain.chain_hook_policy import evaluate_chain_leg_gate
 from app.atoms.L2_domain.request_classifier import RequestProfile
 from app.atoms.L2_domain.routing_overlay_view import (
     CandidateLegDecision,
@@ -137,12 +137,13 @@ def select_candidate_legs(
         lg = legs.get(lid)
         if lg is None:
             gr = GateResult(False, f"Leg {lid} không tồn tại")
-            cands.append(CandidateLegDecision({"id": lid}, None, gr, None, (), hk.ua_mode, hk.user_agent, hk.headers, hk.hook_ids))
+            cands.append(CandidateLegDecision({"id": lid}, None, gr, None, (), hk.ua_mode, hk.user_agent,
+                                             hk.headers, hk.effective_hook_ids, step.enabled, hk.time_locks))
             continue
         prov = provs.get(str(_v(lg, "provider_id", "")))
-        gate = evaluate_leg_gate(
+        gate = evaluate_chain_leg_gate(
             lg, prov, profile, at_utc=now_dt, short_cooldown_wait_s=short_cooldown_wait_s,
-            turn_usage=turn_usage, chain_enabled=step.enabled,
+            turn_usage=turn_usage, chain_enabled=step.enabled, time_locks=hk.time_locks,
         )
         lid_s = str(lg["id"] if isinstance(lg, Mapping) else getattr(lg, "id", ""))
         pid_s = str(lg.get("provider_id", "") if isinstance(lg, Mapping) else getattr(lg, "provider_id", ""))
@@ -161,7 +162,8 @@ def select_candidate_legs(
                 if is_leg_stop_on_turn_limit(lg):
                     cands.append(
                         CandidateLegDecision(
-                            lg, prov, gate, None, (), hk.ua_mode, hk.user_agent, hk.headers, hk.hook_ids, step.enabled,
+                            lg, prov, gate, None, (), hk.ua_mode, hk.user_agent, hk.headers,
+                             hk.effective_hook_ids, step.enabled, hk.time_locks,
                         )
                     )
                     tl_stopped_reason = gate.reason
@@ -199,7 +201,8 @@ def select_candidate_legs(
             else ()
         )
         cands.append(CandidateLegDecision(
-            lg, prov, gate, creds[0] if creds else None, creds, hk.ua_mode, hk.user_agent, hk.headers, hk.hook_ids, step.enabled,
+            lg, prov, gate, creds[0] if creds else None, creds, hk.ua_mode, hk.user_agent, hk.headers,
+            hk.effective_hook_ids, step.enabled, hk.time_locks,
         ))
     if tl_stopped_reason:
         return RouteSelection(tpl, cli, tuple(cands), 400, "client_4xx", tl_stopped_reason)

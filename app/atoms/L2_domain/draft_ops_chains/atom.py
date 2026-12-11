@@ -6,7 +6,6 @@ Tx: owner | Inputs: DbPath | Connection, InvocationContext, draft_id, chain args
 from __future__ import annotations
 
 import copy
-import json
 import secrets
 import sqlite3
 from collections.abc import Mapping, Sequence
@@ -17,6 +16,7 @@ from app.atoms.L1_persistence.repo_routing_drafts import RoutingNotFoundError, R
 from app.atoms.L1_persistence.repo_template_chains import normalize_template_items
 from app.atoms.L1_persistence.sqlite_tx import DbPath, transaction
 from app.atoms.L2_domain.chain_expander import find_template_cycles
+from app.atoms.L2_domain.draft_hook_config import normalize_draft_hook, parse_chain_json as _parse_json_obj
 from app.atoms.L2_domain.draft_ops_read import _UNSET, _find_tpl, _load_draft, _parse_int, _save_op
 
 
@@ -55,15 +55,6 @@ def mutate_leg_in_items(
             if it.get("type") == "leg" and it.get("leg_id") == lid:
                 it.pop("enabled", None) if enabled else it.__setitem__("enabled", False)
     sync_tpl_items(tpl)
-
-
-def _parse_json_obj(raw: Any, label: str) -> Any:
-    if not isinstance(raw, str) or not raw.strip():
-        return None if isinstance(raw, str) else raw
-    try:
-        return json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise RoutingRepoError(f"Invalid {label} JSON: {exc}") from exc
 
 
 def _find_item_idx(items: Sequence[Mapping[str, Any]], itype: str, *, index: int | None = None, match_id: str = "") -> int:
@@ -144,14 +135,15 @@ def add_hook(
     ua_mode: str | None = None, user_agent: str | None = None, headers: Mapping[str, Any] | str | None = None,
     headers_json: str | None = None, hook_id: str | None = None, id: str | None = None,
     label: str | None = None, position: int | None = None, pos: int | None = None, now: float | None = None,
+    mode: Any = _UNSET, time_windows: Any = _UNSET, time_windows_json: Any = _UNSET,
 ) -> dict[str, Any]:
-    hdr_val = _parse_json_obj(headers if headers is not None else headers_json, "headers")
     hid = str((hook_id or id) or "").strip() or f"hk-{secrets.token_hex(4)}"
-    raw_hk = {"type": "hook", "hook_type": hook_type, "id": hid}
-    for k, v in (("ua_mode", ua_mode), ("user_agent", user_agent), ("headers", hdr_val), ("label", label)):
-        if v is not None:
-            raw_hk[k] = v
-    norm_hk, idx = normalize_template_items({"items": [raw_hk]})[0][0], _parse_pos(position, pos)
+    fields = {"ua_mode": ua_mode, "user_agent": user_agent, "label": label, "mode": mode,
+              "headers": headers if headers is not None else headers_json,
+              "time_windows": time_windows if time_windows is not _UNSET else time_windows_json}
+    changes = {k: v for k, v in fields.items() if v is not _UNSET}
+    norm_hk = normalize_draft_hook({"type": "hook", "hook_type": hook_type, "id": hid}, changes)
+    idx = _parse_pos(position, pos)
     def _mut(_st: dict[str, Any], tpl: dict[str, Any], items: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any]]:
         if any(it.get("type") == "hook" and it.get("id") == hid for it in items):
             raise RoutingRepoError(f"Duplicate hook id: {hid}")
@@ -167,20 +159,16 @@ def update_hook(
     hook_id: str | None = None, id: str | None = None, hook_type: str | None = None,
     ua_mode: Any = _UNSET, user_agent: Any = _UNSET, headers: Any = _UNSET,
     headers_json: Any = _UNSET, label: Any = _UNSET, now: float | None = None,
+    mode: Any = _UNSET, time_windows: Any = _UNSET, time_windows_json: Any = _UNSET,
 ) -> dict[str, Any]:
     mid = str((hook_id or id) or "").strip()
+    fields = {"ua_mode": ua_mode, "user_agent": user_agent, "label": label, "mode": mode,
+              "hook_type": hook_type, "headers": headers if headers is not _UNSET else headers_json,
+              "time_windows": time_windows if time_windows is not _UNSET else time_windows_json}
+    changes = {k: v for k, v in fields.items() if v is not _UNSET}
     def _mut(_st: dict[str, Any], tpl: dict[str, Any], items: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any]]:
         hi = _find_item_idx(items, "hook", index=index, match_id=mid)
-        cur = dict(items[hi])
-        if hook_type is not None:
-            cur["hook_type"] = hook_type
-        for k, v in (("ua_mode", ua_mode), ("user_agent", user_agent), ("label", label)):
-            if v is not _UNSET:
-                cur.pop(k, None) if (v is None or (isinstance(v, str) and not v.strip())) else cur.__setitem__(k, v)
-        if (h_arg := headers if headers is not _UNSET else headers_json) is not _UNSET:
-            parsed_h = _parse_json_obj(h_arg, "headers")
-            cur.pop("headers", None) if parsed_h is None else cur.__setitem__("headers", parsed_h)
-        items[hi] = normalize_template_items({"items": [cur]})[0][0]
+        items[hi] = normalize_draft_hook(items[hi], changes)
         return {"template_id": tpl["id"], "hook": items[hi]}, items[hi]
     tpl, rev, hk = _with_tpl(conn, ctx, draft_id, "set_attribute", template_id or template, "update_hook", now, _mut)
     return _chain_res(draft_id, rev, tpl, {"hook": copy.deepcopy(hk)})
