@@ -5,7 +5,10 @@ Tx: owner | Inputs: endpoint_path, headers, payload, client, RoutingSnapshot -> 
 """
 from __future__ import annotations
 
+import asyncio
 import logging
+
+import anyio
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import replace
@@ -19,65 +22,29 @@ from app.atoms.L0_foundation.log_correlation import LogCorrelationContext, Reque
 from app.atoms.L1_persistence.snapshot_ram_cache import RoutingSnapshot
 from app.atoms.L1_persistence.sqlite_tx import DbPath
 from app.atoms.L1_persistence.turn_usage_tracker import get_turn_usage
+from app.atoms.L2_domain.session_continuity import RequestBudget
+from app.atoms.L3_protocol_bridge.bridge_error_response import _log_bridge_error
 from app.atoms.L2_domain.request_classifier import classify_request
-from app.atoms.L2_domain.routing_selector import RouteSelection, SelectorNotFoundError, select_candidate_legs
+from app.atoms.L2_domain.routing_selector import SelectorNotFoundError, select_candidate_legs
 from app.atoms.L3_protocol_bridge.bridge_client_pool import get_protocol_sidecar, resolve_client_capabilities
 from app.atoms.L3_protocol_bridge.bridge_diagnostics import emit_attempt_bridge_warnings
 from app.atoms.L3_protocol_bridge.inbound_adapter import (adapt_inbound_request, extract_user_prompt_preview,
     resolve_session_id, resolve_turn_id)
 from app.atoms.L3_protocol_bridge.stream_live_sse import iter_live_sse_stream
 from app.atoms.L3_protocol_bridge.stream_log_flusher import (_JSON_HDRS, _SSE_HDRS, BridgedResponse, ShieldedLogFlusher,
-    StreamBridgeError, StreamPreByteFailure, _build_log_bundle, _f, _merge_hdrs, build_request_logged_sse_event,
-    flush_proxy_log_sync, format_sse_error_event)
+    StreamPreByteFailure, _build_log_bundle, _f, _merge_hdrs)
 from app.atoms.L3_protocol_bridge.stream_sse_consumer import _PrimedStreamIter, consume_upstream_stream, translate_non_stream_response
-from app.atoms.L3_protocol_bridge.upstream_http_executor import (AttemptTrace, ExecutionOptions, OpenUpstreamStream, StreamConcurrencyError,
+from app.atoms.L3_protocol_bridge.upstream_http_executor import (ExecutionOptions, OpenUpstreamStream, StreamConcurrencyError,
     StreamConsumerResult, execute_media_passthrough, execute_upstream_request)
 from app.atoms.L3_protocol_bridge.wire_trace_recorder import last_dispatched_attempt, record_wire_trace_event
 LOGGER = logging.getLogger(__name__)
-
-async def _log_bridge_error(
-    *, request_id: str, client: Any, snapshot: RoutingSnapshot, eff_db: DbPath | None,
-    on_request_logged: Callable[[dict[str, Any]], Any] | None, t0: float,
-    st: int, cat: str, ec: str, em: str, body: dict[str, Any] | None,
-    sid: str, tid: str, rt: str = "TEXT_TOOL", sel: RouteSelection | None = None,
-    atts: tuple[AttemptTrace, ...] = (), pfx: str = "", up: str = "",
-    secs: tuple[str, ...] = (), rh: Mapping[str, str] | None = None, warns: tuple[DiagnosticWarning, ...] = (),
-    trc_id: str = "", sess_src: str = "", turn_src: str = "", src_proto: str = "",
-    req_pay: Mapping[str, Any] | None = None, is_st: bool = False, err_ws: Any = None,
-    stream_wt: Mapping[str, Any] | None = None, prior_session_turns: int = 0,
-) -> BridgedResponse:
-    if atts or warns:
-        emit_attempt_bridge_warnings(
-            LOGGER, atts, fallback_warnings=warns, request_id=request_id, default_stage="error", known_secrets=secs
-        )
-    last_a = last_dispatched_attempt(atts)
-    record_wire_trace_event(
-        src_proto=src_proto, dst_proto=last_a.dst_proto if last_a else "", is_stream=is_st,
-        stream_started=False, client_req_payload=req_pay, error_wire_shape=err_ws, stream_wire_trace=stream_wt,
-        outcome_category=cat, status_code=st, error_class=ec, attempts=atts,
-        leg_id=last_a.leg_id if last_a else "", provider_id=last_a.provider_id if last_a else "", known_secrets=secs,
-    )
-    ld, ad = _build_log_bundle(
-        request_id=request_id, session_id=sid, turn_id=tid, client=client, request_type=rt,
-        selection=sel, attempts=atts, outcome_category=cat, status_code=st, error_class=ec,
-        error_message=em, latency_ms=(time.perf_counter() - t0) * 1000.0,
-        config_version=snapshot.version, prefix_hash=pfx, user_prompt=up, known_secrets=secs,
-        trace_id=trc_id, session_source=sess_src, turn_source=turn_src, src_proto=src_proto,
-        prior_session_turns=prior_session_turns,
-    )
-    if eff_db is not None or on_request_logged is not None:
-        await ShieldedLogFlusher(eff_db, ld, ad, secs, on_request_logged).flush_once()
-    return BridgedResponse(
-        False, st, False, _merge_hdrs(rh, _JSON_HDRS), body, outcome_category=cat, attempts=atts,
-        warnings=warns, request_id=request_id, session_id=sid, turn_id=tid, trace_id=trc_id,
-    )
 
 async def bridge_proxy_request(
     *, endpoint_path: str, headers: Mapping[str, str] | None, payload: Mapping[str, Any],
     client: Any, snapshot: RoutingSnapshot, request_id: str, db_path: DbPath | None = None,
     snapshot_store: Any = None, http_client: httpx.AsyncClient | None = None, sidecar: SidecarStore | None = None,
     on_request_logged: Callable[[dict[str, Any]], Any] | None = None,
-    buffer_stream: bool = False, options: ExecutionOptions | None = None,
+    buffer_stream: bool = False, options: ExecutionOptions | None = None, continuity: RequestBudget | None = None,
 ) -> BridgedResponse:
     t0 = time.perf_counter()
     opts = ExecutionOptions(db_path=db_path, snapshot_store=snapshot_store, inbound_headers=headers) if options is None else replace(
@@ -88,6 +55,8 @@ async def bridge_proxy_request(
     eff_db = opts.db_path
     sc = sidecar if sidecar is not None else get_protocol_sidecar()
     cid = str(_f(client, "id", ""))
+    budget = continuity or opts.continuity or RequestBudget.for_client(cid)
+    opts = replace(opts, continuity=budget)
     path = urlsplit(str(endpoint_path or "")).path.rstrip("/") or "/"
     is_media = path in ("/v1/images/generations", "/v1/videos/generations")
     def_sid, def_tid, prior_turns = f"sess_{request_id}", f"single_{request_id}", 0
@@ -97,6 +66,7 @@ async def bridge_proxy_request(
     trc_id = sanitize_trace_id(raw_trace, fallback_request_id=request_id)
     req_ctx = LogCorrelationContext(request_id=request_id, trace_id=trc_id, client_id=cid, stage="http")
     with bind_log_context(req_ctx, collector=RequestEventCollector()):
+        budget.event("NH_REQUEST_DEADLINE_STARTED")
         try:
             if is_media:
                 raw_m = payload.get("model")
@@ -121,12 +91,16 @@ async def bridge_proxy_request(
             prior_turns = tu.session_prior_turns
             sel = select_candidate_legs(snapshot, prof, client_id=cid, requested_model=req_model, turn_usage=tu)
         except (StatelessGuardError, InvalidProtocolPayloadError) as exc:
+            budget.outcome = 'invalid_payload'
+            budget.finish(exc.http_status, 'preflight')
             return await _log_bridge_error(
                 request_id=request_id, client=client, snapshot=snapshot, eff_db=eff_db, on_request_logged=on_request_logged,
                 t0=t0, st=exc.http_status, cat="client_4xx", ec="4xx", em=str(exc), body=exc.to_error_dict(),
                 sid=def_sid, tid=def_tid, trc_id=trc_id, src_proto=src_p, req_pay=payload,
             )
         except SelectorNotFoundError as exc:
+            budget.outcome = 'unassigned_type'
+            budget.finish(422, 'preflight')
             return await _log_bridge_error(
                 request_id=request_id, client=client, snapshot=snapshot, eff_db=eff_db, on_request_logged=on_request_logged,
                 t0=t0, st=422, cat="unassigned_type", ec="4xx", em=str(exc), sid=sid, tid=tid, rt=prof.request_type,
@@ -138,16 +112,18 @@ async def bridge_proxy_request(
             from app.atoms.L3_protocol_bridge.stream_recovery_budget import resolve_stream_recovery
             recovery = resolve_stream_recovery(replace(opts, session_id=sid, turn_id=tid, turn_source=turn_src), cid, sel, c_stream)
             buffer_stream = buffer_stream or recovery is not None
+            mode = "buffered" if buffer_stream and c_stream else ("live" if c_stream else "json")
             ccaps = resolve_client_capabilities(src_p)
             async def _buf(os_obj: OpenUpstreamStream) -> StreamConsumerResult:
                 return await consume_upstream_stream(
-                    os_obj, src_proto=src_p, session_id=sid, sidecar=sc, client_caps=ccaps, bridge_to_json=not c_stream, recovery=recovery
+                    os_obj, src_proto=src_p, session_id=sid, sidecar=sc, client_caps=ccaps,
+                    bridge_to_json=not c_stream, recovery=recovery, continuity=budget
                 )
             async def _prime_live(os_obj: OpenUpstreamStream) -> StreamConsumerResult:
                 gen = iter_live_sse_stream(
                     os_obj, inbound=inbound, selection=sel, client_caps=ccaps, sidecar=sc,  # type: ignore[arg-type]
                     db_path=eff_db, on_request_logged=on_request_logged, start_mono=t0,
-                    config_version=snapshot.version, client=client, prior_session_turns=prior_turns,
+                    config_version=snapshot.version, client=client, prior_session_turns=prior_turns, continuity=budget,
                 )
                 try:
                     first = await gen.__anext__()
@@ -175,7 +151,19 @@ async def bridge_proxy_request(
                     consumer = _buf if (buffer_stream or not c_stream) else _prime_live
                     out = await execute_upstream_request(inbound, sel, http_client=http_client, sidecar=sc, options=opts,
                         stream_consumer=consumer, non_stream_translator=_non_stream)
+            except asyncio.CancelledError:
+                budget.finish(499, mode)
+                with anyio.CancelScope(shield=True):
+                    await _log_bridge_error(
+                        request_id=request_id, client=client, snapshot=snapshot, eff_db=eff_db, on_request_logged=on_request_logged,
+                        t0=t0, st=499, cat="final_error", ec="client_disconnected", em="Downstream cancelled", body=None,
+                        sid=sid, tid=tid, rt=prof.request_type, sel=sel, pfx=pfx, trc_id=trc_id, sess_src=sess_src,
+                        turn_src=turn_src, src_proto=src_p, is_st=bool(c_stream), prior_session_turns=prior_turns,
+                    )
+                raise
             except StreamConcurrencyError as exc:
+                budget.outcome = 'stream_capacity'
+                budget.finish(503, mode)
                 return await _log_bridge_error(
                     request_id=request_id, client=client, snapshot=snapshot, eff_db=eff_db, on_request_logged=on_request_logged,
                     t0=t0, st=503, cat="final_error", ec="5xx", em=str(exc), body={"error": {"message": str(exc), "code": exc.code}},
@@ -184,6 +172,9 @@ async def bridge_proxy_request(
                 )
 
             if not out.ok:
+                if recovery is not None and recovery.limit is not None:
+                    budget.outcome = recovery.limit.code
+                budget.finish(out.status_code, mode)
                 return await _log_bridge_error(
                     request_id=request_id, client=client, snapshot=snapshot, eff_db=eff_db, on_request_logged=on_request_logged,
                     t0=t0, st=out.status_code, cat=out.outcome_category, ec=out.final_error_class, em=out.final_error_message,
@@ -193,6 +184,7 @@ async def bridge_proxy_request(
                     err_ws=out.error_wire_shape, stream_wt=out.stream_wire_trace, prior_session_turns=prior_turns,
                 )
             if out.buffered_stream is not None and out.buffered_stream.live_iter is not None:
+                budget.headers()
                 return BridgedResponse(
                     True, 200, True, _merge_hdrs(out.response_headers, _SSE_HDRS), stream_iter=out.buffered_stream.live_iter,
                     outcome_category=out.outcome_category, attempts=out.attempts, warnings=out.warnings,
@@ -233,6 +225,8 @@ async def bridge_proxy_request(
                 provider_id=str(_f(out.provider, "id", "") or (eff_att.provider_id if eff_att else "")),
                 known_secrets=out.known_secrets,
             )
+            budget.semantic("completion")
+            budget.finish(200, mode)
             ld, ad = _build_log_bundle(
                 request_id=request_id, session_id=sid, turn_id=tid, client=client, request_type=prof.request_type,
                 selection=sel, attempts=out.attempts, ok_leg=out.leg, ok_prov=out.provider, ok_gate=out.gate, ok_proto=up_p,

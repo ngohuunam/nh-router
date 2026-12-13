@@ -62,13 +62,14 @@ def observed_stream_translators(monkeypatch):
 
 
 class OfflineExchange:
-    def __init__(self, tmp_path, *, scripts, policies=None, legs=None):
+    def __init__(self, tmp_path, *, scripts, policies=None, legs=None, provider_extra=None):
         self.key = Fernet.generate_key()
         self.db = tmp_path / "acceptance.sqlite"
         init_database(self.db)
         self.snap, self.cli = _make_snapshot_route(aead_key=self.key, client_id="cli-acceptance", legs_spec=legs or [
             {"leg_id": "sticky", "protocol": "openai_responses", "base_url": "https://93.184.216.34",
-             "model_id": "gpt-5", "provider_pcaps": {"origin_protocol": "openai_responses"}}])
+             "model_id": "gpt-5", "provider_pcaps": {"origin_protocol": "openai_responses"},
+             "provider_extra": provider_extra or {}}])
         self.scripts, self.requests, self.streams = scripts, [], []
         self.sidecar = RecordingSidecar()
         self.options = ExecutionOptions(aead_key=self.key, db_path=self.db, ssrf_resolve_dns=False,
@@ -121,8 +122,9 @@ def test_live_reasoning_120_deltas_one_terminal_no_completion(tap):
     "Upstream response stream was interrupted",
     "Synthetic response body ended unexpectedly",
 ], ids=["upstream_error", "upstream_stream_read_error-exact", "upstream_stream_read_error-alternate"])
+@pytest.mark.parametrize('activation', ['policy', 'provider'])
 def test_buffer_failed_text_tools_sidecar_excluded_success_identity_only(
-    tmp_path, tap, read_error_message, observed_stream_translators,
+    tmp_path, tap, read_error_message, observed_stream_translators, activation,
 ):
     failed = response_frames(marker="FAILED_ONLY", tools=True)
     if read_error_message is not None:
@@ -130,7 +132,9 @@ def test_buffer_failed_text_tools_sidecar_excluded_success_identity_only(
                     "message": read_error_message, "param": None}
         failed[-1] = f"event: error\ndata: {json.dumps(terminal)}\n\n".encode()
     good = response_frames(marker="SUCCESS_ONLY", success=True, tools=True)
-    exchange = OfflineExchange(tmp_path, scripts=[failed, good], policies=(policy(),))
+    exchange = OfflineExchange(tmp_path, scripts=[failed, good],
+        policies=(policy(),) if activation == 'policy' else None,
+        provider_extra={'buffered_stream_recovery': True} if activation == 'provider' else None)
     exchange.payload["input"].insert(0, {"type": "reasoning", "id": "rs_previous",
         "encrypted_content": "ENC_PREVIOUS_SYNTHETIC", "summary": []})
     if not tap:

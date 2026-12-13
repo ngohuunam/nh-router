@@ -54,7 +54,7 @@ class ExecutionOptions:
     turn_source: str = ""
     stream_recovery_policies: tuple[Any, ...] | None = None
     stream_recovery_budget: Any = None
-
+    continuity: Any = None
 
 @dataclass(frozen=True, slots=True)
 class AttemptTrace:

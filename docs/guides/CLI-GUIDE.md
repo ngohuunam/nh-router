@@ -1,7 +1,8 @@
 # Sổ Tay CLI `nhctl` (CLI Guide)
 
-> **Cập nhật:** `2026-11-26` · **Đối tượng:** Người dùng kỹ thuật, DevOps automation & AI Coding Agents.  
-> **Lưu ý trạng thái:** CLI `nhctl` (`L4a_cli`, `22/22` tool parity + `nhctl tray` + chẩn đoán logging `trace` / `diagnostics` / `system` + Turn Limit & Chain Hooks `v0.4.0–0.4.8`: `--ua-mode`, `--user-agent`, `--headers-json`, `--max-requests-per-turn`, `--allow-requests-per-turn`, `--turn-limit-scope`, `--turn-limit-patterns-json`, `nhctl key update --status`, `nhctl draft hook|subchain`, `--turn-requests`, và `error-script` lớp `turn_limit`) đã được triển khai và kiểm chứng đầy đủ theo [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md), [`docs/backend/LOGGING-SPEC.md`](../backend/LOGGING-SPEC.md) và [`docs/backend/TURN-LIMIT-SPEC.md`](../backend/TURN-LIMIT-SPEC.md).
+> **Cập nhật:** `2026-12-11` · **Đối tượng:** Người dùng kỹ thuật, DevOps automation & AI Coding Agents.
+>
+> **Hướng dẫn phiên bản 0.7.15:** `nhctl provider add|update` có `--buffered-stream-recovery` và `--no-buffered-stream-recovery`; cờ vắng khi update giữ giá trị hiện tại. Xem [STREAM-RECOVERY](../backend/STREAM-RECOVERY.md) để hiểu precedence và budget.
 
 ---
 
@@ -85,6 +86,9 @@ nhctl leg add --id A-1 --provider prov-openai --name "GPT Main" --model gpt-5 --
 nhctl key add --leg A-1 --type api_key --label "Primary" --secret "sk-..." --json
 nhctl key update <cred_id> --max-requests-per-turn 6 --turn-limit-scope session --status active --json
 nhctl provider update prov-openai --ua-mode override --user-agent "HermesAgent/1.0" --max-requests-per-turn 20 --turn-limit-scope turn --turn-limit-patterns-json '["max turns"]' --json
+# Tắt mặc định; provider opt-in giữ stream đến completion, tăng first-token latency, tối đa 1 retry nếu chưa có env policy khớp
+nhctl provider update prov-openai --buffered-stream-recovery --json
+nhctl provider update prov-openai --no-buffered-stream-recovery --json
 nhctl leg update A-1 --max-requests-per-turn 12 --allow-requests-per-turn 10 --turn-limit-scope session --json
 nhctl key test <cred_id> --json
 ```

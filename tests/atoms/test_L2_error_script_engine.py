@@ -25,6 +25,15 @@ from app.atoms.L2_domain.error_script_engine import (
 )
 
 
+def test_loop_skips_custom_rule_and_key_mutations():
+    from app.atoms.L2_domain.error_script_engine import FailureClassification
+    script = {'custom_rules': [{'id': 'any', 'enabled': True, 'status_codes': [400],
+        'steps': [{'action': 'mark_key_dead'}, {'action': 'next_key'}]}]}
+    cls = FailureClassification('5xx', 'upstream_route_loop', 400, force_next_leg=True)
+    dec = step_error_script(ErrorScriptCursor('leg', 'key', 1, ('key',)), cls, script, ['key', 'other'])
+    assert dec.directive == 'next_leg' and not dec.mutations and not dec.matched_rule_id
+
+
 def test_presets_and_constants_match_ui_and_repo() -> None:
     assert MAX_ATTEMPTS_PER_LEG == 6
     assert MAX_TOTAL_ATTEMPTS == 24

@@ -6,7 +6,8 @@ Tx: none
 CLI: none
 Tool: set_error_script
 Test File: tests/atoms/test_L2_error_script_engine.py
-Verified At: 2026-11-26 23:05
+Verified At: 2026-12-13 15:24 Asia/Saigon
+Passed: `9/9` (offline only, no rollout)
 
 ## 1. Trách Nhiệm Nguyên Tử
 Chuẩn hóa và hợp lệ hóa Error Script đa định dạng (`standard`, `persistent`, `fail_fast`, `custom`; UI dict `NhErrorScriptMap`, CLI list `[{on, action, times?, seconds?, then?}]`, và bước dạng chuỗi `"retry(1)"` / `"cooldown_key(15s)"`), phân loại lỗi upstream có thứ tự (bảo vệ key subscription qua `provider_quota_exhausted`), vận hành máy trạng thái con trỏ `ErrorScriptCursor` với giới hạn `6`/`24` và kiểm tra `key_generation`, đồng thời lọc bí mật khỏi thông điệp lỗi qua `L0/crypto_aead.redact_secrets`. Được gọi bởi `L2/routing_selector`, `L2/draft_ops_engine`, `L2/draft_verify_commit`, và `L3/upstream_http_executor`.
@@ -25,6 +26,7 @@ Chuẩn hóa và hợp lệ hóa Error Script đa định dạng (`standard`, `p
   - `sanitize_error_message(message: str | BaseException | None, *, known_secrets: Iterable[str] = (), max_length: int = 2000) -> str`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- A route loop always skips custom rules, retries, credential mutations and key rotation. The global cap may still force stop.
 - `normalize_error_script`: giữ nguyên lớp rỗng tường minh (ví dụ `{"5xx": []}`) để `validate_error_script` bắt lỗi; từ chối tên lớp lỗi, action hoặc JSON không hợp lệ bằng `ErrorScriptValidationError`.
 - `validate_error_script(script) -> (errors, warnings)`: bắt buộc đủ 6 lớp không rỗng; bước cuối phải là `next_leg` hoặc `stop`; `mark_key_dead` không được đứng cuối và phải theo sau bởi `next_key`/`next_leg`/`stop`; `stream_error` chứa `retry` phát sinh warning.
 - `classify_upstream_failure`: thứ tự ưu tiên `stream_started` (`stream_error`, `force_stop=True`) -> timeout (`timeout`) -> `402`/`401`/`403` (subscription + `402`/hết tiền -> `provider_quota_exhausted` kèm `next_reset_ts(reset_day)` và `force_next_leg=True`, không đánh dấu key dead; topup + `402`/hết tiền -> `key_exhausted`; `401`/`403` khác -> `credential_failure`) -> `429` -> `4xx` (`is_client_4xx=True`) -> `5xx`/lỗi mạng.
@@ -33,4 +35,4 @@ Chuẩn hóa và hợp lệ hóa Error Script đa định dạng (`standard`, `p
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_error_script_engine.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `8/8` (`test_L2_error_script_engine.py`) (`atom.py` = 207 dòng)
+- Historical result before continuity work was `8/8`.

@@ -9,7 +9,6 @@ import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
-from typing import Any
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
@@ -248,7 +247,9 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
+        from app.atoms.L2_domain.continuity_policy import parse_policy
         live_settings = get_settings()
+        parse_policy(live_settings.session_continuity_json)
         eff_db: DbPath = resolve_db_path(db_path if db_path is not None else live_settings.db_path)
         loop: asyncio.AbstractEventLoop | None = None
         log_writer: AsyncSqliteLogWriter | None = None

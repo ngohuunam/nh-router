@@ -1,0 +1,98 @@
+"""[ATOM] L2_domain/error_script_evidence — Shared structured HTTP and SSE failure evidence
+Layer: L2_domain
+CLI: none | Tool: none
+Tx: none | Inputs: upstream HTTP envelope or terminal mapping -> Outputs: ErrorEvidence
+"""
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+
+_AUTH = re.compile(r'auth|permission|forbidden|invalid[ _-]?(?:api[ _-]?)?key|access.denied|client_not_allowed', re.I)
+_QUOTA = re.compile(
+    r'quota|rate[ _-]?limit|resource.exhausted|too.many.requests|insufficient.(credit|funds|balance)|payment.required', re.I)
+_INVALID = re.compile(r'policy|safety|content.filter|invalid|bad.request|context.length|token.limit|not.found|malformed|unsupported', re.I)
+_SERVER = re.compile(
+    r'\b(?:server_error|internal_error|overloaded|unavailable|transient|relay|5\d\d)\b|unable to forward upstream stream', re.I)
+_TIMEOUT = re.compile(r'timeout|timed.out|deadline.exceeded', re.I)
+_LOOP = 'request_loop_detected'
+_RELAY = ('upstream_error', 'upstream_stream_read_error')
+_FIELDS = ('code', 'type', 'status_code', 'status', 'http_status')
+
+
+@dataclass(frozen=True, slots=True)
+class ErrorEvidence:
+    status: int
+    wire_code: str
+    loop: bool = False
+    relay: bool = False
+
+
+def _mapping(value: Any) -> Mapping[str, Any]:
+    return value if isinstance(value, Mapping) else {}
+
+
+def _envelope(body: Any) -> Mapping[str, Any]:
+    if isinstance(body, (str, bytes)):
+        try:
+            return _mapping(json.loads(body))
+        except (ValueError, RecursionError):
+            return {}
+    return _mapping(body)
+
+
+def classify_evidence(body: Any, *, http_status: int = 0, message: str = '', error_class: str = 'stream_error') -> ErrorEvidence:
+    """Only structured error fields can make an HTTP 400 eligible for relay recovery."""
+    root = _envelope(body)
+    response = _mapping(root.get('response'))
+    error = _mapping(root.get('error'))
+    nested = _mapping(response.get('error'))
+    cause = error if http_status else nested or error or root
+    loop = cause.get('code') == _LOOP and http_status in (0, 400)
+    fields = [str(part[key]) for part in (root, response, error, nested) for key in _FIELDS
+              if isinstance(part.get(key), (str, int)) and not (loop and key == 'type' and part[key] == 'invalid_request_error')]
+    statuses = [int(value) for value in fields if re.fullmatch('[45][0-9]{2}', value)]
+    descriptions = [str(part.get('message') or '') for part in (root, response, error, nested)]
+    if not root and isinstance(body, str):
+        descriptions.append(body)
+    detail = re.sub(r'\b[\w-]+(?:\.[\w-]+)+\b', '', ' '.join([*descriptions, message]))
+    # A relay-side 5xx must not become a client denial because of quoted wording.
+    text = ' '.join([*fields] if http_status >= 500 else [*fields, detail, error_class])
+    if http_status in (401, 403) or any(s in (401, 403) for s in statuses) or _AUTH.search(text):
+        return ErrorEvidence(401, 'authentication_error')
+    if http_status in (402, 429) or any(s in (402, 429) for s in statuses) or _QUOTA.search(text):
+        return ErrorEvidence(429, 'rate_limit_exceeded')
+    denied = next((s for s in statuses if s < 500 and not (loop and s == 400)), 0)
+    if denied or _INVALID.search(text) or 400 < http_status < 500:
+        return ErrorEvidence(denied or 400, 'invalid_request_error')
+    if loop:
+        return ErrorEvidence(502, 'server_error', loop=True)
+    relay = cause.get('code') in _RELAY or cause.get('type') == 'upstream_error' and not cause.get('code')
+    if http_status == 400:
+        return ErrorEvidence(502, 'server_error', relay=True) if relay else ErrorEvidence(400, 'invalid_request_error')
+    if error_class == 'timeout' or _TIMEOUT.search(text):
+        return ErrorEvidence(504, 'server_error')
+    if statuses or relay or _SERVER.search(text) or error_class in ('transport_error', 'truncated'):
+        return ErrorEvidence(next(iter(statuses), 502), 'server_error', relay=relay)
+    return ErrorEvidence(0, 'stream_error')
+
+
+def allow_rc11(status_code: int, body: Any) -> bool:
+    return status_code == 400 and not classify_evidence(body, http_status=status_code).loop
+
+
+def legacy_pool_mismatch(body_text: str) -> bool:
+    """Keep the known live compatibility cases without accepting generic relay wording."""
+    root = _envelope(body_text)
+    cause = _mapping(root.get('error'))
+    message = str(cause.get('message', '') if root else body_text).lower()
+    if not ('requires responses for tool calls' in message and 'this account only supports' in message or
+            'encrypted content' in message and ('could not be verified' in message or 'could not be decrypted' in message)):
+        return False
+    if root and cause.get('type') == 'invalid_request_error':
+        root = {**root, 'error': {**cause, 'type': ''}}
+    result = classify_evidence(root or message)
+    return not (400 <= result.status < 500)

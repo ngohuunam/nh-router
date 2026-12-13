@@ -1,6 +1,8 @@
-# Terminal SSE và buffered recovery — nh-router 0.7.10
+# Terminal SSE và buffered recovery — nh-router 0.8.0
 
-Cập nhật: 2026-12-07. Bản tích hợp 0.7.10 giữ hợp đồng recovery 0.7.9; kết quả test/build và Node/Vite/Vitest mới tại [CHANGELOG 0.7.10](../../CHANGELOG.md#0710--2026-12-07). Bằng chứng 0.7.7 ngày 2026-12-06 giữ riêng ở §5; bản vá exact read-error 0.7.8 ở §6; chốt 0.7.9 và đính chính caller regression ở §7. Phạm vi source/router và nghiệm thu offline; không phải xác nhận đã triển khai lên process đang phục vụ. Hồ sơ nguồn: [INV-20261206-001](../investigations/cases/INV-20261206-001-xing5-postcommit-upstream-failure-harness-recovery.md).
+Cập nhật: 2026-12-13. 0.8.0 thay `failure_policy` dựa trên HTTP status thô bằng shared classification (§9) và đặt buffered dưới request deadline chung; hợp đồng live/buffered ở §1–§3 không đổi. Xem [SESSION-CONTINUITY](SESSION-CONTINUITY.md).
+
+Cập nhật lịch sử: 2026-12-11. Bản vá 0.7.15 bổ sung provider-level opt-in `extra.buffered_stream_recovery`; xem §2.1 cho precedence, default budget và phạm vi. Lịch sử tích hợp 0.7.10 giữ hợp đồng recovery 0.7.9; kết quả test/build và Node/Vite/Vitest ghi tại [CHANGELOG](../../CHANGELOG.md#0715--2026-12-11). Bằng chứng 0.7.7 ngày 2026-12-06 giữ riêng ở §5; bản vá exact read-error 0.7.8 ở §6; chốt 0.7.9 và đính chính caller regression ở §7. Phạm vi source/router và nghiệm thu offline; không phải xác nhận đã triển khai lên process đang phục vụ. Hồ sơ nguồn: [INV-20261206-001](../investigations/cases/INV-20261206-001-xing5-postcommit-upstream-failure-harness-recovery.md).
 
 ## 1. Hợp đồng live mặc định
 
@@ -22,17 +24,28 @@ Cấu hình thuộc router, không thuộc Harness. Ví dụ cho môi trường 
 $env:NH_STREAM_RECOVERY_POLICIES = '[{"name":"responses-buffered","client_ids":["client-id-can-bao-ve"],"leg_ids":["leg-id-dich"],"max_bytes":8388608,"max_duration_s":120,"max_retries":1}]'
 ```
 
-Đây là ví dụ identifier, không hardcode client cụ thể. JSON là list policy có tên duy nhất; mỗi policy cần ít nhất một scope `client_ids` hoặc `leg_ids`. Scope dùng exact IDs, không wildcard; khi cung cấp cả hai phải khớp cả hai. Policy đầu khớp client và leg đầu tiên đủ static/runtime gate, provider và usable credential được chọn cho request streaming, sau đó giữ chế độ buffered trong toàn bộ đường retry/fallback của request đó. Non-stream/media không tự chuyển sang chế độ này. `ExecutionOptions.stream_recovery_policies` cho phép caller nội bộ truyền tuple policy đã xác thực; tuple rỗng vô hiệu hóa và `None` dùng cấu hình môi trường.
+**Phạm vi lỗi và hạn chế cấu hình (đính chính2026-12-11, cập nhật 0.8.0):** lỗi transient sau content boundary không phụ thuộc client/leg IDs. Cơ chế classifier/buffer/retry dùng chung; scope nhỏ chỉ là công cụ canary/override. Từ 0.8.0 có thêm policy toàn cục: đúng một policy được phép khai báo `"global": true` (không kèm scope nào), dùng làm fallback sau khi đã xét mọi policy khớp scope. Vẫn không nhận `*` và vẫn từ chối khi vừa có scope vừa `global: true`; xem §9.1 cho precedence đầy đủ. Hướng mở rộng cho mọi đường streaming vẫn cần nghiệm thu từng đường IO/client. Xem [INV-20261211-004 §6](../investigations/cases/INV-20261211-004-xing9-transient-failure-harness-interruption.md#6-phán-quyết-đề-xuất-hướng-xử-lý--giải-pháp--hành-động-đã-thực-hiện). Budget240s tính từ một ca27s không đủ cho failure330s; không coi đó là sizing chung.
+
+Đây là ví dụ identifier, không hardcode client cụ thể. JSON là list policy có tên duy nhất; mỗi policy cần ít nhất một scope `client_ids` / `leg_ids` / `provider_ids` hoặc khai báo `"global": true`. Scope dùng exact IDs, không wildcard; khi cung cấp nhiều scope phải khớp tất cả. Policy đầu khớp client và leg đầu tiên đủ static/runtime gate, provider và usable credential được chọn cho request streaming, sau đó giữ chế độ buffered trong toàn bộ đường retry/fallback của request đó. Non-stream/media không tự chuyển sang chế độ này. `ExecutionOptions.stream_recovery_policies` cho phép caller nội bộ truyền tuple policy đã xác thực; tuple rỗng vô hiệu hóa và `None` dùng cấu hình môi trường.
 
 | Trường | Mặc định | Kiểm tra |
 |---|---:|---|
 | `name` | bắt buộc | identifier 1–64 ký tự, tên duy nhất |
-| `client_ids`, `leg_ids` | `[]` | exact ID, không trùng/trống/wildcard hoặc khoảng trắng đầu/cuối; ít nhất một scope |
+| `client_ids`, `leg_ids`, `provider_ids` | `[]` | exact ID, không trùng/trống/wildcard hoặc khoảng trắng đầu/cuối; cần ít nhất một scope **hoặc** `global: true`, không cả hai |
+| `global` | `false` | boolean; đúng một policy toàn cục, là fallback sau khi không policy nào khớp scope |
 | `max_bytes` | 8 MiB | integer 1..256 MiB; cộng bytes upstream và bytes SSE đã dịch, qua mọi attempt |
 | `max_duration_s` | 120 | hữu hạn, >0 và ≤3600; deadline chung cho prepare/HTTP/consume/retry/fallback |
 | `max_retries` | 1 | integer 0..4; số lượt dispatch thêm tối đa, gồm retry và fallback |
 
 Policy sai bị từ chối trước dispatch upstream. Không thay schema DB/catalog hoặc contract context; không cắt lịch sử/tools/context để vào budget.
+
+### 2.1 Provider-level opt-in (0.7.15)
+
+Bật/tắt tại `Providers → [provider] → Phục hồi stream bằng bộ đệm` hoặc CLI `nhctl provider add|update --buffered-stream-recovery` / `--no-buffered-stream-recovery`. Trạng thái lưu như boolean `extra.buffered_stream_recovery`; mặc định thiếu/tắt là `false`. API provider POST/PATCH dùng cùng trường trong `extra`; giá trị không phải boolean bị từ chối, update vẫn giữ các extra không liên quan. Web UI chỉ gửi khóa này khi tạo với switch bật hoặc khi người dùng đổi switch; không chèn `false` vào provider chưa từng bật. Không cần migration DB.
+
+Toggle chỉ áp dụng cho request streaming khi provider đó thuộc candidate đầu tiên vượt qua routing gates, provider status và credential eligibility. Bật nó chọn policy mặc định 8 MiB tổng upstream+translated bytes, deadline chung 120 giây và tối đa một dispatch thêm (thường là retry cùng `(leg_id, cred_id)`). Không thay payload; giữ mode buffered tới hết retry/fallback. Nội dung/tool output chỉ gửi sau completion hợp lệ, nên thời gian chờ trước output tăng; retry có thể thêm latency và chi phí ngay cả khi attempt lỗi không có usage. Toggle không đảm bảo phục hồi nếu upstream lỗi liên tục.
+
+Precedence (0.8.0): policy khớp chính xác `provider_ids` + `leg_ids` + `client_ids` trước → một policy `global: true` → strict `true` trên `provider.extra.buffered_stream_recovery` → không buffer. `ExecutionOptions.stream_recovery_policies` dạng tuple nội bộ được ưu tiên cao hơn: tuple rỗng tắt recovery, tuple có policy là override; `None` mới xét env rồi provider. Non-stream requests không bật bằng toggle. Hạn chế Codex OAuth, upstream non-stream, disconnect/deadline, không-heartbeat và rollout vẫn theo các mục dưới; không có config/runtime live nào được tự bật bởi UI save ngoài hành vi catalog tiêu thụ snapshot mới.
 
 ## 3. Vòng đời buffered
 
@@ -44,7 +57,7 @@ Cờ upstream đã phát bytes được tách khỏi việc router đã phát n�
 
 **Phạm vi được hỗ trợ:** buffered recovery từ chối credential Codex OAuth với `400 / buffer_unsupported_credential` vì đường refresh hiện tại là đồng bộ, không thể cam kết hủy socket theo deadline. Leg buộc upstream non-stream cũng bị từ chối trước HTTP với `400 / buffer_requires_upstream_stream`, thay vì đi qua đường JSON chưa được nghiệm thu về buffer/sidecar. Không âm thầm chuyển live, sửa payload/token hoặc phạt key. Muốn mở rộng các trường hợp này cần đường IO có thể hủy được và nghiệm thu riêng; đường mặc định khi không chọn policy giữ hành vi hiện có. Deadline tính cả thời gian prepare đồng bộ và được kiểm trước dispatch; CPU đồng bộ tuân theo cơ chế cooperative của event loop.
 
-HTTP chờ kết quả trước headers; không heartbeat. Vì vậy khi thất bại có thể trả HTTP lỗi thật; client/proxy phải có thời gian chờ headers đủ dài cho giới hạn đã chọn. Theo dõi ASGI disconnect trong thời gian chờ, hủy tác vụ upstream và chờ cleanup. Sau khi chuyển iterator live thì `ClosingStreamingResponse` tiếp quản việc đóng. Không thay status sau khi headers đã commit.
+HTTP chờ kết quả trước headers. Từ 0.8.0, nếu client opt-in `heartbeat_s`, thời gian chờ này được giữ sống bằng SSE comment `: keepalive` do `L4b_http/http_proxy_heartbeat` phát; khi không opt-in thì không heartbeat và client/proxy phải có thời gian chờ headers đủ dài cho giới hạn đã chọn. Theo dõi ASGI disconnect trong thời gian chờ, hủy tác vụ upstream và chờ cleanup. Sau khi chuyển iterator live thì `ClosingStreamingResponse` tiếp quản việc đóng. Không thay status sau khi headers đã commit.
 
 Giữ burst cooldown ≥3 lỗi/900s và progressive backoff 45→90→180s. Một lỗi lẻ không xoay/hạ ưu tiên key. Chế độ này làm tăng thời gian tới nội dung đầu tiên lên toàn bộ thời gian sinh; retry tăng latency và có thể phát sinh phí upstream cả khi attempt lỗi không có usage. Không bảo đảm thành công khi upstream liên tục lỗi. RAM tối đa thực tế còn gồm parser/canonical/sidecar overhead ngoài tổng wire-byte budget; cần chọn giới hạn/concurrency phù hợp máy.
 
@@ -202,3 +215,62 @@ Agent: **ZCode** (`new-provider-4/default`), Session Ref `8ad81c2e-88e3-4150-870
 Dừng commit nếu còn functional regression, thiếu docs/version, secret trong diff hoặc hook chặn; không tắt hook hay thêm skip/xfail. B10 là xung đột giữa guard worktree sạch ui/ và yêu cầu bump package/lock/docs; phải ghi rõ trạng thái khi chốt. SDK tests cần môi trường và đúng phiên bản SDK đã ghi; không coi default pytest không có biến môi trường là nghiệm thu SDK.
 
 Chưa kiểm upstream/client ZCode thật, browser/desktop GUI hoặc rollout/drain; chưa chạy full backend/E2E. Không restart/reload/kill process phục vụ, không đổi runtime/catalog/DB hoặc installed SDK/Harness/protocol-bridge, không gửi upstream trả phí.
+
+## 8. Kiểm chứng provider opt-in (0.7.15, 2026-12-11)
+
+Agent: **ZCode**, Session Ref `17a6827b-03a0-4dac-bcc7-77f251f973b7`. Offline: `httpx.MockTransport`, SQLite `tmp_path`, không gọi upstream trả phí, không đổi catalog/DB live. Lệnh full và số từng file nằm ở [CHANGELOG 0.7.15](../../CHANGELOG.md#0715--2026-12-11).
+
+| Phép kiểm, đo `2026-12-11` | Kết quả |
+|---|---|
+| Resolver: strict boolean, candidate đầu đủ điều kiện, non-stream tắt, precedence | RED `3 failed` trước sửa → `29/29` sau sửa (cùng file budget) |
+| Integration tap/replay × (`upstream_error`, read-error exact/alternate): bật chỉ qua provider, transient rồi same-pair retry thành công | RED `6 failed` trước sửa → nằm trong `58/58` của file |
+| HTTP disconnect trước headers: bật qua policy hoặc chỉ qua provider × OpenAI `stream: true` / Gemini `:streamGenerateContent` | RED `1 failed` trước sửa → `16/16`; không phát byte, một upstream call, stream đóng, slot về `0` |
+| Persistence/CLI/API: non-bool bị từ chối, partial merge, cờ CLI | RED trước sửa → catalog policy `8`, provider `26`, CLI catalog `10`, CLI provider `9`, HTTP catalog `8` |
+| Toàn bộ focused (lệnh ở CHANGELOG) | `322 passed, 1 deselected` (B10), `78.90s` |
+| Full UI Vitest + Web build | `229/229`, `46` files, `29.93s`; build `216` modules, bundle nhúng `0.7.15` |
+| Native Windows `--release --locked --offline` + guard kiến trúc/design sau cập nhật `ATOM.md` | `nh-flying-logs v0.7.15`, `3m01s`; `24 passed, 1 deselected` (`9` B1–B9 + `15` design/version) |
+
+**Nhận định SAI → Sự thật ĐÚNG:** (1) "form luôn gửi `buffered_stream_recovery: false` là vô hại" — sai: làm gãy hợp đồng không chèn khóa lạ vào `extra` (`m5-features` Item 1, `1 failed/226 passed`); UI chỉ gửi khóa khi bật hoặc khi người dùng đổi switch. (2) "Toggle mặc định đủ cho XING-9" — sai: deadline `120s` là tổng mọi attempt, còn `RL35349` thành công sau `145.542s` ([INV-20261211-004 §3.2](../investigations/cases/INV-20261211-004-xing9-transient-failure-harness-interruption.md)) sẽ bị dừng `buffer_time_limit`; ca ~330s cũng ngoài budget.
+
+Chưa verify: upstream/ZCode thật, rollout/restart, native GUI, browser/thiết bị thật, client tự retry trên lỗi HTTP trước headers, `tests/sdk` và full backend/E2E.
+
+## 9. Hợp nhất phân loại với Session Continuity (0.8.0, 2026-12-13)
+
+Bản vá này sửa một bất nhất thực đo: `StreamRecoveryBudget.failure_policy` dùng `st` (HTTP status gốc) để deny mọi 4xx, nên cùng một lỗi `400 upstream_error` cho hai kết quả khác nhau — live retry rồi fallback thành công, buffered dừng ngay lần đầu. Probe offline trước bản vá: live `400 upstream_error` → retry/fallback OK; buffered cùng lỗi → dừng; cả hai + `request_loop_detected` → dừng.
+
+### 9.1 Phân loại dùng chung
+
+`L2_domain/error_script_evidence.classify_evidence()` là nguồn duy nhất cho live, buffered, JSON và recovery. `failure_policy` nay quyết định theo evidence:
+
+```python
+relay = st == 400 and not terminal and evidence.relay and cls.failure_kind == 'upstream_relay_error'
+denied = (400 <= st < 500 and not relay) or 400 <= evidence.status < 500
+transient = not denied and (relay or (terminal and evidence.status >= 500
+            and evidence.wire_code == 'server_error')
+            or (not terminal and (st >= 500 or isinstance(exc, (TimeoutError, httpx.TransportError)))))
+```
+
+Hệ quả: buffered và live cùng nhận/không nhận một lỗi như nhau; một 4xx relay thật (`upstream_error`) vẫn transient ở buffered; auth/quota/policy/invalid thật vẫn dừng; route loop dừng ở cả hai nhưng chuyển domain thay vì phạt key.
+
+Route loop: `error.code == "request_loop_detected"` với `http_status` ∈ {0, 400} → `failure_kind = upstream_route_loop`, `force_next_leg=True`, không retry cùng tuyến, không phạt credential, không áp RC11. Message/hostname/tên provider không tham gia nhận diện; `type: invalid_request_error` của chính lỗi loop không được dùng để suy ra invalid payload.
+
+### 9.2 Precedence policy buffered
+
+1. Policy khớp chính xác `provider_ids` **và** `leg_ids` **và** `client_ids`.
+2. Policy khai báo `"global": true` (đúng một policy như vậy).
+3. Toggle `provider.extra.buffered_stream_recovery is True`.
+4. Không buffer.
+
+`ExecutionOptions.stream_recovery_policies` (tuple) vẫn ưu tiên cao nhất; `()` tắt. Validator: mỗi policy cần scope hoặc `global: true`, không cả hai; không wildcard; chỉ một global.
+
+### 9.3 Ngân sách dùng chung
+
+Buffered nằm dưới `RequestBudget` của request: deadline còn lại là `min(request budget, policy max_duration_s)`. Timeout attempt buffered cũng bị kẹp theo ngân sách chung, nên buffered không thể vượt qua mốc first-content của router. `max_bytes` 8 MiB (upstream + output), `max_retries` 1 (tối đa 2 dispatch) giữ nguyên default; không nới.
+
+### 9.4 Không đổi
+
+Payload, prompt_cache_key, prompt prefix, `encrypted_content`, issuer, sidecar staging (chỉ commit attempt thành công), usage/billing (attempt lỗi không cộng), RC11 (buffered không kích hoạt), và việc chỉ phát SSE của attempt hoàn thành hợp lệ.
+
+### 9.5 Kiểm chứng
+
+`tests/atoms/test_L2_error_script_evidence.py` (22), `test_L2_stream_recovery_policy.py` (24), `test_L3_stream_recovery_budget.py` (31), `test_L3_stream_terminal_error.py` (61), `test_L3_upstream_stream_outcome.py` (4), `tests/integration/test_continuity_relay.py` (18) — RED `28 failed/72 passed` và `4 failed/55 passed` trước sửa, `189 passed, 1 deselected` sau sửa. Chi tiết: [SESSION-CONTINUITY §7](SESSION-CONTINUITY.md), [CONTINUITY-INCIDENT](CONTINUITY-INCIDENT.md).

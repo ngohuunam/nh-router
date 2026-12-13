@@ -1,6 +1,12 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Phiên bản hiện hành `0.7.14` (2026-12-11):** Đồng bộ package/lockfile/artifact với telemetry VISION backend; phiên này không sửa UI source. [Hợp đồng và lệnh tra log](../docs/backend/VISION-REQUEST-TELEMETRY.md), [kết quả build/kiểm chứng](../CHANGELOG.md#0714--2026-12-11).
+**Phiên bản hiện hành `0.8.0` (2026-12-13).** Đồng bộ phiên bản Web với bản session continuity và adaptive failover. [Hợp đồng, kiểm chứng và rollout](../docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](../CHANGELOG.md#080--2026-12-13).
+
+**Bản vá trước `0.7.16` (2026-12-13).** Đồng bộ phiên bản và build Web cho thay đổi menu Tray **Mở NH Logs**. [Kiểm chứng](../CHANGELOG.md#0716--2026-12-13).
+
+**Bản vá trước `0.7.15` (2026-12-11):** Provider form thêm switch buffered stream recovery, default off, strict hydration từ `extra.buffered_stream_recovery`; chỉ gửi boolean trong POST/PATCH khi bật hoặc khi người dùng đổi switch, không chèn `false` vào provider chưa từng bật; hint nêu rõ delayed output và retry cost. [Hợp đồng UI](../docs/design/UI-SPEC.md), [backend](../docs/backend/STREAM-RECOVERY.md), [kết quả build/kiểm chứng](../CHANGELOG.md#0715--2026-12-11).
+
+**Bản vá trước `0.7.14` (2026-12-11):** Đồng bộ package/lockfile/artifact với telemetry VISION backend; phiên này không sửa UI source. [Hợp đồng và lệnh tra log](../docs/backend/VISION-REQUEST-TELEMETRY.md), [kết quả build/kiểm chứng](../CHANGELOG.md#0714--2026-12-11).
 
 **Bản vá trước `0.7.13` (2026-12-07):** Studio thêm `+ Hook → Khóa thời gian`, chọn Allow/Block, thêm/xóa nhiều khoảng giờ và chỉnh UTC offset (mặc định +7). Inspector nêu rõ đảo kết quả ngoài giờ và phạm vi một leg kế tiếp sau mở rộng dây con. [Hợp đồng](../docs/backend/TIME-LOCK-HOOK-SPEC.md), [kết quả và giới hạn kiểm chứng](../CHANGELOG.md#0713--2026-12-07).
 

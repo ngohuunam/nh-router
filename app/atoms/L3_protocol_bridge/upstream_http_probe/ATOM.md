@@ -5,9 +5,11 @@ Layer: L3_protocol_bridge
 Tx: none
 CLI: none | Tool: none
 Test File: tests/atoms/test_L3_upstream_http_probe.py
-Verified At: 2026-12-06 19:15 Asia/Saigon
+Verified At: 2026-12-13 15:37 Asia/Saigon
+Passed: `12/12` offline. Giữ status 400/401/403/429 khi body lỗi đọc dở cả JSON và SSE. Bốn ca JSON trả 0 trước bản vá. Đóng response một lần, không kiểm chứng live.
 
 ## 1. Trách Nhiệm Nguyên Tử
+Kiểm tra lại budget sau DNS trước từng client.send kể cả RC11. Không sửa payload để khắc phục route loop.
 Thực thi HTTP GET probe `/models` & `balance_api_path` an toàn SSRF (`probe_http_get_json`, `probe_target_http`), và gửi từng attempt HTTP upstream (`send_upstream_attempt`) kèm IP pinning, slot semaphore SSE, đo đúng elapsed `latency_ms` cả khi timeout/lỗi mạng sau lúc gửi, và callback phục hồi đơn-lần `RC11` (`recovery_fn`).
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra

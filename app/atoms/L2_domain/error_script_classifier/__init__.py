@@ -1,6 +1,8 @@
 """Explicit exports for L2_domain/error_script_classifier."""
 from __future__ import annotations
 
+from app.atoms.L2_domain.error_script_evidence import allow_rc11
+
 from .atom import (
     classify_upstream_failure,
     is_insufficient_funds,
@@ -12,6 +14,7 @@ from .atom import (
 )
 
 __all__ = [
+    "allow_rc11",
     "is_insufficient_funds",
     "next_reset_ts",
     "classify_upstream_failure",

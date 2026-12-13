@@ -6,6 +6,7 @@ Tx: none | Inputs: Namespace, TrayConfig -> Outputs: CliResult | int
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import threading
 import time
@@ -15,8 +16,6 @@ from pathlib import Path
 from typing import Any
 
 from app.atoms.L0_foundation.principal_auth import InvocationContext
-from app.atoms.L4a_cli.cli_flying_app import FlyingLogProcess
-from app.atoms.L4a_cli.cli_flying_native import NativeLaunchError
 from app.atoms.L4a_cli.cli_runtime_core import EXIT_CONFLICT, CliCommandError, CliResult
 from app.atoms.L4a_cli.cli_tray_daemon import (
     STATUS_TEXT, ManagedRouterProcess, TrayConfig,
@@ -46,7 +45,6 @@ class TrayAppController:
         self._stop_evt, self._settings_lock = threading.Event(), threading.Lock()
         self._snap: dict[str, Any] = process.status_snapshot()
         self._ico_path = ROOT_DIR / "assets" / "logo" / "nh-router-icon.ico"
-        self._flying = FlyingLogProcess(lambda: self._proc.ui_url)
     def attach_icon(self, icon: Any) -> None:
         self._icon = icon
     def _notify(self, msg: str, title: str = "") -> None:
@@ -67,7 +65,7 @@ class TrayAppController:
             item(lambda _i: self.status_title(), None, enabled=False),
             item(lambda _i: self.version_label(), None, enabled=False),
             item("Mở Web UI", lambda _i, _m: self.on_open_ui(), default=True),
-            item("Mở cửa sổ Log nổi", lambda _i, _m: self.on_flying_logs()),
+            item("Mở NH Logs", lambda _i, _m: self.on_open_nh_logs()),
             sep,
             item("Khởi động Server", lambda _i, _m: self.on_start(), enabled=lambda _i: self._snap["state"] in {"stopped", "error"}),
             item("Dừng Server", lambda _i, _m: self.on_stop(), enabled=lambda _i: bool(self._snap.get("managed"))),
@@ -87,11 +85,15 @@ class TrayAppController:
                               checked=lambda _i: is_autostart_enabled(reg_backend=self._reg)))
         items.extend([sep, item("Thoát NH Router", lambda _i, _m: self.on_quit())])
         return pystray_mod.Menu(*items)
-    def on_flying_logs(self) -> None:
+    def on_open_nh_logs(self) -> None:
+        roaming = os.environ.get("APPDATA")
         try:
-            self._flying.show()
-        except NativeLaunchError as exc:
-            self._notify(str(exc))
+            if roaming and self._open_path(Path(roaming) / "nh-logs" / "nh-logs.exe"):
+                return
+        except OSError:
+            self._notify(r"Không mở được %APPDATA%\nh-logs\nh-logs.exe")
+            return
+        self._notify(r"Không tìm thấy %APPDATA%\nh-logs\nh-logs.exe")
     def on_open_ui(self) -> None:
         self._browser(self._proc.ui_url)
     def on_start(self) -> None:
@@ -161,7 +163,6 @@ class TrayAppController:
         self._notify("Đã bật tự khởi động cùng Windows" if nxt else "Đã tắt tự khởi động cùng Windows")
 
     def on_quit(self) -> None:
-        self._flying.close()
         self._stop_evt.set()
         self._proc.stop()
         if self._icon is not None:
@@ -213,7 +214,6 @@ class TrayAppController:
             icon.run(setup=_setup)
             return 0
         finally:
-            self._flying.close()
             self._stop_evt.set()
             self._proc.stop()
             guard.release()

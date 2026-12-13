@@ -5,7 +5,7 @@ Layer: L4a_cli
 Tx: none
 CLI: nhctl catalog|provider|leg|key | Tool: list_catalog, get_leg_stats
 Test File: tests/atoms/test_L4a_cli_catalog.py
-Verified At: 2026-11-25 21:40
+Verified At: 2026-12-11
 
 ## 1. Trách Nhiệm Nguyên Tử
 Đăng ký parser CLI cho danh mục nhà cung cấp (`provider`), nút định tuyến (`leg`), và thông tin xác thực (`key`) cùng tra cứu `catalog list` & `leg stats`, ủy quyền handler cho `cli_catalog_providers` và `cli_catalog_legs_keys`:
@@ -30,7 +30,10 @@ Verified At: 2026-11-25 21:40
 - SSRF & Mạng: `provider add|update` pre-check `validate_provider_base_url(..., resolve_dns=False)` -> exit `6` nếu bị SSRF Guard chặn; `provider probe` & `key test` dùng `urlsplit`/`urlunsplit` giữ nguyên query string sau `/models` (`/v1/models` hoặc `/v1beta/models`), gọi `validate_outbound_url(..., resolve_dns=True)` + `httpx.Client(follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS)` -> SSRF, timeout, lỗi transport hoặc HTTP `>= 300` (bao gồm 3xx redirect và 4xx/5xx) trả exit `6`; khi `provider probe` gặp `(CliCommandError, SsrfBlockedError)` luôn cập nhật `last_ping_status="error"` trước khi re-raise; `protocol="other"` ưu tiên `protocol_capabilities.origin_protocol`; `balance_api_path` chỉ gửi auth headers khi cùng `(scheme, netloc)` với `base_url` và bỏ qua `bool` khi đọc số dư; toàn bộ lỗi được lọc qua `redact_secrets`.
 - Validation (`--timeout <= 0`, `protocol_capabilities_json` sai khóa hoặc sai `origin_protocol`, JSON lỗi, bounds sai, thiếu flag update, thiếu `--confirmed`) -> exit `2`; không tìm thấy ID -> exit `3`; xung đột xóa provider còn leg / xóa leg nằm trong `template_legs` / trùng tên -> exit `4`.
 
+- `provider add|create|update` đăng ký cặp cờ loại trừ nhau `--buffered-stream-recovery` / `--no-buffered-stream-recovery`; default `None` trên cả create/update. Không truyền cờ thì update giữ cấu hình, create giữ absent (false). Handler gộp vào `extra.buffered_stream_recovery` và vẫn hỗ trợ `--extra-json`.
+
 ## 4. Kết Quả Kiểm Chứng (Cập nhật tại Bước 5)
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_catalog.py tests/atoms/test_arch_guard.py`
-- Passed: `10/10` (`test_L4a_cli_catalog.py`) PASS (`atom.py`: `194` lines)
-- Chưa verify: Tương tác với Daemon live `L4b_http` (kiểm bằng `httpx.MockTransport`).
+- Command từ repo root `D:/Code/nh-router`: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_catalog.py tests/atoms/test_L4a_cli_catalog_providers.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Passed: `10/10` (`test_L4a_cli_catalog.py`) và `9/9` (`test_L4a_cli_catalog_providers.py`, 2026-12-11); `atom.py`: `210` lines.
+- RED trước sửa production: parser từ chối cờ recovery; GREEN phủ parser/handler create/update, cờ âm lưu false và omission giữ cấu hình.
+- Chưa verify: Daemon/DB live; B10 loại khỏi lệnh vì UI do agent khác phụ trách.

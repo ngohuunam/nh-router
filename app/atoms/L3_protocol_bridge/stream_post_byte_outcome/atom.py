@@ -14,6 +14,7 @@ from typing import Any
 from app.atoms.L0_foundation.log_correlation import record_context_event
 from app.atoms.L1_persistence.sqlite_tx import DbPath
 from app.atoms.L2_domain.error_script_custom_rules import match_custom_error_rule, record_cred_failure
+from app.atoms.L2_domain.error_script_evidence import classify_evidence
 from app.atoms.L2_domain.error_script_engine import (
     PRESET_SCRIPTS, ErrorScriptCursor, FailureClassification, classify_upstream_failure, persist_credential_success,
     persist_script_mutations, read_live_key_generation, sanitize_error_message, step_error_script,
@@ -43,9 +44,15 @@ def finalize_post_byte_stream_outcome(
         return "", "", None, 200
     if aborted:
         return "", "", None, 499
+    if err_cls == "router_deadline":
+        return "stop", "router_deadline", None, 504
     sse_st = extract_sse_error_status(terminal_error) if terminal_error is not None else 502
     final_st = 504 if err_cls == "timeout" else (sse_st if 400 <= sse_st <= 599 else 502)
     clean_err = sanitize_error_message(err_msg, known_secrets=open_stream.known_secrets)
+    if terminal_error is not None and classify_evidence(terminal_error, message=clean_err).loop:
+        shape = summarize_upstream_error(final_st, terminal_error, dst_proto=open_stream.resolved_bridge.up_proto,
+                                         known_secrets=open_stream.known_secrets)
+        return "stop", "request_loop_detected", shape, final_st
     ctype = str(_f(cred, "cred_type", "api_key") or "api_key")
     if terminal_error is not None:
         with suppress(Exception):

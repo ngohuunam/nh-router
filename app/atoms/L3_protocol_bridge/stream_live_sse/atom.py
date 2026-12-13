@@ -28,6 +28,7 @@ from app.atoms.L3_protocol_bridge.inbound_adapter import InboundContext
 from app.atoms.L3_protocol_bridge.log_event_codec import extract_sse_error_status
 from app.atoms.L3_protocol_bridge.stream_log_flusher import ShieldedLogFlusher, StreamPreByteFailure, _build_log_bundle
 from app.atoms.L3_protocol_bridge.stream_post_byte_outcome import finalize_post_byte_stream_outcome
+from app.atoms.L3_protocol_bridge.stream_progress import LiveProgress
 from app.atoms.L3_protocol_bridge.stream_precommit_shield import PreCommitSseShield
 from app.atoms.L3_protocol_bridge.stream_sse_consumer import encode_sse_lines, merge_live_attempt_traces, sse_frame_separator
 from app.atoms.L3_protocol_bridge.stream_terminal_error import classify_terminal_stream_error, format_terminal_sse_error
@@ -54,6 +55,7 @@ async def iter_live_sse_stream(
     client_caps: ProtocolCapabilities, sidecar: SidecarStore | None, db_path: DbPath | None = None,
     on_request_logged: Callable[[dict[str, Any]], Any] | None = None,
     start_mono: float = 0.0, config_version: int = 1, client: Any = None, prior_session_turns: int = 0,
+    continuity: Any = None,
 ) -> AsyncIterator[bytes]:
     rb, tx = open_stream.resolved_bridge, open_stream.effective_tx
     own_ctx = get_log_context() or LogCorrelationContext(
@@ -62,9 +64,10 @@ async def iter_live_sse_stream(
     own_col = get_event_collector() or RequestEventCollector()
     own_secs = tuple(dict.fromkeys((*get_active_secrets(), *open_stream.known_secrets)))
     tr: Any = None
-    bytes_yielded, stream_ok, err_msg, err_cls, pre_byte, aborted = 0, False, "", "stream_error", False, False
+    stream_ok, err_msg, err_cls, aborted = False, "", "stream_error", False
     pending, shield = [], PreCommitSseShield(tap_mode=(rb.up_proto == inbound.src_proto) and not tx.tool_alias_map)
     err_hit, err_done, tail_4, line_nonempty, prev_cr = False, False, b"", False, False
+    progress = LiveProgress(continuity)
     stream_t0 = time.perf_counter()
     try:
         if has_explicit_non_sse_content_type(open_stream.response.headers):
@@ -73,7 +76,6 @@ async def iter_live_sse_stream(
                 open_stream.response.status_code, open_stream.response.headers.get("content-type", ""),
                 raw_b, dst_proto=rb.up_proto, known_secrets=open_stream.known_secrets,
             )
-            pre_byte = True
             raise StreamPreByteFailure(
                 warn.message, error_class="stream_error", status_code=502, warnings=(warn,), error_wire_shape=err_ws
             )
@@ -83,7 +85,7 @@ async def iter_live_sse_stream(
             unalias_tools=tx.tool_alias_map, capabilities=rb.capabilities, dst_capabilities=client_caps,
             verify_outbound=True,
         )
-        async for raw in open_stream.response.aiter_bytes():
+        async for raw in progress.chunks(open_stream.response.aiter_bytes()):
             segs, line_nonempty, prev_cr = split_sse_segments(raw, line_nonempty, prev_cr)
             for seg, is_blank in segs:
                 frames = tr.feed_sse_bytes(seg)
@@ -94,10 +96,9 @@ async def iter_live_sse_stream(
                     continue
                 if tr.terminal_error is not None:
                     err_msg, pre_exc = _pre_byte_term_error(tr, open_stream.known_secrets)
-                    if bytes_yielded == 0:
+                    if not progress.committed:
                         shield.discard()
                         pending.clear()
-                        pre_byte = True
                         raise pre_exc
                     pending.clear()
                     err_hit = True
@@ -108,7 +109,8 @@ async def iter_live_sse_stream(
                 pending.extend(frames)
                 if is_blank and pending:
                     if (b := shield.accept(encode_sse_lines(pending))):
-                        bytes_yielded, tail_4 = bytes_yielded + len(b), (tail_4 + b)[-4:]
+                        progress.observe(b)
+                        tail_4 = (tail_4 + b)[-4:]
                         yield b
                     pending.clear()
             if err_done:
@@ -116,53 +118,44 @@ async def iter_live_sse_stream(
         tail = tr.finalize()
         if not err_hit and tr.is_complete and tr.terminal_error is None:
             if (b := shield.flush() + encode_sse_lines((*pending, *tail))):
-                bytes_yielded, tail_4 = bytes_yielded + len(b), (tail_4 + b)[-4:]
+                progress.observe(b)
                 yield b
             pending.clear()
             stream_ok = True
         elif err_hit or tr.terminal_error is not None:
             if not err_hit:
                 err_msg, pre_exc = _pre_byte_term_error(tr, open_stream.known_secrets)
-                if bytes_yielded == 0:
+                if not progress.committed:
                     shield.discard()
-                    pre_byte = True
                     raise pre_exc
             pending.clear()
             if (sep := sse_frame_separator(tail_4)):
-                bytes_yielded += len(sep)
                 yield sep
-            ef = format_terminal_sse_error(inbound.src_proto, tr.terminal_error, known_secrets=own_secs)
-            bytes_yielded += len(ef)
-            yield ef
+            yield format_terminal_sse_error(inbound.src_proto, tr.terminal_error, known_secrets=own_secs)
         else:
             err_msg, pend_b = "Upstream stream truncated before completion", encode_sse_lines(pending)
-            if bytes_yielded == 0 and pend_b and (b := shield.accept(pend_b)):
-                bytes_yielded, tail_4, pend_b = bytes_yielded + len(b), (tail_4 + b)[-4:], b""
-                yield b
-            if bytes_yielded == 0:
+            if not progress.committed and pend_b:
+                pend_b = shield.accept(pend_b)
+            if not progress.committed and not pend_b:
                 shield.discard()
-                pre_byte = True
                 raise StreamPreByteFailure(
                     err_msg, error_class="stream_error", status_code=502,
                     warnings=tuple(tr.warnings), wire_trace=tr.wire_trace_summary(),
                 )
             if pend_b:
-                bytes_yielded, tail_4 = bytes_yielded + len(pend_b), (tail_4 + pend_b)[-4:]
+                progress.observe(pend_b)
+                tail_4 = (tail_4 + pend_b)[-4:]
                 yield pend_b
             pending.clear()
             if (sep := sse_frame_separator(tail_4)):
-                bytes_yielded += len(sep)
                 yield sep
-            ef = format_terminal_sse_error(inbound.src_proto, message=err_msg, error_class="truncated", known_secrets=own_secs)
-            bytes_yielded += len(ef)
-            yield ef
+            yield format_terminal_sse_error(inbound.src_proto, message=err_msg, error_class="truncated", known_secrets=own_secs)
     except (httpx.TimeoutException, httpx.HTTPError, TimeoutError, OSError, ValueError, ProtocolBridgeError) as exc:
         terminal = tr.terminal_error if tr is not None else None
         err_msg = sanitize_error_message((terminal or {}).get("message") or exc, known_secrets=open_stream.known_secrets)
         err_cls = "timeout" if terminal is None and isinstance(exc, (httpx.TimeoutException, TimeoutError)) else "stream_error"
-        if bytes_yielded == 0:
+        if not progress.committed:
             shield.discard()
-            pre_byte = True
             if terminal is not None:
                 raise _pre_byte_term_error(tr, own_secs)[1] from exc
             raise StreamPreByteFailure(
@@ -170,33 +163,31 @@ async def iter_live_sse_stream(
                 warnings=tuple(tr.warnings) if tr is not None else (),
                 wire_trace=tr.wire_trace_summary() if tr is not None else None,
             ) from exc
+        if progress.expired and terminal is None:
+            continuity.deadline_hit()
         if (sep := sse_frame_separator(tail_4)):
-            bytes_yielded += len(sep)
             yield sep
         wire_cls = "invalid_request_error" if isinstance(exc, (ValueError, ProtocolBridgeError)) else "transport_error"
-        ef = format_terminal_sse_error(
+        yield format_terminal_sse_error(
             inbound.src_proto, terminal, message=err_msg,
             error_class=err_cls if terminal is not None or err_cls == "timeout" else wire_cls,
             known_secrets=own_secs,
         )
-        bytes_yielded += len(ef)
-        yield ef
     except (asyncio.CancelledError, GeneratorExit):
-        if bytes_yielded > 0:
+        if progress.committed:
             if tr is not None and tr.is_complete and tr.terminal_error is None and not err_hit and not pending:
                 stream_ok = True
             else:
                 aborted, stream_ok, err_cls, err_msg = True, False, "client_disconnected", "Client disconnected"
         else:
             shield.discard()
-            pre_byte = True
         raise
     finally:
         with anyio.CancelScope(shield=True):
             try:
                 await open_stream.aclose()
             finally:
-                if not pre_byte:
+                if progress.committed:
                     with bind_log_context(own_ctx, collector=own_col, active_secrets=own_secs):
                         now_m = time.perf_counter()
                         ms = (now_m - start_mono) * 1000.0 if start_mono else 0.0
@@ -205,9 +196,12 @@ async def iter_live_sse_stream(
                         sa, ec_code, err_ws, final_st = finalize_post_byte_stream_outcome(
                             open_stream, session_id=inbound.session_id, turn_id=inbound.turn_id,
                             turn_source=inbound.turn_source, db_path=db_path, stream_ok=stream_ok, aborted=aborted,
-                            err_cls=err_cls, terminal_error=tr.terminal_error if tr is not None else None,
+                            err_cls="router_deadline" if progress.expired and err_cls == "timeout" else err_cls,
+                            terminal_error=tr.terminal_error if tr is not None else None,
                             err_msg=err_msg, ts=time.time(), duration_s=att_ms / 1000.0,
                         )
+                        if continuity is not None:
+                            continuity.finish(final_st, "live")
                         tr_w = tuple(tr.warnings) if tr is not None else ()
                         cat = ("recovered" if open_stream.has_prior_error else "success") if stream_ok else "final_error"
                         eff_atts = merge_live_attempt_traces(
@@ -223,7 +217,7 @@ async def iter_live_sse_stream(
                         if db_path is not None or on_request_logged is not None:
                             record_wire_trace_event(
                                 src_proto=inbound.src_proto, dst_proto=rb.up_proto, is_stream=True,
-                                stream_started=bytes_yielded > 0, client_req_payload=inbound.original_payload,
+                                stream_started=True, client_req_payload=inbound.original_payload,
                                 upstream_req_payload=tx.payload, error_wire_shape=err_ws,
                                 stream_wire_trace=tr.wire_trace_summary() if tr is not None else None,
                                 outcome_category=cat, status_code=final_st, error_class="" if stream_ok else err_cls,

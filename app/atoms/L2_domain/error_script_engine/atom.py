@@ -78,7 +78,7 @@ def step_error_script(
     eff_script: Mapping[str, Any] = script or PRESET_SCRIPTS["standard"]
     skip_custom = (
         classification.error_class in ("ssrf_blocked", "turn_limit")
-        or classification.failure_kind == "provider_quota_exhausted"
+        or classification.failure_kind in ("provider_quota_exhausted", "upstream_route_loop")
     )
     custom_rule = (
         None

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 
 import httpx
 import pytest
@@ -1079,3 +1080,125 @@ def test_partial_terminal_then_read_error_preserves_established_nontransient_cau
     error = json.loads(raw.split('event: error\ndata: ', 1)[1])
     assert error['code'] != 'server_error' and error['message'].startswith(f'{status} ')
     assert 'established cause' in error['message']
+
+
+class _LiveBudget:
+    def __init__(self):
+        self.left = 5
+        self.attempt = 5
+        self.byte_calls = self.deadlines = 0
+        self.kinds = []
+        self.outcomes = []
+
+    def remaining(self):
+        return self.left
+
+    def attempt_remaining(self):
+        return min(self.attempt, self.left)
+
+    def upstream_byte(self):
+        self.byte_calls += 1
+
+    def semantic(self, kind):
+        self.kinds.append(kind)
+
+    def deadline_hit(self):
+        self.deadlines += 1
+
+    def finish(self, status, mode):
+        self.outcomes.append((status, mode))
+
+
+_TEXT = b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","output_index":0,"delta":"retained"}\n\n'
+_BEAT = b'event: heartbeat\ndata: {"type":"heartbeat"}\n\n'
+_BIG = b'event: response.created\ndata: {"type":"response.created","response":{"id":"r1","metadata":{"k":"' + b'x'*4500 + b'"}}}\n\n'
+
+
+def _live_fixture(chunks, budget, tap=True):
+    from dataclasses import replace
+
+    class Stream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            async for chunk in chunks():
+                yield chunk
+
+    proto = 'openai_responses'
+    prov = {'id': 'p', 'protocol': proto}
+    leg = {'id': 'l', 'provider_id': 'p', 'model_id': 'gpt-5'}
+    inbound = adapt_inbound_request(
+        endpoint_path='/v1/responses', headers={}, payload={'model': 'gpt-5', 'stream': True, 'input': 'hi'},
+        client_id='cli', request_id='req-live-deadline',
+    )
+    tx = translate_request(inbound.original_payload, proto, proto, target_model='gpt-5', issuer_id='l:c', session_id=inbound.session_id)
+    if not tap:
+        tx = replace(tx, tool_alias_map={'unused_alias': 'tool'})
+    response = httpx.Response(200, stream=Stream(), request=httpx.Request('POST', 'https://offline.invalid'))
+    opened = OpenUpstreamStream(
+        response=response, leg=leg, provider=prov, cred={'id': 'c'}, gate=GateResult(True),
+        resolved_bridge=resolve_leg_capabilities(prov, leg), effective_tx=tx, issuer_id='l:c', attempts=(), known_secrets=(),
+    )
+    return response, iter_live_sse_stream(
+        opened, inbound=inbound, selection=None, client_caps=resolve_client_capabilities(proto), sidecar=None, continuity=budget,
+    )
+
+
+@pytest.mark.parametrize('tap', [True, False])
+def test_live_deadline_observes_progress_before_first_yield_and_stops_stalled_read(tap):
+    budget = _LiveBudget()
+
+    async def chunks():
+        yield _TEXT
+        await asyncio.Event().wait()
+
+    async def run():
+        response, gen = _live_fixture(chunks, budget, tap)
+        async with asyncio.timeout(2):
+            first = await anext(gen)
+            assert budget.kinds == ['text']
+            budget.left = 0.02
+            out = first + b''.join([part async for part in gen])
+        assert b'retained' in out and out.count(b'event: error\n') == 1 and b'504 ' in out
+        assert b'response.completed' not in out and b'[DONE]' not in out
+        assert response.is_closed and budget.deadlines == 1 and budget.outcomes == [(504, 'live')]
+
+    asyncio.run(run())
+
+
+def test_live_deadline_after_oversize_prelude_and_heartbeats_rejects_late_content():
+    budget = _LiveBudget()
+
+    async def chunks():
+        yield _BIG
+        yield _BEAT
+        budget.left = 0
+        yield _TEXT
+
+    async def run():
+        response, gen = _live_fixture(chunks, budget)
+        out = b''.join([part async for part in gen])
+        assert out.startswith(_BIG) and b'retained' not in out and out.count(b'event: error\n') == 1
+        assert response.is_closed and budget.kinds == [] and budget.byte_calls == 1
+        assert budget.deadlines == 1 and budget.outcomes == [(504, 'live')]
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('global_expired', [False, True])
+def test_live_deadline_before_first_yield_delegates_logging_to_bridge(global_expired):
+    budget = _LiveBudget()
+
+    async def chunks():
+        budget.attempt = 0
+        if global_expired:
+            budget.left = 0
+        yield _TEXT
+
+    async def run():
+        response, gen = _live_fixture(chunks, budget)
+        with pytest.raises(StreamPreByteFailure) as err:
+            await anext(gen)
+        assert err.value.status_code == 504 and err.value.error_class == 'timeout'
+        assert response.is_closed and budget.outcomes == budget.kinds == []
+        assert budget.deadlines == 0  # Pre-byte expiry is classified by the executor.
+
+    asyncio.run(run())

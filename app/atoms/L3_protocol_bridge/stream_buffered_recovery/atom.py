@@ -26,7 +26,7 @@ from app.atoms.L3_protocol_bridge.upstream_http_probe import read_bounded_bytes
 async def consume_upstream_stream(
     open_stream: OpenUpstreamStream, *, src_proto: Any, session_id: str,
     sidecar: Any, client_caps: Any, bridge_to_json: bool,
-    recovery: StreamRecoveryBudget | None = None,
+    recovery: StreamRecoveryBudget | None = None, continuity: Any = None,
 ) -> StreamConsumerResult:
     rb, tx = open_stream.resolved_bridge, open_stream.effective_tx
     staged = StagedSidecar(sidecar)
@@ -65,6 +65,9 @@ async def consume_upstream_stream(
             capabilities=rb.capabilities, dst_capabilities=client_caps, verify_outbound=True,
         )
         async for raw in open_stream.response.aiter_bytes():
+            if continuity is not None:
+                continuity.upstream_byte()
+                continuity.check()
             if recovery is not None:
                 recovery.add_upstream(len(raw))
             append(tr.feed_sse_bytes(raw))
@@ -102,6 +105,8 @@ async def consume_upstream_stream(
         if result.ok:
             if recovery is not None:
                 recovery.check()
+            if continuity is not None:
+                continuity.check()
             staged.apply()
             if recovery is not None:
                 recovery.client_bytes = sum(map(len, result.chunks))

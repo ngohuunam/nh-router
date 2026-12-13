@@ -18,6 +18,21 @@ from app.atoms.L1_persistence.repo_row_codec import CatalogValidationError
 from app.atoms.L1_persistence.schema_ddl import apply_schema
 
 
+@pytest.mark.parametrize("is_update", [False, True])
+def test_buffered_stream_recovery_extra_merge(is_update: bool) -> None:
+    cur = {"issuer_scope": "org-a", "buffered_stream_recovery": True}
+    merged, changed = merge_provider_extra(cur, {"extra": {"buffered_stream_recovery": False}}, is_update=is_update)
+    assert changed is True
+    assert merged["buffered_stream_recovery"] is False
+    assert ("issuer_scope" in merged) is is_update
+    assert cur["buffered_stream_recovery"] is True
+    assert merge_provider_extra(merged, {"extra": {"tag": "kept"}}, is_update=True)[0] == {**merged, "tag": "kept"}
+    for bad in (None, "true", "false", 0, 1, 0.0, 1.0, [], {}):
+        with pytest.raises(CatalogValidationError, match="buffered_stream_recovery.*bool"):
+            merge_provider_extra(cur, {"extra": {"buffered_stream_recovery": bad}}, is_update=is_update)
+    assert merge_provider_extra({}, {}, is_update=is_update) == ({}, False)
+
+
 def test_enums_and_enum_validation() -> None:
     assert "disabled" in _ENUMS["cred_status"]
     assert _ENUMS["turn_limit_scope"] == ("turn", "session")

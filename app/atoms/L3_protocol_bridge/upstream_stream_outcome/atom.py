@@ -191,17 +191,18 @@ def handle_attempt_failure(
     eff_wire = error_wire_shape
     if eff_wire is None and st >= 400:
         eff_wire = summarize_upstream_error(st, err_txt, dst_proto=dst_p, known_secrets=secrets)
-    clean_err = sanitize_error_message(err_txt or net_exc, known_secrets=secrets)
+    evidence = sanitize_error_message(err_txt or net_exc, known_secrets=secrets, max_length=0)
+    clean_err = evidence[:2000]
     cls = classify_and_record_turn_failure(
-        cand=cand, cid=cid, st=st, clean_err=clean_err, net_exc=net_exc, ctype=ctype, ts=ts, opts=opts,
+        cand=cand, cid=cid, st=st, clean_err=evidence, net_exc=net_exc, ctype=ctype, ts=ts, opts=opts,
     )
     if opts.stream_recovery_budget is not None:
         cls, script = opts.stream_recovery_budget.failure_policy(cls, script,
-            lid=lid, cid=cid, st=st, message=clean_err, exc=net_exc, retry_count=cur.key_retry_count)
+            lid=lid, cid=cid, st=st, message=evidence, exc=net_exc, retry_count=cur.key_retry_count)
     live_gen = read_live_key_generation(opts.db_path, cid, gen0)
     skip_streak = (
         cls.error_class in ("ssrf_blocked", "turn_limit")
-        or cls.failure_kind in ("client_not_allowed", "provider_quota_exhausted", "dns_resolution_failed")
+        or cls.failure_kind in ("client_not_allowed", "provider_quota_exhausted", "dns_resolution_failed", "upstream_route_loop")
         or (cls.is_client_4xx and match_custom_error_rule(script, status_code=cls.status_code, body_text=clean_err) is None)
     )
     streak = 1 if skip_streak else record_cred_failure(cid, lid)
@@ -235,13 +236,12 @@ def handle_attempt_failure(
         eff_tx.action_suffix if eff_tx else "", dict(e_hdrs),
         copy.deepcopy(eff_tx.payload if eff_tx else pay), up_st, _req_id_hdr(rh), ms, ts,
         warnings=tuple(serialize_warnings(att_warnings)), error_wire_shape=eff_wire,
-        error_code=str(
-            getattr(net_exc, "code", "")
-            or (cls.failure_kind if cls.failure_kind == "turn_limit_reached" else "")
-        ),
+        error_code='request_loop_detected' if cls.failure_kind == 'upstream_route_loop' else str(
+            getattr(net_exc, 'code', '') or (cls.failure_kind if cls.failure_kind == 'turn_limit_reached' else '')),
         attempt_uid=uid, cap_reached=bool(dec.cap_reached), matched_window_id=wid,
     )
-    last_st = st if cls.is_client_4xx or (opts.stream_recovery_budget is not None and 400 <= st < 500) else (
+    keep_status = opts.stream_recovery_budget is not None and 400 <= st < 500 and cls.error_class != '5xx'
+    last_st = cls.status_code if cls.is_client_4xx or keep_status else (
         504 if cls.error_class == 'timeout' or st == 504 else 502)
     return dec, cls, clean_err, last_st, trace
 

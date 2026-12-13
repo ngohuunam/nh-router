@@ -5,7 +5,8 @@ Layer: L3_protocol_bridge
 Tx: none
 CLI: none | Tool: none
 Test File: tests/atoms/test_L3_stream_terminal_error.py
-Verified At: 2026-12-07 (INV-20261207-001 offline regression)
+Verified At: 2026-12-13 15:24 Asia/Saigon
+Passed: `61/61` (offline only, no rollout)
 
 ## 1. Responsibility
 Pure classification and protocol formatting for a failed live stream after content was committed. The bridge's original terminal cause and warnings remain available for logging; the router emits one redacted failed terminal and never a successful completion.
@@ -15,6 +16,7 @@ Pure classification and protocol formatting for a failed live stream after conte
 - `format_terminal_sse_error(src_proto, terminal_error=None, *, message='', error_class='stream_error', known_secrets=()) -> bytes`: Responses `event: error` with top-level type/code/message/param; other protocols use their native error envelope. Numeric canonical status leads the message to preserve unchanged SDK classification. `upstream_code` retains the redacted original code when available.
 
 ## 3. Invariants and errors
+- Delegate to shared L2 evidence classifier. Preserve outer and nested denial signals. Exact loop is a server error after commit and retains the original code on wire.
 - No network, persistence, retry, context mutation, completion frame, or warning suppression.
 - Denied classes override misleading 5xx text or server_error labels; causes redact known and active secrets before emission.
 - SSE frames end with a blank line and JSON escapes embedded newlines.

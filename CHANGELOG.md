@@ -10,9 +10,112 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 Các ghi nhận dưới đây là baseline điều tra trước sửa; bản vá source và kiểm chứng mới được ghi riêng tại 0.7.8/0.7.7, không thay kết luận lịch sử thành bằng chứng rollout.
 
+- Điều tra `req-7cff07436cc64a4792582ecd8eee3655` (`RL35353`, XING-9, 2026-12-11): upstream trả `response.failed/upstream_error` sau27.154s, shield tap đã commit text trước9.451s; không sequence drift, target usage/cacheN/A. Đối chiếu10trước/2sau cùng session/leg/key/prefix, session38success/2lỗi; hai success sau thuộc turn3 nên không suy recovery của turn2. 1PNG377×374/38958B giữ3stage; exact message có cả3TEXT_TOOL request ở session khác, chưa quy nguyên nhânVision. Lưu [INV-20261211-004](docs/investigations/cases/INV-20261211-004-xing9-transient-failure-harness-interruption.md), cập nhật INDEX/SPEC; khuyến nghị buffered recovery tại lớp dùng chung, giữ cùng key/leg ở retry trước content boundary, nghiệm thu budget và receipt client trước rollout. Receipt ZCode4.2.0 xác nhận direct8000,SDK attempt1/canRetry=false,turn.failed; không outer recovery được ghi nhận, không nói đã hết10retry. Đính chính theo phản hồi người dùng: scope AND `cli-zcode`/`XING-9` là khuyến nghị quá hẹp; recovery phải ở lớp shared cho các client/leg được hỗ trợ, scope nhỏ chỉ canary/override. Validator hiện bắt ít nhất1scope và chặn wildcard nên chưa có global policy hợp lệ; cần mở rộng source, chưa triển khai. Budget240s/8MiB/1retry chỉ là ứng viên cho mẫu27s, không phải sizing chung (240s không chứa nổi failure330s). Đồng bộ giải thích tại STREAM-RECOVERY. Offline144focused+20bridge+6acceptancePASS,4exact probesPASS;design15PASS1.62s. Chỉ sửa hồ sơ, không đổi source/version/CLI/API/cài đặt; README/AGENTS/operation contracts giữ nguyên vì không thay hành vi triển khai. Không sửa DB/catalog live, endpoint, Harness hoặc restart/reload process.
+  > Agent: **ZCode (new-provider-4/default)** · Session Ref: `4a8e500f-601e-4e68-9eac-928b753f1890`
+
 - Điều tra `req-d709f600fc3045a4826f9b266a18eb90` (`RL 32625`, ZCode): `XING-9`/`XING-8` bị provider session turn-limit gate, `CLI-1` bị provider `paused`, `td-1` là leg thực gọi nhưng upstream trả `400` và preset `standard` áp dụng `4xx=stop`, nên không tới `FAN-6`. Kiểm tra tiếp theo yêu cầu người dùng xác nhận `td-1` hiện `VISION=block`, còn `td-2` cùng provider TD đã nhận `image_url` và trả 200; request VISION tự nhiên mới bị gate ở `td-1` rồi fallback qua `FAN-6` thành công. Vì vậy không kết luận provider TD toàn cục thiếu Vision; chưa biết nguyên nhân 400 của request gốc, không có image part trong upstream wire trace. Lưu bằng chứng bổ sung tại [INV-20261211-001](docs/investigations/cases/INV-20261211-001-zcode-400-no-next-leg.md). Chỉ đọc trace/diagnostics/SQLite `mode=ro`, không gửi canary mới, không sửa source, DB live, Harness hay runtime.
 - Điều tra `req-49968ebd951f47719ce22133b686e0e0` (`RL 26718`, XING-2): upstream gửi terminal SSE `upstream_stream_read_error`, sequence lùi `0 <= 2`; shield live tap mở `byte_limit` từ chunk `response.created` 86089 B trước lỗi 5.421s. Đối chiếu 10 trước + 8 sau: cache sát lỗi `99.338% → 99.994%`, lỗi thiếu usage là N/A; prelude lớn và sidecar warning còn có trên success. Lưu [INV-20261207-001](docs/investigations/cases/INV-20261207-001-xing2-oversized-prelude-stream-read-error.md), cập nhật INDEX/SPEC để phân biệt với ca non_holdable 2026-12-06; probe synthetic hai tap mode xác nhận replay compact giữ được trước byte đầu nhưng tap commit; phát hiện exact code/message chưa được classifier 0.7.7 nhận là server transient, buffered force_stop không retry; SDK pi-ai/Harness nguyên trạng trả PI_AI_ERROR (chưa có receipt ZCode). Ghi giới hạn vào STREAM-RECOVERY. Khuyến nghị sửa/kiểm chứng classifier tại router và buffered opt-in có giới hạn sau nghiệm thu ZCode, không sửa/bật runtime. `/health` hiện báo 0.7.7, không chứng minh exact revision/policy lúc lỗi. README/AGENTS/API/operation contract không đổi vì phiên chỉ điều tra, không thay CLI/API/cài đặt/version hoặc cơ chế recovery.
 - Điều tra `req-3b5a20681a2940be9b77ad79573cec1e` (`RL 24334`, XING-5): telemetry live chốt shield mở vì reasoning `non_holdable`; upstream phát 120 text deltas rồi `response.failed / upstream_error`, sequence lùi. Cache lân cận cùng identity `66.71% → 67.67%`; lỗi thiếu usage là N/A. Lưu [INV-20261206-001](docs/investigations/cases/INV-20261206-001-xing5-postcommit-upstream-failure-harness-recovery.md), đối chiếu hai tap mode và source DSH `0.2.2-rc.5`, đã đính chính phạm vi theo người dùng: đề xuất chuẩn hóa terminal lỗi tại nh-router, tùy chọn buffered recovery có giới hạn trước khi phát nội dung; không sửa Harness. Đây là baseline trước triển khai; bản vá source 0.7.7 ở dưới. Không thay runtime/routing live.
+
+## [0.8.0] — 2026-12-13
+
+Session Continuity và Adaptive Failover: router giữ phiên làm việc của AI Coding Harness khi upstream gặp sự cố, thay vì để agent gãy lượt giữa chừng. Nguồn: [INV-20261213-002](docs/investigations/cases/INV-20261213-002-xing-preheader-timeout-loop.md). Hợp đồng, cấu hình và rollout: [SESSION-CONTINUITY](docs/backend/SESSION-CONTINUITY.md); bằng chứng trước/sau trên incident fixture: [CONTINUITY-INCIDENT](docs/backend/CONTINUITY-INCIDENT.md); ba vòng audit và baseline B10: [CONTINUITY-AUDIT](docs/backend/CONTINUITY-AUDIT.md).
+
+### Added
+
+- **Ngân sách request monotonic** (`L2_domain/continuity_policy`, `L2_domain/session_continuity`): deadline tính từ ingress, không reset khi retry/đổi leg/đổi key/buffer. Theo dõi riêng thời gian tới headers, tới nội dung đầu, khoảng im lặng sau semantic event và trần toàn request. Cấu hình `NH_SESSION_CONTINUITY` (JSON) với `default`/`clients`/`providers`/`legs`, validate lúc khởi động.
+- **Provider-aware adaptive failover** (`L3_protocol_bridge/continuity_route`): giữ chỗ thời gian cho provider độc lập khi còn ứng viên hợp lệ; sau hai lỗi chậm của một domain, so chi phí quan sát với thời gian còn lại tới mốc dự phòng; bỏ qua candidate cùng failure domain trong phạm vi request. Không mutate routing template, catalog, credential health.
+- **Shared classifier** (`L2_domain/error_script_evidence`): một nguồn phân loại cho live, buffered, JSON và recovery. Nhận diện `error.code == request_loop_detected` từ field cấu trúc (không phụ thuộc hostname/message), phân biệt loop định tuyến upstream với invalid payload thật.
+- **Disconnect monitor toàn cục** (`L4b_http/http_proxy_wait`, `http_proxy_response`): bắt `http.disconnect` trước headers cho cả live, buffered, JSON và heartbeat; hủy attempt, dừng dispatch, đóng generator, trả semaphore.
+- **SSE heartbeat** (`L4b_http/http_proxy_heartbeat`): comment `: keepalive` giữ kết nối downstream trong lúc retry/buffer, chỉ phát khi client opt-in `heartbeat_s`, không tạo text/reasoning/tool call/completion giả, không đổi `sequence_number`.
+- **Idempotency và single-flight** (`L4b_http/http_flight_policy`, `http_singleflight`): gộp retry chồng request khi client cung cấp `x-nh-singleflight: 1` + idempotency key; digest phủ principal, snapshot, method, path, query, body và header; replay chỉ cho body JSON text-only đã hoàn thành.
+- **Issuer fence** (`L3_protocol_bridge/issuer_fence`): ghim issuer hiệu lực đầu tiên khi payload có `encrypted_content`, loại candidate khác issuer trước dispatch.
+- **Stream progress** (`L3_protocol_bridge/stream_progress`): quan sát byte đã dịch trước khi yield để phát hiện semantic thật, buffer frame SSE bị chia giữa hai chunk.
+- **Telemetry zero-content** (`NH_REQUEST_DEADLINE_STARTED`, `NH_REQUEST_DEADLINE_PRESSURE`, `NH_REQUEST_DEADLINE_EXHAUSTED`, `NH_PROVIDER_BUDGET_RESERVED`, `NH_PROVIDER_FAILOVER_SELECTED`, `NH_UPSTREAM_ROUTE_LOOP`, `NH_CLIENT_DISCONNECTED_PREHEADER`, `NH_REQUEST_RECOVERY_SUCCEEDED`, `NH_REQUEST_RECOVERY_EXHAUSTED`, `NH_REQUEST_COMPLETED`) kèm `recovery_outcome`, `cancellation_source`, `first_*_ms`, `heartbeat_count`, `semantic_committed`.
+- **Global policy cho buffered recovery**: đúng một policy `"global": true` làm fallback sau khi xét policy khớp scope; `provider_ids` trở thành scope hợp lệ.
+
+### Changed
+
+- `stream_recovery_budget.failure_policy` quyết định theo semantic evidence thay vì HTTP status thô: buffered và live nay cùng nhận một lỗi `400 upstream_error` là transient, cùng dừng trên loop. Auth/quota/policy/invalid thật giữ nguyên precedence.
+- Route loop chuyển sang `next_leg` không phạt key, không áp RC11, không bị custom error rules ghi đè; hết tuyến trả `502 request_loop_detected` trước commit, terminal đúng giao thức sau commit.
+- `upstream_http_probe` gửi request với `stream=True` rồi `aread()` body để không mất HTTP status khi đọc body lỗi thất bại; giữ headers của response lỗi.
+- `stream_live_sse` rút còn 244 dòng, chuyển quan sát tiến trình sang `stream_progress`; `stream_post_byte_outcome` không tính streak/burst cho `router_deadline` và route loop đã biết.
+- `upstream_http_executor` và `stream_and_response_bridge` thu gọn import, `__init__.py` re-export từ module nguồn thật.
+
+### Fixed
+
+- HTTP 400 `request_loop_detected` bị phân loại là `client_4xx` và STOP dù lỗi thuộc định tuyến relay; nay là lỗi hạ tầng có phạm vi provider.
+- Một 5xx chứa chuỗi kiểu `client_not_allowed` bị nâng thành auth denial 401 và phạt key; nay 5xx chỉ đọc field cấu trúc.
+- Mất HTTP status của body lỗi JSON khi `aread()` ném (400/401/403/429 hiện thành status 0).
+- Timer header deadline cũ vẫn hủy request sau khi heartbeat đã mở HTTP.
+- Idle timeout của ingress có thể tiêu hết cửa sổ chính, không còn chỗ cho provider dự phòng.
+- Route loop không để lại bằng chứng SQLite; nay phát `NH_UPSTREAM_ROUTE_LOOP` kèm `recovery_outcome`.
+- Frame SSE bị chia giữa hai chunk bị bỏ qua khi phát hiện semantic; frame chỉ có khoảng trắng bị tính nhầm là nội dung.
+
+### Tests
+
+Baseline trước phiên: 169 focused backend/integration, 15 design spec, 8 OfflineExchange probe. Sau khi hoàn tất: 11 atom mới (165–175), 6 file integration `test_continuity_*`, tổng backend + integration + design spec + e2e chạy lại đầy đủ; xem bảng PASS/FAIL trong [SESSION-CONTINUITY §15](docs/backend/SESSION-CONTINUITY.md#15-kiểm-chứng). Toàn bộ là offline: fake clock, `httpx.MockTransport`, ASGI fixture, SQLite `tmp_path`.
+
+### Limits
+
+Chưa rollout, chưa live verify, chưa có client receipt trực tiếp cho `RL 39990`. Không cứu được lượt khi client đã nhận semantic output rồi đứt hoặc đã đóng kết nối; không cam kết thành công khi mọi provider đều hỏng. Single-flight chỉ hiệu lực khi client gửi idempotency key tường minh. Reserve dùng latency quan sát trong cùng request, chưa dùng latency history. `NH_SESSION_CONTINUITY` chưa có bề mặt CLI/UI. Xem [giới hạn còn tồn tại](docs/backend/SESSION-CONTINUITY.md#14-giới-hạn-còn-tồn-tại).
+
+
+## [0.7.16] — 2026-12-13
+
+- Thay **Mở cửa sổ Log nổi** trong Tray bằng **Mở NH Logs**. Windows mở trực tiếp `%APPDATA%\nh-logs\nh-logs.exe`. Tray báo lỗi nếu thiếu file hoặc Windows từ chối mở. NH Logs dùng cấu hình riêng và tiếp tục chạy khi thoát Router.
+- Giữ nguyên `nhctl flying-logs` và bản phát hành NH Logs. Đồng bộ phiên bản và build Web thành công. Kiểm thử callback với hàm mở tệp giả lập, chưa bấm menu trên desktop thật.
+
+## [0.7.15] — 2026-12-11
+
+> Agent: **ZCode** · Session Ref: `17a6827b-03a0-4dac-bcc7-77f251f973b7`
+
+Nguồn: khuyến nghị ở [INV-20261211-004 §6](docs/investigations/cases/INV-20261211-004-xing9-transient-failure-harness-interruption.md) — upstream trả `response.failed / upstream_error` sau khi đã phát text (27.154s), Harness dừng turn. `0.7.15` bổ sung cách bật cơ chế buffered recovery có từ `0.7.7` theo từng provider, không cần biến môi trường. Đây là **opt-in theo provider**, không phải global policy mà hồ sơ đề xuất: validator vẫn bắt policy có ít nhất một scope.
+
+### Added
+- **`providers.extra.buffered_stream_recovery`** (boolean, mặc định tắt, không đổi DDL): `L1/repo_catalog_policy.merge_provider_extra` chỉ nhận `bool` cho cả `extra` lẫn `extra_json`; `null`, chuỗi, số, list/object bị `CatalogValidationError`; thiếu khóa giữ absent, update partial giữ giá trị hiện tại và các khóa khác, `false` được lưu tường minh.
+- **CLI:** `nhctl provider add|create|update --buffered-stream-recovery` / `--no-buffered-stream-recovery` (`L4a_cli/cli_catalog` đăng ký cặp cờ loại trừ nhau, `cli_catalog_providers._collect` gộp vào `extra`). Không truyền cờ thì giữ nguyên; cờ tường minh thắng khóa cùng tên trong `--extra-json`.
+- **Web UI:** switch **"Phục hồi stream bằng bộ đệm"** trong form Thêm/Sửa Provider (`screen-providers-dialogs.ts`, `screen-providers.ts`), hydrate strict `=== true`, hint nêu budget mặc định, precedence, mất streaming và chi phí retry.
+- HTTP `POST/PATCH /api/providers` nhận cùng trường qua shared L1, trả `400` cho giá trị không phải boolean.
+
+### Changed
+- `L3/stream_recovery_budget.resolve_stream_recovery`: khi không có policy nào khớp và `ExecutionOptions.stream_recovery_policies is None`, provider của candidate đầu tiên đủ static/turn gate + usable credential có strict `true` sẽ dùng `StreamRecoveryPolicy('provider-buffered-recovery', leg_ids=(leg_id,))` với budget mặc định **8 MiB / 120 giây / 1 lượt gọi thêm**. Thứ tự ưu tiên: tuple `ExecutionOptions` tường minh (rỗng = tắt) → policy `NH_STREAM_RECOVERY_POLICIES` khớp (budget riêng) → toggle provider → live. Chỉ áp dụng cho request streaming; classifier, shield, cache identity, payload và failure policy không đổi.
+- `L4b_http/http_proxy`: bật theo dõi `http.disconnect` trước headers khi có policy môi trường **hoặc** bất kỳ provider nào bật toggle và request là streaming (`stream: true` hoặc route `:streamGenerateContent`), để hủy upstream khi client ngắt kết nối ở chế độ chỉ bật qua provider. `atom.py` giữ 120 dòng.
+- Đồng bộ Python/Web/npm-lock/native/Cargo-lock và docs lên `0.7.15`.
+
+### Fixed
+- Regression do chính phiên này tạo ra: form Provider luôn chèn `buffered_stream_recovery: false` vào `extra` khi lưu, kể cả khi provider chưa từng bật và người dùng không chạm switch → full UI `1 failed / 226 passed` tại `m5-features.test.ts` "Item 1: Provider UA 3-mode…". Sửa source: chỉ gửi khóa khi tạo với switch bật hoặc khi đổi switch so với giá trị đã hydrate; không sửa test cũ. Sau sửa full UI `229/229`.
+
+### Modern Web Guidance
+- Tra `switch`, `forms`, `accessibility`: dùng switch house `<nh-form-field kind="switch">` (`.checked`, `nh-change.detail.checked`) với nhãn hiển thị và hint gắn qua `aria-describedby`; không dùng thuộc tính `switch` gốc (Chrome/Edge/Firefox chưa hỗ trợ), không thêm dependency, không sửa shared control.
+
+### Verification
+Mọi HTTP là `httpx.MockTransport`, DB dùng `tmp_path`; không gọi upstream trả phí.
+
+```powershell
+Set-Location D:\Code\nh-router
+C:/Python314/python.exe -B -m pytest -q tests/atoms/test_L1_repo_catalog_policy.py tests/atoms/test_L1_repo_catalog_providers.py tests/atoms/test_L4a_cli_catalog.py tests/atoms/test_L4a_cli_catalog_providers.py tests/atoms/test_L4b_http_catalog.py tests/atoms/test_L3_stream_recovery_budget.py tests/atoms/test_L2_stream_recovery_policy.py tests/atoms/test_L3_stream_terminal_error.py tests/atoms/test_L3_stream_buffered_recovery.py tests/atoms/test_L3_stream_and_response_bridge.py tests/atoms/test_L3_upstream_http_executor.py tests/atoms/test_L4b_http_proxy.py tests/atoms/test_L4b_http_proxy_wait.py tests/integration/test_stream_recovery_contract.py tests/test_design_spec.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"
+node "C:/Program Files/nodejs/node_modules/npm/bin/npm-cli.js" --prefix D:/Code/nh-router/ui test -- --testTimeout=20000
+node "C:/Program Files/nodejs/node_modules/npm/bin/npm-cli.js" --prefix D:/Code/nh-router/ui run build
+```
+
+- **Backend focused: `322 passed, 1 deselected, 78.90s`, exit 0** (B10 loại vì phiên này có sửa `ui/`). Số từng file đã đếm: catalog policy `8`, provider persistence `26`, CLI catalog `10`, CLI provider `9`, HTTP catalog `8`, recovery budget `29`, stream bridge `22`, HTTP proxy `16`, proxy wait `6`, integration recovery `58`, architecture `9`; phần còn lại là stream policy/terminal/buffered, upstream executor và `15` design/version. Đây là tập trực tiếp liên quan, không phải full backend suite.
+- **RED → GREEN runtime:** trước khi sửa resolver/monitor: `10 failed, 9 passed` — 2 case toggle strict `true` bị bỏ qua, 1 case precedence, 1 case disconnect chỉ bật qua provider không hủy, 6 case integration tap/replay không retry. Sau sửa `19 passed` cho cùng `-k`. Một kỳ vọng test precedence ban đầu sai (tôi đặt provider `false` chặn policy môi trường khớp); đã sửa theo hợp đồng đã chọn là policy môi trường thắng, không đổi source cho vế đó.
+- **Persistence/CLI/API:** RED trước sửa (non-bool được chấp nhận, cờ CLI chưa đăng ký) → GREEN `61` test trong bốn file (`8 + 26 + 9 + 8`) và `10` test CLI catalog.
+- **UI:** full Vitest lần đầu `1 failed / 226 passed (227)`, `34.24s` do regression ở mục Fixed; sau sửa `229/229 PASS`, `46` files, `29.93s`, Node `24.13.1`.
+- **Web build:** PASS, typecheck + Vite, `216` modules, `3.03s`, bundle `main-LRnoNS7L.js` nhúng `0.7.15`.
+- **Native Windows:** `cargo build --manifest-path D:/Code/nh-router/desktop/flying-logs/Cargo.toml --release --locked --offline` → PASS, `nh-flying-logs v0.7.15`, `3m01s`; không mở native GUI.
+- **Guard sau khi cập nhật `ATOM.md`:** `test_arch_guard.py -k "not test_b10_ui_untouched"` + `test_design_spec.py` → `24 passed, 1 deselected, 13.29s` (`9` architecture B1–B9 + `15` design/version). `git diff --check` sạch.
+
+### Docs
+- Cập nhật: `README`, `SPEC`, `AGENTS.md` / `app/AGENTS.md` / `ui/AGENTS.md`, [STREAM-RECOVERY §2.1 và §8](docs/backend/STREAM-RECOVERY.md), [UI-SPEC §13.1](docs/design/UI-SPEC.md), `USER-GUIDE`, `CLI-GUIDE`, `OPERATIONS`, `skills/routing-studio-agent/SKILL.md`, `ATOM.md` của 8 atom chạm (`repo_catalog_policy`, `repo_catalog_providers`, `cli_catalog`, `cli_catalog_providers`, `http_catalog`, `stream_recovery_budget`, `stream_and_response_bridge`, `http_proxy`), và hậu kỳ `§10` của `INV-20261211-004` cùng `INDEX`.
+- Không đổi và lý do: `LOGGING-SPEC` / `VISION-REQUEST-TELEMETRY` / `TURN-LIMIT-SPEC` (không thêm event, cột hay rule mới); schema/DDL/migration docs (dùng `extra_json` sẵn có); `COMPONENTS.md` và component contracts (dùng switch house, không đổi API component); `desktop/flying-logs` docs (native chỉ đổi version); `ATOM-DEV-GUIDE`, `BACKEND-REBUILD-PLAN`, audit/backlog/reports (giữ baseline lịch sử); các hồ sơ điều tra khác (không phải đối tượng của thay đổi).
+
+### Chưa làm / Chưa verify
+- Chưa nghiệm thu upstream/ZCode thật, rollout/drain hay restart/reload; không bật toggle trên catalog/DB live; không commit/push.
+- Chưa chạy full backend/E2E và `tests/sdk` (cần biến môi trường SDK). Chưa mở native GUI, chưa kiểm browser/thiết bị thật; form chỉ test trên jsdom.
+- Client tự retry thêm trên lỗi HTTP trả về trước headers (hai tầng retry) chưa đo.
+- **Nhận định SAI → Sự thật ĐÚNG:** "toggle mặc định đủ cho XING-9" là sai: deadline 120 giây là tổng mọi attempt, trong khi `RL35349` thành công sau `145.542s` (bảng §3.2 của `INV-20261211-004`) sẽ bị dừng với `buffer_time_limit`; ca ~330s cũng nằm ngoài budget. Budget lớn hơn phải dùng policy môi trường.
 
 ## [0.7.14] — 2026-12-11
 

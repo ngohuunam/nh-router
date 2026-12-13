@@ -139,7 +139,7 @@ def test_tray_controller_menu_states_and_actions(tmp_path: Path) -> None:
     assert any(f"v{get_settings().version}" in x for x in labels)
     assert any("Phiên bản:" in x for x in labels)
     assert any("Mở Web UI" in x for x in labels)
-    assert any("Mở cửa sổ Log nổi" in x for x in labels)
+    assert any("Mở NH Logs" in x for x in labels)
     assert any("Khởi động Server" in x for x in labels)
     assert any("Cấu hình" in x for x in labels)
     assert any("Tự khởi động cùng Windows" in x for x in labels)
@@ -255,88 +255,39 @@ def test_nhctl_tray_exits_conflict_when_run_tray_returns_nonzero(monkeypatch: py
     assert env_ok["data"]["exit_code"] == 0
 
 
-def test_tray_flying_menu_launch_and_quit_cleanup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    events = []
-
-    class FakeFlying:
-        def __init__(self, url_provider):
-            self.url_provider = url_provider
-
-        def show(self):
-            events.append(("show", self.url_provider()))
-
-        def close(self):
-            events.append("close")
-
-    monkeypatch.setattr(tray_app_mod, "FlyingLogProcess", FakeFlying)
+def test_tray_opens_installed_nh_logs(tmp_path, monkeypatch):
+    roaming = tmp_path / "Thư mục Roaming"
+    monkeypatch.setenv("APPDATA", str(roaming))
+    exe = roaming / "nh-logs" / "nh-logs.exe"
+    exe.parent.mkdir(parents=True)
+    exe.touch()
+    opened = []
     cfg = TrayConfig(port=9123)
-    ctrl = TrayAppController(cfg=cfg, data_dir=tmp_path, process=_FakeProcess(cfg, tmp_path))
+    ctrl = TrayAppController(cfg=cfg, data_dir=tmp_path, process=_FakeProcess(cfg, tmp_path),
+                             path_opener=lambda path: opened.append(path) or True)
     menu = ctrl.build_menu(_fake_pystray_mod())
-    item = next(item for item in menu if item != "---" and item.text == "Mở cửa sổ Log nổi")
-    item.action(None, None)
-    ctrl._proc.cfg = TrayConfig(port=9124)
+    assert all(item == "---" or item.text != "Mở cửa sổ Log nổi" for item in menu)
+    item = next(item for item in menu if item != "---" and item.text == "Mở NH Logs")
     item.action(None, None)
     ctrl.on_quit()
-    assert events == [("show", "http://127.0.0.1:9123"), ("show", "http://127.0.0.1:9124"), "close"]
+    assert opened == [exe]
 
 
-def test_tray_missing_native_executable_notifies_without_callback_exception(tmp_path, monkeypatch):
-    monkeypatch.setenv("NH_FLYING_LOGS_EXE", str(tmp_path / "missing.exe"))
+@pytest.mark.parametrize("failure", ["missing", "denied", "no_appdata"])
+def test_tray_nh_logs_launch_error_notifies(tmp_path, monkeypatch, failure):
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    if failure == "no_appdata":
+        monkeypatch.delenv("APPDATA")
+    def open_path(path):
+        if failure == "denied":
+            raise PermissionError("denied")
+        assert failure == "missing"
+        return False
     cfg = TrayConfig()
-    ctrl = TrayAppController(cfg=cfg, data_dir=tmp_path, process=_FakeProcess(cfg, tmp_path))
+    ctrl = TrayAppController(cfg=cfg, data_dir=tmp_path, process=_FakeProcess(cfg, tmp_path), path_opener=open_path)
     notices = []
     ctrl.attach_icon(types.SimpleNamespace(notify=lambda msg, title: notices.append(msg)))
     menu = ctrl.build_menu(_fake_pystray_mod())
-    item = next(item for item in menu if item != "---" and item.text == "Mở cửa sổ Log nổi")
+    item = next(item for item in menu if item != "---" and item.text == "Mở NH Logs")
     item.action(None, None)
-    assert notices and "NH_FLYING_LOGS_EXE" in notices[0]
-
-
-def test_real_tray_flying_wrapper_tracks_settings_endpoint_and_failure(tmp_path, monkeypatch):
-    import app.atoms.L4a_cli.cli_flying_app.atom as flying
-    from types import SimpleNamespace
-    calls, children, saved, notices = [], [], [], []
-    fail_next = [False]
-    def spawn(url):
-        calls.append(url)
-        if fail_next[0]:
-            fail_next[0] = False
-            raise flying.NativeLaunchError("safe launch failure")
-        state = {"running": True, "terminated": 0, "waits": []}
-        def terminate():
-            state["terminated"] += 1
-            state["running"] = False
-        child = SimpleNamespace(poll=lambda: None if state["running"] else 0,
-                                terminate=terminate, wait=lambda timeout: state["waits"].append(timeout))
-        children.append(state)
-        return child
-    monkeypatch.setattr(flying, "launch_native", spawn)
-    monkeypatch.setattr(tray_app_mod, "save_tray_config", lambda directory, cfg: saved.append((directory, cfg)))
-    cfg, new_cfg = TrayConfig(port=9123), TrayConfig(port=9124)
-    router = _FakeProcess(cfg, tmp_path)
-    router.state = "running"
-    ctrl = TrayAppController(cfg=cfg, data_dir=tmp_path, process=router,
-                             settings_dialog_fn=lambda *a, **kw: new_cfg)
-    ctrl.attach_icon(SimpleNamespace(notify=lambda message, title: notices.append(message),
-                                     update_menu=lambda: None, stop=lambda: None))
-    ctrl.on_flying_logs()
-    ctrl.on_flying_logs()
-    assert calls == ["http://127.0.0.1:9123"]
-    ctrl.on_settings()
-    assert saved == [(tmp_path, new_cfg)] and router.calls == ["restart"]
-    ctrl.on_flying_logs()
-    assert calls == ["http://127.0.0.1:9123", "http://127.0.0.1:9124"]
-    assert children[0]["terminated"] == 1 and children[0]["waits"] == [2.0]
-    children[-1]["running"] = False
-    ctrl.on_flying_logs()
-    assert len(calls) == 3 and children[1]["terminated"] == 0
-    router.cfg = TrayConfig(port=9125)
-    fail_next[0] = True
-    ctrl.on_flying_logs()
-    assert notices[-1] == "safe launch failure" and ctrl._flying._proc is None
-    assert children[-1]["terminated"] == 1
-    ctrl.on_flying_logs()
-    assert calls[-1] == "http://127.0.0.1:9125"
-    ctrl.on_quit()
-    ctrl._flying.close()
-    assert children[-1]["terminated"] == 1 and router.calls[-1] == "stop"
+    assert len(notices) == 1 and "nh-logs.exe" in notices[0]

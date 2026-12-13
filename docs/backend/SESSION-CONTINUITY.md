@@ -1,0 +1,301 @@
+# Session Continuity và Adaptive Failover — nh-router 0.8.0
+
+**Trạng thái:** `APPROVED / IMPLEMENTED` (offline verified, chưa rollout live).
+**Phạm vi:** toàn router — mọi client, provider, model, template, leg và 4 giao thức (`openai_responses`, `openai`, `anthropic`, `gemini`), cả stream lẫn non-stream.
+**Hồ sơ sự cố gốc:** [INV-20261213-002](../investigations/cases/INV-20261213-002-xing-preheader-timeout-loop.md) · **Bằng chứng trước/sau:** [CONTINUITY-INCIDENT](CONTINUITY-INCIDENT.md).
+
+## 1. Hợp đồng
+
+Một ngân sách monotonic bắt đầu tại ingress. Headers, nội dung đầu, khoảng im lặng sau nội dung và trần toàn request được theo dõi riêng. Heartbeat chỉ mở HTTP. Deadline không được reset bởi retry, chuyển leg, đổi key hoặc bắt đầu buffer. Thời gian chờ trước dispatch được trừ khỏi ngân sách.
+
+Chọn theo chain đã mở rộng và các gate hiện có. Khi còn provider độc lập đủ điều kiện, giữ lại reserve trước nội dung. Thử lại cùng cặp nếu còn thời gian. Sau hai lỗi chậm của một domain, so chi phí lớn nhất đã quan sát với thời gian tới mốc dự phòng. Loop có cấu trúc loại domain đó ngay trong request. Không thay đổi snapshot, credentials hay cache identity. Một lần gửi RC11 cũng tiêu ngân sách. Giữ hard cap nhỏ hơn giữa budget chung và policy buffered.
+
+Live sau khi phát frame của upstream không ghép câu trả lời khác. Buffered chỉ phát attempt hoàn chỉnh. Mỗi stream có một chủ thể đóng tài nguyên và ghi kết quả. Chỉ gộp retry khi có hợp đồng idempotency tường minh, không suy resume từ turn/session.
+
+## 2. Atom và trách nhiệm
+
+| Atom | Dòng | Trách nhiệm |
+|---|---|---|
+| `L2_domain/continuity_policy` | 96 | Parse/validate profile, tính `cap(provider, leg)`, chọn profile theo client |
+| `L2_domain/session_continuity` | 183 | `RequestBudget`: mốc thời gian, reserve, skip, dispatch, telemetry, `finish()` |
+| `L2_domain/error_script_evidence` | 98 | Shared evidence: structured status, loop, relay, denial precedence |
+| `L3_protocol_bridge/continuity_route` | 149 | `RouteGuard`: cổng ứng viên, attempt deadline, phát lỗi hạ tầng |
+| `L3_protocol_bridge/bridge_error_response` | 72 | Log lỗi pre-commit + JSON response tương ứng |
+| `L3_protocol_bridge/issuer_fence` | 30 | Ghim issuer đầu tiên khi payload có `encrypted_content` |
+| `L3_protocol_bridge/stream_progress` | 180 | `LiveProgress`: quan sát byte đã dịch trước khi yield, phát hiện semantic |
+| `L4b_http/http_proxy_response` | 111 | Đọc body có giới hạn, `monitor_send`, map `BridgedResponse` |
+| `L4b_http/http_proxy_heartbeat` | 86 | `HeartbeatResponse`: SSE `: keepalive` khi chưa có nội dung |
+| `L4b_http/http_flight_policy` | 90 | Chuẩn hóa idempotency key → digest, quyết định replay được hay không |
+| `L4b_http/http_singleflight` | 119 | Leader/follower theo app, TTL, capacity, replay |
+
+Atom cũ được sửa: `upstream_http_executor`, `upstream_http_probe`, `upstream_attempt_io`, `stream_live_sse`, `stream_post_byte_outcome`, `stream_recovery_budget`, `stream_recovery_policy`, `stream_terminal_error`, `error_script_classifier`, `error_script_engine`, `stream_and_response_bridge`, `http_proxy`, `http_proxy_wait`, `log_event_codec`, `app/config.py`, `app/main.py`.
+
+## 3. Ngân sách request (P0.1)
+
+### 3.1 Trường profile
+
+| Trường | Default | Ý nghĩa |
+|---|---|---|
+| `enabled` | `true` | Tắt toàn bộ cơ chế cho profile này |
+| `client_idle_timeout_s` | `null` (không rõ) | Idle timeout client công bố; không đặt thì dùng trần cứng |
+| `first_content_deadline_s` | `600` | Hạn có nội dung model đầu tiên |
+| `header_deadline_s` | `600` | Hạn có HTTP response headers; giải phóng khi headers đã về |
+| `idle_s` | `600` | Khoảng im lặng tối đa sau semantic event gần nhất |
+| `hard_deadline_s` | `3600` | Trần tuyệt đối toàn request |
+| `independent_provider_reserve_s` | `0` | Thời gian giữ riêng cho provider độc lập |
+| `transport_margin_s` | `15` | Trừ vào idle timeout client để bù mạng/parse |
+| `heartbeat_s` | `0` | Chu kỳ `: keepalive`; `0` = tắt, phải opt-in theo client |
+| `max_dispatches` | `24` | Trần số lần dispatch upstream trong một request |
+| `providers` / `legs` | `{}` | Trần riêng theo provider/leg, `cap() = min(...)` |
+| `clients` | `{}` | Profile ghi đè theo client id |
+
+### 3.2 Cách tính mốc
+
+```
+upper   = client_idle_timeout_s - transport_margin_s   # nếu client khai báo
+upper   = min(upper, hard_deadline_s)                  # nếu không: hard_deadline_s
+first   = min(upper, first_content_deadline_s)
+header  = min(upper, header_deadline_s)
+attempt_end = min(first - reserve, now + attempt_budget)
+```
+
+`remaining()` trả `inf` khi policy tắt; ngược lại là `min(first_end, header_end nếu chưa có headers, last_semantic + idle_s, hard_end) - now`, kẹp `>= 0`.
+
+### 3.3 Profile kiểm thử (dùng trong incident fixture)
+
+```json
+{"default": {"client_idle_timeout_s": 300, "first_content_deadline_s": 285,
+             "transport_margin_s": 15, "independent_provider_reserve_s": 75}}
+```
+
+Mốc chuyển provider độc lập muộn nhất: `285 - 75 = 210s`. Đây là ví dụ, **không** hardcode cho mọi client.
+
+### 3.4 Invariant
+
+- Không reset deadline khi đổi key, leg, provider, retry hay buffer.
+- Queue, semaphore, DNS, connect, translation, backoff, upstream, shield và buffered recovery đều nằm trong ngân sách.
+- Trước mỗi dispatch kiểm tra `remaining()`; timeout của attempt bị kẹp theo ngân sách còn lại.
+- Attempt treo bị hủy khi chạm `attempt_end`, và nếu còn ngân sách dự phòng thì provider đó bị đánh dấu `pressured`.
+- Heartbeat **không** gia hạn hard deadline; nó chỉ chặn idle của client.
+- Stream đang sinh nội dung bình thường không bị cắt chỉ vì đã qua mốc first-content: sau semantic đầu tiên, điều kiện chuyển thành `last_semantic + idle_s`.
+- Hết ngân sách: `BudgetLimit('router_deadline')` → một terminal error đúng giao thức, `cancellation_source=router_deadline`, không commit sidecar.
+
+## 4. Precedence cấu hình
+
+Nguồn: biến môi trường `NH_SESSION_CONTINUITY` (JSON, default `{}`) → `app/config.py` `Settings.session_continuity_json` → `RequestBudget.for_client(client_id)`.
+
+Thứ tự chọn, dừng ở kết quả đầu tiên:
+
+1. `clients[<client_id>]` (đã merge lên `default`).
+2. `default`.
+3. Không có `default` → profile tắt hoàn toàn (`enabled=false`).
+
+Trong một profile: trường tường minh > default dựng sẵn. Trần theo provider/leg chỉ **siết** thêm qua `cap()`, không nới.
+
+Với buffered recovery, precedence là: policy khớp chính xác `(provider_ids, leg_ids, client_ids)` → một policy `global: true` → toggle `provider.extra.buffered_stream_recovery` → không buffer. Override tường minh dạng tuple `()` tắt buffer.
+
+### Validation (fail-fast, `app/main.py` lifespan)
+
+`parse_policy(live_settings.session_continuity_json)` chạy lúc khởi động; profile sai làm **process không start** thay vì hỏng ngầm giữa request.
+
+- Chỉ 4 khoá nhóm: `default`, `clients`, `providers`, `legs`; khoá khác → `Unknown continuity setting`.
+- ID phải chính xác: non-empty, không khoảng trắng đầu/cuối, không `*`, `<= 256` ký tự.
+- `*_s`: số thực 0..86400; chỉ `transport_margin_s`, `heartbeat_s`, `independent_provider_reserve_s` được bằng 0.
+- `max_dispatches`: 1..24.
+- `independent_provider_reserve_s < first` và `heartbeat_s < min(first, header_deadline_s)`.
+- `heartbeat_s` bị **cấm** trong nhóm `default` (`heartbeat_s requires explicit client opt-in`): SSE comment chỉ an toàn khi client đã được xác nhận chịu được frame rỗng.
+- Không biết timeout client → `client_idle_timeout_s=null`, trần là `hard_deadline_s`; muốn bảo vệ client phải khai báo theo client.
+
+## 5. Adaptive failover (P0.2)
+
+Thứ tự candidate vẫn do chain đã mở rộng quyết định. Guard chỉ được phép **bỏ qua** candidate, không được sắp xếp lại.
+
+```
+for cand in selection.candidates:
+    if guard.skip(cand):            # ngân sách/domain
+        continue
+    cand = guard.eligible_candidate(cand)   # gate + turn limit + cred state
+    if cand is None: continue
+    async with guard.attempt(cand) as attempt:
+        dispatch()
+```
+
+`skip(provider)` trả `True` khi:
+
+1. Provider đã bị loại vì route loop có cấu trúc trong request này.
+2. Không có backup, hoặc reserve = 0 (không giữ chỗ).
+3. Cửa sổ còn lại `first_end - now - reserve <= 0`.
+4. Provider đang bị đánh dấu `pressured` (attempt trước chạm `attempt_end`).
+5. Provider đã có `>= 2` lỗi chậm và `max_latency[provider] >= window` — tức chi phí quan sát lớn hơn thời gian còn lại tới mốc dự phòng.
+
+`has_backup()` chỉ tính provider **khác** `domain`, còn credential dùng được sau gate, không nằm trong `loops`, và leg không bị turn limit chặn. Candidate bị bỏ qua phát `NH_REQUEST_DEADLINE_PRESSURE` với `skipped_candidate_reason` = `route_loop` | `provider_reserve` và `skipped_leg_id`.
+
+Ràng buộc:
+
+- Provider khỏe: không thêm dispatch, không đổi thứ tự, không đổi payload byte.
+- Retry cùng `(leg_id, cred_id)` trước (Cache-Safe Priority #1); chỉ cooldown key theo ngưỡng hiện hành.
+- Không mutate snapshot, template, catalog, credential health vì một request.
+- Không đổi model ngoài chain và policy; không bỏ qua capability gate, output/context gate, turn limit, `time_lock`, hook, sub-chain.
+- `encrypted_content`: `IssuerFence` ghim issuer hiệu lực đầu tiên; candidate khác issuer bị loại **trước** dispatch, không gửi payload sai chủ.
+- Không có provider độc lập hợp lệ → dùng hết ngân sách còn lại theo policy, không bịa đường khác.
+
+## 6. Shared classifier (P0.3)
+
+`classify_evidence(body, http_status=..., message=..., error_class=...)` là **một** nguồn phân loại cho live, buffered, JSON và recovery.
+
+Thứ tự precedence: `auth (401)` → `quota (429)` → `invalid payload thật` → `route loop (502)` → `relay (502)` → `400 relay?502:400` → `timeout (504)` → transport/truncated → `(0, stream_error)`.
+
+Route loop chỉ được nhận khi:
+
+- `error.code == "request_loop_detected"` (field có cấu trúc), **và**
+- `http_status` ∈ `{0, 400}`.
+
+Không phụ thuộc hostname, tên provider, message. `type: invalid_request_error` của chính lỗi loop không bị dùng để suy ra invalid payload.
+
+Chi tiết quan trọng:
+
+- Với `http_status >= 500`, phần text tự do **không** tham gia phân loại; chỉ field cấu trúc. Nếu một 5xx chứa chuỗi kiểu `client_not_allowed`, nó vẫn đi script 5xx và **không** phạt key. Denial thật phải có status 4xx cấu trúc.
+- Message chứa JSON lỗi nhúng không đổi được status: chỉ field `code/type/status_code/status/http_status` được đọc.
+- Loop không phạt credential (`failure_scope=provider`), không phạt key, không áp RC11 (payload không thể sửa để thoát loop) và bỏ qua custom error rules ghi đè.
+- Loop có dispatch giới hạn: mỗi provider tối đa một lần thử trong request; nếu không còn tuyến, trả 502 `request_loop_detected` trước khi commit HTTP; nếu đã commit thì phát terminal error của giao thức, không gửi status thứ hai.
+- `allow_rc11(status=400, body)` = `True` chỉ khi 400 và **không** phải loop.
+- `legacy_pool_mismatch()` giữ đúng hai thông điệp tương thích đã biết (yêu cầu Responses cho tool call; encrypted content không verify/decrypt được) và chỉ dùng cho live.
+
+## 7. Live, Buffered và JSON dùng chung semantics (P0.4)
+
+Trước 0.8.0, `stream_recovery_budget.failure_policy` dùng HTTP status gốc nên deny mọi 4xx, kể cả khi classifier đã xác định `upstream_relay_error`. Hệ quả: live retry rồi fallback thành công, buffered dừng ngay lần đầu, cùng một lỗi.
+
+Sau 0.8.0, quyết định dựa trên evidence, không dựa trên status thô:
+
+```
+relay    = st == 400 and not terminal and evidence.relay and kind == 'upstream_relay_error'
+denied   = (400 <= st < 500 and not relay) or 400 <= evidence.status < 500
+transient = not denied and (relay or terminal 5xx server_error
+            or st >= 500 or TimeoutError/httpx.TransportError)
+```
+
+Sáu khái niệm được tách rời và không được trộn lại: raw upstream status, semantic classification, retry eligibility, failure scope (request/credential/leg/provider/relay), downstream status, downstream terminal error, commit state.
+
+## 8. Disconnect monitor (P0.5)
+
+Trước 0.8.0 monitor chỉ bật theo cấu hình buffered recovery. Nay `await_proxy_bridge(..., on_disconnect=budget.disconnect)` bọc **mọi** nhánh: live, buffered, JSON, heartbeat, single-flight follower.
+
+- `http.disconnect` trong lúc chờ upstream, retry hay backoff → attempt bị cancel, mọi dispatch tiếp theo dừng, response và async generator đóng, semaphore trả lại.
+- Chỉ **một** consumer đọc ASGI `receive`; monitor không tạo consumer thứ hai.
+- Disconnect trước headers → `NH_CLIENT_DISCONNECTED_PREHEADER`, một dòng 499, `cancellation_source=downstream_disconnect`; không double-close, không double-log, không double-billing.
+- Race "disconnect vs bridge vừa xong" xử lý bằng cách snapshot kết quả trước, chỉ log một lần theo `budget.finished`.
+- Phân biệt ba nguồn: user cancel (`downstream_disconnect`), upstream failure (`last_failure`), router deadline (`router_deadline`).
+
+## 9. Heartbeat và commit state (P1.1)
+
+`HeartbeatResponse` chỉ dùng khi `budget.policy.heartbeat_s > 0`, `cli.enabled` và request là stream. Chu kỳ `heartbeat_s`, payload `: keepalive\n\n`.
+
+Bảy trạng thái commit được tách rõ trong budget: HTTP chưa mở → headers đã gửi → chỉ heartbeat → đã có nội dung model → đã có tool call → đã completion → cancelled/failed.
+
+- Heartbeat chỉ mở HTTP và ghi `beats`; không đẩy text/reasoning/tool call/completion giả, không đổi `sequence_number`, không tính là semantic output, không làm hỏng `tap_passthrough`/replay.
+- Khi downstream mới chỉ nhận heartbeat, upstream vẫn được đổi tự do.
+- Sau khi HTTP đã mở, lỗi biểu diễn bằng terminal error đúng giao thức (`format_terminal_sse_error`), không gửi status thứ hai.
+- `budget.finished` → ngắt heartbeat ngay, không đua với log flush cuối.
+- Hai lớp client cần kiểm chứng: (A) reset timer khi nhận raw chunk, (B) chỉ reset khi parser thấy model event. Deadline management bảo vệ client ở cả hai lớp; heartbeat là tối ưu, không phải cơ chế che timeout.
+
+## 10. Idempotency và single-flight (P1.2)
+
+Chỉ hoạt động khi client tối thiểu có hợp đồng tường minh: header `x-nh-singleflight: 1` và đúng một trong `idempotency-key` / `x-nh-idempotency-key` khớp `[A-Za-z0-9._:~-]{1,128}`. Không có hai header này → request đi đường độc lập bình thường.
+
+- Slot = `sha256(principal[client.id, token_hash, is_internal, key])`; digest phủ `snapshot.version`, `catalog_rev`, method, scheme, server, root_path, path, raw path (hex), query (hex), body bytes và toàn bộ header trừ `x-nh-singleflight`/`x-request-id`/`x-trace-id`, có length framing.
+- Không gộp theo `session_id`, `turn_id`, `prefix_hash` hay model.
+- Giới hạn theo app: 64 flight, 4 follower, chờ tối đa `min(10s, remaining)`, TTL 30s sau completion, replay tối đa 64 KiB.
+- Replay chỉ khi: leader 200, `application/json`, body fully-completed plain text của một trong 4 giao thức (chat `finish_reason=stop`; anthropic `end_turn` một text part; responses `completed` một `output_text`; gemini `finishReason=STOP` một text part) và **không** có tool call, reasoning, `encrypted_content`, `error`, `incomplete_details`.
+- Trả 409 `idempotency_conflict` khi cùng key khác payload, `flight_in_progress` khi stream/follower chưa xong, `flight_unavailable` khi hết TTL hoặc danh tính không dùng lại được, 503 `flight_capacity` khi chạm 64.
+- Không ghi prompt/nội dung/secret; chỉ giữ bytes replay trong RAM tới hết TTL.
+- Waiter cancel không kéo leader; leader lỗi thì `release()` cho mọi follower nhận 409 thay vì treo.
+
+## 11. Buffered recovery hợp nhất (P1.3)
+
+Giữ nguyên contract 0.7.7–0.7.15 và bổ sung: dùng chung `RequestBudget`, retry transient trước khi phát semantic, huỷ hoàn toàn dữ liệu attempt lỗi, chỉ phát output của attempt hoàn thành hợp lệ, sidecar chỉ commit attempt thành công (`StagedSidecar.apply()`), không replay tool từ attempt lỗi, không nhân usage/billing.
+
+- Hard cap = `min(global budget, policy.max_duration_s)`; `max_bytes` 8 MiB, `max_retries` 1 (dispatch tối đa 2) — giữ default, không nới tuỳ tiện.
+- Byte budget tính cả upstream và output; upstream byte lỗi cũng được tính.
+- `buffer_time_limit`/`buffer_byte_limit`/`buffer_retry_limit` → terminal có kiểm soát, không silently downgrade sang live sau khi đã buffer một phần.
+- Buffered không dùng RC11 (`recovery_fn = lambda: None`): 400 invalid thật không được sửa payload.
+- Codex OAuth refresh đồng bộ và upstream không hỗ trợ SSE bị từ chối sớm (`buffer_unsupported_credential`, `buffer_requires_upstream_stream`).
+
+## 12. Telemetry (P2)
+
+Mọi event mang: `request_elapsed_ms`, `deadline_remaining_ms`, `provider_reserve_ms`, `attempt_budget_ms`, `retry_count`, `provider_attempt_count`, `category=recovery`, `source=session_continuity`.
+
+Event code:
+
+| Code | Khi nào |
+|---|---|
+| `NH_REQUEST_DEADLINE_STARTED` | Budget khởi tạo tại ingress |
+| `NH_REQUEST_DEADLINE_PRESSURE` | `route_loop` / `provider_reserve` / `attempt_timeout` |
+| `NH_REQUEST_DEADLINE_EXHAUSTED` | Hết ngân sách, terminal |
+| `NH_PROVIDER_BUDGET_RESERVED` | Mỗi attempt bắt đầu, kèm reserve |
+| `NH_PROVIDER_FAILOVER_SELECTED` | Đổi provider giữa hai dispatch |
+| `NH_UPSTREAM_ROUTE_LOOP` | Loop có cấu trúc, `failure_scope=provider` |
+| `NH_CLIENT_DISCONNECTED_PREHEADER` | Disconnect trước headers |
+| `NH_REQUEST_RECOVERY_SUCCEEDED` | `dispatches > 1` và thành công |
+| `NH_REQUEST_RECOVERY_EXHAUSTED` | Thất bại sau ≥ 1 dispatch |
+| `NH_REQUEST_COMPLETED` | Thành công một dispatch |
+
+`finish(status, mode)` phát **một** event cuối với `first_header_ms`, `first_upstream_byte_ms`, `first_semantic_content_ms`, `downstream_idle_ms`, `heartbeat_count`, `semantic_committed`, `tool_committed`, `completed`, `disconnect_detected_at_ms`, `cancellation_source`, `recovery_outcome` (`success`/`recovered`/`post_commit_failure`/`route_loop`/`no_candidate`/`router_deadline`/`downstream_disconnect`/`cancelled_unknown`/`invalid_payload`/`unassigned_type`/`stream_capacity`/limit code).
+
+Heartbeat **không** ghi một dòng SQLite mỗi lần; chỉ đếm vào `heartbeat_count` để tránh write amplification.
+
+Phân biệt được: provider timeout, provider relay failure, client idle timeout (khi có evidence), client disconnect chưa rõ nguyên nhân (`499` không source → `cancelled_unknown`), router chủ động hủy, hết candidate, hết retry budget, buffer limit, post-commit stream failure.
+
+## 13. Vận hành
+
+Bật/tắt không cần sửa code:
+
+```powershell
+$env:NH_SESSION_CONTINUITY = '{"default":{"client_idle_timeout_s":300,"first_content_deadline_s":285,"transport_margin_s":15,"independent_provider_reserve_s":75}}'
+```
+
+Tắt hoàn toàn (rollback tức thời): `$env:NH_SESSION_CONTINUITY = '{}'` hoặc `'{"default":{"enabled":false}}'`, rồi reload process. Không cần revert schema/DB — không có bảng mới.
+
+Rollout có kiểm soát:
+
+1. **Canary theo client:** chỉ đặt profile trong `clients["cli-xxx"]`, `default` giữ mặc định.
+2. Theo dõi `recovery_outcome`, `NH_REQUEST_DEADLINE_PRESSURE`, tỉ lệ `499`/`504`, `heartbeat_count`, và `provider_attempt_count` trên request VISION dài.
+3. Bật `heartbeat_s` **sau** khi xác nhận client chịu được SSE comment (bắt đầu 15–30s, cần chứng cứ phía client).
+4. Bật `independent_provider_reserve_s` chỉ khi routing template thực sự có provider khác domain; nếu không, guard chỉ tốn chỗ.
+5. Buffered recovery: giữ opt-in; nếu bật, đặt theo provider cụ thể trước.
+
+Rollback: đặt lại profile cũ, reload; nếu cần tắt buffered, bỏ policy hoặc set `max_retries: 0`. Không cần đổi routing/catalog.
+
+## 14. Giới hạn còn tồn tại
+
+- Client đã nhận **semantic output** rồi mới đứt: không retry mù, không ghép câu trả lời; chỉ terminal error đúng giao thức. Đây là giới hạn thiết kế, không phải lỗi.
+- Client đã **đóng kết nối**: router dọn tài nguyên và dừng; không thể cứu lượt đã bị harness bỏ.
+- Tất cả provider hợp lệ cùng hỏng: hết ngân sách → một lỗi hạ tầng; không cam kết thành công.
+- Single-flight chỉ hiệu lực khi client gửi idempotency key tường minh; client không có contract thì vẫn có thể tạo hai request chồng.
+- Replay chỉ cho body text-only JSON đã hoàn thành; tool call/reasoning/stream trả 409 để tránh phát trùng tool.
+- Reserve dựa trên latency quan sát trong **cùng request**; chưa dùng latency history theo provider/model/request type (đã đánh giá, chưa triển khai).
+- `NH_SESSION_CONTINUITY` chưa có bề mặt CLI/UI; cấu hình qua env/settings.
+- Toàn bộ kiểm chứng là **offline** (fake clock, `httpx.MockTransport`, ASGI fixture, SQLite `tmp_path`). Chưa rollout, chưa live verify, chưa có client receipt thật cho RL 39990.
+
+## 15. Kiểm chứng
+
+Lệnh:
+
+```powershell
+C:\Python314\python.exe -m pytest -q tests/integration/test_continuity_incident.py
+C:\Python314\python.exe -m pytest -q tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/
+```
+
+| Nhóm | File | Số case |
+|---|---|---|
+| Incident A01–A10 | `tests/integration/test_continuity_incident.py` | 5 (16 assertion groups) |
+| Deadline | `tests/integration/test_continuity_deadline.py` | 3 |
+| Classifier | `tests/atoms/test_L2_error_script_evidence.py` | 4 fn / 22 case |
+| Relay parity | `tests/integration/test_continuity_relay.py` | 3 (18 case) |
+| Stream integrity | `test_L3_stream_progress.py` 5 · `test_L3_stream_post_byte_outcome.py` · `test_L3_sse_event_hub.py` | — |
+| Routing/cache | `test_L3_continuity_route.py` 2/4 · `test_L2_continuity_policy.py` 2/12 · `test_L2_session_continuity.py` 4/4 | — |
+| Lifecycle/disconnect | `tests/integration/test_continuity_http.py` 4 · `test_L4b_http_proxy_response.py` 3 · `test_L4b_http_proxy_heartbeat.py` 6 | — |
+| Idempotency | `test_L4b_http_flight_policy.py` 7/38 · `test_L4b_http_singleflight.py` 8/10 · `tests/integration/test_continuity_flight.py` 5 | — |
+| Protocol 4×4 | `tests/integration/test_continuity_protocol.py` | 5 fn / 57 scenario |
+| Issuer fence | `test_L3_issuer_fence.py` | 3/7 |
+
+Chi tiết trước/sau và số đo: [CONTINUITY-INCIDENT](CONTINUITY-INCIDENT.md). Ba vòng audit, lỗi tìm được và baseline B10: [CONTINUITY-AUDIT](CONTINUITY-AUDIT.md). Kết quả suite đầy đủ ghi trong [CHANGELOG](../../CHANGELOG.md#080--2026-12-13).

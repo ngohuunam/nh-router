@@ -20,6 +20,7 @@ from app.atoms.L1_persistence.repo_catalog_clients import (
 from app.atoms.L1_persistence.snapshot_ram_cache import refresh_snapshot_from_db
 from app.atoms.L1_persistence.sqlite_tx import DbPath, read_transaction, transaction
 from app.atoms.L2_domain.error_script_custom_rules import reset_cred_failures
+from app.atoms.L2_domain.error_script_evidence import classify_evidence, legacy_pool_mismatch
 from app.atoms.L2_domain.error_script_rules import (
     ErrorScriptDecision,
     FailureClassification,
@@ -135,14 +136,16 @@ def classify_upstream_failure(
         return FailureClassification("key_exhausted", "key_exhausted", 429, reason="insufficient quota / 429")
     if code == 429:
         return FailureClassification("429", "429", 429, reason="rate limited")
-    if is_upstream_relay_pool_error(body_text):
-        return FailureClassification(
-            "5xx",
-            "upstream_relay_error",
-            code or 502,
-            is_client_4xx=False,
-            reason="Upstream relay/pool mismatch error",
-        )
+    terminal = getattr(exc, 'terminal_error', None) if sse_terminal else None
+    evidence = classify_evidence(terminal if terminal is not None else body_text, http_status=0 if sse_terminal else code)
+    if evidence.loop and (terminal is not None or (code == 400 and not sse_terminal)):
+        return FailureClassification('5xx', 'upstream_route_loop', code or 502, force_next_leg=True, reason='request_loop_detected')
+    pool = code not in (404, 405) and is_upstream_relay_pool_error(body_text) and (
+        (code != 400 and evidence.status >= 500) or legacy_pool_mismatch(body_text))
+    if evidence.relay or pool:
+        return FailureClassification('5xx', 'upstream_relay_error', code or 502, reason='Upstream relay/pool mismatch error')
+    if code >= 500 and (terminal is not None or body_text.lstrip().startswith('{')) and 400 <= evidence.status < 500:
+        return FailureClassification('4xx', 'upstream_denial', evidence.status, is_client_4xx=True, force_stop=True)
     if code in (404, 405):
         return FailureClassification(
             "4xx",

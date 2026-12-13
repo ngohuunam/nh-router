@@ -1,6 +1,12 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.7.14-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.0-greenfield`)
 
-**Phiên bản hiện hành `0.7.14` (2026-12-11):** Telemetry VISION zero-content qua 3 atoms mới `L0/vision_image_probe`, `L0/vision_payload_metrics`, `L3/vision_request_diagnostics` (tổng 164). Gắn log inbound và trước/sau translation, giới hạn scan/header, giữ unknown và token reference tách usage thực. [Hợp đồng](../docs/backend/VISION-REQUEST-TELEMETRY.md), [kiểm chứng](../CHANGELOG.md#0714--2026-12-11).
+**Phiên bản hiện hành `0.8.0` (2026-12-13).** Bổ sung session continuity và adaptive failover với ngân sách request monotonic, heartbeat và chọn domain dự phòng. [Hợp đồng và hồ sơ kiểm chứng/rollout](../docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](../CHANGELOG.md#080--2026-12-13).
+
+**Bản vá trước `0.7.16` (2026-12-13).** `cli_tray_app` mở `%APPDATA%\nh-logs\nh-logs.exe` bằng `open_path_in_os`. CLI và vòng đời NH Logs độc lập với thao tác này. [Kiểm chứng](../CHANGELOG.md#0716--2026-12-13).
+
+**Bản vá trước `0.7.15` (2026-12-11):** Provider `extra.buffered_stream_recovery` kích hoạt policy buffered mặc định cho candidate streaming đầu tiên đủ routing/credential gates; policy env khớp có precedence, explicit tuple nội bộ override/tắt. HTTP wait giám sát disconnect cả khi chỉ bật provider. Giữ default live và cache identity; xem [hợp đồng](../docs/backend/STREAM-RECOVERY.md), [kiểm chứng](../CHANGELOG.md#0715--2026-12-11).
+
+**Bản vá trước `0.7.14` (2026-12-11):** Telemetry VISION zero-content qua 3 atoms mới `L0/vision_image_probe`, `L0/vision_payload_metrics`, `L3/vision_request_diagnostics` (tổng 164). Gắn log inbound và trước/sau translation, giới hạn scan/header, giữ unknown và token reference tách usage thực. [Hợp đồng](../docs/backend/VISION-REQUEST-TELEMETRY.md), [kiểm chứng](../CHANGELOG.md#0714--2026-12-11).
 
 **Bản vá trước `0.7.13` (2026-12-07):** Thêm hook `time_lock` và policy thời gian thuần L0, lưu trong JSON `template_items`, dùng chung gate live/mô phỏng. Khóa chỉ tiêu thụ ở leg mở rộng kế tiếp (kể cả leg disabled), nhiều khóa liên tiếp kết hợp AND; không cooldown key. [Hợp đồng](../docs/backend/TIME-LOCK-HOOK-SPEC.md), [kiểm chứng](../CHANGELOG.md#0713--2026-12-07).
 
@@ -237,6 +243,40 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **v0.5.15 Users** | `L1_persistence` | 129 | `L1_persistence/ui_users_store` | `test_L1_ui_users_store.py` | `APPROVED` (`224L`, `6/6`) |
 | **v0.5.15 Users** | `L4b_http` | 130 | `L4b_http/http_ui_users` | `test_L4b_http_ui_users.py` | `APPROVED` (`90L`, `4/4`) |
 
+
+### Session Continuity & Adaptive Failover `0.8.0` (2026-12-13)
+
+Thêm 11 atoms, tổng `175` (baseline `164`). Một ngân sách monotonic cho toàn request (`L2/continuity_policy` + `L2/session_continuity`) thay cho timeout rời rạc theo attempt; `L3/continuity_route` giới hạn từng attempt theo ngân sách còn lại, giữ reserve cho provider độc lập và loại failure domain đã loop; `L2/error_script_evidence` gom bằng chứng có cấu trúc (`error.code`, `status_code`) để `request_loop_detected` của relay thành lỗi hạ tầng chứ không phải payload client. Live, buffered và JSON dùng chung classifier đó (`L3/stream_progress`, `L3/stream_live_sse`, `L3/stream_buffered_recovery`, `L3/stream_terminal_error`, `L3/stream_post_byte_outcome`). `L4b/http_proxy` tách thành `http_proxy_response` + `http_proxy_heartbeat`, giám sát `http.disconnect` trước headers cho cả ba chế độ; `http_flight_policy` + `http_singleflight` gộp retry trùng chỉ khi client cung cấp idempotency key tường minh. `L3/issuer_fence` chặn gửi `encrypted_content` sang issuer khác. Không đổi DDL, không mutate routing/catalog/credential, giữ cache identity trên same-pair retry. Hợp đồng/cấu hình/rollback: [SESSION-CONTINUITY](../docs/backend/SESSION-CONTINUITY.md); tái hiện incident: [CONTINUITY-INCIDENT](../docs/backend/CONTINUITY-INCIDENT.md).
+
+| # | Atom | Test File `tests/atoms/` | Kết quả riêng |
+|---|---|---|---|
+| 165 | `L2_domain/continuity_policy` | `test_L2_continuity_policy.py` | `APPROVED`, `12/12` (2 hàm), `96L` |
+| 166 | `L2_domain/session_continuity` | `test_L2_session_continuity.py` | `APPROVED`, `4/4`, `183L` |
+| 167 | `L2_domain/error_script_evidence` | `test_L2_error_script_evidence.py` | `APPROVED`, `22/22` (4 hàm), `98L` |
+| 168 | `L3_protocol_bridge/continuity_route` | `test_L3_continuity_route.py` | `APPROVED`, `4/4` (2 hàm), `149L` |
+| 169 | `L3_protocol_bridge/bridge_error_response` | `test_L3_bridge_error_response.py` | `APPROVED`, `4/4` (1 hàm), `72L` |
+| 170 | `L3_protocol_bridge/stream_progress` | `test_L3_stream_progress.py` | `APPROVED`, `5/5`, `180L` |
+| 171 | `L3_protocol_bridge/issuer_fence` | `test_L3_issuer_fence.py` | `APPROVED`, `7/7` (3 hàm), `30L` |
+| 172 | `L4b_http/http_proxy_response` | `test_L4b_http_proxy_response.py` | `APPROVED`, `3/3`, `111L` |
+| 173 | `L4b_http/http_proxy_heartbeat` | `test_L4b_http_proxy_heartbeat.py` | `APPROVED`, `6/6`, `86L` |
+| 174 | `L4b_http/http_flight_policy` | `test_L4b_http_flight_policy.py` | `APPROVED`, `38/38` (7 hàm), `90L` |
+| 175 | `L4b_http/http_singleflight` | `test_L4b_http_singleflight.py` | `APPROVED`, `10/10` (8 hàm), `119L` |
+
+Integration đi kèm: `tests/integration/test_continuity_deadline.py` (3), `test_continuity_relay.py` (3), `test_continuity_http.py` (4), `test_continuity_protocol.py` (5 hàm / 57 scenario 4 giao thức × json/live/buffered), `test_continuity_flight.py` (5), `test_continuity_incident.py` (5). Tất cả offline, fake clock + `httpx.MockTransport` + ASGI fixture, không chờ thời gian thật.
+
+### Provider buffered recovery opt-in `0.7.15` (2026-12-11)
+
+Không thêm atom (tổng giữ `164`). `providers.extra.buffered_stream_recovery` (bool strict, mặc định tắt) lưu qua shared `L1/repo_catalog_policy.merge_provider_extra`; CLI `provider add|create|update --buffered-stream-recovery|--no-buffered-stream-recovery`; Web UI switch trong form Provider. Runtime `L3/stream_recovery_budget.resolve_stream_recovery`: policy môi trường khớp thắng, sau đó mới tới strict `true` trên provider của candidate streaming đầu tiên đủ điều kiện (budget mặc định 8 MiB/120s/1 lượt gọi thêm); tuple `ExecutionOptions` tường minh override, `()` tắt. `L4b_http/http_proxy` bật theo dõi disconnect trước headers cả khi chỉ bật qua provider. Không đổi DDL, classifier, shield, cache identity. Hợp đồng: [STREAM-RECOVERY §2.1](../docs/backend/STREAM-RECOVERY.md). Kết quả và giới hạn: [CHANGELOG](../CHANGELOG.md#0715--2026-12-11).
+
+| Atom | Test File `tests/atoms/` | Kết quả riêng (`2026-12-11`) |
+|---|---|---|
+| `L1_persistence/repo_catalog_policy` | `test_L1_repo_catalog_policy.py` | `8/8` (`250L`) |
+| `L1_persistence/repo_catalog_providers` | `test_L1_repo_catalog_providers.py` | `26/26` |
+| `L4a_cli/cli_catalog` | `test_L4a_cli_catalog.py` | `10/10` (`210L`) |
+| `L4a_cli/cli_catalog_providers` | `test_L4a_cli_catalog_providers.py` | `9/9` (`249L`) |
+| `L4b_http/http_catalog` | `test_L4b_http_catalog.py` | `8/8` |
+| `L3_protocol_bridge/stream_recovery_budget` | `test_L3_stream_recovery_budget.py` | `29/29` (`175L`) |
+| `L4b_http/http_proxy` | `test_L4b_http_proxy.py` | `16/16` (`120L`) |
 
 ### Telemetry VISION zero-content `0.7.14` (2026-12-11)
 

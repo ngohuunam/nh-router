@@ -1,0 +1,40 @@
+"""Request-scoped issuer binding for native Responses ciphertext."""
+import copy
+
+import pytest
+
+from app.atoms.L3_protocol_bridge.issuer_fence import IssuerFence
+
+
+@pytest.mark.parametrize("kind", ["reasoning", "compaction"])
+def test_native_ciphertext_binds_once_and_preserves_payload(kind):
+    payload = {"input": [{"type": "message"}, {"type": kind, "encrypted_content": "synthetic"}]}
+    original = copy.deepcopy(payload)
+    fence = IssuerFence(payload)
+    assert fence.restricted
+    assert not fence.allow("") and not fence.allow("  ")
+    assert fence.allow("leg:key")
+    assert not fence.allow("leg:secondary") and not fence.allow("backup:key")
+    assert fence.allow("leg:key")
+    assert payload == original
+    assert IssuerFence(payload).allow("backup:key")
+
+
+def test_exact_shared_scope_includes_organization():
+    fence = IssuerFence({"input": [{"encrypted_content": "synthetic"}]})
+    assert fence.allow("provider:shared@orgA")
+    assert not fence.allow("provider:shared@orgB")
+    assert not fence.allow("provider:shared")
+    assert fence.allow("provider:shared@orgA")
+
+
+@pytest.mark.parametrize("payload", [
+    {"messages": [{"role": "assistant", "content": "encrypted_content"}]},
+    {"include": ["reasoning.encrypted_content"], "input": "encrypted_content"},
+    {"input": [None, {"encrypted_content": ""}, {"encrypted_content": None}]},
+    {"input": [{"type": "function_call_output", "output": [{"encrypted_content": "ordinary value"}]}]},
+])
+def test_ordinary_request_allows_independent_fallback(payload):
+    fence = IssuerFence(payload)
+    assert not fence.restricted
+    assert fence.allow("leg:key") and fence.allow("other:key")

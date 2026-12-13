@@ -58,6 +58,29 @@ def test_client_abort_returns_499_without_penalising_key() -> None:
     assert get_mid_stream_cooldown_until("XING-1", "c1") == 0.0
 
 
+def test_router_deadline_always_stops_without_penalising_key() -> None:
+    from app.atoms.L2_domain.error_script_custom_rules import record_cred_failure
+
+    opened = _open_stream()
+    for ts in (100, 101, 102):
+        assert _fail(opened, err_cls="router_deadline", ts=ts) == ("stop", "router_deadline", None, 504)
+    assert get_mid_stream_cooldown_until("XING-1", "c1", now=103) == 0
+    assert record_cred_failure("c1", "XING-1") == 1
+
+
+def test_known_route_loop_post_commit_stops_without_streak_or_burst() -> None:
+    from app.atoms.L2_domain.error_script_custom_rules import record_cred_failure
+
+    opened = _open_stream()
+    terminal = {'code': 'request_loop_detected', 'message': 'relay routing failed'}
+    for ts in (100, 101, 102):
+        action, code, shape, status = _fail(opened, terminal_error=terminal, err_msg=terminal['message'], ts=ts)
+        assert (action, code, status) == ('stop', 'request_loop_detected', 502)
+        assert shape['dst_proto'] == 'openai_responses'
+    assert get_mid_stream_cooldown_until('XING-1', 'c1', now=103) == 0
+    assert record_cred_failure('c1', 'XING-1') == 1
+
+
 def test_midstream_terminal_error_returns_script_action_and_wire_shape() -> None:
     os_obj = _open_stream()
     action, err_code, err_ws, status = _fail(

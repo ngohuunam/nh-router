@@ -2,33 +2,35 @@
 from __future__ import annotations
 
 import asyncio
-import pytest
-
-
-@pytest.mark.parametrize('status', [400,401,403,429])
-def test_http_client_error_headers_survive_read_failure(status):
-    class BrokenErrorBody(httpx.AsyncByteStream):
-        async def __aiter__(self):
-            yield b'{'
-            raise httpx.ReadError('connection interrupted')
-    async def run():
-        async with httpx.AsyncClient(transport=httpx.MockTransport(
-            lambda req: httpx.Response(status, stream=BrokenErrorBody()))) as client:
-            return await send_upstream_attempt(client, 'https://93.184.216.34/v1/responses', {}, {}, True,
-                ExecutionOptions(ssrf_resolve_dns=False, pin_dns_ip=False))
-    result = asyncio.run(run())
-    assert result[1] == status and isinstance(result[4], httpx.ReadError)
-
 import httpx
 import pytest
 
 from app.atoms.L3_protocol_bridge.bridge_client_pool import BridgePoolConfig, init_bridge_pool, reset_bridge_pool
 from app.atoms.L3_protocol_bridge.upstream_exec_types import ExecutionOptions
-from app.atoms.L3_protocol_bridge.upstream_http_probe import (
-    probe_http_get_json,
-    probe_target_http,
-    send_upstream_attempt,
-)
+from app.atoms.L3_protocol_bridge.upstream_http_probe import probe_http_get_json, probe_target_http, send_upstream_attempt
+
+
+@pytest.mark.parametrize('stream', [True, False])
+@pytest.mark.parametrize('status', [400,401,403,429])
+def test_http_client_error_headers_survive_read_failure(status, stream):
+    closed = []
+
+    class BrokenErrorBody(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b'{'
+            raise httpx.ReadError('connection interrupted')
+
+        async def aclose(self):
+            closed.append(True)
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(
+            lambda req: httpx.Response(status, stream=BrokenErrorBody()))) as client:
+            return await send_upstream_attempt(client, 'https://93.184.216.34/v1/responses', {}, {}, stream,
+                ExecutionOptions(ssrf_resolve_dns=False, pin_dns_ip=False))
+    result = asyncio.run(run())
+    assert result[1] == status and isinstance(result[4], httpx.ReadError)
+    assert closed == [True]
 
 
 def test_probe_http_get_json_and_probe_target_http(monkeypatch: pytest.MonkeyPatch) -> None:

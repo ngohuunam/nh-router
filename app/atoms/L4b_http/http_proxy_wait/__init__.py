@@ -1,3 +1,3 @@
-from .atom import await_proxy_bridge
+from .atom import DownstreamDisconnected, await_proxy_bridge, close_pending_bridge
 
-__all__ = ["await_proxy_bridge"]
+__all__ = ["DownstreamDisconnected", "await_proxy_bridge", "close_pending_bridge"]

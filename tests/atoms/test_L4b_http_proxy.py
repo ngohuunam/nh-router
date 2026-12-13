@@ -526,10 +526,13 @@ def test_proxy_rejects_nan_infinity_and_normalizes_upstream_x_request_id(
         reset_bridge_pool()
 
 
+@pytest.mark.parametrize('activation', ['policy', 'provider', 'live'])
+@pytest.mark.parametrize('stream_mode', ['openai', 'gemini'])
 def test_buffered_proxy_disconnect_before_headers_closes_upstream(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, activation: str, stream_mode: str,
 ) -> None:
-    monkeypatch.setenv("NH_STREAM_RECOVERY_POLICIES", '[{"name":"offline-disconnect","client_ids":["cli-cc"]}]')
+    monkeypatch.setenv("NH_STREAM_RECOVERY_POLICIES",
+        '[{"name":"offline-disconnect","client_ids":["cli-cc"]}]' if activation == 'policy' else '[]')
     state: dict[str, Any] = {"calls": 0, "closed": False}
 
     class BlockingStream(httpx.AsyncByteStream):
@@ -545,11 +548,21 @@ def test_buffered_proxy_disconnect_before_headers_closes_upstream(
         state["calls"] += 1
         return httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=BlockingStream())
 
-    app, _, _, _, info = _seed_proxy_app(tmp_path, monkeypatch, handler)
+    app, db_path, store, _, info = _seed_proxy_app(tmp_path, monkeypatch, handler)
+    if activation == 'provider':
+        from app.atoms.L1_persistence.repo_catalog_providers import update_provider
+        with transaction(db_path) as tx:
+            update_provider(tx, 'prov-oa', {'extra': {'buffered_stream_recovery': True}})
+        store.refresh_snapshot_from_db(db_path, force=True)
 
     async def run():
         state["started"] = asyncio.Event()
-        payload = json.dumps({"model": "gpt-4o", "messages": [{"role": "user", "content": "hi"}], "stream": True}).encode()
+        if stream_mode == 'gemini':
+            payload = json.dumps({"contents": [{"role": "user", "parts": [{"text": "hi"}]}]}).encode()
+            path = "/v1beta/models/gpt-4o:streamGenerateContent"
+        else:
+            payload = json.dumps({"model": "gpt-4o", "messages": [{"role": "user", "content": "hi"}], "stream": True}).encode()
+            path = "/v1/chat/completions"
         sent, body_sent = [], False
 
         async def receive():
@@ -564,8 +577,8 @@ def test_buffered_proxy_disconnect_before_headers_closes_upstream(
             sent.append(message)
 
         scope = {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"},
-                 "method": "POST", "scheme": "http", "http_version": "1.1", "path": "/v1/chat/completions",
-                 "raw_path": b"/v1/chat/completions", "root_path": "", "query_string": b"",
+                 "method": "POST", "scheme": "http", "http_version": "1.1", "path": path,
+                 "raw_path": path.encode(), "root_path": "", "query_string": b"",
                  "server": ("offline", 80), "client": ("127.0.0.1", 1),
                  "headers": [(b"content-type", b"application/json"),
                              (b"authorization", f"Bearer {info['client_token']}".encode())]}
@@ -615,4 +628,3 @@ def test_m7_r2_proxy_maps_sqlite_503_and_masks_unexpected_500(tmp_path: Path, mo
             assert "/var/secrets" not in r_500.text
     finally:
         reset_bridge_pool()
-

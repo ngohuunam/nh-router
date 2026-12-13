@@ -4,7 +4,11 @@
 
 # nh-router
 
-**Phiên bản hiện tại: `0.7.14` (2026-12-11).** Thêm log VISION để đối chiếu số ảnh, dung lượng ước lượng, kích thước pixel và ngân sách context trước/sau dịch giao thức. Token ảnh chỉ là scenario tham chiếu; usage thực lấy từ upstream. [Cách đọc log và giới hạn](docs/backend/VISION-REQUEST-TELEMETRY.md), [kiểm chứng](CHANGELOG.md#0714--2026-12-11).
+**Phiên bản hiện tại `0.8.0` (2026-12-13).** Session continuity và adaptive failover dùng ngân sách monotonic xuyên suốt request, heartbeat và các lượt thử domain dự phòng. [Hợp đồng, kiểm chứng và rollout](docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](CHANGELOG.md#080--2026-12-13).
+
+**Bản vá trước `0.7.16` (2026-12-13).** Menu Tray **Mở NH Logs** chạy trực tiếp bản phát hành tại `%APPDATA%\nh-logs\nh-logs.exe`. NH Logs dùng cấu hình riêng. Lệnh `nhctl flying-logs` giữ nguyên.
+
+**Bản vá trước `0.7.15` (2026-12-11).** Bổ sung toggle buffered stream recovery theo từng Provider (mặc định tắt), lưu chung qua UI/CLI/API và chỉ áp dụng cho stream khi provider được chọn; khi bật, nội dung chờ đến completion và có thể tăng latency/chi phí retry. [Cấu hình, precedence và giới hạn](docs/backend/STREAM-RECOVERY.md), [kiểm chứng](CHANGELOG.md#0715--2026-12-11).
 
 **Bản vá trước `0.7.13` (2026-12-07).** Thêm hook **Khóa thời gian** (`time_lock`) với Allow/Block và nhiều khoảng giờ, ví dụ **09:00–11:00, 13:00–17:00** (UTC+7). Ngoài giờ đảo kết quả; leg bị khóa được bỏ qua để thử leg kế tiếp. Chỉnh tại Studio → **+ Hook → Khóa thời gian**. [Cách dùng và hợp đồng](docs/backend/TIME-LOCK-HOOK-SPEC.md), [kiểm chứng 0.7.13](CHANGELOG.md#0713--2026-12-07).
 
@@ -28,11 +32,13 @@
 
 **Bản vá trước `0.5.17`:** Sửa modal User giật/chớp khi mở và đóng bằng cách giữ ổn định nội dung xuyên suốt animation.
 
-![Focused UI Tests 0.7.14](https://img.shields.io/badge/Focused%20UI%200.7.14-20%2F20%20PASS-047857)
+![UI Tests 0.7.15](https://img.shields.io/badge/UI%20Tests%200.7.15-229%2F229%20PASS-047857)
 ![UI Components](https://img.shields.io/badge/UI%20Components-32%2F32%20APPROVED-047857)
-![Focused backend and version checks 0.7.14](https://img.shields.io/badge/Focused%20Backend%20%2B%20Version%200.7.14-341%2F341%20PASS-047857)
+![Focused backend and version checks 0.7.15](https://img.shields.io/badge/Focused%20Backend%20%2B%20Version%200.7.15-322%2F322%20PASS-047857)
 
-Kiểm chứng chốt commit `0.7.14`, ngày `2026-12-11`: **341/341 focused backend/integration/design** (80.54s) và **20/20 focused UI** (2 files, 68.89s) PASS. Đây không phải full suite; [phạm vi và giới hạn](CHANGELOG.md#0714--2026-12-11).
+Kiểm chứng `0.7.15`, ngày `2026-12-11`: **229/229 UI** (full Vitest, 46 files, 29.93s), **322/322 focused backend/integration/design/architecture** (78.90s, loại B10 vì có sửa UI) và **15/15 design/version** PASS; Web build PASS. Backend không phải full suite, chưa kiểm upstream/client thật; [phạm vi và giới hạn](CHANGELOG.md#0715--2026-12-11).
+
+Baseline kiểm chứng chốt commit `0.7.14`, ngày `2026-12-11`: **341/341 focused backend/integration/design** (80.54s) và **20/20 focused UI** (2 files, 68.89s) PASS. Đây không phải full suite; [phạm vi và giới hạn](CHANGELOG.md#0714--2026-12-11).
 
 Baseline kiểm chứng `0.7.13`, ngày `2026-12-07`: **217/217 UI** (46 files), **213/213 focused backend/design/architecture** PASS; production Web/native Windows build PASS. Chromium với API giả lập xác nhận hai khoảng giờ, Allow/Block, lưu giờ phút, validation và viewport 390px; chưa rollout hoặc chạy full backend suite. [Lệnh, phạm vi và giới hạn](CHANGELOG.md#0713--2026-12-07).
 

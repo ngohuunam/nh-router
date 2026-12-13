@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+import json
+from types import SimpleNamespace
 
 import httpx
 from protocol_bridge import translate_request
@@ -15,6 +17,25 @@ from app.atoms.L3_protocol_bridge.upstream_stream_outcome import (
     handle_non_stream_success,
     handle_stream_success,
 )
+
+
+def test_loop_classifies_before_log_truncation_without_streak():
+    from app.atoms.L2_domain.error_script_custom_rules import peek_cred_failures
+    from app.atoms.L2_domain.stream_recovery_policy import StreamRecoveryPolicy
+    from app.atoms.L3_protocol_bridge.stream_recovery_budget import StreamRecoveryBudget
+    cand = SimpleNamespace(leg={'id': 'loop'}, provider={'id': 'p'}, credentials=({'id': 'key'},), gate=GateResult(True))
+    for budget in [None, StreamRecoveryBudget(StreamRecoveryPolicy('test', client_ids=('cli',)))]:
+        dec, cls, clean, status, trace = handle_attempt_failure(
+            attempt_no=1, cand=cand, cid='key', eff_iid='loop:key', kfp='', kmask='', ctype='api_key', gen0=1,
+            cur=ErrorScriptCursor('loop', 'key', 1, ('key',)), script=PRESET_SCRIPTS['standard'], st=400,
+            err_txt=json.dumps({'error': {'message': 'x' * 2400, 'code': 'request_loop_detected'}}), net_exc=None,
+            rh={}, e_url='https://example.com', eff_tx=None, e_hdrs={}, pay={}, up_st=False, ms=1, dst_p='openai',
+            ts=1, secrets=[], opts=ExecutionOptions(stream_recovery_budget=budget), rc11=False,
+        )
+        assert dec.directive == 'next_leg' and cls.failure_kind == 'upstream_route_loop'
+        assert len(clean) <= 2000 and status == 502 and trace.status_code == 400
+        assert trace.error_code == 'request_loop_detected' and not dec.mutations
+        assert peek_cred_failures('key', 'loop') == 0
 
 
 def test_handle_non_stream_success_and_attempt_failure() -> None:

@@ -9,6 +9,7 @@ Test File: tests/atoms/test_L3_upstream_http_executor.py
 Verified At: 2026-12-06 19:15 Asia/Saigon
 
 ## 1. Trách Nhiệm Nguyên Tử
+Session Continuity: áp giới hạn trước prepare, send, prime và backoff. Loop chỉ loại failure domain trong request hiện tại. Giữ thứ tự và mọi gate khi chuyển provider.
 Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x credential)` (`RC04`) cùng `L2/error_script_engine`, bảo vệ SSRF & DNS-TOCTOU IP pinning (`L0/ssrf_net_guard`, `follow_redirects=False`), phục hồi đơn-lần HTTP 400 (`RC11`) cho live/JSON thông thường trước byte đầu (`await resp.aread()` + đóng stream cũ trước khi retry), tắt `RC11` khi `opts.stream_recovery_budget` tồn tại để giữ nguyên payload/cache identity, điều phối semaphore đồng thời cho SSE stream (`stream_max_concurrency` / `stream_slot_wait_sec` -> `503 StreamConcurrencyError`) với `OpenUpstreamStream.aclose()` giải phóng idempotent, đồng bộ SQLite credential/provider quota (`Tx: owner`) + `refresh_snapshot_from_db`, và passthrough JSON cho `/v1/images/generations`, `/v1/videos/generations`.
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra

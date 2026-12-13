@@ -6,7 +6,7 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L4b_http_catalog.py
-Verified At: 2026-11-25 21:40
+Verified At: 2026-12-11
 
 ## 1. Trách Nhiệm Nguyên Tử
 Cung cấp FastAPI `router` cho toàn bộ thao tác đọc/ghi Catalog qua HTTP (`/api/routing/catalog`, `/api/providers*`, `/api/legs*`, `/api/keys*`), kiểm tra `ui_admin` + CSRF/permissions, tái sử dụng `L3_protocol_bridge` để validate `protocol_capabilities` và probe/test model/balance an toàn qua SSRF guard.
@@ -32,7 +32,10 @@ Xuất khẩu trong `__init__.py` (`__all__`): `router` (`APIRouter`) với 12 e
 - `POST /api/keys/{cred_id}/reveal` bắt buộc `confirmed=True`, `cred_type == "api_key"`, `ui_admin` + CSRF (`403` cho `proxy_client` hoặc thiếu CSRF), header `Cache-Control: no-store`.
 - Tách biệt hoàn toàn `capabilities` (Routing Gate UI) với `protocol_capabilities` (`validate_capability_layers(..., strict_config=True)`).
 
+- `POST/PATCH /api/providers` dùng shared L1 để lưu `extra.buffered_stream_recovery` bool và trả `400` cho giá trị non-bool. Omission/extra partial giữ giá trị đang lưu và unrelated extra, false được lưu tường minh; GET catalog trả lại trong `extra`. Không đổi adapter/schema DB.
+
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_catalog.py tests/atoms/test_arch_guard.py`
-- Passed: `7/7` (`test_L4b_http_catalog.py`) PASS (`atom.py = 64` lines)
-- Chưa verify: Live uvicorn server và `ui/dist/` E2E (thuộc M5.2 / Pha 6).
+- Command từ repo root `D:/Code/nh-router`: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_catalog.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Passed: `8/8` (`test_L4b_http_catalog.py`, 2026-12-11); production adapter không cần sửa (`atom.py = 64` lines).
+- RED trước sửa production: HTTP create nhận non-bool; GREEN kiểm tra create/patch/GET/DB tạm roundtrip, preserve partial extra và snapshot revision không đổi khi patch bị từ chối.
+- Chưa verify: Live uvicorn/DB, runtime stream và `ui/dist/` E2E. B10 loại khỏi lệnh vì UI do agent khác phụ trách.

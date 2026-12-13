@@ -155,6 +155,7 @@ const EMPTY_PROV: ProviderFormState = {
   ua_mode: "passthrough",
   user_agent: "",
   extra_headers_text: "",
+  buffered_stream_recovery: false,
   supports_chat_tools_with_reasoning: "",
   raw_extra: {},
   raw_protocol_capabilities: {},
@@ -478,6 +479,10 @@ export class NhScreenProviders extends LitElement {
       const parsedHeaders = parseExtraHeadersText(pf.extra_headers_text);
       if (parsedHeaders.error) throw new Error(parsedHeaders.error);
       const extra: Record<string, unknown> = { ...(pf.raw_extra ?? {}) };
+      // Send the key only when enabled or changed, so an untouched form never writes `false` into a provider.
+      if (pf.buffered_stream_recovery !== (pf.raw_extra?.buffered_stream_recovery === true)) {
+        extra.buffered_stream_recovery = pf.buffered_stream_recovery;
+      }
       extra.ua_mode = pf.ua_mode || "passthrough";
       const uaTrim = pf.user_agent.trim();
       if (uaTrim) extra.user_agent = uaTrim;
@@ -793,6 +798,7 @@ export class NhScreenProviders extends LitElement {
                       user_agent: typeof ex.user_agent === "string" ? ex.user_agent : "",
                       extra_headers_text: formatExtraHeadersText(ex.extra_headers ?? ex.headers),
                       supports_chat_tools_with_reasoning: readReasoningWithToolsChoice(p.protocol_capabilities),
+                      buffered_stream_recovery: ex.buffered_stream_recovery === true,
                       raw_extra: { ...ex },
                       raw_protocol_capabilities: p.protocol_capabilities && typeof p.protocol_capabilities === "object" ? { ...p.protocol_capabilities } : {},
                     };
@@ -956,6 +962,9 @@ export class NhScreenProviders extends LitElement {
         deleteConfirmTitle: this.pendingDeleteCred?.label ?? "",
         busy: this.busy,
         onProvField: (k, v) => this._updateProvField(k, v),
+        onProvBufferedRecoveryToggle: (checked) => {
+          this.provForm = { ...this.provForm, buffered_stream_recovery: checked };
+        },
         onProvSave: () => void this._saveProvider(),
         onProvDelete: () => {
           if (this.busy) return;

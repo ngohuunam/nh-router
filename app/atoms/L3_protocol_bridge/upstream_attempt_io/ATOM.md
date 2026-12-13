@@ -21,6 +21,7 @@ Chuẩn bị ngữ cảnh correlation kèm `active_secrets` đã giải mã (`bi
 - `classify_and_record_turn_failure(*, cand, cid, st, clean_err, net_exc, ctype, ts, opts) -> FailureClassification`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- Caller nội bộ không có profile được đo theo chế độ telemetry tùy chọn, không cản prepare/refresh.
 - JSON lỗi, non-object, hoặc thiếu container (`InvalidProtocolPayloadError`) trả `502` cùng `wire_shape` để failover.
 - `classify_and_record_turn_failure` không bao giờ tạo cooldown/dead mutation cho key khi gặp lỗi turn limit upstream; chỉ đánh dấu `mark_turn_exhausted` trong RAM cho đúng `(session_id, turn_id)`.
 

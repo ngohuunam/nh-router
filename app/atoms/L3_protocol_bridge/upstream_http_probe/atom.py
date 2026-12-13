@@ -17,6 +17,7 @@ from app.atoms.L0_foundation.crypto_aead import redact_secrets
 from app.atoms.L0_foundation.log_correlation import bind_log_context, get_log_context
 from app.atoms.L0_foundation.ssrf_net_guard import SAFE_HTTP_FOLLOW_REDIRECTS, SsrfBlockedError
 from app.atoms.L3_protocol_bridge.bridge_client_pool import get_async_http_client
+from app.atoms.L2_domain.error_script_classifier import allow_rc11
 from app.atoms.L3_protocol_bridge.outbound_probe_and_pin import MAX_PROBE_BYTES, validate_probe_timeout
 from app.atoms.L3_protocol_bridge.outbound_translator import (
     OutboundCredentialError,
@@ -28,12 +29,7 @@ from app.atoms.L3_protocol_bridge.outbound_translator import (
     rebuild_translation_wire,
     resolve_balance_probe_target,
 )
-from app.atoms.L3_protocol_bridge.upstream_exec_types import (
-    ExecutionOptions,
-    StreamConcurrencyError,
-    _safe_hdrs,
-    acquire_stream_slot,
-)
+from app.atoms.L3_protocol_bridge.upstream_exec_types import ExecutionOptions, _safe_hdrs, acquire_stream_slot
 
 async def read_bounded_bytes(resp: httpx.Response, max_bytes: int = 262144, on_chunk: Any = None) -> bytes:
     buf = bytearray()
@@ -185,9 +181,7 @@ async def send_upstream_attempt(
                         stack.enter_context(bind_log_context(attempt_no=cur_ctx.attempt_no + 1))
                     cur_url, cur_hdrs = rebuild_translation_wire(
                         eff_tx,
-                        base_url=base_url,
-                        target_model=target_model,
-                        base_headers=base_headers,
+                        base_url=base_url, target_model=target_model, base_headers=base_headers,
                         inbound_headers=opts.inbound_headers,
                         passthrough_mock_headers=opts.passthrough_mock_headers,
                     )
@@ -201,23 +195,32 @@ async def send_upstream_attempt(
                 )
                 eff_payload = eff_tx.payload if eff_tx is not None else payload
                 req = client.build_request("POST", s_url, headers=s_hdrs, json=eff_payload, extensions=ext)
-                resp = await client.send(req, stream=upstream_stream, follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS)
+                if opts.continuity is not None:
+                    opts.continuity.dispatch()
+                # Keep the status even if the JSON body later times out.
+                resp = await client.send(req, stream=True, follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS)
+                if not upstream_stream and 200 <= resp.status_code < 300:
+                    try:
+                        if await resp.aread() and opts.continuity is not None:
+                            opts.continuity.upstream_byte()
+                    finally:
+                        with anyio.move_on_after(1.0, shield=True):
+                            await resp.aclose()
                 ms = (time.perf_counter() - t0) * 1000.0
                 if 200 <= resp.status_code < 300:
                     transfer = upstream_stream
                     return resp, resp.status_code, "", _safe_hdrs(resp.headers), None, eff_tx, cur_url, cur_hdrs, rc11_done, rel, ms
                 try:
                     raw_err = (await read_bounded_bytes(resp, on_chunk=on_upstream_chunk)).decode('utf-8', errors='replace')
+                    if opts.continuity is not None and raw_err:
+                        opts.continuity.upstream_byte()
                 finally:
-                    if upstream_stream:
-                        with anyio.move_on_after(1.0 if opts.stream_recovery_budget is not None else float('inf'), shield=True):
-                            await resp.aclose()
-                if resp.status_code == 400 and r_idx == 0 and eff_tx is not None and recovery_fn is not None:
+                    with anyio.move_on_after(1.0, shield=True):
+                        await resp.aclose()
+                if r_idx == 0 and eff_tx is not None and recovery_fn is not None and allow_rc11(resp.status_code, raw_err):
                     rw: list[DiagnosticWarning] = []
                     rec = recovery_fn(
-                        eff_tx,
-                        400,
-                        raw_err,
+                        eff_tx, 400, raw_err,
                         session_id=session_id,
                         sidecar=sidecar,
                         capabilities=caps,
@@ -233,16 +236,14 @@ async def send_upstream_attempt(
                         eff_tx, rc11_done = rec, True
                         continue
                 return None, resp.status_code, raw_err, _safe_hdrs(resp.headers), None, eff_tx, cur_url, cur_hdrs, rc11_done, None, ms
-    except StreamConcurrencyError:
-        raise
     except (SsrfBlockedError, httpx.HTTPError, TimeoutError, OSError) as exc:
         if isinstance(exc, SsrfBlockedError) and exc.code != "dns_resolution_failed":
             ms = 0.0
         elif t0 is not None:
             ms = (time.perf_counter() - t0) * 1000.0
         status = resp.status_code if resp is not None and 400 <= resp.status_code < 500 else 0
-        return None, status, str(exc), {}, exc, eff_tx, cur_url, cur_hdrs, rc11_done, None, ms
+        rh = _safe_hdrs(resp.headers) if resp is not None else {}
+        return None, status, str(exc), rh, exc, eff_tx, cur_url, cur_hdrs, rc11_done, None, ms
     finally:
         if rel is not None and not transfer:
             rel()
-    return None, 502, "Upstream attempt failed", {}, None, eff_tx, cur_url, cur_hdrs, rc11_done, None, ms

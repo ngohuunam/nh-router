@@ -17,7 +17,7 @@
   - Năng lực dịch giao thức `protocol-bridge` (`protocol_capabilities_json` trên Provider & Leg): `origin_protocol`, `supported_protocols`, `thinking_api_style`, `supported_efforts`, `supports_sampling_params`, `native_tools_policy`, v.v. — **tách biệt hoàn toàn** với Capability Routing Gate.
 - **Cổng (AND Gate):** phép `AND` của mọi điều kiện thuộc tính. Trượt cổng → nhảy êm sang leg kế, không tính là lỗi.
 - **Kịch bản xử lý lỗi:** riêng từng leg, chạy khi đã gọi vào leg và thất bại (`5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted`, `turn_limit`) với chuỗi hành động (`retry(n)`, `next_key`, `next_leg`, `stop`). `turn_limit` mặc định `next_leg` và chỉ cho phép `stop` (`return_400`, HTTP `400`) khi leg có ngưỡng `max_requests_per_turn > 0` hiệu lực; lỗi `403 client_not_allowed` failover `force_next_leg=True` mà không đánh `dead` key.
-- **Ngoại lệ kịch bản lỗi — buffered recovery opt-in (2026-12-07):** policy router thay error script đã cấu hình cho request được chọn; transient đủ điều kiện retry cùng `(leg_id, cred_id)` một lần trước fallback qua gate, dùng chung budget byte/deadline/dispatch (`max_retries` tính cả fallback). Auth/quota/policy/invalid-request dừng; tắt recovery `RC11` làm đổi payload. Live đã commit không retry mạng/nối response. Mặc định `NH_STREAM_RECOVERY_POLICIES=[]`; xem [nguồn sự thật về scope, budgets và giới hạn](../../docs/backend/STREAM-RECOVERY.md) trước khi đề xuất thay error script.
+- **Ngoại lệ kịch bản lỗi — buffered recovery opt-in:** bật riêng theo provider bằng `extra.buffered_stream_recovery=true` (default false) hoặc policy router. Provider toggle dùng default 8 MiB/120s/1 additional dispatch chỉ khi không có policy môi trường khớp; policy khớp có precedence và budget riêng. Explicit `ExecutionOptions` tuple overrides, tuple rỗng disables. Recovery giữ output đến completion, retry transient cùng `(leg_id, cred_id)` rồi fallback qua gate khi còn budget; auth/quota/policy/invalid-request dừng, RC11 payload-changing recovery tắt, live đã commit không retry mạng/nối response. Tăng thời gian tới output và có thể tăng phí; xem [hợp đồng, giới hạn và rollout](../../docs/backend/STREAM-RECOVERY.md).
 - **Bất biến:** thứ tự trong dây = thứ tự duyệt; chi phí không tham gia sắp xếp thứ tự dây. **Cache-Safe là ưu tiên số 1:** luôn bám dính `(leg_id, cred_id)` để bảo toàn Prompt Cache và `encrypted_content`; ưu tiên `retry(1)` cùng key trước khi `next_key`/`next_leg` khi gặp lỗi tiền-byte.
 
 ---
@@ -76,6 +76,9 @@ Hợp đồng `time_lock` hiện hành tại [TIME-LOCK-HOOK-SPEC](../../docs/ba
 nhctl provider list --json
 nhctl provider add --id prov-a --name "OpenAI Main" --prefix A --base-url https://api.openai.com/v1 --protocol openai --auth-mode api_key --billing-mode topup --ua-mode fallback --user-agent "HermesAgent/1.0" --headers-json '{"X-Custom":"1"}' --turn-limit-scope turn --protocol-caps-json '{"origin_protocol":"openai"}' --json
 nhctl provider update prov-a --ua-mode override --user-agent "codex_cli_rs/0.39.0" --extra-headers-json '{"X-Client":"codex"}' --turn-limit-scope session --json
+# Bật/tắt buffered recovery riêng cho Provider; không truyền cờ khi update sẽ giữ trạng thái hiện tại
+nhctl provider update prov-a --buffered-stream-recovery --json
+nhctl provider update prov-a --no-buffered-stream-recovery --json
 nhctl provider probe <provider_id> --json
 
 # Leg & Credentials (secret được mã hóa AEAD; status active/disabled; turn_limit_scope)

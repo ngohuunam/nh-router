@@ -135,3 +135,55 @@ def test_operation_error_preserves_original_exception() -> None:
             await await_proxy_bridge(SimpleNamespace(receive=receive), operation())
 
     asyncio.run(run())
+
+
+def test_parent_cancel_during_watcher_cleanup_closes_untransferred_result() -> None:
+    from app.atoms.L4b_http.http_proxy_wait import await_proxy_bridge
+
+    async def run():
+        closing, release = asyncio.Event(), asyncio.Event()
+        closed = []
+
+        class Iterator:
+            async def aclose(self):
+                closed.append('iterator')
+
+        async def receive():
+            try:
+                await asyncio.Event().wait()
+            finally:
+                closing.set()
+                await release.wait()
+                closed.append('watcher')
+
+        async def operation():
+            return SimpleNamespace(stream_iter=Iterator())
+
+        parent = asyncio.create_task(await_proxy_bridge(SimpleNamespace(receive=receive), operation()))
+        await asyncio.wait_for(closing.wait(), 1)
+        parent.cancel()
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await parent
+        assert closed == ['watcher', 'iterator']
+
+    asyncio.run(run())
+
+
+def test_already_disconnected_does_not_dispatch() -> None:
+    from app.atoms.L4b_http.http_proxy_wait import await_proxy_bridge
+
+    async def run():
+        events = []
+
+        async def receive():
+            return {'type': 'http.disconnect'}
+
+        async def operation():
+            events.append('dispatch')
+
+        with pytest.raises(asyncio.CancelledError):
+            await await_proxy_bridge(SimpleNamespace(receive=receive), operation(), on_disconnect=lambda: events.append('gone'))
+        assert events == ['gone']
+
+    asyncio.run(run())

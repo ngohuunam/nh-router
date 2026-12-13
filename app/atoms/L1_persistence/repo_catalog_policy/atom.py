@@ -146,6 +146,8 @@ def merge_provider_extra(
     merged = dict(cur_extra) if (is_update and isinstance(cur_extra, Mapping)) else {}
     if has_extra_key:
         sub = pick_json_field(payload, "extra", {}, dict)
+        if "buffered_stream_recovery" in sub and type(sub["buffered_stream_recovery"]) is not bool:
+            raise CatalogValidationError("extra.buffered_stream_recovery must be a bool")
         for k, v in sub.items():
             if k not in {"ua_mode", "user_agent", "extra_headers", "headers"}:
                 merged[k] = v

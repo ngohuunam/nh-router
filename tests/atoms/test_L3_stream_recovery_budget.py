@@ -5,6 +5,34 @@ from app.atoms.L3_protocol_bridge.stream_recovery_budget import StreamRecoveryBu
 from protocol_bridge import InMemoryLRUSidecar
 
 
+def test_http_400_relay_and_loop_budget_parity():
+    from app.atoms.L2_domain.error_script_rules import FailureClassification
+    b = StreamRecoveryBudget(StreamRecoveryPolicy('test', client_ids=('cli',)))
+    b.dispatch()
+    loop = FailureClassification('5xx', 'upstream_route_loop', 400, force_next_leg=True)
+    result, _ = b.failure_policy(loop, {}, lid='l', cid='k', st=400, message='{"error":{"code":"request_loop_detected"}}', exc=None)
+    assert result.force_next_leg and not result.force_stop and not b.retried
+    relay = FailureClassification('5xx', 'upstream_relay_error', 400)
+    result, script = b.failure_policy(relay, {}, lid='l', cid='k', st=400, message='{"error":{"type":"upstream_error"}}', exc=None)
+    assert not result.force_stop and script['5xx'][0]['action'] == 'retry'
+    assert b.retried == {('l', 'k')}
+    denied, _ = b.failure_policy(relay, {}, lid='l', cid='k', st=400, message='invalid API key', exc=None)
+    assert denied.force_stop
+
+
+def test_resolver_selects_provider_then_global_for_first_eligible(monkeypatch):
+    from types import SimpleNamespace as NS
+    from app.atoms.L3_protocol_bridge.stream_recovery_budget import resolve_stream_recovery
+    from app.atoms.L3_protocol_bridge.upstream_exec_types import ExecutionOptions
+    monkeypatch.setenv('NH_STREAM_RECOVERY_POLICIES', '[{"name":"fallback","global":true},{"name":"hit","provider_ids":["p"]}]')
+    provider = {'id': 'p', 'extra': {'buffered_stream_recovery': True}}
+    selection = NS(candidates=[NS(leg={'id': 'eligible'}, provider=provider, credentials=('c',), gate=NS(allowed=True))])
+    assert resolve_stream_recovery(ExecutionOptions(), 'any', selection, True).policy.name == 'hit'
+    provider['id'] = 'elsewhere'
+    assert resolve_stream_recovery(ExecutionOptions(), 'any', selection, True).policy.name == 'fallback'
+    assert resolve_stream_recovery(ExecutionOptions(stream_recovery_policies=()), 'any', selection, True) is None
+
+
 def test_cumulative_bytes_and_retry_dispatch_budget():
     b = StreamRecoveryBudget(StreamRecoveryPolicy('x', client_ids=('c',), max_bytes=10, max_retries=1))
     b.dispatch()
@@ -82,6 +110,53 @@ def test_selects_first_effectively_eligible_leg(monkeypatch):
     policy = StreamRecoveryPolicy('x', leg_ids=('eligible',))
     selected = resolve_stream_recovery(ExecutionOptions(stream_recovery_policies=(policy,)), 'any', NS(candidates=legs), True)
     assert selected is not None and selected.policy is policy
+
+
+@pytest.mark.parametrize('record_type', ['dict', 'snapshot'])
+@pytest.mark.parametrize(('setting', 'expected'), [(True, True), (False, False), ('true', False), (1, False), (None, False)])
+def test_provider_toggle_strict_boolean_and_first_eligible(monkeypatch, record_type, setting, expected):
+    from types import SimpleNamespace as NS
+    from app.atoms.L3_protocol_bridge.stream_recovery_budget import resolve_stream_recovery
+    from app.atoms.L3_protocol_bridge import upstream_attempt_io
+    from app.atoms.L3_protocol_bridge.upstream_exec_types import ExecutionOptions
+
+    monkeypatch.setenv('NH_STREAM_RECOVERY_POLICIES', '[]')
+    monkeypatch.setattr(upstream_attempt_io, 'check_cand_turn_gate', lambda c, o, t: (c.leg['id'] != 'blocked', ''))
+    monkeypatch.setattr(upstream_attempt_io, 'filter_cand_turn_creds', lambda c, o, t: c.credentials)
+    def candidate(lid, value):
+        provider = {'extra': {'buffered_stream_recovery': value}}
+        if record_type == 'snapshot':
+            provider = NS(**provider)
+        return NS(leg={'id': lid}, provider=provider, credentials=('c',), gate=NS(allowed=True))
+    selection = NS(candidates=[candidate('blocked', not expected), candidate('eligible', setting), candidate('later', True)])
+    budget = resolve_stream_recovery(ExecutionOptions(), 'any-client', selection, True)
+    assert (budget is not None) is expected
+    if budget is not None:
+        assert budget.policy.leg_ids == ('eligible',)
+        assert (budget.policy.max_bytes, budget.policy.max_duration_s, budget.policy.max_retries) == (8388608, 120, 1)
+    assert resolve_stream_recovery(ExecutionOptions(), 'any-client', selection, False) is None
+
+
+def test_provider_toggle_policy_precedence(monkeypatch):
+    from types import SimpleNamespace as NS
+    from app.atoms.L3_protocol_bridge.stream_recovery_budget import resolve_stream_recovery
+    from app.atoms.L3_protocol_bridge import upstream_attempt_io
+    from app.atoms.L3_protocol_bridge.upstream_exec_types import ExecutionOptions
+
+    monkeypatch.setenv('NH_STREAM_RECOVERY_POLICIES', '[{"name":"env","leg_ids":["eligible"],"max_duration_s":600}]')
+    monkeypatch.setattr(upstream_attempt_io, 'check_cand_turn_gate', lambda c, o, t: (True, ''))
+    monkeypatch.setattr(upstream_attempt_io, 'filter_cand_turn_creds', lambda c, o, t: c.credentials)
+    provider = {'extra': {}}
+    selection = NS(candidates=[NS(leg={'id': 'eligible'}, provider=provider, credentials=('c',), gate=NS(allowed=True))])
+    resolve = lambda opts: resolve_stream_recovery(opts, 'any-client', selection, True)
+    assert resolve(ExecutionOptions()).policy.name == 'env'  # Missing field preserves legacy policies.
+    provider['extra']['buffered_stream_recovery'] = True
+    assert resolve(ExecutionOptions()).policy.max_duration_s == 600
+    assert resolve(ExecutionOptions(stream_recovery_policies=())) is None
+    provider['extra']['buffered_stream_recovery'] = False
+    assert resolve(ExecutionOptions()).policy.name == 'env'  # Environment policies remain an explicit admin override.
+    override = StreamRecoveryPolicy('internal', leg_ids=('eligible',))
+    assert resolve(ExecutionOptions(stream_recovery_policies=(override,))).policy is override
 
 
 def test_expired_deadline_denied_before_dispatch_with_504():

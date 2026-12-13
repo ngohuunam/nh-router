@@ -12,6 +12,7 @@ from typing import Any
 import anyio
 import httpx
 
+from app.atoms.L2_domain.error_script_evidence import classify_evidence
 from app.atoms.L2_domain.stream_recovery_policy import (
     StreamRecoveryPolicy, parse_stream_recovery_policies, select_stream_recovery_policy,
 )
@@ -67,15 +68,20 @@ class StreamRecoveryBudget:
     def failure_policy(
         self, cls: Any, script: Any, *, lid: str, cid: str, st: int, message: str, exc: Any, retry_count: int = 0,
     ) -> tuple[Any, Any]:
-        from app.atoms.L3_protocol_bridge.stream_terminal_error import classify_terminal_stream_error
-        code = str(getattr(exc, 'code', ''))
-        cause = getattr(exc, 'terminal_error', None) or {'code': code, 'message': message}
-        status, wire = classify_terminal_stream_error(cause)
         terminal = bool(getattr(exc, 'sse_terminal', False))
-        denied = (400 <= st < 500 or 400 <= status < 500 or self.limit is not None
-            or cls.error_class in ('ssrf_blocked', 'turn_limit'))
+        if cls.force_stop or self.limit is not None or cls.error_class in ('ssrf_blocked', 'turn_limit'):
+            return replace(cls, force_stop=True), script
+        if cls.failure_kind == 'upstream_route_loop':
+            return replace(cls, force_next_leg=True), script
+        if terminal:
+            cause = getattr(exc, 'terminal_error', None) or {'code': str(getattr(exc, 'code', '')), 'message': message}
+            evidence = classify_evidence(cause)
+        else:
+            evidence = classify_evidence(message, http_status=st)
+        relay = st == 400 and not terminal and evidence.relay and cls.failure_kind == 'upstream_relay_error'
+        denied = (400 <= st < 500 and not relay) or 400 <= evidence.status < 500
         transient = not denied and (
-            (terminal and status >= 500 and wire == 'server_error')
+            relay or (terminal and evidence.status >= 500 and evidence.wire_code == 'server_error')
             or (not terminal and (st >= 500 or isinstance(exc, (TimeoutError, httpx.TransportError))))
         )
         if not transient:
@@ -125,10 +131,16 @@ def resolve_stream_recovery(options: Any, client_id: str, selection: Any, enable
     ts = time.time() if options.now_ts is None else options.now_ts
     first = next((c for c in selection.candidates if c.gate.allowed and c.provider is not None
         and check_cand_turn_gate(c, options, ts)[0] and filter_cand_turn_creds(c, options, ts)), None)
-    leg = first.leg if first is not None else None
-    lid = str(leg.get('id', '') if isinstance(leg, dict) else getattr(leg, 'id', ''))
-    policy = select_stream_recovery_policy(policies, client_id=client_id, leg_id=lid)
-    return StreamRecoveryBudget(policy) if policy is not None and enabled else None
+    if not enabled or first is None:
+        return None
+    from app.atoms.L3_protocol_bridge.upstream_exec_types import _f
+    lid, pid = str(_f(first.leg, 'id', '')), str(_f(first.provider, 'id', ''))
+    policy = select_stream_recovery_policy(policies, client_id=client_id, leg_id=lid, provider_id=pid)
+    if policy is None and options.stream_recovery_policies is None:
+        extra = _f(first.provider, 'extra', {})
+        if _f(extra, 'buffered_stream_recovery') is True:
+            policy = StreamRecoveryPolicy('provider-buffered-recovery', leg_ids=(lid,))
+    return StreamRecoveryBudget(policy) if policy is not None else None
 
 
 def prepare_bounded_wire(prepare: Any, **kwargs: Any) -> Any:

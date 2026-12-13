@@ -1,0 +1,47 @@
+import json
+
+import pytest
+
+
+@pytest.mark.parametrize('body', [
+    'request_loop_detected', '{"code":"request_loop_detected"}',
+    '{"error":{"message":"request_loop_detected"}}', '{"error":{"type":"request_loop_detected"}}',
+    '{"error":{"code":"prefix_request_loop_detected"}}', '{"error":{"code":"REQUEST_LOOP_DETECTED"}}',
+    '{"error":{"code":"request_loop_detected"}', '{"error":"upstream_error"}',
+    '{"error":{"message":"upstream_error"}}', '{"error":{"message":"Upstream request failed"}}',
+    '{"error":{"type":"upstream_error","code":"invalid_request_error"}}',
+    '{"error":{"code":"request_loop_detected","type":"authentication_error"}}',
+    '{"error":{"code":"request_loop_detected","message":"invalid parameter"}}',
+    '{"error":{"code":"upstream_error","message":"insufficient funds"}}',
+    '{"error":{"code":"upstream_error","message":"content policy violation"}}',
+    '{"status":429,"error":{"code":"request_loop_detected","status":502}}',
+])
+def test_http_400_needs_positive_unambiguous_evidence(body):
+    from app.atoms.L2_domain.error_script_evidence import classify_evidence
+    result = classify_evidence(body, http_status=400)
+    assert not result.loop and not result.relay
+
+
+@pytest.mark.parametrize('wrapper', ['upstream_error', 'invalid_request_error', 'error'])
+def test_explicit_loop_is_guarded_before_rc11(wrapper):
+    from app.atoms.L2_domain.error_script_evidence import allow_rc11, classify_evidence
+    value = {'error': {'code': 'request_loop_detected', 'type': wrapper, 'message': 'Request loop detected'}}
+    for body in (value, json.dumps(value), json.dumps(value).encode()):
+        assert classify_evidence(body, http_status=400).loop
+        assert not allow_rc11(400, body)
+        for status in [401, 402, 403, 429, 422, 503]:
+            assert not classify_evidence(body, http_status=status).loop
+    assert allow_rc11(400, {'error': {'type': 'invalid_request_error', 'message': 'signature mismatch'}})
+
+
+@pytest.mark.parametrize('field', ['type', 'code'])
+def test_structured_relay_evidence(field):
+    from app.atoms.L2_domain.error_script_evidence import classify_evidence
+    result = classify_evidence({'error': {field: 'upstream_error', 'message': 'Upstream request failed'}}, http_status=400)
+    assert result.relay and result.status == 502 and not result.loop
+
+
+def test_loop_message_can_include_hostname():
+    from app.atoms.L2_domain.error_script_evidence import classify_evidence
+    body = {'error': {'code': 'request_loop_detected', 'message': 'loop to https://auth.example.invalid'}}
+    assert classify_evidence(body, http_status=400).loop

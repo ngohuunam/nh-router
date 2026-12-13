@@ -1,6 +1,12 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Phiên bản hiện hành `0.7.14` (2026-12-11):** Thêm telemetry VISION zero-content inbound/trước-sau translation, ảnh lịch sử/tool output, bytes/dimensions và ngân sách context. Heuristic 256 token/ảnh và scenario 85/170 chỉ tham chiếu; giữ unknown/partial, không đổi payload/gate/cache. [Hợp đồng](docs/backend/VISION-REQUEST-TELEMETRY.md), [kiểm chứng](CHANGELOG.md#0714--2026-12-11).
+**Phiên bản hiện hành `0.8.0` (2026-12-13).** Bổ sung session continuity và adaptive failover với ngân sách request monotonic, heartbeat và chọn domain dự phòng. [Hợp đồng và hồ sơ kiểm chứng/rollout](docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](CHANGELOG.md#080--2026-12-13).
+
+**Bản vá trước `0.7.16` (2026-12-13).** Tray mở trực tiếp `%APPDATA%\nh-logs\nh-logs.exe`. CLI giữ nguyên. [Ghi chú thay đổi](CHANGELOG.md#0716--2026-12-13).
+
+**Bản vá trước `0.7.15` (2026-12-11):** Toggle buffered stream recovery theo Provider, mặc định tắt; persist strict boolean qua UI, CLI/API, chỉ bật theo provider của candidate stream đầu tiên đủ điều kiện. Policy quản trị khớp được ưu tiên; buffered giữ nội dung đến completion và có trade-off latency/chi phí. [Hợp đồng](docs/backend/STREAM-RECOVERY.md), [UI](docs/design/UI-SPEC.md), [kiểm chứng](CHANGELOG.md#0715--2026-12-11).
+
+**Bản vá trước `0.7.14` (2026-12-11):** Thêm telemetry VISION zero-content inbound/trước-sau translation, ảnh lịch sử/tool output, bytes/dimensions và ngân sách context. Heuristic 256 token/ảnh và scenario 85/170 chỉ tham chiếu; giữ unknown/partial, không đổi payload/gate/cache. [Hợp đồng](docs/backend/VISION-REQUEST-TELEMETRY.md), [kiểm chứng](CHANGELOG.md#0714--2026-12-11).
 
 **Bản vá trước `0.7.13` (2026-12-07):** Hook `time_lock` hỗ trợ `allow` / `block`, nhiều khoảng giờ và đảo kết quả ngoài giờ. Khóa chỉ gắn leg kế tiếp sau mở rộng dây con; chặn thì bỏ qua leg đó, không phạt key. Giữ UA/header cộng dồn. [Hợp đồng](docs/backend/TIME-LOCK-HOOK-SPEC.md), [kết quả kiểm chứng](CHANGELOG.md#0713--2026-12-07).
 

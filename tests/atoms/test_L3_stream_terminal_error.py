@@ -10,6 +10,10 @@ from app.atoms.L3_protocol_bridge.stream_terminal_error import (
 
 
 @pytest.mark.parametrize(('error', 'status', 'code'), [
+    ({'code': 'request_loop_detected'}, 502, 'server_error'),
+    ({'status': 429, 'error': {'code': 'upstream_error', 'status': 502}}, 429, 'rate_limit_exceeded'),
+    ({'type': 'authentication_error', 'error': {'type': 'upstream_error'}}, 401, 'authentication_error'),
+    ({'code': 'prefix_upstream_error_suffix'}, 0, 'stream_error'),
     ({'code': 'upstream_error', 'message': 'relay failed'}, 502, 'server_error'),
     ({'type': 'server_error', 'message': 'failed'}, 502, 'server_error'),
     ({'status_code': 503, 'message': 'unavailable'}, 503, 'server_error'),

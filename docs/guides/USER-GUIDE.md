@@ -1,7 +1,10 @@
 # Hướng Dẫn Sử Dụng `nh-router` (User Guide)
 
-> **Cập nhật:** `2026-11-24` · **Đối tượng:** Người dùng cuối, kỹ sư dùng coding agents & quản trị viên Web UI.  
-> **Lưu ý trạng thái:** Web UI (`ui/dist/`) và Backend `v0.3.0` (`99/99` Micro-Atoms `APPROVED`, tích hợp Hệ thống Ghi Log Khoa học `v0.4.0`, `677/679` Full Suite + `81/81` Re-Verify PASS `2026-11-24`) đã triển khai hoàn chỉnh theo [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md) và [`docs/backend/LOGGING-SPEC.md`](../backend/LOGGING-SPEC.md); M7 Rounds 3–5 đang ở trạng thái tùy chọn/tạm hoãn.
+> Từ 0.7.16, nhấp chuột phải vào biểu tượng NH Router ở khay hệ thống và chọn **Mở NH Logs**. Windows chạy bản phát hành tại `%APPDATA%\nh-logs\nh-logs.exe`. NH Logs dùng cấu hình riêng và vẫn chạy khi bạn thoát NH Router.
+
+> **Cập nhật:** `2026-12-11` · **Đối tượng:** Người dùng cuối, kỹ sư dùng coding agents & quản trị viên Web UI.
+>
+> **Hướng dẫn phiên bản 0.7.15:** Provider-level buffered recovery opt-in có trong Providers UI, `nhctl provider` và API; mặc định tắt. Kiểm tra [STREAM-RECOVERY](../backend/STREAM-RECOVERY.md) để biết precedence, budget, không hỗ trợ và rollout/drain.
 
 ---
 
@@ -69,7 +72,7 @@ Trước tiên, hãy tạo (hoặc xem) Client và Token cho từng công cụ �
 1. **Request Type (4 loại đầu vào):** Mọi request vào được tự động phân loại thành `TEXT_TOOL` (chat + tool), `VISION` (chat có ảnh), `IMAGE` (tạo ảnh), hoặc `VIDEO` (tạo video).
 2. **Leg (`Provider + Model`):** Một "chặng" xử lý thực tế (ví dụ `A-1` là OpenAI `gpt-5`, `B-1` là Anthropic `claude-opus`). Mỗi Leg chứa nhiều API key hoặc tài khoản OAuth. Một Leg có thể dùng chung trong nhiều Template.
 3. **AND Gate (Cổng kiểm soát vào Leg):** Mỗi Leg khai báo điều kiện `Allow` / `Block` cho từng loại request, giới hạn `max_context` / `max_output`, và khung giờ giá (ví dụ `Block` khung giờ cao điểm). Request trượt bất kỳ điều kiện nào sẽ **nhảy êm sang Leg tiếp theo** mà không tính là lỗi.
-4. **Kịch bản lỗi 6 lớp (Error Script):** Khi đã gọi tới Leg mà gặp sự cố (`5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted`), thông thường Leg chạy kịch bản bạn đặt: `retry(n)` → `next_key` → `next_leg` → hoặc `stop`. **Ngoại lệ buffered recovery opt-in (2026-12-07):** policy router thay kịch bản của Leg cho request này; transient đủ điều kiện được thử lại cùng `(leg_id, cred_id)` một lần, rồi mới xét fallback qua gate trong cùng budget byte/deadline/dispatch. Auth/quota/policy/invalid-request dừng, không chạy recovery `RC11` làm đổi payload. Live đã gửi nội dung không retry mạng hoặc nối response khác. Mặc định `NH_STREAM_RECOVERY_POLICIES=[]` giữ live; xem [cấu hình và giới hạn](../backend/STREAM-RECOVERY.md).
+4. **Kịch bản lỗi 6 lớp (Error Script):** Khi đã gọi tới Leg mà gặp sự cố (`5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted`), thông thường Leg chạy kịch bản bạn đặt: `retry(n)` → `next_key` → `next_leg` → hoặc `stop`. **Ngoại lệ buffered recovery opt-in:** router có thể giữ nội dung mỗi attempt đến completion rồi thử lại lỗi transient đủ điều kiện trước khi phát output. Bật từ `Providers → Chỉnh sửa provider → Phục hồi stream bằng bộ đệm` (mặc định tắt), hoặc policy quản trị `NH_STREAM_RECOVERY_POLICIES`. Theo provider dùng 8 MiB, deadline 120 giây và tối đa một dispatch thêm nếu không có policy khớp. Auth/quota/policy/invalid-request dừng; live đã phát nội dung không retry/nối response. Bật có thể làm tăng rõ thời gian chờ nội dung đầu tiên và chi phí retry; các trường hợp Codex OAuth và upstream non-stream chưa hỗ trợ. Xem [cấu hình, giới hạn và precedence](../backend/STREAM-RECOVERY.md).
 5. **Template dây & Ma trận gán `(Client × Loại Request)`:** Mỗi Template là dây có thứ tự Leg / Hook / Sub-chain, duyệt từ trái sang phải trong Studio. Mỗi Client có 4 ô gán Template (ô `TEXT_TOOL` là bắt buộc).
 6. **Quy trình sửa an toàn (`Nháp → Kiểm chứng → Mô phỏng → Lưu → Hoàn tác`):** Mọi thay đổi trên Routing Studio hoặc qua hộp lệnh `⌘K` / Agent CLI đều chạy trên **bản nháp** trước. Chỉ khi bạn bấm **Lưu (Commit)** thì dây chạy thật mới cập nhật, kèm lịch sử **Hoàn tác (Undo)** tức thì nếu cần quay lại phiên bản cũ.
 

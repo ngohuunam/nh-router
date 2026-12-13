@@ -20,6 +20,74 @@ from app.atoms.L4a_cli.cli_catalog_providers import (
 from app.atoms.L4a_cli.cli_runtime_core import CLI_ADMIN_CONTEXT, CliCommandError
 
 
+@pytest.mark.parametrize("flag,initial", [(None, None), ("--buffered-stream-recovery", True), ("--no-buffered-stream-recovery", False)])
+def test_provider_buffered_stream_recovery_cli_flags(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, flag: str | None, initial: bool | None,
+) -> None:
+    import app.atoms.L4a_cli.cli_catalog_providers.atom as cli_prov_mod
+    from app.atoms.L4a_cli.cli_runtime import EXIT_OK, run_cli
+
+    monkeypatch.setenv("NH_ROUTER_DB", str(tmp_path / "buffered_cli.db"))
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-buffered-cli")
+    monkeypatch.setattr(cli_prov_mod, "notify_daemon_reload", lambda: {})
+    args = [
+        "provider", "create", "--id", "buffered", "--name", "Buffered", "--prefix", "B",
+        "--base-url", "https://api.example.com", "--protocol", "openai",
+        "--extra-json", '{"issuer_scope":"org-a"}', "--json",
+    ]
+    code, env = run_cli([*args, *([flag] if flag else [])], emit=False)
+    assert code == EXIT_OK, env
+    extra = env["data"]["provider"]["extra"]
+    assert extra.get("buffered_stream_recovery") is initial
+    if flag is None:
+        assert "buffered_stream_recovery" not in extra
+    for flags, expected in (
+        (["--buffered-stream-recovery"], True),
+        (["--plan-name", "Pro"], True),
+        (["--extra-json", '{"user_agent":"Test/1.0"}'], True),
+        (["--no-buffered-stream-recovery"], False),
+        (["--extra-json", "{}"], False),
+        (["--extra-json", '{"buffered_stream_recovery":true}'], True),
+        (["--extra-json", '{"buffered_stream_recovery":true}', "--no-buffered-stream-recovery"], False),
+    ):
+        code, env = run_cli(["provider", "update", "buffered", *flags, "--json"], emit=False)
+        assert code == EXIT_OK, env
+        assert env["data"]["provider"]["extra"]["buffered_stream_recovery"] is expected
+        assert env["data"]["provider"]["extra"]["issuer_scope"] == "org-a"
+    code, env = run_cli(["provider", "list", "--json"], emit=False)
+    assert code == EXIT_OK
+    assert env["data"]["providers"][0]["extra"]["buffered_stream_recovery"] is False
+
+
+def test_provider_buffered_stream_recovery_cli_rejects_invalid_extra(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    import json
+    import app.atoms.L4a_cli.cli_catalog_providers.atom as cli_prov_mod
+    from app.atoms.L4a_cli.cli_runtime import EXIT_OK, EXIT_VALIDATION, run_cli
+
+    monkeypatch.setenv("NH_ROUTER_DB", str(tmp_path / "buffered_cli_invalid.db"))
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-buffered-cli")
+    monkeypatch.setattr(cli_prov_mod, "notify_daemon_reload", lambda: {})
+    base = [
+        "provider", "add", "--id", "buffered", "--name", "Buffered", "--prefix", "B",
+        "--base-url", "https://api.example.com", "--protocol", "openai", "--json",
+    ]
+    for bad in (None, "true", "false", 0, 1, 0.0, 1.0, [], {}):
+        raw = json.dumps({"buffered_stream_recovery": bad})
+        code, env = run_cli([*base, "--extra-json", raw], emit=False)
+        assert code == EXIT_VALIDATION, env
+        assert env["error"]["code"] == "VALIDATION_ERROR"
+    assert run_cli(base, emit=False)[0] == EXIT_OK
+    for raw in ('{"buffered_stream_recovery":"false"}', "[]", "null"):
+        for toggle in ([], ["--buffered-stream-recovery"] if raw in ("[]", "null") else []):
+            code, env = run_cli([
+                "provider", "update", "buffered", "--extra-json", raw, *toggle, "--json",
+            ], emit=False)
+            assert code == EXIT_VALIDATION, env
+            assert env["error"]["code"] == "VALIDATION_ERROR"
+
+
 def test_catalog_providers_parse_helpers_and_crud(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("NH_ROUTER_DB", str(tmp_path / "cat_prov.db"))
     monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-secret-cat-prov")

@@ -17,16 +17,22 @@ def test_sse_hub_broadcast_validation_and_delivery() -> None:
             hub.broadcast("unknown_event", {})
 
         out: list[bytes] = []
+        connected = asyncio.Event()
+        published = asyncio.Event()
 
         async def _consume() -> None:
             async for chunk in hub.stream_events({"version": 1}):
                 out.append(chunk)
+                if len(out) == 1:
+                    connected.set()
+                    await published.wait()
                 if len(out) >= 2:
                     hub.close()
 
         task = asyncio.create_task(_consume())
-        await asyncio.sleep(0.01)
+        await asyncio.wait_for(connected.wait(), timeout=2)
         delivered = hub.broadcast("routing_committed", {"version": 2})
+        published.set()
         assert delivered == 1
         await task
         return out

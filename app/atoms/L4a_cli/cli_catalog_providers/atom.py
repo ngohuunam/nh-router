@@ -37,6 +37,7 @@ _URL_SYNTAX_CODES = frozenset({"blocked_scheme", "missing_host"})
 _JSON_DST = {
     "turn_limit_error_patterns_json": "turn_limit_error_patterns",
     "extra_headers_json": "extra_headers",
+    "extra_json": "extra",
 }
 _PROV_SCALARS = (
     "name", "prefix", "base_url", "protocol", "auth_mode", "billing_mode", "status",
@@ -44,12 +45,7 @@ _PROV_SCALARS = (
     "quota_unit", "quota_limit", "reset_day", "max_requests_per_turn", "allow_requests_per_turn",
     "turn_limit_scope", "ua_mode", "user_agent",
 )
-_PROV_JSONS = (
-    "protocol_capabilities_json",
-    "extra_json",
-    "turn_limit_error_patterns_json",
-    "extra_headers_json",
-)
+_PROV_JSONS = ("protocol_capabilities_json", "extra_json", "turn_limit_error_patterns_json", "extra_headers_json")
 
 
 def _parse_bool(raw: Any) -> bool:
@@ -75,6 +71,11 @@ def _collect(ns: argparse.Namespace, scalars: tuple[str, ...], jsons: tuple[str,
     for k in jsons:
         if (v := getattr(ns, k, None)) is not None:
             out[_JSON_DST.get(k, k)] = _parse_json(v, k)
+    if (recovery := getattr(ns, "buffered_stream_recovery", None)) is not None:
+        extra = out.setdefault("extra", {})
+        if not isinstance(extra, dict):
+            raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", "extra must be an object")
+        extra["buffered_stream_recovery"] = recovery
     return out
 
 

@@ -33,3 +33,23 @@ def test_duplicate_and_non_list_rejected():
         parse_stream_recovery_policies('[{"name":"x","leg_ids":["l"]},{"name":"x","leg_ids":["l"]}]')
     with pytest.raises(ValueError):
         parse_stream_recovery_policies('{}')
+
+
+def test_global_default_scoped_provider_and_exact_conjunction():
+    policies = parse_stream_recovery_policies(json.dumps([
+        {'name': 'fallback', 'global': True},
+        {'name': 'scope', 'client_ids': ['c'], 'provider_ids': ['p'], 'leg_ids': ['l']},
+        {'name': 'provider', 'provider_ids': ['p']},
+    ]))
+    for client, provider, leg, name in [('c', 'p', 'l', 'scope'), ('x', 'p', 'l', 'provider'),
+                                         ('c', 'p', 'x', 'provider'), ('c', 'p1', 'l', 'fallback')]:
+        assert select_stream_recovery_policy(policies, client_id=client, provider_id=provider, leg_id=leg).name == name
+
+
+@pytest.mark.parametrize('value', [
+    [{'global': 1}], [{'global': False}], [{'global': True, 'client_ids': ['c']}],
+    [{'global': True}, {'global': True}], [{'provider_ids': ['*']}], [{'provider_ids': ['a', 'a']}],
+])
+def test_reject_ambiguous_or_unscoped_policies(value):
+    with pytest.raises(ValueError):
+        parse_stream_recovery_policies(json.dumps([dict(p, name=f'p{i}') for i, p in enumerate(value)]))

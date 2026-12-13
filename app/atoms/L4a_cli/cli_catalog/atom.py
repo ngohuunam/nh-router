@@ -57,6 +57,10 @@ def _add_prov_flags(p: argparse.ArgumentParser, req: bool) -> None:
     )
     for f, t in opts:
         p.add_argument(f"--{f}", type=t, default=None)
+    recovery = p.add_mutually_exclusive_group()
+    recovery.add_argument("--buffered-stream-recovery", dest="buffered_stream_recovery", action="store_true")
+    recovery.add_argument("--no-buffered-stream-recovery", dest="buffered_stream_recovery", action="store_false")
+    recovery.set_defaults(buffered_stream_recovery=None)
     p.add_argument("--headers-json", "--extra-headers-json", dest="extra_headers_json", default=None)
     p.add_argument(
         "--turn-limit-patterns-json", "--turn-limit-error-patterns-json",

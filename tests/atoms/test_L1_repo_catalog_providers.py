@@ -16,6 +16,57 @@ from app.atoms.L1_persistence.schema_ddl import init_database
 from app.atoms.L1_persistence.sqlite_tx import transaction
 
 
+def test_provider_buffered_stream_recovery_roundtrip_and_partial_extra_merge(tmp_path: Path) -> None:
+    db = tmp_path / "buffered.db"
+    init_database(db)
+    base = {
+        "name": "Buffered", "prefix": "B", "base_url": "https://api.example.com",
+        "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+    }
+    with transaction(db) as conn:
+        p = create_provider(conn, {**base, "extra": {"issuer_scope": "org-a"}})
+        assert "buffered_stream_recovery" not in p["extra"]
+        p = update_provider(conn, p["id"], {"extra": {"buffered_stream_recovery": True}})
+        assert p["extra"] == {"issuer_scope": "org-a", "buffered_stream_recovery": True}
+        p = update_provider(conn, p["id"], {"extra_json": '{"user_agent":"Test/1.0"}'})
+        assert p["extra"]["buffered_stream_recovery"] is True
+        p = update_provider(conn, p["id"], {"extra": {"buffered_stream_recovery": False}})
+        expected = {"issuer_scope": "org-a", "user_agent": "Test/1.0", "buffered_stream_recovery": False}
+        assert p["extra"] == expected
+        assert update_provider(conn, p["id"], {"plan_name": "Pro"})["extra"] == expected
+        assert update_provider(conn, p["id"], {"extra": {}})["extra"] == expected
+    with transaction(db) as conn:
+        assert get_provider(conn, p["id"])["extra"] == expected
+        for i, enabled in enumerate((True, False)):
+            created = create_provider(conn, {
+                **base, "id": f"buffered-{i}", "name": f"Buffered {i}", "prefix": f"B{i}",
+                "extra": {"buffered_stream_recovery": enabled},
+            })
+            assert created["extra"]["buffered_stream_recovery"] is enabled
+
+
+@pytest.mark.parametrize("field", ["extra", "extra_json"])
+@pytest.mark.parametrize("bad", [None, "true", "false", 0, 1, 0.0, 1.0, [], {}])
+def test_provider_buffered_stream_recovery_rejects_non_bool(tmp_path: Path, field: str, bad: object) -> None:
+    import json
+
+    db = tmp_path / "buffered_invalid.db"
+    init_database(db)
+    base = {
+        "name": "Buffered", "prefix": "B", "base_url": "https://api.example.com",
+        "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+    }
+    extra = {"buffered_stream_recovery": bad}
+    patch = {field: json.dumps(extra) if field == "extra_json" else extra}
+    with transaction(db) as conn:
+        with pytest.raises(CatalogValidationError, match="buffered_stream_recovery.*bool"):
+            create_provider(conn, {**base, **patch})
+        p = create_provider(conn, {**base, "extra": {"buffered_stream_recovery": True}})
+        with pytest.raises(CatalogValidationError, match="buffered_stream_recovery.*bool"):
+            update_provider(conn, p["id"], patch)
+        assert get_provider(conn, p["id"])["extra"] == {"buffered_stream_recovery": True}
+
+
 def test_provider_create_update_ssrf_and_protocol_cleanup(tmp_path: Path) -> None:
     db = tmp_path / "prov.db"
     init_database(db)

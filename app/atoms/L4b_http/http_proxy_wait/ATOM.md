@@ -6,20 +6,22 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L4b_http_proxy_wait.py
-Verified At: 2026-12-06
+Verified At: 2026-12-13
 
 ## 1. Trách nhiệm nguyên tử
-Chờ thao tác bridge trước HTTP headers đồng thời theo dõi ASGI disconnect sau khi request body đã được đọc hết.
+Giám sát `http.disconnect` trong lúc chờ bridge hoặc ghi stream sau khi đọc xong request body. Mỗi giai đoạn chỉ có một coroutine giữ quyền đọc ASGI.
 
 ## 2. Hợp đồng
-`await_proxy_bridge(request, operation)` trả nguyên kết quả/exception của operation. `http.disconnect` hoặc hủy task cha hủy operation, chờ cleanup hoàn tất và phát `CancelledError`; không gửi headers/heartbeat hoặc retry riêng. Thoát bình thường phải dừng receive watcher trước khi trả quyền sở hữu receive cho StreamingResponse.
+`await_proxy_bridge(request, operation)` trả nguyên kết quả/exception của operation. `http.disconnect` hủy operation, chờ cleanup hoàn tất và phát `DownstreamDisconnected` (lớp con `CancelledError`). Khi stream đã bắt đầu, lớp ghi response xử lý riêng tín hiệu này. Hủy task cha giữ nguyên `CancelledError`. Thoát bình thường dừng watcher trước khi trả quyền đọc cho response.
 
 ## 3. Bất biến
-Không sửa payload, retry policy, DB hoặc stream bytes. Không còn task chạy sau khi hàm kết thúc. Nếu kết quả stream hoàn tất đồng thời disconnect, đóng iterator chưa chuyển giao. Giới hạn atom 120 dòng.
+Không sửa payload, retry policy, DB hoặc stream bytes. Không còn task chạy sau khi hàm kết thúc. Nếu kết quả stream hoàn tất đồng thời disconnect hoặc parent cancel trong lúc dừng watcher, đóng iterator chưa chuyển giao đúng một lần. Ưu tiên disconnect đã xếp hàng trước dispatch. Giới hạn atom 120 dòng.
 
 ## 4. Kiểm chứng
 
-Lệnh PowerShell copy-paste (offline; phiên docs này không chạy lại test):
+- Passed: `8/8` (2026-12-13), 95 dòng. Gồm hủy khi watcher đang dừng, disconnect sẵn trước dispatch và đóng iterator chưa bàn giao. Đã chạy guard B1–B9. Chưa kiểm chứng socket live.
+
+Lệnh PowerShell offline
 
 ```powershell
 Set-Location D:/Code/nh-router

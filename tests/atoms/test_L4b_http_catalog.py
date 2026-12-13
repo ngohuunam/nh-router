@@ -38,6 +38,55 @@ def _setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[FastAPI, Pa
     return app, db_path, store
 
 
+def test_provider_buffered_stream_recovery_http_roundtrip_and_validation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json
+
+    app, db_path, store = _setup(tmp_path, monkeypatch)
+    base = {
+        "name": "Buffered", "prefix": "B", "base_url": "https://93.184.216.34",
+        "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+    }
+    with TestClient(app) as client:
+        for field in ("extra", "extra_json"):
+            for bad in (None, "true", "false", 0, 1, 0.0, 1.0, [], {}):
+                extra = {"buffered_stream_recovery": bad}
+                response = client.post("/api/providers", headers=HDR, json={
+                    **base, field: json.dumps(extra) if field == "extra_json" else extra,
+                })
+                assert response.status_code == 400, response.text
+                assert "buffered_stream_recovery" in response.text
+        response = client.post("/api/providers", headers=HDR, json={**base, "extra": {"issuer_scope": "org-a"}})
+        assert response.status_code == 200, response.text
+        provider = response.json()
+        assert "buffered_stream_recovery" not in provider["extra"]
+        url = f"/api/providers/{provider['id']}"
+        for patch, expected in (
+            ({"extra": {"buffered_stream_recovery": True}}, True),
+            ({"extra": {"user_agent": "Test/1.0"}}, True),
+            ({"plan_name": "Pro"}, True),
+            ({"extra_json": '{"buffered_stream_recovery":false}'}, False),
+            ({"extra": {}}, False),
+        ):
+            response = client.patch(url, headers=HDR, json=patch)
+            assert response.status_code == 200, response.text
+            assert response.json()["extra"]["buffered_stream_recovery"] is expected
+            assert response.json()["extra"]["issuer_scope"] == "org-a"
+        before_rev = store.get_current_snapshot().catalog_rev
+        for bad in (None, "true", "false", 0, 1, 0.0, 1.0, [], {}):
+            response = client.patch(url, headers=HDR, json={"extra": {"buffered_stream_recovery": bad}})
+            assert response.status_code == 400, response.text
+        assert store.get_current_snapshot().catalog_rev == before_rev
+        catalog = client.get("/api/routing/catalog", headers=HDR).json()
+        assert catalog["providers"][0]["extra"]["buffered_stream_recovery"] is False
+    from app.atoms.L1_persistence.repo_catalog_providers import get_provider
+    with read_transaction(db_path) as conn:
+        assert get_provider(conn, provider["id"])["extra"] == {
+            "issuer_scope": "org-a", "buffered_stream_recovery": False, "user_agent": "Test/1.0",
+        }
+
+
 def test_catalog_crud_prefix_clamp_and_conflicts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     app, db_path, store = _setup(tmp_path, monkeypatch)
     with TestClient(app) as client:

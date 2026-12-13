@@ -13,7 +13,6 @@ import sqlite3
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 from protocol_bridge import CanonicalUsage, DiagnosticWarning
@@ -30,7 +29,7 @@ from app.atoms.L2_domain.error_script_engine import sanitize_error_message
 from app.atoms.L2_domain.routing_selector import RouteSelection, format_path_summary
 from app.atoms.L3_protocol_bridge.bridge_diagnostics import serialize_warnings
 from app.atoms.L3_protocol_bridge.log_event_pipeline import classify_bridge_code
-from app.atoms.L3_protocol_bridge.upstream_http_executor import AttemptTrace
+from app.atoms.L3_protocol_bridge.upstream_exec_types import AttemptTrace
 from app.atoms.L3_protocol_bridge.wire_trace_recorder import last_dispatched_attempt
 
 LOGGER = logging.getLogger(__name__)

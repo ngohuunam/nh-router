@@ -8,6 +8,7 @@ Test File: tests/atoms/test_L3_stream_buffered_recovery.py
 Verified At: 2026-12-06 19:15 Asia/Saigon
 
 ## Contract
+Optional continuity checks first byte and validates the request deadline before sidecar apply, including after close.
 Typed IO (re-exported by `stream_sse_consumer`):
 
 ```python

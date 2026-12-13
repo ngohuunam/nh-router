@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import json
 
 from app.atoms.L1_persistence.repo_catalog_creds import add_leg_credential
 from app.atoms.L1_persistence.repo_catalog_legs import create_leg
@@ -16,6 +17,32 @@ from app.atoms.L2_domain.error_script_classifier import (
     sanitize_error_message,
 )
 from app.atoms.L2_domain.error_script_rules import ErrorScriptCursor, ErrorScriptDecision, KeyMutation
+
+
+def test_exact_route_loop_and_rc11_guard():
+    from app.atoms.L2_domain.error_script_classifier import allow_rc11
+    body = json.dumps({'error': {'type': 'upstream_error', 'code': 'request_loop_detected'}})
+    failure = classify_upstream_failure(status_code=400, body_text=body)
+    assert failure.failure_kind == 'upstream_route_loop' and failure.force_next_leg
+    assert failure.status_code == 400 and not failure.is_client_4xx
+    assert not allow_rc11(400, body)
+
+
+def test_do_not_classify_client_input_from_quoted_relay_hints():
+    for error in [{'message': 'upstream_error'}, {'message': 'Upstream request failed'},
+                  {'code': 'upstream_error', 'type': 'invalid_request_error'},
+                  {'type': 'upstream_error', 'message': 'rate limited'}]:
+        result = classify_upstream_failure(status_code=400, body_text=json.dumps({'error': error}))
+        assert result.is_client_4xx and not result.force_next_leg
+
+
+def test_pool_mismatch_must_not_override_denial_or_quoted_loop():
+    for code in ('content_policy_violation', 'invalid_argument', 'rate_limit_exceeded'):
+        body = json.dumps({'error': {'code': code, 'message': 'requires Responses for tool calls'}})
+        assert classify_upstream_failure(status_code=400, body_text=body).is_client_4xx
+    body = json.dumps({'error': {'code': 'request_loop_detected'}})
+    result = classify_upstream_failure(status_code=502, body_text=body, sse_terminal=True)
+    assert result.failure_kind != 'upstream_route_loop'
 
 
 def test_classify_upstream_failure_and_sanitize() -> None:
@@ -216,4 +243,3 @@ def test_classify_upstream_relay_pool_errors_as_5xx_and_keep_genuine_4xx() -> No
     assert c_real_400.error_class == "4xx"
     assert c_real_400.failure_kind == "4xx"
     assert c_real_400.is_client_4xx is True
-

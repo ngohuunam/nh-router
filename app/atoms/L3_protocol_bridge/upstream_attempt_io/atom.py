@@ -74,7 +74,7 @@ def prepare_attempt_wire(
     hk_um, hk_ua, hk_hdrs = _f(cand, "hook_ua_mode"), _f(cand, "hook_user_agent"), _f(cand, "hook_headers")
     if inbound is not None and rb is not None:
         record_vision_request(inbound.original_payload, stage="client_req", protocol=inbound.src_proto,
-                              leg=cand.leg, profile=inbound.profile)
+                              leg=cand.leg, profile=getattr(inbound, 'profile', None))
         tr = translate_for_attempt(
             original_payload=inbound.original_payload, src_proto=inbound.src_proto, up_proto=rb.up_proto,
             leg=cand.leg, provider=cand.provider, cred=cred, session_id=inbound.session_id, sidecar=sc,
@@ -85,7 +85,8 @@ def prepare_attempt_wire(
             reasoning_effort_override=inbound.reasoning_effort_override,
             db_path=opts.db_path, snapshot_store=opts.snapshot_store,
         )
-        record_vision_request(tr.tx.payload, stage="upstream_req", protocol=tr.dst_proto, leg=cand.leg, profile=inbound.profile)
+        record_vision_request(tr.tx.payload, stage="upstream_req", protocol=tr.dst_proto,
+                              leg=cand.leg, profile=getattr(inbound, 'profile', None))
         new_iid = tr.issuer_id or eff_iid
         warnings.extend(tr.warnings)
         with suppress(OutboundCredentialError):

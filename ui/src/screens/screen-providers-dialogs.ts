@@ -117,12 +117,13 @@ export interface ProviderFormState {
   ua_mode: UaMode;
   user_agent: string;
   extra_headers_text: string;
+  buffered_stream_recovery: boolean;
   supports_chat_tools_with_reasoning: TriBoolChoice;
   raw_extra: Record<string, unknown>;
   raw_protocol_capabilities: Record<string, unknown>;
 }
 
-export type ProviderFieldKey = Exclude<keyof ProviderFormState, "raw_extra" | "raw_protocol_capabilities">;
+export type ProviderFieldKey = Exclude<keyof ProviderFormState, "raw_extra" | "raw_protocol_capabilities" | "buffered_stream_recovery">;
 
 export interface LegFormState {
   id: string;
@@ -216,6 +217,7 @@ export function renderProviderDialogs(opts: {
   deleteConfirmTitle: string;
   busy: boolean;
   onProvField: (k: ProviderFieldKey, v: string) => void;
+  onProvBufferedRecoveryToggle: (checked: boolean) => void;
   onProvSave: () => void;
   onProvDelete: () => void;
   onProvClose: () => void;
@@ -294,6 +296,13 @@ export function renderProviderDialogs(opts: {
           .value=${pf.supports_chat_tools_with_reasoning}
           @nh-change=${(e: CustomEvent<{ value: string }>) => opts.onProvField("supports_chat_tools_with_reasoning", e.detail.value)}
         ></nh-select>
+        <nh-form-field
+          kind="switch"
+          label="Phục hồi stream bằng bộ đệm"
+          hint="Bật cho provider để dùng ngân sách mặc định (120 giây, 8 MiB, tối đa 1 lần retry) khi không có policy quản trị khớp; policy quản trị khớp được ưu tiên với ngân sách riêng. Giữ đầu ra đến khi hoàn tất; retry có thể tăng thời gian chờ và chi phí. Chỉ áp dụng cho đường streaming backend hỗ trợ."
+          .checked=${pf.buffered_stream_recovery}
+          @nh-change=${(e: CustomEvent<{ checked: boolean }>) => opts.onProvBufferedRecoveryToggle(Boolean(e.detail.checked))}
+        ></nh-form-field>
         <div class="nh-turn-limit-box">
           <div class="nh-grid-2">
             <nh-form-field label="Giới hạn lượt/prompt tối đa (max)" type="number" placeholder="Để trống = không giới hạn" hint="Ví dụ: 20 lượt" error=${provTurnErr.maxErr} .value=${pf.max_requests_per_turn} @nh-input=${(e: CustomEvent) => opts.onProvField("max_requests_per_turn", e.detail.value)}></nh-form-field>

@@ -889,6 +889,148 @@ describe("Production Screens (§10–§17)", () => {
     expect(logsEl.querySelector("nh-table")).toBeNull();
   });
 
+  describe("provider buffered stream recovery", () => {
+    async function mountProvider(extra?: Record<string, unknown>) {
+      const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.includes("/api/routing/catalog") && (!init?.method || init.method === "GET")) {
+          return {
+            ok: true,
+            json: async () => ({
+              providers: [{
+                id: "p-buffer", name: "Buffered Provider", prefix: "BUF", base_url: "https://api.example.test/v1",
+                protocol: "openai_responses", auth_mode: "api_key", billing_mode: "topup", status: "active", extra,
+              }],
+              legs: [],
+            }),
+          };
+        }
+        return { ok: true, json: async () => ({ ok: true }) };
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      const el = document.createElement("nh-screen-providers") as NhScreenProviders;
+      document.body.appendChild(el);
+      await el.whenReady;
+      await el.updateComplete;
+      return { el, fetchMock };
+    }
+
+    function clickButton(scope: ParentNode, label: string) {
+      const button = scope.querySelector<HTMLButtonElement>(`nh-button[label="${label}"] button`);
+      expect(button).not.toBeNull();
+      button!.click();
+    }
+
+    async function recoverySwitch(el: NhScreenProviders) {
+      await el.updateComplete;
+      const field = el.querySelector(' #prov-dlg nh-form-field[label="Phục hồi stream bằng bộ đệm"]');
+      expect(field).not.toBeNull();
+      await (field as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+      const input = field!.querySelector<HTMLInputElement>('input[type="checkbox"]');
+      expect(input).not.toBeNull();
+      return { field: field!, input: input! };
+    }
+
+    it.each([false, true])("creates provider sending the recovery key only when enabled=%s, with an accessible default-off switch", async (enabled) => {
+      const { el, fetchMock } = await mountProvider();
+      clickButton(el, "Thêm Provider");
+      const { field, input } = await recoverySwitch(el);
+      expect(input.checked).toBe(false);
+      expect(field.querySelector("label")?.textContent).toContain("Phục hồi stream bằng bộ đệm");
+      const hintId = input.getAttribute("aria-describedby");
+      expect(hintId).toBeTruthy();
+      const hint = document.getElementById(hintId!)?.textContent || "";
+      expect(hint).toContain("hoàn tất");
+      expect(hint).toContain("chi phí");
+      expect(hint).toContain("120 giây");
+      expect(hint).toContain("8 MiB");
+      expect(hint).toContain("1 lần");
+      expect(hint).toContain("hỗ trợ");
+      expect(hint).toContain("Bật cho provider");
+      expect(hint).toContain("không có policy quản trị khớp");
+      expect(hint).toContain("policy quản trị khớp được ưu tiên");
+      if (enabled) input.click();
+      const dialog = el.querySelector("#prov-dlg")!;
+      for (const [label, value] of [["Tên Provider", "New Provider"], ["Base URL", "https://api.example.test/v1"]]) {
+        dialog.querySelector(`nh-form-field[label="${label}"]`)!.dispatchEvent(
+          new CustomEvent("nh-input", { detail: { value }, bubbles: true }),
+        );
+      }
+      await el.updateComplete;
+      await (dialog as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+      clickButton(dialog, "Tạo Provider");
+      await vi.waitFor(() => {
+        const call = fetchMock.mock.calls.find(([url, init]) => url.endsWith("/api/providers") && init?.method === "POST");
+        expect(call).toBeDefined();
+        const sent = JSON.parse(String(call![1]!.body)).extra.buffered_stream_recovery;
+        if (enabled) expect(sent).toBe(true);
+        else expect(sent).toBeUndefined();
+      });
+      await vi.waitFor(() => expect((el as unknown as { busy: boolean }).busy).toBe(false));
+    });
+
+    it.each([true, false])("keeps stored recovery=%s when the switch is untouched on save", async (stored) => {
+      const { el, fetchMock } = await mountProvider({ buffered_stream_recovery: stored, custom: "kept" });
+      clickButton(el, "Sửa");
+      expect((await recoverySwitch(el)).input.checked).toBe(stored);
+      clickButton(el.querySelector("#prov-dlg")!, "Lưu Provider");
+      await vi.waitFor(() => {
+        const call = fetchMock.mock.calls.find(([url, init]) => url.endsWith("/api/providers/p-buffer") && init?.method === "PATCH");
+        expect(call).toBeDefined();
+        expect(JSON.parse(String(call![1]!.body)).extra).toMatchObject({ buffered_stream_recovery: stored, custom: "kept" });
+      });
+      await vi.waitFor(() => expect((el as unknown as { busy: boolean }).busy).toBe(false));
+    });
+
+    const hydrationCases: Array<[string, Record<string, unknown> | undefined, boolean]> = [
+      ["missing extra", undefined, false],
+      ["missing flag", { custom: "kept" }, false],
+      ["false", { buffered_stream_recovery: false }, false],
+      ["true", { buffered_stream_recovery: true }, true],
+      ["string true", { buffered_stream_recovery: "true" }, false],
+      ["number 1", { buffered_stream_recovery: 1 }, false],
+      ["null", { buffered_stream_recovery: null }, false],
+    ];
+    it.each(hydrationCases)("hydrates %s strictly and saves toggles without losing extra", async (_name, rawExtra, initial) => {
+      const extra = rawExtra === undefined ? undefined : {
+        ...rawExtra, ua_mode: "override", user_agent: "Agent/1.0", extra_headers: { "X-Custom": "keep" },
+        recovery_budget: { max_bytes: 12345 }, custom: "kept",
+      };
+      const { el, fetchMock } = await mountProvider(extra);
+      clickButton(el, "Sửa");
+      const { input } = await recoverySwitch(el);
+      expect(input.checked).toBe(initial);
+      input.click();
+      await el.updateComplete;
+      expect((await recoverySwitch(el)).input.checked).toBe(!initial);
+      clickButton(el.querySelector("#prov-dlg")!, "Lưu Provider");
+      await vi.waitFor(() => {
+        const call = fetchMock.mock.calls.find(([url, init]) => url.endsWith("/api/providers/p-buffer") && init?.method === "PATCH");
+        expect(call).toBeDefined();
+        expect(JSON.parse(String(call![1]!.body)).extra).toEqual({
+          ...extra, ua_mode: extra?.ua_mode ?? "passthrough", buffered_stream_recovery: !initial,
+        });
+      });
+      await vi.waitFor(() => expect((el as unknown as { busy: boolean }).busy).toBe(false));
+    });
+
+    it("resets recovery and unrelated extra when opening a fresh provider form", async () => {
+      const { el } = await mountProvider({ buffered_stream_recovery: true, custom: "existing-provider" });
+      clickButton(el, "Sửa");
+      expect((await recoverySwitch(el)).input.checked).toBe(true);
+      clickButton(el.querySelector("#prov-dlg")!, "Hủy");
+      await el.updateComplete;
+      clickButton(el, "Thêm Provider");
+      expect((await recoverySwitch(el)).input.checked).toBe(false);
+      (await recoverySwitch(el)).input.click();
+      await el.updateComplete;
+      clickButton(el.querySelector("#prov-dlg")!, "Hủy");
+      await el.updateComplete;
+      clickButton(el, "Thêm Provider");
+      expect((await recoverySwitch(el)).input.checked).toBe(false);
+      expect((el as unknown as { provForm: { raw_extra: unknown } }).provForm.raw_extra).toEqual({});
+    });
+  });
+
   it("exposes Reasoning kèm Tools (Chat API) in Provider and Leg dialogs and persists protocol_capabilities", async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url.includes("/api/routing/catalog") && (!init?.method || init.method === "GET")) {
