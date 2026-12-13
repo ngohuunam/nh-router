@@ -51,6 +51,7 @@ from app.atoms.L3_protocol_bridge.log_event_pipeline import (
 )
 from app.atoms.L4b_http.http_antigravity import router as antigravity_router
 from app.atoms.L4b_http.http_catalog import router as catalog_router
+from app.atoms.L4b_http.http_client_continuity import router as client_continuity_router
 from app.atoms.L4b_http.http_clients import router as clients_router
 from app.atoms.L4b_http.http_cloudcode_proxy import router as cloudcode_proxy_router
 from app.atoms.L4b_http.http_health_sse import SseHub, router as health_sse_router
@@ -390,6 +391,7 @@ def create_app(
         health_sse_router,
         catalog_router,
         clients_router,
+        client_continuity_router,
         ui_users_router,
         antigravity_router,
         oauth_chatgpt_router,

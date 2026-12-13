@@ -46,7 +46,7 @@ class SchemaInitResult:
 
 
 def apply_schema(conn: sqlite3.Connection) -> int:
-    """Create all 20 tables and 24 non-migrated indexes on an active connection without committing."""
+    """Create all tables and non-migrated indexes on an active connection without committing."""
     for stmt in DDL_STATEMENTS:
         conn.execute(stmt)
     return len(EXPECTED_TABLES)
@@ -104,6 +104,14 @@ def migrate_schema(conn: sqlite3.Connection) -> tuple[str, ...]:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {definition}")
             cols.add(col)
             applied.append(f"{table}.{col}")
+    if "clients.continuity_revision" in applied:
+        # ALTER TABLE cannot add a random DEFAULT to populated tables. Mirror the fresh-schema default on legacy inserts.
+        conn.execute("UPDATE clients SET continuity_revision = lower(hex(randomblob(16))) WHERE continuity_revision = ''")
+        conn.execute(
+            "CREATE TRIGGER IF NOT EXISTS clients_seed_continuity_revision AFTER INSERT ON clients "
+            "WHEN NEW.continuity_revision = '' BEGIN "
+            "UPDATE clients SET continuity_revision = lower(hex(randomblob(16))) WHERE id = NEW.id; END"
+        )
     _rebuild_leg_credentials_for_disabled(conn, applied)
     _migrate_template_items(conn, applied)
     req_cols = cols_cache.get("request_logs", set())

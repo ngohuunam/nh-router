@@ -1,6 +1,8 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Phiên bản hiện hành `0.8.0` (2026-12-13).** Bổ sung session continuity và adaptive failover với ngân sách request monotonic, heartbeat và chọn domain dự phòng. [Hợp đồng và hồ sơ kiểm chứng/rollout](docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](CHANGELOG.md#080--2026-12-13).
+**Phiên bản hiện hành `0.8.1` (2026-12-13).** Cấu hình Session Continuity theo từng client qua `nhctl client continuity`, REST API hoặc trang Clients. Heartbeat chỉ hoạt động khi được bật cho client. [Hợp đồng](docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](CHANGELOG.md#081--2026-12-13).
+
+**Bản trước `0.8.0` (2026-12-13).** Bổ sung session continuity và adaptive failover với ngân sách request monotonic, heartbeat và chọn domain dự phòng. [Hợp đồng và hồ sơ kiểm chứng/rollout](docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](CHANGELOG.md#080--2026-12-13).
 
 **Bản vá trước `0.7.16` (2026-12-13).** Tray mở trực tiếp `%APPDATA%\nh-logs\nh-logs.exe`. CLI giữ nguyên. [Ghi chú thay đổi](CHANGELOG.md#0716--2026-12-13).
 

@@ -28,6 +28,7 @@ from app.atoms.L1_persistence.repo_catalog_clients import (
 from app.atoms.L1_persistence.repo_routing_drafts import list_templates
 from app.atoms.L1_persistence.sqlite_tx import read_transaction, transaction
 from app.atoms.L1_persistence.ui_users_store import prune_client_owner
+from app.atoms.L4a_cli.cli_client_continuity import register_continuity
 from app.atoms.L4a_cli.cli_runtime import (
     EXIT_VALIDATION,
     CliCommandError,
@@ -150,3 +151,4 @@ def register_commands(subparsers: Any, common: argparse.ArgumentParser) -> None:
     pd = cl.add_parser("delete", parents=[common])
     pd.add_argument("client_id")
     pd.set_defaults(handler=_cmd_client_delete, command_name="client delete")
+    register_continuity(cl, common)

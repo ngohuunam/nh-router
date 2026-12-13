@@ -1,0 +1,39 @@
+.nh-log-continuity {
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-inner);
+  background: var(--surface-muted);
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.nh-log-continuity :is(h3, p, ol, dd) { margin: 0; }
+.nh-log-continuity h3 { font-size: 0.9375rem; }
+.nh-log-continuity :is(p, dt, code) { color: var(--text-secondary); }
+.nh-log-continuity ol { padding-inline-start: 1.625rem; }
+.nh-log-continuity li { margin-block-start: 0.375rem; }
+.nh-log-continuity details {
+  background: var(--surface);
+  border-radius: var(--radius-control);
+  padding-inline: 0.625rem;
+}
+
+.nh-log-continuity summary {
+  cursor: pointer;
+  padding-block: 0.375rem;
+  min-block-size: var(--target-size);
+  align-content: center;
+  color: var(--accent-text);
+}
+
+.nh-log-continuity dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 0.5rem;
+  margin-block: 0.5rem 0;
+  padding-block-end: 0.625rem;
+}
+
+.nh-log-continuity dd { font-weight: 600; }

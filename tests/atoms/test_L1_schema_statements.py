@@ -39,4 +39,6 @@ def test_greenfield_migrations_and_ddl_clauses_present() -> None:
     assert "antigravity_config_json" in joined
     assert "oauth_meta_json" in joined
     assert "'disabled'" in joined
-    assert len(_GREENFIELD_COLUMN_MIGRATIONS) == 35
+    assert "continuity_override_json" in joined
+    assert "continuity_revision" in joined
+    assert len(_GREENFIELD_COLUMN_MIGRATIONS) == 37

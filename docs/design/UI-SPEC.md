@@ -245,6 +245,12 @@ Hai form là `<dialog>` (mục H): provider 560px, leg **720px (bản rộng)**.
 
 ## 15. Trang Clients
 
+**Bảo vệ phiên (0.8.1)** dùng nút trạng thái nhỏ trong hàng Client. Hiển thị **Kế thừa · Tắt**, **Kế thừa · Bật**, **Đang bật**, **Đã tắt** hoặc cảnh báo chưa đồng bộ. Lấy tóm tắt ngay trong danh sách, chỉ đọc chi tiết khi mở hộp thoại. Bảo vệ phiên độc lập với bật/tắt truy cập Client, bản nháp Studio và workspace. Lưu bằng revision của lần đọc, áp dụng cho request mới. Xung đột giữ bản nháp đến khi người dùng chọn tải lại.
+
+Hộp thoại hiển thị nguồn và trạng thái hiệu lực riêng với chế độ đang sửa. Chọn mẫu 300 giây là thao tác chủ động. Dải thời gian lấy các mốc từ API xem trước, có diễn giải bằng chữ. Người dùng có thể mở cấu hình nâng cao và tùy chọn heartbeat SSE. Không lưu khi biểu mẫu chưa hợp lệ hoặc chưa có bản xem trước hợp lệ. [Hướng dẫn thực hành](../guides/USER-GUIDE.md).
+
+Trong **Logs → Chi tiết request**, chỉ hiện mục phục hồi khi có sự kiện `session_continuity` của chính request đó. Dữ liệu thiếu hiện `—`. Không suy nguyên nhân chuyển tuyến từ sự kiện trước đó.
+
 - **Vai trò**: quản lý client (ứng dụng gọi router: Claude Code, Cursor, Cline, Hermes…) và **gán template theo ô client × loại request**. Routing Studio không chứa ma trận gán — trang này là nơi duy nhất gán. Thay đổi gán đi qua cùng bản nháp/commit/version như sửa dây ở Studio.
 - **Đầu trang**: dải 3 ô thống kê nhỏ: client đang bật (n/m) · request 24h qua mọi client · client thiếu dây bắt buộc (0; ô chuyển warning khi > 0). Nút "+ Thêm client" (Primary, duy nhất ở trang).
 - **Lọc nhanh Clients** (thanh lọc nhanh, COMPONENTS §AE — chỉ lọc cách hiển thị): ô tìm kiếm theo **tên client** + chip **Tất cả · Đang bật · Đã tắt · Thiếu dây bắt buộc**; lọc áp dụng ngay khi gõ/bấm (không nút Áp dụng), kèm dòng "Đang hiện n/m client" khi đang lọc và trạng thái rỗng (mục G) khi không client nào khớp. Dải thống kê ở đầu trang luôn tính trên TOÀN BỘ client, không theo bộ lọc.

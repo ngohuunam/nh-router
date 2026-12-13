@@ -1,4 +1,4 @@
-"""[ATOM] L1_persistence/schema_statements — 20-table SQLite DDL statements, indexes, and column migrations
+"""[ATOM] L1_persistence/schema_statements — SQLite DDL statements, indexes, and column migrations
 Layer: L1_persistence
 CLI: none | Tool: none
 Tx: none | Inputs: none -> Outputs: DDL tuples and migration specs
@@ -124,7 +124,8 @@ DDL_STATEMENTS: tuple[str, ...] = (
     """CREATE TABLE IF NOT EXISTS clients (
     id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, token_hash TEXT UNIQUE NOT NULL,
     token_ciphertext TEXT NOT NULL, token_masked TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1,
-    is_internal INTEGER NOT NULL DEFAULT 0, created_at REAL NOT NULL, updated_at REAL NOT NULL)""",
+    is_internal INTEGER NOT NULL DEFAULT 0, created_at REAL NOT NULL, updated_at REAL NOT NULL,
+    continuity_override_json TEXT, continuity_revision TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))))""",
     """CREATE TABLE IF NOT EXISTS client_assignments (
     client_id TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
     request_type TEXT NOT NULL CHECK (request_type IN ('TEXT_TOOL', 'VISION', 'IMAGE', 'VIDEO')),
@@ -223,6 +224,8 @@ DDL_STATEMENTS: tuple[str, ...] = (
 )
 
 _GREENFIELD_COLUMN_MIGRATIONS: tuple[tuple[str, str, str], ...] = (
+    ("clients", "continuity_override_json", "TEXT"),
+    ("clients", "continuity_revision", "TEXT NOT NULL DEFAULT ''"),
     ("providers", "protocol_capabilities_json", "TEXT NOT NULL DEFAULT '{}'"),
     ("providers", "max_requests_per_turn", "INTEGER"),
     ("providers", "allow_requests_per_turn", "INTEGER"),

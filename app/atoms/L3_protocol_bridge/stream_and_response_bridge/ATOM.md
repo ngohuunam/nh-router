@@ -9,6 +9,7 @@ Test File: tests/atoms/test_L3_stream_and_response_bridge.py
 Verified At: 2026-12-06 19:15 Asia/Saigon
 
 ## 1. Trách Nhiệm Nguyên Tử
+Từ 0.8.1, nếu thiếu ngân sách từ caller, dùng override Client trong snapshot đầu vào khi tạo ngân sách.
 Nhận RequestBudget từ ingress hoặc tạo tại bridge. Truyền qua ExecutionOptions và generator, ghi 499 đúng một lần nếu hủy trước prime. Kết quả sau prime do live generator quản lý.
 Cầu nối phản hồi non-stream & SSE streaming (`RC07` unalias, `RC08` stream-to-non-stream, `RC09` Tap Mode + chặn failover sau byte đầu tiên + chặn frame giả `[DONE]`/`message_stop` khi stream đứt, `RC12` inclusive token billing), đồng thời cung cấp `ShieldedLogFlusher` (`asyncio.shield`, `Tx: owner`) ghi `request_logs`/`request_attempts`/`sessions` đúng 1 lần trước khi phát hook SSE `"request_logged"`, và facade thống nhất `bridge_proxy_request(...)` cho `L4b_http/http_proxy` (giữ `http_proxy <= 120` dòng).
 

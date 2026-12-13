@@ -1,6 +1,15 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.0-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.1-greenfield`)
 
-**Phiên bản hiện hành `0.8.0` (2026-12-13).** Bổ sung session continuity và adaptive failover với ngân sách request monotonic, heartbeat và chọn domain dự phòng. [Hợp đồng và hồ sơ kiểm chứng/rollout](../docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](../CHANGELOG.md#080--2026-12-13).
+**Phiên bản hiện hành `0.8.1` (2026-12-13).** `nhctl client continuity` và REST API quản lý Session Continuity theo client. Kiểm tra phiên bản khi ghi SQLite và nạp lại snapshot client bất biến sau khi lưu. [Hợp đồng](../docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](../CHANGELOG.md#081--2026-12-13).
+
+| Atom bổ sung trong 0.8.1 | Tx | Dòng `atom.py` | Kiểm thử độc lập | Trạng thái |
+|---|---|---:|---:|---|
+| [L1_persistence/repo_client_continuity](atoms/L1_persistence/repo_client_continuity/ATOM.md) | participant | 96 | 23/23 | APPROVED |
+| [L2_domain/client_continuity](atoms/L2_domain/client_continuity/ATOM.md) | owner | 137 | 21/21 | APPROVED |
+| [L4a_cli/cli_client_continuity](atoms/L4a_cli/cli_client_continuity/ATOM.md) | owner | 92 | 6/6 | APPROVED |
+| [L4b_http/http_client_continuity](atoms/L4b_http/http_client_continuity/ATOM.md) | none | 72 | 5/5 | APPROVED |
+
+**Bản trước `0.8.0` (2026-12-13).** Bổ sung session continuity và adaptive failover với ngân sách request monotonic, heartbeat và chọn domain dự phòng. [Hợp đồng và hồ sơ kiểm chứng/rollout](../docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](../CHANGELOG.md#080--2026-12-13).
 
 **Bản vá trước `0.7.16` (2026-12-13).** `cli_tray_app` mở `%APPDATA%\nh-logs\nh-logs.exe` bằng `open_path_in_os`. CLI và vòng đời NH Logs độc lập với thao tác này. [Kiểm chứng](../CHANGELOG.md#0716--2026-12-13).
 

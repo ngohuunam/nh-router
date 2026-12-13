@@ -1,6 +1,8 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Phiên bản hiện hành `0.8.0` (2026-12-13).** Đồng bộ phiên bản Web với bản session continuity và adaptive failover. [Hợp đồng, kiểm chứng và rollout](../docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](../CHANGELOG.md#080--2026-12-13).
+**Phiên bản hiện hành `0.8.1` (2026-12-13).** Trang Clients cho phép xem trước cấu hình Session Continuity, chỉnh các trường nâng cao và bật heartbeat theo client. Trang Logs hiển thị thông tin phục hồi từ metadata. [Đặc tả UI](../docs/design/UI-SPEC.md), [ghi chú phát hành](../CHANGELOG.md#081--2026-12-13).
+
+**Bản trước `0.8.0` (2026-12-13).** Đồng bộ phiên bản Web với bản session continuity và adaptive failover. [Hợp đồng, kiểm chứng và rollout](../docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](../CHANGELOG.md#080--2026-12-13).
 
 **Bản vá trước `0.7.16` (2026-12-13).** Đồng bộ phiên bản và build Web cho thay đổi menu Tray **Mở NH Logs**. [Kiểm chứng](../CHANGELOG.md#0716--2026-12-13).
 

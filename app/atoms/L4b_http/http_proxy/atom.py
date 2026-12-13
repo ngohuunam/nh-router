@@ -76,7 +76,7 @@ async def proxy_post(request: Request, model: str | None = None) -> Any:  # noqa
         return _reject(request, exc.status_code, str(exc), exc.code, "NH_HTTP_AUTH_REJECTED")
     except ControlPlanePermissionError as exc:
         return _reject(request, 403, str(exc), "permission_denied", "NH_HTTP_AUTH_REJECTED")
-    budget = RequestBudget.for_client(cli.id, started)
+    budget = RequestBudget.for_client(cli.id, started, snapshot=snap)
     try:
         chunks = await read_proxy_body(request, max_bytes, budget)
     except TimeoutError:

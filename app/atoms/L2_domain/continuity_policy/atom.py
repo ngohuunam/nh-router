@@ -29,7 +29,7 @@ class ContinuityPolicy:
     legs: Mapping[str, float] = field(default_factory=dict)
 
     def cap(self, provider: str, leg: str) -> float:
-        return min(self.providers.get(provider, math.inf), self.legs.get(leg, math.inf)) if self.enabled else math.inf
+        return min(self.providers.get(provider, math.inf), self.legs.get(leg, math.inf))
 
 
 def _unique(pairs):
@@ -37,6 +37,23 @@ def _unique(pairs):
     if len(out) != len(pairs):
         raise ValueError('Duplicate continuity key')
     return out
+
+
+def _finite(text: str) -> float:
+    number = float(text)
+    if not math.isfinite(number):
+        raise ValueError('Non-finite number')
+    return number
+
+
+def load_continuity_object(raw: str | bytes) -> dict:
+    try:
+        obj = json.loads(raw, object_pairs_hook=_unique, parse_constant=_finite, parse_float=_finite)
+    except (ValueError, RecursionError) as exc:
+        raise ValueError('JSON không hợp lệ, trùng khóa hoặc chứa số không hữu hạn.') from exc
+    if not isinstance(obj, dict):
+        raise ValueError('Cần một đối tượng JSON.')
+    return obj
 
 
 def _seconds(value, *, zero=False):
@@ -54,7 +71,9 @@ def _profile(raw, caps):
         elif key == 'max_dispatches':
             if type(value) is not int or not 1 <= value <= 24:
                 raise ValueError('max_dispatches must be 1..24')
-        elif key.endswith('_s') and key in ContinuityPolicy.__dataclass_fields__:
+        elif key == 'client_idle_timeout_s' and value is None:
+            continue
+        elif isinstance(key, str) and key.endswith('_s') and key in ContinuityPolicy.__dataclass_fields__:
             _seconds(value, zero=key in ('transport_margin_s', 'heartbeat_s', 'independent_provider_reserve_s'))
         else:
             raise ValueError('Unknown continuity setting')
@@ -73,8 +92,8 @@ def _profile(raw, caps):
 
 @lru_cache(maxsize=8)
 def _parse(raw: str):
-    cfg = json.loads(raw, object_pairs_hook=_unique)
-    if not isinstance(cfg, dict) or cfg.keys() - {'default', 'clients', 'providers', 'legs'}:
+    cfg = load_continuity_object(raw)
+    if cfg.keys() - {'default', 'clients', 'providers', 'legs'}:
         raise ValueError('Invalid NH_SESSION_CONTINUITY')
     for group in cfg.values():
         if not isinstance(group, dict) or any(not k or k.strip() != k or '*' in k or len(k) > 256 for k in group):
@@ -83,14 +102,23 @@ def _parse(raw: str):
     default = cfg.get('default', {})
     if 'heartbeat_s' in default:
         raise ValueError('heartbeat_s requires explicit client opt-in')
-    profiles = {'': _profile(default, caps)}
+    profiles = {'': _profile(default if 'default' in cfg else {'enabled': False}, caps)}
     for client, options in cfg.get('clients', {}).items():
         if not isinstance(options, dict):
             raise ValueError('Invalid client profile')
         profiles[client] = _profile({**default, **options}, caps)
-    return profiles
+    return profiles, 'default' in cfg
+
+
+def resolve_policy(raw: str, client_id: str, override: Mapping | None = None) -> tuple[ContinuityPolicy, str]:
+    profiles, has_default = _parse(raw)
+    base = profiles['']
+    if override is not None:
+        return _profile(override, {'providers': base.providers, 'legs': base.legs}), 'client'
+    if client_id and client_id in profiles:
+        return profiles[client_id], 'env_client'
+    return base, 'env_default' if has_default else 'system'
 
 
 def parse_policy(raw: str, client_id: str = '') -> ContinuityPolicy:
-    profiles = _parse(raw)
-    return profiles.get(client_id, profiles[''])
+    return resolve_policy(raw, client_id)[0]

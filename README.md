@@ -4,7 +4,9 @@
 
 # nh-router
 
-**Phiên bản hiện tại `0.8.0` (2026-12-13).** Session continuity và adaptive failover dùng ngân sách monotonic xuyên suốt request, heartbeat và các lượt thử domain dự phòng. [Hợp đồng, kiểm chứng và rollout](docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](CHANGELOG.md#080--2026-12-13).
+**Phiên bản hiện tại `0.8.1` (2026-12-13).** Mở [Clients → Bảo vệ phiên](docs/guides/USER-GUIDE.md) để xem trước và điều chỉnh thời gian chờ riêng cho từng client. Bạn cũng có thể dùng `nhctl client continuity` hoặc REST API. Heartbeat mặc định tắt. Xem thông tin phục hồi trong **Logs**. [Hướng dẫn vận hành](docs/guides/OPERATIONS.md), [ghi chú phát hành](CHANGELOG.md#081--2026-12-13).
+
+**Bản trước `0.8.0` (2026-12-13).** Session continuity và adaptive failover dùng ngân sách monotonic xuyên suốt request, heartbeat và các lượt thử domain dự phòng. [Hợp đồng, kiểm chứng và rollout](docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](CHANGELOG.md#080--2026-12-13).
 
 **Bản vá trước `0.7.16` (2026-12-13).** Menu Tray **Mở NH Logs** chạy trực tiếp bản phát hành tại `%APPDATA%\nh-logs\nh-logs.exe`. NH Logs dùng cấu hình riêng. Lệnh `nhctl flying-logs` giữ nguyên.
 

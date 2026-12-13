@@ -1,5 +1,27 @@
 # Sổ Tay CLI `nhctl` (CLI Guide)
 
+## Session Continuity theo Client (0.8.1)
+
+Đọc revision trước mỗi lần ghi. Ví dụ trong PowerShell 7 với Client có timeout 300 giây.
+
+```powershell
+$cid = 'cli-demo'
+$before = (nhctl client continuity get $cid --json | ConvertFrom-Json).data
+$policy = '{"client_idle_timeout_s":300,"first_content_deadline_s":285,"transport_margin_s":15,"independent_provider_reserve_s":75,"heartbeat_s":0}'
+nhctl client continuity validate $cid --mode enabled --policy-json $policy --revision $before.revision --json
+nhctl client continuity set $cid --mode enabled --policy-json $policy --revision $before.revision --json
+```
+
+`set` thay cả profile. Chọn `--mode enabled|disabled|inherit`. Chỉ `enabled` nhận thông số. Ba lệnh nhanh đều yêu cầu `--revision <revision>` và hỗ trợ `--json`.
+
+- `nhctl client continuity enable <id>` giữ thông số nếu đã bật riêng, nếu chưa thì dùng mặc định và tắt heartbeat.
+- `nhctl client continuity disable <id>` bỏ thông số và tắt tường minh.
+- `nhctl client continuity reset <id>` bỏ override, trở về môi trường.
+
+Mã thoát 0 khi thao tác thành công, 2 khi dữ liệu sai, 3 khi thiếu Client, 4 khi xung đột hoặc cần nâng cấp schema và 5 khi thiếu quyền. Nếu có xung đột, đọc lại và so sánh trước khi ghi. Không tự thử lại với revision mới. Với `MIGRATION_REQUIRED`, sao lưu DB và chạy `nhctl client list --json` trong đợt nâng cấp lên 0.8.1 rồi đọc lại.
+
+`get` và `validate` không ghi. Sau khi ghi, kiểm tra `persisted`, `daemon_synced` và `daemon_status`. `policy_view=local_projection` tính theo môi trường CLI, `runtime_synced=null` khi chưa xác minh revision trong RAM. Nếu daemon không xác nhận, trạng thái hiệu lực chưa rõ. Xem [REST quản trị](../backend/SESSION-CONTINUITY.md) trên Router đích hoặc mở lại **Clients** và lưu lại để đồng bộ.
+
 > **Cập nhật:** `2026-12-11` · **Đối tượng:** Người dùng kỹ thuật, DevOps automation & AI Coding Agents.
 >
 > **Hướng dẫn phiên bản 0.7.15:** `nhctl provider add|update` có `--buffered-stream-recovery` và `--no-buffered-stream-recovery`; cờ vắng khi update giữ giá trị hiện tại. Xem [STREAM-RECOVERY](../backend/STREAM-RECOVERY.md) để hiểu precedence và budget.

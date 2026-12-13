@@ -9,6 +9,7 @@ Test File: tests/atoms/test_L4b_http_proxy.py
 Verified At: 2026-12-13
 
 ## 1. Trách Nhiệm Nguyên Tử
+Từ 0.8.1, dùng cùng snapshot cho xác thực Client và khởi tạo ngân sách, trước khi đọc body.
 Cung cấp FastAPI `router` cho mặt phẳng dữ liệu (Data Plane) qua HTTP gồm 8 endpoints: `GET /v1/models` và 7 route `POST` (`4x4` LLM bridging: `/v1/chat/completions`, `/v1/messages`, `/v1/responses`, `/v1beta/models/{model}:generateContent`, `/v1beta/models/{model}:streamGenerateContent`, cùng media passthrough `/v1/images/generations`, `/v1/videos/generations`), xác thực token client qua SHA-256 trên `RoutingSnapshot`, bảo vệ kích thước body (`413`), ủy quyền dịch giao thức & failover cho `L3_protocol_bridge/stream_and_response_bridge`, và phát SSE `"request_logged"` qua `SseHub`.
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra

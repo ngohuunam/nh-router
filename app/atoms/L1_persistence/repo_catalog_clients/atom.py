@@ -41,6 +41,7 @@ from app.atoms.L1_persistence.repo_row_codec import (
 )
 
 _REQ_TYPES = ("TEXT_TOOL", "VISION", "IMAGE", "VIDEO")
+_CLIENT_COLUMNS = "id, name, token_hash, token_ciphertext, token_masked, enabled, is_internal, created_at, updated_at"
 
 
 def _client_assigns(conn: sqlite3.Connection, cid: str | None = None) -> dict[str, dict[str, str | None]]:
@@ -80,7 +81,7 @@ def list_clients(conn: sqlite3.Connection, ctx: InvocationContext | None = None)
     dec = _can_read_tokens(ctx)
     amap = _client_assigns(conn)
     rows = rows_to_dicts(
-        conn.execute("SELECT * FROM clients ORDER BY is_internal DESC, name ASC, id ASC"),
+        conn.execute(f"SELECT {_CLIENT_COLUMNS} FROM clients ORDER BY is_internal DESC, name ASC, id ASC"),
         bools=("enabled", "is_internal"),
     )
     return [_fmt_client(r, amap.get(r["id"], {k: None for k in _REQ_TYPES}), dec) for r in rows]
@@ -89,7 +90,7 @@ def list_clients(conn: sqlite3.Connection, ctx: InvocationContext | None = None)
 def get_client(conn: sqlite3.Connection, client_id: str, ctx: InvocationContext | None = None) -> dict[str, Any]:
     row = one_row(
         conn,
-        "SELECT * FROM clients WHERE id = ?",
+        f"SELECT {_CLIENT_COLUMNS} FROM clients WHERE id = ?",
         (client_id,),
         f"Client not found: {client_id}",
         bools=("enabled", "is_internal"),

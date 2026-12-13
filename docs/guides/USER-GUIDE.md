@@ -1,5 +1,15 @@
 # Hướng Dẫn Sử Dụng `nh-router` (User Guide)
 
+## Bảo vệ phiên cho từng Client từ 0.8.1
+
+1. Mở **Clients** và bấm trạng thái trong cột **Bảo vệ phiên** bên cạnh đúng ứng dụng. Kiểm tra tên và nguồn cấu hình. Mọi người dùng giao diện cùng quản lý một Client sẽ dùng chung thiết lập này.
+2. Chọn **Bật riêng** để đặt ngân sách thời gian. Router có thể chuyển sang nhà cung cấp khác khi tuyến chính phản hồi chậm. Nếu chưa biết thời gian chờ của ứng dụng, để trống ô đầu tiên. Nếu ứng dụng chờ 300 giây, có thể chọn mẫu **300 giây** rồi điều chỉnh.
+3. Đọc phần dự kiến. Với mẫu 300 giây, tuyến chính có 210 giây, nhà cung cấp dự phòng có 75 giây và 15 giây dành cho truyền tải. Các mốc chỉ mang tính dự kiến. Nếu không có tuyến độc lập đủ điều kiện, Router không thể dùng phần dự phòng như hình.
+4. Mở **Nâng cao** khi cần giới hạn thời gian nhận tiêu đề HTTP, thời gian im lặng sau nội dung, tổng thời gian và số lần gửi. Chỉ bật **Heartbeat SSE** nếu ứng dụng chấp nhận dòng chú thích `: keepalive`. Heartbeat mặc định tắt, không kéo dài thời hạn và không bật chế độ lưu đệm luồng.
+5. Chọn **Lưu**, kiểm tra trạng thái trên bảng rồi mở lại để đối chiếu. Nếu có xung đột, ghi lại thay đổi muốn giữ trước khi bấm **Tải lại**. Nếu chưa đồng bộ, lưu lại sau khi khắc phục lỗi. **Hủy** đóng biểu mẫu mà không ghi.
+6. Trong **Logs**, mở chi tiết request để xem kết quả phục hồi, thời gian, số lần thử lại và heartbeat khi có dữ liệu. Dấu `—` nghĩa là chưa có số liệu.
+7. Để tắt ngay cho request mới, chọn **Tắt riêng → Lưu**. Thao tác này bỏ các thông số riêng. Để quay lại cấu hình môi trường, chọn **Khôi phục kế thừa → Lưu**. Kế thừa có thể bật hoặc tắt. Nếu muốn quay lại một bộ thông số riêng cũ, nhập lại các giá trị đã ghi trước khi thay đổi.
+
 > Từ 0.7.16, nhấp chuột phải vào biểu tượng NH Router ở khay hệ thống và chọn **Mở NH Logs**. Windows chạy bản phát hành tại `%APPDATA%\nh-logs\nh-logs.exe`. NH Logs dùng cấu hình riêng và vẫn chạy khi bạn thoát NH Router.
 
 > **Cập nhật:** `2026-12-11` · **Đối tượng:** Người dùng cuối, kỹ sư dùng coding agents & quản trị viên Web UI.

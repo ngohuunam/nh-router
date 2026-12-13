@@ -10,7 +10,8 @@ from math import inf, isfinite
 from time import monotonic
 
 from app.atoms.L0_foundation.log_correlation import record_context_event
-from app.atoms.L2_domain.continuity_policy import ContinuityPolicy, parse_policy
+from app.atoms.L1_persistence.snapshot_records import RoutingSnapshot
+from app.atoms.L2_domain.continuity_policy import ContinuityPolicy, resolve_policy
 from app.config import get_settings
 
 
@@ -51,9 +52,12 @@ class RequestBudget:
         self.outcome = ''
 
     @classmethod
-    def for_client(cls, client_id: str, started: float | None = None) -> RequestBudget:
+    def for_client(cls, client_id: str, started: float | None = None, *, snapshot: RoutingSnapshot | None = None) -> RequestBudget:
         start = monotonic() if started is None else started
-        return cls(parse_policy(get_settings().session_continuity_json, client_id), start)
+        client = getattr(snapshot, 'clients_by_id', {}).get(client_id)
+        override = getattr(client, 'continuity_override', None)
+        policy, _ = resolve_policy(get_settings().session_continuity_json, client_id, override)
+        return cls(policy, start)
 
     def remaining(self) -> float:
         if not self.policy.enabled:

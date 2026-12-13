@@ -42,19 +42,20 @@ export async function apiGet<T = unknown>(url: string, options?: { signal?: Abor
 }
 
 export async function apiPost<T = unknown>(url: string, body: unknown = {}): Promise<T> {
-  const res = await fetch(url, {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) await parseErrorResponse(res);
-  return res.json() as Promise<T>;
+  return sendJson<T>("POST", url, body);
+}
+
+export async function apiPut<T = unknown>(url: string, body: unknown): Promise<T> {
+  return sendJson<T>("PUT", url, body);
 }
 
 export async function apiPatch<T = unknown>(url: string, body: unknown = {}): Promise<T> {
+  return sendJson<T>("PATCH", url, body);
+}
+
+async function sendJson<T>(method: string, url: string, body: unknown): Promise<T> {
   const res = await fetch(url, {
-    method: "PATCH",
+    method,
     credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),

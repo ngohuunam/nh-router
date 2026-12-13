@@ -42,6 +42,8 @@ import {
   type UiUser,
 } from "../lib/ui-state";
 import { renderClientDialogs, type ClientRow } from "./screen-clients-dialogs";
+import { ContinuityEditor } from "./client-continuity-editor";
+import { summaryLabel } from "./client-continuity-form";
 
 const REQ_TYPES = ["TEXT_TOOL", "VISION", "IMAGE", "VIDEO"] as const;
 type ReqType = (typeof REQ_TYPES)[number];
@@ -185,6 +187,13 @@ export class NhScreenClients extends LitElement {
   @state() private agyUnlock = false;
 
   private _ready = createReadyLatch();
+  private loadSequence = 0;
+  private continuity = new ContinuityEditor(this, (id, summary) => {
+    // Ignore older list responses, including an SSE refresh racing the save.
+    this.loadSequence++;
+    this.clients = this.clients.map(c => c.id === id ? { ...c, session_continuity: summary } : c);
+    this.cacheClients();
+  });
 
   get whenReady(): Promise<void> {
     return this._ready.promise;
@@ -225,6 +234,7 @@ export class NhScreenClients extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this.continuity.dispose();
     this._ready.resolve();
     window.removeEventListener("nh-draft-updated", this._onDraftSync as EventListener);
     window.removeEventListener("nh-sse-event", this._onSse);
@@ -261,6 +271,7 @@ export class NhScreenClients extends LitElement {
   };
 
   private async _load(showSkeleton: boolean): Promise<void> {
+    const sequence = ++this.loadSequence;
     if (showSkeleton) this.loading = true;
     this.error = "";
     try {
@@ -271,6 +282,7 @@ export class NhScreenClients extends LitElement {
           .catch(() => ({ providers: [], legs: [] })),
         apiGet<AntigravitySyncStatus>("/api/antigravity/status").catch(() => null),
       ]);
+      if (sequence !== this.loadSequence) return;
       this.agyStatus = agyRes;
       if (agyRes) {
         if (!this.agyClientId) this.agyClientId = agyRes.client_id || "cli-antigravity-byom";
@@ -283,19 +295,22 @@ export class NhScreenClients extends LitElement {
       this.providersStatus = Object.fromEntries((catRes.providers ?? []).map((p) => [p.id, p.status ?? "active"]));
       this.routingVersion = sRes.version ?? 1;
       if (!this.newTpl && this.templates.length > 0) this.newTpl = this.templates[0].id;
-      writeScreenCache(this, "clients:data", {
-        clients: this.clients,
-        templates: this.templates,
-        legs: this.legs,
-        providersStatus: this.providersStatus,
-        routingVersion: this.routingVersion,
-      });
+      this.cacheClients();
     } catch (err) {
-      this.error = err instanceof Error ? err.message : String(err);
+      if (sequence === this.loadSequence) this.error = err instanceof Error ? err.message : String(err);
     } finally {
-      this.loading = false;
-      this._ready.resolve();
+      if (sequence === this.loadSequence) {
+        this.loading = false;
+        this._ready.resolve();
+      }
     }
+  }
+
+  private cacheClients() {
+    writeScreenCache(this, "clients:data", {
+      clients: this.clients, templates: this.templates, legs: this.legs,
+      providersStatus: this.providersStatus, routingVersion: this.routingVersion,
+    });
   }
 
   private _effectiveTemplates(): ClientGateTemplate[] {
@@ -594,6 +609,16 @@ export class NhScreenClients extends LitElement {
                   label: "Bật",
                   render: (c: ClientRow) => html`<nh-form-field kind="switch" label=${c.enabled ? "Bật" : "Tắt"} .checked=${c.enabled} ?disabled=${c.is_internal} @nh-change=${(e: CustomEvent) => void this._toggleEnabled(c, Boolean(e.detail.checked))}></nh-form-field>`,
                 },
+                {
+                  key: "session_continuity",
+                  label: "Bảo vệ phiên",
+                  render: (c: ClientRow) => {
+                    const label = summaryLabel(c.session_continuity);
+                    return html`<nh-button size="sm" variant="secondary" data-continuity=${c.id}
+                      .ariaLabel=${`Bảo vệ phiên cho ${c.name} — ${label}`} .label=${label}
+                      @nh-click=${() => this.continuity.open(c.id, c.name)}></nh-button>`;
+                  },
+                },
                 ...REQ_TYPES.map((rt) => ({
                   key: rt,
                   label: rt,
@@ -653,6 +678,8 @@ export class NhScreenClients extends LitElement {
             ></nh-table>
           </div>`}
 
+      <nh-dialog class="nh-continuity" size="wide" heading="Bảo vệ phiên — Session Continuity"
+        @nh-dialog-close=${this.continuity.onClose}></nh-dialog>
       ${renderClientDialogs({
         addOpen: this.addOpen,
         newName: this.newName,

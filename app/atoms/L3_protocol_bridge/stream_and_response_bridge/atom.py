@@ -55,7 +55,7 @@ async def bridge_proxy_request(
     eff_db = opts.db_path
     sc = sidecar if sidecar is not None else get_protocol_sidecar()
     cid = str(_f(client, "id", ""))
-    budget = continuity or opts.continuity or RequestBudget.for_client(cid)
+    budget = continuity or opts.continuity or RequestBudget.for_client(cid, snapshot=snapshot)
     opts = replace(opts, continuity=budget)
     path = urlsplit(str(endpoint_path or "")).path.rstrip("/") or "/"
     is_media = path in ("/v1/images/generations", "/v1/videos/generations")

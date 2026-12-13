@@ -17,6 +17,30 @@ Các ghi nhận dưới đây là baseline điều tra trước sửa; bản vá
 - Điều tra `req-49968ebd951f47719ce22133b686e0e0` (`RL 26718`, XING-2): upstream gửi terminal SSE `upstream_stream_read_error`, sequence lùi `0 <= 2`; shield live tap mở `byte_limit` từ chunk `response.created` 86089 B trước lỗi 5.421s. Đối chiếu 10 trước + 8 sau: cache sát lỗi `99.338% → 99.994%`, lỗi thiếu usage là N/A; prelude lớn và sidecar warning còn có trên success. Lưu [INV-20261207-001](docs/investigations/cases/INV-20261207-001-xing2-oversized-prelude-stream-read-error.md), cập nhật INDEX/SPEC để phân biệt với ca non_holdable 2026-12-06; probe synthetic hai tap mode xác nhận replay compact giữ được trước byte đầu nhưng tap commit; phát hiện exact code/message chưa được classifier 0.7.7 nhận là server transient, buffered force_stop không retry; SDK pi-ai/Harness nguyên trạng trả PI_AI_ERROR (chưa có receipt ZCode). Ghi giới hạn vào STREAM-RECOVERY. Khuyến nghị sửa/kiểm chứng classifier tại router và buffered opt-in có giới hạn sau nghiệm thu ZCode, không sửa/bật runtime. `/health` hiện báo 0.7.7, không chứng minh exact revision/policy lúc lỗi. README/AGENTS/API/operation contract không đổi vì phiên chỉ điều tra, không thay CLI/API/cài đặt/version hoặc cơ chế recovery.
 - Điều tra `req-3b5a20681a2940be9b77ad79573cec1e` (`RL 24334`, XING-5): telemetry live chốt shield mở vì reasoning `non_holdable`; upstream phát 120 text deltas rồi `response.failed / upstream_error`, sequence lùi. Cache lân cận cùng identity `66.71% → 67.67%`; lỗi thiếu usage là N/A. Lưu [INV-20261206-001](docs/investigations/cases/INV-20261206-001-xing5-postcommit-upstream-failure-harness-recovery.md), đối chiếu hai tap mode và source DSH `0.2.2-rc.5`, đã đính chính phạm vi theo người dùng: đề xuất chuẩn hóa terminal lỗi tại nh-router, tùy chọn buffered recovery có giới hạn trước khi phát nội dung; không sửa Harness. Đây là baseline trước triển khai; bản vá source 0.7.7 ở dưới. Không thay runtime/routing live.
 
+## [0.8.1] — 2026-12-13
+
+### Added — Cấu hình Session Continuity theo client
+
+- Trang **Clients** cho phép xem trước cấu hình, chỉnh các trường nâng cao và bật heartbeat riêng cho từng client. Heartbeat mặc định tắt.
+- `nhctl client continuity` và REST API dùng chung cấu hình lưu trong SQLite. Router từ chối ghi đè nếu cấu hình đã thay đổi từ lúc đọc. Sau khi lưu, router nạp lại snapshot client cho request mới. Request đang xử lý giữ nguyên cấu hình ban đầu.
+- Trang **Logs** hiển thị metadata phục hồi của request mà không ghi nội dung hội thoại.
+
+### Fixed
+
+- Cấu hình môi trường rỗng `NH_SESSION_CONTINUITY={}` không còn tự bật Session Continuity. Xem [hợp đồng](docs/backend/SESSION-CONTINUITY.md) và [hướng dẫn vận hành](docs/guides/OPERATIONS.md).
+
+### Kiểm chứng 0.8.1 và ba vòng rà soát
+
+- Backend, integration, E2E và design đạt 2.194 ca trong 1.630,96 giây. B10 chạy riêng, đạt trên HEAD `150daa4` và báo 1 lỗi đúng phạm vi thay đổi `ui/` của bản full-stack. Không sửa guard. Nhóm trọng tâm chạy lại sau khi bổ sung kiểm thử CLI trên schema cũ và đồng bộ CLI ↔ REST đạt 220/220, gồm 9 guard kiến trúc và 15 ca design/version. Hai lần chạy có các ca trùng nhau.
+- Một lượt kiểm tra đồng thời ghi nhận 218 đạt và 1 lỗi ở `test_absolute_timeout_stops_attempt[connect]` trước dispatch trong cửa sổ 350 ms. Chạy riêng cả tệp trên HEAD và bản mới đều đạt 6/6. Giữ nguyên deadline và assertion. Fixture `INV-20261213-002` đạt 16/16.
+- Vòng 1 kiểm tra ghi đồng thời, khôi phục sau khi nạp lỗi và snapshot của request đang chạy. Đã tách xác nhận daemon khỏi kết quả tính cục bộ của CLI, bổ sung thông báo migration cho DB cũ và sửa hướng dẫn rollback.
+- Vòng 2 kiểm tra REST, quyền quản trị và giao diện. Đã giữ `null` khi sửa trường khác, xử lý xung đột bằng tiếng Việt và tách CSS của Logs khỏi hộp thoại Clients. Vitest đạt 245/245 trong 48 tệp. TypeScript và Vite build thành công với 222 module.
+- Vòng 3 đối chiếu migration, phiên bản, đường proxy và cache. Ca cập nhật giữa stream giữ heartbeat ở request cũ, tắt ở request mới, mỗi request gửi đúng một lần với cùng URL, payload và thông tin xác thực. Các kiểm thử dùng dữ liệu tạm, không triển khai live.
+
+### Modern Web Guidance
+
+Playwright Chromium 145 đạt 4/4 cấu hình sáng và tối ở 1440×960 và 390×844 giả lập cảm ứng. Đã kiểm tra focus bằng bàn phím, hủy, xem trước, lưu và mở lại, tắt, khôi phục kế thừa và xử lý 409. Không có lỗi trang hoặc tràn ngang hộp thoại. Chưa thử thiết bị cảm ứng thật hay trình đọc màn hình.
+
 ## [0.8.0] — 2026-12-13
 
 Session Continuity và Adaptive Failover: router giữ phiên làm việc của AI Coding Harness khi upstream gặp sự cố, thay vì để agent gãy lượt giữa chừng. Nguồn: [INV-20261213-002](docs/investigations/cases/INV-20261213-002-xing-preheader-timeout-loop.md). Hợp đồng, cấu hình và rollout: [SESSION-CONTINUITY](docs/backend/SESSION-CONTINUITY.md); bằng chứng trước/sau trên incident fixture: [CONTINUITY-INCIDENT](docs/backend/CONTINUITY-INCIDENT.md); ba vòng audit và baseline B10: [CONTINUITY-AUDIT](docs/backend/CONTINUITY-AUDIT.md).

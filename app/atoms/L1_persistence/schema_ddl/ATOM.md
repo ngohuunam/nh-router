@@ -6,18 +6,18 @@ Tx: participant
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_schema_ddl.py
-Verified At: 2026-11-27
+Verified At: 2026-12-13 18:23
 
 ## 1. Trách Nhiệm Nguyên Tử
-Cung cấp toàn bộ DDL SQLite 20 bảng và 25 chỉ mục chuẩn `v0.4.8` (gồm 16 bảng lõi, `template_items` cho chain hooks/sub-chains, 3 bảng logging `v0.4.0`, và cột `turn_limit_scope`), di trú bất biến (`migrate_schema`: thêm cột, tái tạo `leg_credentials` bổ sung `'disabled'`, backfill `template_items`), khởi tạo hạt giống mặc định (`seed_defaults`: `routing_state_meta`, `routing_versions(1)`, client nội bộ `"Assistant"`), và hàm điều phối `init_database(db_path)` chạy trong 1 transaction `BEGIN IMMEDIATE` của `L1/sqlite_tx`.
+Áp dụng DDL SQLite, di trú cột và dữ liệu cũ, khởi tạo `routing_state_meta`, `routing_versions(1)` và client nội bộ `"Assistant"`. Hàm điều phối `init_database(db_path)` chạy trong một transaction `BEGIN IMMEDIATE` của `L1/sqlite_tx`.
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
 - Export trong `__init__.py` (`__all__`):
-  - `EXPECTED_TABLES: tuple[str, ...]` (20 bảng theo thứ tự khởi tạo)
-  - `EXPECTED_INDEXES: tuple[str, ...]` (25 chỉ mục, gồm 24 chỉ mục DDL + 1 chỉ mục sau di trú `idx_logs_trace`)
+  - `EXPECTED_TABLES: tuple[str, ...]` (21 bảng theo thứ tự khởi tạo)
+  - `EXPECTED_INDEXES: tuple[str, ...]` (30 chỉ mục, gồm 24 chỉ mục DDL và 6 chỉ mục sau di trú)
   - `ASSISTANT_CLIENT_ID: str = "cli-assistant"`
   - `ASSISTANT_CLIENT_NAME: str = "Assistant"`
-  - `DDL_STATEMENTS: tuple[str, ...]` (44 câu lệnh: 20 `CREATE TABLE IF NOT EXISTS` + 24 `CREATE INDEX IF NOT EXISTS`)
+  - `DDL_STATEMENTS: tuple[str, ...]` (45 câu lệnh gồm 21 `CREATE TABLE IF NOT EXISTS` và 24 `CREATE INDEX IF NOT EXISTS`)
   - `SchemaInitResult` (`@dataclass(frozen=True, slots=True)`: `db_path: str | None`, `tables_count: int`, `applied_migrations: tuple[str, ...]`, `seeded_meta: bool`, `seeded_baseline_version: bool`, `seeded_assistant: bool`)
   - `apply_schema(conn: sqlite3.Connection) -> int`
   - `migrate_schema(conn: sqlite3.Connection) -> tuple[str, ...]`
@@ -25,6 +25,7 @@ Cung cấp toàn bộ DDL SQLite 20 bảng và 25 chỉ mục chuẩn `v0.4.8` (
   - `init_database(db_path: DbPath | None = None) -> SchemaInitResult`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- Khi thêm `clients.continuity_revision`, SQLite yêu cầu `ALTER TABLE` có giá trị mặc định hằng cho bảng có dữ liệu. Migration gán revision ngẫu nhiên cho mỗi client hiện có rồi cài trigger `clients_seed_continuity_revision` cho các lần `INSERT` sau này. DB mới dùng biểu thức ngẫu nhiên mặc định trực tiếp. Hai đường đều hỗ trợ client do Assistant, Antigravity hoặc CRUD tạo.
 - `Tx: participant`: Tuyệt đối không gọi `.commit()`, `.rollback()`, `.executescript()` hay `sqlite3.connect()` trong `schema_ddl`; mọi câu lệnh DDL/DML chạy qua `conn.execute(...)` để tương thích với transaction ngoài của caller.
 - 4 điều chỉnh Greenfield bắt buộc:
   1. `providers.protocol` nhận đủ 6 giá trị `('openai', 'anthropic', 'openai_responses', 'gemini', 'gemini_v1beta', 'other')`.
@@ -36,4 +37,4 @@ Cung cấp toàn bộ DDL SQLite 20 bảng và 25 chỉ mục chuẩn `v0.4.8` (
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_schema_ddl.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `11/11` (`test_L1_schema_ddl.py`, `20` bảng, `30` indexes, tái tạo `leg_credentials` thêm `'disabled'`, backfill `template_items` & `request_logs.turn_id_coalesce`)
+- Passed: `11/11` (`test_L1_schema_ddl.py`, `21` bảng, `30` indexes, tái tạo `leg_credentials` thêm `'disabled'`, backfill `template_items` & `request_logs.turn_id_coalesce`)

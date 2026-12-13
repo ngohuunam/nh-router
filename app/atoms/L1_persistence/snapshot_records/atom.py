@@ -170,6 +170,8 @@ class SnapshotClient:
     enabled: bool
     is_internal: bool
     assignments: Mapping[str, str | None]
+    continuity_override: Mapping[str, Any] | None = None
+    continuity_revision: str = ""
 
 
 @dataclass(frozen=True, slots=True)

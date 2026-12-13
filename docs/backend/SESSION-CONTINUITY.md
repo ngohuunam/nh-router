@@ -1,4 +1,4 @@
-# Session Continuity và Adaptive Failover — nh-router 0.8.0
+# Session Continuity và Adaptive Failover — nh-router 0.8.1
 
 **Trạng thái:** `APPROVED / IMPLEMENTED` (offline verified, chưa rollout live).
 **Phạm vi:** toàn router — mọi client, provider, model, template, leg và 4 giao thức (`openai_responses`, `openai`, `anthropic`, `gemini`), cả stream lẫn non-stream.
@@ -16,8 +16,12 @@ Live sau khi phát frame của upstream không ghép câu trả lời khác. Buf
 
 | Atom | Dòng | Trách nhiệm |
 |---|---|---|
-| `L2_domain/continuity_policy` | 96 | Parse/validate profile, tính `cap(provider, leg)`, chọn profile theo client |
-| `L2_domain/session_continuity` | 183 | `RequestBudget`: mốc thời gian, reserve, skip, dispatch, telemetry, `finish()` |
+| `L1_persistence/repo_client_continuity` | ≤250 | Đọc và ghi có điều kiện trên một hàng Client |
+| `L2_domain/client_continuity` | ≤250 | Kiểm tra dữ liệu, xem trước, giao dịch và công bố snapshot |
+| `L4a_cli/cli_client_continuity` | ≤250 | Lệnh `nhctl client continuity` và đồng bộ daemon |
+| `L4b_http/http_client_continuity` | ≤120 | REST quản trị theo Client |
+| `L2_domain/continuity_policy` | ≤250 | Parse/validate profile, tính `cap(provider, leg)`, chọn profile theo client |
+| `L2_domain/session_continuity` | ≤250 | `RequestBudget` theo dõi thời gian, reserve, skip, dispatch, telemetry, `finish()` |
 | `L2_domain/error_script_evidence` | 98 | Shared evidence: structured status, loop, relay, denial precedence |
 | `L3_protocol_bridge/continuity_route` | 149 | `RouteGuard`: cổng ứng viên, attempt deadline, phát lỗi hạ tầng |
 | `L3_protocol_bridge/bridge_error_response` | 72 | Log lỗi pre-commit + JSON response tương ứng |
@@ -36,7 +40,7 @@ Atom cũ được sửa: `upstream_http_executor`, `upstream_http_probe`, `upstr
 
 | Trường | Default | Ý nghĩa |
 |---|---|---|
-| `enabled` | `true` | Tắt toàn bộ cơ chế cho profile này |
+| `enabled` | `true` trong profile tường minh | `false` tắt ngân sách chung và heartbeat. Không có profile thì tắt. API dùng `mode` thay cho trường này. |
 | `client_idle_timeout_s` | `null` (không rõ) | Idle timeout client công bố; không đặt thì dùng trần cứng |
 | `first_content_deadline_s` | `600` | Hạn có nội dung model đầu tiên |
 | `header_deadline_s` | `600` | Hạn có HTTP response headers; giải phóng khi headers đã về |
@@ -55,11 +59,12 @@ Atom cũ được sửa: `upstream_http_executor`, `upstream_http_probe`, `upstr
 upper   = client_idle_timeout_s - transport_margin_s   # nếu client khai báo
 upper   = min(upper, hard_deadline_s)                  # nếu không: hard_deadline_s
 first   = min(upper, first_content_deadline_s)
-header  = min(upper, header_deadline_s)
-attempt_end = min(first - reserve, now + attempt_budget)
+header  = min(first, header_deadline_s)
+idle    = min(upper, idle_s)
+primary = first - independent_provider_reserve_s   # chỉ khi có phương án độc lập đủ điều kiện
 ```
 
-`remaining()` trả `inf` khi policy tắt; ngược lại là `min(first_end, header_end nếu chưa có headers, last_semantic + idle_s, hard_end) - now`, kẹp `>= 0`.
+`remaining()` trả `inf` khi tắt. Khi bật, tính thời gian còn lại đến hạn nội dung đầu hoặc, sau nội dung đầu, đến `last_semantic + idle`, luôn kẹp bởi `hard_end` và bởi `header_end` khi chưa có headers. Mỗi lần thử còn chịu trần provider/leg tính từ lúc bắt đầu lần thử. Mốc giữ dự phòng tính từ đầu request. Bản xem trước chỉ tính phần đệm khi biết timeout client. Nếu hạn cứng hoặc hạn nội dung ngắn hơn, phần thời gian dư đến timeout client không được cộng vào quỹ chính.
 
 ### 3.3 Profile kiểm thử (dùng trong incident fixture)
 
@@ -68,7 +73,7 @@ attempt_end = min(first - reserve, now + attempt_budget)
              "transport_margin_s": 15, "independent_provider_reserve_s": 75}}
 ```
 
-Mốc chuyển provider độc lập muộn nhất: `285 - 75 = 210s`. Đây là ví dụ, **không** hardcode cho mọi client.
+Mốc dự kiến kết thúc quỹ chính là `285 - 75 = 210s`. Việc chuyển provider có thể sớm hơn hoặc không xảy ra, tùy lỗi, hạn tiêu đề, giới hạn từng lần thử, issuer và tuyến đủ điều kiện.
 
 ### 3.4 Invariant
 
@@ -82,15 +87,37 @@ Mốc chuyển provider độc lập muộn nhất: `285 - 75 = 210s`. Đây là
 
 ## 4. Precedence cấu hình
 
-Nguồn: biến môi trường `NH_SESSION_CONTINUITY` (JSON, default `{}`) → `app/config.py` `Settings.session_continuity_json` → `RequestBudget.for_client(client_id)`.
+Các trần quản trị `providers` và `legs` từ `NH_SESSION_CONTINUITY` luôn áp dụng theo giá trị nhỏ nhất, kể cả khi tắt ngân sách chung. Không thể chỉnh chúng qua API Client. Chọn profile đầu tiên khớp theo thứ tự sau.
 
-Thứ tự chọn, dừng ở kết quả đầu tiên:
+1. `client` — cấu hình riêng đã lưu. `enabled` thay cả profile, trường vắng dùng mặc định §3.1, không sao chép heartbeat kế thừa. `disabled` tắt tường minh. `inherit` bỏ qua bước này.
+2. `env_client` — `clients[client_id]` đè từng trường lên `default` trong môi trường.
+3. `env_default` — `default` tường minh, kể cả `{"default":{}}` vốn bật theo tương thích 0.8.0.
+4. `system` — không có profile, tắt. Bản 0.8.1 sửa lỗi 0.8.0 từng tạo profile bật ngay cả khi toàn bộ JSON là `{}`.
 
-1. `clients[<client_id>]` (đã merge lên `default`).
-2. `default`.
-3. Không có `default` → profile tắt hoàn toàn (`enabled=false`).
+### Lưu trữ và đồng bộ
 
-Trong một profile: trường tường minh > default dựng sẵn. Trần theo provider/leg chỉ **siết** thêm qua `cap()`, không nới.
+Migration cộng hai cột `clients.continuity_override_json` (SQL NULL khi kế thừa) và `clients.continuity_revision` (128 bit ngẫu nhiên). DB cũ được điền revision và có trigger cho hàng mới. DB mới có giá trị mặc định ngẫu nhiên. Đổi tên, token, workspace hoặc gán dây giữ nguyên policy. Xóa Client xóa cả override. Tạo lại cùng ID nhận revision khác và có thể khớp lại profile môi trường theo ID.
+
+L2 kiểm tra toàn bộ trước giao dịch. Một `UPDATE … WHERE id=? AND continuity_revision=? RETURNING …` thay cả profile và đổi revision, kể cả khi reset. Sau commit, Router đọc lại DB dưới khóa công bố snapshot với `force=True`. `routing_version` và `catalog_revision` không tăng. Request chụp snapshot RAM một lần tại ingress trước khi đọc body, giữ cùng `RequestBudget` qua toàn bộ lượt. Không có truy vấn cấu hình Client trên đường proxy.
+
+### REST quản trị
+
+Đường dẫn gốc `/api/clients/{client_id}/session-continuity` dùng xác thực quản trị và kiểm tra Origin như Clients. Bearer của Client không cấp quyền quản trị. Phản hồi `no-store` không mang token. `GET /api/clients` kèm `session_continuity` gồm `mode`, `effective_enabled`, `runtime_synced` cho mỗi dòng trong một truy vấn tổng hợp.
+
+| Thao tác | Ý nghĩa |
+|---|---|
+| `GET` | Đọc bản lưu và trạng thái thực trong tiến trình phục vụ |
+| `POST /preview` | Xem trước body của PUT, có thể bỏ `revision`, không ghi hoặc phát sự kiện |
+| `PUT` | Thay toàn bộ cấu hình theo revision vừa đọc |
+| `DELETE ?revision=<revision>` | Xóa override và trả về bản kế thừa |
+
+```json
+{"mode":"enabled","revision":"<revision từ GET>","configured_policy":{"client_idle_timeout_s":300,"first_content_deadline_s":285,"transport_margin_s":15,"independent_provider_reserve_s":75,"heartbeat_s":0}}
+```
+
+`configured_policy` là object tùy chọn, chỉ được chứa trường khi `mode=enabled`. Trường vắng dùng mặc định, `null` chỉ hợp lệ cho `client_idle_timeout_s`. Số phải đúng kiểu, không nhận chuỗi, boolean, NaN, Infinity, khóa trùng hoặc trường ngoài schema. Lỗi trả theo envelope chung với HTTP 400 (dữ liệu), 403 (quyền/Origin), 404 (Client), 409 (revision cũ). Khi có xung đột hãy đọc lại và đối chiếu trước khi ghi.
+
+Kết quả gồm `client_id`, `mode`, `revision`, `configured_policy` (bản lưu), `effective_revision`, `effective_policy`, `effective_enabled`, `policy_source`, `derived_deadlines` (`primary_s`, `reserve_s`, `margin_s`, `first_s`, `header_s`, `idle_s`, `hard_s`), `validation_warnings` và `runtime_synced`. Preview trả dự kiến với `runtime_synced=null`. Khi ghi thành công nhưng đồng bộ thất bại, HTTP 200 kèm `runtime_synced=false` và bản đang chạy cũ hoặc `null` nếu chưa có Client trong RAM. Đọc lại rồi lưu với revision mới để thử lại. Thành công phát `snapshot_reloaded`. Xem [cách dùng CLI](../guides/CLI-GUIDE.md).
 
 Với buffered recovery, precedence là: policy khớp chính xác `(provider_ids, leg_ids, client_ids)` → một policy `global: true` → toggle `provider.extra.buffered_stream_recovery` → không buffer. Override tường minh dạng tuple `()` tắt buffer.
 
@@ -253,7 +280,7 @@ Bật/tắt không cần sửa code:
 $env:NH_SESSION_CONTINUITY = '{"default":{"client_idle_timeout_s":300,"first_content_deadline_s":285,"transport_margin_s":15,"independent_provider_reserve_s":75}}'
 ```
 
-Tắt hoàn toàn (rollback tức thời): `$env:NH_SESSION_CONTINUITY = '{}'` hoặc `'{"default":{"enabled":false}}'`, rồi reload process. Không cần revert schema/DB — không có bảng mới.
+Trên 0.8.1, ưu tiên **Clients → Bảo vệ phiên → Tắt riêng → Lưu** để tắt ngay cho request mới. **Khôi phục kế thừa** có thể bật lại theo môi trường. Đổi môi trường của shell không thay đổi daemon đang chạy hoặc xóa override đã lưu.
 
 Rollout có kiểm soát:
 
@@ -263,7 +290,7 @@ Rollout có kiểm soát:
 4. Bật `independent_provider_reserve_s` chỉ khi routing template thực sự có provider khác domain; nếu không, guard chỉ tốn chỗ.
 5. Buffered recovery: giữ opt-in; nếu bật, đặt theo provider cụ thể trước.
 
-Rollback: đặt lại profile cũ, reload; nếu cần tắt buffered, bỏ policy hoặc set `max_retries: 0`. Không cần đổi routing/catalog.
+Để hoàn tác, lưu lại profile cũ hoặc khôi phục kế thừa. Cấu hình buffered quản lý riêng. Xem [hướng dẫn vận hành](../guides/OPERATIONS.md) trước khi hạ phiên bản.
 
 ## 14. Giới hạn còn tồn tại
 
@@ -273,10 +300,10 @@ Rollback: đặt lại profile cũ, reload; nếu cần tắt buffered, bỏ pol
 - Single-flight chỉ hiệu lực khi client gửi idempotency key tường minh; client không có contract thì vẫn có thể tạo hai request chồng.
 - Replay chỉ cho body text-only JSON đã hoàn thành; tool call/reasoning/stream trả 409 để tránh phát trùng tool.
 - Reserve dựa trên latency quan sát trong **cùng request**; chưa dùng latency history theo provider/model/request type (đã đánh giá, chưa triển khai).
-- `NH_SESSION_CONTINUITY` chưa có bề mặt CLI/UI; cấu hình qua env/settings.
+- Cảnh báo dự phòng sử dụng các dây đã gán và trạng thái tĩnh. Chỉ tại thời điểm request mới biết đầy đủ gate, issuer và tình trạng credential.
 - Toàn bộ kiểm chứng là **offline** (fake clock, `httpx.MockTransport`, ASGI fixture, SQLite `tmp_path`). Chưa rollout, chưa live verify, chưa có client receipt thật cho RL 39990.
 
-## 15. Kiểm chứng
+## 15. Kiểm chứng baseline 0.8.0
 
 Lệnh:
 

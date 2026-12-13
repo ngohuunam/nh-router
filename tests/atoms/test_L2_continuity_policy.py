@@ -21,3 +21,19 @@ def test_policy():
     assert p.first_content_deadline_s == p.idle_s == 285
     assert p.heartbeat_s == 3 and parse_policy(cfg, 'b').heartbeat_s == 0
     assert p.cap('p', 'l') == 30 and p.cap('p', 'b') == 80
+
+
+def test_no_profile_means_off_but_explicit_profiles_keep_legacy_defaults():
+    from app.atoms.L2_domain.continuity_policy import parse_policy
+    assert not parse_policy('{}', 'a').enabled
+    assert not parse_policy('{"clients":{"b":{}}}', 'a').enabled
+    assert parse_policy('{"clients":{"b":{}}}', 'b').enabled
+    assert parse_policy('{"default":{"idle_s":32}}', 'a').enabled
+    assert parse_policy('{"default":{"client_idle_timeout_s":null}}').client_idle_timeout_s is None
+
+
+@pytest.mark.parametrize('raw', [b'[]', b'{"x":1,"x":2}', b'{"x":NaN}', b'{"x":Infinity}', b'{"x":1e999}', b'\xff'])
+def test_transport_json_rejects_invalid_objects(raw):
+    from app.atoms.L2_domain.continuity_policy import load_continuity_object
+    with pytest.raises(ValueError):
+        load_continuity_object(raw)

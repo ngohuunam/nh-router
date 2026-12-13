@@ -19,7 +19,10 @@ from app.atoms.L1_persistence.repo_catalog_clients import (
 from app.atoms.L1_persistence.repo_logs_metrics import query_dashboard_metrics
 from app.atoms.L1_persistence.repo_routing_drafts import list_templates
 from app.atoms.L1_persistence.ui_users_store import prune_client_owner
-from app.atoms.L4b_http.http_health_sse import audit_mutation, no_store_json, require_control_ctx, run_ro, run_rw, to_http_error
+from app.atoms.L2_domain.client_continuity import continuity_summaries
+from app.atoms.L4b_http.http_health_sse import (
+    audit_mutation, get_snapshot_store, no_store_json, require_control_ctx, run_ro, run_rw, to_http_error,
+)
 from app.config import get_settings
 
 router = APIRouter()
@@ -45,8 +48,10 @@ def get_clients(request: Request) -> JSONResponse:
 
     def _load(rx: Any) -> dict[str, Any]:
         rows = list_clients(rx, ctx)
+        summaries = continuity_summaries(rx, get_snapshot_store(request).get_current_snapshot())
         by_cli = {r["client_id"]: r for r in query_dashboard_metrics(rx, 86400).get("by_client", [])}
         for row in rows:
+            row["session_continuity"] = summaries[row["id"]]
             m = by_cli.get(row["id"])
             row["req_24h"] = int(m["requests"]) if m else 0
             row["cost_24h_vnd"] = float(m["cost_vnd"]) if m else 0.0

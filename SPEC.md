@@ -1,10 +1,12 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.8.0` (`v0.8.0-greenfield`)
+**Phiên bản:** `0.8.1` (`v0.8.1-greenfield`)
 
 **Cập nhật bản vá:** `2026-12-13`.
 
-**Bản mới 0.8.0.** Session continuity và adaptive failover dùng chung một ngân sách thời gian tính từ khi nhận request. Router theo dõi riêng thời gian chờ headers, nội dung đầu tiên, khoảng im lặng sau đó và tổng thời gian xử lý. Heartbeat không gia hạn deadline. Trước khi phát nội dung, router dành thời gian dự phòng cho provider độc lập còn đủ điều kiện. [Hợp đồng, kiểm chứng và rollout](docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](CHANGELOG.md#080--2026-12-13).
+**Bản mới 0.8.1.** Cấu hình Session Continuity theo client qua `nhctl client continuity`, REST API và trang Clients. Router kiểm tra phiên bản cấu hình khi ghi SQLite và nạp lại snapshot client bất biến cho request mới. Heartbeat mặc định tắt. Trang Logs hiển thị metadata phục hồi. [Hợp đồng](docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](CHANGELOG.md#081--2026-12-13).
+
+**Bản trước 0.8.0.** Session continuity và adaptive failover dùng chung một ngân sách thời gian tính từ khi nhận request. Router theo dõi riêng thời gian chờ headers, nội dung đầu tiên, khoảng im lặng sau đó và tổng thời gian xử lý. Heartbeat không gia hạn deadline. Trước khi phát nội dung, router dành thời gian dự phòng cho provider độc lập còn đủ điều kiện. [Hợp đồng, kiểm chứng và rollout](docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](CHANGELOG.md#080--2026-12-13).
 
 **Bản vá 0.7.16.** Menu Tray **Mở NH Logs** mở trực tiếp `%APPDATA%\nh-logs\nh-logs.exe` qua Windows, không truyền tham số. NH Logs tự quản lý cấu hình và vòng đời. CLI `nhctl flying-logs` giữ nguyên.
 
@@ -109,7 +111,7 @@
 | `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` | Báo cáo tổng hợp xây dựng `M0–M6` + 2 vòng Audit (`M7 R1–R2`), phạm vi để ngỏ Rounds 3–5 & kinh nghiệm thực chiến |
 | `docs/backend/LOGGING-SPEC.md` | Đặc tả hệ thống ghi log khoa học (`v0.4.0`) & Đại tu Filter Logs (`v0.5.0`, **`APPROVED / IMPLEMENTED`**): correlation `contextvars`, `parse_time_bound`, taxonomy, Adaptive Zero-Content, `/api/logs/facets`, streaming export, `nhctl logs facets\|turn-requests`, SQLite WAL `30` indexes |
 | `docs/backend/TURN-LIMIT-SPEC.md` | Đặc tả Giới hạn lượt theo prompt 3 cấp (`v0.4.0`, **`APPROVED / IMPLEMENTED`**, mở rộng `v0.4.8`): `turn_usage_tracker` (#101), `turn_session_tracker`, `turn_limit_policy` (#102), `turn_limit_validator`, `turn_limit_scope` (`turn`/`session`), per-leg `error_script["turn_limit"]`, Cổng AND & Reactive Failover không cooldown |
-| `docs/backend/SESSION-CONTINUITY.md` | Hợp đồng Session Continuity & Adaptive Failover (`v0.8.0`, **`APPROVED / IMPLEMENTED`**): ngân sách request monotonic, precedence `NH_SESSION_CONTINUITY`, shared classifier, heartbeat, single-flight, telemetry, rollout/rollback và giới hạn còn tồn tại |
+| `docs/backend/SESSION-CONTINUITY.md` | Hợp đồng Session Continuity & Adaptive Failover (`v0.8.0`), mở rộng cấu hình theo client (`v0.8.1`). Ngân sách request monotonic, thứ tự ưu tiên của `NH_SESSION_CONTINUITY` và cấu hình client, shared classifier, heartbeat, single-flight, telemetry, rollout/rollback và giới hạn còn tồn tại |
 | `docs/backend/CONTINUITY-INCIDENT.md`, `docs/backend/CONTINUITY-AUDIT.md` | Bằng chứng trước/sau trên incident fixture `INV-20261213-002` và ba vòng audit `0.8.0` (`CONTINUITY-AUDIT` gồm baseline B10 của worktree) |
 | `docs/backend/LOGGING-IMPLEMENTATION-PLAN.md` | Kế hoạch triển khai Micro-Atom hệ thống ghi log (`B1–B10`, **`IMPLEMENTED`**): lộ trình `L0–L4b` (`99/99` `APPROVED`), chữ ký hàm, TDD & cập nhật `schema_ddl` |
 | `skills/routing-studio-agent/SKILL.md` | Skill chuẩn `v1.0.0`: mô hình miền, `22` tools + quản trị `nhctl ... --json`, quy trình 9 bước, hàng rào an toàn |

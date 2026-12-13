@@ -23,6 +23,7 @@ import {
   truncateMiddle,
 } from "../lib/format-vi";
 import { icons } from "../lib/icons";
+import { isContinuityEvent, renderContinuityPanel } from "./screen-logs-continuity";
 import { renderLimitBreakdownCard, shortSessionId } from "../lib/limit-usage";
 import type { LogViewMode } from "../lib/toast-bus";
 import type { LogsFilterState } from "../components/logs/filter-bar";
@@ -101,7 +102,8 @@ function renderWireStageCard(title: string, stage: WireStageSummary | undefined)
 export function renderWireTracePanel(diagnostics: LogDiagnosticsResponse | null) {
   const events = diagnostics?.diagnostics ?? [];
   const wireEv = events.find((e) => e.event_code === "NH_WIRE_ANOMALY" || e.event_code === "NH_WIRE_TRACE");
-  const otherDiags = events.filter((e) => e.event_code !== "NH_WIRE_TRACE" && e.event_code !== "NH_WIRE_ANOMALY");
+  const otherDiags = events.filter((e) =>
+    e.event_code !== "NH_WIRE_TRACE" && e.event_code !== "NH_WIRE_ANOMALY" && !isContinuityEvent(e));
   let ws: WireTraceShape | null = null;
   if (wireEv?.wire_shape) {
     if (typeof wireEv.wire_shape === "string") {
@@ -229,6 +231,7 @@ export function renderDetailDialogBody(opts: {
       @nh-attempt-filter-leg=${(e: CustomEvent<{ legId: string }>) => onQuickFilter({ legId: e.detail.legId }, `Leg ${e.detail.legId}`)}
       @nh-attempt-open-leg=${(e: CustomEvent<{ legId: string }>) => onOpenLegInStudio(e.detail.legId)}
     ></nh-attempt-list>
+    ${renderContinuityPanel(d.request_id, diagnostics)}
     ${renderWireTracePanel(diagnostics)}
   </div>`;
 }

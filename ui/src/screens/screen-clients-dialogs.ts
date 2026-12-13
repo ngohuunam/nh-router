@@ -5,6 +5,7 @@ import "../components/common/form-field";
 import "../components/common/select";
 import "../components/providers/danger-zone";
 import "../components/providers/masked-secret";
+import type { Summary } from "./client-continuity-form";
 
 export interface ClientRow {
   id: string;
@@ -14,6 +15,7 @@ export interface ClientRow {
   enabled: boolean;
   is_internal: boolean;
   assignments: Record<string, string | null>;
+  session_continuity?: Summary;
 }
 
 export function renderClientDialogs(opts: {

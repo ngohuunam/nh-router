@@ -78,6 +78,8 @@ def test_clients_auth_and_24h_stats_enrichment(tmp_path: Path, monkeypatch: pyte
         assert rows[cli1["id"]]["token"] == cli1["token"]
         assert rows[cli1["id"]]["req_24h"] == 1
         assert rows[cli1["id"]]["cost_24h_vnd"] == pytest.approx(321.5)
+        assert rows[cli1["id"]]["session_continuity"]["mode"] == "inherit"
+        assert rows[cli1["id"]]["session_continuity"]["runtime_synced"] is True
         assert rows[c2.json()["id"]]["req_24h"] == 0
 
 
@@ -156,4 +158,3 @@ def test_m7_r2_clients_no_store_headers_and_weak_token_rejected(tmp_path: Path, 
         ok_rot = client.post(f"/api/clients/{cid}/rotate-token", headers=HDR, json={"new_token": "custom-tok-0123456789"})
         assert ok_rot.status_code == 200
         assert "no-store" in ok_rot.headers.get("cache-control", "")
-

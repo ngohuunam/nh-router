@@ -193,6 +193,7 @@ export interface DiagnosticEventItem {
   spec_ref?: string;
   message_redacted?: string;
   wire_shape?: WireTraceShape | string | null;
+  context?: unknown;
 }
 
 export interface SystemEventItem {

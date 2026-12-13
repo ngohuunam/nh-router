@@ -5,13 +5,14 @@ Layer: L4a_cli
 Tx: owner
 CLI: nhctl client | Tool: none
 Test File: tests/atoms/test_L4a_cli_clients.py
-Verified At: 2026-11-29
+Verified At: 2026-12-13 18:30
 
 ## 1. Trách Nhiệm Nguyên Tử
 Nhóm lệnh CLI quản trị vòng đời client (`list`, `add`, `toggle`, `rotate-token`, `delete`), phân giải `--template` theo ID hoặc tên, bảo vệ RBAC và che token mặc định trong `list`.
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
 - `register_commands(subparsers, common_parser) -> None`
+- Nhóm `nhctl client continuity` được đăng ký qua [cli_client_continuity](../cli_client_continuity/ATOM.md).
 - Các subcommand:
   - `nhctl client list`: trả `{"clients": [...]}` với `token: ""` và `token_masked` đầy đủ (kể cả `ui_admin`).
   - `nhctl client add --name <str> --template <tpl_id_or_name> [--id <cid>]`: trả `{**created_client, daemon_synced, daemon_status}` kèm `token` plaintext một lần.
@@ -29,5 +30,5 @@ Nhóm lệnh CLI quản trị vòng đời client (`list`, `add`, `toggle`, `rot
 
 ## 4. Kết Quả Kiểm Chứng (Cập nhật tại Bước 5)
 - Command: `python -m pytest -v tests/atoms/test_L4a_cli_clients.py tests/atoms/test_arch_guard.py`
-- Passed: `5/5` (`test_L4a_cli_clients.py`) PASS (`atom.py`: `152` lines). Regression RED trước fix: `2/2` ca cấu hình thất bại do owner cũ còn tồn tại; GREEN sau fix. Guard B1–B9 PASS; B10 báo UI dirty do công việc song song ngoài phạm vi atom.
+- Passed: `5/5` (`test_L4a_cli_clients.py`) PASS (`atom.py` 154 dòng). B1–B9 PASS. B10 loại vì phiên này có thay đổi UI. Kiểm thử riêng `continuity` tại [cli_client_continuity](../cli_client_continuity/ATOM.md).
 - Chưa verify: Tương tác với Daemon live `L4b_http` (kiểm bằng `httpx.MockTransport`).

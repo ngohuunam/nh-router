@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 from types import MappingProxyType
 
+from app.atoms.L1_persistence.repo_client_continuity import decode_client_continuity
 from app.atoms.L1_persistence.snapshot_records import (
     RoutingSnapshot,
     SnapshotAntigravitySettings,
@@ -137,13 +138,17 @@ def rebuild_snapshot_from_db(conn: sqlite3.Connection) -> RoutingSnapshot:
         clients: dict[str, SnapshotClient] = {}
         token_hash_map: dict[str, str] = {}
         cli_rows = tx_conn.execute(
-            "SELECT id, name, token_hash, token_ciphertext, token_masked, enabled, is_internal "
+            "SELECT id, name, token_hash, token_ciphertext, token_masked, enabled, is_internal, "
+            "continuity_revision, continuity_override_json "
             "FROM clients ORDER BY id"
         ).fetchall()
         for r in cli_rows:
+            continuity = decode_client_continuity(r[0], r[7], r[8])
             clients[r[0]] = SnapshotClient(
                 r[0], r[1], r[2], r[3], r[4], bool(r[5]), bool(r[6]),
                 MappingProxyType(dict(assign_by_client.get(r[0], {}))),
+                continuity_override=_freeze_value(continuity["override"]),
+                continuity_revision=continuity["revision"],
             )
             token_hash_map[r[2]] = r[0]
         agy_row = None
