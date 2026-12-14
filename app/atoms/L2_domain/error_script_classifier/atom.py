@@ -12,13 +12,10 @@ from contextlib import suppress
 from datetime import datetime, timezone
 
 from app.atoms.L0_foundation.crypto_aead import redact_secrets
-from app.atoms.L1_persistence.repo_catalog_clients import (
-    CatalogNotFoundError,
-    update_credential_status,
-    update_provider,
-)
+from app.atoms.L1_persistence.repo_catalog_clients import CatalogNotFoundError, update_credential_status, update_provider
 from app.atoms.L1_persistence.snapshot_ram_cache import refresh_snapshot_from_db
 from app.atoms.L1_persistence.sqlite_tx import DbPath, read_transaction, transaction
+from app.atoms.L2_domain.cache_pause import CACHE_PAUSE_CODE
 from app.atoms.L2_domain.error_script_custom_rules import reset_cred_failures
 from app.atoms.L2_domain.error_script_evidence import classify_evidence, legacy_pool_mismatch
 from app.atoms.L2_domain.error_script_rules import (
@@ -134,10 +131,13 @@ def classify_upstream_failure(
                 reason="subscription quota exhausted",
             )
         return FailureClassification("key_exhausted", "key_exhausted", 429, reason="insufficient quota / 429")
-    if code == 429:
-        return FailureClassification("429", "429", 429, reason="rate limited")
     terminal = getattr(exc, 'terminal_error', None) if sse_terminal else None
     evidence = classify_evidence(terminal if terminal is not None else body_text, http_status=0 if sse_terminal else code)
+    trusted_pause_source = code in (429, 502) if not sse_terminal else terminal is not None and code in (0, 429, 502)
+    if evidence.wire_code == CACHE_PAUSE_CODE and trusted_pause_source:
+        return FailureClassification('429', CACHE_PAUSE_CODE, 429, reason=CACHE_PAUSE_CODE)
+    if code == 429:
+        return FailureClassification("429", "429", 429, reason="rate limited")
     if evidence.loop and (terminal is not None or (code == 400 and not sse_terminal)):
         return FailureClassification('5xx', 'upstream_route_loop', code or 502, force_next_leg=True, reason='request_loop_detected')
     pool = code not in (404, 405) and is_upstream_relay_pool_error(body_text) and (

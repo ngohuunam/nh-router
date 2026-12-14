@@ -84,7 +84,7 @@ def _count_gemini_turns(payload: Mapping[str, Any]) -> int:
     return max(0, count)
 
 
-def _classify_responses_item(item: Any) -> str:
+def classify_responses_item(item: Any) -> str:
     if not isinstance(item, Mapping):
         return "boundary"
     itype = str(item.get("type") or "").strip().lower()
@@ -105,7 +105,7 @@ def _count_openai_responses_turns(payload: Mapping[str, Any]) -> int:
     run_len = 0
     run_only_asst_msg = False
     for item in raw_input:
-        kind = _classify_responses_item(item)
+        kind = classify_responses_item(item)
         if kind == "boundary":
             in_run = False
             run_len = 0

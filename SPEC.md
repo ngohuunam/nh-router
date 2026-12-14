@@ -1,8 +1,16 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.8.11` (`v0.8.11-greenfield`)
+**Phiên bản:** `0.8.15` (`v0.8.15-greenfield`)
 
 **Cập nhật bản vá:** `2026-12-14`.
+
+**Bản vá 0.8.15.** [Khôi phục DSH](docs/backend/SESSION-CONTINUITY.md) sau lượt bị ngắt có summary hợp lệ.
+
+**Bản vá 0.8.14.** [Bảo vệ phiên Responses](docs/backend/SESSION-CONTINUITY.md) ghi nhận nguồn theo client và phiên. ZCode có thể tiếp tục khi tuyến đầu tắt và đủ lịch sử để dựng lại request độc lập.
+
+**Bản vá 0.8.13.** `NH_HISTORY_TURNS` ghi số lượt model trong [lịch sử Responses](docs/backend/HISTORY-TURN-POOL.md) và độ tin cậy tại đầu vào và trước mỗi lần gửi. Chưa bật chặn theo lịch sử.
+
+**Bản vá 0.8.12.** [Phục hồi DSH](docs/investigations/cases/INV-20261214-004-dsh-replay.md) phân biệt `openai_low_cache_paused` với quota. Trước commit, router có thể dựng bản Responses độc lập không chứa ciphertext khi đủ lịch sử. Sau commit, một luồng chỉ có một nguồn. [Ngân sách và cấu hình](docs/backend/SESSION-CONTINUITY.md) dùng chung cho CLI, API và runtime.
 
 **Bản vá 0.8.11.** P11 đưa cấu hình stream về [Clients → Bảo vệ phiên](docs/design/UI-SPEC.md#15-trang-clients). Giao diện so sánh từng tuyến trước khi lưu và giữ biên nhận hoàn tác theo client và revision trong thẻ trình duyệt.
 

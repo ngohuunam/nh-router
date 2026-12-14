@@ -1,6 +1,8 @@
 # ATOM: L2_domain/session_continuity
 
 Status: APPROVED
+
+0.8.12: phân biệt thời gian headers upstream và commit xuống bridge. Với client trong danh sách replay, kẹp ngân sách về tối đa 600 giây và giữ thời gian cho backup hợp lệ.
 Layer: L2_domain
 Tx: none
 CLI: none

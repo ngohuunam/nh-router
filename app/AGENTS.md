@@ -1,6 +1,14 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.11-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.15-greenfield`)
 
-**Phiên bản hiện hành `0.8.11` (2026-12-14).** P11 sử dụng [REST quản trị](../docs/backend/SESSION-CONTINUITY.md#rest-quản-trị) trên Web. Backend chỉ đồng bộ phiên bản.
+**Phiên bản hiện hành `0.8.15` (2026-12-14).** L3 [responses_replay](atoms/L3_protocol_bridge/responses_replay/ATOM.md) xử lý lượt DSH bị ngắt.
+
+**Bản trước `0.8.14` (2026-12-14).** L3 [replay_route](atoms/L3_protocol_bridge/replay_route/ATOM.md) kiểm tra nguồn của lịch sử ZCode.
+
+**Bản trước `0.8.13` (2026-12-14).** L3 [history_turn_diagnostics](atoms/L3_protocol_bridge/history_turn_diagnostics/ATOM.md) đo `H` trong từng request Responses, gồm cả replay và RC11. [Phạm vi kiểm chứng](../docs/backend/HISTORY-TURN-POOL.md).
+
+**Bản trước `0.8.12` (2026-12-14).** L2 `cache_pause` điều phối cooldown và probe. L3 `responses_replay` kiểm tra lịch sử và L3 `replay_route` kiểm tra issuer, gate, wire và sidecar. [Hồ sơ kiểm chứng](../docs/investigations/cases/INV-20261214-004-dsh-replay.md).
+
+**Bản trước `0.8.11` (2026-12-14).** P11 sử dụng [REST quản trị](../docs/backend/SESSION-CONTINUITY.md#rest-quản-trị) trên Web. Backend chỉ đồng bộ phiên bản.
 
 **Bản trước `0.8.10` (2026-12-14).** P10 dùng cùng phép tính `effective_streams` cho REST và CLI. GET dùng snapshot của router, CLI tính theo DB và môi trường cục bộ. [Hợp đồng](../docs/backend/SESSION-CONTINUITY.md#rest-quản-trị).
 
@@ -268,6 +276,12 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **v0.5.15 Users** | `L1_persistence` | 129 | `L1_persistence/ui_users_store` | `test_L1_ui_users_store.py` | `APPROVED` (`224L`, `6/6`) |
 | **v0.5.15 Users** | `L4b_http` | 130 | `L4b_http/http_ui_users` | `test_L4b_http_ui_users.py` | `APPROVED` (`90L`, `4/4`) |
 
+
+### Kiểm chứng `0.8.14` (2026-12-14)
+
+| Atom | Số ca đạt ngoại tuyến | Phạm vi |
+|---|---|---|
+| `L3_protocol_bridge/replay_route` | 36/36 | Tuyến tắt, nguồn đã biết, mất thông tin nguồn, live và buffered |
 
 ### Kiểm chứng P10 `0.8.10` (2026-12-14)
 

@@ -4,6 +4,26 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [Unreleased]
 
+## [0.8.15] — 2026-12-14
+
+Sửa `unsupported_summary` khi DSH tiếp tục sau lượt gián đoạn. Kiểm thử ngoại tuyến đạt 120 ca replay và issuer, gồm 12 ca mới, cùng 251 ca UI. [Bằng chứng và giới hạn](docs/investigations/cases/INV-20261214-011-dsh-summary.md).
+
+## [0.8.14] — 2026-12-14
+
+- Sửa [INV-20261214-008](docs/investigations/cases/INV-20261214-008-zcode-issuer.md). Tuyến tắt không còn quyết định issuer. Router lưu dấu nguồn của phản hồi đã hoàn tất theo client và phiên.
+- ZCode có thể tiếp tục từ lịch sử độc lập khi tuyến đầu tắt và thiếu thông tin nguồn. Giữ nguyên deadline, cooldown và giới hạn gửi. Đạt 320 kiểm thử Python và 251 kiểm thử Web. [Phạm vi cấu hình](docs/backend/SESSION-CONTINUITY.md).
+
+## [0.8.13] — 2026-12-14
+
+- Thêm `NH_HISTORY_TURNS` để đối chiếu số lượt model trong lịch sử Responses ở đầu vào và sau dịch, kể cả replay và RC11. Sự kiện chỉ chứa siêu dữ liệu. [Quy tắc đo và kiểm chứng](docs/backend/HISTORY-TURN-POOL.md).
+- Giữ nguyên giới hạn `turn` và `session`, chính sách retry và nội dung gửi upstream.
+
+## [0.8.12] — 2026-12-14
+
+- Nhận `openai_low_cache_paused` trong HTTP 429, lỗi gateway 502 và SSE. Giữ mã gốc trong chẩn đoán, trả 429 kèm `Retry-After` trước khi mở HTTP hoặc lỗi SSE sau đó. Tạm dừng hữu hạn theo credential và generation, chỉ cho một lần thử phục hồi trong mỗi 60 giây khi cần.
+- Với `cli-dsh`, cho phép chuyển tuyến Responses khi có lịch sử độc lập và quan hệ tool đầy đủ. Kiểm tra issuer trước và sau dịch. Giữ hạn tổng 600 giây khi bật Bảo vệ phiên và dành tối đa 60 giây mặc định cho provider độc lập. Không tự bật bộ đệm.
+- SSE giữ metadata rỗng trước commit, phát tool thật ngay và chặn lỗi thứ hai sau terminal Responses. Tách mốc nhận headers, byte, nội dung và thời điểm công bố. [Bằng chứng, kiểm thử và hoàn tác](docs/investigations/cases/INV-20261214-004-dsh-replay.md).
+
 ## [0.8.11] — 2026-12-14
 
 ### P12 — Nghiệm thu ngoại tuyến

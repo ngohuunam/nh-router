@@ -6,7 +6,8 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_inbound_adapter.py
-Verified At: 2026-11-28 16:38
+Verified At: 2026-12-14 21:05 Asia/Saigon
+Passed: `19/19` ngoại tuyến, gồm chẩn đoán khi RC06 từ chối.
 
 ## 1. Trách Nhiệm Nguyên Tử
 Chuẩn hóa HTTP proxy request đầu vào từ 4 giao thức (`/v1/chat/completions`, `/v1/messages`, `/v1/responses`, `/v1beta/models/{m}:generateContent|:streamGenerateContent`) thành `InboundContext` bất biến chứa `src_proto`, `route_stream_flag`, `original_payload` chỉ đọc (`RC03` — giữ nguyên thứ tự `tools[]` và tách biệt khỏi đột biến từ caller), `session_id` + `prefix_hash` + `turn_id` (`RC01`), `history_model_turns` (từ `L3_protocol_bridge/inbound_history_turns`), kiểm soát `RC06` stateless Responses sớm (đủ 5 điều kiện gồm `store: True`), và `RequestProfile` từ `L2_domain/request_classifier`. Được gọi bởi `L4b_http/http_proxy` (và kiểm thử đầu vào `L3`).
@@ -26,6 +27,7 @@ Chuẩn hóa HTTP proxy request đầu vào từ 4 giao thức (`/v1/chat/comple
   - `adapt_inbound_request(*, endpoint_path: str, headers: Mapping[str, str] | None, payload: Mapping[str, Any], client_id: str, request_id: str) -> InboundContext`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- `0.8.13` ghi `NH_HISTORY_TURNS` cho Responses, giữ `responses_history` bất biến để đối chiếu lúc gửi. RC06 vẫn từ chối trạng thái ngoài và ghi nhận `unknown`.
 - `freeze_payload`: clone đệ quy bằng `_ReadOnlyDict(dict)` và `_ReadOnlyList(list)` chặn mọi đột biến sâu (`TypeError`) nhưng giữ nguyên `isinstance(..., dict|list)` và triển khai `__deepcopy__` trả về `dict`/`list` thuần để tương thích 100% `protocol-bridge` `zero_copy=True`. Ném `InvalidProtocolPayloadError` (`400`) nếu payload không phải `Mapping`.
 - `parse_inbound_route`: `/v1/chat/completions` (`openai`), `/v1/messages` (`anthropic`), `/v1/responses` (`openai_responses`), `/v1beta/models/{m}:generateContent` (`gemini_v1beta`, `route_stream_flag=False` nếu body có `stream=True` nhầm, ngược lại `None`), `/v1beta/models/{m}:streamGenerateContent` (`gemini_v1beta`, `route_stream_flag=True`); hỗ trợ tên model chứa `:` hoặc tiền tố `models/` sau khi URL-decode (`%3A`, `%2F`). Route lạ hoặc `stream` không phải `bool` (kể cả trên route Gemini) ném `InvalidProtocolPayloadError` (`400`).
 - `RC01` Session Priority: `X-Session-Id` > `X-Conversation-Id` > `X-Claude-Session-Id` > `prompt_cache_key` > `safety_identifier` > `metadata.session_id` > `metadata.user_id` > `compute_prefix_fingerprint(client_id, _fp_payload(payload))` (`_fp_payload` làm phẳng danh sách content block chỉ chứa text trên bản sao nông riêng biệt, giữ nguyên `original_payload` bất biến `RC03` và giữ nguyên block đa phương thức). `prefix_hash` luôn được tính.

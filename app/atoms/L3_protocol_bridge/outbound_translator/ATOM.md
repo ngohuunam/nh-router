@@ -12,6 +12,7 @@ Verified At: 2026-11-25
 Dịch request theo từng cặp `(leg x credential)` bên trong vòng lặp failover (`RC04`), dựng `issuer_id` (`RC02`: mặc định `f"{leg_id}:{cred_id}"`, hoặc `f"{provider_id}:shared"` khi `provider.extra.issuer_scope == "provider"` kèm `@<X-Mock-Org>` khi `NH_PASSTHROUGH_MOCK_HEADERS=1`), phân loại lỗi dịch giao thức (`OutboundClientError` 400 dừng ngay vs `OutboundLegPolicyError` chuyển leg), giải mã AEAD secret credential và dựng auth headers, dựng URL đích (`RC07` tương thích cả root URL lẫn `/v1` và Gemini `action_suffix`), hợp nhất headers không phân biệt hoa thường (`Anthropic-Version` ghi đè, `anthropic-beta` union không trùng, `X-Mock-Org`/`X-Mock-Scenario` theo `NH_PASSTHROUGH_MOCK_HEADERS`), và hỗ trợ dựng lại wire cho retry `RC11`. Được gọi bởi `L3/upstream_http_executor` (M4.2).
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
+- Từ 0.8.12, `resolve_issuer_id` được dùng chung cho kiểm tra khả năng replay và dựng wire. Giữ nguyên scope và hậu tố `X-Mock-Org`.
 - Export trong `__init__.py` (`__all__`):
   - `OutboundClientError` (`http_status`, `code`, `spec_ref`, `details`, `bridge_err`, `to_error_dict()`)
   - `OutboundLegPolicyError` (`http_status`, `code`, `spec_ref`, `details`, `bridge_err`, `to_error_dict()`)

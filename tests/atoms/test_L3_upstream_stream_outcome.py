@@ -143,9 +143,10 @@ def test_handle_non_stream_success_and_attempt_failure() -> None:
         rc11=False,
     )
     assert cls.error_class == "429"
-    assert last_st == 502
+    assert last_st == 429 and cls.failure_kind == '429'
     assert trace.status_code == 429
-    assert dec.directive in ("retry", "next_key", "next_leg", "stop")
+    assert dec.directive == 'next_leg' and dec.mutations[0].target_status == 'cooldown'
+    assert trace.error_code == 'rate_limit_exceeded'
     assert "rate limit" in clean_err
 
 

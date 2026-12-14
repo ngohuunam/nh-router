@@ -11,6 +11,7 @@ Verified At: 2026-11-25
 Phân loại lỗi dịch outbound (`OutboundClientError`, `OutboundLegPolicyError`, `OutboundCredentialError`), dựng `issuer_id` (`RC02`), giải mã AEAD secret credential, dựng auth headers & URL đích (`RC07`), và hợp nhất headers không phân biệt hoa thường (`anthropic-beta` union, `X-Mock-*`).
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
+- `resolve_issuer_id`: một nguồn tính issuer cho cả dịch và kiểm tra trước dispatch.
 - `_AUTH_HEADER_KEYS`, `OutboundClientError`, `OutboundLegPolicyError`, `OutboundCredentialError`
 - `build_issuer_id`, `decrypt_credential_secret`, `build_auth_headers`, `build_upstream_url`, `extract_provider_headers`, `merge_upstream_headers`
 

@@ -1,6 +1,14 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Phiên bản hiện hành `0.8.11` (2026-12-14).** P11 gom cấu hình stream về Clients → Bảo vệ phiên. Form Provider chỉ hiển thị thông tin cũ và liên kết sang Clients. [Ghi chú phát hành](CHANGELOG.md#0811--2026-12-14).
+**Phiên bản hiện hành `0.8.15` (2026-12-14).** [Tiếp tục phiên DSH bị gián đoạn](docs/investigations/cases/INV-20261214-011-dsh-summary.md).
+
+**Bản trước `0.8.14` (2026-12-14).** [Khôi phục phiên ZCode](docs/investigations/cases/INV-20261214-008-zcode-issuer.md) khi tuyến đầu đang tắt.
+
+**Bản trước `0.8.13` (2026-12-14).** [Lịch sử Responses](docs/backend/HISTORY-TURN-POOL.md) chỉ đo số lượt tại đầu vào và trước mỗi lần gửi. Giữ nguyên giới hạn `turn` và `session`.
+
+**Bản trước `0.8.12` (2026-12-14).** [Phục hồi DSH](docs/investigations/cases/INV-20261214-004-dsh-replay.md) giữ issuer cho ciphertext, tách 429 tạm dừng và không gửi lại sau commit.
+
+**Bản trước `0.8.11` (2026-12-14).** P11 gom cấu hình stream về Clients → Bảo vệ phiên. Form Provider chỉ hiển thị thông tin cũ và liên kết sang Clients. [Ghi chú phát hành](CHANGELOG.md#0811--2026-12-14).
 
 **Bản trước `0.8.10` (2026-12-14).** P10 đồng bộ REST và CLI cho hồ sơ stream, hiển thị giới hạn từng tuyến và cảnh báo khi lưu cấu hình Provider cũ. [Ghi chú phát hành](CHANGELOG.md#0810--2026-12-14).
 

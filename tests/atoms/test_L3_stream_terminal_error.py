@@ -98,3 +98,46 @@ def test_native_error_is_accepted_by_unchanged_bridge_parser(proto, kind):
         assert error.get('code', error.get('type')) == {'anthropic': 'rate_limit_error', 'gemini_v1beta': 429}.get(proto, 'rate_limit_exceeded')
     if proto == 'gemini_v1beta':
         assert isinstance(error['code'], int) and error['status']
+
+
+@pytest.mark.parametrize('proto', ['openai_responses', 'openai', 'anthropic', 'gemini_v1beta'])
+def test_nested_pause_uses_native_envelope_and_safe_retry_after(proto):
+    code = 'openai_low_cache_paused'
+    terminal = {'type': 'response.failed', 'response': {'status': 'failed', 'error': {
+        'code': code, 'message': 'private relay text opaque-secret', 'retry_after': 400,
+    }}}
+    assert classify_terminal_stream_error(terminal) == (429, code)
+    raw = format_terminal_sse_error(proto, terminal, headers={'Retry-After': '42'}, known_secrets=('opaque-secret',))
+    assert raw.count(b'data: ') == 1 and b'[DONE]' not in raw and b'private' not in raw and b'opaque-secret' not in raw
+    data = json.loads(raw.split(b'data: ')[1])
+    error = data if proto == 'openai_responses' else data['error']
+    assert error['message'].startswith('429 ') and error['upstream_code'] == code and error['retry_after'] == 42
+    assert error.get('code', error.get('type')) == {'anthropic': 'rate_limit_error', 'gemini_v1beta': 429}.get(proto, code)
+    if proto == 'gemini_v1beta':
+        assert error['status'] == 'RESOURCE_EXHAUSTED'
+
+
+def test_post_commit_pause_uses_matching_key_generation_and_skips_streaks():
+    from app.atoms.L2_domain.cache_pause import clear_pause_state, pause_remaining
+    from app.atoms.L2_domain.error_script_custom_rules import peek_cred_failures
+    from app.atoms.L2_domain.stream_health_guard import get_mid_stream_cooldown_until
+    from tests.atoms.test_L3_stream_post_byte_outcome import _open_stream, _fail
+
+    code = 'openai_low_cache_paused'
+    opened = _open_stream(cred={'id': 'pause-terminal', 'key_generation': 7})
+    opened.response.headers['retry-after'] = '27'
+    terminal = {'response': {'error': {'code': code, 'message': 'sk-live-secret'}}}
+    clear_pause_state()
+    try:
+        for ts in (100, 101, 102):
+            action, result, shape, status = _fail(opened, terminal_error=terminal, ts=ts)
+            assert (action, result, status) == ('stop', code, 429) and 'sk-live-secret' not in str(shape)
+        assert pause_remaining('prov-xing', 'pause-terminal', 7, now=103) == 26
+        assert pause_remaining('prov-xing', 'pause-terminal', 8, now=103) == 0
+        assert peek_cred_failures('pause-terminal', 'XING-1') == 0
+        assert get_mid_stream_cooldown_until('XING-1', 'pause-terminal', now=103) == 0
+        assert _fail(opened, aborted=True, terminal_error=terminal, ts=105)[3] == 499
+        assert _fail(opened, err_cls='router_deadline', terminal_error=terminal, ts=106)[3] == 504
+        assert pause_remaining('prov-xing', 'pause-terminal', 7, now=107) == 22
+    finally:
+        clear_pause_state()

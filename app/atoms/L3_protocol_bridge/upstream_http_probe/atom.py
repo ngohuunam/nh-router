@@ -17,8 +17,10 @@ from app.atoms.L0_foundation.crypto_aead import redact_secrets
 from app.atoms.L0_foundation.log_correlation import bind_log_context, get_log_context
 from app.atoms.L0_foundation.ssrf_net_guard import SAFE_HTTP_FOLLOW_REDIRECTS, SsrfBlockedError
 from app.atoms.L3_protocol_bridge.bridge_client_pool import get_async_http_client
+from app.atoms.L3_protocol_bridge.history_turn_diagnostics import HistoryMeasurement, record_history_turns
 from app.atoms.L2_domain.error_script_classifier import allow_rc11
 from app.atoms.L3_protocol_bridge.stream_recovery_budget import charge_dispatch
+from app.atoms.L3_protocol_bridge.replay_route import check_probe
 from app.atoms.L3_protocol_bridge.outbound_probe_and_pin import MAX_PROBE_BYTES, validate_probe_timeout
 from app.atoms.L3_protocol_bridge.outbound_translator import (
     OutboundCredentialError,
@@ -138,15 +140,12 @@ async def probe_target_http(
         }
 
 async def send_upstream_attempt(
-    client: httpx.AsyncClient,
-    url: str,
-    headers: dict[str, str],
-    payload: dict[str, Any],
-    upstream_stream: bool,
-    opts: ExecutionOptions,
+    client: httpx.AsyncClient, url: str, headers: dict[str, str],
+    payload: dict[str, Any], upstream_stream: bool, opts: ExecutionOptions,
     *,
     cred_id: str = '',
     tx: RequestTranslation | None = None,
+    history_baseline: HistoryMeasurement | None = None,
     base_url: str = "",
     target_model: str = "",
     base_headers: Mapping[str, str] = (),
@@ -158,17 +157,8 @@ async def send_upstream_attempt(
     recovery_fn: Callable[..., Any] | None = None,
     on_upstream_chunk: Any = None,
 ) -> tuple[
-    httpx.Response | None,
-    int,
-    str,
-    dict[str, str],
-    BaseException | None,
-    RequestTranslation | None,
-    str,
-    dict[str, str],
-    bool,
-    Callable[[], None] | None,
-    float,
+    httpx.Response | None, int, str, dict[str, str], BaseException | None, RequestTranslation | None,
+    str, dict[str, str], bool, Callable[[], None] | None, float,
 ]:
     rel = await acquire_stream_slot(opts.stream_slot_limit, opts.stream_slot_wait_sec) if upstream_stream else None
     eff_tx, cur_url, cur_hdrs, rc11_done, transfer, ms = tx, url, dict(headers), False, False, 0.0
@@ -197,9 +187,14 @@ async def send_upstream_attempt(
                 )
                 eff_payload = eff_tx.payload if eff_tx is not None else payload
                 req = client.build_request("POST", s_url, headers=s_hdrs, json=eff_payload, extensions=ext)
+                check_probe(opts, cred_id)
+                if eff_tx is not None and eff_tx.dst_proto == 'openai_responses':
+                    record_history_turns(eff_payload, stage='upstream_req', baseline=history_baseline)
                 charge_dispatch(opts, cred_id)
                 # Keep the status even if the JSON body later times out.
                 resp = await client.send(req, stream=True, follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS)
+                if (budget := opts.continuity) is not None and budget.upstream_headers_at is None:
+                    budget.upstream_headers_at = budget.clock() - budget.started
                 if not upstream_stream and 200 <= resp.status_code < 300:
                     try:
                         if await resp.aread() and opts.continuity is not None:

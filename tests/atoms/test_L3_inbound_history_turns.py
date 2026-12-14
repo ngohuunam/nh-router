@@ -7,6 +7,14 @@ from app.atoms.L3_protocol_bridge.inbound_history_turns import count_history_mod
 from app.atoms.L3_protocol_bridge.inbound_session_freeze import freeze_payload
 
 
+def test_responses_structural_categories() -> None:
+    from app.atoms.L3_protocol_bridge.inbound_history_turns import classify_responses_item
+
+    assert classify_responses_item({'role': 'assistant'}) == 'assistant_msg'
+    assert classify_responses_item({'type': 'reasoning'}) == 'assistant_other'
+    assert classify_responses_item({'type': 'function_call_output'}) == 'boundary'
+
+
 def test_openai_chat_counts_assistant_turns_and_excludes_bare_prefill() -> None:
     # 1 user prompt + 15 assistant/tool steps (some parallel) + 1 final assistant + next user = 16
     msgs: list[dict[str, object]] = [

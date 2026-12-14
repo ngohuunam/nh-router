@@ -6,7 +6,7 @@ Tx: owner
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L2_error_script_classifier.py
-Verified At: 2026-12-13 15:24 Asia/Saigon
+Verified At: 2026-12-14 15:51 Asia/Saigon
 Passed: `10/10` (offline only, no rollout)
 
 ## 1. Trách Nhiệm Nguyên Tử
@@ -16,6 +16,7 @@ Phân loại lỗi upstream thành các lớp (`5xx`, `429`, `turn_limit`, `4xx`
 - Export trong `__init__.py` (`__all__`): `is_insufficient_funds`, `next_reset_ts`, `classify_upstream_failure`, `sanitize_error_message`, `read_live_key_generation`, `persist_script_mutations`, `persist_credential_success`.
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- `openai_low_cache_paused` được xác nhận qua HTTP 429, lớp bọc 502 hoặc terminal SSE có cấu trúc. Giữ `error_class=429`, đặt `failure_kind` bằng mã chính xác để Error Script xử lý riêng.
 - `allow_rc11(status_code, body)` guards the ordinary RC11 call. Exact loop after denial guards yields `upstream_route_loop`, raw status, `force_next_leg`. Only a recognized relay failure may retry on HTTP 400. Retain existing live pool mismatch cases.
 - `Tx: owner`: sử dụng `sqlite_tx.transaction(db_path)` và `read_transaction(db_path)`.
 - Chỉ cập nhật credential khớp `expected_key_generation`; xóa `known_secrets` trước khi lưu `last_error`.

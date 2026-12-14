@@ -20,6 +20,18 @@ from app.atoms.L3_protocol_bridge.inbound_adapter import (
 )
 
 
+def test_history_diagnostics_keep_stateless_rejection() -> None:
+    from app.atoms.L0_foundation.log_correlation import RequestEventCollector, bind_log_context
+
+    collector = RequestEventCollector()
+    with bind_log_context(collector=collector), pytest.raises(StatelessGuardError):
+        adapt_inbound_request(endpoint_path='/v1/responses', headers={}, payload={'previous_response_id': 'private'},
+                              client_id='cli', request_id='req-test')
+    event, = collector.snapshot()
+    assert event['context']['history_model_turns'] is None and event['context']['confidence'] == 'unknown'
+    assert 'private' not in str(event)
+
+
 def test_route_mapping_all_4_protocols_and_stream_flags() -> None:
     r1 = parse_inbound_route("/v1/chat/completions", {"model": "gpt-4o", "messages": []})
     assert isinstance(r1, InboundRouteSpec)

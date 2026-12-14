@@ -5,7 +5,10 @@ Layer: L3_protocol_bridge
 Tx: none
 CLI: none | Tool: none
 Test File: tests/atoms/test_L3_upstream_http_probe.py
-Verified At: 2026-12-13 21:52 Asia/Saigon
+Verified At: 2026-12-14 21:05 Asia/Saigon
+Passed: `14/14` ngoại tuyến, gồm đo lại H trước khi gửi RC11.
+
+Kết quả ngày 2026-12-13
 Passed: `13/13` offline. Giữ status 400/401/403/429 khi body lỗi đọc dở cả JSON và SSE. Kiểm tra số lượt trước và sau khi gửi bằng MockTransport. Đóng response một lần, không kiểm chứng live.
 
 ## 1. Trách Nhiệm Nguyên Tử
@@ -16,6 +19,8 @@ Thực thi HTTP GET probe `/models` & `balance_api_path` an toàn SSRF (`probe_h
 - `probe_http_get_json`, `probe_target_http`, `send_upstream_attempt`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- `0.8.13` đo `eff_payload` đích Responses sau kiểm tra probe và trước `charge_dispatch`, kể cả khi RC11 thay `eff_tx`. Số đo chỉ phục vụ chẩn đoán.
+- 0.8.12: xác nhận probe sau DNS, trước khi trừ lượt. Ghi riêng thời điểm headers upstream.
 - P05: mỗi `client.send` trừ đúng một lượt chung, gồm cả lần RC11 live. Chuẩn bị request, chờ slot và lỗi trước khi gửi không tiêu lượt buffered.
 - `follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS` (`False`) và SSRF pinning luôn được áp dụng trước khi gửi request.
 - Luôn giải phóng stream slot trong `finally` nếu không chuyển quyền sở hữu `OpenUpstreamStream`.

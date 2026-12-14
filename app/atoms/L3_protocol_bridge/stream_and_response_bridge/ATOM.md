@@ -28,6 +28,7 @@ Cầu nối phản hồi non-stream & SSE streaming (`RC07` unalias, `RC08` stre
   - `async def bridge_proxy_request(*, endpoint_path, headers, payload, client, snapshot, request_id, db_path=None, snapshot_store=None, http_client=None, sidecar=None, on_request_logged=None, buffer_stream=False, options=None, continuity=None) -> BridgedResponse`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- 0.8.12: stage phản hồi JSON trước khi commit và giữ dấu vết issuer trong sidecar cho Responses. Generator trống không báo thành công.
 - P08 dùng `metadata_only` cho log lỗi và thành công của hồ sơ stream mới, gồm cả các lần thử đã hủy bỏ. Khi HTTP hủy bridge vì `router_deadline`, ghi 504. Client ngắt kết nối vẫn ghi 499.
 - P07 chốt `stream` một lần từ ngân sách ingress và candidate đầu đủ điều kiện. Hồ sơ mới đang bật dùng Error Script P06 cả live và buffered. Khi chuyển tuyến vẫn giữ chế độ cũ của request. JSON giữ nguyên. Policy quản trị khớp giữ đường tương thích với giới hạn riêng.
 - `cache_hit_guard` lấy usage cuối JSON hoặc buffered một lần trước khi ghi log. Live do generator quản lý. Tách trạng thái theo DB của request.

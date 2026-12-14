@@ -5,15 +5,16 @@ Layer: L3_protocol_bridge
 Tx: none
 CLI: none | Tool: none
 Test File: tests/atoms/test_L3_stream_terminal_error.py
-Verified At: 2026-12-13 15:24 Asia/Saigon
-Passed: `61/61` (offline only, no rollout)
+Verified At: 2026-12-14 Asia/Saigon
+Passed: `66/66` (offline only, no rollout)
 
 ## 1. Responsibility
 Pure classification and protocol formatting for a failed live stream after content was committed. The bridge's original terminal cause and warnings remain available for logging; the router emits one redacted failed terminal and never a successful completion.
 
 ## 2. Contract
 - `classify_terminal_stream_error(terminal_error=None, *, message='', error_class='stream_error') -> tuple[int, str]`: status and wire code. Auth (401), quota/rate (429), policy/invalid (400) take precedence over server/transport hints. Only explicit server/transient/transport evidence gets 502/server_error, timeout gets 504/server_error. Unknown gets 0/stream_error.
-- `format_terminal_sse_error(src_proto, terminal_error=None, *, message='', error_class='stream_error', known_secrets=()) -> bytes`: Responses `event: error` with top-level type/code/message/param; other protocols use their native error envelope. Numeric canonical status leads the message to preserve unchanged SDK classification. `upstream_code` retains the redacted original code when available.
+- `format_terminal_sse_error(src_proto, terminal_error=None, *, message='', error_class='stream_error', known_secrets=(), headers=None) -> bytes`: Responses `event: error` with top-level type/code/message/param; other protocols use their native error envelope. Numeric canonical status leads the message to preserve unchanged SDK classification. `upstream_code` retains the redacted original code when available.
+- Với `openai_low_cache_paused` đã xác nhận, thay nội dung upstream bằng thông báo cố định, giữ mã lỗi, loại lỗi gốc của giao thức và `retry_after` theo giây từ `Retry-After` hoặc thời hạn tạm dừng mặc định.
 
 ## 3. Invariants and errors
 - Delegate to shared L2 evidence classifier. Preserve outer and nested denial signals. Exact loop is a server error after commit and retains the original code on wire.

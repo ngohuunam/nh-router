@@ -67,6 +67,16 @@ def build_issuer_id(leg_id: str, cred_id: str) -> str:
     return f"{lid}:{cid}"
 
 
+def resolve_issuer_id(provider, leg_id, cred_id, inbound_headers, passthrough_mock_headers):
+    if _val(_val(provider, 'extra', {}), 'issuer_scope') == 'provider':
+        base = f"{_val(provider, 'id', '') or leg_id}:shared"
+    else:
+        base = build_issuer_id(leg_id, cred_id)
+    allow = get_settings().passthrough_mock_headers if passthrough_mock_headers is None else passthrough_mock_headers
+    org = _resolve_mock_headers(inbound_headers, allow).get('X-Mock-Org', '')
+    return f'{base}@{org}' if org else base
+
+
 def decrypt_credential_secret(cred: Any, *, aead_key: str | bytes | None = None) -> str:
     ct = _val(cred, "secret_ciphertext", "")
     if not isinstance(ct, str) or not ct.strip():

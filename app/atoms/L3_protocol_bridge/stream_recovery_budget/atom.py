@@ -13,6 +13,7 @@ import anyio
 import httpx
 
 from app.atoms.L2_domain.error_script_evidence import classify_evidence
+from app.atoms.L2_domain.cache_pause import pause_remaining
 from app.atoms.L2_domain.session_continuity import RequestBudget
 from app.atoms.L2_domain.stream_recovery_policy import (
     StreamRecoveryPolicy, parse_stream_recovery_policies, select_stream_recovery_policy,
@@ -150,6 +151,8 @@ class StagedSidecar:
                 else:
                     self.store.set_bytes(key, value[0], ttl_s=value[1])
         self.pending.clear()
+        if callable(commit := getattr(self.store, 'commit_response', None)):
+            commit()
 
 
 def resolve_stream_recovery(options: Any, client_id: str, selection: Any, enabled: bool) -> StreamBuffer | None:
@@ -159,12 +162,22 @@ def resolve_stream_recovery(options: Any, client_id: str, selection: Any, enable
     if policies is None:
         policies = parse_stream_recovery_policies(get_settings().stream_recovery_policies_json)
     from app.atoms.L3_protocol_bridge.upstream_attempt_io import check_cand_turn_gate, filter_cand_turn_creds
-    from app.atoms.L3_protocol_bridge.upstream_exec_types import _f
+    from app.atoms.L3_protocol_bridge.upstream_exec_types import _cid, _f
     ts = time.time() if options.now_ts is None else options.now_ts
-    first = next((c for c in selection.candidates if c.gate.allowed and c.provider is not None
-        and not ((guard := _f(c, 'cache_guard')) and guard.reason())
-        and check_cand_turn_gate(c, options, ts)[0] and filter_cand_turn_creds(c, options, ts)), None)
-    if first is None:
+    paused = set()
+    for first in selection.candidates:
+        pid = _f(first.provider, 'id', '')
+        if not first.gate.allowed or first.provider is None or pid in paused:
+            continue
+        if ((guard := _f(first, 'cache_guard')) and guard.reason()) or not check_cand_turn_gate(first, options, ts)[0]:
+            continue
+        creds = filter_cand_turn_creds(first, options, ts)
+        if any(not pause_remaining(pid, _cid(c), int(_f(c, 'key_generation') or _f(first.leg, 'key_generation') or 1),
+                                   now=options.now_ts) for c in creds):
+            break
+        if creds:
+            paused.add(pid)
+    else:
         return None
     lid, pid = str(_f(first.leg, 'id', '')), str(_f(first.provider, 'id', ''))
     policy = select_stream_recovery_policy(policies, client_id=client_id, leg_id=lid, provider_id=pid)

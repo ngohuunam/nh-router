@@ -20,6 +20,7 @@ from app.atoms.L3_protocol_bridge.bridge_diagnostics import (
 from app.atoms.L3_protocol_bridge.log_event_codec import extract_sse_error_status
 from app.atoms.L3_protocol_bridge.stream_recovery_budget import StagedSidecar, StreamBuffer, StreamRecoveryBudget, StreamRecoveryLimit
 from app.atoms.L3_protocol_bridge.stream_terminal_error import classify_terminal_stream_error
+from app.atoms.L3_protocol_bridge.stream_progress import observe_semantic
 from app.atoms.L3_protocol_bridge.upstream_exec_types import OpenUpstreamStream, StreamConsumerResult
 from app.atoms.L3_protocol_bridge.upstream_http_probe import read_bounded_bytes
 
@@ -36,6 +37,7 @@ async def consume_upstream_stream(
     out_chunks: list[bytes] = []
 
     def append(lines: Any) -> None:
+        observe_semantic(continuity, lines)
         for line in lines:
             chunk = line.encode('utf-8')
             if recovery is not None:
@@ -73,6 +75,8 @@ async def consume_upstream_stream(
             if recovery is not None:
                 recovery.add_upstream(len(raw))
             append(tr.feed_sse_bytes(raw))
+            if tr.terminal_error is not None:
+                break
         tail = tr.finalize()
         w_trace = tr.wire_trace_summary()
         if tr.terminal_error is not None:

@@ -10,6 +10,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
+from app.atoms.L2_domain.cache_pause import CACHE_PAUSE_CODE
 from app.atoms.L2_domain.error_script_custom_rules import (
     compute_retry_delay_ms,
     match_custom_error_rule,
@@ -34,7 +35,7 @@ def guard_stream_failure(
     """Constrain pre-commit recovery without replacing the leg's error script."""
     if limited or cls.force_stop or cls.error_class == 'ssrf_blocked':
         return replace(cls, force_stop=True)
-    if cls.error_class == 'turn_limit' or cls.failure_kind == 'upstream_route_loop':
+    if cls.error_class == 'turn_limit' or cls.failure_kind in ('upstream_route_loop', CACHE_PAUSE_CODE):
         return cls
     terminal = getattr(exc, 'terminal_error', None) if getattr(exc, 'sse_terminal', False) else None
     # An unknown SSE code has a synthetic 502. Never promote a real HTTP 502 or an exception message.
@@ -151,6 +152,9 @@ def step_error_script(
             steps = [{"action": "next_leg"}]
     for step in steps:
         act = step.get("action")
+        if classification.failure_kind == CACHE_PAUSE_CODE and act not in ('next_leg', 'stop'):
+            # The separate pause gate owns the finite cooldown. Do not rotate, retry or mutate the catalog.
+            continue
         if act in ("cooldown_key", "mark_key_dead") and not oauth_fail:
             need = max(1, int(step.get("after_failures", 1) or 1))
             if auto_lock and max(1, int(consecutive_failures)) >= need:

@@ -5,7 +5,7 @@ Layer: L3_protocol_bridge
 Tx: owner
 CLI: none | Tool: none
 Test File: tests/atoms/test_L3_upstream_stream_outcome.py
-Verified At: 2026-12-14 06:20 Asia/Saigon
+Verified At: 2026-12-14 Asia/Saigon
 Passed: `6/6` (offline only, no rollout)
 
 ## 1. Trách Nhiệm Nguyên Tử
@@ -17,6 +17,7 @@ Xử lý kết quả 2xx cho non-stream (`handle_non_stream_success` gom `bs_res
 - `handle_attempt_failure(...) -> tuple[ErrorScriptDecision, FailureClassification, str, int, AttemptTrace]`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- `openai_low_cache_paused` đã xác nhận từ HTTP 429, gateway 502 hoặc terminal SSE giữ status gốc trong attempt và trả 429 cho client. Cập nhật thời gian tạm dừng theo thế hệ key khi nhận lỗi, chuẩn hóa `retry-after` trước khi trả executor. Không tăng streak và không lưu nội dung lỗi riêng của upstream. 429 thường cũng trả 429 và vẫn áp dụng Error Script.
 - P06: khi `unified_stream_errors` bật cho stream, kiểm tra bằng chứng đã khử bí mật trước khi cắt log, dùng một bước Error Script chung cho live trước commit và buffered. Không gọi `failure_policy` cũ, không tăng streak cho lỗi bị buộc dừng hay lỗi riêng của leg. Giữ giới hạn buffer và gate của executor. Quy tắc ghi đè của buffer dưới đây chỉ áp dụng cho đường cũ.
 - Preserve raw HTTP 400 on attempted loop or relay, map exhaustion to 502 and keep typed `request_loop_detected` cause. Loop never increments a credential streak. Classification reads complete bounded error evidence before truncation for logs.
 - Đảm bảo đóng `OpenUpstreamStream` khi `stream_consumer` lỗi hoặc trả kết quả không thành công.

@@ -7,13 +7,14 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from types import MappingProxyType
 from typing import Mapping
 
 
 from app.atoms.L0_foundation.stream_delivery import StreamDelivery
+from app.config import get_settings
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,10 +121,19 @@ def resolve_policy(raw: str, client_id: str, override: Mapping | None = None) ->
     profiles, has_default = _parse(raw)
     base = profiles['']
     if override is not None:
-        return _profile(override, {'providers': base.providers, 'legs': base.legs}), 'client'
-    if client_id and client_id in profiles:
-        return profiles[client_id], 'env_client'
-    return base, 'env_default' if has_default else 'system'
+        policy, source = _profile(override, {'providers': base.providers, 'legs': base.legs}), 'client'
+    elif client_id and client_id in profiles:
+        policy, source = profiles[client_id], 'env_client'
+    else:
+        policy, source = base, 'env_default' if has_default else 'system'
+    if policy.enabled and client_id in get_settings().responses_replay_clients:
+        hard = min(policy.hard_deadline_s, 600)
+        first = min(policy.first_content_deadline_s, hard)
+        reserve = policy.independent_provider_reserve_s or min(60, first / 5)
+        policy = replace(policy, hard_deadline_s=hard, first_content_deadline_s=first, idle_s=min(policy.idle_s, hard),
+                         header_deadline_s=min(policy.header_deadline_s, first),
+                         independent_provider_reserve_s=first / 2 if reserve >= first else reserve)
+    return policy, source
 
 
 def parse_policy(raw: str, client_id: str = '') -> ContinuityPolicy:

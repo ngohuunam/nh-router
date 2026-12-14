@@ -9,6 +9,7 @@ Verified At: 2026-12-14 Asia/Saigon
 Passed: `5/5` (P07, ngoại tuyến)
 
 ## Contract
+`first_observed_semantic_ms` đo nội dung thấy trong bộ đệm mà không gia hạn deadline và không đánh dấu semantic commit.
 P07 nhận `recovery: StreamBuffer | None` và `continuity: RequestBudget | None`. Chỉ `StreamRecoveryBudget` cũ có timer riêng. Với hồ sơ mới, timeout đọc upstream theo Error Script, còn hết hạn request thuộc `RouteGuard`. Kiểm tra thời gian sau khi đóng trước khi công bố sidecar.
 Optional continuity checks first byte and validates the request deadline before sidecar apply, including after close.
 Typed IO (re-exported by `stream_sse_consumer`):
@@ -25,6 +26,7 @@ async def consume_upstream_stream(
 `src_proto`/`client_caps` are the client protocol/capabilities; `sidecar` is a sidecar store or `None`. Parse full upstream SSE with `verify_outbound=True`, stage sidecar per attempt, return translated `chunks: tuple[bytes, ...]` and usage only after completion, EOF and successful close; preserve warnings/wire trace on failure as well. `bridge_to_json=True` also builds `body` from canonical response (`RC08`); `False` retains SSE chunks. `recovery=None` preserves ordinary buffered/JSON bridging; a shared `StreamRecoveryBudget` adds cumulative byte/deadline enforcement. Failures return `StreamConsumerResult(ok=False, status_code=..., error_message=..., warnings=..., error_class=..., terminal_error=..., wire_trace=...)` without partial chunks/usage. See [STREAM-RECOVERY](../../../../docs/backend/STREAM-RECOVERY.md).
 
 ## Invariants
+Khi bộ dịch đã xác nhận terminal lỗi, đóng upstream ngay, không chờ thêm byte hoặc EOF. Chỉ nhánh thành công mới yêu cầu EOF để công bố nội dung và sidecar.
 Byte/time exhaustion never returns partial chunks/usage or commits sidecar. All paths close upstream socket and release slot. Upstream bytes and released client bytes measured independently.
 
 ## Errors
@@ -34,6 +36,8 @@ Terminal/incomplete/transport/limit errors return failed StreamConsumerResult wi
 No real upstream socket, paid traffic, client/proxy header-wait acceptance or production rollout is verified by this doc pass. Buffering delays headers/content until completion and can incur upstream charges for discarded attempts. Wire-byte limits exclude parser/canonical/sidecar RAM overhead. Codex OAuth synchronous refresh and forced upstream non-stream are rejected before HTTP by the recovery preparation path; this consumer does not enable those cases. No tests were rerun in this documentation-only pass; results below are historical.
 
 ## Verification
+2026-12-14, `5/5` ca riêng và `12/12` ca trong `tests/integration/test_sse_boundaries.py` đạt. Kiểm thử chặn đọc sau terminal chạy ở cả hai chế độ tap và replay.
+
 Copy-paste PowerShell command (offline):
 
 ```powershell

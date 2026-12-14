@@ -4,7 +4,15 @@
 
 # nh-router
 
-**Phiên bản hiện tại `0.8.11` (2026-12-14).** Mở **Clients → Bảo vệ phiên** để chọn **Trực tiếp** hoặc **Giữ đến khi hoàn tất** cho các Provider mong muốn. Có thể [xem trước, chuyển đổi và hoàn tác](docs/guides/USER-GUIDE.md) ngay trong hộp thoại. Cấu hình cũ vẫn được giữ khi nâng cấp.
+**Phiên bản hiện tại `0.8.15` (2026-12-14).** DSH có thể [tiếp tục lượt bị ngắt](docs/backend/SESSION-CONTINUITY.md) khi tóm tắt hợp lệ và lịch sử công cụ đầy đủ.
+
+**Bản trước `0.8.14` (2026-12-14).** Khi tuyến đầu bị tắt, ZCode ưu tiên nguồn đã tạo lịch sử mã hóa. Nếu mất thông tin nguồn sau khi khởi động lại, Router có thể [khôi phục phiên từ lịch sử đầy đủ](docs/backend/SESSION-CONTINUITY.md).
+
+Tra `NH_HISTORY_TURNS` trong log chẩn đoán để so sánh [số lượt model trong lịch sử Responses](docs/backend/HISTORY-TURN-POOL.md) trước và sau khi nén. Phép đo này chưa chặn request.
+
+Khi upstream báo `openai_low_cache_paused`, router tạm ngừng dùng credential bị hạn chế. Với `cli-dsh`, router có thể chuyển sang tuyến Responses độc lập trước khi phát nội dung nếu bảo toàn được lịch sử và các lần gọi công cụ. Đặt `NH_RESPONSES_REPLAY_CLIENTS=off` để tắt chuyển đổi. [Cấu hình, giới hạn và cách kiểm tra](docs/backend/SESSION-CONTINUITY.md).
+
+Mở **Clients → Bảo vệ phiên** để chọn **Trực tiếp** hoặc **Giữ đến khi hoàn tất** cho các Provider mong muốn. Có thể [xem trước, chuyển đổi và hoàn tác](docs/guides/USER-GUIDE.md) ngay trong hộp thoại. Cấu hình cũ vẫn được giữ khi nâng cấp.
 
 [Nghiệm thu ngoại tuyến 0.8.11](docs/backend/UNIFIED-RECOVERY-RELEASE.md) đạt 2.401 ca Python và 251 ca Vitest. B10 còn chờ kiểm tra lại trên cây UI sạch. Chưa triển khai canary.
 

@@ -18,7 +18,8 @@ from app.atoms.L2_domain.turn_limit_policy import (
     build_turn_limit_400_payload, classify_turn_limit_gate_reason, is_leg_stop_on_turn_limit, resolve_reactive_exhaust_target,
 )
 from app.atoms.L3_protocol_bridge.bridge_error_response import infrastructure_error
-from app.atoms.L3_protocol_bridge.issuer_fence import IssuerFence
+from app.atoms.L2_domain.cache_pause import CACHE_PAUSE_CODE
+from app.atoms.L3_protocol_bridge.replay_route import ReplayRoute
 from app.atoms.L3_protocol_bridge.stream_recovery_budget import StreamRecoveryBudget
 from app.atoms.L3_protocol_bridge.upstream_attempt_io import check_cand_turn_gate, filter_cand_turn_creds
 from app.atoms.L3_protocol_bridge.upstream_exec_types import AttemptTrace, _cid, _f
@@ -36,7 +37,7 @@ def _gate(cand, opts, ts, excluded):
     return creds if cand.provider is not None else (), 'No usable credentials', False
 
 
-def has_backup(candidates, provider, opts, ts, excluded, loops):
+def has_backup(candidates, provider, opts, ts, excluded, loops, replay=None):
     for cand in candidates:
         if not cand.gate.allowed and is_paused_gate_reason(cand.gate.reason):
             continue
@@ -45,12 +46,21 @@ def has_backup(candidates, provider, opts, ts, excluded, loops):
             return False
         other = str(_f(cand.provider, 'id', ''))
         if creds and other and other != provider and other not in loops:
-            return True
+            available = (cred for cred in creds if replay is None or not replay.cooling(cand, cred))
+            first = next(available, None)
+            if first is not None and (replay is None or replay.can_backup(cand, first)):
+                return True
     return False
 
 
 def eligible_candidate(cand, opts, ts, excluded, attempts, template):
     creds, reason, turn_limit = _gate(cand, opts, ts, excluded)
+    replay = getattr(_f(opts, 'continuity'), 'replay_route', None)
+    if creds and replay is not None:
+        creds = tuple(c for c in creds if not replay.cooling(cand, c, record=True))
+        if not creds:
+            replay.paused.add(_f(cand.provider, 'id'))
+            return None, None
     if not creds:
         if not cand.gate.allowed and is_paused_gate_reason(reason):
             return None, None
@@ -79,15 +89,18 @@ class RouteGuard:
             recovery.bind(self.budget)
         self.stream = bool(_f(inbound, 'route_stream_flag', False))
         self.proto = _f(inbound, 'src_proto', 'openai')
-        self.fence = IssuerFence(_f(inbound, 'original_payload', {}))
+        self.replay = ReplayRoute(inbound, opts, self.budget)
+        self.budget.replay_route = self.replay
         self.backup = False
 
     def skip(self, pid, lid, tail, opts, ts, excluded):
         b = self.budget
-        reserve_dispatch = self.stream and b.policy.enabled and b.dispatches_left == 1
-        self.backup = bool((b.policy.independent_provider_reserve_s or reserve_dispatch) and not self.fence.restricted
-                           and has_backup(tail, pid, opts, ts, excluded, b.loops))
-        if b.skip(pid, self.backup, lid):
+        reserve_dispatch = (self.stream or self.replay.enabled) and b.policy.enabled and b.dispatches_left == 1
+        self.backup = bool((b.policy.independent_provider_reserve_s or reserve_dispatch)
+                           and has_backup(tail, pid, opts, ts, excluded, b.loops, self.replay))
+        if pid in self.replay.paused:
+            reason = 'paused_provider_in_request'
+        elif b.skip(pid, self.backup, lid):
             reason = 'route_loop' if pid in b.loops else 'provider_reserve'
         elif reserve_dispatch and self.backup and pid == b.sent_provider:
             reason = 'dispatch_reserve'
@@ -98,11 +111,11 @@ class RouteGuard:
 
     def reserve_last(self, directive, lid, cid, tail, opts, ts, excluded):
         b = self.budget
-        if not (self.stream and b.policy.enabled and b.dispatches_left == 1 and not self.fence.restricted):
+        if not ((self.stream or self.replay.enabled) and b.policy.enabled and b.dispatches_left == 1):
             return False
-        if not has_backup(tail, b.provider, opts, ts, excluded, b.loops):
+        if not has_backup(tail, b.provider, opts, ts, excluded, b.loops, self.replay):
             return False
-        if directive == 'retry' and not b.pair_retries[lid, cid]:
+        if directive == 'retry' and not b.pair_retries[lid, cid] and not self.replay.enabled:
             b.event('NH_REQUEST_DEADLINE_PRESSURE', skipped_candidate_reason='insufficient_backup_dispatch')
             return False
         b.event('NH_REQUEST_DEADLINE_PRESSURE', skipped_candidate_reason='dispatch_reserve', skipped_leg_id=lid)
@@ -161,14 +174,38 @@ class RouteGuard:
             return infrastructure_error(self.proto, status, code)
         return body
 
-    @staticmethod
-    def exclude(excluded, dec, cls, cand, cred):
+    def exclude(self, excluded, dec, cls, cand, cred):
+        if cls.failure_kind == CACHE_PAUSE_CODE:
+            self.replay.paused.add(self.budget.provider)
+            excluded.add(_cid(cred))
         for mut in dec.mutations:
             if mut.applied and mut.target_status in ('dead', 'cooldown', 'reauth_required', 'disabled'):
                 excluded.add(mut.cred_id)
         if cls.failure_kind == 'turn_limit_reached':
             if resolve_reactive_exhaust_target(cand.provider, cand.leg, cred)[0] == 'credential':
                 excluded.add(_cid(cred))
+
+    def exhausted(self, fail, selection, last_cap_err, last_resp_err_body, last_err, secrets):
+        if self.replay.delay and not self.budget.dispatches:
+            return fail(429, 'final_error', '429', CACHE_PAUSE_CODE, rh={'retry-after': str(self.replay.delay)})
+        if self.replay.blocked and not self.budget.dispatches:
+            code = 'replay_blocked'
+            return fail(400, 'client_4xx', '4xx', code, {'error': {'code': code, 'message': self.replay.blocked}})
+        if not self.budget.dispatches and last_cap_err is not None:
+            em = sanitize_error_message(last_cap_err, known_secrets=secrets)
+            return fail(last_cap_err.http_status, 'client_4xx', '4xx', em, last_cap_err.to_error_dict())
+        if last_resp_err_body is not None:
+            return fail(502, 'final_error', '5xx', last_err or 'Upstream protocol payload invalid', last_resp_err_body)
+        msg = selection.reason or 'All candidate legs blocked'
+        return fail(503, 'gate_blocked_all', '503', msg, {'error': {'message': msg, 'code': 'gate_blocked_all'}})
+
+    def capability_failure(self, attempts, cand, exc, secrets, ts):
+        ctx, ano = get_log_context(), len(attempts) + 1
+        uid = f'{ctx.request_id}:a{ano}' if ctx is not None and ctx.request_id else ''
+        attempts.append(AttemptTrace(ano, _f(cand.leg, 'id'), _f(cand.provider, 'id'), _f(cand.leg, 'model_id'),
+            dst_proto=str(_f(cand.provider, 'protocol', '')), attempt_kind='gate_blocked', gate_reason='capability_violation',
+            error_class='4xx', error_message=sanitize_error_message(exc, known_secrets=secrets), script_action='next_leg',
+            timestamp=ts, attempt_uid=uid, matched_window_id=str(cand.gate.matched_window_id or '')))
 
     def rc11_callback(self, trace, secrets, url, tr, stream, dst):
         def record(status, error, headers, payload, ms):

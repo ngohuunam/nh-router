@@ -114,6 +114,12 @@ class Settings:
         default_factory=lambda: _env_first('NH_STREAM_RECOVERY_POLICIES', default='[]')
     )
     session_continuity_json: str = field(default_factory=lambda: _env_first('NH_SESSION_CONTINUITY', default='{}'))
+    responses_replay_clients: tuple[str, ...] = field(default_factory=lambda: tuple(
+        cid.strip() for cid in os.getenv('NH_RESPONSES_REPLAY_CLIENTS', 'cli-dsh').split(',')
+        if cid.strip() and cid.strip().lower() != 'off' and '*' not in cid))
+    # An explicit replay policy replaces the default, including this single-route recovery.
+    responses_cold_resume_clients: tuple[str, ...] = field(default_factory=lambda: (
+        () if 'NH_RESPONSES_REPLAY_CLIENTS' in os.environ else ('cli-zcode',)))
     bridge_log_level: str = field(default_factory=lambda: _env_first("NH_BRIDGE_LOG_LEVEL", default="WARNING").upper())
     max_db_mb: int = field(default_factory=lambda: _env_int("NH_ROUTER_MAX_DB_MB", default=512))
     diag_debug_retention_days: int = field(default_factory=lambda: _env_int("NH_DIAG_DEBUG_RETENTION_DAYS", default=7))

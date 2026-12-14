@@ -19,6 +19,7 @@ from app.atoms.L2_domain.request_classifier import RequestProfile, classify_requ
 from app.atoms.L3_protocol_bridge.vision_request_diagnostics import record_vision_request
 from app.atoms.L3_protocol_bridge.gemini_replay_cache import split_model_effort
 from app.atoms.L3_protocol_bridge.inbound_history_turns import count_history_model_turns
+from app.atoms.L3_protocol_bridge.history_turn_diagnostics import HistoryMeasurement, record_history_turns
 from app.atoms.L3_protocol_bridge.inbound_session_freeze import (
     SESSION_HEADER_PRIORITY,
     TURN_HEADER_PRIORITY,
@@ -67,6 +68,7 @@ class InboundContext:
     profile: RequestProfile
     history_model_turns: int = 0
     reasoning_effort_override: str = ""
+    responses_history: HistoryMeasurement | None = None
 
 
 def parse_inbound_route(endpoint_path: str, payload: Mapping[str, Any] | None = None) -> InboundRouteSpec:
@@ -172,7 +174,12 @@ def adapt_inbound_request(
     frozen = freeze_payload(payload)
     route = parse_inbound_route(endpoint_path, frozen)
     if route.src_proto == "openai_responses":
-        enforce_stateless_responses_guard(frozen)
+        try:
+            enforce_stateless_responses_guard(frozen)
+        except StatelessGuardError:
+            with bind_log_context(request_id=req_id, client_id=cid):
+                record_history_turns(frozen, stage="inbound")
+            raise
     session_id, session_source, prefix_hash = resolve_session_id(headers, frozen, client_id=cid)
     turn_id, turn_source = resolve_turn_id(headers, frozen, request_id=req_id)
     profile = classify_request(endpoint_path, frozen)
@@ -180,8 +187,12 @@ def adapt_inbound_request(
     if raw_model is not None and not isinstance(raw_model, str):
         raise InvalidProtocolPayloadError("'model' must be a string.", code="invalid_model", http_status=400)
     model = (raw_model.strip() if isinstance(raw_model, str) else "") or route.route_model
+    turns = count_history_model_turns(route.src_proto, frozen)
+    measurement = None
     with bind_log_context(request_id=req_id, client_id=cid, session_id=session_id, turn_id=turn_id):
         record_vision_request(frozen, stage="inbound", protocol=route.src_proto, profile=profile)
+        if route.src_proto == "openai_responses":
+            measurement = record_history_turns(frozen, stage="inbound", known_turns=turns)
     return InboundContext(
         request_id=req_id,
         client_id=cid,
@@ -199,6 +210,7 @@ def adapt_inbound_request(
         turn_source=turn_source,
         user_prompt=extract_user_prompt_preview(frozen),
         profile=profile,
-        history_model_turns=count_history_model_turns(route.src_proto, frozen),
+        history_model_turns=turns,
+        responses_history=measurement,
         reasoning_effort_override=route.reasoning_effort_override,
     )

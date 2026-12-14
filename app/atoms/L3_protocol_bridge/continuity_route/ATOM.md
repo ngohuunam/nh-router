@@ -1,6 +1,8 @@
 # ATOM: L3_protocol_bridge/continuity_route
 
 Status: APPROVED
+
+0.8.12: kiểm tra khả năng replay trong lookahead và cooldown trước gửi. Không giữ lượt cho nhánh không đủ lịch sử.
 Layer: L3_protocol_bridge
 Tx: none
 CLI: none

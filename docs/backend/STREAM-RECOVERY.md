@@ -1,4 +1,6 @@
-# Terminal SSE và buffered recovery — nh-router 0.8.0
+# Terminal SSE và buffered recovery — nh-router 0.8.12
+
+Từ 0.8.12, `openai_low_cache_paused` trước commit có thể chuyển tuyến theo Error Script trong ngân sách hiện có. Sau heartbeat, lỗi cuối đi qua SSE. Sau khi đã phát nội dung, router không ghép thêm câu trả lời. Luồng live Responses dừng ở ranh giới terminal hợp lệ đầu tiên, giữ nguyên `response.incomplete`. Bộ đệm vẫn xác minh đến EOF khi thành công. `first_observed_semantic_ms` đo nội dung thấy trước khi xả, `downstream_commit_ms` đo lúc bridge công bố dữ liệu. Xem [phân tích và ma trận kiểm thử](../investigations/cases/INV-20261214-004-dsh-replay.md).
 
 Cập nhật: 2026-12-13. 0.8.0 thay `failure_policy` dựa trên HTTP status thô bằng shared classification (§9) và đặt buffered dưới request deadline chung; hợp đồng live/buffered ở §1–§3 không đổi. Xem [SESSION-CONTINUITY](SESSION-CONTINUITY.md).
 

@@ -53,14 +53,16 @@ def _nonblank(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
-def _classify(event: str, obj: Mapping[str, Any]) -> Iterable[str]:
+def event_kinds(event: str, obj: Mapping[str, Any]) -> Iterable[str]:
+    """Classify a decoded downstream event for the shield and deadline tracker."""
     kind = str(obj.get("type") or event)
     if kind in ("heartbeat", "keepalive", "ping") or event in ("heartbeat", "keepalive", "ping"):
         return
     if kind in ("response.completed", "response.incomplete", "message_stop", "[DONE]"):
         yield "completion"
-    elif kind in ("response.reasoning_summary_text.delta", "response.reasoning_text.delta"):
-        if _nonblank(obj.get("delta")):
+    elif kind in ("response.reasoning_summary_text.delta", "response.reasoning_text.delta",
+                  "response.reasoning_summary_text.done", "response.reasoning_text.done"):
+        if _nonblank(obj.get("text" if kind.endswith('.done') else "delta")):
             yield "reasoning"
     elif kind in ("response.output_text.delta", "response.refusal.delta"):
         if _nonblank(obj.get("delta")):
@@ -79,8 +81,13 @@ def _classify(event: str, obj: Mapping[str, Any]) -> Iterable[str]:
             yield "tool"
     elif kind == "content_block_start":
         block = obj.get("content_block")
-        if isinstance(block, Mapping) and block.get("type") == "tool_use":
-            yield "tool"
+        if isinstance(block, Mapping):
+            if block.get("type") in ("tool_use", "server_tool_use"):
+                yield "tool"
+            elif _nonblank(block.get("text")):
+                yield "text"
+            elif _nonblank(block.get("thinking")):
+                yield "reasoning"
     elif kind in ("response.output_item.added", "response.output_item.done"):
         item = obj.get("item")
         if isinstance(item, Mapping) and item.get("type") in ("function_call", "computer_call", "custom_tool_call"):
@@ -118,8 +125,14 @@ def semantic_kinds(lines: Iterable[str]) -> tuple[str, ...]:
     kinds: list[str] = []
     for frame in _frames(lines):
         event, obj = _payload(frame)
-        kinds.extend(_classify(event, obj))
+        kinds.extend(event_kinds(event, obj))
     return tuple(kinds)
+
+
+def observe_semantic(budget, lines):
+    """A held frame can have semantic content without consuming the client's first-content deadline."""
+    if isinstance(budget, RequestBudget) and budget.observed_semantic is None and semantic_kinds(lines):
+        budget.observed_semantic = budget.clock() - budget.started
 
 
 class LiveProgress:
@@ -175,6 +188,8 @@ class LiveProgress:
             if self._buffer.strip():
                 kinds += semantic_kinds((self._buffer,))
             self._check()
+            if isinstance(self.budget, RequestBudget) and self.budget.commit_at is None:
+                self.budget.commit_at = self.budget.clock() - self.budget.started
             for kind in kinds:
                 self.budget.semantic(kind)
         self.committed = True

@@ -11,6 +11,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from app.atoms.L2_domain.cache_pause import CACHE_PAUSE_CODE
+
 _AUTH = re.compile(r'auth|permission|forbidden|invalid[ _-]?(?:api[ _-]?)?key|access.denied|client_not_allowed', re.I)
 _QUOTA = re.compile(
     r'quota|rate[ _-]?limit|resource.exhausted|too.many.requests|insufficient.(credit|funds|balance)|payment.required', re.I)
@@ -70,15 +72,51 @@ def confirmed_inactive(body: Any) -> bool:
 def _envelope(body: Any) -> Mapping[str, Any]:
     if isinstance(body, (str, bytes)):
         try:
-            return _mapping(json.loads(body))
+            return _mapping(json.loads(body, object_pairs_hook=_unique_fields))
         except (ValueError, RecursionError):
             return {}
     return _mapping(body)
 
 
+_GATEWAY = ('server_error', 'upstream_error')
+_PAUSE_CODES = (None, CACHE_PAUSE_CODE, 429, '429', 'rate_limit_error', 'rate_limit_exceeded', *_GATEWAY)
+_PAUSE_TYPES = (None, 'error', 'response.failed', 'permission_error', 'rate_limit_error', 'rate_limit_exceeded', *_GATEWAY)
+
+
+def _confirmed_pause(root: Mapping[str, Any], http_status: int, *, wrapped: bool = False) -> bool:
+    """Accept the provider's permission_error only with an exact, unambiguous pause code."""
+    if http_status not in (0, 429, 502):
+        return False
+    response = _mapping(root.get('response'))
+    parts = (root, _mapping(root.get('error')), _mapping(response.get('error')))
+    for part in (*parts, response):
+        if part.get('code') not in _PAUSE_CODES or part.get('type') not in _PAUSE_TYPES:
+            return False
+        if part.get('upstream_code') not in (None, CACHE_PAUSE_CODE):
+            return False
+        if any(part.get(key) not in (None, 429, '429', 502, '502') for key in ('status_code', 'http_status')):
+            return False
+        if part.get('status') not in (None, 429, '429', 502, '502', 'failed', 'RESOURCE_EXHAUSTED'):
+            return False
+    if any(part.get(field) == CACHE_PAUSE_CODE for part in parts for field in ('code', 'upstream_code')):
+        return True
+    # Decode at most one complete JSON object in a gateway error. Never search prose for a matching substring.
+    if not wrapped:
+        for part in parts:
+            bare_error = http_status in (429, 502) and part is not root and not part.get('code') and not part.get('type')
+            if not bare_error and part.get('code') not in _GATEWAY and part.get('type') not in _GATEWAY:
+                continue
+            message = part.get('message')
+            if isinstance(message, str) and len(message) <= 65536 and message.lstrip().startswith('{'):
+                return _confirmed_pause(_envelope(message), 0, wrapped=True)
+    return False
+
+
 def classify_evidence(body: Any, *, http_status: int = 0, message: str = '', error_class: str = 'stream_error') -> ErrorEvidence:
     """Only structured error fields can make an HTTP 400 eligible for relay recovery."""
     root = _envelope(body)
+    if _confirmed_pause(root, http_status):
+        return ErrorEvidence(429, CACHE_PAUSE_CODE)
     response = _mapping(root.get('response'))
     error = _mapping(root.get('error'))
     nested = _mapping(response.get('error'))

@@ -17,11 +17,9 @@ from protocol_bridge import (CapabilityViolationError, InvalidProtocolPayloadErr
 
 from app.atoms.L2_domain.session_continuity import BudgetLimit
 from app.atoms.L3_protocol_bridge.continuity_route import RouteGuard, eligible_candidate
-from app.atoms.L2_domain.error_script_engine import (MAX_TOTAL_ATTEMPTS, PRESET_SCRIPTS, ErrorScriptCursor,
-    sanitize_error_message)
+from app.atoms.L2_domain.error_script_engine import MAX_TOTAL_ATTEMPTS, PRESET_SCRIPTS, ErrorScriptCursor, sanitize_error_message
 from app.atoms.L2_domain.routing_selector import RouteSelection
-from app.atoms.L2_domain.turn_limit_policy import (build_turn_limit_400_payload,
-    is_leg_stop_on_turn_limit)
+from app.atoms.L2_domain.turn_limit_policy import build_turn_limit_400_payload, is_leg_stop_on_turn_limit
 from app.atoms.L3_protocol_bridge.bridge_client_pool import (ResolvedLegBridge, get_async_http_client,
     get_protocol_sidecar, resolve_leg_capabilities)
 from app.atoms.L0_foundation.log_correlation import get_log_context
@@ -32,7 +30,8 @@ from app.atoms.L3_protocol_bridge.upstream_attempt_io import (bind_attempt_log_c
 from app.atoms.L3_protocol_bridge.upstream_exec_types import (AttemptTrace, ExecutionOptions, OpenUpstreamStream,
     StreamConsumerResult, UpstreamExecutionOutcome, _cid, _f)
 from app.atoms.L3_protocol_bridge.upstream_http_probe import send_upstream_attempt
-from app.atoms.L3_protocol_bridge.stream_recovery_budget import bounded_send, prepare_bounded_wire
+from app.atoms.L3_protocol_bridge.stream_recovery_budget import bounded_send
+from app.atoms.L3_protocol_bridge.replay_route import ReplayBlocked
 from app.atoms.L3_protocol_bridge.upstream_stream_outcome import (
     handle_attempt_failure, handle_non_stream_success, handle_stream_success, maybe_sleep_retry)
 
@@ -54,7 +53,7 @@ async def _run_route(
     attempts, warnings, secrets = [], [], []
     had_err, last_st, last_err = False, 502, ""
     last_cls, last_body, last_cap_err = None, None, None
-    last_resp_err_body, last_stream_wt = None, None
+    last_resp_err_body, last_stream_wt, last_headers = None, None, {}
     excluded_creds: set[str] = set()
 
     def _fail(st: int, cat: str, ec: str, em: str, body: dict[str, Any] | None = None,
@@ -67,6 +66,10 @@ async def _run_route(
     ctx = get_log_context()
     tpl_name = str(_f(selection.template, "name", ""))
     guard = RouteGuard(opts, inbound)
+    try:
+        guard.replay.bind(selection.candidates, sc)
+    except OutboundClientError as exc:
+        return _fail(exc.http_status, 'client_4xx', '4xx', str(exc), exc.to_error_dict())
     opts = replace(opts, continuity=guard.budget)
     limited = None
     for index, cand in enumerate(selection.candidates):
@@ -81,12 +84,7 @@ async def _run_route(
             rb = resolve_leg_capabilities(cand.provider, cand.leg, strict_config=False) if inbound is not None else None
         except CapabilityViolationError as exc:
             last_cap_err, had_err = OutboundLegPolicyError(exc), True
-            em = sanitize_error_message(last_cap_err, known_secrets=secrets)
-            ano = len(attempts) + 1
-            uid = f"{ctx.request_id}:a{ano}" if ctx is not None and ctx.request_id else ""
-            attempts.append(AttemptTrace(ano, lid, pid, mid, dst_proto=str(_f(cand.provider, "protocol", "")),
-                attempt_kind="upstream_call", error_class="4xx", error_message=em, script_action="next_leg",
-                timestamp=ts, attempt_uid=uid, matched_window_id=wid))
+            guard.capability_failure(attempts, cand, last_cap_err, secrets, ts)
             continue
         c0 = cand.credentials[0]
         c0_id, gen0 = _cid(c0), int(_f(c0, "key_generation") or _f(cand.leg, "key_generation") or 1)
@@ -113,16 +111,15 @@ async def _run_route(
                 async with guard.attempt(pid, lid):
                     with bind_attempt_log_context(len(attempts) + 1, lid, pid, cred, opts.aead_key, secrets):
                         try:
-                            tr, url, hdrs, pay, up_st, dst_p, bh, eff_iid = prepare_bounded_wire(prepare_attempt_wire,
-                                inbound=inbound, rb=rb, cand=cand, cred=cred, endpoint_path=endpoint_path,
+                            tr, url, hdrs, pay, up_st, dst_p, bh, eff_iid = guard.replay.prepare(prepare_attempt_wire,
+                                rb=rb, cand=cand, cred=cred, endpoint_path=endpoint_path,
                                 media_payload=media_payload, sc=sc, opts=opts, secrets=secrets, warnings=warnings, eff_iid=eff_iid,
                             )
                         except OutboundClientError as exc:
                             em_c = sanitize_error_message(exc, known_secrets=secrets)
                             return _fail(exc.http_status, "client_4xx", "4xx", em_c, exc.to_error_dict())
                         except OutboundLegPolicyError as exc:
-                            em = sanitize_error_message(exc, known_secrets=secrets)
-                            _trace(0, "4xx", em, "next_leg", False, "", "", {}, {}, False, "", 0.0, str(_f(cand.provider, "protocol")))
+                            guard.capability_failure(attempts, cand, exc, secrets, ts)
                             had_err, last_cap_err = True, exc
                             break
                         except OutboundCredentialError as exc:
@@ -130,9 +127,6 @@ async def _run_route(
                             e_url, e_hdrs, rc11, rel, ms = "", {}, False, None, 0.0
                             up_st, dst_p, pay = False, str(_f(cand.provider, "protocol")), {}
                         else:
-                            if not guard.fence.allow(eff_iid):
-                                guard.budget.event('NH_REQUEST_DEADLINE_PRESSURE', skipped_candidate_reason='issuer_mismatch')
-                                break
                             guard.budget.check()
                             with sync_attempt_log_context(len(attempts) + 1, secrets):
                                 resp, st, err_txt, rh, net_exc, eff_tx, e_url, e_hdrs, rc11, rel, ms = await bounded_send(
@@ -140,6 +134,7 @@ async def _run_route(
                                     client, url, hdrs, pay, up_st, opts, cred_id=cid, tx=tr.tx if tr else None,
                                     base_url=str(_f(cand.provider, "base_url", "")), target_model=mid, base_headers=bh,
                                     session_id=inbound.session_id if inbound else "", sidecar=sc,
+                                    history_baseline=getattr(inbound, 'responses_history', None),
                                     caps=rb.capabilities if rb else None, warnings_out=warnings,
                                     on_rc11=guard.rc11_callback(_trace, secrets, url, tr, up_st, dst_p),
                                     recovery_fn=build_recovery_request,
@@ -158,6 +153,8 @@ async def _run_route(
                                         kmask=kmask, ts=ts, opts=opts, rel=rel, stream_consumer=stream_consumer, att_warnings=att_w,
                                     )
                                     if ok_s and out_s is not None:
+                                        if out_s.buffered_stream and out_s.buffered_stream.live_iter is None:
+                                            guard.replay.success(cid, sc)
                                         return out_s
                                     guard.budget.check()
                                     if err_wire is not None:
@@ -168,6 +165,8 @@ async def _run_route(
                                     ok_ns, raw_d, bs_res, st, err_txt, net_exc, err_body = handle_non_stream_response(
                                         resp, rb, eff_tx, non_stream_translator, known_secrets=secrets)
                                     if ok_ns and raw_d is not None:
+                                        guard.budget.check()
+                                        guard.replay.success(cid, sc)
                                         return handle_non_stream_success(
                                             st=st, raw_d=raw_d, bs_res=bs_res, cand=cand, cred=cred, rb=rb, eff_tx=eff_tx,
                                             eff_iid=eff_iid, attempts=attempts, secrets=secrets, warnings=warnings, had_err=had_err,
@@ -189,9 +188,12 @@ async def _run_route(
                                 err_body = {'error': {'message': clean_err, 'code': opts.stream_recovery_budget.limit.code}}
                             attempts.append(fail_trace)
                     had_err, last_cls, last_err = True, cls, clean_err
+                    last_headers = {'retry-after': rh['retry-after']} if last_st == 429 and 'retry-after' in rh else {}
                     guard.budget.failed(cls.failure_kind, dec if opts.unified_stream_errors else None)
                     last_body, last_stream_wt = guard.relay_body(cls, last_st, err_body), stream_wt
                     guard.exclude(excluded_creds, dec, cls, cand, cred)
+                    if last_st == 429 and not guard.budget.dispatches_left and cls.failure_kind != 'turn_limit_reached':
+                        return _fail(429, 'final_error', cls.error_class, clean_err, last_body, last_headers, stream_wt)
                     if dec.directive in ("retry", "next_key"):
                         guard.budget.check_dispatch()
                         if guard.reserve_last(dec.directive, lid, cid, selection.candidates[index+1:], opts, ts, excluded_creds):
@@ -208,6 +210,9 @@ async def _run_route(
                         break
                     cat = "client_4xx" if cls.is_client_4xx else "final_error"
                     return _fail(last_st, cat, cls.error_class, clean_err, last_body, rh=rh, stream_wire_trace=stream_wt)
+            except ReplayBlocked as exc:
+                guard.replay.skip_reason(str(exc))
+                break
             except BudgetLimit as exc:
                 if guard.budget.dispatches - sent_before > len(attempts) - logs_before:
                     _trace(504, 'timeout', exc.code, 'next_leg' if guard.budget.remaining() else 'stop',
@@ -222,14 +227,8 @@ async def _run_route(
     if had_err and last_cls is not None:
         eff_body = last_body if last_body is not None else (last_resp_err_body if not last_cls.is_client_4xx else None)
         cat_last = "client_4xx" if last_cls.is_client_4xx else "final_error"
-        return _fail(last_st, cat_last, last_cls.error_class, last_err, eff_body, stream_wire_trace=last_stream_wt)
-    if not guard.budget.dispatches and last_cap_err is not None:
-        em = sanitize_error_message(last_cap_err, known_secrets=secrets)
-        return _fail(last_cap_err.http_status, "client_4xx", "4xx", em, last_cap_err.to_error_dict())
-    if last_resp_err_body is not None:
-        return _fail(502, "final_error", "5xx", last_err or "Upstream protocol payload invalid", last_resp_err_body)
-    msg = selection.reason or "All candidate legs blocked"
-    return _fail(503, "gate_blocked_all", "503", msg, {"error": {"message": msg, "code": "gate_blocked_all"}})
+        return _fail(last_st, cat_last, last_cls.error_class, last_err, eff_body, last_headers, last_stream_wt)
+    return guard.exhausted(_fail, selection, last_cap_err, last_resp_err_body, last_err, secrets)
 
 
 async def execute_upstream_request(

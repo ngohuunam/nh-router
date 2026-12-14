@@ -11,6 +11,7 @@ from contextlib import suppress
 from typing import Any
 
 from app.atoms.L0_foundation.log_correlation import bind_log_context, get_event_collector, get_log_context, record_context_event
+from app.atoms.L3_protocol_bridge.stream_progress import event_kinds
 
 DEFAULT_SHIELD_MAX_FRAMES: int = 16
 DEFAULT_SHIELD_MAX_BYTES: int = 4096
@@ -25,15 +26,19 @@ REASON_EOF_FLUSH: str = "eof_flush"
 _HEARTBEAT_EVENTS: frozenset[str] = frozenset({"keepalive", "heartbeat"})
 _LIFECYCLE_EVENTS: frozenset[str] = _HEARTBEAT_EVENTS | frozenset({
     "response.created", "response.in_progress", "response.queued", "response.content_part.added",
-    "response.output_text.done", "response.content_part.done", "response.output_item.done",
+    "response.output_text.done", "response.content_part.done",
     "response.reasoning_summary_part.added", "response.reasoning_summary_part.done", "response.metadata",
     "codex.rate_limits", "codex.response.metadata", "responsesapi.websocket_timing", "message_start",
     "content_block_stop", "ping",
 })
-_TELEMETRY_EVENT_TYPES = _LIFECYCLE_EVENTS | frozenset({
-    "response.output_item.added", "response.output_text.delta", "response.reasoning_summary_text.delta",
-    "response.reasoning_text.delta", "response.function_call_arguments.delta", "response.function_call_arguments.done",
-    "response.completed", "response.failed", "response.incomplete", "error", "content_block_start",
+_CHECK_CONTENT = frozenset({
+    "response.output_item.added", "response.output_item.done", "content_block_start", "response.refusal.delta",
+    "response.reasoning_summary_text.done", "response.reasoning_text.done",
+    "response.function_call_arguments.delta", "response.function_call_arguments.done",
+})
+_TELEMETRY_EVENT_TYPES = _LIFECYCLE_EVENTS | _CHECK_CONTENT | frozenset({
+    "response.output_text.delta", "response.reasoning_summary_text.delta", "response.reasoning_text.delta",
+    "response.completed", "response.failed", "response.incomplete", "error",
     "content_block_delta", "message_delta", "message_stop",
 })
 _SUSPECT_PREFIXES: tuple[str, ...] = ('{"error"', '{"code"')
@@ -86,19 +91,17 @@ def _classify_event(ev_name: str, raw_data: str, lead: str) -> tuple[bool, str]:
     if (obj := _parse_obj(raw_data)) is None:
         return False, lead
     etype = str(obj.get("type") or ev_name or "").strip()
-    if etype in _LIFECYCLE_EVENTS or etype.startswith("codex."):
+    if etype in _LIFECYCLE_EVENTS or etype.startswith("codex.") or (not etype and obj.keys() <= {"usage", "usageMetadata"}):
         return True, lead
-    if etype == "response.output_item.added":
-        item = obj.get("item")
-        return (str(item.get("type") or "") if isinstance(item, Mapping) else "") != "function_call", lead
+    if etype in _CHECK_CONTENT:
+        return not any(event_kinds(ev_name, obj)), lead
     if etype in ("response.output_text.delta", "response.reasoning_summary_text.delta", "response.reasoning_text.delta"):
         d = obj.get("delta")
         return (_is_suspect_or_blank(d, lead), (lead + d)[:128]) if isinstance(d, str) else (False, lead)
-    if etype == "content_block_start":
-        cb = obj.get("content_block")
-        return (str(cb.get("type") or "") if isinstance(cb, Mapping) else "") != "tool_use", lead
     if etype == "content_block_delta" and isinstance(d_obj := obj.get("delta"), Mapping):
         dt = str(d_obj.get("type") or "")
+        if dt == "input_json_delta":
+            return not any(event_kinds(ev_name, obj)), lead
         val = d_obj.get("text") if dt == "text_delta" else (d_obj.get("thinking") if dt == "thinking_delta" else None)
         return (_is_suspect_or_blank(val, lead), (lead + val)[:128]) if isinstance(val, str) else (False, lead)
     if isinstance(choices := obj.get("choices"), list):
@@ -138,13 +141,8 @@ def _event_types(evs: list[tuple[str, str]]) -> list[str]:
 
 def _is_heartbeat_only(evs: list[tuple[str, str]]) -> bool:
     for ev_name, raw_data in evs:
-        if not raw_data:
-            if ev_name in _HEARTBEAT_EVENTS:
-                continue
-            return False
-        if raw_data == "[DONE]" or (obj := _parse_obj(raw_data)) is None:
-            return False
-        if str(obj.get("type") or ev_name or "").strip() not in _HEARTBEAT_EVENTS:
+        obj = _parse_obj(raw_data) if raw_data else {}
+        if obj is None or str(obj.get("type") or ev_name).strip() not in _HEARTBEAT_EVENTS:
             return False
     return True
 

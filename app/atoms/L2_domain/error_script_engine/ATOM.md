@@ -6,7 +6,7 @@ Tx: none
 CLI: none
 Tool: set_error_script
 Test File: tests/atoms/test_L2_error_script_engine.py
-Verified At: 2026-12-14 06:20 Asia/Saigon
+Verified At: 2026-12-14 15:51 Asia/Saigon
 Passed: `25/25` (offline only, no rollout)
 
 ## 1. Trách Nhiệm Nguyên Tử
@@ -26,6 +26,7 @@ Chuẩn hóa và hợp lệ hóa Error Script đa định dạng (`standard`, `p
   - `sanitize_error_message(message: str | BaseException | None, *, known_secrets: Iterable[str] = (), max_length: int = 2000) -> str`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- Với `failure_kind=openai_low_cache_paused`, giữ quy tắc `429` của leg và custom rule đã khớp. Không thử lại credential vừa bị tạm dừng, không khóa chết key và không ghi cooldown vào SQLite. Caller ghi thời hạn vào `cache_pause` theo generation. Giữ trần lượt gửi và lệnh dừng của script.
 - P06: `guard_stream_failure` giữ nguyên script của leg. Chỉ 401 upstream xác nhận `USER_INACTIVE` được đi theo `key_exhausted`. Dừng khi 401 mơ hồ, từ chối payload/policy, terminal chưa rõ hoặc chạm giới hạn. Tôn trọng 429, quota provider, turn limit, loop và relay đã phân loại. Không cho custom rule phạt key khi bắt buộc đổi leg trong hồ sơ mới.
 - A route loop always skips custom rules, retries, credential mutations and key rotation. The global cap may still force stop.
 - `normalize_error_script`: giữ nguyên lớp rỗng tường minh (ví dụ `{"5xx": []}`) để `validate_error_script` bắt lỗi; từ chối tên lớp lỗi, action hoặc JSON không hợp lệ bằng `ErrorScriptValidationError`.

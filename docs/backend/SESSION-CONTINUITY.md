@@ -1,4 +1,22 @@
-# Session Continuity và Adaptive Failover — nh-router 0.8.10
+# Session Continuity và Adaptive Failover — nh-router 0.8.15
+
+## Tiếp tục DSH trong 0.8.15
+
+Khi `cli-dsh` bật replay và cần dựng bản sao độc lập, Router có thể bỏ reasoning mã hóa có `summary_text` hợp lệ sau lượt bị ngắt nếu có tin nhắn user tiếp theo hoặc lịch sử còn lại kết thúc bằng kết quả công cụ đã ghép cặp. Giữ các cập nhật ngữ cảnh, tin nhắn và kết quả. Vẫn từ chối summary lạ, tham chiếu trạng thái và công cụ thiếu cặp. Đường cùng issuer giữ nguyên.
+
+## Khôi phục ZCode trong 0.8.14
+
+Router ghi dấu nguồn của `encrypted_content` từ phản hồi Responses đã hoàn tất trong bộ nhớ theo client và phiên. Khi xác định được nguồn, Router giữ nguyên lịch sử cho đúng issuer. Tuyến tắt trên dây, leg tắt và provider tạm dừng không còn quyết định issuer mặc định. Cooldown, quota và giới hạn tạm thời vẫn giữ ràng buộc cũ.
+
+Khi chưa đặt `NH_RESPONSES_REPLAY_CLIENTS`, `cli-zcode` có thêm một cách phục hồi giới hạn. Nếu đầu dây bị tắt và mất toàn bộ hoặc một phần dấu nguồn, Router thử dựng bản độc lập trên issuer đầu còn bật phù hợp. Router bỏ phần mã hóa và ID cũ trên bản sao, kiểm tra lại lịch sử, các cặp công cụ, giao thức Responses và giới hạn sau dịch. Cache có thể giảm. Lịch sử thiếu hoặc còn tham chiếu từ xa bị chặn.
+
+Đặt biến trên tường minh sẽ thay thế mặc định này. `off` tắt dựng lại lịch sử. Nếu thêm `cli-zcode` vào danh sách, client sẽ dùng chính sách chuyển tuyến đầy đủ và giới hạn thời gian mô tả bên dưới. Cách phục hồi mặc định của ZCode giữ nguyên ngân sách đã cấu hình.
+
+## Phục hồi DSH trong 0.8.12
+
+`NH_RESPONSES_REPLAY_CLIENTS` nhận danh sách ID chính xác phân cách bằng dấu phẩy, mặc định `cli-dsh`. Dùng `off` để tắt. Router chỉ chuyển đổi Responses sang Responses. Với hồ sơ đang bật của client trong danh sách, CLI, REST và runtime cùng tính trần tổng 600 giây. Giữ hạn ngắn hơn nếu đã cấu hình. Khi chưa có phần dự phòng, dùng giá trị nhỏ hơn giữa 60 giây và 20% hạn nội dung đầu. Chỉ giữ phần đó khi có provider khác đủ điều kiện. Không cộng thêm vào deadline. Các giới hạn lưu trong DB không thay đổi.
+
+`NH_LOW_CACHE_PAUSE_S` là số giây dự phòng khi `Retry-After` thiếu hoặc sai, mặc định 60. Giới hạn hiệu lực 1–3600 giây. Trạng thái theo provider, credential và thế hệ key có hiệu lực trong tiến trình. Sau hạn, một request thật được thử trong cửa sổ 60 giây. Không gửi probe nền. [Hồ sơ và giới hạn](../investigations/cases/INV-20261214-004-dsh-replay.md).
 
 **Trạng thái:** `APPROVED / IMPLEMENTED` (offline verified, chưa rollout live).
 **Phạm vi:** toàn router — mọi client, provider, model, template, leg và 4 giao thức (`openai_responses`, `openai`, `anthropic`, `gemini`), cả stream lẫn non-stream.
@@ -210,7 +228,7 @@ Ràng buộc:
 - Retry cùng `(leg_id, cred_id)` trước (Cache-Safe Priority #1); chỉ cooldown key theo ngưỡng hiện hành.
 - Không mutate snapshot, template, catalog, credential health vì một request.
 - Không đổi model ngoài chain và policy; không bỏ qua capability gate, output/context gate, turn limit, `time_lock`, hook, sub-chain.
-- `encrypted_content`: `IssuerFence` ghim issuer hiệu lực đầu tiên; candidate khác issuer bị loại **trước** dispatch, không gửi payload sai chủ.
+- `IssuerFence` ghim issuer của `encrypted_content`. Chỉ chuyển tuyến khác issuer với bản sao độc lập đã qua kiểm tra, không mang ciphertext, tham chiếu từ xa hoặc tool chưa đủ kết quả. Ngoài danh sách replay vẫn loại nhánh khác issuer trước dispatch.
 - Không có provider độc lập hợp lệ → dùng hết ngân sách còn lại theo policy, không bịa đường khác.
 
 ## 6. Shared classifier (P0.3)

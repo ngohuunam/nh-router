@@ -1,5 +1,21 @@
 # Chỉ Mục Hồ Sơ Điều Tra Request & Sự Cố Live (`docs/investigations/`)
 
+> **2026-12-14** · [INV-20261214-011](cases/INV-20261214-011-dsh-summary.md) · DSH bị chặn trước khi gửi vì `unsupported_summary`.
+
+> **2026-12-14** · [INV-20261214-010](cases/INV-20261214-010-history-turn-coverage.md) · Ghép được H với 16 lần gửi Responses. Ba lần dựng lại giảm số mục mà giữ H. Còn thiếu cặp có xác nhận nén từ client.
+
+> **2026-12-14** · [INV-20261214-009](cases/INV-20261214-009-history-turn-evidence.md) · Hai cặp request trước và sau nén đều kết thúc 200. Wire cũ thiếu dữ liệu để tính lại H.
+
+> **2026-12-14** · [INV-20261214-008](cases/INV-20261214-008-zcode-issuer.md) · ZCode bị chặn trước khi gửi do ghim issuer vào XING-9 đang tắt. Đã vá trong mã nguồn 0.8.14.
+
+> **2026-12-14** · [INV-20261214-006](cases/INV-20261214-006-dsh-turn-history.md) · RL 45541 giữ turn 61. DSH đã nén hai lần trước đó. Các request tạo tiêu đề và báo cáo cũng dùng chung session.
+
+> **2026-12-14** · [INV-20261214-005](cases/INV-20261214-005-keyruo-session-turns.md) · KEYRUO-1 cùng key, hai phiên. RL 45550 gặp trần 100 lượt hội thoại sau khi XING-8 cũng báo cùng lỗi. RL 45541 hoàn tất.
+
+> **2026-12-14** · [INV-20261214-004](cases/INV-20261214-004-dsh-replay.md) · 38 request DSH, 58 lần gửi, 33 lần tạm dừng trên một credential. Phục hồi Responses an toàn trước commit, giữ 429 và chặn phát lặp sau commit trong 0.8.12.
+
+> **2026-12-14** · [INV-20261214-001](cases/INV-20261214-001-dsh-xing8-heartbeat-499.md) · RL 44893 ghi 499 sau 19 heartbeat. Bốn lần ngắt gần 300 giây cùng phiên và prefix đều có request mới cùng lượt hoàn tất sau đó.
+
 > **2026-12-13** · [INV-20261213-006](cases/INV-20261213-006-xing8-dsh-low-cache-paused.md) · DSH → XING-8 có 24 request liên tiếp dưới 45% trước 23:02:40, cache theo token 10,22%. RL 43103 gặp 429 `openai_low_cache_paused` sau mốc.
 
 > **2026-12-13** · [INV-20261213-005](cases/INV-20261213-005-typ1-chat-missing-done.md) · RL 42949 có `finish:stop` nhưng thiếu `[DONE]`. Đến RL 43050, TYP-1 có 7/7 SSE lỗi và 496/496 JSON thành công.
@@ -31,6 +47,17 @@ Select-String -Path "d:\Code\nh-router\docs\investigations\**\*.md","d:\Code\nh-
 
 | Mã INV | Ngày | Request mẫu / Phạm vi | Mã sự kiện / HTTP | Provider / Leg | Triệu chứng & Root Cause tóm tắt | Phán quyết | Hồ sơ |
 |---|---|---|---|---|---|---|---|
+| `INV-20261214-011` | 2026-12-14 | RL 46157–46208 | 400 `unsupported_summary` | cli-dsh | Tái hiện lượt ngắt thiếu phản hồi sau summary | ROUTER_OR_BRIDGE_BUG | [Chi tiết](cases/INV-20261214-011-dsh-summary.md) |
+| **`INV-20261214-010`** | `2026-12-14` | RL 45827–46079 | `NH_HISTORY_TURNS`, `NH_ISSUER_REPLAY`, 200 | XING-8 | 16 số đo trước gửi khớp 16 lần gọi. Ba lần `compatible_without_summary` giữ H dù bỏ 9 mục mỗi lần | Chưa phân định quy tắc upstream sau nén | [Chi tiết](cases/INV-20261214-010-history-turn-coverage.md) |
+| **`INV-20261214-009`** | `2026-12-14` | RL 44880–44881, 45228 và 45232 | 200, thiếu `NH_HISTORY_TURNS` | XING-8 | Log trước 0.8.13 thiếu H ở cả hai phía mỗi lần nén | Chưa phân định cách upstream đếm | [Chi tiết](cases/INV-20261214-009-history-turn-evidence.md) |
+| **`INV-20261214-008`** | `2026-12-14` | RL 45742, 45743, 45746, 45757, 45787 | 400 `replay_blocked` | XING-9 / KEYRUO-2 | Ghim issuer từ tuyến đang tắt, không gửi được trên cả ba tuyến còn lại | `ROUTER_OR_BRIDGE_BUG` | [Chi tiết](cases/INV-20261214-008-zcode-issuer.md) |
+| **`INV-20261214-007`** | `2026-12-14` | `req-9a70284d058d46eaba03a462a74db0bc` RL 45719–45722 | 503 `billing_service_error` → 502 | XING-8 | `issuer_mismatch` chặn key kế và cả ba leg. RL 45722 đi thẳng KEYRUO-1 sau r103 | `UPSTREAM_CAPACITY_OR_POLICY_LIMIT` | [Chi tiết](cases/INV-20261214-007-xing8-billing-issuer.md) |
+| **`INV-20261214-006`** | `2026-12-14` | RL 45541, 44880–44881, 45228–45232 | 200, `NH_WIRE_TRACE` | XING-8, KEYRUO-1 | `turn_id` tính lại theo input. Hai lần `compress` có xác nhận từ DSH | `CLIENT_INBOUND_ISSUE` | [Chi tiết](cases/INV-20261214-006-dsh-turn-history.md) |
+| **`INV-20261214-005`** | `2026-12-14` | RL 45550 và 45541 | `NH_TURN_LIMIT_REACTIVE` 400 → 502 và 200 | `prov-keyruo-com` / `KEYRUO-1` | Upstream báo 100 model turns theo hội thoại. Router đánh dấu credential trong một prompt | `UPSTREAM_CAPACITY_OR_POLICY_LIMIT` | [Chi tiết](cases/INV-20261214-005-keyruo-session-turns.md) |
+| **`INV-20261214-004`** | `2026-12-14` | RL 45144–45153, 45128 | 429, `issuer_mismatch`, `post_commit_failure` | `XING-8` | Retry sau tạm dừng và thiếu bản dự phòng độc lập. Lỗi sau commit cần kết thúc an toàn | `ROUTER_OR_BRIDGE_BUG` | [Chi tiết](cases/INV-20261214-004-dsh-replay.md) |
+| **`INV-20261214-003`** | `2026-12-14` | `req-776da6362f3748a7995027cdc8f4f5eb` (RL 45209) | `NH_GATE_BLOCKED_LEG` → 200 | `prov-xingchi-api` / `XING-8` | A disabled, B còn 97,865 giây cooldown tại 15:14:38. KEYRUO-1 hoàn tất lúc 15:17:41 | `EXPECTED_ROUTING_BEHAVIOR` | [INV-20261214-003](cases/INV-20261214-003-xing8-no-available-key.md) |
+| **`INV-20261214-002`** | `2026-12-14` | `req-711966af3a034836bccdb1459653465d` (RL 45128) | 429 `openai_low_cache_paused` → 502 | `prov-xingchi-api` / `XING-8` | Key B còn cooldown 21,85 giây. RL 45129 ghi `next_key` nhưng `issuer_mismatch` chặn trước khi gửi. RL 45131 dùng B thành công | `UPSTREAM_CAPACITY_OR_POLICY_LIMIT` | [INV-20261214-002](cases/INV-20261214-002-xing8-429-next-key.md) |
+| **`INV-20261214-001`** | `2026-12-14` | `req-542291ba67684f3aaedd59a12515d384` (RL 44893) | 499 `downstream_disconnect` · `NH_REQUEST_RECOVERY_EXHAUSTED` | `prov-xingchi-api` / `XING-8` | 3 lần gửi cùng cặp, 19 heartbeat, chưa có nội dung. Downstream ngắt sau 298,747 s khi còn hơn 301 s. Nghi hết hạn chờ của client. RL 44896 cùng lượt trả 200 | `CLIENT_INBOUND_ISSUE` · đối chiếu log client | [INV-20261214-001](cases/INV-20261214-001-dsh-xing8-heartbeat-499.md) |
 | **`INV-20261213-006`** | `2026-12-13` | `req-aa2725aeb2c2413e99165e988451de7c` (RL 43101) | 200 · sau mốc 429 `openai_low_cache_paused` | `prov-xingchi-api` / `XING-8` | DSH 24/24 dưới 45%, 3 phiên cùng key, cache theo token 10,22%. Chưa xác định nguyên nhân giảm cache | `UPSTREAM_CAPACITY_OR_POLICY_LIMIT` cho 429 | [INV-20261213-006](cases/INV-20261213-006-xing8-dsh-low-cache-paused.md) |
 | **`INV-20261213-005`** | `2026-12-13` | `req-19c20eadea584bfba366339df4e546ab` (RL 42949) | 502 `stream_error` · `missing_done_sentinel` | `prov-opentyphoon-free` / `TYP-1` | 4 text delta rồi `finish:stop`, thiếu `[DONE]` sau commit. 3/3 cùng phiên, 7/7 SSE trên 5 phiên lỗi. 8 mô phỏng tách cảnh báo `provider_specific_fields` | `UPSTREAM_PROXY_RELAY_DRIFT` + `EXPECTED_ROUTING_BEHAVIOR` · `KEEP_WARNING` | [INV-20261213-005](cases/INV-20261213-005-typ1-chat-missing-done.md) |
 | **`INV-20261213-004`** | `2026-12-13` | `req-8c716e73393a4a6f97166a0af2097351` (RL 42680) | 504 `buffer_time_limit` · `upstream_timeout_pre_byte` | `prov-xingchi-api` / `XING-8` | 2.186 frame, chưa có terminal. Buffered ép dừng khi còn 479,910 giây chờ nội dung. 7/32 lỗi cùng phiên và leg | `EXPECTED_ROUTING_BEHAVIOR` + `ROUTER_OR_BRIDGE_BUG` ở nhãn Wire, đã vá source 0.8.4 | [INV-20261213-004](cases/INV-20261213-004-xing8-buffer-time-limit.md) |
@@ -61,6 +88,16 @@ Select-String -Path "d:\Code\nh-router\docs\investigations\**\*.md","d:\Code\nh-
 
 | Triệu chứng / `event_code` / Trạng thái gặp phải | Ý nghĩa kỹ thuật cần kiểm tra ngay | Hồ sơ / Mã đối chiếu |
 |---|---|---|
+| `unsupported_summary` | Kiểm tra thứ tự summary và phản hồi khi replay, số lần gửi và lịch sử công cụ | [INV-20261214-011](cases/INV-20261214-011-dsh-summary.md) |
+| `NH_HISTORY_TURNS` có `reused=false` và số mục upstream giảm | So `client_req` với `upstream_req` trong từng request và kiểm tra `NH_ISSUER_REPLAY` trước khi suy luận về nén | [INV-20261214-010](cases/INV-20261214-010-history-turn-coverage.md) |
+| Thiếu `NH_HISTORY_TURNS` khi đối chiếu trước và sau nén | Kiểm tra `NH_SYS_STARTUP`, ghép `upstream_req` theo từng attempt. `item_types` không giữ thứ tự | [INV-20261214-009](cases/INV-20261214-009-history-turn-evidence.md) |
+| 400 `replay_blocked`, `issuer_mismatch`, `dispatch_count=0` | Kiểm tra tuyến đầu đã tắt, thứ tự `bind` và lịch sử Responses của client | [INV-20261214-008](cases/INV-20261214-008-zcode-issuer.md) |
+| 503 `billing_service_error`, path dừng ở `next_key` | Kiểm tra `NH_REQUEST_DEADLINE_PRESSURE` theo `leg_id`. `issuer_mismatch` có thể chặn mọi leg trước HTTP dù còn thời gian | [INV-20261214-007](cases/INV-20261214-007-xing8-billing-issuer.md) |
+| `turn_id` lùi trong cùng `x-session-id` | Tách request phụ theo `tool_count`, đối chiếu `client_req` với sự kiện `compress` và nguồn `turn_source` | [INV-20261214-006](cases/INV-20261214-006-dsh-turn-history.md) |
+| Cùng key có phiên gặp `session_turn_limit_exceeded` ngay lần đầu đổi tuyến, phiên khác vẫn 200 | So lịch sử từng phiên, mã lỗi từng `upstream_call` và `limit_scope` của `NH_TURN_LIMIT_REACTIVE` | [INV-20261214-005](cases/INV-20261214-005-keyruo-session-turns.md) |
+| `NH_UPSTREAM_RATE_LIMIT`, `NH_ISSUER_REPLAY`, `issuer_mismatch` | So status gốc, delay, `replay_mode`, `replay_blocked_reason`, số lần gửi và mốc commit | [INV-20261214-004](cases/INV-20261214-004-dsh-replay.md) |
+| `NH_GATE_BLOCKED_LEG`: “Không có key/OAuth khả dụng” dù leg có credential | So sánh `status` và cooldown của từng key tại timestamp `NH_GATE_BLOCKED_LEG`, không phải lúc request hoàn tất. Key bị `disabled` không được xét; key active vẫn bị bỏ qua khi cooldown chưa hết | [INV-20261214-003](cases/INV-20261214-003-xing8-no-available-key.md) |
+| 499 sau 19 heartbeat, `attempts=[]` dù `dispatch_count>0` | Tra `leg_id` và `provider_id` ở sự kiện continuity cuối. So `first_semantic_content_ms`, `cancellation_source`, thời gian còn lại và request kế tiếp cùng turn. SSE comment có thể không đặt lại bộ đếm chờ của client | [INV-20261214-001](cases/INV-20261214-001-dsh-xing8-heartbeat-499.md) |
 | Cache dưới 45% liên tiếp, 429 `openai_low_cache_paused` | Tách giờ log và giờ attempt, so tổng cached/input theo phiên, kiểm tra mã trong `request_attempts.error_message`. Trường `prompt_cache_key` có mặt chưa chứng minh giá trị giữ nguyên | [INV-20261213-006](cases/INV-20261213-006-xing8-dsh-low-cache-paused.md) |
 | Chat SSE `missing_done_sentinel`, `completed=true` kèm `post_commit_failure` | So `finish_reason` với `[DONE]` và `terminal_seen`. Kiểm tra riêng JSON, tap và replay. Cảnh báo `provider_specific_fields` vẫn xuất hiện ở mẫu hoàn tất | [INV-20261213-005](cases/INV-20261213-005-typ1-chat-missing-done.md) |
 | `buffer_time_limit` sau 120 giây, Wire báo `upstream_timeout_pre_byte` | So `first_upstream_byte_ms`, `terminal_seen`, `heartbeat_count` và `deadline_remaining_ms`. Giới hạn buffered có thể hết sau khi nhận dữ liệu và trước khi commit nội dung | [INV-20261213-004](cases/INV-20261213-004-xing8-buffer-time-limit.md) |

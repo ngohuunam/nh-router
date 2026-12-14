@@ -5,10 +5,11 @@ function bodies. It reports before/after SHA256 equality; no installed files,
 configuration, provider calls or live runtime state are changed.
 """
 import asyncio
+import json
 
 import pytest
 
-from app.atoms.L3_protocol_bridge.stream_terminal_error import format_terminal_sse_error
+from app.atoms.L3_protocol_bridge.stream_terminal_error import format_terminal_sse_error, rate_limit_error
 from tests.sdk.stream_recovery_fixture import installed_sdk_probe, live_wire, response_frames
 
 
@@ -62,12 +63,17 @@ def sdk_result():
                 "wire": asyncio.run(live_wire(tap=tap, error=error)).decode()})
     cases.append({"name": "truncated", "wire": b"".join(response_frames()[:-1]).decode()})
     cases.append({"name": "completed", "wire": b"".join(response_frames(marker="SUCCESS_ONLY", success=True)).decode()})
+    code = 'openai_low_cache_paused'
+    cases.append({'name': 'pause_http', 'httpStatus': 429, 'wire': json.dumps(rate_limit_error('openai_responses', code, 37))})
+    cases.append({'name': 'pause_sse', 'wire': format_terminal_sse_error('openai_responses',
+                  {'code': code, 'type': 'permission_error'}, headers={'retry-after': '37'}).decode()})
     return installed_sdk_probe(cases)
 
 
 def test_sdk_is_installed_original_and_baseline_proves_failure(sdk_result):
-    assert sdk_result["versions"]["sdk"] == "1.3.0"
-    assert sdk_result["versions"]["adapter"] == "0.2.2-rc.5"
+    versions = sdk_result['versions']
+    assert (versions['sdk'], versions['adapter']) in {('1.3.0', '0.2.2-rc.5'), ('1.9.0', '0.3.0-rc.1')}
+    assert sdk_result['hashes_before'] == sdk_result['hashes_after']
     assert sdk_result["versions"]["electron"]
     assert all(len(value) == 64 for value in sdk_result["hashes"].values())
     baseline = sdk_result["results"][0]
@@ -75,6 +81,16 @@ def test_sdk_is_installed_original_and_baseline_proves_failure(sdk_result):
     assert baseline["calls"] == 1
     assert finish["reason"]["kind"] == "error"
     assert finish["reason"]["failure"]["code"] == "PI_AI_ERROR"
+
+
+@pytest.mark.parametrize('name', ['pause_http', 'pause_sse'])
+def test_installed_sdk_maps_policy_pause_to_rate_limit(sdk_result, name):
+    case = next(row for row in sdk_result['results'] if row['name'] == name)
+    assert case['calls'] == 1
+    finish, = [chunk for chunk in case['chunks'] if chunk['type'] == 'finish']
+    assert finish['reason']['kind'] == 'error'
+    assert finish['reason']['failure']['code'] == 'RATE_LIMIT'
+    assert '37 seconds' in finish['reason']['failure']['message']
 
 
 @pytest.mark.parametrize("tap", [False, True])

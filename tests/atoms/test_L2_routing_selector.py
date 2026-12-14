@@ -676,7 +676,9 @@ def test_r2_regression_stream_error_shorthand_and_preset_switch_and_edge_fallbac
     assert view_part["legs_by_id"]["A-1"]["error_script"]["429"] == [{"action": "stop"}]
     assert simulate(view_part, template_id="tpl-chuan", simulated_failures={"A-1": "5xx"}).leg_id == "A-2"
     res_429_stop = simulate(view_part, template_id="tpl-chuan", simulated_failures={"A-1": "429"})
-    assert res_429_stop.final_status == 502 and len(res_429_stop.steps) == 1
+    assert res_429_stop.final_status == 429 and len(res_429_stop.steps) == 1
+    assert res_429_stop.outcome_category == 'final_error'
+    assert res_429_stop.steps[0]['result'] == '429' and res_429_stop.steps[0]['reason'].endswith('-> stop')
 
     # Minor #3: empty error_script={} falls back to leg's error_script_preset (e.g., fail_fast)
     cat_ff = copy.deepcopy(cat)

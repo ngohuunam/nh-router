@@ -39,6 +39,7 @@ class RequestBudget:
         self.attempt_start = started
         self.attempt_budget = None
         self.first_header = self.first_byte = self.first_semantic = self.last_semantic = None
+        self.upstream_headers_at = self.commit_at = self.observed_semantic = None
         self.disconnect_time = None
         self.reason = self.cancel_source = self.provider = self.leg = ''
         self.dispatches = self.beats = 0
@@ -56,6 +57,7 @@ class RequestBudget:
         self.tool = self.completed = False
         self.finished = False
         self.reserve = 0.0
+        self.replay_route = None
         self.header_callback = None
         self.outcome = ''
 
@@ -79,9 +81,11 @@ class RequestBudget:
         return max(0.0, min(self.remaining(), self.attempt_end - self.clock()))
 
     def primary_end(self, provider: str, leg: str, backup: bool) -> float:
-        end = min(self.first_end, self.started + self.policy.cap(provider, leg))
         reserve = self.policy.independent_provider_reserve_s if backup else 0
-        return end - reserve
+        cap_end = self.started + self.policy.cap(provider, leg)
+        if self.replay_route is not None and self.replay_route.enabled:
+            return min(self.first_end - reserve, cap_end)
+        return min(self.first_end, cap_end) - reserve
 
     def skip(self, provider: str, backup: bool, leg: str = '') -> bool:
         if provider in self.loops:
@@ -170,6 +174,8 @@ class RequestBudget:
     def semantic(self, kind: str) -> None:
         self.headers()
         self.last_semantic = self.clock()
+        if self.commit_at is None:
+            self.commit_at = self.last_semantic - self.started
         if self.first_semantic is None:
             self.first_semantic = self.last_semantic - self.started
         self.tool |= kind == 'tool'
@@ -196,6 +202,7 @@ class RequestBudget:
         if self.finished:
             return
         self.finished = True
+        self.replay_route = None
         if self.sent_provider:
             self.provider = self.sent_provider
         if status == 499 and not self.cancel_source:
@@ -212,13 +219,15 @@ class RequestBudget:
         if not outcome:
             if status < 400:
                 outcome = 'recovered' if self.dispatches > 1 else 'success'
-            elif self.first_semantic is not None:
+            elif self.commit_at is not None:
                 outcome = 'post_commit_failure'
             elif self.reason == 'upstream_route_loop':
                 outcome = 'route_loop'
             else:
                 outcome = self.reason or 'no_candidate'
         self.event(code, recovery_mode=mode, recovery_outcome=outcome, status_code=status, first_header_ms=_ms(self.first_header),
+                   first_upstream_headers_ms=_ms(self.upstream_headers_at), downstream_commit_ms=_ms(self.commit_at),
+                   first_observed_semantic_ms=_ms(self.observed_semantic),
                    first_upstream_byte_ms=_ms(self.first_byte), first_semantic_content_ms=_ms(self.first_semantic),
                     downstream_idle_ms=_ms(self.clock() - (self.last_semantic if self.last_semantic is not None else self.started)),
                    heartbeat_count=self.beats, semantic_committed=self.first_semantic is not None,

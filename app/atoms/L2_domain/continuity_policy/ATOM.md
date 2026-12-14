@@ -9,6 +9,8 @@ Test File: tests/atoms/test_L2_continuity_policy.py
 Verified At: 2026-12-14 07:47 Asia/Saigon
 Passed: 33/33 (P09, ngoại tuyến)
 
+0.8.12 áp trần 600 giây và dự phòng cho client replay trong `resolve_policy`, đồng nhất runtime, REST và CLI. Không thay override đã lưu.
+
 P09 dùng chung `StreamDelivery` từ L0 với SQLite, giữ đường import cũ và hỗ trợ xuất object JSON qua `as_dict()`.
 
 Parse strict NH_SESSION_CONTINUITY JSON into immutable client settings. Validate identifiers, finite positive deadlines, reserve, transport margin and dispatch limits. Provider and leg attempt caps only tighten a request. Reject invalid data before IO.

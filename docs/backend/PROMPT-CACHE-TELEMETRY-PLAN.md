@@ -4,23 +4,27 @@ Lập ngày 14/12/2026 tại `D:\Code\nh-router`. Trạng thái **đề xuất**
 
 ## Điểm bắt đầu
 
+**Khi chạy bằng DSH Autopilot**, chỉ làm mã Host giao. Đọc Quy ước chung, mục chi tiết đúng mã và Điều kiện dừng. Giữ tệp kế hoạch ở chế độ chỉ đọc, gửi bàn giao qua `autopilot_report` và theo dõi kết quả trên dashboard. Phần hướng dẫn dán prompt và sửa bảng dưới đây chỉ dành cho phiên thủ công. Không commit, push, sửa DB live hay gọi provider trong cả hai chế độ.
+
+Ở chế độ `handoff`, Host không chạy lại test. Khi hoàn tất, gửi `ready_for_review` với `remaining: []` để mở phiên mới cho bước kế tiếp. Dùng `checkpoint` khi cần tiếp tục cùng mã hoặc `blocked` khi cần can thiệp. Chỉ chế độ `verified` yêu cầu marker `prompt_cache_sNN` trong tên hàm hoặc tệp test để Host chọn đúng bộ kiểm tra.
+
 Dán cùng một prompt vào mỗi **session mới** trong dự án. Đọc bảng từ trên xuống, mỗi lần làm đúng một phần. Có thể thay “phần tiếp theo” bằng mã cụ thể để tiếp tục một phần dở dang.
 
 ```text
 Triển khai phần tiếp theo trong D:\Code\nh-router\docs\backend\PROMPT-CACHE-TELEMETRY-PLAN.md. Đọc quy ước chung, dòng bàn giao và đúng mục S đầu tiên chưa xong. Kiểm tra điều kiện đầu vào trên working tree, làm đúng một phần, test và cập nhật bảng cùng dòng bàn giao trong file này rồi dừng. Không tự commit, push, sửa DB live hay gọi provider.
 ```
 
-| Xong | Mã | Kết quả cần bàn giao | Cần có |
+| Xong | Mã | Phạm vi phiên | Điều kiện hoàn thành |
 |---|---|---|---|
-| [ ] | S01 | Nguồn và trạng thái usage cuối, phân biệt thiếu với 0 | Bắt đầu tại đây |
-| [ ] | S02 | Fingerprint cache key, tools và system | S01 |
-| [ ] | S03 | Đo prefix chung, vị trí thay đổi và độ phủ lịch sử | S02 |
-| [ ] | S04 | Gắn fingerprint, thời gian và mức đồng thời vào từng lần gửi | S03 |
-| [ ] | S05 | Thống kê đa chiều theo cửa sổ và so sánh trong session | S01, S04 |
-| [ ] | S06 | CLI `nhctl logs cache` cho tổng hợp, phân nhóm và so sánh | S05 |
-| [ ] | S07 | Phân loại dấu hiệu cache thấp và ước lượng khả năng tái sử dụng | S06 |
-| [ ] | S08 | Theo dõi chặn, reset và lần quay lại leg gốc | S07 |
-| [ ] | S09 | Kiểm thử tích hợp, đo chi phí và nghiệm thu độc lập | S08 |
+| [ ] | S01 | Nguồn và trạng thái usage cuối, phân biệt thiếu với 0 | Đọc và đáp ứng mục S01 và Quy ước chung trong docs/backend/PROMPT-CACHE-TELEMETRY-PLAN.md. Kiểm chứng JSON, SSE, retry và disconnect. |
+| [ ] | S02 | Sau S01, tạo fingerprint cache key, tools và system | Đọc và đáp ứng mục S02 và Quy ước chung trong docs/backend/PROMPT-CACHE-TELEMETRY-PLAN.md. Kiểm chứng phân tách client, epoch và không lộ nội dung. |
+| [ ] | S03 | Sau S02, đo prefix chung, vị trí thay đổi và độ phủ lịch sử | Đọc và đáp ứng mục S03 và Quy ước chung trong docs/backend/PROMPT-CACHE-TELEMETRY-PLAN.md. Kiểm chứng giới hạn đo và độ phủ từng phía. |
+| [ ] | S04 | Sau S03, gắn fingerprint, thời gian và mức đồng thời vào từng lần gửi | Đọc và đáp ứng mục S04 và Quy ước chung trong docs/backend/PROMPT-CACHE-TELEMETRY-PLAN.md. Kiểm chứng từng lần gửi, RC11 và giải phóng bộ đếm. |
+| [ ] | S05 | Sau S01 và S04, thống kê đa chiều theo cửa sổ và so sánh trong session | Đọc và đáp ứng mục S05 và Quy ước chung trong docs/backend/PROMPT-CACHE-TELEMETRY-PLAN.md. Kiểm chứng thứ tự, tỷ lệ và độ phủ trên SQLite tạm. |
+| [ ] | S06 | Sau S05, thêm CLI `nhctl logs cache` cho tổng hợp, phân nhóm và so sánh | Đọc và đáp ứng mục S06 và Quy ước chung trong docs/backend/PROMPT-CACHE-TELEMETRY-PLAN.md. Kiểm chứng text, JSON, filter và giới hạn. |
+| [ ] | S07 | Sau S06, phân loại dấu hiệu cache thấp và ước lượng khả năng tái sử dụng | Đọc và đáp ứng mục S07 và Quy ước chung trong docs/backend/PROMPT-CACHE-TELEMETRY-PLAN.md. Kiểm chứng phân loại và xử lý thiếu bằng chứng. |
+| [ ] | S08 | Sau S07, theo dõi chặn, reset và lần quay lại leg gốc | Đọc và đáp ứng mục S08 và Quy ước chung trong docs/backend/PROMPT-CACHE-TELEMETRY-PLAN.md. Kiểm chứng các chuyển trạng thái và bảo toàn routing. |
+| [ ] | S09 | Sau S08, kiểm thử tích hợp, đo chi phí và nghiệm thu độc lập | Đọc và đáp ứng mục S09 và Quy ước chung trong docs/backend/PROMPT-CACHE-TELEMETRY-PLAN.md. Bàn giao benchmark, đối chứng và giới hạn kiểm chứng. |
 
 **Bàn giao gần nhất** — Chưa có phần code nào hoàn tất. Bắt đầu S01. Cuối mỗi session thay dòng này bằng `mã | ngày | version | đường dẫn và symbol đã đổi | test/build thực chạy | còn vướng | mã kế`. Giữ kết quả chi tiết trong `ATOM.md` và changelog. Nếu chưa xong, để `[ ]` và ghi bước tiếp tục của chính mã đó.
 

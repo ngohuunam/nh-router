@@ -70,7 +70,7 @@ def _sim_copy(obj: Any, creds: Sequence[Any] | None = None) -> dict[str, Any]:
 def _fail_result(
     cls: Any, ps: str, pf: str, steps: list[dict[str, str]], leg_id: str | None, tid: str | None, cid: str | None, rt: str,
 ) -> SimResult:
-    st = cls.status_code if cls.is_client_4xx else (504 if cls.error_class == "timeout" else 502)
+    st = cls.status_code if cls.is_client_4xx or cls.status_code == 429 else (504 if cls.error_class == "timeout" else 502)
     return SimResult(st, "client_4xx" if cls.is_client_4xx else "final_error", ps, pf, steps, leg_id, "", False, cls.reason, tid, cid, rt)
 
 def _simulate_leg_loop(

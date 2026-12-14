@@ -31,6 +31,7 @@ from app.atoms.L3_protocol_bridge.bridge_client_pool import get_protocol_sidecar
 from app.atoms.L3_protocol_bridge.bridge_diagnostics import emit_attempt_bridge_warnings
 from app.atoms.L3_protocol_bridge.inbound_adapter import (adapt_inbound_request, extract_user_prompt_preview,
     resolve_session_id, resolve_turn_id)
+from app.atoms.L3_protocol_bridge.replay_route import AttemptStore
 from app.atoms.L3_protocol_bridge.stream_live_sse import iter_live_sse_stream
 from app.atoms.L3_protocol_bridge.stream_recovery_budget import StreamRecoveryBudget, resolve_stream_recovery
 from app.atoms.L3_protocol_bridge.stream_log_flusher import (_JSON_HDRS, _SSE_HDRS, BridgedResponse, ShieldedLogFlusher,
@@ -111,6 +112,7 @@ async def bridge_proxy_request(
                 prior_session_turns=prior_turns,
             )
         with bind_log_context(session_id=sid, turn_id=tid):
+            sc = AttemptStore(sc, cid, sid)
             opts = replace(opts, session_id=sid, turn_id=tid, turn_source=turn_src)
             recovery = resolve_stream_recovery(opts, cid, sel, c_stream)
             profile = c_stream and budget.policy.stream is not None and not isinstance(recovery, StreamRecoveryBudget)
@@ -137,7 +139,7 @@ async def bridge_proxy_request(
                 try:
                     first = await gen.__anext__()
                 except StopAsyncIteration:
-                    return StreamConsumerResult(True, 200, live_iter=_PrimedStreamIter(None, None))
+                    return StreamConsumerResult(False, 502, error_message='Empty upstream stream', error_class='stream_error')
                 except StreamPreByteFailure as exc:
                     return StreamConsumerResult(False, exc.status_code, error_message=str(exc), warnings=exc.warnings,
                         error_wire_shape=exc.error_wire_shape, error_class=exc.error_class,
@@ -202,12 +204,10 @@ async def bridge_proxy_request(
                 usage, body, chunks, warns = None, out.raw_json, (), out.warnings
             else:
                 assert out.resolved_bridge is not None and out.effective_tx is not None and out.raw_json is not None
-                body, usage, tw = translate_non_stream_response(
-                    out.raw_json, up_proto=out.resolved_bridge.up_proto, src_proto=src_p, target_model=out.resolved_bridge.model_id,
-                    issuer_id=out.effective_tx.issuer_id, session_id=sid, sidecar=sc, unalias_tools=out.effective_tx.tool_alias_map,
-                    dst_caps=out.resolved_bridge.capabilities, client_caps=ccaps,
-                )
-                tw_extra, chunks, warns = tuple(tw), (), (*out.warnings, *tw)
+                translated = _non_stream(out.raw_json, out.resolved_bridge, out.effective_tx)
+                sc.apply()
+                body, usage, tw_extra = translated.body, translated.usage, translated.warnings
+                chunks, warns = (), (*out.warnings, *tw_extra)
             up_p = out.resolved_bridge.up_proto if out.resolved_bridge else "openai"
             if out.attempts or warns:
                 emit_attempt_bridge_warnings(

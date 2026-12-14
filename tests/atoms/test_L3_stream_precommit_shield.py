@@ -40,6 +40,7 @@ from app.atoms.L3_protocol_bridge.stream_precommit_shield import (
     PreCommitSseShield,
 )
 from app.atoms.L3_protocol_bridge.stream_post_byte_outcome import finalize_post_byte_stream_outcome
+from app.atoms.L3_protocol_bridge.stream_progress import semantic_kinds
 from app.atoms.L3_protocol_bridge.upstream_exec_types import AttemptTrace, ExecutionOptions, OpenUpstreamStream
 
 
@@ -602,3 +603,33 @@ def test_precommit_shield_holds_responsesapi_websocket_timing_until_real_delta()
     flushed = shield.accept(f_delta)
     assert shield.committed
     assert flushed == f_created + f_ws_timing + f_delta
+
+
+@pytest.mark.parametrize('payload', [
+    {}, {'usage': {'prompt_tokens': 1}}, {'usageMetadata': {'promptTokenCount': 1}},
+    {'type': 'response.refusal.delta', 'delta': ' '},
+    {'type': 'response.function_call_arguments.delta', 'delta': ''},
+    {'type': 'response.reasoning_summary_text.done', 'text': ''},
+    {'type': 'content_block_delta', 'delta': {'type': 'input_json_delta', 'partial_json': ''}},
+])
+def test_empty_metadata_is_held_without_losing_the_successful_prelude(payload):
+    frame = f'data: {json.dumps(payload)}\n\n'.encode()
+    shield = PreCommitSseShield()
+    assert semantic_kinds([frame.decode()]) == ()
+    assert shield.accept(frame) == b'' and not shield.committed
+    assert shield.accept(_F_TEXT_DELTA) == frame + _F_TEXT_DELTA
+
+
+@pytest.mark.parametrize('payload,kind', [
+    ({'type': 'response.output_item.added', 'item': {'type': 'computer_call'}}, 'tool'),
+    ({'type': 'response.output_item.added', 'item': {'type': 'custom_tool_call'}}, 'tool'),
+    ({'type': 'response.output_item.done', 'item': {'type': 'function_call', 'arguments': '{}'}}, 'tool'),
+    ({'type': 'content_block_start', 'content_block': {'type': 'text', 'text': 'start'}}, 'text'),
+    ({'type': 'content_block_start', 'content_block': {'type': 'thinking', 'thinking': 'start'}}, 'reasoning'),
+])
+def test_tool_and_content_starts_release_and_report_semantic_progress(payload, kind):
+    frame = f'data: {json.dumps(payload)}\n\n'.encode()
+    shield = PreCommitSseShield()
+    assert shield.accept(_F_CREATED) == b''
+    assert shield.accept(frame) == _F_CREATED + frame
+    assert semantic_kinds([frame.decode()]) == (kind,)

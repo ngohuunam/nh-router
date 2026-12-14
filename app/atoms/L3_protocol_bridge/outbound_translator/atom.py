@@ -46,7 +46,7 @@ from app.atoms.L3_protocol_bridge.outbound_wire_headers import (
     OutboundClientError,
     OutboundCredentialError,
     OutboundLegPolicyError,
-    _resolve_mock_headers,
+    resolve_issuer_id,
     _val,
     build_auth_headers,
     build_issuer_id,
@@ -55,7 +55,6 @@ from app.atoms.L3_protocol_bridge.outbound_wire_headers import (
     extract_provider_headers,
     merge_upstream_headers,
 )
-from app.config import get_settings
 
 @dataclass(frozen=True, slots=True)
 class OutboundTranslation:
@@ -101,17 +100,7 @@ def translate_for_attempt(
     base_url = str(_val(provider, "base_url", "") or "")
     auth_mode = str(_val(provider, "auth_mode", "api_key") or "api_key")
     prov_extra = _val(provider, "extra", {})
-    if isinstance(prov_extra, Mapping) and prov_extra.get("issuer_scope") == "provider":
-        base_issuer = f"{_val(provider, 'id', '') or leg_id}:shared"
-    else:
-        base_issuer = build_issuer_id(leg_id, cred_id)
-    allow_mock = (
-        get_settings().passthrough_mock_headers
-        if passthrough_mock_headers is None
-        else bool(passthrough_mock_headers)
-    )
-    mock_org = _resolve_mock_headers(inbound_headers, allow_mock).get("X-Mock-Org", "")
-    issuer_id = f"{base_issuer}@{mock_org}" if mock_org else base_issuer
+    issuer_id = resolve_issuer_id(provider, leg_id, cred_id, inbound_headers, passthrough_mock_headers)
     try:
         tx = translate_request(
             _payload_with_effort(original_payload, src_proto, reasoning_effort_override),

@@ -10,6 +10,29 @@ from app.atoms.L3_protocol_bridge.upstream_exec_types import ExecutionOptions
 from app.atoms.L3_protocol_bridge.upstream_http_probe import probe_http_get_json, probe_target_http, send_upstream_attempt
 
 
+async def test_history_uses_actual_rc11_payload_before_send():
+    from protocol_bridge import RequestTranslation
+    from app.atoms.L0_foundation.log_correlation import RequestEventCollector, bind_log_context
+
+    collector = RequestEventCollector()
+    observed = []
+
+    def handler(request):
+        observed.append([e['context']['history_model_turns'] for e in collector.snapshot()])
+        return httpx.Response(400 if len(observed) == 1 else 200, json={})
+
+    tx = RequestTranslation({'input': [{'type': 'reasoning'}, {'role': 'user'}]}, 'openai_responses')
+    recovered = RequestTranslation({'input': [{'role': 'user'}]}, 'openai_responses')
+    base = 'https://93.184.216.34'
+    with bind_log_context(collector=collector, request_id='req-one', attempt_no=1):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            result = await send_upstream_attempt(client, base + '/v1/responses', {}, tx.payload, False,
+                ExecutionOptions(ssrf_resolve_dns=False), tx=tx, base_url=base, base_headers={}, target_model='gpt-5',
+                recovery_fn=lambda *args, **kwargs: recovered)
+    assert result[1] == 200 and observed == [[1], [1, 0]]
+    assert [e['attempt_no'] for e in collector.snapshot()] == [1, 2]
+
+
 async def test_buffer_and_request_charge_only_actual_send_after_preparation():
     from app.atoms.L2_domain.continuity_policy import ContinuityPolicy
     from app.atoms.L2_domain.session_continuity import RequestBudget

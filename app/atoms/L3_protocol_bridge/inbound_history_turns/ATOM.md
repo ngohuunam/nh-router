@@ -6,13 +6,15 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_inbound_history_turns.py
-Verified At: 2026-11-28 16:38
+Verified At: 2026-12-14 21:05 Asia/Saigon
+Passed: `16/16` ngoại tuyến, gồm phân loại item dùng chung.
 
 ## 1. Trách Nhiệm Nguyên Tử
 Đếm số lượt mô hình (`assistant` / `model`) đã hoàn tất trong lịch sử hội thoại của payload đầu vào trên cả 4 giao thức (`openai`, `openai_responses`, `anthropic`, `gemini_v1beta`) bằng một lượt quét chỉ đọc (`O(N)`, zero-copy, không gọi `deepcopy`, không sửa payload — tuân thủ tuyệt đối `RC03` và Prompt Cache Safety `AGENTS.md §0.1`). Giúp `L1_persistence/turn_session_tracker` bù chính xác các lượt trước khi phiên đi qua `nh-router` (mid-session resume).
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
 - Export trong `__init__.py` (`__all__`):
+  - `classify_responses_item(item: Any) -> str` dùng chung phân loại `assistant_msg`, `assistant_other` và `boundary` với phép đo lịch sử.
   - `count_history_model_turns(src_proto: str, payload: Mapping[str, Any] | None) -> int`
 
 ## 3. Bất Biến & Quy Tắc Theo Giao Thức

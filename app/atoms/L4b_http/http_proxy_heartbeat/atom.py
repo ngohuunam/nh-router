@@ -83,5 +83,5 @@ class HeartbeatResponse(StreamingResponse):
             cause: dict[str, Any] = {'status_code': status}
             if isinstance(original, dict) and isinstance(code := original.get('upstream_code'), str):
                 cause['code'] = code
-            error = format_terminal_sse_error(self.protocol, cause)
+            error = format_terminal_sse_error(self.protocol, cause, headers=res.headers)
             await send({'type': 'http.response.body', 'body': error, 'more_body': False})

@@ -10,6 +10,7 @@ Verified At: 2026-12-14 Asia/Saigon
 Passed: `32/32` ngoại tuyến, gồm trần 1/2/3 cho RC11 live và script dừng đúng lượt cuối. Chưa rollout.
 
 ## 1. Trách Nhiệm Nguyên Tử
+0.8.12: dùng kế hoạch replay theo request, tách sidecar và giữ Retry-After khi hết ứng viên. Không dispatch sau khi hết hạn hay khi probe đã có chủ.
 Session Continuity: áp giới hạn trước prepare, send, prime và backoff. Loop chỉ loại failure domain trong request hiện tại. Giữ thứ tự và mọi gate khi chuyển provider.
 Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x credential)` (`RC04`) cùng `L2/error_script_engine`, bảo vệ SSRF & DNS-TOCTOU IP pinning (`L0/ssrf_net_guard`, `follow_redirects=False`), phục hồi đơn-lần HTTP 400 (`RC11`) cho live/JSON thông thường trước byte đầu (`await resp.aread()` + đóng stream cũ trước khi retry), tắt `RC11` khi `opts.stream_recovery_budget` tồn tại để giữ nguyên payload/cache identity, điều phối semaphore đồng thời cho SSE stream (`stream_max_concurrency` / `stream_slot_wait_sec` -> `503 StreamConcurrencyError`) với `OpenUpstreamStream.aclose()` giải phóng idempotent, đồng bộ SQLite credential/provider quota (`Tx: owner`) + `refresh_snapshot_from_db`, và passthrough JSON cho `/v1/images/generations`, `/v1/videos/generations`.
 
@@ -31,6 +32,7 @@ Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x crede
   - `async def execute_media_passthrough(endpoint_path: str, payload: Mapping[str, Any], selection: RouteSelection, *, http_client: httpx.AsyncClient | None = None, options: ExecutionOptions | None = None) -> UpstreamExecutionOutcome`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- `0.8.13` truyền số đo gốc của request tới `send_upstream_attempt` qua mọi lần thử, kể cả sau khi dựng lại lịch sử.
 - P08 truyền quyết định Error Script vào ngân sách để phân biệt lệnh dừng với trần tổng. Không đổi hành động, status hay số lần gửi.
 - P05: dùng số lần gửi thật để giới hạn tổng. Giữ bộ đếm riêng cho retry cùng cặp, giữ lượt cho backup hợp lệ và không mở thêm vòng retry sau RC11. Gate và lỗi trước khi gửi không trừ lượt.
 - Buffered recovery dùng `prepare_bounded_wire` + `bounded_send`: deadline/byte/dispatch budget dùng chung cho mọi retry/fallback; `recovery_fn` trả `None` để tắt RC11. `handle_attempt_failure` áp policy thay error script: transient đủ điều kiện có một same-pair retry trước gated fallback; denial dừng. Live đã commit không retry mạng. Xem [STREAM-RECOVERY](../../../../docs/backend/STREAM-RECOVERY.md).

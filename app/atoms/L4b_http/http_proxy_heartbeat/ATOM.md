@@ -15,6 +15,7 @@ Gửi comment SSE trong khi bridge chờ kết quả đầu tiên, chỉ ở đ�
 `HeartbeatResponse` nhận factory tạo tác vụ bridge, protocol, headers và `RequestBudget`. Sau một chu kỳ `heartbeat_s` vẫn chờ kết quả, gửi headers SSE 200 rồi comment `: keepalive` trực tiếp xuống client ngoài translator, shield và buffer. Nếu kết quả đã chốt, dừng heartbeat kể cả trong lúc lưu log. Một watcher giữ quyền đọc ASGI duy nhất.
 
 ## 3. Bất biến
+Sau heartbeat, `openai_low_cache_paused` giữ mã gốc và số giây `retry_after` trong một lỗi SSE duy nhất. Trước heartbeat, giữ 429 và header HTTP `Retry-After`.
 Không retry tại HTTP, không phát nội dung hoặc completion giả. Khi lỗi sau headers dùng duy nhất một terminal đúng protocol. Chờ cleanup của upstream và đóng iterator kể cả khi send lỗi, bị hủy hoặc client ngắt kết nối.
 
 P08 ghi nhận mốc headers khi ASGI gửi thành công `http.response.start`. Kiểm tra lại trạng thái bridge sau lần gửi này. Nếu bridge đã chốt kết quả trong lúc chờ, bỏ comment chưa gửi và chỉ chuyển tiếp nội dung hoặc lỗi SSE. Giữ nguyên hạn nội dung đầu và hạn tổng.

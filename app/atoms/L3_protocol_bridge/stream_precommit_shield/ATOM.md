@@ -5,7 +5,8 @@ Layer: L3_protocol_bridge
 Tx: owner
 CLI: none | Tool: none
 Test File: tests/atoms/test_L3_stream_precommit_shield.py
-Verified At: 2026-12-03
+Verified At: 2026-12-14 Asia/Saigon
+Passed: `31/31` (ngoại tuyến)
 
 ## 1. Trách Nhiệm Nguyên Tử
 Lá chắn đệm SSE trước khi cam kết byte đầu tiên (`PreCommitSseShield`) cho luồng SSE trực tiếp 4 giao thức (`openai_responses`, `openai`, `anthropic`, `gemini_v1beta`), hỗ trợ cả `tap_mode=True` và `tap_mode=False`, kèm telemetry zero-content về lần release bộ đệm. Từ `0.7.5`, bộ kết thúc hậu-byte `finalize_post_byte_stream_outcome` đã tách sang atom `L3_protocol_bridge/stream_post_byte_outcome`.
@@ -21,6 +22,7 @@ Lá chắn đệm SSE trước khi cam kết byte đầu tiên (`PreCommitSseShi
 - `is_holdable_sse_chunk(chunk: bytes, *, lead_text: str = "") -> tuple[bool, str]`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- Đệm metadata rỗng, usage đơn lẻ và delta rỗng đã nhận dạng trong trần cũ. Khi frame có tool thực, kể cả `response.output_item.done` đứng riêng, xả ngay. Không ghép stream mới vào byte đã phát.
 - Audit 0.7.6: tên event telemetry chỉ thuộc tập hữu hạn; mọi kiểu/chuỗi lạ thành `unknown`, không stringify payload. Luôn ưu tiên context/collector đã capture dù context hiện tại thuộc request khác.
 - Không bao giờ mất frame nội dung/vòng đời trên luồng 200 hợp lệ: `flush()` luôn trả toàn bộ frame còn trong đệm khi stream kết thúc sạch.
 - Telemetry tuyệt đối không đổi byte phát ra, không đổi số đếm đệm ngưỡng, không phá tiền tố prompt cache; `_record_commit` chạy SAU khi đã tính `out` và chỉ phát một lần (`self._reported`).
@@ -30,6 +32,7 @@ Lá chắn đệm SSE trước khi cam kết byte đầu tiên (`PreCommitSseShi
 - Context loss đã biết: khi shield được tạo ngoài context có collector và không set `tap_mode`, `tap_mode` là `null` trong telemetry — `stream_live_sse` luôn truyền cờ suy ra từ `rb.up_proto == inbound.src_proto and not tx.tool_alias_map`.
 
 ## 4. Kết Quả Kiểm Chứng
+- 2026-12-14, `31/31` ca của shield và `12/12` ca trong `tests/integration/test_sse_boundaries.py` đạt. Dùng stream giả lập, dịch trực tiếp và phát lại, SQLite tạm. Chưa kiểm chứng upstream thật.
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_stream_precommit_shield.py`
 - Passed: `19/19` PASS (`2026-12-03`, `atom.py`: `247` lines; gồm 5 regression audit 0.7.6).
 - Regression audit: foreign-context EOF giữ owner; bốn dạng `type` tùy ý qua live tap thành `unknown` trong telemetry và byte SSE giữ nguyên.

@@ -20,6 +20,7 @@ from app.atoms.L0_foundation.log_correlation import (
 )
 from app.atoms.L1_persistence.sqlite_tx import DbPath
 from app.atoms.L2_domain.cache_hit_guard import record_cache_usage
+from app.atoms.L2_domain.cache_pause import CACHE_PAUSE_CODE
 from app.atoms.L2_domain.error_script_engine import sanitize_error_message
 from app.atoms.L2_domain.routing_selector import RouteSelection
 from app.atoms.L3_protocol_bridge.bridge_diagnostics import (
@@ -29,7 +30,8 @@ from app.atoms.L3_protocol_bridge.inbound_adapter import InboundContext
 from app.atoms.L3_protocol_bridge.log_event_codec import extract_sse_error_status
 from app.atoms.L3_protocol_bridge.stream_log_flusher import ShieldedLogFlusher, StreamPreByteFailure, _build_log_bundle
 from app.atoms.L3_protocol_bridge.stream_post_byte_outcome import finalize_post_byte_stream_outcome
-from app.atoms.L3_protocol_bridge.stream_progress import LiveProgress
+from app.atoms.L3_protocol_bridge.stream_progress import LiveProgress, observe_semantic, semantic_kinds
+from app.atoms.L3_protocol_bridge.stream_recovery_budget import StagedSidecar
 from app.atoms.L3_protocol_bridge.stream_precommit_shield import PreCommitSseShield
 from app.atoms.L3_protocol_bridge.stream_sse_consumer import encode_sse_lines, merge_live_attempt_traces, sse_frame_separator
 from app.atoms.L3_protocol_bridge.stream_terminal_error import classify_terminal_stream_error, format_terminal_sse_error
@@ -67,7 +69,8 @@ async def iter_live_sse_stream(
     tr: Any = None
     stream_ok, err_msg, err_cls, aborted = False, "", "stream_error", False
     pending, shield = [], PreCommitSseShield(tap_mode=(rb.up_proto == inbound.src_proto) and not tx.tool_alias_map)
-    err_hit, err_done, tail_4, line_nonempty, prev_cr = False, False, b"", False, False
+    staged = StagedSidecar(sidecar)
+    tail_4, line_nonempty, prev_cr, ended = b"", False, False, False
     progress = LiveProgress(continuity)
     stream_t0 = time.perf_counter()
     try:
@@ -82,7 +85,7 @@ async def iter_live_sse_stream(
             )
         tr = create_stream_translator(
             rb.up_proto, inbound.src_proto, model_id=rb.model_id, issuer_id=open_stream.issuer_id,
-            session_id=inbound.session_id, include_usage=True, sidecar=sidecar,
+            session_id=inbound.session_id, include_usage=True, sidecar=staged,
             unalias_tools=tx.tool_alias_map, capabilities=rb.capabilities, dst_capabilities=client_caps,
             verify_outbound=True,
         )
@@ -90,51 +93,43 @@ async def iter_live_sse_stream(
             segs, line_nonempty, prev_cr = split_sse_segments(raw, line_nonempty, prev_cr)
             for seg, is_blank in segs:
                 frames = tr.feed_sse_bytes(seg)
-                if err_hit:
-                    if is_blank:
-                        err_done = True
-                        break
-                    continue
                 if tr.terminal_error is not None:
-                    err_msg, pre_exc = _pre_byte_term_error(tr, open_stream.known_secrets)
-                    if not progress.committed:
-                        shield.discard()
-                        pending.clear()
-                        raise pre_exc
-                    pending.clear()
-                    err_hit = True
-                    if is_blank:
-                        err_done = True
-                        break
-                    continue
+                    break
                 pending.extend(frames)
+                ended = is_blank and rb.up_proto == 'openai_responses' and tr.is_complete
+                if ended:
+                    break
                 if is_blank and pending:
+                    observe_semantic(continuity, pending)
                     if (b := shield.accept(encode_sse_lines(pending))):
                         progress.observe(b)
                         tail_4 = (tail_4 + b)[-4:]
                         yield b
                     pending.clear()
-            if err_done:
+            if tr.terminal_error is not None or ended:
                 break
         tail = tr.finalize()
-        if not err_hit and tr.is_complete and tr.terminal_error is None:
+        if tr.is_complete and tr.terminal_error is None:
             if (b := shield.flush() + encode_sse_lines((*pending, *tail))):
                 progress.observe(b)
                 yield b
             pending.clear()
             stream_ok = True
-        elif err_hit or tr.terminal_error is not None:
-            if not err_hit:
-                err_msg, pre_exc = _pre_byte_term_error(tr, open_stream.known_secrets)
-                if not progress.committed:
-                    shield.discard()
-                    raise pre_exc
+        elif tr.terminal_error is not None:
+            err_msg, pre_exc = _pre_byte_term_error(tr, own_secs)
+            if not progress.committed:
+                shield.discard()
+                raise pre_exc
             pending.clear()
             if (sep := sse_frame_separator(tail_4)):
                 yield sep
-            yield format_terminal_sse_error(inbound.src_proto, tr.terminal_error, known_secrets=own_secs)
+            yield format_terminal_sse_error(
+                inbound.src_proto, tr.terminal_error, known_secrets=own_secs, headers=open_stream.response.headers,
+            )
         else:
-            err_msg, pend_b = "Upstream stream truncated before completion", encode_sse_lines(pending)
+            err_msg = "Upstream stream truncated before completion"
+            # A dangling event/error line must not become a second downstream terminal.
+            pend_b = encode_sse_lines(pending) if semantic_kinds(pending) else b""
             if not progress.committed and pend_b:
                 pend_b = shield.accept(pend_b)
             if not progress.committed and not pend_b:
@@ -172,13 +167,13 @@ async def iter_live_sse_stream(
         yield format_terminal_sse_error(
             inbound.src_proto, terminal, message=err_msg,
             error_class=err_cls if terminal is not None or err_cls == "timeout" else wire_cls,
-            known_secrets=own_secs,
+            known_secrets=own_secs, headers=open_stream.response.headers,
         )
     except (asyncio.CancelledError, GeneratorExit):
         if progress.committed:
             if getattr(continuity, 'cancel_source', '') == 'router_deadline':
                 progress.expired, err_cls, err_msg = True, 'timeout', 'router_deadline'
-            elif tr is not None and tr.is_complete and tr.terminal_error is None and not err_hit and not pending:
+            elif tr is not None and tr.is_complete and tr.terminal_error is None and not pending:
                 stream_ok = True
             else:
                 aborted, stream_ok, err_cls, err_msg = True, False, "client_disconnected", "Client disconnected"
@@ -189,6 +184,8 @@ async def iter_live_sse_stream(
         with anyio.CancelScope(shield=True):
             try:
                 await open_stream.aclose()
+                if stream_ok:
+                    staged.apply()
             finally:
                 if progress.committed:
                     with bind_log_context(own_ctx, collector=own_col, active_secrets=own_secs):
@@ -203,6 +200,10 @@ async def iter_live_sse_stream(
                             terminal_error=tr.terminal_error if tr is not None else None,
                             err_msg=err_msg, ts=time.time(), duration_s=att_ms / 1000.0,
                         )
+                        if final_st == 429:
+                            err_cls = "429"
+                            if ec_code == CACHE_PAUSE_CODE:
+                                err_msg = ec_code
                         if continuity is not None:
                             continuity.finish(final_st, "live")
                         tr_w = tuple(tr.warnings) if tr is not None else ()

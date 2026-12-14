@@ -6,7 +6,7 @@ Tx: none
 CLI: nhctl draft simulate
 Tool: simulate
 Test File: tests/atoms/test_L2_routing_selector.py
-Verified At: 2026-12-07
+Verified At: 2026-12-14
 
 ## 1. Trách Nhiệm Nguyên Tử
 Giải mã client/template theo ID hoặc tên (ưu tiên ID), áp dụng overlay bản nháp (`leg_overrides`, `templates`, `client_assignments`, `client_renames`, `deleted_client_ids`) không ghi DB, lựa chọn chuỗi leg & credential khả dụng theo AND-Gate (`capability_and_gate`), và thực thi mô phỏng định tuyến + kịch bản lỗi (`error_script_engine`) dùng chung cho cả Data Plane (`L3`) và Control Plane (`M2.3`/`L4a_cli`/`L4b_http`).
@@ -35,6 +35,7 @@ Xuất khẩu tường minh trong `__init__.py` (`__all__`):
   - `simulate_routing(*, snapshot=None, draft_state=None, catalog=None, clients=(), conn=None, draft_id=None, client=None, client_id=None, template=None, template_id=None, request_type="TEXT_TOOL", profile=None, has_tool=False, estimated_context_tokens=0, requested_max_output=None, simulated_failures=None, at_utc=None, short_cooldown_wait_s=...) -> SimResult`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- Khi Error Script dừng hoặc hết tuyến sau HTTP 429, `final_status` là 429 và `outcome_category` là `final_error`. Kết quả của tuyến được gửi sau vẫn có quyền thay thế lỗi trước đó.
 - Mô phỏng theo client đọc trạng thái `cache_hit_guard` cùng tiến trình và DB, không ghi mẫu. Mô phỏng chỉ theo template không mượn số liệu của client.
 - **ID trước Name:** `resolve_client` & `resolve_template` luôn kiểm tra khớp chính xác `id` trước rồi mới khớp chính xác `name`.
 - **Client checks trước Gate:** `client.enabled == False` → `403`, `outcome_category = "client_disabled"`; ô `(client_id, request_type)` chưa gán template → `422`, `outcome_category = "unassigned_type"`. Target theo `template` bỏ qua 2 kiểm tra này.

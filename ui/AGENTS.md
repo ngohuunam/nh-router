@@ -1,6 +1,14 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Phiên bản hiện hành `0.8.11` (2026-12-14).** P11 dùng [Clients → Bảo vệ phiên](../docs/design/UI-SPEC.md#15-trang-clients) để chọn cách trả stream, xem trước, chuyển đổi và hoàn tác. Provider không gửi lại cờ đệm hoặc thời lượng cũ.
+**Phiên bản hiện hành `0.8.15` (2026-12-14).** Web đồng bộ với bản vá DSH. Giữ nguyên mã giao diện.
+
+**Bản trước `0.8.14` (2026-12-14).** Web đồng bộ phiên bản với [bản vá ZCode](../docs/investigations/cases/INV-20261214-008-zcode-issuer.md). Giữ nguyên mã giao diện.
+
+**Bản trước `0.8.13` (2026-12-14).** Web đồng bộ phiên bản với [phép đo lịch sử Responses](../docs/backend/HISTORY-TURN-POOL.md). Giữ nguyên mã giao diện.
+
+**Bản trước `0.8.12` (2026-12-14).** Web đồng bộ phiên bản với bản sửa [phục hồi DSH](../docs/investigations/cases/INV-20261214-004-dsh-replay.md). Giữ nguyên mã giao diện.
+
+**Bản trước `0.8.11` (2026-12-14).** P11 dùng [Clients → Bảo vệ phiên](../docs/design/UI-SPEC.md#15-trang-clients) để chọn cách trả stream, xem trước, chuyển đổi và hoàn tác. Provider không gửi lại cờ đệm hoặc thời lượng cũ.
 
 **Bản trước `0.8.10` (2026-12-14).** P10 thêm `effective_streams`, `stream_preview` và `rollback` vào [REST quản trị](../docs/backend/SESSION-CONTINUITY.md#rest-quản-trị). Web chỉ đồng bộ phiên bản.
 
