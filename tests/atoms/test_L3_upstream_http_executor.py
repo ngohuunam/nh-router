@@ -350,7 +350,11 @@ def test_rc11_non_stream_http_400_single_retry_and_unmatched_400(monkeypatch: py
     assert len(res2.attempts) == 1
 
 
-def test_rc11_stream_http_400_pre_byte_single_retry_and_cleanup(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize('cap, retry_fails', [(1, False), (2, False), (3, False), (3, True)])
+def test_rc11_stream_http_400_pre_byte_single_retry_and_cleanup(monkeypatch: pytest.MonkeyPatch, cap: int, retry_fails: bool) -> None:
+    from app.atoms.L2_domain.continuity_policy import ContinuityPolicy
+    from app.atoms.L2_domain.session_continuity import RequestBudget
+    budget = RequestBudget(ContinuityPolicy(max_dispatches=cap), 0, lambda: 0)
     monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
     reset_stream_semaphores()
     key = Fernet.generate_key()
@@ -388,6 +392,9 @@ def test_rc11_stream_http_400_pre_byte_single_retry_and_cleanup(monkeypatch: pyt
 
     def handler(_req: httpx.Request) -> httpx.Response:
         calls["n"] += 1
+        assert budget.dispatches == calls['n']
+        if retry_fails and calls['n'] > 1:
+            return httpx.Response(502, json={'error': {'type': 'upstream_error'}})
         if calls["n"] == 1:
             err = json.dumps({"type": "error", "error": {"type": "invalid_request_error", "message": "thinking or redacted_thinking blocks cannot be modified"}}).encode()
             return httpx.Response(400, headers={"content-type": "application/json"}, stream=_RawStream([err]))
@@ -396,8 +403,16 @@ def test_rc11_stream_http_400_pre_byte_single_retry_and_cleanup(monkeypatch: pyt
     async def _run():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False) as client:
             res = await execute_upstream_request(
-                inbound, sel, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(aead_key=key)
+                inbound, sel, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(aead_key=key, continuity=budget)
             )
+            if cap == 1:
+                assert not res.ok and res.error_body['error']['code'] == 'dispatch_limit'
+                assert calls['n'] == len(res.attempts) == 1 and get_active_stream_count() == 0
+                return res
+            if retry_fails:
+                assert not res.ok and res.status_code == 502 and get_active_stream_count() == 0
+                assert [a.status_code for a in res.attempts] == [400, 502]
+                return res
             assert res.ok is True and res.open_stream is not None
             assert get_active_stream_count() == 1
             await res.open_stream.aclose()
@@ -406,6 +421,10 @@ def test_rc11_stream_http_400_pre_byte_single_retry_and_cleanup(monkeypatch: pyt
             return res
 
     res = asyncio.run(_run())
+    assert budget.pair_retries[('leg-anth-st', 'leg-anth-st-c0')] == min(cap - 1, 1)
+    assert calls['n'] == budget.dispatches == min(2, cap)
+    if cap == 1:
+        return
     assert calls["n"] == 2
     assert res.attempts[-1].recovered is True
 
@@ -585,6 +604,22 @@ def test_error_script_caps_max_attempts_per_leg_and_max_total(monkeypatch: pytes
         per_leg[a.leg_id] = per_leg.get(a.leg_id, 0) + 1
     assert max(per_leg.values()) <= MAX_ATTEMPTS_PER_LEG
     assert len(res.attempts) == MAX_TOTAL_ATTEMPTS
+
+
+async def test_explicit_script_stop_on_last_allowed_send():
+    from app.atoms.L2_domain.continuity_policy import ContinuityPolicy
+    from app.atoms.L2_domain.session_continuity import RequestBudget
+    key = Fernet.generate_key()
+    snap, cli = _make_snapshot_route(aead_key=key, legs_spec=[{'preset': 'fail_fast', 'base_url': 'https://93.184.216.34'}])
+    inbound = adapt_inbound_request(endpoint_path='/v1/chat/completions', headers={}, client_id=cli.id,
+        payload={'model': 'router', 'messages': [{'role': 'user', 'content': 'hi'}], 'stream': True}, request_id='req-stop')
+    budget = RequestBudget(ContinuityPolicy(max_dispatches=1), 0, lambda: 0)
+    opts = ExecutionOptions(aead_key=key, ssrf_resolve_dns=False, continuity=budget, unified_stream_errors=True)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda req: httpx.Response(503))) as client:
+        result = await execute_upstream_request(inbound, select_candidate_legs(snap, inbound.profile, client_id=cli.id),
+                                                http_client=client, options=opts)
+    assert result.status_code == 502 and result.attempts[0].script_action == 'stop'
+    assert budget.dispatches == 1 and budget.outcome == 'script_stop'
 
 
 def test_stream_semaphore_timeout_and_guaranteed_release_on_errors(monkeypatch: pytest.MonkeyPatch) -> None:

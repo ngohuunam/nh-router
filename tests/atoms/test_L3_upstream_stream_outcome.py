@@ -6,6 +6,7 @@ import json
 from types import SimpleNamespace
 
 import httpx
+import pytest
 from protocol_bridge import translate_request
 
 from app.atoms.L2_domain.capability_and_gate import GateResult
@@ -17,6 +18,45 @@ from app.atoms.L3_protocol_bridge.upstream_stream_outcome import (
     handle_non_stream_success,
     handle_stream_success,
 )
+
+
+@pytest.mark.parametrize('buffered', [True, False])
+def test_unified_stream_preserves_script_and_skips_unrelated_streaks(buffered):
+    from app.atoms.L2_domain.error_script_custom_rules import peek_cred_failures, reset_cred_failures
+    from app.atoms.L2_domain.stream_recovery_policy import StreamRecoveryPolicy
+    from app.atoms.L3_protocol_bridge.stream_recovery_budget import StreamRecoveryBudget, StreamRecoveryLimit
+
+    budget = StreamRecoveryBudget(StreamRecoveryPolicy('test', global_default=True)) if buffered else None
+    opts = ExecutionOptions(stream_recovery_budget=budget, unified_stream_errors=True)
+    cid = 'p06-key'
+    cand = SimpleNamespace(leg={'id': 'l'}, provider={'id': 'p'}, credentials=({'id': cid}, {'id': 'other'}), gate=GateResult(True))
+    custom = {'custom_rules': [{'id': 'rule', 'status_codes': ['4xx'], 'steps': [{'action': 'next_key'}]}]}
+
+    def decide(status, body, script=custom, exc=None):
+        reset_cred_failures(cid)
+        return handle_attempt_failure(
+            attempt_no=1, cand=cand, cid=cid, eff_iid='l:p06-key', kfp='', kmask='', ctype='api_key', gen0=1,
+            cur=ErrorScriptCursor('l', cid, 1, (cid,)), script=script, st=status, err_txt=body, net_exc=exc,
+            rh={}, e_url='https://example.com', eff_tx=None, e_hdrs={}, pay={}, up_st=True, ms=1, dst_p='openai',
+            ts=1, secrets=[], opts=opts, rc11=False,
+        )[0]
+
+    inactive = json.dumps({'message': 'x' * 2100, 'code': 'USER_INACTIVE'})
+    assert decide(401, inactive).matched_rule_id == 'rule'
+    assert decide(401, inactive, PRESET_SCRIPTS['fail_fast']).directive == 'stop'
+    assert decide(503, '', PRESET_SCRIPTS['fail_fast']).directive == 'stop'
+    assert decide(503, '', {'5xx': [{'action': 'retry', 'delay_ms': 125}]}).retry_delay_ms == 125
+    for status, body, action in [(401, 'USER_INACTIVE', 'stop'), (403, 'client_not_allowed', 'next_leg'),
+                                 (400, 'invalid payload', 'stop'), (404, 'not found', 'next_leg'),
+                                 (403, 'content_policy_violation', 'stop'), (422, 'bad request', 'stop')]:
+        dec = decide(status, body)
+        assert dec.directive == action and not dec.mutations and not dec.matched_rule_id
+        assert peek_cred_failures(cid, 'l') == 0
+    assert decide(401, inactive, exc=httpx.ReadError(inactive)).directive == 'stop'
+    if budget:
+        budget.limit = StreamRecoveryLimit('byte')
+        assert decide(502, 'server_error').directive == 'stop'
+    assert peek_cred_failures(cid, 'l') == 0
 
 
 def test_loop_classifies_before_log_truncation_without_streak():

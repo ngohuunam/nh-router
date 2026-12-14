@@ -18,7 +18,43 @@ const defaults = {
   max_dispatches: 24,
 };
 export type Field = keyof typeof defaults;
-type Policy = Partial<typeof defaults>;
+export type Delivery = { mode: "direct" | "buffered"; provider_ids?: string[] };
+type Policy = Partial<typeof defaults> & { stream?: Delivery };
+export type Receipt = { client_id: string; revision: string; mode: Mode; configured_policy: Policy };
+export interface Limits {
+  mode: Delivery["mode"];
+  source: string;
+  first_s: number | null;
+  max_dispatches: number;
+  provider_cap_s: number | null;
+  leg_cap_s: number | null;
+  attempt_cap_s: number | null;
+  max_bytes: number | null;
+  user_inactive: "stop" | "error_script";
+}
+type Route = { provider_id: string; leg_id: string | null };
+
+// A rollback belongs to one tab and one exact revision. Storage may be disabled.
+const temporaryReceipts = new Map<string, Receipt>();
+function rollbackFor(data: Profile): Receipt | undefined {
+  const key = `nh:continuity:undo:${data.client_id}`;
+  let receipt = data.rollback ?? temporaryReceipts.get(key);
+  try {
+    if (!receipt) receipt = JSON.parse(sessionStorage.getItem(key) ?? "null");
+  } catch { return; }
+  if (receipt?.client_id !== data.client_id || receipt.revision !== data.revision) {
+    temporaryReceipts.delete(key);
+    return;
+  }
+  if (data.rollback) {
+    try {
+      sessionStorage.setItem(key, JSON.stringify(receipt));
+      temporaryReceipts.delete(key);
+    } catch { temporaryReceipts.set(key, receipt); }
+  }
+  return receipt;
+}
+
 const keys = Object.keys(defaults) as Field[];
 export interface Profile extends Summary {
   client_id: string;
@@ -27,7 +63,14 @@ export interface Profile extends Summary {
   effective_revision: string | null;
   policy_source: "client" | "env_client" | "env_default" | "system" | null;
   configured_policy: Policy;
-  effective_policy: typeof defaults | null;
+  effective_policy: (typeof defaults & { stream?: Delivery }) | null;
+  catalog_revision: number;
+  effective_streams: (Route & Limits)[] | null;
+  stream_preview?: (Route & { before: Limits; after: Limits })[];
+  decision?: "convert" | "keep_admin" | "keep_legacy" | "already_migrated";
+  retained_rules?: string[];
+  rollback?: Receipt;
+  persisted?: boolean;
   validation_warnings: string[];
   derived_deadlines: {
     primary_s: number; reserve_s: number; margin_s: number; first_s: number;
@@ -54,11 +97,22 @@ export class ContinuityForm {
   mode: Mode;
   values: Record<Field, string>;
   heartbeat: boolean;
+  delivery: Delivery["mode"] | "legacy";
+  scoped: boolean;
+  retireLegacy = false;
+  providers: Set<string>;
+  action?: { migrate_stream: true } | { restore: Receipt };
+  readonly undo?: Receipt;
   preset = false;
   touched = new Set<Field>();
 
   constructor(readonly saved: Profile) {
     this.mode = saved.mode;
+    this.undo = rollbackFor(saved);
+    const stream = saved.configured_policy.stream;
+    this.delivery = stream?.mode ?? (saved.mode === "enabled" ? "legacy" : "direct");
+    this.providers = new Set(stream?.provider_ids);
+    this.scoped = this.providers.size > 0;
     this.values = Object.fromEntries(keys.map(key => [key, String(saved.configured_policy[key] ?? defaults[key] ?? "")])) as Record<Field, string>;
     this.heartbeat = Number(this.values.heartbeat_s) > 0;
   }
@@ -72,7 +126,14 @@ export class ContinuityForm {
 
   get payload() {
     const configured_policy: Policy = {};
+    if (this.mode === "disabled" && (this.saved.mode !== "disabled" || this.retireLegacy || this.saved.configured_policy.stream)) {
+      configured_policy.stream = { mode: "direct" };
+    }
     if (this.mode === "enabled") {
+      if (this.delivery !== "legacy") {
+        configured_policy.stream = { mode: this.delivery };
+        if (this.delivery === "buffered" && this.scoped) configured_policy.stream.provider_ids = [...this.providers];
+      }
       for (const key of keys) {
         const raw = this.values[key].trim();
         const value = key === "heartbeat_s" && !this.heartbeat ? 0 : Number(raw.replace(",", "."));
@@ -90,10 +151,25 @@ export class ContinuityForm {
   }
 
   get dirty() {
-    if (this.mode !== this.saved.mode) return true;
-    if (this.mode !== "enabled") return false;
+    if (this.action || this.mode !== this.saved.mode) return true;
+    if (this.mode !== "enabled") return this.retireLegacy;
     const policy = this.payload.configured_policy;
+    const stream = this.saved.configured_policy.stream;
+    if (policy.stream?.mode !== stream?.mode || this.scopeMissing) return true;
+    if (policy.stream?.mode === "buffered") {
+      const ids = stream?.provider_ids ?? [];
+      const selected = policy.stream.provider_ids ?? [];
+      if (ids.length !== selected.length || ids.some(id => !selected.includes(id))) return true;
+    }
     return Object.keys(this.errors).length > 0 || keys.some(key => (policy[key] ?? null) !== (this.saved.configured_policy[key] ?? null));
+  }
+
+  get scopeMissing() {
+    return this.mode === "enabled" && this.delivery === "buffered" && this.scoped && !this.providers.size;
+  }
+
+  get proposal() {
+    return this.action ? { ...this.action, revision: this.saved.revision } : this.payload;
   }
 
   get errors() {

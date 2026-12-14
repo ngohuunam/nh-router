@@ -186,6 +186,7 @@ def _build_log_bundle(
     error_class: str = "", error_message: str = "", latency_ms: float = 0.0, config_version: int = 1,
     prefix_hash: str = "", user_prompt: str = "", known_secrets: Iterable[str] = (), now_ts: float | None = None,
     trace_id: str = "", session_source: str = "", turn_source: str = "", prior_session_turns: int = 0,
+    metadata_only: bool = False,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     ts = time.time() if now_ts is None else float(now_ts)
     att_dicts, cost_items, hops = [], [], []
@@ -201,6 +202,8 @@ def _build_log_bundle(
         )
         cost_items.append(ac)
         d = a.to_attempt_dict()
+        if metadata_only:
+            d['error_message'] = ''
         d.update(ac.to_attempt_fields())
         att_dicts.append(d)
         if a.leg_id:
@@ -235,10 +238,11 @@ def _build_log_bundle(
         "src_proto": src_proto, "protocol": ok_proto or (last_a.dst_proto if last_a else ""),
         "config_version": config_version, "path_summary": ps, "path_full": pf,
         "outcome_category": outcome_category, "status_code": status_code, "final_error_class": error_class,
-        "final_error_message": sanitize_error_message(error_message, known_secrets=known_secrets),
+        "final_error_message": "" if metadata_only else sanitize_error_message(error_message, known_secrets=known_secrets),
         **roll.to_log_fields(), "latency_ms": latency_ms, "warning_count": w_cnt, "drift_count": d_cnt,
         "key_fingerprint": last_a.key_fingerprint if last_a else "", "key_masked": last_a.key_masked if last_a else "",
         "provider_request_id": last_a.provider_request_id if last_a else "",
-        "prefix_hash": prefix_hash, "user_prompt": user_prompt, "route_reason": selection.reason if selection else "",
+        "prefix_hash": prefix_hash, "user_prompt": "" if metadata_only else user_prompt,
+        "route_reason": selection.reason if selection else "",
     }
     return log_data, att_dicts

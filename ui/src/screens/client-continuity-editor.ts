@@ -110,7 +110,7 @@ export class ContinuityEditor {
     const seq = ++this.sequence;
     this.error = "";
     this.preview = form.dirty ? undefined : form.saved;
-    if (!this.preview && !Object.keys(form.errors).length) {
+    if (!this.preview && !form.scopeMissing && !Object.keys(form.errors).length) {
       this.timer = setTimeout(() => this.check(form, seq), 250);
     }
     this.render();
@@ -118,7 +118,7 @@ export class ContinuityEditor {
 
   private async check(form: ContinuityForm, seq: number) {
     try {
-      const result = await apiPost<Profile>(`${this.url}/preview`, form.payload);
+      const result = await apiPost<Profile>(`${this.url}/preview`, form.proposal);
       if (seq !== this.sequence) return;
       if (result.client_id !== this.id || result.revision !== form.saved.revision) throw new Error();
       this.preview = result;
@@ -131,7 +131,11 @@ export class ContinuityEditor {
 
   private get canSave() {
     const f = this.form;
-    return f && !this.loading && !this.saving && !this.conflict && !!this.preview && (f.dirty || f.saved.runtime_synced === false);
+    if (!f || this.loading || this.saving || this.conflict || !this.preview) return false;
+    if (f.action && "migrate_stream" in f.action) {
+      return this.preview.decision === "convert" && Number.isInteger(this.preview.catalog_revision);
+    }
+    return f.dirty || f.saved.runtime_synced === false;
   }
 
   private save = async () => {
@@ -141,17 +145,20 @@ export class ContinuityEditor {
     this.error = "";
     this.render();
     try {
-      const body = this.form.payload;
-      const result = body.mode === "inherit"
+      const body = this.form.proposal;
+      const result = "mode" in body && body.mode === "inherit"
         ? await apiDelete<Profile>(`${this.url}?revision=${encodeURIComponent(body.revision)}`)
-        : await apiPut<Profile>(this.url, body);
+        : await apiPut<Profile>(this.url, "migrate_stream" in body ? { ...body, catalog_revision: this.preview?.catalog_revision } : body);
       if (seq !== this.sequence) return;
       this.hydrate(result);
       const { mode, effective_enabled, runtime_synced } = result;
       this.saved(this.id, { mode, effective_enabled, runtime_synced });
-      if (runtime_synced === true) {
+      if (result.persisted === false) {
+        this.error = "Router giữ nguyên cấu hình. Kiểm tra lại danh mục và quy tắc quản trị.";
+      } else if (runtime_synced === true) {
         this.dialog.close();
-        pushToast({ variant: "success", title: `Đã lưu bảo vệ phiên cho ${this.name}` });
+        pushToast({ variant: "success", title: `Đã lưu bảo vệ phiên cho ${this.name}`,
+          description: result.rollback ? "Mở lại Bảo vệ phiên trong thẻ này để hoàn tác." : undefined });
         return;
       }
     } catch (error) {
@@ -174,7 +181,7 @@ export class ContinuityEditor {
   private render = () => {
     const f = this.form;
     const locked = this.saving || this.loading || this.conflict;
-    const invalid = f && Object.keys(f.errors).length > 0;
+    const invalid = f && (f.scopeMissing || Object.keys(f.errors).length > 0);
     this.dialog.closedby = this.saving ? "none" : "closerequest";
     this.dialog.body = html`<section class="nh-sc">
       <div class="nh-sc-row">
@@ -185,7 +192,11 @@ export class ContinuityEditor {
       ${f?.saved.runtime_synced === false ? html`<div role="alert" tabindex="-1">
         <nh-note-box variant="warning" message="Đã lưu nhưng Router chưa đồng bộ. Nhấn Lưu để thử áp dụng lại."></nh-note-box>
       </div>` : nothing}
-      ${f ? renderPolicy(f, locked, this.edit, this.render) : nothing}
+      ${f?.action ? html`<div class="nh-sc-row">
+        <strong>${"restore" in f.action ? "Hoàn tác lần lưu trước" : "Chuyển đổi cấu hình cũ"}</strong>
+        <nh-button variant="secondary" label="Quay lại chỉnh sửa" ?disabled=${locked}
+          @nh-click=${() => this.edit(form => { form.action = undefined; })}></nh-button>
+      </div>` : f ? renderPolicy(f, locked, this.edit, this.render) : nothing}
       ${this.error ? html`<div role="alert" tabindex="-1" class="nh-sc-error">
         <nh-note-box variant="error" .message=${this.error}></nh-note-box>
         ${this.conflict || !f || !this.preview ? html`<nh-button variant="secondary" size="sm"
@@ -199,7 +210,7 @@ export class ContinuityEditor {
     </section>`;
     this.dialog.footer = html`
       ${f ? html`<nh-button class="nh-sc-reset" size="sm" variant="ghost" label="Khôi phục kế thừa"
-        ?disabled=${locked || f.mode === "inherit"} @nh-click=${() => this.edit(form => { form.mode = "inherit"; })}></nh-button>` : nothing}
+        ?disabled=${locked || !!f.action || f.mode === "inherit"} @nh-click=${() => this.edit(form => { form.mode = "inherit"; })}></nh-button>` : nothing}
       <nh-button variant="secondary" label="Hủy" ?disabled=${this.saving} @nh-click=${this.cancel}></nh-button>
       <nh-button variant="primary" label="Lưu" ?disabled=${!this.canSave} ?loading=${this.saving} @nh-click=${this.save}></nh-button>`;
   };

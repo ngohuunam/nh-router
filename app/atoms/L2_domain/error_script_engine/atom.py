@@ -15,6 +15,7 @@ from app.atoms.L2_domain.error_script_custom_rules import (
     match_custom_error_rule,
     parse_retry_after_seconds,
 )
+from app.atoms.L2_domain.error_script_evidence import classify_evidence, confirmed_inactive
 from app.atoms.L2_domain.error_script_rules import (
     MAX_ATTEMPTS_PER_LEG,
     MAX_TOTAL_ATTEMPTS,
@@ -24,6 +25,36 @@ from app.atoms.L2_domain.error_script_rules import (
     FailureClassification,
     KeyMutation,
 )
+
+
+def guard_stream_failure(
+    cls: FailureClassification, *, status: int, body: str, exc: BaseException | None,
+    limited: bool = False, is_oauth: bool = False,
+) -> FailureClassification:
+    """Constrain pre-commit recovery without replacing the leg's error script."""
+    if limited or cls.force_stop or cls.error_class == 'ssrf_blocked':
+        return replace(cls, force_stop=True)
+    if cls.error_class == 'turn_limit' or cls.failure_kind == 'upstream_route_loop':
+        return cls
+    terminal = getattr(exc, 'terminal_error', None) if getattr(exc, 'sse_terminal', False) else None
+    # An unknown SSE code has a synthetic 502. Never promote a real HTTP 502 or an exception message.
+    http_auth = status == 401 and exc is None and confirmed_inactive(body)
+    sse_auth = terminal is not None and status in (401, 502) and confirmed_inactive(terminal)
+    if http_auth or sse_auth:
+        return FailureClassification('key_exhausted', 'credential_failure', 401, is_oauth=cls.is_oauth or is_oauth,
+                                     reason='USER_INACTIVE')
+    if status in (401, 403) and cls.failure_kind != 'client_not_allowed':
+        return FailureClassification('4xx', 'upstream_denial', status, is_client_4xx=True, force_stop=True)
+    if cls.force_next_leg:
+        return cls
+    if terminal is not None:
+        evidence = classify_evidence(terminal)
+        if not evidence.status or (evidence.status < 500 and status not in (402, 429)):
+            return replace(cls, force_stop=True)
+    if 400 <= status < 500 and status not in (402, 429):
+        if status != 400 or terminal is not None or not classify_evidence(body, http_status=status).relay:
+            return replace(cls, force_stop=True)
+    return cls
 
 
 def _pick_next_key(
@@ -68,6 +99,7 @@ def step_error_script(
     response_headers: Mapping[str, str] | None = None,
     body_text: str = "",
     consecutive_failures: int = 1,
+    unified: bool = False,
 ) -> ErrorScriptDecision:
     ts = time.time() if now is None else float(now)
     new_leg = cursor.leg_attempts + 1
@@ -77,7 +109,8 @@ def step_error_script(
         return ErrorScriptDecision("stop", base_cur, script_action="stop")
     eff_script: Mapping[str, Any] = script or PRESET_SCRIPTS["standard"]
     skip_custom = (
-        classification.error_class in ("ssrf_blocked", "turn_limit")
+        (unified and classification.force_next_leg)
+        or classification.error_class in ("ssrf_blocked", "turn_limit")
         or classification.failure_kind in ("provider_quota_exhausted", "upstream_route_loop")
     )
     custom_rule = (

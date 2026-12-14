@@ -28,6 +28,19 @@ def test_sse_error_event_formats_and_prebyte_exception() -> None:
     assert exc.error_class == "timeout"
 
 
+def test_metadata_only_does_not_persist_failure_text_or_mutate_attempt():
+    from app.atoms.L3_protocol_bridge.stream_log_flusher import _build_log_bundle
+    from app.atoms.L3_protocol_bridge.upstream_exec_types import AttemptTrace
+    attempt = AttemptTrace(1, 'leg', 'provider', 'model', status_code=503, error_class='5xx',
+                           script_action='stop', error_message='private upstream text')
+    log, rows = _build_log_bundle(request_id='r', session_id='s', turn_id='t', client={}, request_type='TEXT_TOOL',
+                                  selection=None, attempts=[attempt], status_code=502, outcome_category='final_error',
+                                  error_class='5xx', error_message=attempt.error_message, metadata_only=True)
+    assert not log['final_error_message'] and not rows[0]['error_message']
+    assert rows[0]['status_code'] == 503 and rows[0]['script_action'] == 'stop'
+    assert attempt.error_message == 'private upstream text'
+
+
 def test_shielded_log_flusher_idempotent_and_event_builder() -> None:
     events: list[dict[str, object]] = []
     flusher = ShieldedLogFlusher(

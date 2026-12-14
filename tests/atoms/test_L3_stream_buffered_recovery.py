@@ -43,3 +43,21 @@ def test_forbidden_terminal_survives_later_read_failure(code, expected):
     assert not res.ok and not res.chunks and res.usage is None and len(sc) == 0
     assert classify_terminal_stream_error(res.terminal_error)[0] == expected
     assert res.terminal_error['code'] == code and released['n'] == 1
+
+
+async def test_profile_buffer_read_timeout_is_not_a_local_limit():
+    from app.atoms.L3_protocol_bridge.stream_recovery_budget import StreamBuffer
+
+    class TimeoutStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b': keepalive\n\n'
+            raise TimeoutError('read timeout')
+
+    stream, released, _ = _make_open_stream(chunks=[], up_proto='openai_responses', src_proto='openai_responses',
+        payload={'input': 'synthetic', 'stream': True})
+    stream.response = httpx.Response(200, headers={'content-type': 'text/event-stream'}, stream=TimeoutStream())
+    buffer = StreamBuffer()
+    result = await consume_upstream_stream(stream, src_proto='openai_responses', session_id='s', sidecar=None,
+        client_caps=resolve_client_capabilities('openai_responses'), bridge_to_json=False, recovery=buffer)
+    assert result.error_class == 'timeout' and buffer.limit is None
+    assert released['n'] == 1 and not result.chunks and buffer.client_bytes == 0

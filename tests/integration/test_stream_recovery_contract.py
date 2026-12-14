@@ -364,6 +364,19 @@ def test_http_nontransient_never_retries_even_gateway_503(tmp_path, status, erro
     assert response.usage is None and not exchange.sidecar.writes and get_active_stream_count() == 0
 
 
+@pytest.mark.parametrize("activation", ["live-default", "policy", "provider-toggle"],
+                         ids=["live-default", "policy", "provider-toggle"])
+def test_http_401_never_retries_across_recovery_activation(tmp_path, activation):
+    policies = (policy(max_retries=2, max_duration_s=300),) if activation == "policy" else None
+    provider_extra = {"buffered_stream_recovery": True} if activation == "provider-toggle" else None
+    exchange = OfflineExchange(tmp_path, scripts=[httpx.Response(401,
+        json={"error": {"code": "invalid_api_key", "message": "Invalid API key"}})],
+        policies=policies, provider_extra=provider_extra)
+    response, wire = asyncio.run(exchange.run())
+    assert not response.ok and not wire and len(exchange.requests) == 1
+    assert response.usage is None and not exchange.sidecar.writes and get_active_stream_count() == 0
+
+
 @pytest.mark.parametrize("status", [400, 401, 403, 429])
 def test_http_denial_status_survives_later_body_timeout(tmp_path, status):
     class TimedOutBody(httpx.AsyncByteStream):

@@ -1,6 +1,22 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Phiên bản hiện hành `0.8.1` (2026-12-13).** Trang Clients cho phép xem trước cấu hình Session Continuity, chỉnh các trường nâng cao và bật heartbeat theo client. Trang Logs hiển thị thông tin phục hồi từ metadata. [Đặc tả UI](../docs/design/UI-SPEC.md), [ghi chú phát hành](../CHANGELOG.md#081--2026-12-13).
+**Phiên bản hiện hành `0.8.11` (2026-12-14).** P11 dùng [Clients → Bảo vệ phiên](../docs/design/UI-SPEC.md#15-trang-clients) để chọn cách trả stream, xem trước, chuyển đổi và hoàn tác. Provider không gửi lại cờ đệm hoặc thời lượng cũ.
+
+**Bản trước `0.8.10` (2026-12-14).** P10 thêm `effective_streams`, `stream_preview` và `rollback` vào [REST quản trị](../docs/backend/SESSION-CONTINUITY.md#rest-quản-trị). Web chỉ đồng bộ phiên bản.
+
+**Bản trước `0.8.9` (2026-12-14).** P09 bổ sung chuyển đổi và hoàn tác hồ sơ stream qua CLI. Web chỉ đồng bộ phiên bản. [Ghi chú phát hành](../CHANGELOG.md#089--2026-12-14).
+
+**Bản trước `0.8.8` (2026-12-14).** Web chỉ đồng bộ phiên bản. P08 xử lý lỗi sau heartbeat qua SSE và phân biệt các lý do dừng phục hồi trong log backend. [Ghi chú phát hành](../CHANGELOG.md#088--2026-12-14).
+
+**Bản trước `0.8.7` (2026-12-14).** P07 tích hợp hồ sơ Bảo vệ phiên mới vào bridge ở backend. Web chỉ đồng bộ phiên bản. Công tắc bộ đệm trong Providers vẫn giữ nguyên. [Ghi chú phát hành](../CHANGELOG.md#087--2026-12-14).
+
+**Bản trước `0.8.6` (2026-12-14).** Web chỉ đồng bộ phiên bản. P06 thêm nhánh Error Script cho hồ sơ mới, dừng khi gặp `401` chưa rõ nguyên nhân. Bridge vẫn dùng cơ chế cũ đến khi tích hợp hồ sơ ở P07. [Ghi chú phát hành](../CHANGELOG.md#086--2026-12-14).
+
+**Bản trước `0.8.5` (2026-12-14).** Trong Studio, dùng **+ Hook** để thêm `cache_hit_guard` trước leg cần theo dõi. Hook chỉ áp dụng cho leg kế tiếp sau khi mở rộng dây con. [Hợp đồng](../docs/backend/CACHE-HIT-GUARD.md), [ghi chú phát hành](../CHANGELOG.md#085--2026-12-14).
+
+**Bản trước `0.8.4` (2026-12-13).** Form Providers hiển thị số giây khi bật bộ đệm, mặc định 240. Dùng `nh-form-field` dạng số, báo lỗi ngay tại ô khi lưu. [Đặc tả](../docs/design/UI-SPEC.md#131-provider), [ghi chú phát hành](../CHANGELOG.md#084--2026-12-13).
+
+**Bản trước `0.8.3` (2026-12-13).** Đồng bộ phiên bản Web với bộ đếm gửi upstream của Session Continuity. Mã giao diện giữ nguyên. [Hợp đồng](../docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](../CHANGELOG.md#083--2026-12-13).
 
 **Bản trước `0.8.0` (2026-12-13).** Đồng bộ phiên bản Web với bản session continuity và adaptive failover. [Hợp đồng, kiểm chứng và rollout](../docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](../CHANGELOG.md#080--2026-12-13).
 

@@ -13,6 +13,7 @@ from typing import Any
 from app.atoms.L0_foundation.log_correlation import record_context_event
 from app.atoms.L1_persistence.snapshot_ram_cache import RoutingSnapshot
 from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot
+from app.atoms.L2_domain.cache_hit_guard import CacheHitGuard
 from app.atoms.L2_domain.capability_and_gate import (
     DEFAULT_SHORT_COOLDOWN_WAIT_S,
     GateResult,
@@ -95,10 +96,9 @@ def select_candidate_legs(
     source: RoutingSnapshot | Mapping[str, Any],
     profile: RequestProfile | Mapping[str, Any],
     *,
-    client: str | None = None,
-    client_id: str | None = None,
-    template: str | None = None,
-    template_id: str | None = None,
+    client: str | None = None, client_id: str | None = None,
+    template: str | None = None, template_id: str | None = None,
+    cache_db: Any = None,
     requested_model: str | None = None,
     at_utc: datetime | float | int | None = None,
     short_cooldown_wait_s: float = DEFAULT_SHORT_COOLDOWN_WAIT_S,
@@ -141,9 +141,10 @@ def select_candidate_legs(
                                              hk.headers, hk.effective_hook_ids, step.enabled, hk.time_locks))
             continue
         prov = provs.get(str(_v(lg, "provider_id", "")))
+        guard = CacheHitGuard.bind(cache_db, _v(cli, "id", ""), _v(tpl, "id", ""), lid, hk.cache_guard_ids)
         gate = evaluate_chain_leg_gate(
             lg, prov, profile, at_utc=now_dt, short_cooldown_wait_s=short_cooldown_wait_s,
-            turn_usage=turn_usage, chain_enabled=step.enabled, time_locks=hk.time_locks,
+            turn_usage=turn_usage, chain_enabled=step.enabled, time_locks=hk.time_locks, cache_guard=guard,
         )
         lid_s = str(lg["id"] if isinstance(lg, Mapping) else getattr(lg, "id", ""))
         pid_s = str(lg.get("provider_id", "") if isinstance(lg, Mapping) else getattr(lg, "provider_id", ""))
@@ -163,7 +164,7 @@ def select_candidate_legs(
                     cands.append(
                         CandidateLegDecision(
                             lg, prov, gate, None, (), hk.ua_mode, hk.user_agent, hk.headers,
-                             hk.effective_hook_ids, step.enabled, hk.time_locks,
+                            hk.effective_hook_ids, step.enabled, hk.time_locks, guard,
                         )
                     )
                     tl_stopped_reason = gate.reason
@@ -202,7 +203,7 @@ def select_candidate_legs(
         )
         cands.append(CandidateLegDecision(
             lg, prov, gate, creds[0] if creds else None, creds, hk.ua_mode, hk.user_agent, hk.headers,
-            hk.effective_hook_ids, step.enabled, hk.time_locks,
+            hk.effective_hook_ids, step.enabled, hk.time_locks, guard,
         ))
     if tl_stopped_reason:
         return RouteSelection(tpl, cli, tuple(cands), 400, "client_4xx", tl_stopped_reason)

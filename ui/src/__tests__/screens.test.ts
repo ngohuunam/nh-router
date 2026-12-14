@@ -890,7 +890,7 @@ describe("Production Screens (§10–§17)", () => {
   });
 
   describe("provider buffered stream recovery", () => {
-    async function mountProvider(extra?: Record<string, unknown>) {
+    async function mountProvider(extra?: Record<string, unknown>, legacy_stream_warning?: string) {
       const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
         if (url.includes("/api/routing/catalog") && (!init?.method || init.method === "GET")) {
           return {
@@ -904,7 +904,7 @@ describe("Production Screens (§10–§17)", () => {
             }),
           };
         }
-        return { ok: true, json: async () => ({ ok: true }) };
+        return { ok: true, json: async () => ({ ok: true, legacy_stream_warning }) };
       });
       vi.stubGlobal("fetch", fetchMock);
       const el = document.createElement("nh-screen-providers") as NhScreenProviders;
@@ -920,36 +920,19 @@ describe("Production Screens (§10–§17)", () => {
       button!.click();
     }
 
-    async function recoverySwitch(el: NhScreenProviders) {
+    async function streamNotice(el: NhScreenProviders) {
       await el.updateComplete;
-      const field = el.querySelector(' #prov-dlg nh-form-field[label="Phục hồi stream bằng bộ đệm"]');
-      expect(field).not.toBeNull();
-      await (field as unknown as { updateComplete: Promise<boolean> }).updateComplete;
-      const input = field!.querySelector<HTMLInputElement>('input[type="checkbox"]');
-      expect(input).not.toBeNull();
-      return { field: field!, input: input! };
+      const dialog = el.querySelector("#prov-dlg")!;
+      await (dialog as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+      expect(dialog.querySelector('nh-form-field[label="Phục hồi stream bằng bộ đệm"], input[name="buffered_stream_max_duration_s"]')).toBeNull();
+      expect(dialog.textContent).toContain("Clients → Bảo vệ phiên");
+      return dialog;
     }
 
-    it.each([false, true])("creates provider sending the recovery key only when enabled=%s, with an accessible default-off switch", async (enabled) => {
+    it("creates providers without any legacy stream keys", async () => {
       const { el, fetchMock } = await mountProvider();
       clickButton(el, "Thêm Provider");
-      const { field, input } = await recoverySwitch(el);
-      expect(input.checked).toBe(false);
-      expect(field.querySelector("label")?.textContent).toContain("Phục hồi stream bằng bộ đệm");
-      const hintId = input.getAttribute("aria-describedby");
-      expect(hintId).toBeTruthy();
-      const hint = document.getElementById(hintId!)?.textContent || "";
-      expect(hint).toContain("hoàn tất");
-      expect(hint).toContain("chi phí");
-      expect(hint).toContain("120 giây");
-      expect(hint).toContain("8 MiB");
-      expect(hint).toContain("1 lần");
-      expect(hint).toContain("hỗ trợ");
-      expect(hint).toContain("Bật cho provider");
-      expect(hint).toContain("không có policy quản trị khớp");
-      expect(hint).toContain("policy quản trị khớp được ưu tiên");
-      if (enabled) input.click();
-      const dialog = el.querySelector("#prov-dlg")!;
+      const dialog = await streamNotice(el);
       for (const [label, value] of [["Tên Provider", "New Provider"], ["Base URL", "https://api.example.test/v1"]]) {
         dialog.querySelector(`nh-form-field[label="${label}"]`)!.dispatchEvent(
           new CustomEvent("nh-input", { detail: { value }, bubbles: true }),
@@ -961,24 +944,36 @@ describe("Production Screens (§10–§17)", () => {
       await vi.waitFor(() => {
         const call = fetchMock.mock.calls.find(([url, init]) => url.endsWith("/api/providers") && init?.method === "POST");
         expect(call).toBeDefined();
-        const sent = JSON.parse(String(call![1]!.body)).extra.buffered_stream_recovery;
-        if (enabled) expect(sent).toBe(true);
-        else expect(sent).toBeUndefined();
+        expect(call![1]!.body).not.toContain("buffered_stream_");
       });
       await vi.waitFor(() => expect((el as unknown as { busy: boolean }).busy).toBe(false));
     });
 
-    it.each([true, false])("keeps stored recovery=%s when the switch is untouched on save", async (stored) => {
-      const { el, fetchMock } = await mountProvider({ buffered_stream_recovery: stored, custom: "kept" });
+    it.each([true, false])("leaves legacy fields to the server and relays its warning (stored=%s)", async (stored) => {
+      const warning = "Cấu hình đệm cũ vẫn còn";
+      const { el, fetchMock } = await mountProvider({ buffered_stream_recovery: stored, buffered_stream_max_duration_s: 360, custom: "kept" }, warning);
       clickButton(el, "Sửa");
-      expect((await recoverySwitch(el)).input.checked).toBe(stored);
+      const dialog = await streamNotice(el);
+      expect(dialog.textContent).toContain("360 giây");
+      const toast = vi.fn();
+      window.addEventListener("nh-toast-push", toast, { once: true });
       clickButton(el.querySelector("#prov-dlg")!, "Lưu Provider");
       await vi.waitFor(() => {
         const call = fetchMock.mock.calls.find(([url, init]) => url.endsWith("/api/providers/p-buffer") && init?.method === "PATCH");
         expect(call).toBeDefined();
-        expect(JSON.parse(String(call![1]!.body)).extra).toMatchObject({ buffered_stream_recovery: stored, custom: "kept" });
+        expect(JSON.parse(String(call![1]!.body)).extra).toEqual({ ua_mode: "passthrough", custom: "kept" });
+        expect(toast.mock.calls[0][0].detail.description).toContain(warning);
       });
       await vi.waitFor(() => expect((el as unknown as { busy: boolean }).busy).toBe(false));
+    });
+
+    it("directs the user to Clients without saving the Provider", async () => {
+      const { el, fetchMock } = await mountProvider({ buffered_stream_recovery: true });
+      clickButton(el, "Sửa");
+      const dialog = await streamNotice(el);
+      expect(dialog.querySelector('a[href="#clients"][target="_blank"]')).not.toBeNull();
+      expect(dialog.textContent).toContain("240 giây");
+      expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
     });
 
     const hydrationCases: Array<[string, Record<string, unknown> | undefined, boolean]> = [
@@ -990,25 +985,22 @@ describe("Production Screens (§10–§17)", () => {
       ["number 1", { buffered_stream_recovery: 1 }, false],
       ["null", { buffered_stream_recovery: null }, false],
     ];
-    it.each(hydrationCases)("hydrates %s strictly and saves toggles without losing extra", async (_name, rawExtra, initial) => {
+    it.each(hydrationCases)("reports %s strictly and preserves unrelated extra", async (_name, rawExtra, initial) => {
       const extra = rawExtra === undefined ? undefined : {
         ...rawExtra, ua_mode: "override", user_agent: "Agent/1.0", extra_headers: { "X-Custom": "keep" },
         recovery_budget: { max_bytes: 12345 }, custom: "kept",
       };
       const { el, fetchMock } = await mountProvider(extra);
       clickButton(el, "Sửa");
-      const { input } = await recoverySwitch(el);
-      expect(input.checked).toBe(initial);
-      input.click();
-      await el.updateComplete;
-      expect((await recoverySwitch(el)).input.checked).toBe(!initial);
+      const notice = await streamNotice(el);
+      expect(notice.textContent!.includes("Cấu hình cũ đang bật")).toBe(initial);
       clickButton(el.querySelector("#prov-dlg")!, "Lưu Provider");
       await vi.waitFor(() => {
         const call = fetchMock.mock.calls.find(([url, init]) => url.endsWith("/api/providers/p-buffer") && init?.method === "PATCH");
         expect(call).toBeDefined();
-        expect(JSON.parse(String(call![1]!.body)).extra).toEqual({
-          ...extra, ua_mode: extra?.ua_mode ?? "passthrough", buffered_stream_recovery: !initial,
-        });
+        const expected: Record<string, unknown> = { ...extra, ua_mode: extra?.ua_mode ?? "passthrough" };
+        delete expected.buffered_stream_recovery;
+        expect(JSON.parse(String(call![1]!.body)).extra).toEqual(expected);
       });
       await vi.waitFor(() => expect((el as unknown as { busy: boolean }).busy).toBe(false));
     });
@@ -1016,17 +1008,11 @@ describe("Production Screens (§10–§17)", () => {
     it("resets recovery and unrelated extra when opening a fresh provider form", async () => {
       const { el } = await mountProvider({ buffered_stream_recovery: true, custom: "existing-provider" });
       clickButton(el, "Sửa");
-      expect((await recoverySwitch(el)).input.checked).toBe(true);
+      expect((await streamNotice(el)).textContent).toContain("Cấu hình cũ đang bật");
       clickButton(el.querySelector("#prov-dlg")!, "Hủy");
       await el.updateComplete;
       clickButton(el, "Thêm Provider");
-      expect((await recoverySwitch(el)).input.checked).toBe(false);
-      (await recoverySwitch(el)).input.click();
-      await el.updateComplete;
-      clickButton(el.querySelector("#prov-dlg")!, "Hủy");
-      await el.updateComplete;
-      clickButton(el, "Thêm Provider");
-      expect((await recoverySwitch(el)).input.checked).toBe(false);
+      expect((await streamNotice(el)).textContent).not.toContain("Cấu hình cũ");
       expect((el as unknown as { provForm: { raw_extra: unknown } }).provForm.raw_extra).toEqual({});
     });
   });

@@ -13,6 +13,9 @@ from types import MappingProxyType
 from typing import Mapping
 
 
+from app.atoms.L0_foundation.stream_delivery import StreamDelivery
+
+
 @dataclass(frozen=True, slots=True)
 class ContinuityPolicy:
     enabled: bool = True
@@ -27,6 +30,7 @@ class ContinuityPolicy:
     max_dispatches: int = 24
     providers: Mapping[str, float] = field(default_factory=dict)
     legs: Mapping[str, float] = field(default_factory=dict)
+    stream: StreamDelivery | None = None
 
     def cap(self, provider: str, leg: str) -> float:
         return min(self.providers.get(provider, math.inf), self.legs.get(leg, math.inf))
@@ -68,6 +72,8 @@ def _profile(raw, caps):
         if key == 'enabled':
             if type(value) is not bool:
                 raise ValueError('Expected boolean enabled')
+        elif key == 'stream':
+            values[key] = StreamDelivery.parse(value)
         elif key == 'max_dispatches':
             if type(value) is not int or not 1 <= value <= 24:
                 raise ValueError('max_dispatches must be 1..24')

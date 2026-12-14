@@ -6,7 +6,8 @@ Tx: owner
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_upstream_http_executor.py
-Verified At: 2026-12-06 19:15 Asia/Saigon
+Verified At: 2026-12-14 Asia/Saigon
+Passed: `32/32` ngoại tuyến, gồm trần 1/2/3 cho RC11 live và script dừng đúng lượt cuối. Chưa rollout.
 
 ## 1. Trách Nhiệm Nguyên Tử
 Session Continuity: áp giới hạn trước prepare, send, prime và backoff. Loop chỉ loại failure domain trong request hiện tại. Giữ thứ tự và mọi gate khi chuyển provider.
@@ -30,6 +31,8 @@ Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x crede
   - `async def execute_media_passthrough(endpoint_path: str, payload: Mapping[str, Any], selection: RouteSelection, *, http_client: httpx.AsyncClient | None = None, options: ExecutionOptions | None = None) -> UpstreamExecutionOutcome`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- P08 truyền quyết định Error Script vào ngân sách để phân biệt lệnh dừng với trần tổng. Không đổi hành động, status hay số lần gửi.
+- P05: dùng số lần gửi thật để giới hạn tổng. Giữ bộ đếm riêng cho retry cùng cặp, giữ lượt cho backup hợp lệ và không mở thêm vòng retry sau RC11. Gate và lỗi trước khi gửi không trừ lượt.
 - Buffered recovery dùng `prepare_bounded_wire` + `bounded_send`: deadline/byte/dispatch budget dùng chung cho mọi retry/fallback; `recovery_fn` trả `None` để tắt RC11. `handle_attempt_failure` áp policy thay error script: transient đủ điều kiện có một same-pair retry trước gated fallback; denial dừng. Live đã commit không retry mạng. Xem [STREAM-RECOVERY](../../../../docs/backend/STREAM-RECOVERY.md).
 - Mọi URL outbound (bao gồm retry `RC11` và `execute_media_passthrough`) đi qua `inspect_outbound_url(..., resolve_dns=opts.ssrf_resolve_dns)` trong threadpool (`anyio.to_thread.run_sync`) và `follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS` (`False`). Vi phạm SSRF thật (`SsrfBlockedError` ngoài `dns_resolution_failed`) chuyển thẳng `next_leg` (không retry trên cùng leg); riêng `dns_resolution_failed` được phân loại lỗi mạng `5xx` để giữ Cache-Safe `retry(1)` và không tăng failure streak.
 - Khi `http_client._transport` là `httpx.AsyncHTTPTransport` (không có `_mounts`) hoặc `pin_dns_ip=True`, URL được ghim về IP đã kiểm tra (`pinned_url`) kèm `Host: host_header` và `extensions={"sni_hostname": ...}` để triệt tiêu DNS rebinding TOCTOU.

@@ -18,6 +18,7 @@ from app.atoms.L3_protocol_bridge.upstream_exec_types import (
 
 def test_attempt_trace_and_execution_options_defaults() -> None:
     opts = ExecutionOptions()
+    assert opts.unified_stream_errors is False
     assert opts.ssrf_resolve_dns is True
     assert opts.refresh_snapshot is True
 

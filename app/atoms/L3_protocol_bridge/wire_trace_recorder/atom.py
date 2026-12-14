@@ -30,12 +30,10 @@ def _att_attr(att: Any, name: str, default: Any = None) -> Any:
 
 
 def last_dispatched_attempt(attempts: Sequence[Any]) -> Any | None:
-    if not attempts:
-        return None
     for a in reversed(attempts):
         if str(_att_attr(a, "attempt_kind", "") or "") != "gate_blocked":
             return a
-    return attempts[-1]
+    return attempts[-1] if attempts else None
 
 
 def classify_error_stage(
@@ -74,6 +72,8 @@ def classify_error_stage(
         return {"code": "upstream_dns", "label": "Lỗi phân giải DNS", "source": "upstream_network"}
     if ec == "ssrf_blocked":
         return {"code": "ssrf_guard", "label": "SSRF guard chặn", "source": "ssrf_guard"}
+    if st == 504 and _att_attr(last_a, "attempt_kind") != "gate_blocked" and _att_attr(last_a, "error_code") == "buffer_time_limit":
+        return {"code": "buffer_time_limit", "label": "Hết thời gian chờ của bộ đệm", "source": "router_buffer"}
     if ec == "timeout" or st == 504:
         if stream_started:
             return {"code": "upstream_timeout_mid_stream", "label": "Upstream Timeout (giữa luồng)", "source": "upstream_stream"}

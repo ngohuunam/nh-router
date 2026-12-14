@@ -205,7 +205,7 @@ Khi `translate_request`, `translate_response`, `create_stream_translator` ném `
 | `NH_STREAM_INCOMPLETE` | `diagnostic_events` | `stream_error` | `ERROR` | Stream kết thúc khi `not tr.is_complete` và `tr.terminal_error is None` (upstream cắt ngang trước `[DONE]`/`message_stop`). |
 | `NH_STREAM_PRECOMMIT_COMMITTED` | `diagnostic_events` | `stream_lifecycle` | `INFO` | `PreCommitSseShield` xả bộ đệm trước byte đầu (tối đa 1 lần/request, phát tại `L3_protocol_bridge/stream_precommit_shield`). Zero-content bắt buộc: `context_json = {commit_reason, tap_mode, buffered_frames, buffered_bytes, released_frames, released_bytes, held_event_types, trigger_event_types}` với `commit_reason` ∈ {`non_holdable`, `frame_limit`, `byte_limit`, `frame_and_byte_limit`, `eof_flush`}, `tap_mode` bool/null, các số là số nguyên không âm, danh sách là **tên loại event** (không phải nội dung). Cấm lưu prompt/delta/token/id/header; sự kiện này không làm đổi byte phát ra hay tiền tố prompt cache. |
 | `NH_CLIENT_DISCONNECTED` | `diagnostic_events` | `stream_lifecycle` | `INFO` | Client chủ động ngắt kết nối (`asyncio.CancelledError` / `GeneratorExit` trên `iter_live_sse_stream` hoặc `consume_upstream_stream`); `request_logs` ghi chuẩn `CHECK`-hợp lệ: `outcome_category="final_error"`, `status_code=499`, `final_error_class="client_disconnected"` (loại trừ khỏi KPI `errors_24h`/tỷ lệ lỗi router), tách biệt rõ khỏi `NH_STREAM_INCOMPLETE`. |
-| `NH_WIRE_TRACE` | `diagnostic_events` | `wire_trace` | `INFO` | Tóm tắt Zero-Content 4 chặng (`client_req`, `upstream_req`, `upstream_res`, `client_res`), SSE run-length collapsed timeline & `error_stage` khi wire chuẩn (`anomalies=[]`, `healed_frames=0`); áp dụng retention ngắn `7` ngày (`debug_retention_days`). |
+| `NH_WIRE_TRACE` | `diagnostic_events` | `wire_trace` | `INFO` | Tóm tắt Zero-Content 4 chặng (`client_req`, `upstream_req`, `upstream_res`, `client_res`), SSE timeline và `error_stage` khi wire chuẩn (`anomalies=[]`, `healed_frames=0`). Từ 0.8.4, 504 với `error_code=buffer_time_limit` ở lần gọi cuối ghi `field=error_stage.code=buffer_time_limit`, `error_stage.source=router_buffer` dù đã nhận frame hay chưa. Giữ `7` ngày (`debug_retention_days`). |
 | `NH_WIRE_ANOMALY` | `diagnostic_events` | `wire_trace` | `WARNING` | Tóm tắt Wire Trace 4 chặng khi phát hiện bất thường schema, sai lệch vòng đời SSE hoặc runtime Self-Heal (`healed_frames > 0`); giữ `60` ngày và cộng vào `drift_count` trên `request_logs`. |
 | `NH_EVENT_CAP_REACHED` | `diagnostic_events` | `log_pipeline` | `WARNING` | Request sinh > `MAX_EVENTS_PER_REQUEST` (`64`) sự kiện; ghi 1 sự kiện tổng hợp kèm `dropped_events`. |
 
@@ -271,6 +271,8 @@ Khi `translate_request`, `translate_response`, `create_stream_translator` ném `
 ## 5. Chính sách Dữ liệu Adaptive Zero-Content & Bảo mật Redaction
 
 ### 5.1. Nguyên tắc Adaptive Zero-Content
+
+Từ P08 (`0.8.8`), với [hồ sơ stream hợp nhất](SESSION-CONTINUITY.md#kết-quả-cuối-của-hồ-sơ-stream-hợp-nhất-p08-088) đang bật, router để trống `final_error_message` và `error_message` của từng lần thử khi ghi log để tránh lưu nội dung upstream nhắc lại. Dùng `recovery_outcome`, `last_failure`, `script_action` và status để tra nguyên nhân. Giữ định dạng trả lỗi cho client.
 
 | Trạng thái Request | Quy tắc lưu trữ | Trường được ghi | Trường **CẤM** lưu |
 |---|---|---|---|

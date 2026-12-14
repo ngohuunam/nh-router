@@ -151,6 +151,21 @@ def test_time_lock_normalize_persist_and_hydrate(tmp_path: Path) -> None:
         assert hydrated["clock-tpl"] == (expected,)
 
 
+def test_cache_hit_guard_persists_only_common_fields(tmp_path: Path) -> None:
+    expected = {"type": "hook", "id": "guard", "hook_type": "cache_hit_guard", "label": "Cache"}
+    raw = {**expected, "label": " Cache ", "ua_mode": "override", "user_agent": "Old/1", "headers": {"X-Old": "1"},
+           "mode": "block", "time_windows": [{"start_hour": 9, "end_hour": 11}], "threshold": 0.9}
+    assert normalize_template_items({"items": [raw]}) == ([expected], [])
+    with pytest.raises(RoutingRepoError, match="hook.label"):
+        normalize_template_items({"items": [{**raw, "label": True}]})
+    db = tmp_path / "guard.db"
+    init_database(db)
+    with transaction(db) as conn:
+        replace_template_chains(conn, [{"id": "tpl", "name": "Main", "items": [raw]}], 1, opt_bool_fn=opt_bool)
+        hydrated, _ = hydrate_template_items(conn)
+        assert hydrated["tpl"] == (expected,)
+
+
 def test_per_chain_leg_enabled_persist_hydrate_and_validation(tmp_path: Path) -> None:
     items, leg_ids = normalize_template_items(
         {

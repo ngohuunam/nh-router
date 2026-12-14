@@ -5,12 +5,13 @@ Layer: L4a_cli
 Tx: owner
 CLI: nhctl catalog|provider | Tool: list_catalog
 Test File: tests/atoms/test_L4a_cli_catalog_providers.py
-Verified At: 2026-12-11
+Verified At: 2026-12-14 08:04 Asia/Saigon
 
 ## 1. Trách Nhiệm Nguyên Tử
 Các helper phân tích cờ/JSON/HTTP (`_parse_bool`, `_parse_json`, `_collect`, `_http_get_json`) và handler lệnh CLI cho `catalog list` và `provider list|add|update|delete|probe`.
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
+- P10 `provider add|create|update` trả `data.provider.legacy_stream_warning` khi còn cấu hình đệm cũ. Không lưu cảnh báo vào danh mục.
 - `_parse_bool`, `_parse_json`, `_collect`, `_http_get_json`
 - `_cmd_catalog_list`, `_cmd_provider_list`, `_cmd_provider_add`, `_cmd_provider_update`, `_cmd_provider_delete`, `_cmd_provider_probe`
 
@@ -24,6 +25,6 @@ Các helper phân tích cờ/JSON/HTTP (`_parse_bool`, `_parse_json`, `_collect`
 
 ## 4. Kết Quả Kiểm Chứng
 - Command từ repo root `D:/Code/nh-router`: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_catalog_providers.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `9/9` (2026-12-11); `atom.py`: `249` lines.
+- Passed: `9/9` (P10), gồm cờ cũ, cảnh báo và kiểm tra danh mục sau cập nhật.
 - RED trước sửa production: flags chưa đăng ký và JSON non-bool được chấp nhận. GREEN phủ absent/true/false khi create, update preserve/partial merge/explicit false, generic JSON và lỗi validation.
-- Chưa verify: Daemon/DB live; regression toggle stub `notify_daemon_reload`, dùng DB tạm. B10 loại khỏi lệnh vì UI do agent khác phụ trách.
+- Chưa kiểm tra daemon/DB live. Kiểm thử cờ dùng DB tạm và mô phỏng `notify_daemon_reload`. B10 chạy riêng.

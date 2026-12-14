@@ -5,8 +5,8 @@ Layer: L3_protocol_bridge
 Tx: owner
 CLI: none | Tool: none
 Test File: tests/atoms/test_L3_upstream_stream_outcome.py
-Verified At: 2026-12-13 15:24 Asia/Saigon
-Passed: `4/4` (offline only, no rollout)
+Verified At: 2026-12-14 06:20 Asia/Saigon
+Passed: `6/6` (offline only, no rollout)
 
 ## 1. Trách Nhiệm Nguyên Tử
 Xử lý kết quả 2xx cho non-stream (`handle_non_stream_success` gom `bs_res.warnings`) và stream (`handle_stream_success` đo tổng thời gian đọc `stream_consumer` vào `prov_t.latency_ms` & `total_ms`, bảo toàn `cres.wire_trace`, gắn `.code` từ `cres.terminal_error` lên `_SseTerminalError` & suy `error_wire_shape` từ `cres.terminal_error`, truyền `warnings` vào `OpenUpstreamStream`), cùng xử lý thất bại (`handle_attempt_failure`) phân loại lỗi (giữ `stream_started=False` cho `RC09` pre-byte failover), tính `error_wire_shape` & giữ `AttemptTrace.error_code` (gồm `"turn_limit_reached"` khi `cls.failure_kind == "turn_limit_reached"` và mã lỗi từ `_SseTerminalError.code`) trước khi sanitize `HTTP >= 400`, tuần tự hóa `AttemptTrace.warnings`, bước `ErrorScriptCursor`, và ghi mutation DB (`Tx: owner`).
@@ -17,6 +17,7 @@ Xử lý kết quả 2xx cho non-stream (`handle_non_stream_success` gom `bs_res
 - `handle_attempt_failure(...) -> tuple[ErrorScriptDecision, FailureClassification, str, int, AttemptTrace]`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- P06: khi `unified_stream_errors` bật cho stream, kiểm tra bằng chứng đã khử bí mật trước khi cắt log, dùng một bước Error Script chung cho live trước commit và buffered. Không gọi `failure_policy` cũ, không tăng streak cho lỗi bị buộc dừng hay lỗi riêng của leg. Giữ giới hạn buffer và gate của executor. Quy tắc ghi đè của buffer dưới đây chỉ áp dụng cho đường cũ.
 - Preserve raw HTTP 400 on attempted loop or relay, map exhaustion to 502 and keep typed `request_loop_detected` cause. Loop never increments a credential streak. Classification reads complete bounded error evidence before truncation for logs.
 - Đảm bảo đóng `OpenUpstreamStream` khi `stream_consumer` lỗi hoặc trả kết quả không thành công.
 - Khi `opts.stream_recovery_budget` tồn tại, `handle_attempt_failure` gọi `budget.failure_policy(...)` sau shared classification và trước `step_error_script`, truyền `cur.key_retry_count`: thay script bằng một retry cùng `(leg_id, cred_id)` cho transient đủ điều kiện, rồi `next_leg` qua gate trong budget chung; auth/quota/policy/invalid, limit và lỗi ngoài phạm vi ép `force_stop`. Không `next_key`/cooldown từ override này, không RC11 làm đổi payload. [Hợp đồng](../../../../docs/backend/STREAM-RECOVERY.md).

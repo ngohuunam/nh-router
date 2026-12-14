@@ -1,6 +1,6 @@
 # Hướng Dẫn Sử Dụng `nh-router` (User Guide)
 
-## Bảo vệ phiên cho từng Client từ 0.8.1
+## Bảo vệ phiên cho từng Client từ 0.8.11
 
 1. Mở **Clients** và bấm trạng thái trong cột **Bảo vệ phiên** bên cạnh đúng ứng dụng. Kiểm tra tên và nguồn cấu hình. Mọi người dùng giao diện cùng quản lý một Client sẽ dùng chung thiết lập này.
 2. Chọn **Bật riêng** để đặt ngân sách thời gian. Router có thể chuyển sang nhà cung cấp khác khi tuyến chính phản hồi chậm. Nếu chưa biết thời gian chờ của ứng dụng, để trống ô đầu tiên. Nếu ứng dụng chờ 300 giây, có thể chọn mẫu **300 giây** rồi điều chỉnh.
@@ -8,13 +8,19 @@
 4. Mở **Nâng cao** khi cần giới hạn thời gian nhận tiêu đề HTTP, thời gian im lặng sau nội dung, tổng thời gian và số lần gửi. Chỉ bật **Heartbeat SSE** nếu ứng dụng chấp nhận dòng chú thích `: keepalive`. Heartbeat mặc định tắt, không kéo dài thời hạn và không bật chế độ lưu đệm luồng.
 5. Chọn **Lưu**, kiểm tra trạng thái trên bảng rồi mở lại để đối chiếu. Nếu có xung đột, ghi lại thay đổi muốn giữ trước khi bấm **Tải lại**. Nếu chưa đồng bộ, lưu lại sau khi khắc phục lỗi. **Hủy** đóng biểu mẫu mà không ghi.
 6. Trong **Logs**, mở chi tiết request để xem kết quả phục hồi, thời gian, số lần thử lại và heartbeat khi có dữ liệu. Dấu `—` nghĩa là chưa có số liệu.
-7. Để tắt ngay cho request mới, chọn **Tắt riêng → Lưu**. Thao tác này bỏ các thông số riêng. Để quay lại cấu hình môi trường, chọn **Khôi phục kế thừa → Lưu**. Kế thừa có thể bật hoặc tắt. Nếu muốn quay lại một bộ thông số riêng cũ, nhập lại các giá trị đã ghi trước khi thay đổi.
+7. Chọn **Tắt riêng → Lưu** để bỏ thông số riêng và ngừng dùng cờ đệm Provider cho client này. Nếu hồ sơ cũ đã tắt, chọn **Tắt đệm cũ cho client này → Lưu**. **Khôi phục kế thừa → Lưu** xóa cấu hình riêng và có thể bật lại bảo vệ phiên hoặc đệm theo môi trường và Provider. Quy tắc quản trị khớp vẫn được ưu tiên trong cả hai trường hợp.
+
+### Chọn cách trả kết quả stream
+
+- Trong **Bật riêng**, hồ sơ mới mặc định **Trực tiếp**. Chọn **Giữ đến khi hoàn tất** để chỉ nhận kết quả hoàn chỉnh. Chọn **Tất cả Provider** hoặc **Chọn Provider** rồi đánh dấu ít nhất một mã. Router chốt cách trả theo tuyến đầu tiên đủ điều kiện và giữ nguyên khi chuyển tuyến. Mỗi lần gửi có thể phát sinh phí.
+- Hồ sơ đang dùng **Cấu hình cũ** vẫn giữ cờ đệm khi bạn chỉ sửa thời gian. Nếu có nút **Xem trước chuyển đổi**, bấm để xem đề xuất giữ kết quả cho đúng các Provider đã bật cờ. Mở **Giới hạn từng tuyến** để so sánh thời hạn, lượt gửi, trần từng lần thử và cách xử lý `USER_INACTIVE`. Khi giới hạn chỉ có 2 lượt, thử lại cùng cặp có thể dùng hết lượt dự phòng. Chỉ bấm **Lưu** sau khi đối chiếu.
+- Để hoàn tác, mở lại đúng client trong cùng thẻ trình duyệt, chọn **Hoàn tác lần lưu trước**, kiểm tra dự kiến rồi bấm **Lưu**. Biên nhận chỉ dùng được khi phiên bản cấu hình còn khớp. Nếu trình duyệt chặn lưu trữ, biên nhận mất khi tải lại trang. Hoàn tác khôi phục hồ sơ client theo danh mục hiện tại.
 
 > Từ 0.7.16, nhấp chuột phải vào biểu tượng NH Router ở khay hệ thống và chọn **Mở NH Logs**. Windows chạy bản phát hành tại `%APPDATA%\nh-logs\nh-logs.exe`. NH Logs dùng cấu hình riêng và vẫn chạy khi bạn thoát NH Router.
 
-> **Cập nhật:** `2026-12-11` · **Đối tượng:** Người dùng cuối, kỹ sư dùng coding agents & quản trị viên Web UI.
+> **Cập nhật:** `2026-12-14` · **Đối tượng:** Người dùng cuối, kỹ sư dùng coding agents & quản trị viên Web UI.
 >
-> **Hướng dẫn phiên bản 0.7.15:** Provider-level buffered recovery opt-in có trong Providers UI, `nhctl provider` và API; mặc định tắt. Kiểm tra [STREAM-RECOVERY](../backend/STREAM-RECOVERY.md) để biết precedence, budget, không hỗ trợ và rollout/drain.
+> Từ 0.8.11, trang Providers chỉ hiển thị thông tin đệm cũ và liên kết đến Clients. Xem [hợp đồng stream](../backend/STREAM-RECOVERY.md) để biết thứ tự ưu tiên và giới hạn.
 
 ---
 
@@ -82,11 +88,13 @@ Trước tiên, hãy tạo (hoặc xem) Client và Token cho từng công cụ �
 1. **Request Type (4 loại đầu vào):** Mọi request vào được tự động phân loại thành `TEXT_TOOL` (chat + tool), `VISION` (chat có ảnh), `IMAGE` (tạo ảnh), hoặc `VIDEO` (tạo video).
 2. **Leg (`Provider + Model`):** Một "chặng" xử lý thực tế (ví dụ `A-1` là OpenAI `gpt-5`, `B-1` là Anthropic `claude-opus`). Mỗi Leg chứa nhiều API key hoặc tài khoản OAuth. Một Leg có thể dùng chung trong nhiều Template.
 3. **AND Gate (Cổng kiểm soát vào Leg):** Mỗi Leg khai báo điều kiện `Allow` / `Block` cho từng loại request, giới hạn `max_context` / `max_output`, và khung giờ giá (ví dụ `Block` khung giờ cao điểm). Request trượt bất kỳ điều kiện nào sẽ **nhảy êm sang Leg tiếp theo** mà không tính là lỗi.
-4. **Kịch bản lỗi 6 lớp (Error Script):** Khi đã gọi tới Leg mà gặp sự cố (`5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted`), thông thường Leg chạy kịch bản bạn đặt: `retry(n)` → `next_key` → `next_leg` → hoặc `stop`. **Ngoại lệ buffered recovery opt-in:** router có thể giữ nội dung mỗi attempt đến completion rồi thử lại lỗi transient đủ điều kiện trước khi phát output. Bật từ `Providers → Chỉnh sửa provider → Phục hồi stream bằng bộ đệm` (mặc định tắt), hoặc policy quản trị `NH_STREAM_RECOVERY_POLICIES`. Theo provider dùng 8 MiB, deadline 120 giây và tối đa một dispatch thêm nếu không có policy khớp. Auth/quota/policy/invalid-request dừng; live đã phát nội dung không retry/nối response. Bật có thể làm tăng rõ thời gian chờ nội dung đầu tiên và chi phí retry; các trường hợp Codex OAuth và upstream non-stream chưa hỗ trợ. Xem [cấu hình, giới hạn và precedence](../backend/STREAM-RECOVERY.md).
+4. **Kịch bản lỗi 6 lớp (Error Script)**. Khi gọi Leg gặp sự cố (`5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted`), thông thường Leg chạy kịch bản bạn đặt gồm `retry(n)`, `next_key`, `next_leg` hoặc `stop`. Để giữ nội dung đến khi hoàn tất, vào **Clients → Bảo vệ phiên → Bật riêng**. Luồng trực tiếp đã phát nội dung không thể thử lại. Codex OAuth và upstream non-stream chưa hỗ trợ đệm. Xem [hợp đồng](../backend/STREAM-RECOVERY.md).
 5. **Template dây & Ma trận gán `(Client × Loại Request)`:** Mỗi Template là dây có thứ tự Leg / Hook / Sub-chain, duyệt từ trái sang phải trong Studio. Mỗi Client có 4 ô gán Template (ô `TEXT_TOOL` là bắt buộc).
 6. **Quy trình sửa an toàn (`Nháp → Kiểm chứng → Mô phỏng → Lưu → Hoàn tác`):** Mọi thay đổi trên Routing Studio hoặc qua hộp lệnh `⌘K` / Agent CLI đều chạy trên **bản nháp** trước. Chỉ khi bạn bấm **Lưu (Commit)** thì dây chạy thật mới cập nhật, kèm lịch sử **Hoàn tác (Undo)** tức thì nếu cần quay lại phiên bản cũ.
 
-**Thêm và đặt vị trí Hook (0.7.13, cập nhật 2026-12-07):** Trong lane cần sửa, bấm **+ Hook**, chọn `override_ua` (đổi User-Agent), `set_headers` (đặt header) hoặc **Khóa thời gian** (`time_lock`). Hook luôn được thêm **cuối dây như Leg**, bất kể bạn đang chọn node nào; Inspector tự chọn hook mới để chỉnh giá trị. Kéo thả hoặc dùng nút **trái/phải** để đưa hook qua Leg / Hook / Sub-chain đến vị trí cần áp dụng. Bàn phím: focus nút di chuyển/xóa rồi Enter/Space để kích hoạt nút; Enter/Space khi focus chính thẻ chọn thẻ đó.
+Trong lane cần sửa, bấm **+ Hook**, chọn `override_ua` (đổi User-Agent), `set_headers` (đặt header), **Khóa thời gian** hoặc **Chặn khi cache hit thấp**. Hook luôn được thêm **cuối dây như Leg** và được chọn trong Inspector. Kéo thả hoặc dùng nút **trái/phải** để đổi vị trí. Nhấn Enter/Space khi focus ở nút di chuyển hoặc xóa để kích hoạt nút. Nếu focus ở thẻ, Enter/Space sẽ chọn thẻ.
+
+Đặt **Chặn khi cache hit thấp** (`cache_hit_guard`) ngay trước leg cần theo dõi và để một leg dự phòng phía sau. Router bỏ qua leg nếu tỷ lệ theo tổng token dưới 30% trên 5 request hoặc dưới 40% trên 8 request. Các quy tắc tự đặt lại sau lần lượt 8 hoặc 10 request hợp lệ liên tiếp trên 50% từ cùng client trên dây này, kể cả qua leg dự phòng. [Ví dụ và trường hợp không có dự phòng](../backend/CACHE-HIT-GUARD.md).
 
 Hook UA/header tác động **cộng dồn lên các leg phía sau**; hook sau ghi đè UA hoặc header cùng khóa, các header khác khóa vẫn được giữ. Ví dụ `Hook UA=A → Leg1 → Hook UA=B → Leg2`: Leg1 nhận UA=A, Leg2 nhận UA=B. Nếu hook đầu đặt `X-A: 1` và hook sau đặt `X-B: 2`, Leg2 nhận cả hai; không có bước reset tự động sau Leg1. Inspector nhắc rõ phạm vi này. Ghi chú **"Hook ở cuối template này"** chỉ nói về vị trí trong template đang sửa: khi chạy riêng template thì hook chưa có leg phía sau, nhưng khi dùng làm dây con, hook vẫn có thể tác động lên leg tiếp theo trong dây cha. Ví dụ `Con: Leg A → Hook X`, `Cha: [Con] → Leg B` thì Hook X áp dụng cho Leg B, không áp dụng cho Leg A. Chỉ di chuyển Hook X sang trái nếu muốn áp dụng thêm cho Leg A; không cần di chuyển chỉ vì nó ở cuối template con. Sau khi sắp xếp, kiểm chứng / mô phỏng / xem diff rồi Commit như các thay đổi dây khác.
 

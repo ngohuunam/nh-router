@@ -155,7 +155,6 @@ const EMPTY_PROV: ProviderFormState = {
   ua_mode: "passthrough",
   user_agent: "",
   extra_headers_text: "",
-  buffered_stream_recovery: false,
   supports_chat_tools_with_reasoning: "",
   raw_extra: {},
   raw_protocol_capabilities: {},
@@ -473,16 +472,15 @@ export class NhScreenProviders extends LitElement {
   }
 
   private async _saveProvider(): Promise<void> {
+    const pf = this.provForm;
     this.busy = true;
     try {
-      const pf = this.provForm;
       const parsedHeaders = parseExtraHeadersText(pf.extra_headers_text);
       if (parsedHeaders.error) throw new Error(parsedHeaders.error);
       const extra: Record<string, unknown> = { ...(pf.raw_extra ?? {}) };
-      // Send the key only when enabled or changed, so an untouched form never writes `false` into a provider.
-      if (pf.buffered_stream_recovery !== (pf.raw_extra?.buffered_stream_recovery === true)) {
-        extra.buffered_stream_recovery = pf.buffered_stream_recovery;
-      }
+      // PATCH merges extra on the server. Never replay stale Provider flags over a CLI update.
+      delete extra.buffered_stream_recovery;
+      delete extra.buffered_stream_max_duration_s;
       extra.ua_mode = pf.ua_mode || "passthrough";
       const uaTrim = pf.user_agent.trim();
       if (uaTrim) extra.user_agent = uaTrim;
@@ -508,10 +506,12 @@ export class NhScreenProviders extends LitElement {
         ...this._turnLimitBody(pf.max_requests_per_turn, pf.allow_requests_per_turn),
       };
       if (this.provIsEdit) body.status = pf.status || "active";
-      if (this.provIsEdit) await apiPatch(`/api/providers/${encodeURIComponent(pf.id)}`, body);
-      else await apiPost("/api/providers", body);
+      const result: { legacy_stream_warning?: string } = this.provIsEdit
+        ? await apiPatch(`/api/providers/${encodeURIComponent(pf.id)}`, body)
+        : await apiPost("/api/providers", body);
       this.querySelector<NhDialog>("#prov-dlg")?.close();
-      pushToast({ variant: "success", title: this.provIsEdit ? "Đã lưu Provider" : "Đã tạo Provider" });
+      pushToast({ variant: result.legacy_stream_warning ? "warning" : "success",
+        title: this.provIsEdit ? "Đã lưu Provider" : "Đã tạo Provider", description: result.legacy_stream_warning });
       await this._load(false);
     } catch (err) {
       pushToast({ variant: "error", title: "Lưu Provider thất bại", description: err instanceof Error ? err.message : String(err) });
@@ -798,7 +798,6 @@ export class NhScreenProviders extends LitElement {
                       user_agent: typeof ex.user_agent === "string" ? ex.user_agent : "",
                       extra_headers_text: formatExtraHeadersText(ex.extra_headers ?? ex.headers),
                       supports_chat_tools_with_reasoning: readReasoningWithToolsChoice(p.protocol_capabilities),
-                      buffered_stream_recovery: ex.buffered_stream_recovery === true,
                       raw_extra: { ...ex },
                       raw_protocol_capabilities: p.protocol_capabilities && typeof p.protocol_capabilities === "object" ? { ...p.protocol_capabilities } : {},
                     };
@@ -962,9 +961,6 @@ export class NhScreenProviders extends LitElement {
         deleteConfirmTitle: this.pendingDeleteCred?.label ?? "",
         busy: this.busy,
         onProvField: (k, v) => this._updateProvField(k, v),
-        onProvBufferedRecoveryToggle: (checked) => {
-          this.provForm = { ...this.provForm, buffered_stream_recovery: checked };
-        },
         onProvSave: () => void this._saveProvider(),
         onProvDelete: () => {
           if (this.busy) return;

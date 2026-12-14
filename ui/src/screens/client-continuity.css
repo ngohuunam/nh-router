@@ -26,6 +26,23 @@
   justify-content: space-between;
 }
 .nh-sc-row > *, .nh-sc-grid > * { min-inline-size: 0; }
+.nh-sc-providers {
+  min-inline-size: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  margin: 0;
+}
+.nh-sc-providers > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .375rem;
+  max-block-size: 12rem;
+  overflow: auto;
+  padding: .25rem;
+}
+.nh-sc-routes { list-style: none; margin: 0; padding: 0; }
+.nh-sc-routes li { margin-block-start: .5rem; padding: .625rem; background: var(--surface); border-radius: var(--radius-control); }
+.nh-sc-routes p { margin-block-start: .25rem; }
 .nh-sc-grid {
   display: grid;
   gap: .625rem 1rem;

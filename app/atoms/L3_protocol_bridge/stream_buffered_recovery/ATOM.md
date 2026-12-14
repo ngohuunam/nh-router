@@ -5,9 +5,11 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_stream_buffered_recovery.py
-Verified At: 2026-12-06 19:15 Asia/Saigon
+Verified At: 2026-12-14 Asia/Saigon
+Passed: `5/5` (P07, ngoại tuyến)
 
 ## Contract
+P07 nhận `recovery: StreamBuffer | None` và `continuity: RequestBudget | None`. Chỉ `StreamRecoveryBudget` cũ có timer riêng. Với hồ sơ mới, timeout đọc upstream theo Error Script, còn hết hạn request thuộc `RouteGuard`. Kiểm tra thời gian sau khi đóng trước khi công bố sidecar.
 Optional continuity checks first byte and validates the request deadline before sidecar apply, including after close.
 Typed IO (re-exported by `stream_sse_consumer`):
 
@@ -15,7 +17,7 @@ Typed IO (re-exported by `stream_sse_consumer`):
 async def consume_upstream_stream(
     open_stream: OpenUpstreamStream, *, src_proto: Any, session_id: str,
     sidecar: Any, client_caps: Any, bridge_to_json: bool,
-    recovery: StreamRecoveryBudget | None = None,
+    recovery: StreamBuffer | None = None, continuity: RequestBudget | None = None,
 ) -> StreamConsumerResult:
     ...
 ```

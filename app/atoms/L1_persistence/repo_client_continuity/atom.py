@@ -11,7 +11,9 @@ import sqlite3
 from collections.abc import Mapping
 from typing import Any
 
-from app.atoms.L1_persistence.repo_row_codec import CatalogConflictError, CatalogNotFoundError, CatalogValidationError
+from app.atoms.L0_foundation.stream_delivery import StreamDelivery
+from app.atoms.L1_persistence.repo_row_codec import CatalogConflictError, CatalogNotFoundError, CatalogValidationError, jdec_field
+from app.atoms.L1_persistence.snapshot_records import RoutingSnapshot
 
 _COLUMNS = "id, continuity_revision, continuity_override_json"
 _POSITIVE = {"client_idle_timeout_s", "first_content_deadline_s", "header_deadline_s", "idle_s", "hard_deadline_s"}
@@ -35,8 +37,17 @@ def _profile(value: Any) -> dict[str, Any]:
     if not isinstance(value, Mapping):
         raise CatalogValidationError("Expected continuity profile")
     profile = dict(value)
+    if 'stream' in profile:
+        try:
+            stream = StreamDelivery.parse(profile.pop('stream'))
+        except ValueError as exc:
+            raise CatalogValidationError('Invalid stored stream profile') from exc
+    else:
+        stream = None
     if "enabled" not in profile or any(type(k) is not str or not _valid_field(k, v) for k, v in profile.items()):
         raise CatalogValidationError("Invalid continuity profile field")
+    if stream is not None:
+        profile['stream'] = stream.as_dict()
     return profile
 
 
@@ -65,6 +76,31 @@ def decode_client_continuity(client_id: str, revision: str, raw: str | None) -> 
 
 def list_client_continuity(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     return [decode_client_continuity(*row) for row in conn.execute(f"SELECT {_COLUMNS} FROM clients ORDER BY id")]
+
+
+def _legacy_duration(extra: Any) -> int | None:
+    if not isinstance(extra, Mapping) or extra.get('buffered_stream_recovery') is not True:
+        return None
+    seconds = extra.get('buffered_stream_max_duration_s')
+    return seconds if type(seconds) is int and 1 <= seconds <= 3600 else 240
+
+
+def snapshot_stream_routes(snapshot: RoutingSnapshot) -> list[tuple[str, str | None, int | None]]:
+    legs: dict[str, list[str]] = {}
+    for leg in snapshot.legs_by_id.values():
+        legs.setdefault(leg.provider_id, []).append(leg.id)
+    routes = []
+    for pid, provider in sorted(snapshot.providers_by_id.items()):
+        seconds = _legacy_duration(provider.extra)
+        for lid in sorted(legs.get(pid, [])) or [None]:
+            routes.append((pid, lid, seconds))
+    return routes
+
+
+def stream_routes(conn: sqlite3.Connection) -> list[tuple[str, str | None, int | None]]:
+    """Return catalog scope, including providers that have no legs yet. Never expose other extra fields."""
+    sql = 'SELECT p.id, l.id, p.extra_json FROM providers p LEFT JOIN legs l ON l.provider_id=p.id ORDER BY p.id, l.id'
+    return [(pid, lid, _legacy_duration(jdec_field(raw, {}))) for pid, lid, raw in conn.execute(sql)]
 
 
 def get_client_continuity(conn: sqlite3.Connection, client_id: str) -> dict[str, Any]:

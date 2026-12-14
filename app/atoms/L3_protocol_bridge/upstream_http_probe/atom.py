@@ -18,6 +18,7 @@ from app.atoms.L0_foundation.log_correlation import bind_log_context, get_log_co
 from app.atoms.L0_foundation.ssrf_net_guard import SAFE_HTTP_FOLLOW_REDIRECTS, SsrfBlockedError
 from app.atoms.L3_protocol_bridge.bridge_client_pool import get_async_http_client
 from app.atoms.L2_domain.error_script_classifier import allow_rc11
+from app.atoms.L3_protocol_bridge.stream_recovery_budget import charge_dispatch
 from app.atoms.L3_protocol_bridge.outbound_probe_and_pin import MAX_PROBE_BYTES, validate_probe_timeout
 from app.atoms.L3_protocol_bridge.outbound_translator import (
     OutboundCredentialError,
@@ -144,6 +145,7 @@ async def send_upstream_attempt(
     upstream_stream: bool,
     opts: ExecutionOptions,
     *,
+    cred_id: str = '',
     tx: RequestTranslation | None = None,
     base_url: str = "",
     target_model: str = "",
@@ -195,8 +197,7 @@ async def send_upstream_attempt(
                 )
                 eff_payload = eff_tx.payload if eff_tx is not None else payload
                 req = client.build_request("POST", s_url, headers=s_hdrs, json=eff_payload, extensions=ext)
-                if opts.continuity is not None:
-                    opts.continuity.dispatch()
+                charge_dispatch(opts, cred_id)
                 # Keep the status even if the JSON body later times out.
                 resp = await client.send(req, stream=True, follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS)
                 if not upstream_stream and 200 <= resp.status_code < 300:

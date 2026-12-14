@@ -33,6 +33,24 @@ def test_buffered_stream_recovery_extra_merge(is_update: bool) -> None:
     assert merge_provider_extra({}, {}, is_update=is_update) == ({}, False)
 
 
+@pytest.mark.parametrize('field', ['extra', 'extra_json'])
+def test_buffer_duration_is_optional_and_strict(field):
+    import json
+
+    key = 'buffered_stream_max_duration_s'
+    def payload(value):
+        extra = {key: value}
+        return {field: json.dumps(extra) if field == 'extra_json' else extra}
+
+    for seconds in (1, 240, 3600):
+        saved, changed = merge_provider_extra({}, payload(seconds), is_update=False)
+        assert changed and saved == {key: seconds}
+        assert merge_provider_extra(saved, {'extra': {'buffered_stream_recovery': False}}, is_update=True)[0][key] == seconds
+    for bad in (None, True, False, '240', 1.0, 1.5, -1, 0, 3601, [], {}):
+        with pytest.raises(CatalogValidationError, match=key):
+            merge_provider_extra({key: 240}, payload(bad), is_update=True)
+
+
 def test_enums_and_enum_validation() -> None:
     assert "disabled" in _ENUMS["cred_status"]
     assert _ENUMS["turn_limit_scope"] == ("turn", "session")

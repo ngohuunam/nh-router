@@ -8,10 +8,12 @@ from __future__ import annotations
 from collections import Counter
 from math import inf, isfinite
 from time import monotonic
+from typing import Callable
 
 from app.atoms.L0_foundation.log_correlation import record_context_event
 from app.atoms.L1_persistence.snapshot_records import RoutingSnapshot
 from app.atoms.L2_domain.continuity_policy import ContinuityPolicy, resolve_policy
+from app.atoms.L2_domain.error_script_rules import ErrorScriptDecision
 from app.config import get_settings
 
 
@@ -26,8 +28,9 @@ def _ms(seconds):
 
 
 class RequestBudget:
-    def __init__(self, policy: ContinuityPolicy, started: float):
+    def __init__(self, policy: ContinuityPolicy, started: float, clock: Callable[[], float] | None = None):
         self.policy = policy
+        self.clock = clock or monotonic
         self.started = started
         self.first_end = started + policy.first_content_deadline_s
         self.hard_end = started + policy.hard_deadline_s
@@ -39,6 +42,11 @@ class RequestBudget:
         self.disconnect_time = None
         self.reason = self.cancel_source = self.provider = self.leg = ''
         self.dispatches = self.beats = 0
+        self.dispatch_cap = policy.max_dispatches
+        self.dispatch_limit_code = 'dispatch_limit'
+        self.sent_pair: tuple[str, str] | None = None
+        self.pair_retries: Counter[tuple[str, str]] = Counter()
+        self.route_changes = 0
         self.counts = Counter()
         self.latencies = Counter()
         self.loops = set()
@@ -65,30 +73,35 @@ class RequestBudget:
         end = self.first_end if self.last_semantic is None else self.last_semantic + self.policy.idle_s
         if self.first_header is None:
             end = min(end, self.header_end)
-        return max(0.0, min(end, self.hard_end) - monotonic())
+        return max(0.0, min(end, self.hard_end) - self.clock())
 
     def attempt_remaining(self) -> float:
-        return max(0.0, min(self.remaining(), self.attempt_end - monotonic()))
+        return max(0.0, min(self.remaining(), self.attempt_end - self.clock()))
 
-    def skip(self, provider: str, backup: bool) -> bool:
+    def primary_end(self, provider: str, leg: str, backup: bool) -> float:
+        end = min(self.first_end, self.started + self.policy.cap(provider, leg))
+        reserve = self.policy.independent_provider_reserve_s if backup else 0
+        return end - reserve
+
+    def skip(self, provider: str, backup: bool, leg: str = '') -> bool:
         if provider in self.loops:
             return True
         if not self.domain:
             self.domain = provider
         if not backup or not self.policy.independent_provider_reserve_s or provider != self.domain:
             return False
-        window = self.first_end - monotonic() - self.policy.independent_provider_reserve_s
+        window = self.primary_end(provider, leg, True) - self.clock()
         return window <= 0 or provider in self.pressured or (self.counts[provider] >= 2 and self.latencies[provider] >= window)
 
     def begin(self, provider: str, leg: str, backup: bool) -> None:
         if not self.domain:
             self.domain = provider
         self.provider, self.leg = provider, leg
-        self.attempt_start = monotonic()
+        self.attempt_start = self.clock()
         self.attempt_end = self.attempt_start + self.policy.cap(provider, leg)
         self.reserve = self.policy.independent_provider_reserve_s if backup and provider == self.domain else 0
         if self.reserve:
-            self.attempt_end = min(self.attempt_end, self.first_end - self.reserve)
+            self.attempt_end = min(self.attempt_end, self.primary_end(provider, leg, True))
         self.attempt_budget = self.attempt_remaining()
         if self.reserve:
             self.event('NH_PROVIDER_BUDGET_RESERVED')
@@ -100,22 +113,45 @@ class RequestBudget:
         if self.attempt_remaining() <= 0:
             raise BudgetLimit()
 
-    def dispatch(self) -> None:
+    @property
+    def dispatches_left(self) -> int:
+        return self.dispatch_cap - self.dispatches
+
+    def cap_dispatches(self, cap: int, code: str) -> None:
+        if cap < self.dispatch_cap:
+            self.dispatch_cap, self.dispatch_limit_code = cap, code
+
+    def check_dispatch(self) -> None:
         self.check()
-        if self.dispatches >= self.policy.max_dispatches:
-            raise BudgetLimit('dispatch_limit')
+        if self.dispatches_left <= 0:
+            raise BudgetLimit(self.dispatch_limit_code)
+
+    def dispatch(self, cred_id: str = '') -> None:
+        self.check_dispatch()
+        pair = (self.leg, cred_id)
+        if self.sent_pair == pair:
+            self.pair_retries[pair] += 1
+        elif self.sent_pair is not None:
+            self.route_changes += 1
+        self.sent_pair = pair
         self.dispatches += 1
         self.counts[self.provider] += 1
         if self.sent_provider and self.sent_provider != self.provider:
             self.event('NH_PROVIDER_FAILOVER_SELECTED', next_provider_id=self.provider, previous_provider_id=self.sent_provider)
         self.sent_provider = self.provider
 
-    def failed(self, kind: str) -> None:
+    def failed(self, kind: str, decision: ErrorScriptDecision | None = None) -> None:
         self.reason = kind
+        if decision is not None and decision.directive == 'stop':
+            # An explicit stop can coincide with the last permitted send.
+            if decision.script_action == 'stop':
+                self.outcome = 'script_stop'
+            elif decision.cap_reached == 'max_total_attempts':
+                self.outcome = 'dispatch_limit'
         if kind == 'upstream_route_loop':
             self.loops.add(self.provider)
             self.event('NH_UPSTREAM_ROUTE_LOOP', failure_scope='provider', upstream_code='request_loop_detected')
-        self.latencies[self.provider] = max(self.latencies[self.provider], monotonic() - self.attempt_start)
+        self.latencies[self.provider] = max(self.latencies[self.provider], self.clock() - self.attempt_start)
 
     def heartbeat(self) -> None:
         self.beats += 1
@@ -123,17 +159,17 @@ class RequestBudget:
 
     def headers(self) -> None:
         if self.first_header is None:
-            self.first_header = monotonic() - self.started
+            self.first_header = self.clock() - self.started
             if self.header_callback is not None and self.first_header < self.policy.header_deadline_s:
                 self.header_callback()
 
     def upstream_byte(self) -> None:
         if self.first_byte is None:
-            self.first_byte = monotonic() - self.started
+            self.first_byte = self.clock() - self.started
 
     def semantic(self, kind: str) -> None:
         self.headers()
-        self.last_semantic = monotonic()
+        self.last_semantic = self.clock()
         if self.first_semantic is None:
             self.first_semantic = self.last_semantic - self.started
         self.tool |= kind == 'tool'
@@ -141,21 +177,24 @@ class RequestBudget:
 
     def disconnect(self) -> None:
         if self.disconnect_time is None:
-            self.disconnect_time = monotonic() - self.started
+            self.disconnect_time = self.clock() - self.started
             self.cancel_source = 'downstream_disconnect'
 
     def deadline_hit(self) -> None:
         self.cancel_source = self.reason = 'router_deadline'
 
     def event(self, code: str, **fields) -> None:
-        data = dict(request_elapsed_ms=_ms(monotonic() - self.started), deadline_remaining_ms=_ms(self.remaining()),
+        data = dict(request_elapsed_ms=_ms(self.clock() - self.started), deadline_remaining_ms=_ms(self.remaining()),
                     provider_reserve_ms=_ms(self.reserve), attempt_budget_ms=_ms(self.attempt_budget),
+                    dispatch_count=self.dispatches, same_pair_retry_count=self.pair_retries.total(), route_change_count=self.route_changes,
                     retry_count=max(0, self.dispatches - 1), provider_attempt_count=self.counts[self.provider], **fields)
         record_context_event({'category': 'recovery', 'source': 'session_continuity', 'event_code': code,
                               'severity': 'INFO', 'provider_id': self.provider, 'leg_id': self.leg,
                               'message_redacted': code, 'context': data})
 
     def finish(self, status: int, mode: str) -> None:
+        if self.finished:
+            return
         self.finished = True
         if self.sent_provider:
             self.provider = self.sent_provider
@@ -181,7 +220,7 @@ class RequestBudget:
                 outcome = self.reason or 'no_candidate'
         self.event(code, recovery_mode=mode, recovery_outcome=outcome, status_code=status, first_header_ms=_ms(self.first_header),
                    first_upstream_byte_ms=_ms(self.first_byte), first_semantic_content_ms=_ms(self.first_semantic),
-                   downstream_idle_ms=_ms(monotonic() - (self.last_semantic if self.last_semantic is not None else self.started)),
+                    downstream_idle_ms=_ms(self.clock() - (self.last_semantic if self.last_semantic is not None else self.started)),
                    heartbeat_count=self.beats, semantic_committed=self.first_semantic is not None,
                    tool_committed=self.tool, completed=self.completed, disconnect_detected_at_ms=_ms(self.disconnect_time),
                    cancellation_source=self.cancel_source, last_failure=self.reason)

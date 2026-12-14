@@ -4,7 +4,29 @@
 
 # nh-router
 
-**Phiên bản hiện tại `0.8.1` (2026-12-13).** Mở [Clients → Bảo vệ phiên](docs/guides/USER-GUIDE.md) để xem trước và điều chỉnh thời gian chờ riêng cho từng client. Bạn cũng có thể dùng `nhctl client continuity` hoặc REST API. Heartbeat mặc định tắt. Xem thông tin phục hồi trong **Logs**. [Hướng dẫn vận hành](docs/guides/OPERATIONS.md), [ghi chú phát hành](CHANGELOG.md#081--2026-12-13).
+**Phiên bản hiện tại `0.8.11` (2026-12-14).** Mở **Clients → Bảo vệ phiên** để chọn **Trực tiếp** hoặc **Giữ đến khi hoàn tất** cho các Provider mong muốn. Có thể [xem trước, chuyển đổi và hoàn tác](docs/guides/USER-GUIDE.md) ngay trong hộp thoại. Cấu hình cũ vẫn được giữ khi nâng cấp.
+
+[Nghiệm thu ngoại tuyến 0.8.11](docs/backend/UNIFIED-RECOVERY-RELEASE.md) đạt 2.401 ca Python và 251 ca Vitest. B10 còn chờ kiểm tra lại trên cây UI sạch. Chưa triển khai canary.
+
+**Bản trước `0.8.10` (2026-12-14).** Chạy `nhctl client continuity get <client_id> --json` để xem cách trả stream, nguồn và giới hạn từng tuyến trong `effective_streams`. [REST quản trị](docs/backend/SESSION-CONTINUITY.md#rest-quản-trị) hỗ trợ xem trước, chuyển đổi và hoàn tác.
+
+**Bản trước `0.8.9` (2026-12-14).** Dùng `nhctl client continuity validate <client_id> --migrate-stream --json` để xem tác động của việc chuyển cấu hình đệm sang Bảo vệ phiên. Lệnh xem trước chỉ đọc. [Cách lưu và hoàn tác](docs/backend/SESSION-CONTINUITY.md#chuyển-đổi-stream-qua-cli-p09).
+
+**Bản trước `0.8.8` (2026-12-14).** Khi bật heartbeat, bạn nhận được tín hiệu giữ kết nối trong lúc chờ. Nếu có lỗi sau tín hiệu này, router báo lỗi ngay trên luồng SSE. Log của hồ sơ stream mới cho biết quá trình phục hồi dừng vì hết thời gian, chạm giới hạn byte, hết lượt gửi hay do Error Script yêu cầu dừng. [Kết quả 686 ca hồi quy và 15 ca thiết kế, phiên bản](CHANGELOG.md#088--2026-12-14).
+
+**Bản trước `0.8.7` (2026-12-14).** Với hồ sơ Bảo vệ phiên mới, router giữ nguyên cách trả stream khi chuyển tuyến. Ở chế độ giữ đến khi hoàn tất, bạn chỉ nhận kết quả của lần thành công. P07 giữ nguyên cấu hình hiện có và giao diện Web. [Ghi chú phát hành](CHANGELOG.md#087--2026-12-14).
+
+**Bản trước `0.8.6` (2026-12-14).** P06 thêm cách xử lý lỗi theo Error Script cho hồ sơ mới. Khi gặp lỗi `401` chưa rõ nguyên nhân, nhánh mới dừng xử lý. Bridge vẫn dùng cơ chế cũ đến khi tích hợp hồ sơ ở P07. [Ghi chú phát hành](CHANGELOG.md#086--2026-12-14).
+
+Kiểm thử ngoại tuyến `0.8.6` đạt 335 ca hồi quy và 15 ca đặc tả, phiên bản. Build Web thành công. B10 báo thay đổi trong `ui/`.
+
+**Bản trước `0.8.5` (2026-12-14).** Để tạm bỏ qua một leg khi tỷ lệ cache hit của client xuống thấp, dùng **Studio → + Hook** hoặc CLI để đặt `cache_hit_guard` trước leg đó. Hook chỉ áp dụng cho leg kế tiếp sau khi mở rộng dây con. Dây chưa thêm hook giữ nguyên cách định tuyến. [Cách dùng và ngưỡng tự mở lại](docs/backend/CACHE-HIT-GUARD.md), [ghi chú phát hành](CHANGELOG.md#085--2026-12-14).
+
+Kiểm thử ngoại tuyến `0.8.5` đạt 11 ca riêng cho hook, 270 ca hồi quy backend và 249 ca giao diện.
+
+**Bản trước `0.8.4` (2026-12-13).** Vào **Providers → Sửa → Phục hồi stream bằng bộ đệm** để chỉnh thời gian đệm tối đa. Mọi provider bật tính năng này mặc định dùng 240 giây nếu không có policy quản trị khớp. Wire hiển thị riêng lỗi hết thời gian đệm. [Hướng dẫn](docs/backend/STREAM-RECOVERY.md), [ghi chú phát hành](CHANGELOG.md#084--2026-12-13).
+
+**Bản trước `0.8.3` (2026-12-13).** Bảo vệ phiên đếm từng lần gửi upstream. Khi có ba lượt và đủ thời gian, stream có thể thử lại cùng cặp rồi chuyển sang provider dự phòng hợp lệ. Cấu hình tại [Clients → Bảo vệ phiên](docs/guides/USER-GUIDE.md), CLI hoặc REST API. [Hợp đồng](docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](CHANGELOG.md#083--2026-12-13).
 
 **Bản trước `0.8.0` (2026-12-13).** Session continuity và adaptive failover dùng ngân sách monotonic xuyên suốt request, heartbeat và các lượt thử domain dự phòng. [Hợp đồng, kiểm chứng và rollout](docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](CHANGELOG.md#080--2026-12-13).
 

@@ -25,6 +25,36 @@ from app.atoms.L2_domain.error_script_engine import (
 )
 
 
+@pytest.mark.parametrize('status,body,billing,action,mutation', [
+    (401, '{"code":"USER_INACTIVE"}', 'topup', 'next_key', 'dead'),
+    (401, '{"error":{"code":"USER_INACTIVE"}}', 'topup', 'next_key', 'dead'),
+    (401, '{"message":"USER_INACTIVE"}', 'topup', 'stop', None),
+    (401, '', 'topup', 'stop', None),
+    (403, 'permission denied', 'topup', 'stop', None),
+    (403, 'client_not_allowed', 'topup', 'next_leg', None),
+    (429, 'rate limit', 'topup', 'next_key', 'cooldown'),
+    (429, '{"error":{"code":"insufficient_quota"}}', 'subscription', 'next_leg', None),
+    (402, 'insufficient_balance', 'subscription', 'next_leg', None),
+    (400, '{"error":{"code":"invalid_request_error"}}', 'topup', 'stop', None),
+    (422, 'bad payload', 'topup', 'stop', None),
+    (503, '{"error":{"code":"content_policy_violation"}}', 'topup', 'stop', None),
+    (400, '{"error":{"code":"request_loop_detected"}}', 'topup', 'next_leg', None),
+    (400, '{"error":{"type":"upstream_error"}}', 'topup', 'retry', None),
+    (500, 'service unavailable', 'topup', 'retry', None),
+    (429, 'max turns exceeded', 'topup', 'next_leg', None),
+])
+def test_stream_script_guards(status, body, billing, action, mutation):
+    from app.atoms.L2_domain.error_script_engine import guard_stream_failure
+
+    cls = classify_upstream_failure(status_code=status, body_text=body, billing_mode=billing)
+    guarded = guard_stream_failure(cls, status=status, body=body, exc=None)
+    cur = ErrorScriptCursor('leg', 'k1', 1, ('k1',))
+    dec = step_error_script(cur, guarded, PRESET_SCRIPTS['standard'], ('k1', 'k2'), unified=True)
+    assert dec.directive == action
+    assert [m.target_status for m in dec.mutations] == ([mutation] if mutation else [])
+    assert (dec.provider_quota_until is not None) == (billing == 'subscription')
+
+
 def test_loop_skips_custom_rule_and_key_mutations():
     from app.atoms.L2_domain.error_script_engine import FailureClassification
     script = {'custom_rules': [{'id': 'any', 'enabled': True, 'status_codes': [400],

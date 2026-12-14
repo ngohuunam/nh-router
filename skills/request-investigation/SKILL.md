@@ -10,6 +10,8 @@ description: "Quy trình điều tra chuyên sâu request_id (req-...), cảnh b
 > - Cẩm nang & Quy trình chuẩn: [`d:\Code\nh-router\docs\investigations\INVESTIGATION-GUIDE.md`](file:///d:/Code/nh-router/docs/investigations/INVESTIGATION-GUIDE.md)
 > *(Theo `GLOBAL-RULES.md` §2.3, skill này chỉ giữ playbook tác chiến nhanh và trỏ về `docs/investigations/` để tránh trùng lặp lệch bản.)*
 
+> **Bản đầy đủ tự chứa (khuyến nghị cho AI Agent trong DSH):** [`d:\Code\nh-router\.dsh\skills\nh-router-investigate\SKILL.md`](file:///d:/Code/nh-router/.dsh/skills/nh-router-investigate/SKILL.md) — toàn bộ `P1`–`P7`, `IR-01`..`IR-05`, ma trận 5 nhánh, lệnh `nhctl`/SQLite copy-paste, khuôn mẫu hồ sơ 9 mục, cộng phần `0.8.x` về session continuity & buffered stream recovery và script read-only `scripts/inv_query.py`.
+
 ---
 
 ## 1. Khi nào BẮT BUỘC kích hoạt Skill này

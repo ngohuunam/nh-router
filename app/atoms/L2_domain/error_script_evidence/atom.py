@@ -35,6 +35,38 @@ def _mapping(value: Any) -> Mapping[str, Any]:
     return value if isinstance(value, Mapping) else {}
 
 
+def _unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError('Ambiguous upstream error')
+    return obj
+
+
+def confirmed_inactive(body: Any) -> bool:
+    """Require an exact upstream code. Text may veto a conflict but cannot authorize a key change."""
+    if isinstance(body, (str, bytes)):
+        try:
+            body = json.loads(body, object_pairs_hook=_unique_fields)
+        except (ValueError, RecursionError):
+            return False
+    root = _mapping(body)
+    response = _mapping(root.get('response'))
+    parts = (root, _mapping(root.get('error')), _mapping(response.get('error')))
+    if not any(part.get('code') == 'USER_INACTIVE' for part in parts):
+        return False
+    for part in (*parts, response):
+        if part.get('code') not in (None, 'USER_INACTIVE'):
+            return False
+        if part.get('type') not in (None, 'error', 'response.failed', 'authentication_error'):
+            return False
+        if any(part.get(key) not in (None, 401, '401', 'failed') for key in ('status', 'status_code', 'http_status')):
+            return False
+        message = str(part.get('message') or '')
+        if _QUOTA.search(message) or _INVALID.search(message) or 'client_not_allowed' in message.lower():
+            return False
+    return True
+
+
 def _envelope(body: Any) -> Mapping[str, Any]:
     if isinstance(body, (str, bytes)):
         try:

@@ -19,7 +19,7 @@ from protocol_bridge import DiagnosticWarning, RequestTranslation
 from app.atoms.L0_foundation.log_correlation import get_log_context, record_context_event
 from app.atoms.L2_domain.error_script_custom_rules import match_custom_error_rule, record_cred_failure
 from app.atoms.L2_domain.error_script_engine import (
-    ErrorScriptCursor, ErrorScriptDecision, FailureClassification,
+    ErrorScriptCursor, ErrorScriptDecision, FailureClassification, guard_stream_failure,
     persist_credential_success, persist_script_mutations, read_live_key_generation,
     sanitize_error_message, step_error_script,
 )
@@ -100,41 +100,29 @@ async def handle_stream_success(
         resp, cand.leg, cand.provider, cred, cand.gate, rb, eff_tx, eff_iid,
         tuple(attempts), tuple(secrets), had_err or rc11, tuple(warnings), rel,
     )
-    if stream_consumer is None:
-        try:
+    try:
+        ano = len(attempts) + 1
+        uid, wid = _att_meta(cand, ano)
+        trace_status = resp.status_code if stream_consumer is None else 200
+        prov_t = AttemptTrace(
+            ano, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask, "upstream_call", "", trace_status,
+            "", "", "", rc11, e_url, eff_tx.action_suffix, dict(e_hdrs), copy.deepcopy(eff_tx.payload),
+            True, _req_id_hdr(rh), ms, ts, warnings=tuple(serialize_warnings(att_warnings)),
+            attempt_uid=uid, matched_window_id=wid,
+        )
+        os_obj.attempts = (*attempts, prov_t)
+        if stream_consumer is None:
             persist_credential_success(opts.db_path, cid, ts)
             note_turn_success(opts, provider_id=pid, leg_id=lid, cred_id=cid, key_fingerprint=kfp, ts=ts)
-            ano = len(attempts) + 1
-            uid, wid = _att_meta(cand, ano)
-            tr_ok = AttemptTrace(
-                ano, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask, "upstream_call", "", resp.status_code,
-                "", "", "", rc11, e_url, eff_tx.action_suffix, dict(e_hdrs), copy.deepcopy(eff_tx.payload),
-                True, _req_id_hdr(rh), ms, ts, warnings=tuple(serialize_warnings(att_warnings)),
-                attempt_uid=uid, matched_window_id=wid,
+            attempts.append(prov_t)
+            out = UpstreamExecutionOutcome(
+                True, resp.status_code, "recovered" if (had_err or rc11) else "success",
+                response_headers=rh, open_stream=os_obj, leg=cand.leg, provider=cand.provider,
+                cred=cred, gate=cand.gate, resolved_bridge=rb, effective_tx=eff_tx,
+                attempts=os_obj.attempts, known_secrets=tuple(secrets), warnings=tuple(warnings),
             )
-            attempts.append(tr_ok)
-            os_obj.attempts = tuple(attempts)
-        except BaseException:
-            await os_obj.aclose()
-            raise
-        out = UpstreamExecutionOutcome(
-            True, resp.status_code, "recovered" if (had_err or rc11) else "success",
-            response_headers=rh, open_stream=os_obj, leg=cand.leg, provider=cand.provider,
-            cred=cred, gate=cand.gate, resolved_bridge=rb, effective_tx=eff_tx,
-            attempts=tuple(attempts), known_secrets=tuple(secrets), warnings=tuple(warnings),
-        )
-        return True, out, 0, "", None, None, None, ms
-
-    ano = len(attempts) + 1
-    uid, wid = _att_meta(cand, ano)
-    prov_t = AttemptTrace(
-        ano, lid, pid, mid, cid, eff_iid, dst_p, kfp, kmask, "upstream_call", "", 200, "", "", "", rc11, e_url,
-        eff_tx.action_suffix, dict(e_hdrs), copy.deepcopy(eff_tx.payload), True, _req_id_hdr(rh), ms, ts,
-        warnings=tuple(serialize_warnings(att_warnings)), attempt_uid=uid, matched_window_id=wid,
-    )
-    os_obj.attempts = (*attempts, prov_t)
-    t_s0 = time.perf_counter()
-    try:
+            return True, out, 0, "", None, None, None, ms
+        t_s0 = time.perf_counter()
         cres = await stream_consumer(os_obj)
     except BaseException:
         await os_obj.aclose()
@@ -165,7 +153,8 @@ async def handle_stream_success(
         return True, out, 0, "", None, None, None, total_ms
     st = cres.status_code or 502
     err_txt = cres.error_message or "Upstream stream incomplete"
-    if cres.terminal_error is not None and (opts.stream_recovery_budget is not None or cres.error_class != "timeout" and st != 504):
+    keep_terminal = opts.stream_recovery_budget is not None or opts.unified_stream_errors
+    if cres.terminal_error is not None and (keep_terminal or cres.error_class != "timeout" and st != 504):
         net_exc: BaseException | None = _SseTerminalError(err_txt, terminal_error=cres.terminal_error)
     elif st == 504 or cres.error_class == "timeout":
         net_exc = TimeoutError(err_txt)
@@ -193,28 +182,38 @@ def handle_attempt_failure(
         eff_wire = summarize_upstream_error(st, err_txt, dst_proto=dst_p, known_secrets=secrets)
     evidence = sanitize_error_message(err_txt or net_exc, known_secrets=secrets, max_length=0)
     clean_err = evidence[:2000]
+    recovery = opts.stream_recovery_budget
+    unified = opts.unified_stream_errors and (up_st or recovery is not None)
+    if unified and st == 429 and isinstance(net_exc, _SseTerminalError):
+        # Preserve structured quota evidence even when the SSE message only says "denied".
+        evidence = f'{net_exc.code} {evidence}'
     cls = classify_and_record_turn_failure(
         cand=cand, cid=cid, st=st, clean_err=evidence, net_exc=net_exc, ctype=ctype, ts=ts, opts=opts,
     )
-    if opts.stream_recovery_budget is not None:
-        cls, script = opts.stream_recovery_budget.failure_policy(cls, script,
+    if unified:
+        cls = guard_stream_failure(
+            cls, status=st, body=evidence, exc=net_exc, is_oauth=ctype == 'oauth',
+            limited=recovery is not None and recovery.limit is not None,
+        )
+    elif recovery is not None:
+        cls, script = recovery.failure_policy(cls, script,
             lid=lid, cid=cid, st=st, message=evidence, exc=net_exc, retry_count=cur.key_retry_count)
     live_gen = read_live_key_generation(opts.db_path, cid, gen0)
     skip_streak = (
-        cls.error_class in ("ssrf_blocked", "turn_limit")
+        (unified and (cls.force_stop or cls.force_next_leg)) or cls.error_class in ("ssrf_blocked", "turn_limit")
         or cls.failure_kind in ("client_not_allowed", "provider_quota_exhausted", "dns_resolution_failed", "upstream_route_loop")
         or (cls.is_client_4xx and match_custom_error_rule(script, status_code=cls.status_code, body_text=clean_err) is None)
     )
     streak = 1 if skip_streak else record_cred_failure(cid, lid)
     dec = step_error_script(
         cur, cls, script, available_keys=cand.credentials, current_key_generation=live_gen,
-        now=ts, response_headers=rh, body_text=clean_err, consecutive_failures=streak,
+        now=ts, response_headers=rh, body_text=clean_err, consecutive_failures=streak, unified=unified,
     )
     persist_script_mutations(opts.db_path, dec, pid, clean_err, ts, opts.refresh_snapshot)
+    event = {"category": "error_script", "source": "upstream_stream_outcome", "leg_id": lid, "provider_id": pid}
     if dec.matched_rule_id:
         record_context_event({
-            "severity": "INFO", "category": "error_script", "event_code": "NH_ES_CUSTOM_RULE_MATCHED",
-            "source": "upstream_stream_outcome", "leg_id": lid, "provider_id": pid,
+            **event, "severity": "INFO", "event_code": "NH_ES_CUSTOM_RULE_MATCHED",
             "message_redacted": f"Custom error rule matched: {dec.matched_rule_name or dec.matched_rule_id}",
             "context": {
                 "rule_id": dec.matched_rule_id, "rule_name": dec.matched_rule_name,
@@ -223,8 +222,7 @@ def handle_attempt_failure(
         })
     if dec.cap_reached:
         record_context_event({
-            "severity": "WARNING", "category": "error_script", "event_code": "NH_ES_CAP_REACHED",
-            "source": "upstream_stream_outcome", "leg_id": lid, "provider_id": pid,
+            **event, "severity": "WARNING", "event_code": "NH_ES_CAP_REACHED",
             "message_redacted": f"Error script cap reached: {dec.cap_reached}",
             "context": {"cap_reached": dec.cap_reached, "directive": dec.directive},
         })
@@ -240,7 +238,7 @@ def handle_attempt_failure(
             getattr(net_exc, 'code', '') or (cls.failure_kind if cls.failure_kind == 'turn_limit_reached' else '')),
         attempt_uid=uid, cap_reached=bool(dec.cap_reached), matched_window_id=wid,
     )
-    keep_status = opts.stream_recovery_budget is not None and 400 <= st < 500 and cls.error_class != '5xx'
+    keep_status = (unified or recovery is not None) and 400 <= cls.status_code < 500 and cls.error_class != '5xx'
     last_st = cls.status_code if cls.is_client_4xx or keep_status else (
         504 if cls.error_class == 'timeout' or st == 504 else 502)
     return dec, cls, clean_err, last_st, trace

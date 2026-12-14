@@ -5,8 +5,8 @@ Layer: L3_protocol_bridge
 Tx: none
 CLI: none | Tool: none
 Test File: tests/atoms/test_L3_upstream_http_probe.py
-Verified At: 2026-12-13 15:37 Asia/Saigon
-Passed: `12/12` offline. Giữ status 400/401/403/429 khi body lỗi đọc dở cả JSON và SSE. Bốn ca JSON trả 0 trước bản vá. Đóng response một lần, không kiểm chứng live.
+Verified At: 2026-12-13 21:52 Asia/Saigon
+Passed: `13/13` offline. Giữ status 400/401/403/429 khi body lỗi đọc dở cả JSON và SSE. Kiểm tra số lượt trước và sau khi gửi bằng MockTransport. Đóng response một lần, không kiểm chứng live.
 
 ## 1. Trách Nhiệm Nguyên Tử
 Kiểm tra lại budget sau DNS trước từng client.send kể cả RC11. Không sửa payload để khắc phục route loop.
@@ -16,6 +16,7 @@ Thực thi HTTP GET probe `/models` & `balance_api_path` an toàn SSRF (`probe_h
 - `probe_http_get_json`, `probe_target_http`, `send_upstream_attempt`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- P05: mỗi `client.send` trừ đúng một lượt chung, gồm cả lần RC11 live. Chuẩn bị request, chờ slot và lỗi trước khi gửi không tiêu lượt buffered.
 - `follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS` (`False`) và SSRF pinning luôn được áp dụng trước khi gửi request.
 - Luôn giải phóng stream slot trong `finally` nếu không chuyển quyền sở hữu `OpenUpstreamStream`.
 - Nếu lỗi SSRF chặn trước khi gửi HTTP thì `latency_ms = 0.0`; nếu timeout/lỗi mạng phát sinh trong `send()`/`probe` thì trả về thời gian trôi thực tế (ms).

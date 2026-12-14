@@ -24,4 +24,5 @@ Cung cấp các kiểu kết quả định tuyến (`CandidateLegDecision`, `Rou
 - Architecture B1-B8 passed in the final combined runtime/caller/HTTP run; B9 passed separately after the verified test-count metadata update (1 passed, 9 deselected, 6.88s). B10 excluded for concurrent authorized UI/version work.
 
 ## Time-lock candidate metadata
+- `CandidateLegDecision.cache_guard` retains the immutable guard key for a single occurrence across selection and dispatch.
 - `CandidateLegDecision.hook_time_locks: tuple[Mapping[str, Any], ...] = ()` appends optional runtime metadata without changing previous positional arguments. It retains occurrence-specific locks for simulation reevaluation; it never modifies leg/provider/payload data.

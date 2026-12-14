@@ -1,4 +1,4 @@
-"""[ATOM] L2_domain/chain_hook_policy — Cumulative wire hooks and scoped time-lock gates
+"""[ATOM] L2_domain/chain_hook_policy — Cumulative wire hooks and next-leg gates
 Layer: L2_domain
 CLI: none | Tool: none
 Tx: none | Inputs: hook context, raw hook, leg/profile/time -> Outputs: hook context, GateResult
@@ -14,6 +14,7 @@ from typing import Any
 from app.atoms.L0_foundation.time_lock_policy import time_lock_allows
 from app.atoms.L1_persistence.repo_template_chains import UA_MODES
 from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot
+from app.atoms.L2_domain.cache_hit_guard import CacheHitGuard
 from app.atoms.L2_domain.capability_and_gate import DEFAULT_SHORT_COOLDOWN_WAIT_S, GateResult, evaluate_leg_gate
 
 _EMPTY_MAP: Mapping[str, str] = MappingProxyType({})
@@ -31,10 +32,11 @@ class ChainHookContext:
     headers: Mapping[str, str] = _EMPTY_MAP
     hook_ids: tuple[str, ...] = ()
     time_locks: tuple[Mapping[str, Any], ...] = ()
+    cache_guard_ids: tuple[str, ...] = ()
 
     @property
     def effective_hook_ids(self) -> tuple[str, ...]:
-        return (*self.hook_ids, *(str(h.get("id") or "time_lock") for h in self.time_locks))
+        return (*self.hook_ids, *(str(h.get("id") or "time_lock") for h in self.time_locks), *self.cache_guard_ids)
 
 
 def _copy_hook_json(value: Any) -> Any:
@@ -47,6 +49,8 @@ def _copy_hook_json(value: Any) -> Any:
 
 def apply_hook_to_context(ctx: ChainHookContext, hook: Mapping[str, Any]) -> ChainHookContext:
     htype = str(hook.get("hook_type") or "").strip()
+    if htype == "cache_hit_guard":
+        return replace(ctx, cache_guard_ids=(*ctx.cache_guard_ids, str(hook.get("id") or htype)))
     if htype == "time_lock":
         # Validation owns normalization: malformed raw drafts must still expand.
         return replace(ctx, time_locks=(*ctx.time_locks, _copy_hook_json(hook)))
@@ -72,17 +76,24 @@ def apply_hook_to_context(ctx: ChainHookContext, hook: Mapping[str, Any]) -> Cha
             ci[lk] = sk
             merged[sk] = str(rv)
     hid = str(hook.get("id") or htype or "hook").strip()
-    return ChainHookContext(new_um, new_ua, MappingProxyType(merged), (*ctx.hook_ids, hid), ctx.time_locks)
+    return replace(ctx, ua_mode=new_um, user_agent=new_ua, headers=MappingProxyType(merged), hook_ids=(*ctx.hook_ids, hid))
 
 
 def consume_time_locks(ctx: ChainHookContext) -> ChainHookContext:
     return replace(ctx, time_locks=()) if ctx.time_locks else ctx
 
 
+def consume_leg_hooks(ctx: ChainHookContext) -> ChainHookContext:
+    if ctx.cache_guard_ids:
+        return replace(ctx, time_locks=(), cache_guard_ids=())
+    return consume_time_locks(ctx)
+
+
 def evaluate_chain_leg_gate(
     leg: Any, provider: Any, profile: Any, at_utc: datetime | float | int | None = None, *,
     time_locks: Sequence[Mapping[str, Any]] = (), short_cooldown_wait_s: float = DEFAULT_SHORT_COOLDOWN_WAIT_S,
     turn_usage: TurnUsageSnapshot | None = None, chain_enabled: bool = True,
+    cache_guard: CacheHitGuard | None = None,
 ) -> GateResult:
     enabled = leg.get("enabled", False) if isinstance(leg, Mapping) else getattr(leg, "enabled", False)
     status = provider.get("status", "") if isinstance(provider, Mapping) else getattr(provider, "status", "")
@@ -92,6 +103,8 @@ def evaluate_chain_leg_gate(
             if not time_lock_allows(hook, at_utc=at_utc):
                 hid = str(hook.get("id") or "time_lock")
                 return GateResult(False, f"time_lock {hid}: blocked")
+        if cache_guard and (reason := cache_guard.reason()):
+            return GateResult(False, reason)
     return evaluate_leg_gate(
         leg, provider, profile, at_utc=at_utc, short_cooldown_wait_s=short_cooldown_wait_s,
         turn_usage=turn_usage, chain_enabled=chain_enabled,

@@ -99,6 +99,27 @@ def _make_open_stream(
     return os_obj, released, rb
 
 
+@pytest.mark.parametrize('stream', [True, False])
+async def test_bridge_selects_profile_only_for_streaming_requests(monkeypatch, stream):
+    from app.atoms.L3_protocol_bridge import stream_and_response_bridge
+    from tests.atoms.test_L3_upstream_http_executor import _make_snapshot_route
+    monkeypatch.setenv('NH_SESSION_CONTINUITY', '{"clients":{"cli-1":{"stream":{"mode":"buffered"}}}}')
+    monkeypatch.setenv('NH_STREAM_RECOVERY_POLICIES', '[]')
+    key = Fernet.generate_key()
+    snapshot, client = _make_snapshot_route(aead_key=key, legs_spec=[{}])
+    seen = []
+
+    async def capture(inbound, selection, *, options, **kwargs):
+        seen.append((options.unified_stream_errors, options.stream_recovery_budget is not None))
+        raise RuntimeError('captured before dispatch')
+
+    monkeypatch.setattr(stream_and_response_bridge.atom, 'execute_upstream_request', capture)
+    with pytest.raises(RuntimeError, match='captured before dispatch'):
+        await bridge_proxy_request(endpoint_path='/v1/chat/completions', headers={}, client=client, snapshot=snapshot,
+            request_id='req-profile', payload={'messages': [{'role': 'user', 'content': 'test'}], 'stream': stream})
+    assert seen == [(stream, stream)]
+
+
 def test_rc08_non_stream_client_to_stream_only_responses_unaliases_and_commits() -> None:
     sidecar = InMemoryLRUSidecar()
     sse = [

@@ -46,6 +46,27 @@ def test_global_default_scoped_provider_and_exact_conjunction():
         assert select_stream_recovery_policy(policies, client_id=client, provider_id=provider, leg_id=leg).name == name
 
 
+def test_scope_matching_is_pure_and_scoped_policy_precedes_global():
+    raw = json.dumps([
+        {'name': 'global', 'global': True},
+        {'name': 'provider', 'provider_ids': ['provider-a']},
+        {'name': 'client-leg', 'client_ids': ['client-a'], 'leg_ids': ['leg-a']},
+    ])
+    policies = parse_stream_recovery_policies(raw)
+
+    assert select_stream_recovery_policy(
+        policies, client_id='client-a', provider_id='provider-a', leg_id='leg-a'
+    ).name == 'provider'
+    assert select_stream_recovery_policy(
+        policies, client_id='client-a', provider_id='provider-b', leg_id='leg-a'
+    ).name == 'client-leg'
+    assert select_stream_recovery_policy(
+        policies, client_id='client-b', provider_id='provider-b', leg_id='leg-b'
+    ).name == 'global'
+    assert [policy.name for policy in policies] == ['global', 'provider', 'client-leg']
+    assert json.loads(raw)[0]['name'] == 'global'
+
+
 @pytest.mark.parametrize('value', [
     [{'global': 1}], [{'global': False}], [{'global': True, 'client_ids': ['c']}],
     [{'global': True}, {'global': True}], [{'provider_ids': ['*']}], [{'provider_ids': ['a', 'a']}],

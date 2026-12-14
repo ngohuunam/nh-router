@@ -19,6 +19,7 @@ from app.atoms.L2_domain.turn_limit_policy import (
 )
 from app.atoms.L3_protocol_bridge.bridge_error_response import infrastructure_error
 from app.atoms.L3_protocol_bridge.issuer_fence import IssuerFence
+from app.atoms.L3_protocol_bridge.stream_recovery_budget import StreamRecoveryBudget
 from app.atoms.L3_protocol_bridge.upstream_attempt_io import check_cand_turn_gate, filter_cand_turn_creds
 from app.atoms.L3_protocol_bridge.upstream_exec_types import AttemptTrace, _cid, _f
 
@@ -26,6 +27,8 @@ from app.atoms.L3_protocol_bridge.upstream_exec_types import AttemptTrace, _cid,
 def _gate(cand, opts, ts, excluded):
     if not cand.gate.allowed:
         return (), cand.gate.reason, bool(classify_turn_limit_gate_reason(cand.gate.reason))
+    if (guard := _f(cand, 'cache_guard')) and (reason := guard.reason()):
+        return (), reason, False
     ok, reason = check_cand_turn_gate(cand, opts, ts)
     if not ok:
         return (), reason, True
@@ -71,24 +74,53 @@ def eligible_candidate(cand, opts, ts, excluded, attempts, template):
 class RouteGuard:
     def __init__(self, opts, inbound):
         self.budget = opts.continuity or RequestBudget.for_client(_f(inbound, 'client_id', ''))
+        recovery = _f(opts, 'stream_recovery_budget')
+        if isinstance(recovery, StreamRecoveryBudget):
+            recovery.bind(self.budget)
+        self.stream = bool(_f(inbound, 'route_stream_flag', False))
         self.proto = _f(inbound, 'src_proto', 'openai')
         self.fence = IssuerFence(_f(inbound, 'original_payload', {}))
         self.backup = False
 
     def skip(self, pid, lid, tail, opts, ts, excluded):
         b = self.budget
-        self.backup = bool(b.policy.independent_provider_reserve_s and not self.fence.restricted
+        reserve_dispatch = self.stream and b.policy.enabled and b.dispatches_left == 1
+        self.backup = bool((b.policy.independent_provider_reserve_s or reserve_dispatch) and not self.fence.restricted
                            and has_backup(tail, pid, opts, ts, excluded, b.loops))
-        if b.skip(pid, self.backup):
+        if b.skip(pid, self.backup, lid):
             reason = 'route_loop' if pid in b.loops else 'provider_reserve'
-            b.event('NH_REQUEST_DEADLINE_PRESSURE', skipped_candidate_reason=reason, skipped_leg_id=lid)
-            return True
-        return False
+        elif reserve_dispatch and self.backup and pid == b.sent_provider:
+            reason = 'dispatch_reserve'
+        else:
+            return False
+        b.event('NH_REQUEST_DEADLINE_PRESSURE', skipped_candidate_reason=reason, skipped_leg_id=lid)
+        return True
+
+    def reserve_last(self, directive, lid, cid, tail, opts, ts, excluded):
+        b = self.budget
+        if not (self.stream and b.policy.enabled and b.dispatches_left == 1 and not self.fence.restricted):
+            return False
+        if not has_backup(tail, b.provider, opts, ts, excluded, b.loops):
+            return False
+        if directive == 'retry' and not b.pair_retries[lid, cid]:
+            b.event('NH_REQUEST_DEADLINE_PRESSURE', skipped_candidate_reason='insufficient_backup_dispatch')
+            return False
+        b.event('NH_REQUEST_DEADLINE_PRESSURE', skipped_candidate_reason='dispatch_reserve', skipped_leg_id=lid)
+        return True
+
+    def failure_cursor(self, cur):
+        # The script step adds one. Account for nested RC11 sends and ignore pre-dispatch failures in the total.
+        b = self.budget
+        retries = cur.key_retry_count
+        if self.stream:
+            retries = max(retries, b.pair_retries[cur.leg_id, cur.current_cred_id])
+        return replace(cur, key_retry_count=retries, total_attempts=max(0, b.dispatches - 1))
 
     @asynccontextmanager
     async def attempt(self, pid, lid):
         b = self.budget
         b.begin(pid, lid, self.backup)
+        b.check_dispatch()
         timer = asyncio.timeout(b.attempt_remaining())
 
         def release_header_limit():

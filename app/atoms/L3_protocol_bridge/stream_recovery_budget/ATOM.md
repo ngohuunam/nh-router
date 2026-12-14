@@ -5,17 +5,19 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_stream_recovery_budget.py
-Verified At: 2026-12-13 15:39 Asia/Saigon
-Passed: `31/31` (offline only, no rollout)
+Verified At: 2026-12-14
+Passed: `41/41` (P07, ngoại tuyến). Shared-clock regression is in `test_L3_continuity_route.py`.
 
 ## Contract
+P07 dùng `StreamBuffer` cho hồ sơ mới. Chỉ đếm tổng byte upstream và output qua mọi attempt (tối đa 8 MiB), theo dõi byte công bố và lỗi giới hạn. `RequestBudget` và `RouteGuard` quản lý toàn bộ thời gian và số lần gửi. `StreamRecoveryBudget` kế thừa bộ đếm để giữ tương thích với policy cũ.
+
 Request-wide `StreamRecoveryBudget` tracks monotonic deadline, cumulative upstream/translated bytes, dispatched attempts and one sticky retry per `(leg_id, cred_id)`. Typed IO (actual loose callback annotations retained):
 
 ```text
-StreamRecoveryBudget(policy: StreamRecoveryPolicy)
-resolve_stream_recovery(options: Any, client_id: str, selection: Any, enabled: bool) -> StreamRecoveryBudget | None
+StreamRecoveryBudget(policy: StreamRecoveryPolicy, clock: Callable[[], float] | None = None)
+resolve_stream_recovery(options: Any, client_id: str, selection: Any, enabled: bool) -> StreamBuffer | None
 prepare_bounded_wire(prepare: Any, **kwargs: Any) -> Any
-async bounded_send(send: Any, recovery: StreamRecoveryBudget | None, *args: Any, **kwargs: Any) -> Any
+async bounded_send(send: Any, recovery: StreamBuffer | None, *args: Any, **kwargs: Any) -> Any
 StreamRecoveryBudget.failure_policy(
     self, cls: Any, script: Any, *, lid: str, cid: str, st: int,
     message: str, exc: Any, retry_count: int = 0,
@@ -27,11 +29,14 @@ StagedSidecar.delete(self, key: str) -> None
 StagedSidecar.apply(self) -> None
 ```
 
-`options` is `ExecutionOptions`, `selection` is `RouteSelection`, and `enabled` is the streaming flag. Selection uses the first static/runtime-gated candidate with provider and usable credential, then matches policy by exact client/leg. `None` policies read environment; a matching environment policy has precedence, otherwise strict `provider.extra.buffered_stream_recovery is True` selects default 8 MiB/120 s/one-extra-dispatch limits for that leg. Explicit `()` disables provider fallback; explicit tuples override environment and provider settings. `prepare` is `prepare_attempt_wire`; `send` is `send_upstream_attempt`, with its result tuple preserved. `cls`/`script` are `FailureClassification`/error-script data; output is the effective classification and script. `StagedSidecar` wraps a sidecar store or `None`, isolating parser writes until completion, EOF and close all succeed; caller then applies staged writes. [Full contract](../../../../docs/backend/STREAM-RECOVERY.md).
+`options` is `ExecutionOptions`, `selection` is `RouteSelection`, and `enabled` is the streaming flag. Selection uses the first static/runtime-gated candidate with provider and usable credential, including a cache guard check. Explicit tuples override environment and profile settings. `()` disables recovery. With `None`, a matching environment policy has precedence, followed by the explicit `stream` profile. Only if both are absent does strict `provider.extra.buffered_stream_recovery is True` select 8 MiB, 240 seconds and one extra dispatch. `extra.buffered_stream_max_duration_s` overrides that duration with an integer from 1 to 3600. Missing or malformed legacy values use 240 seconds. `prepare` is `prepare_attempt_wire` and `send` is `send_upstream_attempt`, with its result tuple preserved. `cls`/`script` are `FailureClassification`/error-script data. `StagedSidecar` wraps a sidecar store or `None`, isolating parser writes until completion, EOF and close all succeed. [Full contract](../../../../docs/backend/STREAM-RECOVERY.md).
+
+When a request continuity budget exists, `resolve_stream_recovery` passes its monotonic clock through to the buffered deadline, so both paths measure the same request timeline.
 
 ## Invariants
+- P05: khi gắn với `RequestBudget`, `attempts` phản ánh số lần gửi chung. Trần cũ `1 + max_retries` chỉ kẹp trần tổng. `bounded_send` không trừ lượt trước khi có HTTP.
 - Use scoped client/leg/provider policy, then explicit global default, then the strict provider toggle. Allow a sticky retry on recognized HTTP 400 relay errors. Exact loop skips sticky retry and uses only remaining fallback budget. Denials and limits always stop.
-Never spill to live. `dispatch()` allows at most `1 + max_retries` dispatches; retry and fallback share byte/deadline/dispatch budgets. `bounded_send` disables payload-changing RC11 by replacing `recovery_fn` with a callback returning `None`. `failure_policy` overrides the configured script for eligible transient failures: one retry per same pair, then gated `next_leg`, with `auto_lock_keys=False`. Auth/quota/policy/invalid, established HTTP 4xx, limits and non-transient terminal errors force stop. Terminal evidence wins over a later timeout/transport failure. The budget classifies the original structured terminal retained on the exception: explicit numeric 504 is positive transient evidence when no denial wins; an extractor-defaulted 502 for an unknown terminal is not evidence and does not enable retry. Cancellation discards staged writes and closes stream.
+Never spill to live. `dispatch()` allows at most `1 + max_retries` dispatches. Retry and fallback share byte, deadline and dispatch budgets. `bounded_send` disables payload-changing RC11 with `recovery_fn=None`. With a bound request, `retried` reflects actual repeat sends from `RequestBudget`. The legacy `failure_policy` overrides the configured script for eligible transient failures with one retry per pair, then gated `next_leg`, with `auto_lock_keys=False`. Auth/quota/policy/invalid, established HTTP 4xx, limits and non-transient terminal errors force stop. Terminal evidence wins over a later timeout/transport failure. An explicit numeric 504 in the original structured terminal is positive transient evidence when no denial wins. An extractor-defaulted 502 for an unknown terminal does not enable retry. Cancellation discards staged writes and closes stream.
 
 ## Errors
 StreamRecoveryLimit gives deterministic byte/time/retry error code. Failed/cancelled attempts never commit sidecar. Selected buffered recovery rejects synchronous Codex OAuth refresh with HTTP 400 buffer_unsupported_credential, and forced upstream JSON with HTTP 400 buffer_requires_upstream_stream, before any network call. Standard live/JSON paths keep their existing behavior.

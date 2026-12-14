@@ -26,7 +26,7 @@ from app.atoms.L2_domain.error_script_rules import (
     validate_error_script,
 )
 
-from .atom import step_error_script
+from .atom import guard_stream_failure, step_error_script
 
 __all__ = [
     "ERROR_CLASSES",
@@ -41,6 +41,7 @@ __all__ = [
     "FailureClassification",
     "KeyMutation",
     "classify_upstream_failure",
+    "guard_stream_failure",
     "is_insufficient_funds",
     "next_reset_ts",
     "normalize_error_script",

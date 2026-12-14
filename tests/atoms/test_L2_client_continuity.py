@@ -123,3 +123,60 @@ def test_reload_failure_reports_actual_state_and_retry(setup):
     assert stale['effective_revision'] != stale['revision']
     updated = api.save_continuity(db, 'cli-a', {'mode': 'disabled', 'revision': stale['revision']}, store)
     assert updated['runtime_synced'] and not updated['effective_enabled']
+
+
+def test_stream_preview_and_snapshot_preserve_flat_legacy_profiles(setup, monkeypatch):
+    api, db, store, get = setup
+    monkeypatch.setenv('NH_SESSION_CONTINUITY', '{"default":{"stream":{"mode":"buffered"}}}')
+    monkeypatch.setenv('NH_STREAM_RECOVERY_POLICIES', '[]')
+    before = get()
+    assert before['effective_policy']['stream'] == {'mode': 'buffered'} and before['configured_policy'] == {}
+    body = {'mode': 'enabled', 'revision': before['revision'], 'configured_policy': {'stream': {}}}
+    with read_transaction(db) as rx:
+        assert api.preview_continuity(rx, 'cli-a', body)['effective_policy']['stream'] == {'mode': 'direct'}
+        assert get() == before
+        with pytest.raises(ValueError):
+            api.preview_continuity(rx, 'cli-a', {**body, 'configured_policy': {'stream': None}})
+    old = store.get_current_snapshot()
+    saved = api.save_continuity(db, 'cli-a', body, store)
+    assert saved == get() and saved['runtime_synced'] and saved['configured_policy']['stream'] == {'mode': 'direct'}
+    assert RequestBudget.for_client('cli-a', snapshot=old).policy.stream.mode == 'buffered'
+    assert RequestBudget.for_client('cli-a', snapshot=store.get_current_snapshot()).policy.stream.mode == 'direct'
+    assert api.save_continuity(db, 'cli-a', {'mode': 'inherit', 'revision': saved['revision']}, store)['mode'] == 'inherit'
+    flat = api.save_continuity(db, 'cli-a', {'mode': 'enabled', 'revision': get()['revision']}, store)
+    assert 'stream' not in flat['effective_policy']
+
+
+def test_stream_preserved_on_flat_edits_and_disabled_explicitly(setup, monkeypatch):
+    api, db, store, get = setup
+    monkeypatch.setenv('NH_STREAM_RECOVERY_POLICIES', '[]')
+    scope = {'mode': 'buffered', 'provider_ids': ['x']}
+    def save(mode, **cfg):
+        return api.save_continuity(db, 'cli-a', dict(mode=mode, revision=get()['revision'], configured_policy=cfg), store)
+    assert save('enabled', stream=scope)['effective_policy']['stream'] == scope
+    assert save('enabled', idle_s=30)['configured_policy'] == dict(stream=scope, idle_s=30)
+    off = save('disabled')
+    assert not off['effective_enabled'] and off['configured_policy'] == {'stream': {'mode': 'direct'}}
+    with pytest.raises(ValueError):
+        save('disabled', stream=scope)
+    assert get() == off
+
+
+def test_disabling_inherited_stream_cannot_reactivate_legacy_toggle(setup, monkeypatch):
+    api, db, store, get = setup
+    monkeypatch.setenv('NH_SESSION_CONTINUITY', '{"default":{"stream":{"mode":"buffered"}}}')
+    monkeypatch.setenv('NH_STREAM_RECOVERY_POLICIES', '[]')
+    body = {'mode': 'disabled', 'revision': get()['revision']}
+    with read_transaction(db) as rx:
+        preview = api.preview_continuity(rx, 'cli-a', body)
+    off = api.save_continuity(db, 'cli-a', body, store)
+    assert preview['configured_policy'] == off['configured_policy'] == {'stream': {'mode': 'direct'}}
+    assert not off['effective_enabled']
+
+
+def test_admin_caps_cannot_be_changed_by_client(setup):
+    api, db, store, get = setup
+    old = get()
+    with pytest.raises(ValueError, match='NH_SESSION_CONTINUITY'):
+        api.save_continuity(db, 'cli-a', dict(mode='enabled', revision=old['revision'], configured_policy={'legs': {'y': 300}}), store)
+    assert get() == old

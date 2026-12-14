@@ -36,8 +36,12 @@ async function mount(items: ChainItem[] = [{ type: "leg", leg_id: "L1" }]) {
   document.body.appendChild(el);
   await el.whenReady;
   await el.updateComplete;
-  await vi.waitFor(() => expect(Array.from(el.querySelectorAll("nh-popover")).some((p) => p.getAttribute("trigger-label") === "+ Hook")).toBe(true));
-  return { el, ops };
+  const pop = await vi.waitFor(() => {
+    const menu = Array.from(el.querySelectorAll("nh-popover")).find((p) => p.getAttribute("trigger-label") === "+ Hook");
+    expect(menu).toBeDefined();
+    return menu as HTMLElement & { items: Array<{ id: string; label: string }> };
+  });
+  return { el, ops, pop };
 }
 const field = (el: Element, label: string) => el.querySelector(`nh-form-field[label="${label}"]`)!;
 const select = (el: Element, label: string, value: string) => el.querySelector(`nh-select[label="${label}"]`)!
@@ -49,7 +53,7 @@ async function click(el: Element, label: string) {
   await button.updateComplete;
   button.querySelector("button")!.click();
 }
-async function openLock(el: NhScreenStudio) {
+async function openHook(el: NhScreenStudio) {
   el.querySelector<HTMLElement>('[data-chain-type="hook"]')!.click();
   await el.updateComplete;
 }
@@ -66,9 +70,8 @@ afterEach(() => {
 
 describe("Studio time-lock hook", () => {
   it("appends the third menu choice with two UTC+7 defaults, edits numeric wire hours and restores its form", async () => {
-    const { el, ops } = await mount();
-    const pop = Array.from(el.querySelectorAll("nh-popover")).find((p) => p.getAttribute("trigger-label") === "+ Hook")! as HTMLElement & { items: Array<{ id: string; label: string }> };
-    expect(pop.items.map((item) => item.id)).toEqual(["override_ua", "set_headers", "time_lock"]);
+    const { el, ops, pop } = await mount();
+    expect(pop.items.map((item) => item.id)).toEqual(["override_ua", "set_headers", "time_lock", "cache_hit_guard"]);
     expect(pop.items[2]?.label).toBe("Khóa thời gian");
     pop.dispatchEvent(new CustomEvent("nh-popover-select", { detail: { id: "time_lock" } }));
     await vi.waitFor(() => expect(ops).toHaveLength(1));
@@ -105,7 +108,7 @@ describe("Studio time-lock hook", () => {
 
   it("supports multiple ranges and validates after blur/save without saving equal, empty or malformed hours", async () => {
     const { el, ops } = await mount([lock(), { type: "leg", leg_id: "L1" }]);
-    await openLock(el);
+    await openHook(el);
     await click(el, "Xóa khoảng giờ 2");
     await el.updateComplete;
     const removeLast = el.querySelector('nh-button[label="Xóa khoảng giờ 1"]') as HTMLElement & { disabled: boolean };
@@ -139,7 +142,7 @@ describe("Studio time-lock hook", () => {
 
   it("explains next expanded leg/inverse/tail scope and cleans unrelated data on type switches", async () => {
     const { el, ops } = await mount([{ type: "leg", leg_id: "L1" }, lock([{ start_hour: 22, end_hour: 24, tz_offset: 7 }])]);
-    await openLock(el);
+    await openHook(el);
     const inspector = el.querySelector('[data-inspector-kind="hook"]')!;
     expect(inspector.textContent).toContain("leg kế tiếp sau khi mở rộng");
     expect(inspector.textContent).toContain("Ngoài các khoảng giờ: chặn");
@@ -166,5 +169,59 @@ describe("Studio time-lock hook", () => {
     await click(el, "Lưu Hook");
     await vi.waitFor(() => expect(ops).toHaveLength(3));
     expect(ops[2]?.args.value[1]).toEqual({ type: "hook", id: "clock", hook_type: "time_lock", mode: "block", time_windows: defaultWindows });
+  });
+});
+
+describe("Studio cache-hit guard", () => {
+  it("appends a fixed hook, explains both rules and follows the selected node when moved", async () => {
+    const { el, ops, pop } = await mount();
+    expect(pop.items[3]).toMatchObject({ id: "cache_hit_guard", label: "Chặn khi cache hit thấp" });
+    pop.dispatchEvent(new CustomEvent("nh-popover-select", { detail: { id: "cache_hit_guard" } }));
+    await vi.waitFor(() => expect(el.querySelector('[data-chain-type="hook"][aria-pressed="true"]')).not.toBeNull());
+    const leg = { type: "leg", leg_id: "L1" };
+    const hook = { type: "hook", id: expect.stringMatching(/^hook-\d+$/), hook_type: "cache_hit_guard" };
+    expect(ops[0]?.args.value).toEqual([leg, hook]);
+    const node = el.querySelector('[data-chain-type="hook"]')!;
+    expect(node.textContent).toContain("Chặn khi cache hit thấp");
+    expect(node.textContent).toMatch(/30%.*40%/);
+    const inspector = el.querySelector('[data-inspector-kind="hook"]')!;
+    expect(inspector.querySelector("nh-form-field, [data-time-window]")).toBeNull();
+    expect(inspector.querySelectorAll("nh-select")).toHaveLength(1);
+    expect(inspector.textContent).toContain("leg kế tiếp sau khi mở rộng dây con");
+    expect(inspector.textContent).toContain("tổng token đầu vào");
+    expect(inspector.textContent).toMatch(/dưới 30%.*5 request.*8 request liên tiếp/);
+    expect(inspector.textContent).toMatch(/dưới 40%.*8 request.*10 request liên tiếp/);
+    expect(inspector.textContent).toContain("trên 50%");
+    expect(inspector.textContent).toContain("fallback");
+    expect(inspector.textContent).toContain("độc lập");
+    expect(inspector.querySelector("nh-note-box")?.getAttribute("message")).toContain("leg tiếp theo trong dây cha");
+    node.querySelector<HTMLButtonElement>('[aria-label="Đưa Hook sang trái"]')!.click();
+    await vi.waitFor(() => expect(el.querySelector('[data-inspector-kind="hook"]')?.textContent).toContain("Hook bước #1"));
+    expect(ops[1]?.args.value).toEqual([ops[0]?.args.value[1], leg]);
+    expect(el.querySelector('[data-inspector-kind="hook"] nh-note-box')).toBeNull();
+  });
+
+  it("keeps identity and label but discards UA, headers and schedules across type changes", async () => {
+    const identity = { type: "hook", id: "guard", label: "Dự phòng" } as const;
+    const { el, ops } = await mount([
+      { ...identity, hook_type: "override_ua", ua_mode: "fallback", user_agent: "UA", headers: { "X-Test": "1" } },
+      { type: "leg", leg_id: "L1" },
+    ]);
+    await openHook(el);
+    const picker = el.querySelector('nh-select[label="Loại Hook"]')! as HTMLElement & { options: Array<{ value: string }> };
+    expect(picker.options.map((o) => o.value)).toContain("cache_hit_guard");
+    input(el, "Headers tùy chỉnh (Tên: giá trị)", "invalid");
+    const changeAndSave = async (value: string, expected: Record<string, unknown>) => {
+      const count = ops.length;
+      select(el, "Loại Hook", value);
+      await el.updateComplete;
+      await click(el, "Lưu Hook");
+      await vi.waitFor(() => expect(ops).toHaveLength(count + 1));
+      expect(ops[count]?.args.value[0]).toEqual({ ...identity, hook_type: value, ...expected });
+    };
+    await changeAndSave("cache_hit_guard", {});
+    await changeAndSave("time_lock", { mode: "allow", time_windows: defaultWindows });
+    await changeAndSave("cache_hit_guard", {});
+    await changeAndSave("override_ua", { ua_mode: "override" });
   });
 });

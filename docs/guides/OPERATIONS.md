@@ -1,8 +1,8 @@
 # Hướng Dẫn Vận Hành & Bảo Mật `nh-router` (Operations Guide)
 
-> **Cập nhật 2026-12-13** · Quản trị viên hệ thống, người vận hành local/server.
+> **Cập nhật 2026-12-14** · Quản trị viên hệ thống, người vận hành local/server.
 >
-> **Hướng dẫn phiên bản 0.7.15:** Provider có thể bật buffered recovery mặc định tắt; đọc policy precedence, latency/deadline, credential limits và rollout/drain bên dưới cùng [hợp đồng chi tiết](../backend/STREAM-RECOVERY.md).
+> **Phiên bản 0.8.10** hỗ trợ xem trước, chuyển đổi và hoàn tác từng client qua [CLI và REST](../backend/SESSION-CONTINUITY.md#rest-quản-trị). Nâng cấp không tự chuyển cờ Provider cũ.
 
 ---
 
@@ -17,15 +17,22 @@
 | `NH_BRIDGE_LOG_LEVEL` | Mức log opt-in cho logger `"protocol_bridge"` và `app` (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`). | **Khuyến nghị `WARNING` (mặc định).** Bật `DEBUG` tạm thời khi cần theo dõi request coercions (`wire_shape=None`) hoặc sidecar TTL/LRU diagnostics; luôn giữ `propagate=False` và chỉ xuất `wire_shape` đã ẩn danh. |
 | `NH_ROUTER_MAX_DB_MB` / `NH_DIAG_DEBUG_RETENTION_DAYS` | Trần dung lượng DB+WAL (`512` MB, tối thiểu `32` MB) và hạn lưu `diagnostic_events` mức `DEBUG` (`7` ngày). | Giữ mặc định để tự động purge FIFO khi vượt dung lượng và giữ bảng SQLite gọn nhẹ. |
 | `NH_ROUTER_UPSTREAM_READ_TIMEOUT` | Thời gian chờ đọc response headers / mỗi chunk upstream (`httpx.ReadTimeout`, mặc định `300.0` giây), không phải tổng thời gian request. | Tách biệt với deadline buffered `max_duration_s` và timeout chờ headers của client/reverse proxy; tăng read timeout không gia hạn deadline buffered. |
-| `NH_STREAM_RECOVERY_POLICIES` | JSON list policy có tên, mặc định `[]` giữ live streaming; opt-in buffered theo exact `client_ids` hoặc `leg_ids` (khai cả hai phải khớp cả hai). Policy khớp thắng provider toggle. | Xem [STREAM-RECOVERY](../backend/STREAM-RECOVERY.md) cho schema, budgets, giới hạn credential và rollout/drain. Cũng có thể bật riêng từng provider bằng `extra.buffered_stream_recovery`; chỉ áp dụng cho stream/candidate đủ điều kiện. |
+| `NH_STREAM_RECOVERY_POLICIES` | Danh sách quy tắc quản trị có tên, mặc định `[]`. Khớp chính xác tất cả nhóm đã khai báo trong `client_ids`, `provider_ids`, `leg_ids`, rồi mới xét `global`. | Quy tắc khớp ưu tiên hơn hồ sơ stream và cờ Provider. Xem [STREAM-RECOVERY](../backend/STREAM-RECOVERY.md) về giới hạn và triển khai. |
 | `NH_SESSION_CONTINUITY` | JSON mặc định `{}` (tắt khi không có cấu hình riêng). Cung cấp giá trị kế thừa và trần theo provider/leg. | Từ 0.8.1 dùng Clients để quản lý từng ứng dụng. Cấu hình môi trường sai khiến Router từ chối khởi động. Xem [hợp đồng](../backend/SESSION-CONTINUITY.md). |
 | `NH_LOG_QUEUE_MAXSIZE` / `NH_LOG_FILE_MAX_BYTES` / `NH_LOG_FILE_BACKUPS` | Hàng đợi `AsyncSqliteLogWriter` (`2048`) và kích thước/số file xoay vòng `data/logs/nh-router.jsonl` (`10 MiB` × `5`). | Không đặt `maxsize < 128`; giữ JSONL log tách riêng khỏi DB để điều tra sự cố kể cả khi SQLite bận. |
 
 ---
 
-### 1.1. Buffered recovery opt-in (hợp đồng cập nhật 2026-12-07)
+### 1.1. Kiểm tra bộ đệm và chuyển đổi từng client (0.8.10)
 
-Policy môi trường được chọn theo client và leg đầu tiên đủ static/runtime gate, provider và usable credential; policy khớp thắng provider toggle và giữ chế độ buffered qua retry/fallback. Nếu không có policy khớp, `extra.buffered_stream_recovery=true` trên provider candidate bật default `max_bytes=8388608` (8 MiB upstream+translated SSE qua mọi attempt), `max_duration_s=120` giây chung cho prepare/HTTP/consume/retry/fallback, `max_retries=1` (một dispatch thêm). Thiếu/tắt boolean là `false`; API/UI/CLI validate actual boolean, update giữ extra keys khác. Tuple nội bộ explicit overrides (empty tuple disables); `None` xét env rồi provider. Với budget mặc định, attempt đầu + same-pair retry dùng hết lượt; fallback cần budget lớn hơn và vẫn qua gate. Không xả sớm buffer khi chạm giới hạn. RAM còn parser/canonical/sidecar overhead ngoài wire-byte budget.
+1. Đọc `nhctl client continuity get <client_id> --json`. So với `GET /api/clients/{client_id}/session-continuity` trên tiến trình đích. Kiểm tra `policy_source`, `revision`, `catalog_revision` và `effective_streams`. Mỗi dòng giả định cặp provider và leg đó được chọn đầu tiên. CLI tính theo môi trường cục bộ, GET dùng snapshot đang chạy.
+2. Xem trước bằng `nhctl client continuity validate <client_id> --migrate-stream --json` hoặc `POST /preview` với `{"migrate_stream":true}`. So sánh `stream_preview`, đặc biệt `first_s`, `attempt_cap_s`, `max_dispatches`, `max_bytes` và `user_inactive`. Đệm làm chậm nội dung đầu tiên và mỗi lần gửi có thể phát sinh phí.
+3. Kiểm tra `validation_warnings` và `retained_rules`. Nguồn `env:<tên>` giữ quy tắc quản trị kể cả khi client chọn trực tiếp hoặc tắt. `keep_admin` giữ cấu hình cũ. Nếu cần giới hạn bắt buộc, cấu hình trần `providers` hoặc `legs` trong `NH_SESSION_CONTINUITY` thay vì dựa vào thời lượng của cờ Provider.
+4. Chỉ khi quyết định chuyển, dùng [lệnh CLI](../backend/SESSION-CONTINUITY.md#chuyển-đổi-stream-qua-cli-p09) hoặc [PUT](../backend/SESSION-CONTINUITY.md#rest-quản-trị) với hai revision của bản xem trước. HTTP 409 hoặc CLI exit 4 yêu cầu đọc và xem trước lại. Khi `persisted=true`, lưu `rollback` và kiểm tra lại GET. Nếu cần hoàn tác, gửi lại object này với revision sau khi ghi. Kiểm tra `runtime_synced` và các tuyến trên từng tiến trình.
+
+Quy tắc quản trị khớp dùng mặc định 120 giây nếu bỏ trống `max_duration_s`. Khi không có quy tắc khớp, hồ sơ có `stream` quyết định cách trả kết quả. Chỉ khi thiếu `stream` mới xét `extra.buffered_stream_recovery=true` với mặc định **240 giây** hoặc `extra.buffered_stream_max_duration_s` (số nguyên 1–3600). POST/PATCH Provider và `nhctl provider add|create|update` vẫn lưu các trường cũ và trả `legacy_stream_warning` nếu còn một trong hai trường. Giữ cờ cho các client chưa chuyển và để hoàn tác. Tuple nội bộ tường minh ghi đè các nguồn trên, tuple rỗng tắt buffered.
+
+Giới hạn theo provider gồm 8 MiB upstream và SSE đã dịch qua mọi attempt và tối đa một lần gọi thêm. Lần đầu và một retry cùng cặp dùng hết lượt. Fallback cần ngân sách lớn hơn và vẫn qua gate. Hết hạn ghi `buffer_time_limit` với nguồn Wire `router_buffer`. Không xả sớm bộ đệm. RAM còn có chi phí parser, canonical và sidecar.
 
 Buffered chờ completion hợp lệ, EOF và đóng attempt trước khi phát nội dung. Mặc định client/reverse proxy phải cho phép chờ headers. Nếu bật riêng heartbeat SSE, lớp HTTP có thể mở kết nối và gửi chú thích trong lúc chờ. Mốc nội dung và ngân sách buffered vẫn giữ nguyên. Lỗi read timeout và deadline tổng là hai giới hạn độc lập. Cleanup lỗi/cancel có grace tối đa 1 giây ngoài deadline, không dùng để dispatch thêm. Codex OAuth refresh đồng bộ bị từ chối trước HTTP (`400 / buffer_unsupported_credential`). Leg buộc upstream non-stream bị từ chối (`400 / buffer_requires_upstream_stream`). Không tự chuyển live để vượt giới hạn.
 
@@ -45,7 +52,7 @@ Khi cần đặt giá trị kế thừa, cấu hình sau chỉ áp dụng cho `c
 
 Theo dõi `NH_REQUEST_DEADLINE_EXHAUSTED`, `NH_PROVIDER_FAILOVER_SELECTED`, `NH_UPSTREAM_ROUTE_LOOP`, tỉ lệ `499`/`502`/`504`, `recovery_outcome` và `provider_attempt_count` trên request dài. Khi UI báo chưa đồng bộ, kiểm tra quyền truy cập SQLite và nhật ký hệ thống, tải lại rồi lưu lại. Với nhiều tiến trình, xác minh từng tiến trình vì mỗi tiến trình giữ snapshot riêng.
 
-**Hoàn tác ngay** bằng **Tắt riêng** hoặc nhập lại bản cũ. **Khôi phục kế thừa** xóa override và có thể bật lại theo môi trường. Thay biến môi trường không xóa override. [Hợp đồng và REST](../backend/SESSION-CONTINUITY.md) mô tả chi tiết.
+**Hoàn tác** bằng bản `rollback` của lần ghi. **Tắt riêng** có thể vẫn chịu quy tắc quản trị. **Khôi phục kế thừa** xóa override và có thể bật lại theo môi trường. Thay biến môi trường không xóa override. [Hợp đồng và REST](../backend/SESSION-CONTINUITY.md) mô tả chi tiết.
 
 **Nâng hoặc hạ phiên bản** trong cửa sổ bảo trì sau khi drain. Trước khi nâng hãy sao lưu SQLite nhất quán bằng cơ chế backup của SQLite. Startup 0.8.1 tự thêm hai cột trên `clients`. Không xóa cột bằng tay. Bản 0.8.0 không áp dụng override và từng bật khi môi trường là `{}`. Khi cần hạ, dùng bản sao lưu tương thích, đối chiếu các thay đổi sau thời điểm sao lưu và đặt rõ `{"default":{"enabled":false}}` nếu cần tắt. Không chạy song song hai phiên bản trên cùng DB.
 

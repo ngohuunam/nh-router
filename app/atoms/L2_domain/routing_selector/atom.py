@@ -180,6 +180,7 @@ def simulate(
         raise SelectorValidationError(str(exc)) from exc
     sel = select_candidate_legs(
         view, prof, client=client, client_id=client_id, template=template, template_id=template_id,
+        cache_db=source if isinstance(source, sqlite3.Connection) else None,
         requested_model=requested_model, at_utc=at_utc, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=eff_tu,
     )
     cid = str(_v(sel.client, "id")) if sel.client is not None else None
@@ -203,7 +204,7 @@ def simulate(
         lg = _sim_copy(lg_raw, _v(lg_raw, "credentials", ()))
         gate = evaluate_chain_leg_gate(
             lg, prov, prof, at_utc=now_dt, short_cooldown_wait_s=short_cooldown_wait_s,
-            turn_usage=eff_tu, chain_enabled=cand.chain_enabled, time_locks=cand.hook_time_locks,
+            turn_usage=eff_tu, chain_enabled=cand.chain_enabled, time_locks=cand.hook_time_locks, cache_guard=cand.cache_guard,
         )
         if not gate.allowed:
             if is_paused_gate_reason(gate.reason):

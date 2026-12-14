@@ -72,6 +72,7 @@ def test_provider_buffered_stream_recovery_http_roundtrip_and_validation(
             response = client.patch(url, headers=HDR, json=patch)
             assert response.status_code == 200, response.text
             assert response.json()["extra"]["buffered_stream_recovery"] is expected
+            assert 'nhctl client continuity' in response.json()['legacy_stream_warning']
             assert response.json()["extra"]["issuer_scope"] == "org-a"
         before_rev = store.get_current_snapshot().catalog_rev
         for bad in (None, "true", "false", 0, 1, 0.0, 1.0, [], {}):
@@ -85,6 +86,27 @@ def test_provider_buffered_stream_recovery_http_roundtrip_and_validation(
         assert get_provider(conn, provider["id"])["extra"] == {
             "issuer_scope": "org-a", "buffered_stream_recovery": False, "user_agent": "Test/1.0",
         }
+
+
+def test_provider_buffer_duration_roundtrip(tmp_path, monkeypatch):
+    app, _, store = _setup(tmp_path, monkeypatch)
+    key = 'buffered_stream_max_duration_s'
+    with TestClient(app) as client:
+        response = client.post('/api/providers', headers=HDR, json={
+            'name': 'Timed', 'prefix': 'T', 'base_url': 'https://93.184.216.34', 'protocol': 'openai',
+            'auth_mode': 'api_key', 'billing_mode': 'topup',
+            'extra': {'buffered_stream_recovery': True, key: 300},
+        })
+        assert response.status_code == 200, response.text
+        assert response.json()['extra'][key] == 300
+        assert 'legacy_stream_warning' in response.json()
+        url = '/api/providers/' + response.json()['id']
+        assert client.patch(url, headers=HDR, json={'extra': {key: 240}}).status_code == 200
+        rev = store.get_current_snapshot().catalog_rev
+        assert client.patch(url, headers=HDR, json={'extra': {key: False}}).status_code == 400
+        assert store.get_current_snapshot().catalog_rev == rev
+        extra = client.get('/api/routing/catalog', headers=HDR).json()['providers'][0]['extra']
+        assert extra[key] == 240 and extra['buffered_stream_recovery'] is True
 
 
 def test_catalog_crud_prefix_clamp_and_conflicts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -496,5 +518,3 @@ def test_provider_ua_headers_and_turn_limit_scope_crud_and_probe(tmp_path: Path,
             assert captured_hdrs[-1]["authorization"] == "Bearer sk-probe-ua-1111"
     finally:
         reset_bridge_pool()
-
-

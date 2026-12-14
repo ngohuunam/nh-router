@@ -5,13 +5,15 @@ Layer: L3_protocol_bridge
 Tx: none
 CLI: none | Tool: none
 Test File: tests/atoms/test_L3_upstream_exec_types.py
-Verified At: 2026-12-06 19:15 Asia/Saigon
+Verified At: 2026-12-14 06:20 Asia/Saigon
+Passed: `4/4` (offline only, no rollout)
 
 ## 1. Trách Nhiệm Nguyên Tử
 ExecutionOptions.continuity giữ chung RequestBudget xuyên các lần replace, mặc định None cho caller cũ.
 Định nghĩa kiểu dữ liệu thực thi upstream (`ExecutionOptions`, `AttemptTrace` kèm `warnings`, `error_code` & `error_wire_shape`, `OpenUpstreamStream`, `StreamConsumerResult` kèm `error_wire_shape`, `wire_trace`, `error_class` & `terminal_error`, `UpstreamExecutionOutcome` kèm `error_wire_shape` & `stream_wire_trace`, `StreamConcurrencyError`) và semaphore điều phối luồng SSE đồng thời (`acquire_stream_slot`, `get_active_stream_count`, `reset_stream_semaphores`).
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
+- `ExecutionOptions.unified_stream_errors: bool = False` là lựa chọn nội bộ dành cho stream của hồ sơ mới. P06 chưa thay selector, cấu hình hoặc mặc định của bridge.
 - `StreamConcurrencyError`, `ExecutionOptions`, `AttemptTrace`, `OpenUpstreamStream`, `StreamConsumerResult`, `UpstreamExecutionOutcome`
 - `get_active_stream_count`, `reset_stream_semaphores`, `acquire_stream_slot`
 

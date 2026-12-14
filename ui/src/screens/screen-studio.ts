@@ -468,12 +468,18 @@ export class NhScreenStudio extends LitElement {
   private async _addHook(tplId: string, presetId: string): Promise<void> {
     const tpl = this._templates().find((t) => t.id === tplId);
     if (!tpl) return;
-    const isHeaders = presetId === "set_headers";
-    const hook: ChainHookItem = presetId === "time_lock"
-      ? { type: "hook", hook_type: "time_lock", id: `hook-${Date.now()}`, mode: "allow", time_windows: defaultTimeWindows() }
-      : isHeaders
-        ? { type: "hook", hook_type: "set_headers", id: `hook-${Date.now()}`, headers: {} }
-        : { type: "hook", hook_type: "override_ua", id: `hook-${Date.now()}`, ua_mode: "override", user_agent: "" };
+    const hook_type = HOOK_ADD_ITEMS.find((item) => item.id === presetId)?.id;
+    if (!hook_type) return;
+    const hook: ChainHookItem = { type: "hook", hook_type, id: `hook-${Date.now()}` };
+    if (hook_type === "time_lock") {
+      hook.mode = "allow";
+      hook.time_windows = defaultTimeWindows();
+    } else if (hook_type === "set_headers") {
+      hook.headers = {};
+    } else if (hook_type === "override_ua") {
+      hook.ua_mode = "override";
+      hook.user_agent = "";
+    }
     const items = [...getChainItems(tpl)];
     const insertIdx = items.length;
     items.push(hook);
@@ -500,11 +506,6 @@ export class NhScreenStudio extends LitElement {
         return;
       }
     }
-    const parsedHeaders = parseExtraHeadersText(hd.hook_type === "time_lock" ? "" : hd.headers_text);
-    if (parsedHeaders.error) {
-      pushToast({ variant: "error", title: parsedHeaders.error });
-      return;
-    }
     const items = [...getChainItems(tpl)];
     const prev = items[index];
     if (!prev || prev.type !== "hook") return;
@@ -512,15 +513,23 @@ export class NhScreenStudio extends LitElement {
       type: "hook",
       hook_type: hd.hook_type,
       id: prev.id || `hook-${Date.now()}`,
-      ...(hd.hook_type === "time_lock"
-        ? { mode: hd.mode, time_windows: timeWindowsToWire(hd.time_windows) }
-        : {
-            ...(hd.hook_type === "override_ua"
-              ? { ua_mode: hd.ua_mode, ...(hd.user_agent.trim() ? { user_agent: hd.user_agent.trim() } : {}) }
-              : {}),
-            ...(Object.keys(parsedHeaders.headers).length > 0 ? { headers: parsedHeaders.headers } : {}),
-          }),
+      ...(prev.label ? { label: prev.label } : {}),
     };
+    if (hd.hook_type === "time_lock") {
+      nextHook.mode = hd.mode;
+      nextHook.time_windows = timeWindowsToWire(hd.time_windows);
+    } else if (hd.hook_type === "override_ua" || hd.hook_type === "set_headers") {
+      const { headers, error } = parseExtraHeadersText(hd.headers_text);
+      if (error) {
+        pushToast({ variant: "error", title: error });
+        return;
+      }
+      if (Object.keys(headers).length) nextHook.headers = headers;
+      if (hd.hook_type === "override_ua") {
+        nextHook.ua_mode = hd.ua_mode;
+        if (hd.user_agent.trim()) nextHook.user_agent = hd.user_agent.trim();
+      }
+    }
     items[index] = nextHook;
     const ok = await this._commitChainItems(tplId, items, "Lưu Hook thất bại");
     if (!ok) return;

@@ -6,12 +6,13 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L4b_http_catalog.py
-Verified At: 2026-12-11
+Verified At: 2026-12-14 08:04 Asia/Saigon
 
 ## 1. Trách Nhiệm Nguyên Tử
 Cung cấp FastAPI `router` cho toàn bộ thao tác đọc/ghi Catalog qua HTTP (`/api/routing/catalog`, `/api/providers*`, `/api/legs*`, `/api/keys*`), kiểm tra `ui_admin` + CSRF/permissions, tái sử dụng `L3_protocol_bridge` để validate `protocol_capabilities` và probe/test model/balance an toàn qua SSRF guard.
 
 ## 2. Hợp Đồng Đầu Vào / Đầu Ra
+- P10 POST/PATCH Provider trả `legacy_stream_warning` giống CLI nếu có trường đệm cũ. Giữ quy tắc merge và không ghi cảnh báo vào DB.
 Xuất khẩu trong `__init__.py` (`__all__`): `router` (`APIRouter`) với 12 endpoints:
 1. `GET /api/routing/catalog` (`Permission.CATALOG_READ`) -> `{"providers": [...], "legs": [...]}` (không lộ `secret_ciphertext`).
 2. `POST /api/providers` (`Permission.CATALOG_MUTATE`) -> tự sinh `prefix` nếu rỗng/thiếu; truyền `caps_validator=make_catalog_caps_validator()`; refresh snapshot + SSE `"snapshot_reloaded"`.
@@ -27,7 +28,7 @@ Xuất khẩu trong `__init__.py` (`__all__`): `router` (`APIRouter`) với 12 e
 12. `POST /api/keys/{cred_id}/test` (`Permission.CATALOG_READ`, ủy quyền `http_catalog_keys`) -> kiểm tra `timeout > 0` hữu hạn, probe qua `probe_target_http(...)`, trả `200` `{ok: True, cred_id, leg_id, models, models_count, latency_ms}` hoặc `200` `{ok: False, cred_id, models: [], error: redact_secrets(...), latency_ms}`.
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
-- `atom.py <= 59` dòng (`Rule B1`), `Tx: none` (`Rule B6`), không import `sqlite3` / `L4a_cli` / `app.cli` / `app.main` (`Rule B4`).
+- `atom.py <= 120` dòng (`Rule B1`), `Tx: none` (`Rule B6`), không import `sqlite3` / `L4a_cli` / `app.cli` / `app.main` (`Rule B4`).
 - Không lộ plaintext secret trong `GET /api/routing/catalog`, `probe`, hay `test` error messages (luôn qua `redact_secrets(..., known_secrets=...)`).
 - `POST /api/keys/{cred_id}/reveal` bắt buộc `confirmed=True`, `cred_type == "api_key"`, `ui_admin` + CSRF (`403` cho `proxy_client` hoặc thiếu CSRF), header `Cache-Control: no-store`.
 - Tách biệt hoàn toàn `capabilities` (Routing Gate UI) với `protocol_capabilities` (`validate_capability_layers(..., strict_config=True)`).
@@ -36,6 +37,6 @@ Xuất khẩu trong `__init__.py` (`__all__`): `router` (`APIRouter`) với 12 e
 
 ## 4. Kết Quả Kiểm Chứng
 - Command từ repo root `D:/Code/nh-router`: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_catalog.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `8/8` (`test_L4b_http_catalog.py`, 2026-12-11); production adapter không cần sửa (`atom.py = 64` lines).
+- Passed: `9/9` (P10). POST/PATCH trả cảnh báo, giữ `extra.buffered_stream_max_duration_s` dạng số nguyên 1–3600. PATCH sai trả 400 và giữ nguyên `catalog_rev`.
 - RED trước sửa production: HTTP create nhận non-bool; GREEN kiểm tra create/patch/GET/DB tạm roundtrip, preserve partial extra và snapshot revision không đổi khi patch bị từ chối.
-- Chưa verify: Live uvicorn/DB, runtime stream và `ui/dist/` E2E. B10 loại khỏi lệnh vì UI do agent khác phụ trách.
+- Chưa kiểm tra uvicorn/DB live và `ui/dist/` E2E. B10 chạy riêng.

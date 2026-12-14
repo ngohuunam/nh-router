@@ -38,6 +38,7 @@ def test_provider_buffered_stream_recovery_cli_flags(
     code, env = run_cli([*args, *([flag] if flag else [])], emit=False)
     assert code == EXIT_OK, env
     extra = env["data"]["provider"]["extra"]
+    assert ('legacy_stream_warning' in env['data']['provider']) == (flag is not None)
     assert extra.get("buffered_stream_recovery") is initial
     if flag is None:
         assert "buffered_stream_recovery" not in extra
@@ -53,10 +54,12 @@ def test_provider_buffered_stream_recovery_cli_flags(
         code, env = run_cli(["provider", "update", "buffered", *flags, "--json"], emit=False)
         assert code == EXIT_OK, env
         assert env["data"]["provider"]["extra"]["buffered_stream_recovery"] is expected
+        assert 'nhctl client continuity' in env['data']['provider']['legacy_stream_warning']
         assert env["data"]["provider"]["extra"]["issuer_scope"] == "org-a"
     code, env = run_cli(["provider", "list", "--json"], emit=False)
     assert code == EXIT_OK
     assert env["data"]["providers"][0]["extra"]["buffered_stream_recovery"] is False
+    assert 'legacy_stream_warning' not in env['data']['providers'][0]
 
 
 def test_provider_buffered_stream_recovery_cli_rejects_invalid_extra(
@@ -306,4 +309,3 @@ def test_collect_remaps_extra_headers_and_ua_scope(monkeypatch: pytest.MonkeyPat
     ns = argparse.Namespace(ua_mode="override", user_agent="TestUA/1.0", turn_limit_scope="session", extra_headers_json='{"X-A":"1"}')
     collected = _collect(ns, ("ua_mode", "user_agent", "turn_limit_scope"), ("extra_headers_json",))
     assert collected == {"ua_mode": "override", "user_agent": "TestUA/1.0", "turn_limit_scope": "session", "extra_headers": {"X-A": "1"}}
-

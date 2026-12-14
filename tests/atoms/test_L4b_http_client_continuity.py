@@ -26,6 +26,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     db = tmp_path / 'continuity.db'
     monkeypatch.setenv('NH_ROUTER_SECRET_KEY', 'test-http-client-continuity-key')
     monkeypatch.setenv('NH_SESSION_CONTINUITY', '{"default":{"enabled":false}}')
+    monkeypatch.setenv('NH_STREAM_RECOVERY_POLICIES', '[]')
     monkeypatch.delenv('NH_ADMIN_TOKEN', raising=False)
     init_database(db)
     with transaction(db) as tx:
@@ -64,8 +65,32 @@ def test_get_preview_and_summary(client):
     assert preview['configured_policy'] == POLICY['configured_policy']
     assert preview['effective_policy']['enabled'] and preview['derived_deadlines']['idle_s'] == 123
     assert preview['runtime_synced'] is None
+    assert preview['stream_preview'] == before['effective_streams'] == []
     assert _view(client.get(URL)) == before
     client.app.state.sse_hub.broadcast.assert_not_called()
+
+
+def test_rest_migration_noop_restore_and_strict_envelopes(client):
+    rev = _view(client.get(URL))['revision']
+    plan = _view(client.post(URL + '/preview', json={'migrate_stream': True}, headers=ORIGIN))
+    body = dict(migrate_stream=True, revision=rev, catalog_revision=plan['catalog_revision'])
+    result = _view(client.put(URL, json=body, headers=ORIGIN))
+    assert result['decision'] == 'keep_legacy' and not result['persisted'] and 'rollback' not in result
+    for bad in ({'migrate_stream': True}, {**body, 'mode': 'enabled'}, {**body, 'catalog_revision': True},
+                {**body, 'migrate_stream': 1}, {**body, 'restore': {}}, {**POLICY, 'catalog_revision': 0}, {'restore': None}):
+        assert client.put(URL, json={**bad, 'revision': rev}, headers=ORIGIN).status_code == 400
+    assert client.put(URL, json={**body, 'catalog_revision': 999}, headers=ORIGIN).status_code == 409
+    client.app.state.sse_hub.broadcast.assert_not_called()
+    saved = _view(client.put(URL, json={**POLICY, 'revision': rev}, headers=ORIGIN))
+    restore = {'revision': saved['revision'], 'restore': saved['rollback']}
+    assert client.put(URL, json={**restore, 'mode': 'enabled'}, headers=ORIGIN).status_code == 400
+    for field in ('client_id', 'revision'):
+        wrong = {**restore, 'restore': {**saved['rollback'], field: 'other'}}
+        assert client.put(URL, json=wrong, headers=ORIGIN).status_code == 409
+    assert _view(client.post(URL + '/preview', json={'restore': saved['rollback']}, headers=ORIGIN))['mode'] == 'inherit'
+    assert _view(client.put(URL, json=restore, headers=ORIGIN))['mode'] == 'inherit'
+    assert client.put(URL, json=restore, headers=ORIGIN).status_code == 409
+    assert client.app.state.sse_hub.broadcast.call_count == 2
 
 
 def test_save_conflict_reset_publish_and_audit(client):
@@ -104,6 +129,16 @@ def test_failed_reload_reports_old_runtime_and_allows_recovery(client, monkeypat
     client.app.state.sse_hub.broadcast.assert_not_called()
     retry = _view(client.put(URL, json={**POLICY, 'revision': saved['revision']}, headers=ORIGIN))
     assert retry['runtime_synced'] and retry['effective_enabled']
+
+
+def test_invalid_admin_rules_fail_before_commit(client, monkeypatch):
+    before = _view(client.get(URL))
+    with monkeypatch.context() as patch:
+        patch.setenv('NH_STREAM_RECOVERY_POLICIES', '[{"name":"bad"}]')
+        response = client.put(URL, headers=ORIGIN, json={**POLICY, 'revision': before['revision']})
+        assert response.status_code == 400
+    assert _view(client.get(URL)) == before
+    client.app.state.sse_hub.broadcast.assert_not_called()
 
 
 def test_admin_and_csrf(client, monkeypatch):

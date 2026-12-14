@@ -13,11 +13,12 @@ from protocol_bridge import ProtocolBridgeError, create_stream_translator, ir_to
 
 from app.atoms.L0_foundation.crypto_aead import redact_secrets
 from app.atoms.L2_domain.error_script_engine import sanitize_error_message
+from app.atoms.L2_domain.session_continuity import RequestBudget
 from app.atoms.L3_protocol_bridge.bridge_diagnostics import (
     build_non_sse_stream_warning, has_explicit_non_sse_content_type, redact_nested_secrets,
 )
 from app.atoms.L3_protocol_bridge.log_event_codec import extract_sse_error_status
-from app.atoms.L3_protocol_bridge.stream_recovery_budget import StagedSidecar, StreamRecoveryBudget, StreamRecoveryLimit
+from app.atoms.L3_protocol_bridge.stream_recovery_budget import StagedSidecar, StreamBuffer, StreamRecoveryBudget, StreamRecoveryLimit
 from app.atoms.L3_protocol_bridge.stream_terminal_error import classify_terminal_stream_error
 from app.atoms.L3_protocol_bridge.upstream_exec_types import OpenUpstreamStream, StreamConsumerResult
 from app.atoms.L3_protocol_bridge.upstream_http_probe import read_bounded_bytes
@@ -26,9 +27,10 @@ from app.atoms.L3_protocol_bridge.upstream_http_probe import read_bounded_bytes
 async def consume_upstream_stream(
     open_stream: OpenUpstreamStream, *, src_proto: Any, session_id: str,
     sidecar: Any, client_caps: Any, bridge_to_json: bool,
-    recovery: StreamRecoveryBudget | None = None, continuity: Any = None,
+    recovery: StreamBuffer | None = None, continuity: RequestBudget | None = None,
 ) -> StreamConsumerResult:
     rb, tx = open_stream.resolved_bridge, open_stream.effective_tx
+    legacy = recovery if isinstance(recovery, StreamRecoveryBudget) else None
     staged = StagedSidecar(sidecar)
     tr: Any = None
     out_chunks: list[bytes] = []
@@ -84,23 +86,21 @@ async def consume_upstream_stream(
             tr.get_canonical_response(), src_proto, usage=usage, model_id=rb.model_id,
             issuer_id=open_stream.issuer_id, session_id=session_id, sidecar=staged, capabilities=client_caps,
         ) if bridge_to_json else None
-        if recovery is not None:
-            recovery.check()
         return StreamConsumerResult(True, 200, body=body, chunks=tuple(out_chunks), usage=usage,
             warnings=tuple(tr.warnings), wire_trace=w_trace)
 
     try:
-        if recovery is None:
+        if legacy is None:
             result = await consume()
         else:
-            with anyio.fail_after(recovery.remaining()):
+            with anyio.fail_after(legacy.remaining()):
                 result = await consume()
         # Closing is part of validation: even a late close failure must not commit staged crypto state.
-        if recovery is None:
+        if legacy is None:
             with anyio.CancelScope(shield=True):
                 await open_stream.aclose()
         else:
-            with anyio.fail_after(recovery.remaining(), shield=True):
+            with anyio.fail_after(legacy.remaining(), shield=True):
                 await open_stream.aclose()
         if result.ok:
             if recovery is not None:
@@ -114,7 +114,7 @@ async def consume_upstream_stream(
     except (StreamRecoveryLimit, httpx.TimeoutException, TimeoutError) as exc:
         if tr is not None and tr.terminal_error is not None:
             return terminal_failure()
-        if isinstance(exc, StreamRecoveryLimit) or (recovery is not None and isinstance(exc, TimeoutError)):
+        if isinstance(exc, StreamRecoveryLimit) or (legacy is not None and isinstance(exc, TimeoutError)):
             err = exc if isinstance(exc, StreamRecoveryLimit) else StreamRecoveryLimit('time')
             if recovery is not None:
                 recovery.limit = err

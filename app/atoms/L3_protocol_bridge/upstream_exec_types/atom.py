@@ -55,6 +55,7 @@ class ExecutionOptions:
     stream_recovery_policies: tuple[Any, ...] | None = None
     stream_recovery_budget: Any = None
     continuity: Any = None
+    unified_stream_errors: bool = False
 
 @dataclass(frozen=True, slots=True)
 class AttemptTrace:
@@ -176,7 +177,6 @@ class UpstreamExecutionOutcome:
     warnings: tuple[DiagnosticWarning, ...] = ()
     error_wire_shape: Any = None
     stream_wire_trace: dict[str, Any] | None = None
-
 
 def _f(obj: Any, name: str, default: Any = None) -> Any:
     return default if obj is None else (obj.get(name, default) if isinstance(obj, Mapping) else getattr(obj, name, default))

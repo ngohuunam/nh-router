@@ -146,6 +146,28 @@ def test_time_lock_crud_type_switch_commit_and_undo(tmp_path: Path) -> None:
         assert get_live_routing_state(conn).templates[0].items[0] == blocked
 
 
+def test_cache_hit_guard_json_validate_commit_and_undo(tmp_path: Path) -> None:
+    from app.atoms.L1_persistence.repo_routing_drafts import get_live_routing_state
+    from app.atoms.L2_domain.draft_validator import validate_draft
+    from app.atoms.L2_domain.draft_verify_commit import commit_draft, undo_version
+
+    db, ctx, did = _seed_db(tmp_path)
+    tid = create_template(db, ctx, did, id="tpl-main", name="Main")["template_id"]
+    raw = '[{"type":"hook","id":"guard","hook_type":"cache_hit_guard"},{"type":"leg","leg_id":"P-1"}]'
+    items = set_template_items(db, ctx, did, template_id=tid, items=raw)
+    expected = [{"type": "hook", "id": "guard", "hook_type": "cache_hit_guard"}, {"type": "leg", "leg_id": "P-1"}]
+    assert items["items"] == expected and items["leg_ids"] == ["P-1"]
+    assert validate_draft(db, did, ctx=ctx).valid
+    committed = commit_draft(db, ctx, did, base_version=1)
+    next_did = create_draft(db, ctx)["draft_id"]
+    removed = remove_hook(db, ctx, next_did, template_id=tid, hook_id="guard")
+    assert removed["removed_hook"] == expected[0]
+    commit_draft(db, ctx, next_did, base_version=committed.version)
+    undo_version(db, ctx, target_version=committed.version)
+    with transaction(db) as conn:
+        assert list(get_live_routing_state(conn).templates[0].items) == expected
+
+
 def test_move_hook_and_subchain_reject_out_of_bounds_to_index(tmp_path: Path) -> None:
     db, ctx, did = _seed_db(tmp_path)
     t_leaf = create_template(db, ctx, did, id="tpl-leaf", name="Leaf")["template_id"]

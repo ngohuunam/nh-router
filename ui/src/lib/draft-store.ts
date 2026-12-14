@@ -14,7 +14,8 @@ export interface ChainTimeWindow {
 
 export interface ChainHookItem {
   type: "hook";
-  hook_type: "override_ua" | "set_headers" | "time_lock";
+  hook_type: "override_ua" | "set_headers" | "time_lock" | "cache_hit_guard";
+  label?: string;
   mode?: "allow" | "block";
   time_windows?: ChainTimeWindow[];
   id?: string;

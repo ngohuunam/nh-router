@@ -1,4 +1,4 @@
-# Session Continuity và Adaptive Failover — nh-router 0.8.1
+# Session Continuity và Adaptive Failover — nh-router 0.8.10
 
 **Trạng thái:** `APPROVED / IMPLEMENTED` (offline verified, chưa rollout live).
 **Phạm vi:** toàn router — mọi client, provider, model, template, leg và 4 giao thức (`openai_responses`, `openai`, `anthropic`, `gemini`), cả stream lẫn non-stream.
@@ -50,6 +50,7 @@ Atom cũ được sửa: `upstream_http_executor`, `upstream_http_probe`, `upstr
 | `transport_margin_s` | `15` | Trừ vào idle timeout client để bù mạng/parse |
 | `heartbeat_s` | `0` | Chu kỳ `: keepalive`; `0` = tắt, phải opt-in theo client |
 | `max_dispatches` | `24` | Trần số lần dispatch upstream trong một request |
+| `stream` | Vắng mặt để tương thích | Đặt trong `NH_SESSION_CONTINUITY` hoặc `configured_policy` qua CLI và REST. Object tường minh chọn `direct` mặc định hoặc `buffered` theo [hợp đồng P07](STREAM-RECOVERY.md#11-hồ-sơ-stream-p07-087). |
 | `providers` / `legs` | `{}` | Trần riêng theo provider/leg, `cap() = min(...)` |
 | `clients` | `{}` | Profile ghi đè theo client id |
 
@@ -61,10 +62,10 @@ upper   = min(upper, hard_deadline_s)                  # nếu không: hard_dead
 first   = min(upper, first_content_deadline_s)
 header  = min(first, header_deadline_s)
 idle    = min(upper, idle_s)
-primary = first - independent_provider_reserve_s   # chỉ khi có phương án độc lập đủ điều kiện
+primary = min(first, ingress + provider_or_leg_cap) - independent_provider_reserve_s  # chỉ khi backup hợp lệ
 ```
 
-`remaining()` trả `inf` khi tắt. Khi bật, tính thời gian còn lại đến hạn nội dung đầu hoặc, sau nội dung đầu, đến `last_semantic + idle`, luôn kẹp bởi `hard_end` và bởi `header_end` khi chưa có headers. Mỗi lần thử còn chịu trần provider/leg tính từ lúc bắt đầu lần thử. Mốc giữ dự phòng tính từ đầu request. Bản xem trước chỉ tính phần đệm khi biết timeout client. Nếu hạn cứng hoặc hạn nội dung ngắn hơn, phần thời gian dư đến timeout client không được cộng vào quỹ chính.
+`remaining()` trả `inf` khi tắt. Khi bật, tính thời gian còn lại đến hạn nội dung đầu hoặc, sau nội dung đầu, đến `last_semantic + idle`, luôn kẹp bởi `hard_end` và bởi `header_end` khi chưa có headers. Transport margin đã giảm `first` trong policy resolution, không trừ lần hai. Mốc chính kẹp theo cap provider/leg từ ingress rồi trừ reserve khi có backup hợp lệ; attempt vẫn chịu cap riêng tính từ lúc bắt đầu. Cap ngắn hơn reserve làm attempt thất bại trước dispatch. Không có backup hợp lệ thì giữ toàn bộ cửa sổ.
 
 ### 3.3 Profile kiểm thử (dùng trong incident fixture)
 
@@ -73,7 +74,7 @@ primary = first - independent_provider_reserve_s   # chỉ khi có phương án 
              "transport_margin_s": 15, "independent_provider_reserve_s": 75}}
 ```
 
-Mốc dự kiến kết thúc quỹ chính là `285 - 75 = 210s`. Việc chuyển provider có thể sớm hơn hoặc không xảy ra, tùy lỗi, hạn tiêu đề, giới hạn từng lần thử, issuer và tuyến đủ điều kiện.
+Mốc dự kiến kết thúc quỹ chính là `285 - 75 = 210s`. Với cap quản trị 120s, quỹ chính kết thúc tại 45s. Không có backup hợp lệ thì không trừ reserve. Việc chuyển provider có thể sớm hơn hoặc không xảy ra, tùy lỗi, hạn tiêu đề, giới hạn từng lần thử, issuer và tuyến đủ điều kiện.
 
 ### 3.4 Invariant
 
@@ -98,7 +99,33 @@ Các trần quản trị `providers` và `legs` từ `NH_SESSION_CONTINUITY` lu�
 
 Migration cộng hai cột `clients.continuity_override_json` (SQL NULL khi kế thừa) và `clients.continuity_revision` (128 bit ngẫu nhiên). DB cũ được điền revision và có trigger cho hàng mới. DB mới có giá trị mặc định ngẫu nhiên. Đổi tên, token, workspace hoặc gán dây giữ nguyên policy. Xóa Client xóa cả override. Tạo lại cùng ID nhận revision khác và có thể khớp lại profile môi trường theo ID.
 
-L2 kiểm tra toàn bộ trước giao dịch. Một `UPDATE … WHERE id=? AND continuity_revision=? RETURNING …` thay cả profile và đổi revision, kể cả khi reset. Sau commit, Router đọc lại DB dưới khóa công bố snapshot với `force=True`. `routing_version` và `catalog_revision` không tăng. Request chụp snapshot RAM một lần tại ingress trước khi đọc body, giữ cùng `RequestBudget` qua toàn bộ lượt. Không có truy vấn cấu hình Client trên đường proxy.
+L2 kiểm tra cấu hình và revision trong giao dịch ghi. Một `UPDATE … WHERE id=? AND continuity_revision=? RETURNING …` thay cả profile và đổi revision, kể cả khi reset. Sau commit, Router đọc lại DB dưới khóa công bố snapshot với `force=True`. `routing_version` và `catalog_revision` không tăng. Request chụp snapshot RAM một lần tại ingress trước khi đọc body, giữ cùng `RequestBudget` qua toàn bộ lượt. Không có truy vấn cấu hình Client trên đường proxy.
+
+### Chuyển đổi stream qua CLI (P09)
+
+`nhctl client continuity validate` chỉ đọc. `stream_preview` so sánh `before` và `after` cho từng cặp provider và leg trong danh mục, giả sử cặp đó được chọn đầu tiên. `first_s` là hạn nội dung chung có tính trần bộ đệm cũ. `attempt_cap_s` là trần riêng nhỏ nhất của provider và leg. Xem thêm `max_dispatches`, `max_bytes`, `source` và `user_inactive`. Giá trị `error_script` cho biết script quyết định hành động khi có bằng chứng lỗi credential. Việc thử tiếp còn tùy gate và ngân sách. Mỗi lần gửi có thể phát sinh phí.
+
+```powershell
+$cid = 'cli-demo'
+$plan = (nhctl client continuity validate $cid --migrate-stream --json | ConvertFrom-Json).data
+$plan | ConvertTo-Json -Depth 10
+```
+
+`convert` chỉ áp dụng cho client đã bật riêng, chưa có `stream`, với danh sách chính xác các provider đang bật cờ đệm. `keep_legacy` giữ kế thừa, tắt hoặc danh sách trống. `keep_admin` giữ quy tắc quản trị có thể áp dụng cho client và liệt kê tên ở `retained_rules`. `already_migrated` giữ hồ sơ đã có `stream`. Ba trường hợp giữ nguyên đều không đổi revision và không gửi reload. Chỉ chạy lệnh ghi dưới đây khi đã đối chiếu bản xem trước và muốn chuyển đổi.
+
+```powershell
+$saved = (nhctl client continuity set $cid --migrate-stream --revision $plan.revision --catalog-revision $plan.catalog_revision --json | ConvertFrom-Json).data
+```
+
+Nếu revision của client hoặc danh mục đã đổi, CLI trả mã 4. Xem trước lại trước khi quyết định. Khi `persisted=true`, lưu riêng `data.rollback` của lần ghi để hoàn tác, kể cả khi `daemon_synced=false`. CLI tính theo môi trường cục bộ. Daemon xác nhận nạp lại qua `daemon_synced`, không xác nhận revision đang chạy qua CLI. Việc khôi phục chỉ thay override của client, cấp revision mới và giữ nguyên danh mục. Dùng bản `rollback` gốc với đúng client và revision sau khi ghi.
+
+```powershell
+$undo = $saved.rollback | ConvertTo-Json -Depth 10 -Compress
+nhctl client continuity validate $cid --restore-json $undo --json
+nhctl client continuity set $cid --restore-json $undo --revision $saved.revision --json
+```
+
+Để chọn thủ công, dùng `validate` hoặc `set` với `--mode enabled --policy-json '{"stream":{"mode":"buffered","provider_ids":["relay"]}}'`. `set` cần `--revision`. Chỉ bỏ `provider_ids` khi muốn đệm cho mọi provider. `stream: {}` tương đương `direct`. Nếu đã lưu `stream`, sửa thông số phẳng khi bật sẽ giữ trường này. Tắt hồ sơ mới lưu dấu `direct` để bỏ qua cờ đệm cũ. `reset` trở về kế thừa. Các quy tắc quản trị khớp vẫn ưu tiên theo [hợp đồng stream](STREAM-RECOVERY.md#11-hồ-sơ-stream-p07-087).
 
 ### REST quản trị
 
@@ -108,18 +135,33 @@ L2 kiểm tra toàn bộ trước giao dịch. Một `UPDATE … WHERE id=? AND 
 |---|---|
 | `GET` | Đọc bản lưu và trạng thái thực trong tiến trình phục vụ |
 | `POST /preview` | Xem trước body của PUT, có thể bỏ `revision`, không ghi hoặc phát sự kiện |
-| `PUT` | Thay toàn bộ cấu hình theo revision vừa đọc |
+| `PUT` | Lưu hồ sơ, chuyển đổi hoặc hoàn tác theo revision vừa đọc |
 | `DELETE ?revision=<revision>` | Xóa override và trả về bản kế thừa |
 
 ```json
 {"mode":"enabled","revision":"<revision từ GET>","configured_policy":{"client_idle_timeout_s":300,"first_content_deadline_s":285,"transport_margin_s":15,"independent_provider_reserve_s":75,"heartbeat_s":0}}
 ```
 
-`configured_policy` là object tùy chọn, chỉ được chứa trường khi `mode=enabled`. Trường vắng dùng mặc định, `null` chỉ hợp lệ cho `client_idle_timeout_s`. Số phải đúng kiểu, không nhận chuỗi, boolean, NaN, Infinity, khóa trùng hoặc trường ngoài schema. Lỗi trả theo envelope chung với HTTP 400 (dữ liệu), 403 (quyền/Origin), 404 (Client), 409 (revision cũ). Khi có xung đột hãy đọc lại và đối chiếu trước khi ghi.
+Khi `mode=enabled`, `configured_policy` thay các thông số phẳng, trường vắng dùng mặc định. Nếu trình chỉnh sửa cũ bỏ qua `stream`, router giữ nguyên `stream` đã lưu riêng, kể cả `provider_ids`. Gửi `"stream":{}` để chọn trực tiếp. `disabled` chỉ cho phép dấu `direct` và `inherit` xóa cấu hình riêng. `null` chỉ hợp lệ cho `client_idle_timeout_s`. Số phải đúng kiểu, không nhận chuỗi, boolean, NaN, Infinity, khóa trùng hoặc trường ngoài schema. Lỗi trả HTTP 400 (dữ liệu), 403 (quyền/Origin), 404 (Client), 409 (revision cũ hoặc hoàn tác sai client). Khi có xung đột hãy đọc lại và đối chiếu trước khi ghi.
 
 Kết quả gồm `client_id`, `mode`, `revision`, `configured_policy` (bản lưu), `effective_revision`, `effective_policy`, `effective_enabled`, `policy_source`, `derived_deadlines` (`primary_s`, `reserve_s`, `margin_s`, `first_s`, `header_s`, `idle_s`, `hard_s`), `validation_warnings` và `runtime_synced`. Preview trả dự kiến với `runtime_synced=null`. Khi ghi thành công nhưng đồng bộ thất bại, HTTP 200 kèm `runtime_synced=false` và bản đang chạy cũ hoặc `null` nếu chưa có Client trong RAM. Đọc lại rồi lưu với revision mới để thử lại. Thành công phát `snapshot_reloaded`. Xem [cách dùng CLI](../guides/CLI-GUIDE.md).
 
-Với buffered recovery, precedence là: policy khớp chính xác `(provider_ids, leg_ids, client_ids)` → một policy `global: true` → toggle `provider.extra.buffered_stream_recovery` → không buffer. Override tường minh dạng tuple `()` tắt buffer.
+#### Chuyển đổi và hoàn tác qua REST (P10)
+
+`POST /preview` và `PUT` dùng chung ba dạng body loại trừ nhau. Ngoài dạng `mode` ở trên, hai dạng còn lại dùng cho chuyển đổi và hoàn tác.
+
+| Thao tác | Body xem trước | Khi gửi PUT |
+|---|---|---|
+| Chuyển đổi | `{"migrate_stream":true}` | Thêm `revision` dạng chuỗi và `catalog_revision` dạng số nguyên từ cùng bản xem trước. Chỉ `decision=convert` ghi DB. |
+| Hoàn tác | `{"restore": <object rollback từ lần ghi>}` | Thêm `revision` cấp sau lần ghi đó. Client trong URL và revision phải khớp với `rollback` và DB. |
+
+Khi `persisted=true`, giữ nguyên object `rollback` để có thể khôi phục cả hồ sơ cũ vốn thiếu `stream`. Chuyển đổi lại hoặc giữ cấu hình trả `persisted=false`, không cấp revision mới, không nạp snapshot, ghi audit hay phát SSE. Hoàn tác khôi phục override client theo danh mục hiện tại. `DELETE` chỉ trở về kế thừa.
+
+`effective_streams` liệt kê từng cặp `provider_id` và `leg_id` trong danh mục, giả sử đây là tuyến đầu tiên đủ điều kiện. Provider chưa có leg có `leg_id=null`. GET và phản hồi ghi REST tính theo snapshot RAM, CLI theo DB và môi trường CLI. Preview dùng DB cho cả hai, thêm `stream_preview` so sánh `before` và `after`. Đối chiếu cả `catalog_revision` vì `runtime_synced` chỉ so revision client.
+
+Mỗi dòng cho biết `mode`, `source`, `first_s`, `max_dispatches`, `max_bytes`, `user_inactive`, `provider_cap_s`, `leg_cap_s` và `attempt_cap_s` (trần nhỏ nhất đã khai báo). `first_s` và trần mỗi lần thử là hai giới hạn riêng. `null` ở cột giới hạn nghĩa là không có trần tương ứng. Chưa xét khả năng đi qua gate hoặc trạng thái credential.
+
+Khi không có override nội bộ, thứ tự ưu tiên là quy tắc quản trị khớp phạm vi rồi toàn cục (`env:<tên>`), hồ sơ có `stream` (`profile`), cờ cũ đang bật (`provider_toggle`), cuối cùng trực tiếp (`default`). `retained_rules` gồm quy tắc có thể áp dụng cho client. `validation_warnings` nêu tên các quy tắc khớp tuyến, kể cả khi hồ sơ yêu cầu trực tiếp hoặc tắt. Các trần `providers` và `legs` của `NH_SESSION_CONTINUITY` luôn được giữ. Gửi hai trường này trong `configured_policy` trả HTTP 400 hoặc CLI exit 2.
 
 ### Validation (fail-fast, `app/main.py` lifespan)
 
@@ -130,8 +172,16 @@ Với buffered recovery, precedence là: policy khớp chính xác `(provider_id
 - `*_s`: số thực 0..86400; chỉ `transport_margin_s`, `heartbeat_s`, `independent_provider_reserve_s` được bằng 0.
 - `max_dispatches`: 1..24.
 - `independent_provider_reserve_s < first` và `heartbeat_s < min(first, header_deadline_s)`.
-- `heartbeat_s` bị **cấm** trong nhóm `default` (`heartbeat_s requires explicit client opt-in`): SSE comment chỉ an toàn khi client đã được xác nhận chịu được frame rỗng.
-- Không biết timeout client → `client_idle_timeout_s=null`, trần là `hard_deadline_s`; muốn bảo vệ client phải khai báo theo client.
+- `heartbeat_s` bị **cấm** trong nhóm `default` (`heartbeat_s requires explicit client opt-in`). SSE comment chỉ an toàn khi client đã được xác nhận chịu được frame rỗng.
+- Không biết timeout client → `client_idle_timeout_s=null`, trần là `hard_deadline_s`. Muốn bảo vệ client phải khai báo theo client.
+
+### Lượt gửi thực tế (0.8.3, P05)
+
+`RequestBudget` trừ một lượt ngay trước mỗi `client.send`, kể cả khi transport báo lỗi hoặc khi RC11 live gửi lại. Gate chặn, chờ slot và lỗi chuẩn bị trước khi gửi không tiêu lượt. Trần buffered cũ kẹp tổng ở `min(max_dispatches, 1 + max_retries)`. RC11 vẫn tắt khi giữ kết quả.
+
+Khi bảo vệ stream bật, nếu chỉ còn một lượt sau lỗi tạm thời đầu tiên và script cho phép retry, router ưu tiên cùng cặp và báo `insufficient_backup_dispatch` nếu có dự phòng hợp lệ. Sau retry, router giữ lượt cuối cho provider độc lập qua các gate hiện hành (`dispatch_reserve`). Nếu không có dự phòng hợp lệ thì giữ thứ tự dây. Các mốc thời gian vẫn áp dụng độc lập.
+
+`dispatch_count` đếm lần gửi, `same_pair_retry_count` đếm các lần gửi liên tiếp trùng `(leg_id, cred_id)`, `route_change_count` đếm lần đổi cặp. Trường `retry_count` cũ vẫn bằng `max(0, dispatch_count - 1)` để tương thích.
 
 ## 5. Adaptive failover (P0.2)
 
@@ -139,23 +189,20 @@ Thứ tự candidate vẫn do chain đã mở rộng quyết định. Guard ch�
 
 ```
 for cand in selection.candidates:
-    if guard.skip(cand):            # ngân sách/domain
-        continue
     cand = guard.eligible_candidate(cand)   # gate + turn limit + cred state
-    if cand is None: continue
+    if cand is None or guard.skip(cand):
+        continue
     async with guard.attempt(cand) as attempt:
         dispatch()
 ```
 
-`skip(provider)` trả `True` khi:
+`RouteGuard.skip` ghi `NH_REQUEST_DEADLINE_PRESSURE` với `skipped_leg_id` và một trong ba lý do sau.
 
-1. Provider đã bị loại vì route loop có cấu trúc trong request này.
-2. Không có backup, hoặc reserve = 0 (không giữ chỗ).
-3. Cửa sổ còn lại `first_end - now - reserve <= 0`.
-4. Provider đang bị đánh dấu `pressured` (attempt trước chạm `attempt_end`).
-5. Provider đã có `>= 2` lỗi chậm và `max_latency[provider] >= window` — tức chi phí quan sát lớn hơn thời gian còn lại tới mốc dự phòng.
+1. `route_loop` khi provider đã bị loại vì route loop có cấu trúc trong request này.
+2. `provider_reserve` khi provider chính có dự phòng thời gian hợp lệ và đã hết cửa sổ chính, đã chạm hạn attempt trước hoặc đã gửi ít nhất hai lần với `max_latency[provider] >= window`.
+3. `dispatch_reserve` khi stream được bảo vệ chỉ còn một lượt và candidate cùng provider với lần gửi gần nhất còn có provider độc lập đủ điều kiện phía sau.
 
-`has_backup()` chỉ tính provider **khác** `domain`, còn credential dùng được sau gate, không nằm trong `loops`, và leg không bị turn limit chặn. Candidate bị bỏ qua phát `NH_REQUEST_DEADLINE_PRESSURE` với `skipped_candidate_reason` = `route_loop` | `provider_reserve` và `skipped_leg_id`.
+`has_backup()` chỉ tính provider khác provider đang xét, còn credential dùng được sau gate, không nằm trong `loops` và không vượt qua leg có lệnh dừng do `turn_limit`. Khi issuer bị ghim, guard không dành lượt dựa trên giả định có thể đổi provider.
 
 Ràng buộc:
 
@@ -223,6 +270,7 @@ Bảy trạng thái commit được tách rõ trong budget: HTTP chưa mở → 
 - Khi downstream mới chỉ nhận heartbeat, upstream vẫn được đổi tự do.
 - Sau khi HTTP đã mở, lỗi biểu diễn bằng terminal error đúng giao thức (`format_terminal_sse_error`), không gửi status thứ hai.
 - `budget.finished` → ngắt heartbeat ngay, không đua với log flush cuối.
+- P08 ghi nhận headers sau khi ASGI gửi `http.response.start` thành công. Nếu bridge vừa hoàn tất trong lúc gửi headers, bỏ qua comment đang chờ. Chỉ đếm heartbeat sau khi gửi xong comment. Khi HTTP hủy tác vụ đang chạy vì hết hạn gửi, log ghi `504` và `router_deadline`. Client ngắt kết nối khi đang chờ vẫn ghi `499`.
 - Hai lớp client cần kiểm chứng: (A) reset timer khi nhận raw chunk, (B) chỉ reset khi parser thấy model event. Deadline management bảo vệ client ở cả hai lớp; heartbeat là tối ưu, không phải cơ chế che timeout.
 
 ## 10. Idempotency và single-flight (P1.2)
@@ -269,6 +317,20 @@ Event code:
 `finish(status, mode)` phát **một** event cuối với `first_header_ms`, `first_upstream_byte_ms`, `first_semantic_content_ms`, `downstream_idle_ms`, `heartbeat_count`, `semantic_committed`, `tool_committed`, `completed`, `disconnect_detected_at_ms`, `cancellation_source`, `recovery_outcome` (`success`/`recovered`/`post_commit_failure`/`route_loop`/`no_candidate`/`router_deadline`/`downstream_disconnect`/`cancelled_unknown`/`invalid_payload`/`unassigned_type`/`stream_capacity`/limit code).
 
 Heartbeat **không** ghi một dòng SQLite mỗi lần; chỉ đếm vào `heartbeat_count` để tránh write amplification.
+
+### Kết quả cuối của hồ sơ stream hợp nhất (P08, 0.8.8)
+
+Trong `diagnostic_events`, lọc `source=session_continuity` và đọc `context_json.recovery_outcome` của sự kiện cuối. `finish` bỏ qua lần gọi lặp. `status_code` ở đây là kết quả xử lý của router, có thể khác HTTP 200 đã mở bằng heartbeat.
+
+| `recovery_outcome` | Điều kiện |
+|---|---|
+| `router_deadline` | Chạm hạn của router. Khi hết hạn request, `cancellation_source=router_deadline`. |
+| `buffer_byte_limit` | Tổng byte vượt trần bộ đệm. Lý do này ưu tiên hơn lệnh dừng do tràn bộ đệm. |
+| `dispatch_limit` | Ngân sách chặn lần gửi kế tiếp hoặc Error Script chạm trần tổng khi định thử tiếp. |
+| `script_stop` | Error Script trả hành động `stop` trước commit, kể cả khi chỉ còn đúng một lượt hoặc classifier buộc dừng. Xem `last_failure` để biết loại lỗi. |
+| `post_commit_failure` | Stream trực tiếp đã phát nội dung rồi gặp lỗi upstream. |
+
+Hồ sơ mới đang bật bỏ thông báo lỗi tự do khỏi `request_logs.final_error_message` và `request_attempts.error_message`, kể cả khi thử lại thành công. Giữ lớp lỗi, mã lỗi và hành động để đối chiếu. [Kiểm thử SQLite](../../tests/integration/test_unified_recovery_telemetry.py) và [kiểm thử ASGI](../../tests/integration/test_unified_recovery_http.py) dùng dữ liệu giả lập.
 
 Phân biệt được: provider timeout, provider relay failure, client idle timeout (khi có evidence), client disconnect chưa rõ nguyên nhân (`499` không source → `cancelled_unknown`), router chủ động hủy, hết candidate, hết retry budget, buffer limit, post-commit stream failure.
 

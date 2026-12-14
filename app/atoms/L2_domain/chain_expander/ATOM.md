@@ -15,7 +15,7 @@ Mở rộng đệ quy chuỗi template có thứ tự (`leg`, `hook`, `template`
 - Export trong `__init__.py` (`__all__`): `ChainHookContext`, `ExpandedChainStep`, `ExpandedChain`, `template_items_of`, `extract_direct_leg_ids`, `extract_sub_template_ids`, `apply_hook_to_context`, `expand_template_chain`, `reorder_steps_for_requested_model`, `format_cand_hook_steps`, `find_template_cycles`, `validate_templates_chains`.
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
-- `time_lock` binds to the next expanded leg only and is consumed even for disabled legs. Pending locks cross subchain boundaries in either direction, accumulate with AND, and survive intervening cumulative UA/header hooks. Binding occurs before requested-model reordering.
+- `time_lock` and `cache_hit_guard` bind to the next expanded leg only and are consumed even for disabled legs. Pending locks cross subchain boundaries in either direction, accumulate with AND, and survive intervening cumulative UA/header hooks. Binding occurs before requested-model reordering.
 - Expansion retains invalid time-lock drafts without raising; validation collects errors and runtime evaluation fails closed.
 - Cho phép Diamond DAG (`DiaTop -> DiaA/DiaB -> DiaLeaf`) mở rộng đầy đủ cả hai nhánh.
 - Chặn vòng lặp (`A -> A`, `A -> B -> A`, `X -> Y -> Z -> X`) bằng stack đệ quy `active_path` và `find_template_cycles`.

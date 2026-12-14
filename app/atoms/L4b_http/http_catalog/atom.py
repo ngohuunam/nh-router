@@ -12,6 +12,7 @@ from fastapi import APIRouter, Body, Request
 
 from app.atoms.L0_foundation.principal_auth import Permission
 from app.atoms.L1_persistence import repo_catalog_clients as _repo
+from app.atoms.L2_domain.stream_migration import provider_stream_notice
 from app.atoms.L3_protocol_bridge.bridge_client_pool import make_catalog_caps_validator
 from app.atoms.L4b_http.http_catalog_keys import router as keys_router
 from app.atoms.L4b_http.http_catalog_legs import non_empty_patch, router as legs_router
@@ -41,7 +42,7 @@ def post_provider(request: Request, body: dict[str, Any] = Body(...)) -> dict[st
         sse_event="snapshot_reloaded",
     )
     audit_mutation(request, ctx, "create_provider", "provider", str(res.get("id") or ""))
-    return res
+    return provider_stream_notice(res)
 
 
 @router.patch("/api/providers/{provider_id}")
@@ -53,7 +54,7 @@ def patch_provider(request: Request, provider_id: str, body: dict[str, Any] = Bo
         sse_event="snapshot_reloaded",
     )
     audit_mutation(request, ctx, "update_provider", "provider", provider_id, {"fields": sorted(body)})
-    return res
+    return provider_stream_notice(res)
 
 
 @router.delete("/api/providers/{provider_id}")

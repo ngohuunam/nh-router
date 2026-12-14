@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from app.atoms.L0_foundation.principal_auth import InvocationContext, Permission
-from app.atoms.L2_domain.client_continuity import get_continuity, preview_continuity, save_continuity
+from app.atoms.L2_domain.client_continuity import get_continuity, preview_continuity, rollback_body, save_continuity
 from app.atoms.L2_domain.continuity_policy import load_continuity_object
 from app.atoms.L4b_http.http_health_sse import (
     audit_mutation, emit_sse_event, get_db_path, get_snapshot_store, no_store_json, require_control_ctx, run_ro, to_http_error,
@@ -22,11 +22,23 @@ def _admin(request: Request) -> InvocationContext:
     return require_control_ctx(request, Permission.CLIENT_MUTATE)
 
 
-async def _body(request: Request, ctx: InvocationContext = Depends(_admin)) -> dict:
+async def _body(request: Request, client_id: str, ctx: InvocationContext = Depends(_admin)) -> tuple[dict, dict]:
     # Parse the original bytes after authentication so duplicate fields cannot be lost.
     try:
-        return load_continuity_object(await request.body())
-    except ValueError as exc:
+        body = load_continuity_object(await request.body())
+        if 'migrate_stream' in body:
+            if body.pop('migrate_stream') is not True or ('catalog_revision' in body and type(body['catalog_revision']) is not int):
+                raise ValueError('Cần migrate_stream=true và catalog_revision dạng số nguyên khi lưu.')
+            revision = body.pop('catalog_revision', None)
+            return body, dict(migrate=True, catalog_revision=revision)
+        if 'restore' in body:
+            if body.keys() - {'restore', 'revision'} or (request.method == 'PUT' and 'revision' not in body):
+                raise ValueError('Khi hoàn tác chỉ gửi restore và revision hiện tại.')
+            if 'revision' in body and not isinstance(body['revision'], str):
+                raise ValueError('Cần revision dạng chuỗi.')
+            return rollback_body(client_id, body['restore'], body.get('revision')), dict(restore=True)
+        return body, {}
+    except Exception as exc:
         raise to_http_error(exc) from exc
 
 
@@ -38,17 +50,21 @@ def get_client_continuity(request: Request, client_id: str) -> JSONResponse:
 
 
 @router.post('/preview')
-def preview_client_continuity(request: Request, client_id: str, body: dict = Depends(_body)) -> JSONResponse:
+def preview_client_continuity(request: Request, client_id: str, payload: tuple = Depends(_body)) -> JSONResponse:
     snapshot = get_snapshot_store(request).get_current_snapshot()
-    return no_store_json(run_ro(request, lambda rx: preview_continuity(rx, client_id, body, snapshot)))
+    body, options = payload
+    return no_store_json(run_ro(request, lambda rx: preview_continuity(rx, client_id, body, snapshot, compare=True, **options)))
 
 
-def _save(request: Request, client_id: str, body: dict, ctx: InvocationContext, action: str) -> JSONResponse:
+def _save(request: Request, client_id: str, body: dict, ctx: InvocationContext, action: str, **options) -> JSONResponse:
     store = get_snapshot_store(request)
     try:
-        result = save_continuity(get_db_path(request), client_id, body, store)
+        result = save_continuity(get_db_path(request), client_id, body, store, receipt=True, **options)
     except Exception as exc:
         raise to_http_error(exc) from exc
+    result['persisted'] = result.get('changed', True)
+    if not result['persisted']:
+        return no_store_json(result)
     audit_mutation(request, ctx, action, 'client', client_id, {'mode': result['mode'], 'runtime_synced': result['runtime_synced']})
     if result['runtime_synced']:
         snap = store.get_current_snapshot()
@@ -58,9 +74,10 @@ def _save(request: Request, client_id: str, body: dict, ctx: InvocationContext, 
 
 @router.put('')
 def put_client_continuity(
-    request: Request, client_id: str, ctx: InvocationContext = Depends(_admin), body: dict = Depends(_body),
+    request: Request, client_id: str, ctx: InvocationContext = Depends(_admin), payload: tuple = Depends(_body),
 ) -> JSONResponse:
-    return _save(request, client_id, body, ctx, 'set_client_continuity')
+    body, options = payload
+    return _save(request, client_id, body, ctx, 'set_client_continuity', **options)
 
 
 @router.delete('')

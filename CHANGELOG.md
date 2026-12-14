@@ -4,6 +4,102 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [Unreleased]
 
+## [0.8.11] — 2026-12-14
+
+### P12 — Nghiệm thu ngoại tuyến
+
+- Đạt 2.401 ca Python, 251 ca Vitest và build Web. B10 chạy riêng còn báo 16 tệp UI đã thay đổi trước P12. [Hồ sơ phát hành](docs/backend/UNIFIED-RECOVERY-RELEASE.md) ghi kết quả bốn giao thức, giới hạn kiểm chứng và cách hoàn tác theo revision. Chưa triển khai live.
+
+### P11 — Cấu hình stream trong Bảo vệ phiên
+
+- [Clients](docs/guides/USER-GUIDE.md) cho chọn trả trực tiếp hoặc giữ đến khi hoàn tất theo Provider. Xem trước từng tuyến, cảnh báo chi phí, thiếu lượt và quy tắc quản trị. Chuyển đổi dùng revision của client và danh mục. Có thể hoàn tác lần lưu gần nhất trong cùng thẻ.
+- Providers hiển thị liên kết sang Clients và thông tin cấu hình cũ. Lưu Provider không gửi lại cờ đệm hay thời lượng. Giữ nguyên logic backend.
+- Đạt 251/251 ca Vitest trên 48 tệp, 63 ca Python về REST, Provider, Tray và B1–B9, 15 ca thiết kế và phiên bản. `npm run build` thành công với 222 module. B10 chạy riêng báo 16 tệp UI khác HEAD, gồm 11 tệp đã thay đổi trước P11. Chưa kiểm chứng live hoặc build native.
+
+### Modern Web Guidance
+
+Dùng nhóm chọn có nhãn và hộp kiểm theo Provider. Không cho lưu phạm vi rỗng. Đã thử bản build trên Chromium với API giả lập ở 1366 px sáng và 390 px tối. Chọn bằng bàn phím, lưu, tải lại, hoàn tác và hiển thị `v0.8.11` đều đạt. Hộp thoại không tràn ngang, không có lỗi console.
+
+## [0.8.10] — 2026-12-14
+
+### P10 — Cấu hình stream qua REST và CLI
+
+- [REST Client](docs/backend/SESSION-CONTINUITY.md#rest-quản-trị) hỗ trợ xem trước, chuyển đổi theo revision của client và danh mục, hoàn tác và bỏ qua lần chuyển lặp. Giao diện cũ vẫn giữ `stream` khi chỉnh thông số của hồ sơ đang bật.
+- `effective_streams` cho biết chế độ, nguồn, trần thời gian, byte và số lần gửi từng tuyến. Router nêu tên quy tắc quản trị được ưu tiên. CLI và REST giữ cờ Provider cũ, kèm `legacy_stream_warning` trong phản hồi ghi. [Hướng dẫn vận hành](docs/guides/OPERATIONS.md).
+- Đạt 368 ca hồi quy ngoại tuyến gồm B1–B9, Tray, [đối chiếu REST và CLI](tests/integration/test_unified_recovery_rest.py) và kiểm tra từ chối quy tắc sai trước khi ghi DB. Đạt thêm 15 ca design/version và 249 ca Vitest trên 48 tệp. Web build 222 module, bundle nhúng `0.8.10`. B10 báo cùng 11 tệp trước và sau phiên, mã băm diff `ui/src` giữ nguyên. Chưa chạy toàn bộ backend, build native hay kiểm chứng live.
+
+## [0.8.9] — 2026-12-14
+
+### P09 — Xem trước, lưu và hoàn tác hồ sơ stream theo client
+
+- `nhctl client continuity validate` so sánh từng tuyến. `set --migrate-stream` kiểm tra revision của client và danh mục trước khi chuyển các cờ đệm đang bật thành danh sách provider. Lần chạy lại với revision hiện tại giữ nguyên cấu hình và không gửi reload. [Cú pháp và hoàn tác](docs/backend/SESSION-CONTINUITY.md#chuyển-đổi-stream-qua-cli-p09).
+- Hồ sơ kế thừa, tắt hoặc có quy tắc quản trị liên quan không tự chuyển. Tắt riêng khi đang kế thừa hồ sơ stream mới giữ dấu `direct` để tránh vô tình bật lại bộ đệm cũ. Không sửa cờ provider hay schema SQLite.
+- Đạt 320 ca ngoại tuyến gồm B1–B9, Tray và [chuyển đổi hai lần rồi hoàn tác qua ASGI](tests/integration/test_unified_recovery_cli.py). Vitest đạt 249/249 trên 48 tệp. Web build 222 module, bundle nhúng `0.8.9`. B10 báo cùng 11 tệp UI trước và sau phiên, gồm 8 tệp nguồn có sẵn thay đổi và 3 tệp đồng bộ phiên bản. Chưa chạy toàn bộ backend, build native hay triển khai live.
+
+## [0.8.8] — 2026-12-14
+
+### P08 — Heartbeat và kết quả phục hồi stream
+
+- Bỏ heartbeat thừa khi bridge hoàn tất trong lúc mở HTTP. Sau khi mở HTTP, router gửi lỗi bằng một terminal SSE đúng giao thức. Khi hết hạn ghi HTTP, tác vụ bị hủy ghi 504. Khi client ngắt kết nối, router dừng thử lại, trả slot và ghi một kết quả 499.
+- Với hồ sơ stream hợp nhất, log phân biệt [lý do dừng](docs/backend/SESSION-CONTINUITY.md#kết-quả-cuối-của-hồ-sơ-stream-hợp-nhất-p08-088) và bỏ thông báo lỗi tự do của request cùng từng lần thử, kể cả khi phục hồi thành công. Giữ nguyên Error Script, payload, giới hạn và cấu hình đã lưu.
+- Kiểm chứng ngoại tuyến đạt 686 ca gồm B1–B9, [8 ca ASGI](tests/integration/test_unified_recovery_http.py) và [12 ca SQLite](tests/integration/test_unified_recovery_telemetry.py). Đạt thêm 15 ca design/version. Build Web thành công với 222 module. B10 trước và sau phiên báo cùng 11 tệp UI, gồm 8 tệp nguồn đã thay đổi từ trước và 3 tệp đồng bộ phiên bản. Chưa chạy toàn bộ suite, Vitest, build native hay kiểm chứng live.
+
+## [0.8.7] — 2026-12-14
+
+### P07 — Chọn chế độ stream trong Bảo vệ phiên
+
+- Bridge chốt chế độ theo hồ sơ `stream` và provider đầu tiên đủ điều kiện. Cả trả trực tiếp trước commit và giữ đến khi hoàn tất đều dùng Error Script của leg khi bật hồ sơ mới. JSON và cấu hình cũ giữ hành vi trước đây.
+- Bộ đệm mới dùng chung hạn và số lần gửi của request. Tổng byte upstream và đầu ra qua mọi lần thử tối đa 8 MiB. Chỉ công bố kết quả và sidecar khi stream hoàn tất và đóng thành công trong hạn. [Kế hoạch hợp nhất](docs/backend/UNIFIED-RECOVERY-PLAN.md).
+- Kiểm chứng ngoại tuyến từ 37 ca RED đến 399 ca đạt, gồm 46 ca mô phỏng sự cố, 9 ca [giới hạn tại bridge](tests/integration/test_unified_recovery_bridge.py) và B1–B9. Đạt thêm 15 ca design/version. Build Web thành công với 222 module. B10 riêng báo 8 tệp nguồn UI có sẵn thay đổi và 3 tệp đồng bộ phiên bản. Chưa chạy toàn bộ suite, Vitest, build native hay kiểm chứng live.
+
+## [0.8.6] — 2026-12-14
+
+### P06 — Quyết định lỗi stream theo Error Script
+
+- Hồ sơ mới dùng script của leg cho cả stream trực tiếp trước commit và stream giữ đến khi hoàn tất. `USER_INACTIVE` có bằng chứng upstream được xử lý theo script và các gate. 401 mơ hồ dừng mà không tăng chuỗi lỗi của key.
+- [Kế hoạch hợp nhất](docs/backend/UNIFIED-RECOVERY-PLAN.md) dành việc nối hồ sơ vào bridge cho P07. Cấu hình đang dùng vẫn đi đường cũ.
+- Phân biệt quota subscription với 429 giới hạn tốc độ ngay cả khi SSE chỉ nêu `insufficient_quota` trong `code`. Xem [hợp đồng stream](docs/backend/STREAM-RECOVERY.md#10-quyết-định-lỗi-stream-của-hồ-sơ-mới-p06-086).
+- Kiểm thử ban đầu có 32 ca lỗi do thiếu nhánh mới. Ca bổ sung về quota SSE tái hiện `next_key` sai trước khi sửa. Sau sửa đạt 335 ca ngoại tuyến gồm 14 ca tích hợp P06 và 9 guard B1–B9, thêm 15 ca design/version. Build Web thành công với 222 module. B10 chạy riêng báo 8 tệp nguồn UI đã sửa trước phiên và 3 tệp phiên bản, tài liệu UI. Chưa chạy toàn bộ suite, Vitest hay triển khai live.
+
+## [0.8.5] — 2026-12-14
+
+### Added — Tạm bỏ qua leg khi tỷ lệ cache hit thấp
+
+- Dùng Studio hoặc CLI để đặt [`cache_hit_guard`](docs/backend/CACHE-HIT-GUARD.md) trước leg cần theo dõi. Hook chỉ áp dụng cho leg kế tiếp sau khi mở rộng dây con. Tính năng mặc định tắt.
+- Với mỗi cặp client–leg, router tính `tổng cached_tokens / tổng input_tokens` trên các request thành công gần nhất. Router tạm bỏ qua leg cho client đó nếu tỷ lệ dưới **30% trong 5 request** hoặc dưới **40% trong 8 request**.
+- Mỗi quy tắc tự đặt lại khi từng request hợp lệ liên tiếp của cùng client trên cùng dây đều có tỷ lệ **trên 50%**, kể cả khi đi qua leg dự phòng. Quy tắc 5 request cần **8** lượt liên tiếp, quy tắc 8 request cần **10** lượt liên tiếp.
+
+- Kiểm chứng ngoại tuyến đạt 11/11 ca bộ đếm và tích hợp, 270 ca hồi quy backend gồm thiết kế và kiến trúc B1–B9 (loại B10 do sửa UI), 249/249 Vitest và build Web 0.8.5. Chưa triển khai hoặc gọi upstream thật.
+
+## [0.8.4] — 2026-12-13
+
+### Thời gian đệm và Wire Trace
+
+- Form Providers cho chỉnh `extra.buffered_stream_max_duration_s` từ 1 đến 3600 giây. Khi bật bộ đệm, provider chưa có giá trị riêng dùng 240 giây thay cho 120. Giữ nguyên trạng thái bật/tắt, policy quản trị, hạn request, 8 MiB và tối đa một lần gọi thêm.
+- [INV-20261213-004](docs/investigations/cases/INV-20261213-004-xing8-buffer-time-limit.md) ghi nhận Wire báo chờ byte đầu ở 27 ca `buffer_time_limit` trên XING-8, trong đó 25 ca đã nhận frame SSE. Các bản ghi mới có mã 504 này hiển thị **Hết thời gian chờ của bộ đệm** với nguồn `router_buffer`.
+- Kiểm chứng ngoại tuyến đạt 199 ca backend và tích hợp, 9 guard B1–B9 sau khi cập nhật số ca HTTP, 15 kiểm thử đặc tả và 247 Vitest. Loại B10 vì có sửa UI. Build 222 module. Phân loại lại trong bộ nhớ khớp 27/27 mẫu, giữ nguyên log cũ. Chưa triển khai backend.
+
+### Modern Web Guidance
+
+Ô số có nhãn và hướng dẫn, báo lỗi tại chỗ khi lưu và đưa focus về ô sai. Chromium với catalog giả lập đã kiểm tra mặc định, nhập sai, lưu và mở lại trên desktop sáng 1366 px và màn hình hẹp tối 390 px.
+
+## [0.8.3] — 2026-12-13
+
+### Fixed — Ngân sách gửi upstream
+
+- P05 dùng chung `RequestBudget` ngay trước `client.send`. Gate, chờ slot và chuẩn bị DNS không tiêu lượt. Mỗi lần gửi RC11 live tiêu một lượt. Công tắc buffered cũ vẫn giới hạn hai lần gửi.
+- Khi Bảo vệ phiên bật, stream ưu tiên retry cùng cặp cho lỗi tạm thời. Nếu còn lượt sau retry, router giữ lượt cuối cho provider độc lập đủ điều kiện. Log tách `dispatch_count`, `same_pair_retry_count` và `route_change_count`, giữ `retry_count` tương thích.
+- Kiểm chứng ngoại tuyến đạt 282 ca gồm năm atom, integration (incident, deadline, stream recovery, bốn giao thức, relay, migration) và design/version. B1–B9 đạt 9/9. Chạy riêng `C:\Python314\python.exe -m pytest -q tests/atoms/test_arch_guard.py::test_b10_ui_untouched` báo lỗi do đồng bộ `ui/AGENTS.md`, `ui/package.json`, `ui/package-lock.json`. Không thay đổi `ui/src/`.
+- `npm run build` đạt 222 module, bundle nhúng `0.8.3`. Ca hủy preview tại `clients-continuity.test.ts:151` ghi nhận hai lần gọi API lần đầu. Chạy lại riêng `npm test -- --testTimeout=20000 --reporter=dot` trong `ui/` đạt 245/245. Chưa xác minh live hoặc rollout.
+
+## [0.8.2] — 2026-12-13
+
+### Fixed — Session Continuity deadline bounds
+
+- Tính mốc chính từ hạn first-content và cap quản trị hiệu lực trước khi trừ reserve; chỉ trừ khi có backup provider hợp lệ. Với client idle 300s, margin 15s, reserve 75s: first-content còn 285s và mốc chính 210s; cap quản trị 120s cho mốc chính 45s. Cap nhỏ hơn reserve chặn dispatch; không có backup giữ nguyên cửa sổ.
+- Buffered recovery nhận cùng monotonic clock với `RequestBudget`, tránh deadline chạy trên hai timeline.
+- Xác minh offline: `91 passed, 1 deselected` ở nhóm P04 + architecture/design/version guard; B10 được loại vì metadata version UI phải đồng bộ, UI source không đổi. UI build PASS; chưa rollout hoặc xác minh live. Chi tiết tại [UNIFIED-RECOVERY-PLAN](docs/backend/UNIFIED-RECOVERY-PLAN.md).
+
 > Agent: **ZCode** · Session Ref: `f9a32c9f-0674-44bf-8fe4-d7401dd50e76` (điều tra `INV-20261207-001`, 2026-12-07)
 
 ### Documentation

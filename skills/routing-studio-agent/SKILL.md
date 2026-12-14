@@ -8,7 +8,7 @@
 
 ## 1. Mô hình miền — phải thuộc trước khi thao tác
 
-- **Template dây:** một template có tên (`Chuẩn`, `Tiết kiệm`, `Vision mạnh`...) = đúng **MỘT dây** (danh sách bước CÓ THỨ TỰ trong `template_items`: `leg`, `hook` `override_ua`/`set_headers`/`time_lock`, và composable `template` sub-chain có chống chu trình & hỗ trợ Diamond DAG). Template không gắn cứng với loại request nào.
+- **Template dây** gồm các bước có thứ tự trong `template_items` với `leg`, `hook` (`override_ua`/`set_headers`/`time_lock`/`cache_hit_guard`) và `template` sub-chain có chống chu trình và hỗ trợ Diamond DAG. Template không gắn cứng với loại request nào.
 - **Client:** một ứng dụng gọi router (`Claude Code`, `Cursor`, `Cline`, `Codex`, `Gemini CLI`...). Mỗi client có tối đa `4` ô — một ô cho mỗi loại request; mỗi ô **gán (assign) đúng 1 template**. Ô `TEXT_TOOL` là **bắt buộc**; ba ô còn lại (`VISION`, `IMAGE`, `VIDEO`) để trống được — request thuộc loại chưa nối trả lỗi ngay.
 - **Loại request:** phân loại NGAY Ở ĐẦU VÀO theo endpoint + payload — `TEXT_TOOL` (chat không ảnh; tool là phụ kiện của chat), `VISION` (chat có ảnh; kể cả ảnh+tool), `IMAGE`, `VIDEO`.
 - **Leg (node):** một cặp `Provider + Model`, kèm credentials của nó. Một leg là thực thể độc lập: có thể nằm trong dây của nhiều template, sửa một chỗ ăn mọi nơi.
@@ -90,6 +90,8 @@ nhctl key update <cred_id> --status active --max-requests-per-turn 6 --turn-limi
 nhctl key test <cred_id> --json
 
 # Chain Hook Nodes & Composable Sub-Chains trong bản nháp
+# cache_hit_guard chỉ xét leg tiếp theo. Dự phòng có usage cache giúp tự mở lại. Xem docs/backend/CACHE-HIT-GUARD.md.
+nhctl draft hook add <draft_id> --template <tid> --hook-type cache_hit_guard --pos 0 --json
 # time_lock chỉ gắn leg kế tiếp sau mở rộng dây con; nhiều khóa AND, leg disabled vẫn tiêu thụ khóa.
 nhctl draft hook add <draft_id> --template <tid> --hook-type time_lock --mode allow --time-windows-json '[{"start_hour":9,"end_hour":11,"tz_offset":7},{"start_hour":13,"end_hour":17,"tz_offset":7}]' --pos 0 --json
 nhctl draft hook update <draft_id> --template <tid> --index 0 --mode block --json

@@ -1,6 +1,7 @@
 """Exercise the real nhctl parser and SQLite store with a simulated daemon."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import httpx
@@ -22,6 +23,7 @@ def reloads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[httpx.Reque
     monkeypatch.setenv('NH_ROUTER_DATA_DIR', str(tmp_path))
     monkeypatch.setenv('NH_ROUTER_SECRET_KEY', 'test-client-continuity-key')
     monkeypatch.setenv('NH_SESSION_CONTINUITY', '{"default":{"enabled":false}}')
+    monkeypatch.setenv('NH_STREAM_RECOVERY_POLICIES', '[]')
     monkeypatch.delenv('NH_CLI_DEFAULT_PRINCIPAL', raising=False)
     init_database(db)
     with transaction(db) as tx:
@@ -124,6 +126,7 @@ def test_offline_is_persisted_but_effective_runtime_is_unknown(reloads, monkeypa
     assert result['persisted'] and result['daemon_status'] == 'offline'
     assert result['daemon_synced'] is False and result['runtime_synced'] is False
     assert result['policy_view'] == 'unknown'
+    assert result['effective_streams'] is None and _run('get')['effective_streams'] == []
     for key in ('effective_policy', 'effective_enabled', 'effective_revision', 'derived_deadlines', 'policy_source'):
         assert result[key] is None
     assert _run('get')['mode'] == 'enabled'
@@ -146,3 +149,43 @@ def test_legacy_schema_read_is_non_mutating_and_write_migrates(reloads, tmp_path
     assert migrated['mode'] == 'inherit'
     _run('set', *SET, '--revision', migrated['revision'])
     assert len(reloads) == 1
+
+
+def test_stream_preview_set_restore_and_stale_rollback(reloads):
+    initial = _run('get')
+    cfg = {'stream': {'mode': 'buffered', 'provider_ids': ['x']}, 'max_dispatches': 3}
+    args = ['--mode', 'enabled', '--policy-json', json.dumps(cfg), '--revision', initial['revision']]
+    preview = _run('validate', *args)
+    assert preview['configured_policy'] == cfg and not reloads and _run('get') == initial
+    saved = _run('set', *args)
+    assert _run('get')['effective_policy']['stream'] == cfg['stream']
+    receipt = json.dumps(saved['rollback'])
+    restore = ['--restore-json', receipt, '--revision', saved['revision']]
+    assert _run('validate', *restore)['mode'] == 'inherit' and len(reloads) == 1
+    _run('set', *args, expected=4)
+    _run('set', '--restore-json', receipt, '--revision', saved['revision'], cid='other', expected=4)
+    restored = _run('set', *restore)
+    assert restored['mode'] == 'inherit' and restored['effective_policy'] == initial['effective_policy']
+    _run('set', '--restore-json', receipt, '--revision', restored['revision'], expected=4)
+    assert len(reloads) == 2
+
+
+def test_migration_does_not_enable_or_reload_inherited_client(reloads):
+    initial = _run('get')
+    plan = _run('validate', '--migrate-stream')
+    args = ['--migrate-stream', '--revision', initial['revision']]
+    _run('set', *args, expected=2)
+    result = _run('set', *args, '--catalog-revision', str(plan['catalog_revision']))
+    assert result['decision'] == 'keep_legacy' and not result['changed']
+    assert _run('get') == initial and not reloads
+
+
+def test_stream_strict_input_and_permissions(reloads, monkeypatch):
+    rev = _run('get')['revision']
+    for raw in ('{"stream":{"mode":"buffered","provider_ids":[]}}', '{"stream":{"mode":"direct","mode":"buffered"}}'):
+        _run('set', '--mode', 'enabled', '--revision', rev, '--policy-json', raw, expected=2)
+    _run('validate', '--migrate-stream', '--policy-json', '{}', expected=2)
+    _run('validate', '--mode', 'disabled', '--migrate-stream', expected=2)
+    monkeypatch.setenv('NH_CLI_DEFAULT_PRINCIPAL', 'external_agent')
+    _run('set', '--migrate-stream', '--revision', rev, '--catalog-revision', '0', expected=5)
+    assert _run('get')['revision'] == rev and not reloads

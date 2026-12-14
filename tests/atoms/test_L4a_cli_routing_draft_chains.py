@@ -156,6 +156,23 @@ def test_time_lock_cli_add_update_and_invalid_inputs(monkeypatch: pytest.MonkeyP
         assert run_cli([*prefix, *extra, "--json"], emit=False)[0] == EXIT_VALIDATION
 
 
+def test_cache_hit_guard_cli_add_and_switch(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    _seed_chain_env(monkeypatch, tmp_path)
+    did = run_cli(["draft", "create", "--base-version", "2", "--json"], emit=False)[1]["data"]["draft_id"]
+    args = [did, "--template", "tpl-base", "--id", "guard", "--json"]
+    guard = {"type": "hook", "hook_type": "cache_hit_guard", "id": "guard"}
+    code, added = run_cli(["draft", "hook", "add", *args, "--hook-type", "cache_hit_guard", "--pos", "0"], emit=False)
+    assert code == EXIT_OK, added
+    assert added["data"]["items"][0] == added["data"]["hook"] == guard
+    update = ["draft", "hook", "update", *args, "--hook-type"]
+    code, changed = run_cli([*update, "set_headers", "--label", "Main", "--headers-json", '{"X-Test":"1"}'], emit=False)
+    assert code == EXIT_OK, changed
+    assert changed["data"]["hook"]["headers"] == {"X-Test": "1"}
+    code, restored = run_cli([*update, "cache_hit_guard"], emit=False)
+    assert code == EXIT_OK, restored
+    assert restored["data"]["hook"] == {**guard, "label": "Main"}
+
+
 def test_subchain_crud_cycle_and_items_attr(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed_chain_env(monkeypatch, tmp_path)
     did = run_cli(["draft", "create", "--base-version", "2", "--json"], emit=False)[1]["data"]["draft_id"]

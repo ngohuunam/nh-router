@@ -58,6 +58,37 @@ def test_sidecar_overlay_commits_only_explicitly():
     assert sc.get_bytes('new') == b'secret' and sc.get_bytes('keep') is None
 
 
+async def test_bounded_send_does_not_charge_before_transport():
+    from app.atoms.L3_protocol_bridge.stream_recovery_budget import bounded_send
+    budget = StreamRecoveryBudget(StreamRecoveryPolicy('x', global_default=True, max_retries=0))
+
+    async def cancelled(*args, **kwargs):
+        raise RuntimeError('slot unavailable')
+
+    with pytest.raises(RuntimeError, match='slot unavailable'):
+        await bounded_send(cancelled, budget, 'client', 'url', {}, {})
+    assert budget.attempts == 0 and budget.limit is None
+
+
+def test_bound_recovery_uses_sent_retries_instead_of_planned_retries():
+    from app.atoms.L2_domain.continuity_policy import ContinuityPolicy
+    from app.atoms.L2_domain.error_script_rules import FailureClassification
+    from app.atoms.L2_domain.session_continuity import RequestBudget
+    request = RequestBudget(ContinuityPolicy(), 0, lambda: 0)
+    request.begin('provider', 'leg', False)
+    budget = StreamRecoveryBudget(StreamRecoveryPolicy('x', global_default=True, max_retries=2))
+    budget.bind(request)
+    failure = FailureClassification('5xx', '5xx', 502)
+    request.dispatch('k')
+    for expected in ('retry', 'next_leg'):
+        _, script = budget.failure_policy(failure, {}, lid='leg', cid='k', st=502, message='', exc=None)
+        assert script['5xx'][0]['action'] == expected
+        assert budget.retried == set(request.pair_retries)
+        if expected == 'retry':
+            request.dispatch('k')
+    assert budget.attempts == 2 and request.dispatches_left == 1
+
+
 @pytest.mark.parametrize('status', [400, 401, 402, 403, 404, 429])
 def test_actual_http_client_error_denied_even_generic_body(status):
     from app.atoms.L2_domain.error_script_rules import FailureClassification
@@ -133,8 +164,26 @@ def test_provider_toggle_strict_boolean_and_first_eligible(monkeypatch, record_t
     assert (budget is not None) is expected
     if budget is not None:
         assert budget.policy.leg_ids == ('eligible',)
-        assert (budget.policy.max_bytes, budget.policy.max_duration_s, budget.policy.max_retries) == (8388608, 120, 1)
+        assert (budget.policy.max_bytes, budget.policy.max_duration_s, budget.policy.max_retries) == (8388608, 240, 1)
     assert resolve_stream_recovery(ExecutionOptions(), 'any-client', selection, False) is None
+
+
+@pytest.mark.parametrize('seconds, expected', [(1, 1), (3600, 3600), ('250', 240), (True, 240), (0, 240), (3601, 240)])
+def test_provider_duration_uses_selected_snapshot_and_shared_clock(monkeypatch, seconds, expected):
+    from types import SimpleNamespace as NS
+    from app.atoms.L3_protocol_bridge.stream_recovery_budget import resolve_stream_recovery
+    from app.atoms.L3_protocol_bridge.upstream_exec_types import ExecutionOptions
+
+    monkeypatch.setenv('NH_STREAM_RECOVERY_POLICIES', '[]')
+    extra = {'buffered_stream_recovery': True, 'buffered_stream_max_duration_s': seconds}
+    first = NS(leg={'id': 'X'}, provider=NS(extra=extra), credentials=('c',), gate=NS(allowed=True))
+    opts = ExecutionOptions(continuity=NS(clock=lambda: 42.0))
+    selection = NS(candidates=[first])
+    budget = resolve_stream_recovery(opts, 'any', selection, True)
+    assert budget.deadline == 42.0 + expected
+    extra['buffered_stream_recovery'] = False
+    assert resolve_stream_recovery(opts, 'any', selection, True) is None
+    assert budget.remaining() == expected
 
 
 def test_provider_toggle_policy_precedence(monkeypatch):
@@ -151,6 +200,7 @@ def test_provider_toggle_policy_precedence(monkeypatch):
     resolve = lambda opts: resolve_stream_recovery(opts, 'any-client', selection, True)
     assert resolve(ExecutionOptions()).policy.name == 'env'  # Missing field preserves legacy policies.
     provider['extra']['buffered_stream_recovery'] = True
+    provider['extra']['buffered_stream_max_duration_s'] = 300
     assert resolve(ExecutionOptions()).policy.max_duration_s == 600
     assert resolve(ExecutionOptions(stream_recovery_policies=())) is None
     provider['extra']['buffered_stream_recovery'] = False
@@ -201,3 +251,38 @@ def test_buffered_nonstream_upstream_rejected_before_network():
         prepare_bounded_wire(json_wire, opts=ExecutionOptions(stream_recovery_budget=budget),
             cred={'cred_type':'api_key'}, cand=NS(provider={'base_url':'https://example.com'}))
     assert caught.value.http_status == 400 and caught.value.code == 'buffer_requires_upstream_stream'
+
+
+def test_profile_scope_after_cache_gate_and_admin_precedence(monkeypatch):
+    from types import SimpleNamespace as NS
+    from app.atoms.L2_domain.session_continuity import RequestBudget
+    from app.atoms.L3_protocol_bridge.stream_recovery_budget import StreamBuffer, resolve_stream_recovery
+    from app.atoms.L3_protocol_bridge.upstream_exec_types import ExecutionOptions
+    monkeypatch.setenv('NH_SESSION_CONTINUITY', '{"default":{"stream":{"mode":"buffered","provider_ids":["b"]}}}')
+    monkeypatch.setenv('NH_STREAM_RECOVERY_POLICIES', '[]')
+    opts = ExecutionOptions(continuity=RequestBudget.for_client('c'))
+    a, b = [NS(leg={'id': pid}, provider={'id': pid, 'extra': {'buffered_stream_recovery': True}},
+               credentials=('k',), gate=NS(allowed=True)) for pid in ('a', 'b')]
+    route = NS(candidates=(a, b))
+    assert resolve_stream_recovery(opts, 'c', route, True) is None
+    a.cache_guard = NS(reason=lambda: 'blocked')
+    assert type(resolve_stream_recovery(opts, 'c', route, True)) is StreamBuffer
+    assert resolve_stream_recovery(opts, 'c', route, False) is None
+    monkeypatch.setenv('NH_STREAM_RECOVERY_POLICIES', '[{"name":"admin","global":true,"max_retries":0}]')
+    admin = resolve_stream_recovery(opts, 'c', route, True)
+    assert isinstance(admin, StreamRecoveryBudget) and admin.policy.max_retries == 0
+
+
+async def test_profile_buffer_counts_http_errors_and_disables_rc11():
+    from app.atoms.L3_protocol_bridge.stream_recovery_budget import StreamBuffer, bounded_send
+    buffer = StreamBuffer()
+
+    async def send(*args, **kwargs):
+        assert kwargs['recovery_fn'] is None
+        kwargs['on_upstream_chunk'](101)
+
+    await bounded_send(send, buffer, None, 'url', {}, {}, recovery_fn=object())
+    assert buffer.upstream_bytes == 101
+    buffer.add_output(8 * 1024 * 1024 - 101)
+    result = await bounded_send(send, buffer, None, 'url', {}, {})
+    assert result[1] == 502 and result[4].code == 'buffer_byte_limit'

@@ -13,7 +13,7 @@ def _response(operation, proto, events):
     from app.atoms.L4b_http.http_proxy_heartbeat import HeartbeatResponse
 
     budget = SimpleNamespace(finished=False, policy=SimpleNamespace(heartbeat_s=0.01, enabled=True), hard_end=time.monotonic()+5,
-                             deadline_hit=lambda: events.append('deadline'), heartbeat=lambda: events.append('beat'),
+                             deadline_hit=lambda: events.append('deadline'), heartbeat=lambda: events.append('beat'), headers=lambda: None,
                              disconnect=lambda: events.append('disconnect'))
     return HeartbeatResponse(operation, proto, {'x-request-id': 'req-a', 'x-trace-id': 'trc-a'}, budget)
 
@@ -109,6 +109,59 @@ async def test_final_result_waiting_for_log_does_not_trigger_early_headers():
     response = _response(operation, 'openai', events)
     await response({'type': 'http'}, _connected, send)
     assert not events and sent[0]['status'] == 401
+
+
+async def test_bridge_finished_during_header_send_skips_pending_comment():
+    sent, events = [], []
+    sending, finished = asyncio.Event(), asyncio.Event()
+
+    async def send(message):
+        sent.append(message)
+        if message['type'] == 'http.response.start':
+            sending.set()
+            await finished.wait()
+
+    async def operation():
+        await sending.wait()
+        response.budget.finished = True
+        finished.set()
+        return BridgedResponse(False, 504, False, {}, {'error': {'code': 'router_deadline'}})
+
+    response = _response(operation, 'openai', events)
+    response.budget.headers = lambda: events.append('headers')
+    await asyncio.wait_for(response({'type': 'http'}, _connected, send), 2)
+    assert [m['type'] for m in sent] == ['http.response.start', 'http.response.body']
+    assert sent[0]['status'] == 200 and sent[1]['more_body'] is False
+    assert json.loads(sent[1]['body'].removeprefix(b'data: '))['error']['message'].startswith('504 ')
+    assert events == ['headers']
+
+
+async def test_disconnect_during_first_comment_keeps_headers_without_counting_beat():
+    from app.atoms.L2_domain.continuity_policy import ContinuityPolicy
+    from app.atoms.L2_domain.session_continuity import RequestBudget
+
+    writing = asyncio.Event()
+    budget = RequestBudget(ContinuityPolicy(heartbeat_s=0.01), time.monotonic())
+
+    async def operation():
+        await asyncio.Event().wait()
+
+    async def receive():
+        await writing.wait()
+        return {'type': 'http.disconnect'}
+
+    async def send(message):
+        if message['type'] == 'http.response.body':
+            assert message['body'] == b': keepalive\n\n'
+            writing.set()
+            await asyncio.Event().wait()
+
+    response = _response(operation, 'openai', [])
+    response.budget = budget
+    with pytest.raises(asyncio.CancelledError):
+        await asyncio.wait_for(response({'type': 'http'}, receive, send), 2)
+    assert budget.cancel_source == 'downstream_disconnect' and budget.first_header is not None
+    assert budget.first_semantic is None and budget.beats == 0
 
 
 def test_send_failure_closes_iterator_racing_with_heartbeat():

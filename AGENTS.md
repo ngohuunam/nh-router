@@ -1,6 +1,22 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Phiên bản hiện hành `0.8.1` (2026-12-13).** Cấu hình Session Continuity theo từng client qua `nhctl client continuity`, REST API hoặc trang Clients. Heartbeat chỉ hoạt động khi được bật cho client. [Hợp đồng](docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](CHANGELOG.md#081--2026-12-13).
+**Phiên bản hiện hành `0.8.11` (2026-12-14).** P11 gom cấu hình stream về Clients → Bảo vệ phiên. Form Provider chỉ hiển thị thông tin cũ và liên kết sang Clients. [Ghi chú phát hành](CHANGELOG.md#0811--2026-12-14).
+
+**Bản trước `0.8.10` (2026-12-14).** P10 đồng bộ REST và CLI cho hồ sơ stream, hiển thị giới hạn từng tuyến và cảnh báo khi lưu cấu hình Provider cũ. [Ghi chú phát hành](CHANGELOG.md#0810--2026-12-14).
+
+**Bản trước `0.8.9` (2026-12-14).** P09 thêm xem trước, chuyển đổi và hoàn tác hồ sơ `stream` bằng `nhctl client continuity`. [Ghi chú phát hành](CHANGELOG.md#089--2026-12-14).
+
+**Bản trước `0.8.8` (2026-12-14).** P08 xử lý lỗi sau heartbeat qua SSE và dừng thử lại khi client ngắt kết nối. Log phân biệt hết thời gian, chạm giới hạn byte, hết lượt gửi và lệnh dừng của Error Script. [Ghi chú phát hành](CHANGELOG.md#088--2026-12-14).
+
+**Bản trước `0.8.7` (2026-12-14).** P07 tích hợp hồ sơ Bảo vệ phiên mới vào bridge. Router giữ nguyên chế độ trả stream khi chuyển tuyến và dùng chung ngân sách của request. Cấu hình cũ vẫn giữ hiệu lực. [Ghi chú phát hành](CHANGELOG.md#087--2026-12-14).
+
+**Bản trước `0.8.6` (2026-12-14).** P06 thêm nhánh xử lý lỗi theo Error Script cho hồ sơ mới. Nhánh này dừng khi gặp `401` chưa rõ nguyên nhân. Bridge vẫn dùng cơ chế cũ cho đến khi tích hợp hồ sơ ở P07. [Ghi chú phát hành](CHANGELOG.md#086--2026-12-14).
+
+**Bản trước `0.8.5` (2026-12-14).** Thêm `cache_hit_guard` qua Studio hoặc CLI để tạm bỏ qua leg có tỷ lệ cache hit thấp cho từng client. Hook chỉ áp dụng cho leg kế tiếp sau khi mở rộng dây con. [Hợp đồng](docs/backend/CACHE-HIT-GUARD.md), [ghi chú phát hành](CHANGELOG.md#085--2026-12-14).
+
+**Bản trước `0.8.4` (2026-12-13).** Provider bật bộ đệm mặc định dùng 240 giây. UI/CLI/API hỗ trợ `extra.buffered_stream_max_duration_s` từ 1 đến 3600 giây. Wire tách `buffer_time_limit` khỏi timeout upstream. [Hợp đồng](docs/backend/STREAM-RECOVERY.md), [ghi chú phát hành](CHANGELOG.md#084--2026-12-13).
+
+**Bản trước `0.8.3` (2026-12-13).** Session Continuity đếm mỗi lần gửi tại `client.send`, tách retry cùng cặp khỏi chuyển tuyến và giữ lượt dự phòng khi đủ ngân sách. Cấu hình theo client qua `nhctl client continuity`, REST API hoặc trang Clients. [Hợp đồng](docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](CHANGELOG.md#083--2026-12-13).
 
 **Bản trước `0.8.0` (2026-12-13).** Bổ sung session continuity và adaptive failover với ngân sách request monotonic, heartbeat và chọn domain dự phòng. [Hợp đồng và hồ sơ kiểm chứng/rollout](docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](CHANGELOG.md#080--2026-12-13).
 

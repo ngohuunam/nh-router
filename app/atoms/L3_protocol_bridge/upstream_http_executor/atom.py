@@ -52,9 +52,9 @@ async def _run_route(
     sc = sidecar if sidecar is not None else get_protocol_sidecar()
     ts = time.time() if opts.now_ts is None else float(opts.now_ts)
     attempts, warnings, secrets = [], [], []
-    total_att, had_err, last_st, last_err = 0, False, 502, ""
+    had_err, last_st, last_err = False, 502, ""
     last_cls, last_body, last_cap_err = None, None, None
-    any_leg_dispatched, last_resp_err_body, last_stream_wt = False, None, None
+    last_resp_err_body, last_stream_wt = None, None
     excluded_creds: set[str] = set()
 
     def _fail(st: int, cat: str, ec: str, em: str, body: dict[str, Any] | None = None,
@@ -77,8 +77,6 @@ async def _run_route(
             return _fail(400, 'client_4xx', 'turn_limit', *stop)
         if cand is None or guard.skip(pid, lid, selection.candidates[index+1:], opts, ts, excluded_creds):
             continue
-        if total_att >= MAX_TOTAL_ATTEMPTS:
-            break
         try:
             rb = resolve_leg_capabilities(cand.provider, cand.leg, strict_config=False) if inbound is not None else None
         except CapabilityViolationError as exc:
@@ -92,9 +90,9 @@ async def _run_route(
             continue
         c0 = cand.credentials[0]
         c0_id, gen0 = _cid(c0), int(_f(c0, "key_generation") or _f(cand.leg, "key_generation") or 1)
-        cur = ErrorScriptCursor(lid, c0_id, gen0, (c0_id,), 0, 0, total_att)
+        cur = ErrorScriptCursor(lid, c0_id, gen0, (c0_id,), total_attempts=guard.budget.dispatches)
         script = _f(cand.leg, "error_script") or PRESET_SCRIPTS.get(str(_f(cand.leg, "error_script_preset") or "standard"))
-        while cur.total_attempts < MAX_TOTAL_ATTEMPTS:
+        while guard.budget.dispatches < MAX_TOTAL_ATTEMPTS:
             cred = next((c for c in cand.credentials if _cid(c) == cur.current_cred_id), c0)
             cid, kfp = _cid(cred), str(_f(cred, "key_fingerprint", ""))
             kmask, ctype = str(_f(cred, "masked_value", "")), str(_f(cred, "cred_type", "api_key"))
@@ -136,11 +134,10 @@ async def _run_route(
                                 guard.budget.event('NH_REQUEST_DEADLINE_PRESSURE', skipped_candidate_reason='issuer_mismatch')
                                 break
                             guard.budget.check()
-                            any_leg_dispatched = True
                             with sync_attempt_log_context(len(attempts) + 1, secrets):
                                 resp, st, err_txt, rh, net_exc, eff_tx, e_url, e_hdrs, rc11, rel, ms = await bounded_send(
                                     send_upstream_attempt, opts.stream_recovery_budget,
-                                    client, url, hdrs, pay, up_st, opts, tx=tr.tx if tr else None,
+                                    client, url, hdrs, pay, up_st, opts, cred_id=cid, tx=tr.tx if tr else None,
                                     base_url=str(_f(cand.provider, "base_url", "")), target_model=mid, base_headers=bh,
                                     session_id=inbound.session_id if inbound else "", sidecar=sc,
                                     caps=rb.capabilities if rb else None, warnings_out=warnings,
@@ -183,18 +180,22 @@ async def _run_route(
                             att_w = tuple(warnings[att_w0:])
                             dec, cls, clean_err, last_st, fail_trace = handle_attempt_failure(
                                 attempt_no=len(attempts) + 1, cand=cand, cid=cid, eff_iid=eff_iid, kfp=kfp, kmask=kmask,
-                                ctype=ctype, gen0=cur.attempt_key_generation, cur=cur, script=script, st=st, err_txt=err_txt,
+                                ctype=ctype, gen0=cur.attempt_key_generation, cur=guard.failure_cursor(cur), script=script,
+                                st=st, err_txt=err_txt,
                                 net_exc=net_exc, rh=rh, e_url=e_url, eff_tx=eff_tx, e_hdrs=e_hdrs, pay=pay, up_st=up_st,
                                 ms=ms, dst_p=dst_p, ts=ts, secrets=secrets, opts=opts, rc11=rc11, att_warnings=att_w,
                                 error_wire_shape=err_wire)
                             if opts.stream_recovery_budget is not None and opts.stream_recovery_budget.limit is not None:
                                 err_body = {'error': {'message': clean_err, 'code': opts.stream_recovery_budget.limit.code}}
                             attempts.append(fail_trace)
-                    total_att, had_err, last_cls, last_err = dec.cursor.total_attempts, True, cls, clean_err
-                    guard.budget.failed(cls.failure_kind)
+                    had_err, last_cls, last_err = True, cls, clean_err
+                    guard.budget.failed(cls.failure_kind, dec if opts.unified_stream_errors else None)
                     last_body, last_stream_wt = guard.relay_body(cls, last_st, err_body), stream_wt
                     guard.exclude(excluded_creds, dec, cls, cand, cred)
                     if dec.directive in ("retry", "next_key"):
+                        guard.budget.check_dispatch()
+                        if guard.reserve_last(dec.directive, lid, cid, selection.candidates[index+1:], opts, ts, excluded_creds):
+                            break
                         await maybe_sleep_retry(dec.retry_delay_ms if dec.directive == "retry" else 0)
                         cur = dec.cursor
                         continue
@@ -214,7 +215,7 @@ async def _run_route(
                 if terminal := guard.limited(exc, _fail):
                     return terminal
                 limited = exc
-                total_att, had_err = cur.total_attempts + 1, True
+                had_err = True
                 break
     if limited and attempts and attempts[-1].error_message == limited.code:
         return _fail(504, 'final_error', 'timeout', limited.code)
@@ -222,7 +223,7 @@ async def _run_route(
         eff_body = last_body if last_body is not None else (last_resp_err_body if not last_cls.is_client_4xx else None)
         cat_last = "client_4xx" if last_cls.is_client_4xx else "final_error"
         return _fail(last_st, cat_last, last_cls.error_class, last_err, eff_body, stream_wire_trace=last_stream_wt)
-    if not any_leg_dispatched and last_cap_err is not None:
+    if not guard.budget.dispatches and last_cap_err is not None:
         em = sanitize_error_message(last_cap_err, known_secrets=secrets)
         return _fail(last_cap_err.http_status, "client_4xx", "4xx", em, last_cap_err.to_error_dict())
     if last_resp_err_body is not None:

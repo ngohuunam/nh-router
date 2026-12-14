@@ -11,6 +11,7 @@ from contextlib import closing
 from typing import Any
 
 from app.atoms.L0_foundation.principal_auth import InvocationContext
+from app.atoms.L1_persistence.repo_template_chains import HOOK_TYPES
 from app.atoms.L2_domain.draft_ops_engine import (
     add_hook,
     add_subchain,
@@ -147,7 +148,7 @@ def register_chain_commands(dr: Any, common: argparse.ArgumentParser, pcls: type
     ha.add_argument("draft_id")
     ha.add_argument("--template", "--template-id", dest="template", required=True)
     ha.add_argument("--id", "--hook-id", dest="hook_id", default=None)
-    ha.add_argument("--hook-type", dest="hook_type", default="override_ua")
+    ha.add_argument("--hook-type", default="override_ua", help=", ".join(HOOK_TYPES))
     ha.add_argument("--mode", choices=("allow", "block"), default=None)
     ha.add_argument("--time-windows-json", default=None)
     ha.add_argument("--ua-mode", dest="ua_mode", default=None)
@@ -162,7 +163,7 @@ def register_chain_commands(dr: Any, common: argparse.ArgumentParser, pcls: type
     hu.add_argument("--template", "--template-id", dest="template", required=True)
     hu.add_argument("--id", "--hook-id", dest="hook_id", default=None)
     hu.add_argument("--index", type=int, default=None)
-    hu.add_argument("--hook-type", dest="hook_type", default=None)
+    hu.add_argument("--hook-type", default=None, help=", ".join(HOOK_TYPES))
     hu.add_argument("--mode", choices=("allow", "block"), default=None)
     hu.add_argument("--time-windows-json", default=None)
     hu.add_argument("--ua-mode", dest="ua_mode", default=None)

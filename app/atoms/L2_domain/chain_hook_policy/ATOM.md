@@ -12,9 +12,10 @@ Verified At: 2026-12-07
 Maintain immutable hook context and evaluate the hook scope bound to an expanded leg, shared by live candidate selection and simulation.
 
 ## Contract
-- `ChainHookContext`: cumulative UA/header context plus pending `time_locks`.
+- `ChainHookContext`: cumulative UA/header context plus pending `time_locks` and `cache_guard_ids`.
 - `apply_hook_to_context(ctx, hook) -> ChainHookContext`: cumulative UA/headers; append time locks without interpreting invalid drafts.
-- `consume_time_locks(ctx) -> ChainHookContext`: remove pending locks and their IDs, retain cumulative headers/UA.
+- `consume_leg_hooks(ctx) -> ChainHookContext`: remove pending locks and cache guards, retain cumulative headers/UA.
+- The optional `cache_guard` is evaluated after time locks and before turn and credential gates.
 - `evaluate_chain_leg_gate(leg, provider, profile, at_utc=None, *, time_locks=(), short_cooldown_wait_s=15.0, turn_usage=None, chain_enabled=True) -> GateResult`.
 
 ## Invariants

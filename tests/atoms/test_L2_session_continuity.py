@@ -53,8 +53,62 @@ def test_disconnect(monkeypatch):
         b.dispatch()
 
 
+@pytest.mark.parametrize('action,cap,expected', [
+    ('stop', None, 'script_stop'), ('stop', 'max_total_attempts', 'script_stop'),
+    ('next_leg', 'max_total_attempts', 'dispatch_limit'),
+])
+def test_terminal_decision_is_recorded_once(monkeypatch, action, cap, expected):
+    from app.atoms.L0_foundation.log_correlation import RequestEventCollector, bind_log_context
+    from app.atoms.L2_domain.error_script_engine import ErrorScriptCursor, ErrorScriptDecision
+    _, b = budget(monkeypatch)
+    collector = RequestEventCollector()
+    decision = ErrorScriptDecision('stop', ErrorScriptCursor('l', 'private-key-id', 1, ('private-key-id',)),
+                                   script_action=action, cap_reached=cap, matched_rule_name='private-rule')
+    with bind_log_context(collector=collector):
+        b.begin('p', 'l', False)
+        b.dispatch('private-key-id')
+        b.failed('5xx', decision)
+        b.finish(502, 'buffered')
+        b.finish(499, 'buffered')
+    event, = collector.snapshot()
+    assert event['event_code'] == 'NH_REQUEST_RECOVERY_EXHAUSTED'
+    assert event['context']['recovery_outcome'] == expected
+    assert event['context']['last_failure'] == '5xx'
+    assert 'private-' not in str(event)
+
+
+def test_dispatch_distinguishes_sticky_retry_key_change_and_leg_change():
+    from app.atoms.L2_domain.continuity_policy import ContinuityPolicy
+    from app.atoms.L2_domain.session_continuity import BudgetLimit, RequestBudget
+    b = RequestBudget(ContinuityPolicy(max_dispatches=4), 0, lambda: 0)
+    for provider, leg, cred in [('p', 'a', 'k'), ('p', 'a', 'k'), ('p', 'a', 'j'), ('q', 'b', 'j')]:
+        b.begin(provider, leg, False)
+        b.dispatch(cred)
+    with pytest.raises(BudgetLimit, match='dispatch_limit'):
+        b.dispatch('j')
+    assert b.dispatches == 4 and b.counts == {'p': 3, 'q': 1}
+    assert b.pair_retries == {('a', 'k'): 1} and b.route_changes == 2
+
+
 def test_ingress_can_consume_primary_window(monkeypatch):
     now, b = budget(monkeypatch)
     now[0] += 212
     assert b.skip('primary', True)
     assert not b.skip('backup', False)
+
+
+def test_primary_deadline_reserves_backup_after_transport_margin_and_cap(monkeypatch):
+    now, b = budget(monkeypatch)
+    from app.atoms.L2_domain.session_continuity import RequestBudget
+    assert b.primary_end('p', 'l', True) - b.started == 210
+    assert b.primary_end('p', 'l', False) - b.started == 285
+    from app.atoms.L2_domain.continuity_policy import ContinuityPolicy
+    capped = RequestBudget(ContinuityPolicy(first_content_deadline_s=285, independent_provider_reserve_s=75,
+        providers={'p': 120}), b.started, lambda: now[0])
+    assert capped.primary_end('p', 'l', True) - capped.started == 45
+    assert capped.primary_end('p', 'l', False) - capped.started == 120
+    from app.atoms.L2_domain.session_continuity import BudgetLimit
+    too_short = RequestBudget(ContinuityPolicy(first_content_deadline_s=285,
+        independent_provider_reserve_s=75, providers={'p': 60}), b.started, lambda: now[0])
+    with pytest.raises(BudgetLimit):
+        too_short.begin('p', 'l', True)

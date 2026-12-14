@@ -3,6 +3,20 @@ import json
 import pytest
 
 
+def test_confirmed_inactive_requires_unambiguous_structured_code():
+    from app.atoms.L2_domain.error_script_evidence import confirmed_inactive
+
+    cause = {'code': 'USER_INACTIVE', 'message': 'User account is not active'}
+    for obj in (cause, {'error': cause}, {'response': {'status': 'failed', 'error': cause}}):
+        assert confirmed_inactive(obj) and confirmed_inactive(json.dumps(obj))
+    for obj in ('USER_INACTIVE', {'message': json.dumps(cause)}, {'type': 'USER_INACTIVE'},
+                {'code': 'user_inactive'}, {'error': {'code': 'USER_INACTIVE_extra'}},
+                {'code': 'invalid_request_error', 'error': cause}, {**cause, 'status_code': 429},
+                {**cause, 'type': 'content_policy_violation'}, {**cause, 'message': 'insufficient quota'}):
+        assert not confirmed_inactive(obj)
+    assert not confirmed_inactive('{"code":"invalid_request_error","code":"USER_INACTIVE"}')
+
+
 @pytest.mark.parametrize('body', [
     'request_loop_detected', '{"code":"request_loop_detected"}',
     '{"error":{"message":"request_loop_detected"}}', '{"error":{"type":"request_loop_detected"}}',

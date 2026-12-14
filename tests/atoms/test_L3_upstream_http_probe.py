@@ -10,6 +10,29 @@ from app.atoms.L3_protocol_bridge.upstream_exec_types import ExecutionOptions
 from app.atoms.L3_protocol_bridge.upstream_http_probe import probe_http_get_json, probe_target_http, send_upstream_attempt
 
 
+async def test_buffer_and_request_charge_only_actual_send_after_preparation():
+    from app.atoms.L2_domain.continuity_policy import ContinuityPolicy
+    from app.atoms.L2_domain.session_continuity import RequestBudget
+    from app.atoms.L2_domain.stream_recovery_policy import StreamRecoveryPolicy
+    from app.atoms.L3_protocol_bridge.stream_recovery_budget import StreamRecoveryBudget, bounded_send
+    budget = RequestBudget(ContinuityPolicy(max_dispatches=1), 0, lambda: 0)
+    budget.begin('p', 'l', False)
+    recovery = StreamRecoveryBudget(StreamRecoveryPolicy('x', global_default=True, max_retries=0))
+    opts = ExecutionOptions(continuity=budget, stream_recovery_budget=recovery, ssrf_resolve_dns=False)
+    observed = []
+
+    def handler(request):
+        observed.append((budget.dispatches, recovery.attempts))
+        raise httpx.ConnectError('offline', request=request)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        blocked = await bounded_send(send_upstream_attempt, recovery, client, 'http://169.254.169.254', {}, {}, True, opts)
+        assert blocked[1] == 0 and budget.dispatches == recovery.attempts == 0
+        failed = await bounded_send(send_upstream_attempt, recovery, client, 'https://93.184.216.34', {}, {}, True, opts)
+        assert isinstance(failed[4], httpx.ConnectError)
+    assert observed == [(1, 1)]
+
+
 @pytest.mark.parametrize('stream', [True, False])
 @pytest.mark.parametrize('status', [400,401,403,429])
 def test_http_client_error_headers_survive_read_failure(status, stream):

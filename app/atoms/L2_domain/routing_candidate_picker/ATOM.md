@@ -21,5 +21,6 @@ Chọn chuỗi leg ứng viên (`select_candidate_legs`, `select_client_route`) 
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_routing_candidate_picker.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `10/10` (`tests/atoms/test_L2_routing_candidate_picker.py`), 2026-12-07.
 ## Time-lock gate contract
+- Resolve `cache_hit_guard` per client, root template, leg and hook in the current database namespace before picking credentials.
 - Expanded occurrence locks are evaluated through `chain_hook_policy.evaluate_chain_leg_gate` before credential selection, using the same resolved `at_utc` as other gates. A denial has no credential mutation or cooldown.
 - The decision carries `hook_time_locks` for simulation reevaluation; requested-model promotion preserves the bound occurrence.

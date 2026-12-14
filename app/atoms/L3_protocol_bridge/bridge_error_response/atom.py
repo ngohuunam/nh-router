@@ -44,6 +44,7 @@ async def _log_bridge_error(
     trc_id: str = "", sess_src: str = "", turn_src: str = "", src_proto: str = "",
     req_pay: Mapping[str, Any] | None = None, is_st: bool = False, err_ws: Any = None,
     stream_wt: Mapping[str, Any] | None = None, prior_session_turns: int = 0,
+    metadata_only: bool = False,
 ) -> BridgedResponse:
     if atts or warns:
         emit_attempt_bridge_warnings(
@@ -62,7 +63,7 @@ async def _log_bridge_error(
         error_message=em, latency_ms=(time.perf_counter() - t0) * 1000.0,
         config_version=snapshot.version, prefix_hash=pfx, user_prompt=up, known_secrets=secs,
         trace_id=trc_id, session_source=sess_src, turn_source=turn_src, src_proto=src_proto,
-        prior_session_turns=prior_session_turns,
+        prior_session_turns=prior_session_turns, metadata_only=metadata_only,
     )
     if eff_db is not None or on_request_logged is not None:
         await ShieldedLogFlusher(eff_db, ld, ad, secs, on_request_logged).flush_once()

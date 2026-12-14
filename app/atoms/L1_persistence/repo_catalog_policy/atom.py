@@ -136,10 +136,7 @@ def _apply_ua_header_fields(merged: dict[str, Any], src: Mapping[str, Any]) -> N
 
 
 def merge_provider_extra(
-    cur_extra: Mapping[str, Any] | None,
-    payload: Mapping[str, Any],
-    *,
-    is_update: bool,
+    cur_extra: Mapping[str, Any] | None, payload: Mapping[str, Any], *, is_update: bool,
 ) -> tuple[dict[str, Any], bool]:
     has_extra_key = "extra" in payload or "extra_json" in payload
     has_top_keys = any(k in payload for k in ("ua_mode", "user_agent", "extra_headers", "headers"))
@@ -148,6 +145,10 @@ def merge_provider_extra(
         sub = pick_json_field(payload, "extra", {}, dict)
         if "buffered_stream_recovery" in sub and type(sub["buffered_stream_recovery"]) is not bool:
             raise CatalogValidationError("extra.buffered_stream_recovery must be a bool")
+        if "buffered_stream_max_duration_s" in sub:
+            seconds = sub["buffered_stream_max_duration_s"]
+            if type(seconds) is not int or not 1 <= seconds <= 3600:
+                raise CatalogValidationError("extra.buffered_stream_max_duration_s must be an integer in 1..3600")
         for k, v in sub.items():
             if k not in {"ua_mode", "user_agent", "extra_headers", "headers"}:
                 merged[k] = v
@@ -168,14 +169,11 @@ def has_active_turn_limit_ceiling(
     p_max = provider.get("max_requests_per_turn")
     if p_max is not None and int(p_max) > 0:
         return True
-    if leg_id:
-        row = conn.execute(
-            "SELECT 1 FROM leg_credentials WHERE leg_id = ? AND max_requests_per_turn > 0 LIMIT 1",
-            (leg_id,),
-        ).fetchone()
-        if row is not None:
-            return True
-    return False
+    if not leg_id:
+        return False
+    return conn.execute(
+        "SELECT 1 FROM leg_credentials WHERE leg_id = ? AND max_requests_per_turn > 0 LIMIT 1", (leg_id,),
+    ).fetchone() is not None
 
 
 def _error_script_wants_stop(error_script: Any) -> bool:

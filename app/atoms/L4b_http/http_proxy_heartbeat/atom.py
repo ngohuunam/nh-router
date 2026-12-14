@@ -50,13 +50,14 @@ class HeartbeatResponse(StreamingResponse):
                 await asyncio.wait((task,), timeout=self.budget.policy.heartbeat_s)
                 if task.done():
                     break
-                if self.budget.finished:
-                    # Final outcome already snapshotted. Do not race the last log flush.
-                    await asyncio.wait((task,))
-                    break
-                if not started:
+                if not started and not self.budget.finished:
                     await send({'type': 'http.response.start', 'status': 200, 'headers': self.raw_headers})
                     started = True
+                    self.budget.headers()
+                # The bridge may have finalized while ASGI was writing the headers.
+                if task.done() or self.budget.finished:
+                    await asyncio.wait((task,))
+                    break
                 await send({'type': 'http.response.body', 'body': b': keepalive\n\n', 'more_body': True})
                 self.budget.heartbeat()
             res = task.result()

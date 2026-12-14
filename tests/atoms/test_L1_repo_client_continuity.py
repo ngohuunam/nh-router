@@ -35,6 +35,23 @@ def db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return path
 
 
+def test_snapshot_stream_routes_are_frozen_and_match_db(db):
+    from app.atoms.L1_persistence.repo_catalog_providers import create_provider, update_provider
+    from app.atoms.L1_persistence.repo_catalog_legs import create_leg
+    from app.atoms.L1_persistence.repo_client_continuity import snapshot_stream_routes, stream_routes
+    with transaction(db) as tx:
+        for pid in ('z', 'a'):
+            create_provider(tx, dict(id=pid, name=pid, prefix=pid, protocol='openai', auth_mode='api_key', billing_mode='topup',
+                                     base_url='https://93.184.216.34', extra={'buffered_stream_recovery': pid == 'a'}))
+        for lid in ('b', 'a'):
+            create_leg(tx, dict(id=lid, name=lid, model_id=lid, provider_id='a'))
+    snap = SnapshotStore().refresh_snapshot_from_db(db, force=True)
+    with transaction(db) as tx:
+        assert snapshot_stream_routes(snap) == stream_routes(tx) == [('a', 'a', 240), ('a', 'b', 240), ('z', None, None)]
+        update_provider(tx, 'a', {'extra': {'buffered_stream_max_duration_s': 90}})
+        assert stream_routes(tx)[0][-1] == 90 and snapshot_stream_routes(snap)[0][-1] == 240
+
+
 def test_legacy_migration_backfills_and_seeds_every_insert(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "offline-continuity-test-key")
     path = tmp_path / "old.db"
@@ -181,3 +198,30 @@ def test_corrupt_revision_not_exposed_in_snapshot(db: Path) -> None:
         with pytest.raises(CatalogValidationError) as error:
             rebuild_snapshot_from_db(tx)
         assert "NEVER-ECHO" not in str(error.value)
+
+
+def test_stream_roundtrip_and_deep_freeze(db):
+    profile = {**PROFILE, 'stream': {'mode': 'buffered', 'provider_ids': ['a', 'b']}}
+    with transaction(db) as tx:
+        rev = get_client_continuity(tx, CID)['revision']
+        saved = set_client_continuity(tx, CID, profile, expected_revision=rev)
+        assert saved['override'] == profile and get_client_continuity(tx, CID) == saved
+        stream = rebuild_snapshot_from_db(tx).clients_by_id[CID].continuity_override['stream']
+        assert stream['provider_ids'] == ('a', 'b')
+        with pytest.raises(TypeError):
+            stream['mode'] = 'direct'
+
+
+@pytest.mark.parametrize('bad', [None, {'mode': 'bad'}, {'secret': 'NEVER-ECHO'}, {'provider_ids': ['a']},
+                                 {'mode': 'buffered', 'provider_ids': []}, {'mode': 'buffered', 'provider_ids': ['a', 'a']}])
+def test_reject_invalid_stream_from_db_and_writer(db, bad):
+    import json
+    profile = {**PROFILE, 'stream': bad}
+    with transaction(db) as tx:
+        old = get_client_continuity(tx, CID)
+        with pytest.raises(CatalogValidationError) as err:
+            set_client_continuity(tx, CID, profile, expected_revision=old['revision'])
+        assert 'NEVER-ECHO' not in str(err.value) and old == get_client_continuity(tx, CID)
+        tx.execute('UPDATE clients SET continuity_override_json=? WHERE id=?', (json.dumps(profile), CID))
+        with pytest.raises(CatalogValidationError):
+            rebuild_snapshot_from_db(tx)

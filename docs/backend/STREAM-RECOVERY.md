@@ -34,16 +34,22 @@ $env:NH_STREAM_RECOVERY_POLICIES = '[{"name":"responses-buffered","client_ids":[
 | `client_ids`, `leg_ids`, `provider_ids` | `[]` | exact ID, không trùng/trống/wildcard hoặc khoảng trắng đầu/cuối; cần ít nhất một scope **hoặc** `global: true`, không cả hai |
 | `global` | `false` | boolean; đúng một policy toàn cục, là fallback sau khi không policy nào khớp scope |
 | `max_bytes` | 8 MiB | integer 1..256 MiB; cộng bytes upstream và bytes SSE đã dịch, qua mọi attempt |
-| `max_duration_s` | 120 | hữu hạn, >0 và ≤3600; deadline chung cho prepare/HTTP/consume/retry/fallback |
+| `max_duration_s` | 120 cho policy quản trị | hữu hạn, >0 và ≤3600, tính chung cho prepare/HTTP/consume/retry/fallback. Công tắc provider dùng mặc định 240 giây theo §2.1 |
 | `max_retries` | 1 | integer 0..4; số lượt dispatch thêm tối đa, gồm retry và fallback |
 
 Policy sai bị từ chối trước dispatch upstream. Không thay schema DB/catalog hoặc contract context; không cắt lịch sử/tools/context để vào budget.
 
-### 2.1 Provider-level opt-in (0.7.15)
+### 2.1 Phục hồi theo provider (0.8.4)
 
-Bật/tắt tại `Providers → [provider] → Phục hồi stream bằng bộ đệm` hoặc CLI `nhctl provider add|update --buffered-stream-recovery` / `--no-buffered-stream-recovery`. Trạng thái lưu như boolean `extra.buffered_stream_recovery`; mặc định thiếu/tắt là `false`. API provider POST/PATCH dùng cùng trường trong `extra`; giá trị không phải boolean bị từ chối, update vẫn giữ các extra không liên quan. Web UI chỉ gửi khóa này khi tạo với switch bật hoặc khi người dùng đổi switch; không chèn `false` vào provider chưa từng bật. Không cần migration DB.
+Từ 0.8.11, cấu hình Web nằm ở [Clients → Bảo vệ phiên](../guides/USER-GUIDE.md#chọn-cách-trả-kết-quả-stream). Form Provider bỏ qua hai khóa đệm khi ghi để giữ nguyên dữ liệu cũ ở server. CLI `nhctl provider add|update --buffered-stream-recovery` / `--no-buffered-stream-recovery` và POST/PATCH Provider vẫn hỗ trợ boolean `extra.buffered_stream_recovery`. Cờ này chỉ có hiệu lực khi không có quy tắc quản trị khớp và hồ sơ chưa có `stream`. Các giới hạn dưới đây áp dụng cho cờ cũ.
 
-Toggle chỉ áp dụng cho request streaming khi provider đó thuộc candidate đầu tiên vượt qua routing gates, provider status và credential eligibility. Bật nó chọn policy mặc định 8 MiB tổng upstream+translated bytes, deadline chung 120 giây và tối đa một dispatch thêm (thường là retry cùng `(leg_id, cred_id)`). Không thay payload; giữ mode buffered tới hết retry/fallback. Nội dung/tool output chỉ gửi sau completion hợp lệ, nên thời gian chờ trước output tăng; retry có thể thêm latency và chi phí ngay cả khi attempt lỗi không có usage. Toggle không đảm bảo phục hồi nếu upstream lỗi liên tục.
+Khi bật, **Thời gian đệm tối đa (giây)** nhận số nguyên 1–3600. Mọi provider chưa có thời lượng riêng dùng **240 giây**, kể cả provider đã bật từ phiên bản trước. POST/PATCH nhận `extra.buffered_stream_max_duration_s`. Khi tắt, thời lượng đã lưu được giữ lại và không tự bật bộ đệm. Ví dụ chỉnh thời lượng cho một provider qua CLI mà giữ nguyên công tắc và các trường khác
+
+```powershell
+nhctl provider update <provider-id> --extra-json '{"buffered_stream_max_duration_s":240}'
+```
+
+Router xét provider của candidate streaming đầu tiên đủ điều kiện. Tổng dữ liệu upstream và SSE đã dịch bị giới hạn ở 8 MiB. Thời gian tính chung cho toàn bộ quá trình, gồm tối đa một lần gọi thêm, thường là retry cùng `(leg_id, cred_id)`. Hạn request ngắn hơn vẫn có hiệu lực. Giữ nguyên payload và chế độ buffered qua retry/fallback. Router chờ completion hợp lệ trước khi phát nội dung hoặc tool output. Việc thử lại có thể tăng thời gian chờ và chi phí kể cả khi attempt lỗi không có usage.
 
 Precedence (0.8.0): policy khớp chính xác `provider_ids` + `leg_ids` + `client_ids` trước → một policy `global: true` → strict `true` trên `provider.extra.buffered_stream_recovery` → không buffer. `ExecutionOptions.stream_recovery_policies` dạng tuple nội bộ được ưu tiên cao hơn: tuple rỗng tắt recovery, tuple có policy là override; `None` mới xét env rồi provider. Non-stream requests không bật bằng toggle. Hạn chế Codex OAuth, upstream non-stream, disconnect/deadline, không-heartbeat và rollout vẫn theo các mục dưới; không có config/runtime live nào được tự bật bởi UI save ngoài hành vi catalog tiêu thụ snapshot mới.
 
@@ -236,6 +242,8 @@ Chưa verify: upstream/ZCode thật, rollout/restart, native GUI, browser/thiế
 
 ## 9. Hợp nhất phân loại với Session Continuity (0.8.0, 2026-12-13)
 
+Các mục 9.1–9.5 mô tả đường tương thích. P06 bổ sung đường nội bộ ở mục 10.
+
 Bản vá này sửa một bất nhất thực đo: `StreamRecoveryBudget.failure_policy` dùng `st` (HTTP status gốc) để deny mọi 4xx, nên cùng một lỗi `400 upstream_error` cho hai kết quả khác nhau — live retry rồi fallback thành công, buffered dừng ngay lần đầu. Probe offline trước bản vá: live `400 upstream_error` → retry/fallback OK; buffered cùng lỗi → dừng; cả hai + `request_loop_detected` → dừng.
 
 ### 9.1 Phân loại dùng chung
@@ -274,3 +282,32 @@ Payload, prompt_cache_key, prompt prefix, `encrypted_content`, issuer, sidecar s
 ### 9.5 Kiểm chứng
 
 `tests/atoms/test_L2_error_script_evidence.py` (22), `test_L2_stream_recovery_policy.py` (24), `test_L3_stream_recovery_budget.py` (31), `test_L3_stream_terminal_error.py` (61), `test_L3_upstream_stream_outcome.py` (4), `tests/integration/test_continuity_relay.py` (18) — RED `28 failed/72 passed` và `4 failed/55 passed` trước sửa, `189 passed, 1 deselected` sau sửa. Chi tiết: [SESSION-CONTINUITY §7](SESSION-CONTINUITY.md), [CONTINUITY-INCIDENT](CONTINUITY-INCIDENT.md).
+
+## 10. Quyết định lỗi stream của hồ sơ mới (P06, 0.8.6)
+
+`ExecutionOptions.unified_stream_errors` mặc định `False`. Chỉ kiểm thử nội bộ đặt `True` ở P06. Việc chọn hồ sơ trong bridge thuộc [P07](UNIFIED-RECOVERY-PLAN.md). Không dùng việc có `RequestBudget` để suy ra hồ sơ mới vì cấu hình cũ cũng có ngân sách này.
+
+Trước khi phát kết quả, `handle_attempt_failure` dùng `guard_stream_failure` rồi chạy `step_error_script` một lần với script của leg. Bộ đệm vẫn báo khi chạm giới hạn và tắt RC11. Cờ provider và policy cũ tiếp tục dùng `failure_policy`.
+
+- HTTP 401 cần đúng `code`, `error.code` hoặc `response.error.code` bằng `USER_INACTIVE`, không có bằng chứng mâu thuẫn. Terminal SSE có mã này cũng được nhận diện khi bộ trích xuất mặc định trả 502. Văn bản, JSON nhúng trong message và ngoại lệ đọc body không xác nhận tài khoản mất hiệu lực.
+- `standard` xử lý tài khoản mất hiệu lực theo `key_exhausted`, thử key hợp lệ kế tiếp rồi mới xét leg khác. `fail_fast` có thể dừng. Mọi lần gửi vẫn chịu gate, giới hạn lượt và `IssuerFence`.
+- 401 mơ hồ, payload sai và terminal không rõ dừng trước custom rule, không tăng streak. `403 client_not_allowed` chuyển leg. 429 thông thường theo script của leg. `insufficient_quota` với subscription chuyển leg theo quota provider, kể cả khi message SSE không nêu nguyên nhân.
+- Loop bỏ qua retry và custom rule. Với `standard`, 5xx tạm thời và HTTP 400 relay có bằng chứng cấu trúc được thử lại trên cùng cặp trước khi chuyển leg.
+
+Kiểm tra ngoại tuyến bằng `C:\Python314\python.exe -m pytest -q tests/integration/test_unified_recovery_errors.py`. Các ca dùng MockTransport, SQLite tạm và translator tap/replay thật.
+
+## 11. Hồ sơ stream (P07, 0.8.7)
+
+Trường `stream` trong `NH_SESSION_CONTINUITY` đánh dấu hồ sơ mới. Ví dụ dưới đây giữ kết quả cho client `cli-a` khi provider đầu tiên đủ điều kiện là `relay`.
+
+```json
+{"clients":{"cli-a":{"client_idle_timeout_s":300,"max_dispatches":3,"stream":{"mode":"buffered","provider_ids":["relay"]}}}}
+```
+
+- `stream: {}` chọn `direct`. `buffered` không kèm `provider_ids` áp dụng cho mọi provider. Nếu có danh sách, cần ít nhất một ID chính xác, không trùng, không wildcard. `enabled=false` với `stream` tường minh tắt cả bảo vệ phiên và cờ đệm provider. Hồ sơ thiếu `stream` vẫn dùng cơ chế cũ.
+- Giữ thứ tự chọn hồ sơ `client > env_client > env_default > system`. Override client cũ thay toàn bộ hồ sơ môi trường. P07 chỉ đọc trường mới từ cấu hình runtime hoặc snapshot trong RAM. Lưu và xem trước thuộc P09.
+- Với request stream, tuple `ExecutionOptions.stream_recovery_policies` tường minh vẫn có ưu tiên cao nhất. Khi không truyền tuple, quy tắc `NH_STREAM_RECOVERY_POLICIES` khớp giữ cơ chế tương thích và các trần riêng theo P03. Tiếp theo mới xét `stream`, cuối cùng là công tắc provider. Bridge chốt chế độ một lần sau gate và kiểm tra credential. Chuyển tuyến giữ chế độ đã chọn. JSON giữ nguyên.
+- Hồ sơ mới đang bật dùng nhánh lỗi P06. `RequestBudget` tính thời gian từ ingress và đếm lượt gửi thật. `RouteGuard` áp dụng trần provider/leg và phần dự phòng. Bộ đệm mới không đặt thêm trần thời gian hay lượt. Dữ liệu đang giữ không gia hạn chờ nội dung đầu tiên. RC11 tắt khi giữ kết quả.
+- Tổng byte upstream đã đọc và đầu ra đã dịch của mọi lần thử được phép bằng 8 MiB. Vượt một byte trả `buffer_byte_limit` (502), không phát dở. Sidecar chỉ được ghi sau completion, EOF và đóng thành công trong hạn. Đường chuẩn bị không hỗ trợ SSE hoặc dùng Codex OAuth đồng bộ trả 400 trước khi gửi.
+
+Chạy lại bằng `C:\Python314\python.exe -m pytest -q tests/integration/test_continuity_incident.py tests/integration/test_unified_recovery_bridge.py`. Các ca dùng đồng hồ giả, SQLite tạm và `MockTransport`. Bài kiểm tra thiếu SSE mô phỏng kết quả chuẩn bị wire không streaming.

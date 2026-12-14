@@ -23,6 +23,7 @@ from app.atoms.L1_persistence.repo_catalog_clients import (
 )
 from app.atoms.L1_persistence.sqlite_tx import read_transaction, transaction
 from app.atoms.L2_domain.draft_ops_engine import list_catalog
+from app.atoms.L2_domain.stream_migration import provider_stream_notice
 from app.atoms.L3_protocol_bridge.bridge_client_pool import make_catalog_caps_validator
 from app.atoms.L3_protocol_bridge.local_llm_detector import detect_local_llms_sync, provision_detected_local_llms
 from app.atoms.L3_protocol_bridge.outbound_probe_and_pin import probe_target_sync, validate_probe_timeout
@@ -145,7 +146,7 @@ def _cmd_provider_add(ns: argparse.Namespace, ctx: InvocationContext) -> CliResu
             raise
         raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", str(exc)) from exc
     return CliResult(
-        data={"provider": prov, **notify_daemon_reload()},
+        data={"provider": provider_stream_notice(prov), **notify_daemon_reload()},
         next_suggested_commands=[f"nhctl leg add --provider {prov['id']} --model <model> --json"],
         command="provider add",
     )
@@ -165,7 +166,7 @@ def _cmd_provider_update(ns: argparse.Namespace, ctx: InvocationContext) -> CliR
         if isinstance(cause, SsrfBlockedError) and cause.code not in _URL_SYNTAX_CODES:
             raise
         raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", str(exc)) from exc
-    return CliResult(data={"provider": prov, **notify_daemon_reload()}, command="provider update")
+    return CliResult(data={"provider": provider_stream_notice(prov), **notify_daemon_reload()}, command="provider update")
 
 
 def _cmd_provider_delete(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:

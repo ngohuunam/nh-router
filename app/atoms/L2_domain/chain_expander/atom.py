@@ -11,7 +11,7 @@ from typing import Any
 
 from app.atoms.L1_persistence.repo_routing_records import RoutingRepoError
 from app.atoms.L1_persistence.repo_template_chains import ITEM_TYPES, normalize_template_items
-from app.atoms.L2_domain.chain_hook_policy import ChainHookContext, apply_hook_to_context, consume_time_locks
+from app.atoms.L2_domain.chain_hook_policy import ChainHookContext, apply_hook_to_context, consume_leg_hooks
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,7 +79,7 @@ def expand_template_chain(template: Any, templates_by_id: Mapping[str, Any], *, 
             elif itype == "leg":
                 if lid := str(it.get("leg_id") or "").strip():
                     steps.append(ExpandedChainStep(lid, ctx, cur_tid, enabled=(it.get("enabled") is not False)))
-                    ctx = consume_time_locks(ctx)
+                    ctx = consume_leg_hooks(ctx)
             elif itype == "template":
                 sub_id = str(it.get("template_id") or it.get("sub_template_id") or "").strip()
                 if not sub_id:

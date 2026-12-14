@@ -84,6 +84,34 @@ def test_classify_error_stage_covers_all_sources() -> None:
     assert classify_error_stage(outcome_category="final_error", status_code=400, error_class="4xx")["code"] == "upstream_http_4xx"
 
 
+def test_buffer_time_limit_uses_last_dispatched_code_without_inferring_upstream_timeout():
+    from types import SimpleNamespace
+
+    limit = SimpleNamespace(attempt_kind='upstream_call', error_code='buffer_time_limit', status_code=504)
+    gate = {'attempt_kind': 'gate_blocked'}
+    timeout = {'attempt_kind': 'upstream_call', 'error_code': 'read_timeout'}
+    for frames in (0, 2186):
+        col = RequestEventCollector()
+        with bind_log_context(LogCorrelationContext(request_id='req-buffer'), collector=col):
+            trace = record_wire_trace_event(
+                is_stream=True, stream_started=False, outcome_category='final_error', status_code=504,
+                error_class='5xx', attempts=[timeout, limit, gate],
+                stream_wire_trace={'upstream_stream': {'frame_count': frames, 'terminal_seen': False}},
+            )
+        event, = col.snapshot()
+        assert event['field'] == trace['error_stage']['code'] == 'buffer_time_limit'
+        assert trace['error_stage']['source'] == 'router_buffer'
+        assert 'bộ đệm' in event['message_redacted'] and 'chờ byte đầu' not in event['message_redacted']
+        assert trace['stages']['upstream_res']['frame_count'] == frames
+    for started, kind in ((False, 'upstream_timeout_pre_byte'), (True, 'upstream_timeout_mid_stream')):
+        assert classify_error_stage(outcome_category='final_error', status_code=504, stream_started=started,
+                                    attempts=[limit, timeout])['code'] == kind
+    assert classify_error_stage(outcome_category='recovered', status_code=200, attempts=[limit])['code'] == 'recovered'
+    assert classify_error_stage(outcome_category='final_error', status_code=499, attempts=[limit])['code'] == 'client_disconnect'
+    assert classify_error_stage(outcome_category='final_error', status_code=504,
+                                attempts=[dict(gate, error_code='buffer_time_limit')])['code'] == 'upstream_timeout_pre_byte'
+
+
 def test_build_and_record_wire_trace_info_vs_anomaly_and_zero_content() -> None:
     prompt_canary = "SUPER_SECRET_PROMPT_TEXT_ABC"
     secret_canary = "sk-live-secret-999888"

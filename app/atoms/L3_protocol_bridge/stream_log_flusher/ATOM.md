@@ -5,7 +5,8 @@ Layer: L3_protocol_bridge
 Tx: owner
 CLI: none | Tool: none
 Test File: tests/atoms/test_L3_stream_log_flusher.py
-Verified At: 2026-11-27
+Verified At: 2026-12-14 Asia/Saigon
+Passed: `5/5` (P08, ngoại tuyến)
 
 ## 1. Trách Nhiệm Nguyên Tử
 Lấy AttemptTrace trực tiếp từ upstream_exec_types để không phụ thuộc executor khi ghi lỗi trước commit.
@@ -16,6 +17,7 @@ Cung cấp `StreamBridgeError`, `StreamPreByteFailure` (kèm `error_wire_shape` 
 - `format_sse_error_event`, `build_request_logged_sse_event`, `flush_proxy_log_sync`, `_build_log_bundle`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- P08: chế độ `metadata_only` loại thông báo lỗi tự do khỏi bản ghi request và mọi attempt, kể cả lần lỗi trước khi phục hồi thành công. Giữ status, lớp lỗi, mã cấu trúc và hành động. Không sửa dữ liệu trả client.
 - `ShieldedLogFlusher.flush_once()` đảm bảo idempotent dù gọi nhiều lần; lỗi callback SSE không làm hỏng persistence DB.
 
 ## 4. Kết Quả Kiểm Chứng

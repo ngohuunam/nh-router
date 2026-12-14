@@ -60,6 +60,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   document.body.replaceChildren();
+  sessionStorage.removeItem("nh:continuity:undo:c1");
   vi.useRealTimers();
   vi.unstubAllGlobals();
   resetWorkspaceConfigForTests();
@@ -88,7 +89,7 @@ it("keeps inherited heartbeat separate, applies preset explicitly and saves only
   await tick(400);
   expect(api.mock.calls[1][0]).toBe(`${url}/preview`);
   expect(api.mock.calls[1][1].method).toBe("POST");
-  expect(body(1)).toEqual({ mode: "enabled", configured_policy: preset, revision: "r:1" });
+  expect(body(1)).toEqual({ mode: "enabled", configured_policy: { ...preset, stream: { mode: "direct" } }, revision: "r:1" });
   for (const range of ["0–210", "210–285", "285–300"]) expect(dlg().textContent).toContain(range);
   await click("Lưu");
   expect(api.mock.calls[2][0]).toBe(url);
@@ -203,7 +204,7 @@ it("recovers from GET and preview failures, handles a save conflict without sile
 
 it("disables duplicate submission and retries unsynced save using the returned revision", async () => {
   await open();
-  const disabled = { ...profile, mode: "disabled", configured_policy: {}, effective_enabled: false };
+  const disabled = { ...profile, mode: "disabled", configured_policy: { stream: { mode: "direct" } }, effective_enabled: false };
   api.mockResolvedValueOnce(response(disabled));
   await click("Tắt riêng");
   await tick(400);
@@ -217,7 +218,7 @@ it("disables duplicate submission and retries unsynced save using the returned r
   const cancel = new Event("cancel", { cancelable: true });
   dlg().dispatchEvent(cancel);
   expect(cancel.defaultPrevented).toBe(true);
-  expect(body(2)).toEqual({ mode: "disabled", configured_policy: {}, revision: "r:1" });
+  expect(body(2)).toEqual({ mode: "disabled", configured_policy: disabled.configured_policy, revision: "r:1" });
   finish(response({ ...disabled, revision: "r:2", runtime_synced: false }));
   await tick();
   expect(dlg().textContent).toContain("chưa đồng bộ");
@@ -238,4 +239,104 @@ it("preserves explicit null and raw durations, even when the effective policy is
   await fill("client_idle_timeout_s", "");
   await tick(400);
   expect(body(3).configured_policy).toEqual({ ...preset, client_idle_timeout_s: null });
+});
+
+const legacy = { mode: "buffered", source: "provider_toggle", first_s: 240, max_dispatches: 2,
+  provider_cap_s: 200, leg_cap_s: 90, attempt_cap_s: 90, max_bytes: 8388608, user_inactive: "stop" };
+const unified = { ...legacy, source: "profile", first_s: 285, max_dispatches: 24, user_inactive: "error_script" };
+const route = { provider_id: "p-a", leg_id: "l-1" };
+const old = { ...profile, catalog_revision: 6, effective_streams: [{ ...route, ...legacy }] };
+const scoped = { ...profile, configured_policy: { ...preset, stream: { mode: "buffered", provider_ids: ["p-a"] } },
+  catalog_revision: 7, effective_streams: [{ ...route, ...unified }] };
+
+it("previews and saves exact providers, never widens an empty selection, reloads and switches to direct", async () => {
+  await open({ ...inherited, effective_streams: [{ ...route, ...legacy }, { ...route, ...legacy, leg_id: "l-2" }] });
+  await click("Preset 300 giây");
+  expect(button("Trực tiếp").getAttribute("aria-checked")).toBe("true");
+  await click("Giữ đến khi hoàn tất");
+  await click("Chọn Provider");
+  await tick(300);
+  expect(api).toHaveBeenCalledTimes(1);
+  expect(button("Lưu").disabled).toBe(true);
+  expect(dlg().querySelectorAll('[data-provider="p-a"] input')).toHaveLength(1);
+  api.mockResolvedValueOnce(response(scoped));
+  dlg().querySelector<HTMLInputElement>('[data-provider="p-a"] input')!.click();
+  await tick(300);
+  expect(body(1).configured_policy).toEqual(scoped.configured_policy);
+  expect(dlg().textContent).toContain("chi phí");
+  api.mockResolvedValueOnce(response({ ...scoped, revision: "r:2" }));
+  await click("Lưu");
+  expect(body(2)).toEqual(body(1));
+  await open({ ...scoped, revision: "r:2" });
+  expect(dlg().querySelector<HTMLInputElement>('[data-provider="p-a"] input')!.checked).toBe(true);
+  expect(button("Lưu").disabled).toBe(true);
+  await click("Tất cả Provider");
+  await tick(300);
+  expect(body(4).configured_policy.stream).toEqual({ mode: "buffered" });
+  await click("Trực tiếp");
+  await tick(300);
+  expect(body(5).configured_policy.stream).toEqual({ mode: "direct" });
+});
+
+it("shows legacy limits, stages conversion with the preview catalog and restores the exact receipt after reopening", async () => {
+  await open(old);
+  for (const text of ["Cấu hình cũ", "p-a", "l-1", "240 giây", "90 giây", "2 lượt", "thiếu lượt"]) {
+    expect(dlg().textContent).toContain(text);
+  }
+  const rollback = { client_id: "c1", mode: "enabled", configured_policy: preset, revision: "r:2" };
+  api.mockResolvedValueOnce(response({ ...scoped, decision: "convert", stream_preview: [{ ...route, before: legacy, after: unified }] }));
+  await click("Xem trước chuyển đổi");
+  await tick(300);
+  expect(body(1)).toEqual({ migrate_stream: true, revision: "r:1" });
+  expect(api.mock.calls[1][0]).toBe(`${url}/preview`);
+  for (const text of ["240 giây", "285 giây", "USER_INACTIVE", "Error Script"]) expect(dlg().textContent).toContain(text);
+  api.mockResolvedValueOnce(response({ ...scoped, persisted: true, revision: "r:2", rollback }));
+  await click("Lưu");
+  expect(body(2)).toEqual({ ...body(1), catalog_revision: 7 });
+  expect(api.mock.calls[2][1].method).toBe("PUT");
+  await open({ ...scoped, revision: "r:2" });
+  api.mockResolvedValueOnce(response({ ...old, revision: "r:2" }));
+  await click("Hoàn tác lần lưu trước");
+  await tick(300);
+  expect(api.mock.calls[4][0]).toBe(`${url}/preview`);
+  expect(body(4)).toEqual({ restore: rollback, revision: "r:2" });
+  api.mockResolvedValueOnce(response({ ...old, revision: "r:3" }));
+  await click("Lưu");
+  expect(body(5)).toEqual(body(4));
+  expect(api.mock.calls[5][1].method).toBe("PUT");
+  await open({ ...old, revision: "r:3" });
+  expect(button("Hoàn tác lần lưu trước")).toBeUndefined();
+});
+
+it("keeps admin rules visible when disabled and prevents no-op migrations", async () => {
+  await open(old);
+  const rule = { ...route, ...legacy, source: "env:guard", max_dispatches: 1, first_s: 60 };
+  api.mockResolvedValueOnce(response({ ...old, decision: "keep_admin", retained_rules: ["guard"] }));
+  await click("Xem trước chuyển đổi");
+  await tick(300);
+  expect(button("Lưu").disabled).toBe(true);
+  expect(dlg().textContent).toContain("guard");
+  await click("Quay lại chỉnh sửa");
+  api.mockResolvedValueOnce(response({ ...profile, mode: "disabled", effective_enabled: false, effective_streams: [rule] }));
+  await click("Tắt riêng");
+  await tick(300);
+  expect(body(2).configured_policy).toEqual({ stream: { mode: "direct" } });
+  for (const text of ["guard", "60 giây", "1 lượt", "Giữ đến khi hoàn tất"]) expect(dlg().textContent).toContain(text);
+});
+
+it("can retire legacy buffering on an already disabled client and rejects a stale receipt", async () => {
+  sessionStorage.setItem("nh:continuity:undo:c1", JSON.stringify({ client_id: "c1", revision: "r:0", mode: "inherit", configured_policy: {} }));
+  const disabled = { ...old, mode: "disabled", effective_enabled: false, configured_policy: {} };
+  await open(disabled);
+  expect(button("Hoàn tác lần lưu trước")).toBeUndefined();
+  expect(button("Lưu").disabled).toBe(true);
+  const direct = { ...disabled, configured_policy: { stream: { mode: "direct" } }, effective_streams: [] };
+  api.mockResolvedValueOnce(response(direct));
+  await click("Tắt đệm cũ cho client này");
+  await tick(300);
+  expect(body(1)).toEqual({ mode: "disabled", revision: "r:1", configured_policy: direct.configured_policy });
+  api.mockResolvedValueOnce(response({ ...direct, revision: "r:2" }));
+  await click("Lưu");
+  expect(body(2)).toEqual(body(1));
+  expect(trigger().textContent).toContain("Đã tắt");
 });

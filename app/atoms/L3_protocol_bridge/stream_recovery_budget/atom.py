@@ -1,4 +1,4 @@
-"""[ATOM] L3_protocol_bridge/stream_recovery_budget — Shared buffered deadline, dispatch/byte limits and sidecar staging
+"""[ATOM] L3_protocol_bridge/stream_recovery_budget — Stream byte accounting, sidecar staging and legacy policy adapter
 Layer: L3_protocol_bridge
 CLI: none | Tool: none
 Tx: none | Inputs: StreamRecoveryPolicy, upstream IO, SidecarStore -> Outputs: bounded attempt state
@@ -13,6 +13,7 @@ import anyio
 import httpx
 
 from app.atoms.L2_domain.error_script_evidence import classify_evidence
+from app.atoms.L2_domain.session_continuity import RequestBudget
 from app.atoms.L2_domain.stream_recovery_policy import (
     StreamRecoveryPolicy, parse_stream_recovery_policies, select_stream_recovery_policy,
 )
@@ -25,36 +26,20 @@ class StreamRecoveryLimit(RuntimeError):
         super().__init__(f'Buffered recovery {kind} limit exceeded')
 
 
-class StreamRecoveryBudget:
-    def __init__(self, policy: StreamRecoveryPolicy) -> None:
-        self.policy = policy
-        self.deadline = time.monotonic() + policy.max_duration_s
+class StreamBuffer:
+    def __init__(self, max_bytes: int = 8 * 1024 * 1024) -> None:
+        self.max_bytes = max_bytes
         self.upstream_bytes = 0
         self.output_bytes = 0
         self.client_bytes = 0
-        self.attempts = 0
-        self.retried: set[tuple[str, str]] = set()
         self.limit: StreamRecoveryLimit | None = None
-
-    def remaining(self) -> float:
-        value = self.deadline - time.monotonic()
-        if value <= 0:
-            self.fail('time')
-        return value
 
     def fail(self, kind: str) -> None:
         self.limit = StreamRecoveryLimit(kind)
         raise self.limit
 
-    def dispatch(self) -> None:
-        self.remaining()
-        if self.attempts >= 1 + self.policy.max_retries:
-            self.fail('retry')
-        self.attempts += 1
-
     def check(self) -> None:
-        self.remaining()
-        if self.upstream_bytes + self.output_bytes > self.policy.max_bytes:
+        if self.upstream_bytes + self.output_bytes > self.max_bytes:
             self.fail('byte')
 
     def add_upstream(self, count: int) -> None:
@@ -64,6 +49,49 @@ class StreamRecoveryBudget:
     def add_output(self, count: int) -> None:
         self.output_bytes += count
         self.check()
+
+
+class StreamRecoveryBudget(StreamBuffer):
+    """Compatibility limits and failure policy for pre-profile callers."""
+    def __init__(self, policy: StreamRecoveryPolicy, clock: Any = None) -> None:
+        super().__init__(policy.max_bytes)
+        self.policy = policy
+        self.clock = clock or time.monotonic
+        self.deadline = self.clock() + policy.max_duration_s
+        self._request: RequestBudget | None = None
+        self._standalone_attempts = 0
+        self._standalone_retried: set[tuple[str, str]] = set()
+
+    def remaining(self) -> float:
+        value = self.deadline - self.clock()
+        if value <= 0:
+            self.fail('time')
+        return value
+
+    def bind(self, request: RequestBudget) -> None:
+        self._request = request
+        request.cap_dispatches(1 + self.policy.max_retries, 'buffer_retry_limit')
+
+    @property
+    def attempts(self) -> int:
+        return self._request.dispatches if self._request is not None else self._standalone_attempts
+
+    @property
+    def retried(self) -> set[tuple[str, str]]:
+        return set(self._request.pair_retries) if self._request is not None else self._standalone_retried
+
+    def dispatch(self, cred_id: str = '') -> None:
+        self.remaining()
+        if self._request is not None:
+            self._request.dispatch(cred_id)
+            return
+        if self.attempts >= 1 + self.policy.max_retries:
+            self.fail('retry')
+        self._standalone_attempts += 1
+
+    def check(self) -> None:
+        self.remaining()
+        super().check()
 
     def failure_policy(
         self, cls: Any, script: Any, *, lid: str, cid: str, st: int, message: str, exc: Any, retry_count: int = 0,
@@ -88,8 +116,9 @@ class StreamRecoveryBudget:
             return replace(cls, force_stop=True), script
         pair = (lid, cid)
         steps = [{'action': 'next_leg'}]
-        if pair not in self.retried:
-            self.retried.add(pair)
+        if not retry_count and pair not in self.retried:
+            if self._request is None:
+                self._standalone_retried.add(pair)
             steps.insert(0, {'action': 'retry', 'times': retry_count + 1, 'delay_ms': 0})
         return replace(cls, force_stop=False, force_next_leg=False), {
             cls.error_class: steps, 'auto_lock_keys': False,
@@ -123,24 +152,35 @@ class StagedSidecar:
         self.pending.clear()
 
 
-def resolve_stream_recovery(options: Any, client_id: str, selection: Any, enabled: bool) -> StreamRecoveryBudget | None:
+def resolve_stream_recovery(options: Any, client_id: str, selection: Any, enabled: bool) -> StreamBuffer | None:
+    if not enabled:
+        return None
     policies = options.stream_recovery_policies
     if policies is None:
         policies = parse_stream_recovery_policies(get_settings().stream_recovery_policies_json)
     from app.atoms.L3_protocol_bridge.upstream_attempt_io import check_cand_turn_gate, filter_cand_turn_creds
+    from app.atoms.L3_protocol_bridge.upstream_exec_types import _f
     ts = time.time() if options.now_ts is None else options.now_ts
     first = next((c for c in selection.candidates if c.gate.allowed and c.provider is not None
+        and not ((guard := _f(c, 'cache_guard')) and guard.reason())
         and check_cand_turn_gate(c, options, ts)[0] and filter_cand_turn_creds(c, options, ts)), None)
-    if not enabled or first is None:
+    if first is None:
         return None
-    from app.atoms.L3_protocol_bridge.upstream_exec_types import _f
     lid, pid = str(_f(first.leg, 'id', '')), str(_f(first.provider, 'id', ''))
     policy = select_stream_recovery_policy(policies, client_id=client_id, leg_id=lid, provider_id=pid)
     if policy is None and options.stream_recovery_policies is None:
+        profile = getattr(options.continuity, 'policy', None)
+        if profile is not None and profile.stream is not None:
+            return StreamBuffer() if profile.enabled and profile.stream.buffers(pid) else None
         extra = _f(first.provider, 'extra', {})
         if _f(extra, 'buffered_stream_recovery') is True:
-            policy = StreamRecoveryPolicy('provider-buffered-recovery', leg_ids=(lid,))
-    return StreamRecoveryBudget(policy) if policy is not None else None
+            seconds = _f(extra, 'buffered_stream_max_duration_s')
+            if type(seconds) is not int or not 1 <= seconds <= 3600:
+                seconds = 240
+            policy = StreamRecoveryPolicy('provider-buffered-recovery', leg_ids=(lid,), max_duration_s=seconds)
+    continuity = options.continuity
+    clock = continuity.clock if continuity is not None else time.monotonic
+    return StreamRecoveryBudget(policy, clock=clock) if policy is not None else None
 
 
 def prepare_bounded_wire(prepare: Any, **kwargs: Any) -> Any:
@@ -163,19 +203,31 @@ def prepare_bounded_wire(prepare: Any, **kwargs: Any) -> Any:
     return result
 
 
-async def bounded_send(send: Any, recovery: StreamRecoveryBudget | None, *args: Any, **kwargs: Any) -> Any:
+def charge_dispatch(opts: Any, cred_id: str) -> None:
+    recovery = opts.stream_recovery_budget
+    if isinstance(recovery, StreamRecoveryBudget):
+        if opts.continuity is not None and recovery._request is not opts.continuity:
+            recovery.bind(opts.continuity)
+        recovery.dispatch(cred_id)
+    elif opts.continuity is not None:
+        opts.continuity.dispatch(cred_id)
+
+
+async def bounded_send(send: Any, recovery: StreamBuffer | None, *args: Any, **kwargs: Any) -> Any:
     if recovery is None:
         return await send(*args, **kwargs)
     try:
-        recovery.dispatch()
         # Invalid/auth/policy 400s must not trigger the payload-changing RC11 retry in buffered recovery.
-        kwargs['recovery_fn'] = lambda *a, **k: None
+        kwargs['recovery_fn'] = None
         kwargs['on_upstream_chunk'] = recovery.add_upstream
+        if not isinstance(recovery, StreamRecoveryBudget):
+            return await send(*args, **kwargs)
         with anyio.fail_after(recovery.remaining()):
-            result = await send(*args, **kwargs)
-        return result
+            return await send(*args, **kwargs)
     except (TimeoutError, StreamRecoveryLimit) as exc:
         if isinstance(exc, TimeoutError):
+            if not isinstance(recovery, StreamRecoveryBudget):
+                raise
             recovery.limit = StreamRecoveryLimit('time')
         error = recovery.limit or exc
         tx = kwargs.get('tx')

@@ -35,6 +35,7 @@ Xuất khẩu tường minh trong `__init__.py` (`__all__`):
   - `simulate_routing(*, snapshot=None, draft_state=None, catalog=None, clients=(), conn=None, draft_id=None, client=None, client_id=None, template=None, template_id=None, request_type="TEXT_TOOL", profile=None, has_tool=False, estimated_context_tokens=0, requested_max_output=None, simulated_failures=None, at_utc=None, short_cooldown_wait_s=...) -> SimResult`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- Mô phỏng theo client đọc trạng thái `cache_hit_guard` cùng tiến trình và DB, không ghi mẫu. Mô phỏng chỉ theo template không mượn số liệu của client.
 - **ID trước Name:** `resolve_client` & `resolve_template` luôn kiểm tra khớp chính xác `id` trước rồi mới khớp chính xác `name`.
 - **Client checks trước Gate:** `client.enabled == False` → `403`, `outcome_category = "client_disabled"`; ô `(client_id, request_type)` chưa gán template → `422`, `outcome_category = "unassigned_type"`. Target theo `template` bỏ qua 2 kiểm tra này.
 - **Không tìm thấy target / Thiếu target / Tham số simulation không hợp lệ:** Target không tồn tại → `SelectorNotFoundError` (`404`/`3`); thiếu cả `client` và `template`, `request_type` không hợp lệ, `estimated_context_tokens < 0`, `requested_max_output < 0`, hoặc `simulated_failures` sai kiểu / `repeat` không phải `int >= 1` → `SelectorValidationError` (`400`/`2`). (`requested_max_output == 0` được phép.)

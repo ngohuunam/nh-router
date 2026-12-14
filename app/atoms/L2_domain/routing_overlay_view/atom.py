@@ -22,6 +22,7 @@ from app.atoms.L1_persistence.snapshot_ram_cache import RoutingSnapshot
 from app.atoms.L1_persistence.turn_usage_tracker import (
     TurnUsageSnapshot, normalize_turn_limit_pair, normalize_turn_limit_scope,
 )
+from app.atoms.L2_domain.cache_hit_guard import CacheHitGuard
 from app.atoms.L2_domain.capability_and_gate import DEFAULT_SHORT_COOLDOWN_WAIT_S, GateResult
 from app.atoms.L2_domain.error_script_engine import ErrorScriptValidationError, normalize_error_script
 from app.atoms.L2_domain.stream_health_guard import get_mid_stream_cooldown_until
@@ -48,7 +49,7 @@ class CandidateLegDecision:
     hook_ids: tuple[str, ...] = ()
     chain_enabled: bool = True
     hook_time_locks: tuple[Mapping[str, Any], ...] = ()
-
+    cache_guard: CacheHitGuard | None = None
 @dataclass(frozen=True, slots=True)
 class RouteSelection:
     template: Any | None

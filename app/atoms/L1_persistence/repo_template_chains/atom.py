@@ -22,7 +22,7 @@ from app.atoms.L1_persistence.repo_routing_records import (
 )
 
 ITEM_TYPES: tuple[str, ...] = ("leg", "hook", "template")
-HOOK_TYPES: tuple[str, ...] = ("override_ua", "set_headers", "time_lock")
+HOOK_TYPES: tuple[str, ...] = ("override_ua", "set_headers", "time_lock", "cache_hit_guard")
 UA_MODES: tuple[str, ...] = ("passthrough", "fallback", "override")
 _HDR_TOKEN_RE = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 _STRIP_HDRS = frozenset(
@@ -75,6 +75,8 @@ def _norm_hook_item(item: Mapping[str, Any]) -> dict[str, Any]:
         hk["id"] = hid
     if item.get("label") is not None and (lbl := opt_str(item.get("label"), "hook.label")):
         hk["label"] = lbl
+    if ht == "cache_hit_guard":
+        return hk
     if ht == "time_lock":
         try:
             hk.update(normalize_time_lock(item))

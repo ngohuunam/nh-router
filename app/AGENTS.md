@@ -1,6 +1,22 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.1-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.11-greenfield`)
 
-**Phiên bản hiện hành `0.8.1` (2026-12-13).** `nhctl client continuity` và REST API quản lý Session Continuity theo client. Kiểm tra phiên bản khi ghi SQLite và nạp lại snapshot client bất biến sau khi lưu. [Hợp đồng](../docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](../CHANGELOG.md#081--2026-12-13).
+**Phiên bản hiện hành `0.8.11` (2026-12-14).** P11 sử dụng [REST quản trị](../docs/backend/SESSION-CONTINUITY.md#rest-quản-trị) trên Web. Backend chỉ đồng bộ phiên bản.
+
+**Bản trước `0.8.10` (2026-12-14).** P10 dùng cùng phép tính `effective_streams` cho REST và CLI. GET dùng snapshot của router, CLI tính theo DB và môi trường cục bộ. [Hợp đồng](../docs/backend/SESSION-CONTINUITY.md#rest-quản-trị).
+
+**Bản trước `0.8.9` (2026-12-14).** P09 dùng chung schema `stream` cho SQLite và runtime. CLI xem trước và chuyển đổi riêng từng client, giữ cờ provider để hoàn tác. [Ghi chú phát hành](../CHANGELOG.md#089--2026-12-14).
+
+**Bản trước `0.8.8` (2026-12-14).** P08 chỉ gửi `http.response.start` một lần và báo lỗi qua SSE sau heartbeat. Khi client ngắt kết nối, router dừng thử lại, trả slot và ghi kết quả một lần. Log phân biệt hết thời gian, chạm giới hạn byte, hết lượt gửi và lệnh dừng của Error Script. [Ghi chú phát hành](../CHANGELOG.md#088--2026-12-14).
+
+**Bản trước `0.8.7` (2026-12-14).** P07 nối hồ sơ mới vào `stream_and_response_bridge`. `RequestBudget` quản lý thời gian và lượt gửi. Bộ đệm cộng dồn số byte qua các lần thử và chỉ công bố kết quả cùng sidecar của lần thành công. [Ghi chú phát hành](../CHANGELOG.md#087--2026-12-14).
+
+**Bản trước `0.8.6` (2026-12-14).** P06 thêm nhánh xử lý lỗi theo Error Script cho hồ sơ mới. Nhánh này dừng nếu `401` chưa rõ nguyên nhân. Bridge giữ cơ chế cũ. P07 sẽ tích hợp hồ sơ vào bridge. [Ghi chú phát hành](../CHANGELOG.md#086--2026-12-14).
+
+**Bản trước `0.8.5` (2026-12-14).** `cache_hit_guard` chỉ xét leg kế tiếp sau khi mở rộng dây con. Router tính tỷ lệ cache hit theo tổng token của từng cặp client–leg. Khi xét mở lại, mỗi quy tắc đếm cả các request hợp lệ của client đó trên leg dự phòng trong cùng dây. [Hợp đồng](../docs/backend/CACHE-HIT-GUARD.md), [ghi chú phát hành](../CHANGELOG.md#085--2026-12-14).
+
+**Bản trước `0.8.4` (2026-12-13).** Thời gian đệm theo provider mặc định 240 giây, nhận số nguyên 1–3600. Wire ghi `buffer_time_limit` từ attempt cuối. [Hợp đồng](../docs/backend/STREAM-RECOVERY.md), [ghi chú phát hành](../CHANGELOG.md#084--2026-12-13).
+
+**Bản trước `0.8.3` (2026-12-13).** `RequestBudget` đếm lượt gửi thật cho live và buffered, gồm RC11 live. Retry cùng cặp và chuyển tuyến có chỉ số riêng. [Hợp đồng](../docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](../CHANGELOG.md#083--2026-12-13).
 
 | Atom bổ sung trong 0.8.1 | Tx | Dòng `atom.py` | Kiểm thử độc lập | Trạng thái |
 |---|---|---:|---:|---|
@@ -252,6 +268,98 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **v0.5.15 Users** | `L1_persistence` | 129 | `L1_persistence/ui_users_store` | `test_L1_ui_users_store.py` | `APPROVED` (`224L`, `6/6`) |
 | **v0.5.15 Users** | `L4b_http` | 130 | `L4b_http/http_ui_users` | `test_L4b_http_ui_users.py` | `APPROVED` (`90L`, `4/4`) |
 
+
+### Kiểm chứng P10 `0.8.10` (2026-12-14)
+
+| Atom | Số ca đạt ngoại tuyến | Trạng thái |
+|---|---:|---|
+| `L1_persistence/repo_client_continuity` | 31/31 | APPROVED |
+| `L2_domain/client_continuity` | 25/25 | APPROVED |
+| `L2_domain/stream_migration` | 7/7 | APPROVED |
+| `L4a_cli/cli_client_continuity` | 9/9 | APPROVED |
+| `L4a_cli/cli_catalog_providers` | 9/9 | APPROVED |
+| `L4b_http/http_client_continuity` | 7/7 | APPROVED |
+| `L4b_http/http_catalog` | 9/9 | APPROVED |
+
+Đạt 368 ca gồm B1–B9 và [đối chiếu REST với CLI](../tests/integration/test_unified_recovery_rest.py). [B10 và bàn giao P11](../docs/backend/UNIFIED-RECOVERY-PLAN.md).
+
+### Kiểm chứng P09 `0.8.9` (2026-12-14)
+
+| Atom | Số ca đạt ngoại tuyến | Trạng thái |
+|---|---:|---|
+| `L0_foundation/stream_delivery` (mới) | 8/8 | APPROVED |
+| `L1_persistence/repo_client_continuity` | 30/30 | APPROVED |
+| `L2_domain/continuity_policy` | 33/33 | APPROVED |
+| `L2_domain/stream_migration` (mới) | 5/5 | APPROVED |
+| `L2_domain/client_continuity` | 24/24 | APPROVED |
+| `L4a_cli/cli_client_continuity` | 9/9 | APPROVED |
+
+Đạt 320 ca gồm B1–B9 và [chuyển đổi qua CLI với SQLite tạm, ASGI và snapshot](../tests/integration/test_unified_recovery_cli.py). [Bàn giao P10](../docs/backend/UNIFIED-RECOVERY-PLAN.md).
+
+### Kiểm chứng P08 `0.8.8` (2026-12-14)
+
+| Atom | Số ca đạt ngoại tuyến | Trạng thái |
+|---|---:|---|
+| `L2_domain/session_continuity` | 9/9 | APPROVED |
+| `L3_protocol_bridge/upstream_http_executor` | 32/32 | APPROVED |
+| `L3_protocol_bridge/stream_and_response_bridge` | 24/24 | APPROVED |
+| `L3_protocol_bridge/bridge_error_response` | 4/4 | APPROVED |
+| `L3_protocol_bridge/stream_live_sse` | 39/39 | APPROVED |
+| `L3_protocol_bridge/stream_log_flusher` | 5/5 | APPROVED |
+| `L4b_http/http_proxy_heartbeat` | 11/11 | APPROVED |
+| `L4b_http/http_proxy_wait` | 8/8 | APPROVED |
+
+Đạt 686 ca hồi quy gồm B1–B9, [8 ca HTTP](../tests/integration/test_unified_recovery_http.py) và [12 ca telemetry](../tests/integration/test_unified_recovery_telemetry.py). Kết quả B10 và [bàn giao P09](../docs/backend/UNIFIED-RECOVERY-PLAN.md).
+
+### Kiểm chứng P07 `0.8.7` (2026-12-14)
+
+| Atom | Số ca đạt ngoại tuyến | Trạng thái |
+|---|---:|---|
+| `L2_domain/continuity_policy` | 33/33 | APPROVED |
+| `L2_domain/client_continuity` | 22/22 | APPROVED |
+| `L3_protocol_bridge/continuity_route` | 8/8 | APPROVED |
+| `L3_protocol_bridge/stream_recovery_budget` | 41/41 | APPROVED |
+| `L3_protocol_bridge/stream_buffered_recovery` | 5/5 | APPROVED |
+| `L3_protocol_bridge/stream_and_response_bridge` | 24/24 | APPROVED |
+
+Đạt 46 ca [mô phỏng sự cố](../tests/integration/test_continuity_incident.py) và 9 ca [giới hạn tại bridge](../tests/integration/test_unified_recovery_bridge.py). [Bàn giao P08](../docs/backend/UNIFIED-RECOVERY-PLAN.md).
+
+### Kiểm chứng P06 `0.8.6` (2026-12-14)
+
+| Atom | Số ca đạt ngoại tuyến | Trạng thái |
+|---|---:|---|
+| `L2_domain/error_script_evidence` | 23/23 | APPROVED |
+| `L2_domain/error_script_engine` | 25/25 | APPROVED |
+| `L3_protocol_bridge/upstream_exec_types` | 4/4 | APPROVED |
+| `L3_protocol_bridge/upstream_stream_outcome` | 6/6 | APPROVED |
+
+Đạt 14 ca tích hợp [quyết định lỗi stream](../tests/integration/test_unified_recovery_errors.py). Cờ nội bộ `unified_stream_errors` mặc định tắt. Xem [bàn giao P07](../docs/backend/UNIFIED-RECOVERY-PLAN.md).
+
+### Hook cache hit `0.8.5` (2026-12-14)
+
+| Atom mới | Tx | Kiểm thử độc lập | Trạng thái |
+|---|---|---:|---|
+| [L2_domain/cache_hit_guard](atoms/L2_domain/cache_hit_guard/ATOM.md) | none | 7/7 | APPROVED |
+
+Thêm 4 ca tích hợp qua `tests/integration/test_cache_hit_guard.py` cho JSON, live SSE, buffered SSE, retry, reload snapshot và SQLite tạm. [Quy tắc](../docs/backend/CACHE-HIT-GUARD.md).
+
+### Bộ đệm provider và Wire `0.8.4` (2026-12-13)
+
+| Atom | Số ca đạt ngoại tuyến | Trạng thái |
+|---|---:|---|
+| `L1_persistence/repo_catalog_policy` | 10/10 | APPROVED |
+| `L3_protocol_bridge/stream_recovery_budget` | 39/39 | APPROVED |
+| `L3_protocol_bridge/wire_trace_recorder` | 6/6 | APPROVED |
+
+### Kiểm chứng P05 `0.8.3` (2026-12-13)
+
+| Atom | Số ca đạt ngoại tuyến | Trạng thái |
+|---|---:|---|
+| `L2_domain/session_continuity` | 6/6 | APPROVED |
+| `L3_protocol_bridge/continuity_route` | 7/7 | APPROVED |
+| `L3_protocol_bridge/stream_recovery_budget` | 33/33 | APPROVED |
+| `L3_protocol_bridge/upstream_http_executor` | 31/31 | APPROVED |
+| `L3_protocol_bridge/upstream_http_probe` | 13/13 | APPROVED |
 
 ### Session Continuity & Adaptive Failover `0.8.0` (2026-12-13)
 

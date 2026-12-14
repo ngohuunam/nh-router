@@ -1,8 +1,30 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.8.1` (`v0.8.1-greenfield`)
+**Phiên bản:** `0.8.11` (`v0.8.11-greenfield`)
 
-**Cập nhật bản vá:** `2026-12-13`.
+**Cập nhật bản vá:** `2026-12-14`.
+
+**Bản vá 0.8.11.** P11 đưa cấu hình stream về [Clients → Bảo vệ phiên](docs/design/UI-SPEC.md#15-trang-clients). Giao diện so sánh từng tuyến trước khi lưu và giữ biên nhận hoàn tác theo client và revision trong thẻ trình duyệt.
+
+[Hồ sơ P12](docs/backend/UNIFIED-RECOVERY-RELEASE.md) ghi ma trận JSON, live và buffered trên bốn giao thức, kết quả B10 và quy trình canary, hoàn tác theo client.
+
+**Bản vá 0.8.10.** P10 đồng bộ REST Client và CLI về chế độ, nguồn và giới hạn stream từng tuyến. Bản lưu từ giao diện cũ giữ trường `stream` khi sửa hồ sơ đang bật. [Hợp đồng REST](docs/backend/SESSION-CONTINUITY.md#rest-quản-trị).
+
+**Bản vá 0.8.9.** P09 lưu `stream` trong override của client. CLI xem trước từng tuyến, kiểm tra revision của client và danh mục khi chuyển đổi, hỗ trợ hoàn tác và nạp snapshot sau khi ghi. [Hợp đồng](docs/backend/SESSION-CONTINUITY.md#chuyển-đổi-stream-qua-cli-p09).
+
+**Bản vá 0.8.8.** P08 giữ một lần mở phản hồi HTTP. Heartbeat chỉ giữ kết nối, mọi lỗi sau heartbeat đi qua SSE. Khi client ngắt kết nối, router dừng thử lại, trả slot và ghi kết quả một lần. Log phân biệt hết thời gian, chạm giới hạn byte, hết lượt gửi và lệnh dừng của Error Script mà không ghi nội dung. [Ghi chú phát hành](CHANGELOG.md#088--2026-12-14).
+
+**Bản vá 0.8.7.** P07 tích hợp hồ sơ mới vào `stream_and_response_bridge`. Bridge chọn chế độ stream một lần theo client và provider đầu tiên đủ điều kiện. Bộ đệm dùng chung thời gian và lượt gửi của request, tính cả byte upstream và đầu ra của các lần lỗi vào giới hạn mặc định 8 MiB. [Ghi chú phát hành](CHANGELOG.md#087--2026-12-14).
+
+**Bản vá 0.8.6.** P06 thêm nhánh xử lý lỗi theo Error Script cho hồ sơ mới. Nhánh này dừng khi gặp `401` chưa rõ nguyên nhân. Bridge vẫn dùng cơ chế cũ. Việc tích hợp hồ sơ vào bridge thuộc P07. [Ghi chú phát hành](CHANGELOG.md#086--2026-12-14).
+
+**Bản vá 0.8.5.** Hook tùy chọn `cache_hit_guard` chỉ áp dụng cho leg kế tiếp sau khi mở rộng dây con. Router tạm bỏ qua leg cho client nếu tỷ lệ cache hit theo tổng token của cặp client–leg dưới 30% trong 5 request thành công gần nhất hoặc dưới 40% trong 8 request thành công gần nhất. Hai quy tắc tự đặt lại sau lần lượt 8 và 10 request hợp lệ liên tiếp có tỷ lệ trên 50% ở từng request. Router tính cả các request của cùng client qua leg dự phòng trong cùng dây. [Hợp đồng](docs/backend/CACHE-HIT-GUARD.md).
+
+**Bản vá 0.8.4.** [Providers](docs/design/UI-SPEC.md#131-provider) cho phép chỉnh thời gian đệm từ 1 đến 3600 giây, mặc định 240 giây khi bật. Policy quản trị khớp vẫn được ưu tiên. Wire phân loại riêng `buffer_time_limit`. [Hợp đồng](docs/backend/STREAM-RECOVERY.md).
+
+**Bản vá 0.8.3.** Mỗi lần gửi upstream trừ một lượt chung, kể cả RC11 live. Bảo vệ phiên tách retry cùng cặp khỏi chuyển tuyến và giữ lượt cuối cho provider độc lập sau retry. [Hợp đồng](docs/backend/SESSION-CONTINUITY.md), [kế hoạch P05](docs/backend/UNIFIED-RECOVERY-PLAN.md).
+
+**Bản vá 0.8.2.** Session Continuity trừ reserve sau khi kẹp hạn nội dung theo cap quản trị, chỉ khi có backup hợp lệ; buffered recovery dùng cùng monotonic clock. [Kế hoạch và kiểm chứng](docs/backend/UNIFIED-RECOVERY-PLAN.md), [hợp đồng](docs/backend/SESSION-CONTINUITY.md).
 
 **Bản mới 0.8.1.** Cấu hình Session Continuity theo client qua `nhctl client continuity`, REST API và trang Clients. Router kiểm tra phiên bản cấu hình khi ghi SQLite và nạp lại snapshot client bất biến cho request mới. Heartbeat mặc định tắt. Trang Logs hiển thị metadata phục hồi. [Hợp đồng](docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](CHANGELOG.md#081--2026-12-13).
 
@@ -135,6 +157,7 @@
 
 | Mã | Nguồn phát hiện | Vấn đề | Giải pháp / Trạng thái |
 |---|---|---|---|
+| `INV-20261213-004` | `req-8c716e73393a4a6f97166a0af2097351` (RL 42680) | Wire gắn `upstream_timeout_pre_byte` khi buffered hết 120 giây sau 2.186 frame | **Đã vá source 0.8.4**. Phân loại `buffer_time_limit` trước nhánh 504 chung, giữ nguyên cơ chế dừng trước commit. [Hồ sơ](docs/investigations/cases/INV-20261213-004-xing8-buffer-time-limit.md) |
 | `INV-XING-IDLE-20261213` | `req-0a68502b14a14b06a127d6787cf20c7e` (RL 39990) | 4 HTTP 400 relay → XING-2 commit sau 337,6 s → 499. Ca đối chứng RL 40024 hết idle 300 s và retry dừng ở `request_loop_detected` | **Đề xuất, chưa triển khai**. Deadline chung trước nội dung, dành thời gian cho provider độc lập, phân loại loop chính xác, giám sát disconnect. Buffered hiện dừng ở HTTP 400 đầu. [INV-20261213-002](docs/investigations/cases/INV-20261213-002-xing-preheader-timeout-loop.md) |
 | `UI-HOOK-0.7.11` | Yêu cầu Hook tự do trong dây, 2026-12-07 | Menu chia đầu/cuối gây hiểu nhầm; thẻ cha chặn Enter/Space từ nút con | **ĐÃ VÁ SOURCE/BUILD 0.7.11**: hai loại hook luôn thêm cuối, di chuyển bằng drag/trái-phải; Inspector giải thích scope phía sau và cảnh báo cuối dây; Hook/Sub-chain chỉ xử lý phím khi chính thẻ là target. 42/42 focused UI và 36/36 design/backend PASS; keyboard thật chưa verify. [Chi tiết](CHANGELOG.md#0711--2026-12-07). |
 | `INV-XING9-TRANSIENT-20261211` | `req-7cff07436cc64a4792582ecd8eee3655` (`RL35353`, `INV-20261211-004`) | Upstream `response.failed/upstream_error` sau27.154s, text đã commit trước9.451s; wire không sequence anomaly. Cùng session38success/2lỗi; exact message có cả TEXT_TOOL. Ảnh1PNG377×374 giữ3stage; target không usage | **ĐIỀU TRA / CHƯA ĐỔI LIVE**: live stop sau commit đúng thiết kế; receipt ZCode4.2.0 direct8000,attempt1/canRetry=false,turn.failed,không outer recovery ghi nhận. Đính chính phạm vi: recovery dùng chung cho các client/leg được hỗ trợ; scope nhỏ chỉ canary/override. Validator hiện chặn global policy (cả2scope rỗng/wildcard), cần mở rộng, chưa triển khai.240s/8MiB chỉ ứng viên mẫu27s,không đủ failure330s; chưa nghiệm thu client watchdog. Không tăng shield cap/ignore warning/đổi key sớm. [Bằng chứng, phương án và giới hạn](docs/investigations/cases/INV-20261211-004-xing9-transient-failure-harness-interruption.md). |

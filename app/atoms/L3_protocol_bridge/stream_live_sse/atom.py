@@ -19,6 +19,7 @@ from app.atoms.L0_foundation.log_correlation import (
     LogCorrelationContext, RequestEventCollector, bind_log_context, get_active_secrets, get_event_collector, get_log_context,
 )
 from app.atoms.L1_persistence.sqlite_tx import DbPath
+from app.atoms.L2_domain.cache_hit_guard import record_cache_usage
 from app.atoms.L2_domain.error_script_engine import sanitize_error_message
 from app.atoms.L2_domain.routing_selector import RouteSelection
 from app.atoms.L3_protocol_bridge.bridge_diagnostics import (
@@ -55,7 +56,7 @@ async def iter_live_sse_stream(
     client_caps: ProtocolCapabilities, sidecar: SidecarStore | None, db_path: DbPath | None = None,
     on_request_logged: Callable[[dict[str, Any]], Any] | None = None,
     start_mono: float = 0.0, config_version: int = 1, client: Any = None, prior_session_turns: int = 0,
-    continuity: Any = None,
+    continuity: Any = None, metadata_only: bool = False,
 ) -> AsyncIterator[bytes]:
     rb, tx = open_stream.resolved_bridge, open_stream.effective_tx
     own_ctx = get_log_context() or LogCorrelationContext(
@@ -175,7 +176,9 @@ async def iter_live_sse_stream(
         )
     except (asyncio.CancelledError, GeneratorExit):
         if progress.committed:
-            if tr is not None and tr.is_complete and tr.terminal_error is None and not err_hit and not pending:
+            if getattr(continuity, 'cancel_source', '') == 'router_deadline':
+                progress.expired, err_cls, err_msg = True, 'timeout', 'router_deadline'
+            elif tr is not None and tr.is_complete and tr.terminal_error is None and not err_hit and not pending:
                 stream_ok = True
             else:
                 aborted, stream_ok, err_cls, err_msg = True, False, "client_disconnected", "Client disconnected"
@@ -214,6 +217,8 @@ async def iter_live_sse_stream(
                             default_up_proto=rb.up_proto, default_model_id=rb.model_id,
                             default_stage="stream", known_secrets=open_stream.known_secrets,
                         )
+                        usage = tr.get_usage() if stream_ok and tr is not None else None
+                        record_cache_usage(selection, getattr(open_stream.leg, 'id', ''), usage)
                         if db_path is not None or on_request_logged is not None:
                             record_wire_trace_event(
                                 src_proto=inbound.src_proto, dst_proto=rb.up_proto, is_stream=True,
@@ -230,10 +235,10 @@ async def iter_live_sse_stream(
                                 client=client or {"id": inbound.client_id}, request_type=inbound.profile.request_type,
                                 selection=selection, attempts=eff_atts, ok_leg=open_stream.leg,
                                 ok_prov=open_stream.provider, ok_gate=open_stream.gate, ok_proto=rb.up_proto,
-                                src_proto=inbound.src_proto, usage=tr.get_usage() if (stream_ok and tr is not None) else None,
+                                src_proto=inbound.src_proto, usage=usage,
                                 outcome_category=cat, status_code=final_st, error_class="" if stream_ok else err_cls,
                                 error_message=err_msg, latency_ms=ms, config_version=config_version,
-                                prefix_hash=inbound.prefix_hash, user_prompt=inbound.user_prompt,
+                                prefix_hash=inbound.prefix_hash, user_prompt=inbound.user_prompt, metadata_only=metadata_only,
                                 session_source=inbound.session_source, turn_source=inbound.turn_source,
                                 trace_id=own_ctx.trace_id, known_secrets=open_stream.known_secrets,
                                 prior_session_turns=prior_session_turns,

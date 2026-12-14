@@ -1,6 +1,6 @@
 # Sổ Tay CLI `nhctl` (CLI Guide)
 
-## Session Continuity theo Client (0.8.1)
+## Session Continuity theo Client (0.8.10)
 
 Đọc revision trước mỗi lần ghi. Ví dụ trong PowerShell 7 với Client có timeout 300 giây.
 
@@ -12,7 +12,7 @@ nhctl client continuity validate $cid --mode enabled --policy-json $policy --rev
 nhctl client continuity set $cid --mode enabled --policy-json $policy --revision $before.revision --json
 ```
 
-`set` thay cả profile. Chọn `--mode enabled|disabled|inherit`. Chỉ `enabled` nhận thông số. Ba lệnh nhanh đều yêu cầu `--revision <revision>` và hỗ trợ `--json`.
+`set` thay các thông số phẳng. Khi bật, bỏ qua `stream` sẽ giữ trường này nếu đã lưu riêng. Dùng `"stream":{}` để chọn trực tiếp. Xem `effective_streams` và `validation_warnings` để biết quy tắc quản trị nào thắng trên từng tuyến. [Xem trước, chuyển đổi và hoàn tác](../backend/SESSION-CONTINUITY.md#chuyển-đổi-stream-qua-cli-p09) dùng `--migrate-stream` hoặc `--restore-json`. Ba lệnh nhanh đều yêu cầu `--revision <revision>` và hỗ trợ `--json`.
 
 - `nhctl client continuity enable <id>` giữ thông số nếu đã bật riêng, nếu chưa thì dùng mặc định và tắt heartbeat.
 - `nhctl client continuity disable <id>` bỏ thông số và tắt tường minh.
@@ -24,7 +24,7 @@ Mã thoát 0 khi thao tác thành công, 2 khi dữ liệu sai, 3 khi thiếu Cl
 
 > **Cập nhật:** `2026-12-11` · **Đối tượng:** Người dùng kỹ thuật, DevOps automation & AI Coding Agents.
 >
-> **Hướng dẫn phiên bản 0.7.15:** `nhctl provider add|update` có `--buffered-stream-recovery` và `--no-buffered-stream-recovery`; cờ vắng khi update giữ giá trị hiện tại. Xem [STREAM-RECOVERY](../backend/STREAM-RECOVERY.md) để hiểu precedence và budget.
+> `nhctl provider add|update` vẫn nhận `--buffered-stream-recovery` và `--no-buffered-stream-recovery`. Cờ vắng khi cập nhật giữ giá trị hiện tại. `data.provider.legacy_stream_warning` nhắc rằng cờ này chỉ có hiệu lực khi không có quy tắc quản trị khớp và hồ sơ thiếu `stream`.
 
 ---
 
