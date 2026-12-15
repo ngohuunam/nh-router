@@ -19,6 +19,6 @@ Cung cấp các lớp lỗi danh mục (`CatalogRepoError`, `CatalogValidationEr
 - `parse_catalog_int` từ chối `bool`/`float`; `parse_catalog_float` từ chối `NaN`/`inf`/`bool`; `sqlite3.IntegrityError` được chuyển thành `CatalogConflictError` (HTTP `409`, CLI exit `4`).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_row_codec.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_repo_row_codec.py`
 - Passed: `3/3` (`test_L1_repo_row_codec.py`) (`atom.py` 227` lines)
 - Chưa verify: Chạy kèm `test_arch_guard.py` sau khi Worker 2B/2C hoàn tất.

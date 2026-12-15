@@ -27,6 +27,6 @@ Verified At: 2026-12-14 08:04 Asia/Saigon
 - Exit `2` khi tham số/policy sai, `3` khi thiếu client, `4` khi revision cũ, `5` khi không đủ quyền. Không in token, không sửa routing.
 
 ## 4. Kiểm chứng
-- Command: `C:\Python314\python.exe -m pytest -q tests/atoms/test_L4a_cli_client_continuity.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -q tests/atoms/test_L4a_cli_client_continuity.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `9/9` ca CLI. Kiểm tra chuyển đổi và hoàn tác qua ASGI trong `tests/integration/test_unified_recovery_cli.py` và đối chiếu REST trong `tests/integration/test_unified_recovery_rest.py`.
 - Chưa kiểm chứng daemon live.

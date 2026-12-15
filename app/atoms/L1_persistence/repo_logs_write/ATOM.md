@@ -20,7 +20,7 @@ Ghi nhận nhật ký `sessions`, `request_logs`, và `request_attempts` theo ra
 - `record_request_log` ép giá trị `None` trong từng attempt dict qua `_att_int`/`_att_flt`/`_att_str` về mặc định cột (`attempt_no=idx`, `attempt_kind="upstream_call"`, `billing_certainty="exact"`, `timestamp=ts`, `0`/`0.0`/`""`).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_logs_write.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_repo_logs_write.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `7/7` (`test_L1_repo_logs_write.py`), 2026-12-03. Regex-like distinct session/turn linkage and fresh usage hydration covered. RED: 2 failed with stored identity `[REDACTED]`; targeted implementation GREEN before final architecture run.
 
 Fix contract 2026-12-03: request_id, trace_id, session_id, turn_id, client_id, provider_id, leg_id, template_id and key_fingerprint are correlation/routing keys, preserved exactly after existing normalization. Redaction remains mandatory on display metadata; request/session linkage and fresh turn/session usage hydration must remain consistent for regex-like IDs.

@@ -19,5 +19,5 @@ Cung cấp các helper dùng chung cho tầng `L4b_http`: truy cập `app.state`
 - Khi `NH_ADMIN_TOKEN` chưa đặt, `require_control_ctx` từ chối (`403`) request mang header proxy/agent.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_control_support.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4b_http_control_support.py`
 - Passed: `3/3` PASS (`atom.py`: `108` lines)

@@ -19,6 +19,6 @@ Verified At: 2026-11-24 11:12
 - Hỗ trợ `USD`, `VND`, `CNY`, `CREDIT`, fallback tỷ giá động từ `get_settings().default_usd_to_vnd`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_billing_pricing_resolver.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_billing_pricing_resolver.py`
 - Passed: `3/3` (`test_L2_billing_pricing_resolver.py`) (`atom.py` `229` lines)
 - Chưa verify: Chạy kèm `test_arch_guard.py` sau khi Worker 2B/2C hoàn tất.

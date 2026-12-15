@@ -7,7 +7,7 @@
 | Request chính | `req-a3c5d43d1ae64ae1bc03705cb5bfc663` (RL 47639, diagnostics 148126–148152) |
 | Chuỗi liên quan | RL 47608–47619 (lượt 15–17), RL 47638–47639 (lượt 20), RL 47649–47650 (lượt 28), đối chứng RL 47579, 47601, 47615 |
 | Session / Turn | `session-0429a754-3948-4c3a-9bf7-5035d7fdbafc` và phiên con `9d89c92e-3150-4f10-a8c1-8378aa462f1f` / `turn_15_319f56aa`, `turn_16_ea634977`, `turn_17_8f9643cc`, `turn_20_58381b79`, `turn_28_a1c97970` |
-| Client / Template / Leg / Provider | `cli-dsh` / `tpl-dsh` (cấu hình r128) / `XING-8` → `KEYRUO-1` → `td-2` → `FAN-5` / `prov-xingchi-api` (`gpt-6.3-astra`, Responses) |
+| Client / Template / Leg / Provider | `cli-dsh` / `tpl-dsh` (cấu hình r128) / `XING-8` → `KEYRUO-1` → `td-2` → `FAN-5` / `prov-example-relay` (`gpt-6.3-astra`, Responses) |
 | Mã lỗi / Cảnh báo | HTTP 400 `client_4xx` · `replay_blocked` (`invalid_history`, `issuer_mismatch`) · `NH_REQUEST_DEADLINE_PRESSURE` · `NH_REQUEST_RECOVERY_EXHAUSTED` (`no_candidate`) |
 | Phiên bản Router lúc xảy ra | `/health` trả `0.8.16`; mã nguồn trên đĩa `0.8.18` (`32b6d49`, có thay đổi chưa commit). Log yêu cầu không lưu `version` |
 | Phán quyết | `ROUTER_OR_BRIDGE_BUG` cho việc chặn phát lại và chọn key (`deploy 0.8.18` + nới đúng một trường hợp) kèm `UPSTREAM_PROXY_RELAY_DRIFT` cho các 502 khởi nguồn |
@@ -21,8 +21,8 @@ Khi còn dùng được issuer gốc, router vẫn trả 200 vì đường cùng
 ## 2. Lệnh tái hiện & Truy vấn kiểm chứng (Copy-Paste)
 
 ```powershell
-Set-Location D:\Code\nh-router
-$PY = "C:\Python314\python.exe"
+Set-Location .
+$PY = "python.exe"
 $PY -m app.cli --json logs show req-a3c5d43d1ae64ae1bc03705cb5bfc663
 $PY -m app.cli --json logs trace req-a3c5d43d1ae64ae1bc03705cb5bfc663 --compact
 Invoke-RestMethod -Uri 'http://127.0.0.1:8000/health' -TimeoutSec 4 | Select-Object version,status
@@ -45,7 +45,7 @@ print(c.execute('''select request_log_id,
   json_extract(wire_shape_json,'$.stages.upstream_req.item_types.reasoning')
   from diagnostic_events where event_code='NH_WIRE_TRACE'
   and request_log_id in (47579,47601,47608,47609,47615,47639) order by 1''').fetchall())
-'@ | C:\Python314\python.exe -
+'@ | python.exe -
 ```
 
 Tái hiện ngoại tuyến (đã chạy, `32/32` kịch bản khớp kỳ vọng): dựng `OfflineExchange` với lịch sử `reasoning` có `summary` nhưng thiếu `encrypted_content`, rồi chạy hai nhánh `live` và `buffered`. Xem mã ở §9.

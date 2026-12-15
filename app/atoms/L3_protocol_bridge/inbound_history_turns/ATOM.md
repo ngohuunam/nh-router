@@ -25,5 +25,5 @@ Passed: `16/16` ngoại tuyến, gồm phân loại item dùng chung.
 - `openai_responses` (`input`): `str`/rỗng/`None` trả `0`; với `list`, đếm số cụm liên tiếp (contiguous runs) các mục phía trợ lý (`message` có `role == "assistant"` kể cả thiếu `type`, `reasoning`, `function_call`, và các mục gọi công cụ Responses `*_call`/`mcp_approval_request`) ngăn cách bởi ranh giới không phải trợ lý (`user`/`system`/`developer`, `function_call_output`, `compaction`, `configuration_update`, `additional_tools`, `*_output`, `*_response`); loại trừ cụm cuối nếu chỉ gồm duy nhất 1 `message` `role == "assistant"` (bare prefill).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_inbound_history_turns.py tests/atoms/test_L3_inbound_adapter.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_inbound_history_turns.py tests/atoms/test_L3_inbound_adapter.py tests/atoms/test_arch_guard.py`
 - Passed: `15/15` (`test_L3_inbound_history_turns.py`, `6` test functions incl. `10` parametrized cases) + `17/17` (`test_L3_inbound_adapter.py`) + `10/10` (`test_arch_guard.py`) PASS (`2026-11-28 16:38`, `atom.py` `141` dòng)

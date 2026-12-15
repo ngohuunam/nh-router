@@ -20,5 +20,5 @@ Cung cấp các hàm kiểm tra và chuẩn hóa payload HTTP trước khi ghi v
 - Mở gói `error_script` khi là mapping `{"preset", "rules"}`, chuẩn hóa đủ mapping `6/7` lớp (kể cả `auto_lock_keys` / `custom_rules`) ngay cả khi thiếu `error_script_preset`, hoặc hợp nhất subset `ERROR_CLASSES` đi kèm `error_script_preset`; không mở rộng `{}` rỗng thành `"standard"` khi `preset == "custom"` và giữ nguyên các object sai schema như `{"bogus": []}` để bộ kiểm tra ném lỗi `400`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_catalog_validation.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4b_http_catalog_validation.py`
 - Passed: `4/4` PASS (`atom.py`: `97` lines)

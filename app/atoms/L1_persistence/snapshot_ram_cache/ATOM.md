@@ -32,7 +32,7 @@ Duy trì bản chụp định tuyến bất biến sâu (`RoutingSnapshot`) tron
 - `publish_snapshot` chỉ hoán đổi khi `force=True` hoặc lần đầu publish hoặc `(snapshot.version, snapshot.catalog_rev) > (current.version, current.catalog_rev)`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_snapshot_ram_cache.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_snapshot_ram_cache.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `15/15` (`test_L1_snapshot_ram_cache.py`)
 
 ## Audit regression contract (2026-12-02)

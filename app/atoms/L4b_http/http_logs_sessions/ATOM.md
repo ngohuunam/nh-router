@@ -22,5 +22,5 @@ Cung cấp HTTP endpoints `/api/logs/sessions` (tổng hợp phiên có lọc th
 - Tự động loại bỏ `session_id` khỏi `flt` trong `/api/logs/sessions/{session_id}/turns` để tránh trùng tham số với path param.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_logs_sessions.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4b_http_logs_sessions.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `2/2` (`test_L4b_http_logs_sessions.py`) PASS

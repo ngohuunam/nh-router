@@ -4,7 +4,7 @@
 
 - Ngày điều tra: `2026-12-07`; yêu cầu: điều tra `req-3675bda308bb4100875b90f31bb4507b`.
 - Bản ghi: `RL 28442`; session `4e369311-ad14-4d9b-9109-b6fe85fe43f7`; turn `turn_5_db19d55d`; client `cli-zcode`; template `tpl-code-auditor`; routing version `50`.
-- Tuyến thực tế: client `openai_responses` → upstream `openai`, provider `prov-api-trungdungth-top`, leg `td-1`, model `deepseek-v4.1-flash`; `tap_mode=False`.
+- Tuyến thực tế: client `openai_responses` → upstream `openai`, provider `prov-example-relay`, leg `td-1`, model `deepseek-v4.1-flash`; `tap_mode=False`.
 - Attempt upstream `ATT 34117`: bắt đầu `2026-12-07T21:31:54.702+07:00`; request log chốt `21:32:22.845+07:00`. Tổng latency `28158.0947 ms`; latency attempt `28069.4071 ms`.
 - Phạm vi: đọc CLI/log/SQLite `mode=ro`, tra source và probe tổng hợp offline; chỉ thêm hồ sơ và chỉ mục. Không gọi upstream, giải mã secret, sửa DB/catalog/runtime/source hoặc restart/reload daemon.
 - Source đối chiếu: HEAD `7cf85bb2c2b8c042541e8fa0ea275b31f14ea204`, kèm working tree đang có thay đổi `time_lock`/version/UI từ trước phiên. Graphify cùng HEAD; file dirty được đọc trực tiếp khi liên quan. Đây là bằng chứng source tại thời điểm điều tra, không chứng nhận revision code đang nằm trong RAM của daemon.
@@ -47,7 +47,7 @@ Cả hai observer có `terminal_seen=true`, `has_usage=false`, `anomalies=[]`, `
 
 - Request lỗi không có usage, input/output/cached tokens đều được ghi `0`: tỷ lệ cache của request này là **N/A**, không phải `0%`. Không có bằng chứng về phí thực tế phía provider.
 - `warning_count=1`, `drift_count=0`; cảnh báo WARNING thuộc gate XING-2. `chat_tools_with_reasoning_unsupported` là INFO, cũng xuất hiện trên các request `td-1` thành công trước/sau.
-- Producer của INFO nằm ở [openai_chat.py](D:/Code/protocol-bridge/src/protocol_bridge/openai_chat.py#L183): khi target không cho reasoning cùng tools, normalizer có thể đặt `reasoning_effort="none"` nếu target cho phép `none`. Việc wire shape vẫn có key `reasoning_effort` không chứng minh giá trị non-none được gửi.
+- Producer của INFO nằm ở [openai_chat.py](<protocol-bridge>/src/protocol_bridge/openai_chat.py#L183): khi target không cho reasoning cùng tools, normalizer có thể đặt `reasoning_effort="none"` nếu target cho phép `none`. Việc wire shape vẫn có key `reasoning_effort` không chứng minh giá trị non-none được gửi.
 - [bridge_diagnostics](../../../app/atoms/L3_protocol_bridge/bridge_diagnostics/atom.py#L175) gắn nhãn stage theo attempt stream; [stream_live_sse](../../../app/atoms/L3_protocol_bridge/stream_live_sse/atom.py#L213) phát tập warning đã gom ở cuối stream. Nhãn stage `stream` không chứng minh parser stream vừa thay đổi request đã gửi. Chưa có bằng chứng INFO này gây terminal lỗi.
 
 ## 3. Vì sao chuyển từ XING-2 sang td-1, rồi dừng
@@ -58,7 +58,7 @@ Nguyên nhân XING-2 bị khóa đã có từ `RL 28440` (`req-a8514863580d4cc28
 
 1. `ATT 34111`: XING-2 HTTP `500`, `INTERNAL_ERROR`, `Failed to validate API key`, action `retry`.
 2. `ATT 34112`: XING-2 HTTP `400`, `session_turn_limit_exceeded`, message nêu rõ phiên đã đạt **100 model turns**; phân loại `turn_limit`, action `next_leg`.
-3. Diagnostic `76004` lúc `21:28:10.905+07` ghi `NH_TURN_LIMIT_REACTIVE`, scope `provider`, `limit_scope=session`, provider `prov-xingchi-api`.
+3. Diagnostic `76004` lúc `21:28:10.905+07` ghi `NH_TURN_LIMIT_REACTIVE`, scope `provider`, `limit_scope=session`, provider `prov-example-relay`.
 4. td-1 thành công ở `ATT 34113`; request tiếp `RL 28441` và request đang điều tra đều gặp gate XING-2 đã ghi nhớ.
 
 [turn_limit_policy](../../../app/atoms/L2_domain/turn_limit_policy/atom.py#L108) ưu tiên cờ exhausted trước numerical limit; [turn_session_tracker](../../../app/atoms/L1_persistence/turn_session_tracker/atom.py#L226) ghi exhausted theo session. Không phải router tự xoay key vì một lỗi stream.
@@ -87,7 +87,7 @@ Catalog đọc trong phiên cho provider XING-2 là `max_requests_per_turn=105`,
 | 28451 | 21:35:35.817 | td-1 | 200 | 0 / 248310 | 0% | 129388.7338 |
 | 28458 | 21:36:39.283 | td-1 | 200 | 15000 / 263687 | 5.6886% | 58235.7605 |
 
-- Tất cả mẫu có prefix `a6a4ac76f0fc74cace4c8728b30305c4`. XING-2 dùng fingerprint `e2137ebb583010fa`; các mẫu td-1 cùng fingerprint `d060ccfb92730aa8`, bao gồm hai success sau lỗi. `provider_request_id` của các mẫu td-1 rỗng.
+- Tất cả mẫu có prefix `a6a4ac76f0fc74cace4c8728b30305c4`. XING-2 dùng fingerprint `e213…`; các mẫu td-1 cùng fingerprint `d060…`, bao gồm hai success sau lỗi. `provider_request_id` của các mẫu td-1 rỗng.
 - Cache biến thiên từ trước lỗi trên XING-2 và thấp ngay hai success đầu td-1. Không có usage target để đo cache; chưa chứng minh lỗi này làm cache giảm, đổi key hoặc provider đổi pool. Prefix hash giống nhau không chứng minh toàn payload giống nhau.
 - Hai success sau có INFO reasoning giống target. `RL 28451` upstream `255` events/client `264`, usage và `response.completed`, anomalies rỗng; `RL 28458` upstream `386`/client `394`, usage và completion, anomalies rỗng. Cả hai shield replay `non_holdable` ở reasoning. Lỗi td-1 không liên tục trong mẫu hiện có.
 - `RL 28440`: upstream `405` events/client `413`; `RL 28441`: `943`/`960`, đủ finish/usage/DONE và client completion. `RL 28439` là terminal `response.failed` của XING-2 sau 25 events, không sequence anomaly; không gộp nó thành lỗi td-1.
@@ -95,7 +95,7 @@ Catalog đọc trong phiên cho provider XING-2 là `max_requests_per_turn=105`,
 
 ## 5. Đối chiếu source và hai chế độ stream — IR-03
 
-Child `stream-review` thực hiện probe Python stdin `-B`, không tạo file/DB/network; import package thực từ `D:\Code\protocol-bridge\src\protocol_bridge\__init__.py`. Dữ liệu **tổng hợp**, không phải raw SSE của incident: role + 18 tool deltas + terminal cùng type/code/message nêu trên; payload công cụ giả, kích thước không dùng thay log live.
+Child `stream-review` thực hiện probe Python stdin `-B`, không tạo file/DB/network; import package thực từ `<protocol-bridge>\src\protocol_bridge\__init__.py`. Dữ liệu **tổng hợp**, không phải raw SSE của incident: role + 18 tool deltas + terminal cùng type/code/message nêu trên; payload công cụ giả, kích thước không dùng thay log live.
 
 | Kiểm chứng | Replay, Responses client ← Chat | Tap, Chat client ← Chat |
 |---|---|---|
@@ -118,8 +118,8 @@ Source chính đã đối chiếu:
 - [live generator](../../../app/atoms/L3_protocol_bridge/stream_live_sse/atom.py#L89) giữ/thay terminal và phát một lỗi chuẩn hóa tại `123–136`; [post-byte outcome](../../../app/atoms/L3_protocol_bridge/stream_post_byte_outcome/atom.py#L55) áp script `stream_error`.
 - [shared classifier](../../../app/atoms/L3_protocol_bridge/stream_terminal_error/atom.py#L15) đã nhận `upstream_error`; [formatter](../../../app/atoms/L3_protocol_bridge/stream_terminal_error/atom.py#L59) giữ original code ở `upstream_code`. Replay tổng hợp phát `event: error` với `code=server_error`, `upstream_code=upstream_error`, message mở đầu `502 upstream stream failed:`; tap Chat phát object `error` tương ứng.
 - [buffered consumer](../../../app/atoms/L3_protocol_bridge/stream_buffered_recovery/atom.py#L62), [failure policy](../../../app/atoms/L3_protocol_bridge/stream_recovery_budget/atom.py#L67), [policy selection](../../../app/atoms/L3_protocol_bridge/stream_recovery_budget/atom.py#L120), [bounded send](../../../app/atoms/L3_protocol_bridge/stream_recovery_budget/atom.py#L154).
-- [translator creation](D:/Code/protocol-bridge/src/protocol_bridge/__init__.py#L395) dùng `tap_mode = (src_proto == dst_proto) and not unalias_tools`; [tap feed](D:/Code/protocol-bridge/src/protocol_bridge/turn_state.py#L430) vẫn parse/observe trước passthrough, [finalize](D:/Code/protocol-bridge/src/protocol_bridge/turn_state.py#L457) không commit sidecar khi lỗi.
-- [wire observer](D:/Code/protocol-bridge/src/protocol_bridge/wire_trace.py#L562) không đòi success lifecycle/healing khi `is_error=True`; [sequence check](D:/Code/protocol-bridge/src/protocol_bridge/wire_trace.py#L380) độc lập. Chat frames không có Responses `sequence_number` để regression.
+- [translator creation](<protocol-bridge>/src/protocol_bridge/__init__.py#L395) dùng `tap_mode = (src_proto == dst_proto) and not unalias_tools`; [tap feed](<protocol-bridge>/src/protocol_bridge/turn_state.py#L430) vẫn parse/observe trước passthrough, [finalize](<protocol-bridge>/src/protocol_bridge/turn_state.py#L457) không commit sidecar khi lỗi.
+- [wire observer](<protocol-bridge>/src/protocol_bridge/wire_trace.py#L562) không đòi success lifecycle/healing khi `is_error=True`; [sequence check](<protocol-bridge>/src/protocol_bridge/wire_trace.py#L380) độc lập. Chat frames không có Responses `sequence_number` để regression.
 
 Probe capability riêng xác nhận default `supports_chat_tools_with_reasoning=false`: wire có `reasoning_effort="none"`, request warnings chứa INFO trên, stream initial warnings rỗng. Khi bật support trong dữ liệu tổng hợp: wire effort `high`, warnings rỗng. Đây là kiểm chứng normalizer offline, không thay catalog/provider thực.
 
@@ -133,7 +133,7 @@ Hợp đồng tại [STREAM-RECOVERY](../../backend/STREAM-RECOVERY.md): live đ
 
 1. **Thử lại lượt bị lỗi trên cùng td-1/key** qua client, chỉ sau khi client đã kết thúc response lỗi; xem lại tool call nào thực sự đã chạy trước khi gửi lại. Hai success cùng session/key sau target hỗ trợ đây là sự cố tạm thời. Không cần đổi source/catalog. Giữ cache identity; áp dụng cho cả tap/replay, không nối vào response SSE đang mở.
 2. **Gửi lỗi cho nhà cung cấp** kèm timestamp, model và body request ID nêu ở §2, nhờ tra lỗi smart-route nội bộ. Đây là đề xuất thao tác vận hành; phiên này không gửi liên hệ ra ngoài.
-3. **Rà trần phiên XING-2** trong catalog `prov-xingchi-api`: nếu xác nhận hợp đồng provider là 100 lượt, đề nghị `max_requests_per_turn=100`, `allow_requests_per_turn=99`, `turn_limit_scope=session` thay cấu hình hiện đọc `105/104`. Cập nhật qua CLI catalog sau kiểm tra chính sách, không sửa SQLite trực tiếp. Đây là thay đổi tránh thêm lần từ chối ở sát trần, không chữa terminal td-1. Failover sớm một lượt có thể đổi cache/issuer; đánh đổi phải được chấp nhận. Gate áp dụng trước dispatch nên cùng tác động ở hai mode.
+3. **Rà trần phiên XING-2** trong catalog `prov-example-relay`: nếu xác nhận hợp đồng provider là 100 lượt, đề nghị `max_requests_per_turn=100`, `allow_requests_per_turn=99`, `turn_limit_scope=session` thay cấu hình hiện đọc `105/104`. Cập nhật qua CLI catalog sau kiểm tra chính sách, không sửa SQLite trực tiếp. Đây là thay đổi tránh thêm lần từ chối ở sát trần, không chữa terminal td-1. Failover sớm một lượt có thể đổi cache/issuer; đánh đổi phải được chấp nhận. Gate áp dụng trước dispatch nên cùng tác động ở hai mode.
 
 **Phương án khuyến nghị trước mắt:** giữ live và key hiện tại, thử lại cùng cặp sau terminal; tra provider nếu tái diễn. Không xoay/cooldown key chỉ vì một lỗi này.
 
@@ -171,7 +171,7 @@ Giữ `stream_error:stop` của live sau nội dung; giữ shield caps, sequence
 - Diagnostics chính `76035..76039`; turn-limit reactive `76004`; success sau `76098..76100`, `76135..76137`.
 - Log JSONL target chỉ lặp gate warning và INFO reasoning; không có raw SSE để byte-replay. Không coi hai file log là hai failure độc lập.
 - Probe child tại §5 dùng package/translator/router thật với dữ liệu tổng hợp; source/offline, không live rollout. Request normalization và cảnh báo capability được đối chiếu với producer, không suy từ wire keys.
-- Guard tài liệu sau khi lưu hồ sơ/chỉ mục: `C:\Python314\python.exe -m pytest -v tests/test_design_spec.py` → **15 passed in 1.31s**, gồm version single-source-of-truth và investigation system/cases synced. Kiểm bổ sung: đủ 9 mục theo thứ tự, toàn bộ local links của hồ sơ tồn tại, `git diff --check -- docs/investigations/INDEX.md` sạch. Guard này không chứng nhận nội dung forensic hoặc receipt client.
+- Guard tài liệu sau khi lưu hồ sơ/chỉ mục: `python.exe -m pytest -v tests/test_design_spec.py` → **15 passed in 1.31s**, gồm version single-source-of-truth và investigation system/cases synced. Kiểm bổ sung: đủ 9 mục theo thứ tự, toàn bộ local links của hồ sơ tồn tại, `git diff --check -- docs/investigations/INDEX.md` sạch. Guard này không chứng nhận nội dung forensic hoặc receipt client.
 - Liên quan: [INV-20261207-002](INV-20261207-002-xing2-postcommit-sequence-regression-cache-variance.md), [INV-20261207-001](INV-20261207-001-xing2-oversized-prelude-stream-read-error.md), [INV-20261129-002](INV-20261129-002-xing5-turn-limit-failover-to-cli1-404-misclassified.md). Không áp sequence drift của các ca cũ lên error frame td-1 hiện tại.
 
 ## 9. Điều kiện dừng; Chưa làm / Chưa verify

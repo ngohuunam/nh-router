@@ -23,5 +23,5 @@ P08 ghi nhận mốc headers khi ASGI gửi thành công `http.response.start`. 
 ## 4. Kiểm chứng
 - Passed: `11/11` (2026-12-14), 87 dòng. RED tái hiện comment thừa khi bridge đã chốt trong lúc gửi headers. GREEN kiểm tra thêm trường hợp ngắt giữa lần gửi comment đầu tiên, ghi nhận headers nhưng chưa đếm heartbeat.
 - P08 đạt `8/8` ca trong `tests/integration/test_unified_recovery_http.py` với ASGI, MockTransport và SQLite tạm. Bao phủ retry thành công ở cả hai chế độ, lỗi 401/504 sau heartbeat, ngắt trong lúc đọc hoặc chờ retry khi bật và tắt heartbeat. Chưa thử trên mạng live.
-- Passed: `9/9` (2026-12-13), 86 dòng. `C:/Python314/python.exe -m pytest -q tests/atoms/test_L4b_http_proxy_heartbeat.py`. Bốn giao thức giữ `upstream_code`, mỗi lỗi sau headers chỉ một terminal. Bao phủ chờ log, hủy, send lỗi và deadline. Guard B1–B9 PASS.
+- Passed: `9/9` (2026-12-13), 86 dòng. `python.exe -m pytest -q tests/atoms/test_L4b_http_proxy_heartbeat.py`. Bốn giao thức giữ `upstream_code`, mỗi lỗi sau headers chỉ một terminal. Bao phủ chờ log, hủy, send lỗi và deadline. Guard B1–B9 PASS.
 - Thử riêng bằng `httpx.MockTransport` với OpenAI Python 1.12.0 và Anthropic Python 0.84.0. Hai comment liên tiếp chưa tạo sự kiện SDK. Delta thật tạo kết quả đầu tiên. Chưa xác nhận timeout của client hoặc mạng live.

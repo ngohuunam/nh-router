@@ -5,7 +5,7 @@
 | Mốc chốt | 2026-12-14 15:45:54Z / 22:45:54 +07:00, RL 46079, diagnostic 135669 |
 | Request mẫu | `req-cd294c9c9c1b4aa9a8f2ededa1821a24`, RL 46072, ATT 57502, diagnostic 135621, 135623, 135624, 135627 |
 | Phiên và lượt | `session-901b3751-1c0d-47a2-a3d4-41d691a1546a`, `turn_8_00cf1023` |
-| Tuyến | `cli-dsh` / `tpl-dsh` → XING-8 / `prov-xingchi-api` / `gpt-6.3-astra` |
+| Tuyến | `cli-dsh` / `tpl-dsh` → XING-8 / `prov-example-relay` / `gpt-6.3-astra` |
 | Sự kiện | `NH_HISTORY_TURNS`, `NH_ISSUER_REPLAY`, HTTP 200, router 0.8.14 |
 | Phán quyết | Chưa phân định quy tắc đếm của upstream sau nén. Giữ chế độ chỉ đo. |
 
@@ -75,7 +75,7 @@ for target in (45829,46011,46072):
           max(r[2] for r in rows), sum(r[3] or 0 for r in rows), sum(r[4] or 0 for r in rows),
           {r[5] for r in rows}, len({r[6] for r in rows if r[6]}), sum(r[7] for r in rows))
 c.close()
-'@ | C:\Python314\python.exe -
+'@ | python.exe -
 ```
 
 ## 3. Số liệu thực đo và chuỗi lân cận
@@ -127,4 +127,4 @@ Tra cứu sự kiện client cho hai phiên hết thời gian chờ. Phiên ch�
 
 ## 9. Kiểm chứng ngoại tuyến
 
-`C:\Python314\python.exe -m pytest -q tests/test_design_spec.py` đạt 15/15 ca. Chạy lại truy vấn §2 trên SQLite chỉ đọc tái hiện đủ 16 kết quả ghép, 3 lần dựng lại và 4 request dừng trước khi gửi.
+`python.exe -m pytest -q tests/test_design_spec.py` đạt 15/15 ca. Chạy lại truy vấn §2 trên SQLite chỉ đọc tái hiện đủ 16 kết quả ghép, 3 lần dựng lại và 4 request dừng trước khi gửi.

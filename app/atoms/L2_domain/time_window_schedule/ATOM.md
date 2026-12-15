@@ -19,6 +19,6 @@ Verified At: 2026-11-23 06:34
 - Khung giờ qua đêm (`22 -> 04`) được tách thành tối đa 2 khoảng UTC trước khi kiểm tra giao nhau.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_time_window_schedule.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_time_window_schedule.py`
 - Passed: `2/2` (`test_L2_time_window_schedule.py`) (`atom.py` 136` lines)
 - Chưa verify: Chạy kèm `test_arch_guard.py` sau khi Worker 2B/2C hoàn tất.

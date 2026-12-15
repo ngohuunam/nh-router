@@ -27,5 +27,5 @@ Xuất khẩu trong `__init__.py` (`__all__`):
 - Mọi tham số sai định dạng (`cache_status`, `since`/`until`, `severity`, `status_code`, `config_version`, boolean, numeric, `sort_by`, `turn_scope`) đều trả HTTP `400` qua `to_http_error`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_logs_filter_params.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4b_http_logs_filter_params.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `5/5` (`test_L4b_http_logs_filter_params.py`) PASS

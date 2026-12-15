@@ -23,6 +23,6 @@ Chuẩn hóa hostname/IDNA, phân tích IPv4/IPv6 literal (bao gồm IPv4-mapped
 - DNS rỗng hoặc lỗi `OSError` / IP không hợp lệ đều ném `SsrfBlockedError(code="dns_resolution_failed")`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L0_ssrf_ip_policy.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L0_ssrf_ip_policy.py`
 - Passed: `2/2` (`test_L0_ssrf_ip_policy.py`) + `10/10` (`test_arch_guard.py`) (`atom.py` 209` lines)
 - Chưa verify: Chạy kèm `test_arch_guard.py` sau khi Worker 2B/2C hoàn tất.

@@ -30,5 +30,5 @@ Chuẩn bị ngữ cảnh correlation kèm `active_secrets` đã giải mã (`bi
 - `0.7.14`: `prepare_attempt_wire` ghi zero-content VISION `client_req` ngay trước và `upstream_req` ngay sau `translate_for_attempt`. Đây là snapshot chuẩn bị, chưa xác nhận network dispatch; payload sau RC11 không nằm trong phép đo. Không thay `tx`, cache identity hay xử lý lỗi. [Hợp đồng](../../../../docs/backend/VISION-REQUEST-TELEMETRY.md).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_upstream_attempt_io.py tests/atoms/test_L3_upstream_http_executor.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_upstream_attempt_io.py tests/atoms/test_L3_upstream_http_executor.py`
 - Passed: `8/8` (`test_L3_upstream_attempt_io.py`) + `23/23` (`test_L3_upstream_http_executor.py`) PASS (`2026-11-25`, `atom.py`: `236` lines)

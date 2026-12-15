@@ -206,8 +206,8 @@ Thêm trường `issuer_lock` vào `SESSION-CONTINUITY.md` §4 (không đổi RE
 Chạy:
 
 ```powershell
-cd d:\Code\nh-router
-C:\Python314\python.exe -m pytest -q tests/atoms/test_L3_replay_route.py tests/atoms/test_L3_responses_replay.py tests/atoms/test_L3_continuity_route.py
+cd .
+python.exe -m pytest -q tests/atoms/test_L3_replay_route.py tests/atoms/test_L3_responses_replay.py tests/atoms/test_L3_continuity_route.py
 ```
 
 Không được `pytest.skip()`; exit 5 = FAIL.
@@ -240,7 +240,7 @@ Không được `pytest.skip()`; exit 5 = FAIL.
 4. Thêm `drop_ciphertext` (N2) + nhánh `context()` + event (N3).
 5. GREEN toàn bộ test §7 + `tests/atoms/test_arch_guard.py`.
 6. Bump `0.8.21` ở 3 nguồn + docs theo `AGENTS.md` §0.1; rebuild `ui/dist/` (chỉ đổi version).
-7. `C:\Python314\python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/ -k "not test_b10_ui_untouched"`.
+7. `python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/ -k "not test_b10_ui_untouched"`.
 8. Cập nhật `docs/backend/SESSION-CONTINUITY.md` §4/§14 + `LOGGING-SPEC.md` §3.3 + `CHANGELOG.md#0821--2026-12-15`.
 9. Viết `INV-20261215-006` nếu phát hiện mới trong lúc code; cập nhật `INDEX.md`.
 10. Không commit khi chưa được lệnh.
@@ -312,7 +312,7 @@ setx NH_RESPONSES_REPLAY_FALLBACK_CLIENTS "cli-dsh,cli-zcode"
 ### 13.3 Kiểm chứng runtime (bắt buộc sau khi restart)
 
 ```powershell
-C:\Python314\python.exe -c "from app.config import get_settings as g; s=g(); print('replay:', s.responses_replay_clients); print('cold:', s.responses_cold_resume_clients); print('fallback:', getattr(s,'responses_replay_fallback_clients','CHUA CO FIELD'))"
+python.exe -c "from app.config import get_settings as g; s=g(); print('replay:', s.responses_replay_clients); print('cold:', s.responses_cold_resume_clients); print('fallback:', getattr(s,'responses_replay_fallback_clients','CHUA CO FIELD'))"
 ```
 
 Kỳ vọng (bản đã vá):
@@ -328,9 +328,9 @@ Nếu in `CHUA CO FIELD` → router đang chạy bản **chưa vá**; khi đó 3
 ### 13.4 Kiểm chứng sau khi vá (offline, không cần mạng)
 
 ```powershell
-cd d:\Code\nh-router
-C:\Python314\python.exe -m pytest -q tests/atoms/test_L3_replay_route.py tests/atoms/test_L3_responses_replay.py
-C:\Python314\python.exe -m pytest -q tests/test_design_spec.py
+cd .
+python.exe -m pytest -q tests/atoms/test_L3_replay_route.py tests/atoms/test_L3_responses_replay.py
+python.exe -m pytest -q tests/test_design_spec.py
 ```
 
 Sau khi tái hiện lượt lỗi bằng client dsh: log phải có `NH_REPLAY_DEGRADED` (một lần) thay vì `NH_REQUEST_DEADLINE_PRESSURE` + `replay_blocked_reason=invalid_history`.

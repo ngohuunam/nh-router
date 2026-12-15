@@ -3,9 +3,9 @@
 > **Version:** `v0.4.0` (`nh-router v0.3.0-greenfield` + `protocol-bridge v1.0.0`)
 > **Status:** `IMPLEMENTED` (Hoàn tất triển khai `P0–P5`: `99/99` Micro-Atoms `APPROVED`, `Rule B1–B10` PASS)
 > **Date:** `2026-11-24`
-> **Companion Specification (100% Authoritative):** `d:\Code\nh-router\docs\backend\LOGGING-SPEC.md`
-> **Target Scope:** Chỉ sửa mã nguồn và test trong `d:\Code\nh-router` (KHÔNG sửa `D:\Code\protocol-bridge`, KHÔNG sửa `d:\Code\nh-router\ui\` theo `Rule B10`).
-> **Architecture Guards:** `d:\Code\nh-router\AGENTS.md`, `d:\Code\nh-router\docs\backend\ATOM-DEV-GUIDE.md`, `d:\Code\nh-router\tests\atoms\test_arch_guard.py` (`B1–B10`).
+> **Companion Specification (100% Authoritative):** `.\docs\backend\LOGGING-SPEC.md`
+> **Target Scope:** Chỉ sửa mã nguồn và test trong `.` (KHÔNG sửa `<protocol-bridge>`, KHÔNG sửa `.\ui\` theo `Rule B10`).
+> **Architecture Guards:** `.\AGENTS.md`, `.\docs\backend\ATOM-DEV-GUIDE.md`, `.\tests\atoms\test_arch_guard.py` (`B1–B10`).
 
 ---
 
@@ -13,7 +13,7 @@
 1. [§1. Lộ trình Triển khai Theo Pha (`P0–P5`) & Lệnh Kiểm Chứng Copy-Paste](#1-lộ-trình-triển-khai-theo-pha-p0p5--lệnh-kiểm-chứng-copy-paste)
 2. [§2. Phân rã Micro-Atom `B1–B10` (`L0–L4b`, `app/config.py`, `app/cli/tray.py`, `app/main.py`)](#2-phân-rã-micro-atom-b1b10-l0l4b-appconfigpy-appclitraypy-appmainpy)
 3. [§3. Kế hoạch Cập nhật Schema Guard, TDD Tests & Lệnh Chạy (`tests/atoms/`, `tests/integration/`)](#3-kế-hoạch-cập-nhật-schema-guard-tdd-tests--lệnh-chạy-testsatoms-testsintegration)
-4. [§4. Đề xuất Cải tiến Tùy chọn cho `D:\Code\protocol-bridge` (Không sửa trong đợt này)](#4-đề-xuất-cải-tiến-tùy-chọn-cho-dcodeprotocol-bridge-không-sửa-trong-đợt-này)
+4. [§4. Đề xuất Cải tiến Tùy chọn cho `<protocol-bridge>` (Không sửa trong đợt này)](#4-đề-xuất-cải-tiến-tùy-chọn-cho-dcodeprotocol-bridge-không-sửa-trong-đợt-này)
 5. [§5. Điều kiện Dừng, Bẫy Kỹ thuật & Dấu hiệu Hỏng](#5-điều-kiện-dừng-bẫy-kỹ-thuật--dấu-hiệu-hỏng)
 6. [§6. Mục "Chưa làm / Chưa verify" (Planning-Only Baseline `2026-11-24`)](#6-mục-chưa-làm--chưa-verify-planning-only-baseline-2026-11-24)
 
@@ -25,49 +25,49 @@ Tuân thủ quy trình TDD 5 bước của từng atom (`SPECIFIED` → `TEST_RE
 
 | Pha | Tên Pha & Mục tiêu | Atoms Mới | Atoms / Modules Sửa Đổi | Điều kiện Hoàn tất Gate |
 |---|---|---|---|---|
-| **P0** | **Foundation Correlation, Redaction & Config** (`L0` + `app/config.py`) | `L0_foundation/log_correlation` | `d:\Code\nh-router\app\config.py`, `L0_foundation/crypto_aead` | `test_L0_log_correlation.py`, `test_L0_crypto_aead.py` (`?apikey=`/`?auth=`/short Bearer/`_DICT_KEYS`) + `test_arch_guard.py` (`B1–B6`, `B8–B10`) PASS; cô lập `ContextVar` & `_ACTIVE_SECRETS` giữa >= 10 `asyncio` tasks song song. |
+| **P0** | **Foundation Correlation, Redaction & Config** (`L0` + `app/config.py`) | `L0_foundation/log_correlation` | `.\app\config.py`, `L0_foundation/crypto_aead` | `test_L0_log_correlation.py`, `test_L0_crypto_aead.py` (`?apikey=`/`?auth=`/short Bearer/`_DICT_KEYS`) + `test_arch_guard.py` (`B1–B6`, `B8–B10`) PASS; cô lập `ContextVar` & `_ACTIVE_SECRETS` giữa >= 10 `asyncio` tasks song song. |
 | **P1** | **SQLite Schema, Migrations, Repos & Non-Blocking Writer** (`L1`) | `L1_persistence/schema_logging_ddl`, `L1_persistence/repo_logs_diagnostics`, `L1_persistence/sqlite_log_writer` | `sqlite_tx`, `schema_statements`, `schema_ddl`, `repo_logs_write`, `repo_logs_query`, `repo_logs_tags_wallet`, `repo_logs_metrics` | `schema_statements` đạt `19` `EXPECTED_TABLES`, `23` post-init `EXPECTED_INDEXES` (`14 + 9`), `41` `DDL_STATEMENTS` (`19` tables + `22` non-migrated indexes), `20` `_GREENFIELD_COLUMN_MIGRATIONS`; `idx_logs_trace` chạy trong `migrate_schema()` **strictly AFTER** `ALTER TABLE request_logs ADD COLUMN trace_id` + `UPDATE request_logs SET user_prompt = '' WHERE user_prompt != ''` trong `0001_logging_v040`; `AsyncSqliteLogWriter` (`WeakKeyDictionary` + post-commit SSE + `wal_checkpoint` ngoài `transaction()`) PASS. |
 | **P2** | **Domain Decision Visibility** (`L2`) | *(không thêm atom mới)* | `routing_candidate_picker`, `billing_pricing_resolver`, `error_script_engine` | `RouteSelection.reason` không còn rỗng khi chọn leg thành công; `RequestCostSummary.to_log_fields()` giữ `billing_certainty`; `cap_reached` truyền ra `AttemptTrace`. |
 | **P3** | **Protocol-Bridge Event Pipeline, Stream & Zero-Content** (`L3`) | `L3_protocol_bridge/log_event_pipeline` | `bridge_diagnostics` (1-way `-> log_event_pipeline`), `inbound_session_freeze`, `outbound_translator`, `upstream_exec_types`, `upstream_attempt_io`, `upstream_http_probe`, `upstream_http_executor`, `upstream_stream_outcome`, `stream_live_sse`, `stream_sse_consumer`, `stream_and_response_bridge`, `stream_log_flusher` | Sửa dứt điểm `G01–G09`: `user_prompt=""`, `to_attempt_dict()` giữ 8 field mới qua `serialize_attempt_for_db`, `sidecar_ttl_expired`/`sidecar_lru_evicted` thường tách khỏi per-request collector (`G04`/`G05`), `_PrimedStreamIter` re-bind `bind_log_context` cho chunk `2..N`, `RC11` re-bind `attempt_no = len(attempts) + 1`, `NH_CLIENT_DISCONNECTED` (`499`, `final_error`) vs `NH_STREAM_INCOMPLETE` (`ERROR`), `tr.terminal_error` + `ProtocolBridgeError.args[0]` redact, non-blocking flush (`G06`), 5 canary invariants PASS. |
 | **P4A** | **Agent-First CLI & Windows Tray Logging** (`L4a_cli` + `app/cli/tray.py`) | `L4a_cli/cli_logs_diagnostics` | `cli_runtime_core`, `cli_logs_ask`, `cli_system_commands`, `cli_tray_daemon`, `cli_tray_platform`, `app/cli/tray.py` *(giữ `cli_tray_app` 249L UNMODIFIED)* | `nhctl logs trace <req_or_trace> [--compact|--full]`, `diagnostics`, `system --json`, `logs turns` không `TypeError`, `open_cli_ro_db()` (`?mode=ro`), `nhctl doctor --json` PASS; `SKILL.md` giữ nguyên 22 rows (`test_b7_skill_tool_cli_parity` PASS); Tray `nh-router-tray.log` + `excepthook` qua `app/cli/tray.py` -> `cli_tray_platform` PASS. |
 | **P4B** | **Additive Read-Only HTTP & Pre-Bridge Audit** (`L4b_http`) | `L4b_http/http_logs_diagnostics` | `http_proxy`, `http_control_support`, `http_routing`, `http_routing_drafts`, `http_agent_gateway`, `http_catalog`, `http_catalog_legs`, `http_catalog_keys`, `http_clients` | `GET /api/logs/requests/{id}/diagnostics` (có fallback `diagnostic_events`), `GET /api/logs/diagnostics`, `GET /api/logs/system` PASS; pre-bridge `400/401/403/413/500/503` & toàn bộ 7 control-plane mutation routers ghi `NH_CTRL_MUTATION` vào SQLite; `L4b_http` không import `sqlite3`, mỗi `atom.py <= 120L`; `ui/` untouched (`Rule B10`). |
-| **P5** | **Lifespan Integration, Retention & Full Conformance Verification** (`app/main.py` + `tests/integration/`) | *(không thêm atom mới)* | `d:\Code\nh-router\app\main.py`, `tests/integration/*` | `NH_SYS_STARTUP`, `NH_SYS_CAPABILITY_AUDIT`, `NH_SYS_SIDECAR_SUMMARY`, `NH_SYS_RETENTION_PURGE` + `PRAGMA wal_checkpoint(TRUNCATE)` ngoài `transaction()`, `NH_SYS_SHUTDOWN` (`flush_and_close`) PASS; full suite (`628+` tests + tests mới) PASS 100%. |
+| **P5** | **Lifespan Integration, Retention & Full Conformance Verification** (`app/main.py` + `tests/integration/`) | *(không thêm atom mới)* | `.\app\main.py`, `tests/integration/*` | `NH_SYS_STARTUP`, `NH_SYS_CAPABILITY_AUDIT`, `NH_SYS_SIDECAR_SUMMARY`, `NH_SYS_RETENTION_PURGE` + `PRAGMA wal_checkpoint(TRUNCATE)` ngoài `transaction()`, `NH_SYS_SHUTDOWN` (`flush_and_close`) PASS; full suite (`628+` tests + tests mới) PASS 100%. |
 
-### Lệnh Kiểm Chứng Copy-Paste Cho Từng Pha (`PowerShell`, `cwd = d:\Code\nh-router`)
+### Lệnh Kiểm Chứng Copy-Paste Cho Từng Pha (`PowerShell`, `cwd = .`)
 
 ```powershell
 # Pha P0 — Foundation Correlation, Crypto Redaction & Architecture Guards
-cd d:\Code\nh-router
-C:\Python314\python.exe -m pytest -v tests/atoms/test_L0_log_correlation.py tests/atoms/test_L0_crypto_aead.py tests/atoms/test_arch_guard.py
+cd .
+python.exe -m pytest -v tests/atoms/test_L0_log_correlation.py tests/atoms/test_L0_crypto_aead.py tests/atoms/test_arch_guard.py
 
 # Pha P1 — SQLite 19-Table Schema, Migrations, Repos & AsyncSqliteLogWriter
-cd d:\Code\nh-router
-C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_schema_logging_ddl.py tests/atoms/test_L1_schema_statements.py tests/atoms/test_L1_schema_ddl.py tests/atoms/test_L1_sqlite_tx.py tests/atoms/test_L1_repo_logs_diagnostics.py tests/atoms/test_L1_sqlite_log_writer.py tests/atoms/test_L1_repo_logs_write.py tests/atoms/test_L1_repo_logs_query.py tests/atoms/test_L1_repo_logs_tags_wallet.py tests/atoms/test_L1_repo_logs_metrics.py tests/atoms/test_arch_guard.py
+cd .
+python.exe -m pytest -v tests/atoms/test_L1_schema_logging_ddl.py tests/atoms/test_L1_schema_statements.py tests/atoms/test_L1_schema_ddl.py tests/atoms/test_L1_sqlite_tx.py tests/atoms/test_L1_repo_logs_diagnostics.py tests/atoms/test_L1_sqlite_log_writer.py tests/atoms/test_L1_repo_logs_write.py tests/atoms/test_L1_repo_logs_query.py tests/atoms/test_L1_repo_logs_tags_wallet.py tests/atoms/test_L1_repo_logs_metrics.py tests/atoms/test_arch_guard.py
 
 # Pha P2 — Domain Decision Visibility
-cd d:\Code\nh-router
-C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_routing_candidate_picker.py tests/atoms/test_L2_billing_pricing_resolver.py tests/atoms/test_L2_error_script_engine.py tests/atoms/test_arch_guard.py
+cd .
+python.exe -m pytest -v tests/atoms/test_L2_routing_candidate_picker.py tests/atoms/test_L2_billing_pricing_resolver.py tests/atoms/test_L2_error_script_engine.py tests/atoms/test_arch_guard.py
 
 # Pha P3 — Protocol-Bridge Event Pipeline, Streaming, RC11 & Zero-Content
-cd d:\Code\nh-router
-C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_log_event_pipeline.py tests/atoms/test_L3_bridge_diagnostics.py tests/atoms/test_L3_inbound_session_freeze.py tests/atoms/test_L3_outbound_translator.py tests/atoms/test_L3_upstream_exec_types.py tests/atoms/test_L3_upstream_attempt_io.py tests/atoms/test_L3_upstream_http_probe.py tests/atoms/test_L3_upstream_http_executor.py tests/atoms/test_L3_upstream_stream_outcome.py tests/atoms/test_L3_stream_live_sse.py tests/atoms/test_L3_stream_sse_consumer.py tests/atoms/test_L3_stream_and_response_bridge.py tests/atoms/test_L3_stream_log_flusher.py tests/atoms/test_arch_guard.py
+cd .
+python.exe -m pytest -v tests/atoms/test_L3_log_event_pipeline.py tests/atoms/test_L3_bridge_diagnostics.py tests/atoms/test_L3_inbound_session_freeze.py tests/atoms/test_L3_outbound_translator.py tests/atoms/test_L3_upstream_exec_types.py tests/atoms/test_L3_upstream_attempt_io.py tests/atoms/test_L3_upstream_http_probe.py tests/atoms/test_L3_upstream_http_executor.py tests/atoms/test_L3_upstream_stream_outcome.py tests/atoms/test_L3_stream_live_sse.py tests/atoms/test_L3_stream_sse_consumer.py tests/atoms/test_L3_stream_and_response_bridge.py tests/atoms/test_L3_stream_log_flusher.py tests/atoms/test_arch_guard.py
 
 # Pha P4A — Agent-First CLI, Read-Only DB & Windows Tray Logging
-cd d:\Code\nh-router
-C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_runtime_core.py tests/atoms/test_L4a_cli_logs_diagnostics.py tests/atoms/test_L4a_cli_logs_ask.py tests/atoms/test_L4a_cli_system_commands.py tests/atoms/test_L4a_cli_tray_daemon.py tests/atoms/test_L4a_cli_tray_platform.py tests/atoms/test_L4a_cli_tray_app.py tests/atoms/test_arch_guard.py
-C:\Python314\python.exe -m app.cli --json map
-C:\Python314\python.exe -m app.cli doctor --json
-C:\Python314\python.exe -m app.cli logs diagnostics --min-severity WARNING --since 1h --limit 20 --json
-C:\Python314\python.exe -m app.cli logs system --min-severity WARNING --since 24h --limit 20 --json
-C:\Python314\python.exe -m app.cli logs trace req-abc123 --json
+cd .
+python.exe -m pytest -v tests/atoms/test_L4a_cli_runtime_core.py tests/atoms/test_L4a_cli_logs_diagnostics.py tests/atoms/test_L4a_cli_logs_ask.py tests/atoms/test_L4a_cli_system_commands.py tests/atoms/test_L4a_cli_tray_daemon.py tests/atoms/test_L4a_cli_tray_platform.py tests/atoms/test_L4a_cli_tray_app.py tests/atoms/test_arch_guard.py
+python.exe -m app.cli --json map
+python.exe -m app.cli doctor --json
+python.exe -m app.cli logs diagnostics --min-severity WARNING --since 1h --limit 20 --json
+python.exe -m app.cli logs system --min-severity WARNING --since 24h --limit 20 --json
+python.exe -m app.cli logs trace req-abc123 --json
 
 # Pha P4B — Additive Read-Only HTTP & Pre-Bridge Audit
-cd d:\Code\nh-router
-C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_logs_diagnostics.py tests/atoms/test_L4b_http_proxy.py tests/atoms/test_L4b_http_control_support.py tests/atoms/test_L4b_http_routing.py tests/atoms/test_L4b_http_routing_drafts.py tests/atoms/test_L4b_http_agent_gateway.py tests/atoms/test_L4b_http_catalog.py tests/atoms/test_L4b_http_catalog_legs.py tests/atoms/test_L4b_http_catalog_keys.py tests/atoms/test_L4b_http_clients.py tests/atoms/test_arch_guard.py
+cd .
+python.exe -m pytest -v tests/atoms/test_L4b_http_logs_diagnostics.py tests/atoms/test_L4b_http_proxy.py tests/atoms/test_L4b_http_control_support.py tests/atoms/test_L4b_http_routing.py tests/atoms/test_L4b_http_routing_drafts.py tests/atoms/test_L4b_http_agent_gateway.py tests/atoms/test_L4b_http_catalog.py tests/atoms/test_L4b_http_catalog_legs.py tests/atoms/test_L4b_http_catalog_keys.py tests/atoms/test_L4b_http_clients.py tests/atoms/test_arch_guard.py
 
 # Pha P5 — Lifespan, Concurrency, Migration, Retention & Full Conformance
-cd d:\Code\nh-router
-C:\Python314\python.exe -m pytest -v tests/integration/test_logging_concurrency_e2e.py tests/integration/test_logging_migration_and_retention.py tests/integration/test_L3_conformance_harness.py tests/integration/test_app_main.py tests/test_design_spec.py tests/atoms/test_arch_guard.py
+cd .
+python.exe -m pytest -v tests/integration/test_logging_concurrency_e2e.py tests/integration/test_logging_migration_and_retention.py tests/integration/test_L3_conformance_harness.py tests/integration/test_app_main.py tests/test_design_spec.py tests/atoms/test_arch_guard.py
 ```
 
 ---
@@ -78,7 +78,7 @@ Mọi thư mục atom đều tuân thủ cấu trúc 3 file (`ATOM.md`, `__init_
 
 ### 2.1. `app/config.py` & Tầng `L0_foundation`
 
-#### A. `d:\Code\nh-router\app\config.py` (Hiện `128L` → Dự kiến `~148L`)
+#### A. `.\app\config.py` (Hiện `128L` → Dự kiến `~148L`)
 - **Mục tiêu:** Thêm 5 tham số cấu hình chuẩn hóa cho logging, queue, file rotation và retention (không vi phạm `B4`: `app/config.py` chỉ import stdlib/`app.config`).
 - **Trường mới trong `Settings`:**
   - `max_db_mb: int = 512` (env `NH_ROUTER_MAX_DB_MB`, `>= 32`)
@@ -87,7 +87,7 @@ Mọi thư mục atom đều tuân thủ cấu trúc 3 file (`ATOM.md`, `__init_
   - `log_file_max_bytes: int = 10 * 1024 * 1024` (env `NH_LOG_FILE_MAX_BYTES`, `>= 1024 * 1024`)
   - `log_file_backups: int = 5` (env `NH_LOG_FILE_BACKUPS`, `>= 1`)
 
-#### B. `[MỚI]` `d:\Code\nh-router\app\atoms\L0_foundation\log_correlation\` (Ngân sách: `~160L <= 250L`)
+#### B. `[MỚI]` `.\app\atoms\L0_foundation\log_correlation\` (Ngân sách: `~160L <= 250L`)
 - **Header `[ATOM]` 4 dòng dự kiến (`atom.py`):**
   ```python
   """[ATOM] L0_foundation/log_correlation — ContextVar correlation context and bounded per-request event collector
@@ -104,7 +104,7 @@ Mọi thư mục atom đều tuân thủ cấu trúc 3 file (`ATOM.md`, `__init_
   - Ephemeral secret context (tuyệt đối không serialize): `_ACTIVE_SECRETS: ContextVar[tuple[str, ...]] = ContextVar("nh_active_secrets", default=())`, hàm `get_active_secrets() -> tuple[str, ...]`.
   - `bind_log_context(ctx: LogCorrelationContext | None = None, *, collector: RequestEventCollector | None = None, active_secrets: tuple[str, ...] | None = None, **overrides: Any) -> Iterator[LogCorrelationContext]` (`@contextmanager`, merge deduplicated vào `_ACTIVE_SECRETS`, luôn `.reset(token)` cho mọi `ContextVar` trong `finally:`), `get_log_context() -> LogCorrelationContext | None`, `get_event_collector() -> RequestEventCollector | None`, `record_context_event(event: Mapping[str, Any], *, dedupe_key: tuple[str, str, str, int | None] | None = None) -> bool`, `sanitize_trace_id(raw: str | None, *, fallback_request_id: str = "") -> str`.
 
-#### C. `[SỬA]` `d:\Code\nh-router\app\atoms\L0_foundation\crypto_aead\` (Hiện `236L` → Dự kiến `~246L <= 250L`)
+#### C. `[SỬA]` `.\app\atoms\L0_foundation\crypto_aead\` (Hiện `236L` → Dự kiến `~246L <= 250L`)
 - **Siết chặt regex & key dictionary theo `LOGGING-SPEC.md §5.2`:**
   - `_RE_QUERY_SECRET`: đổi `api[-_]key` thành `api[-_]?key` và bổ sung `auth` (bắt được `?apikey=...` và `?auth=...`).
   - `_RE_BEARER_SECRET`: cho phép redact token ngắn/thuần chữ thường đứng sau scheme xác thực rõ ràng (`Bearer|Basic|ApiKey|Token|OAuth`) mà không bỏ sót `"Bearer mysecretkey"` do ngưỡng `_RE_CRED_CHAR`.
@@ -164,7 +164,7 @@ Mọi thư mục atom đều tuân thủ cấu trúc 3 file (`ATOM.md`, `__init_
 > `bridge_diagnostics` hiện `243/250L`, `upstream_exec_types` `239/250L`, `stream_and_response_bridge` `237/250L`, `stream_live_sse` `228/250L`, `stream_log_flusher` `225/250L`.
 > **Quy tắc import 1 chiều bắt buộc trong `L3`:** `bridge_diagnostics -> log_event_pipeline` (**100% 1 chiều, TUYỆT ĐỐI CẤM `log_event_pipeline` import từ `bridge_diagnostics`** để không tạo cycle nội tầng vi phạm `Rule B4`!). Toàn bộ implementation mới nằm tại `log_event_pipeline`, còn `bridge_diagnostics` chỉ ủy quyền/re-export giữ tương thích ngược dưới `~235L <= 250L`.
 
-#### A. `[MỚI]` `d:\Code\nh-router\app\atoms\L3_protocol_bridge\log_event_pipeline\` (Ngân sách: `~235L <= 250L`, `Tx: none`)
+#### A. `[MỚI]` `.\app\atoms\L3_protocol_bridge\log_event_pipeline\` (Ngân sách: `~235L <= 250L`, `Tx: none`)
 - **Header `[ATOM]` 4 dòng:**
   ```python
   """[ATOM] L3_protocol_bridge/log_event_pipeline — Bridge log capture handler, severity taxonomy, redaction, and routing
@@ -226,7 +226,7 @@ Mọi thư mục atom đều tuân thủ cấu trúc 3 file (`ATOM.md`, `__init_
 | **`cli_tray_daemon/`** `[SỬA]` | `215L → ~228L` | `none` | Trong `ManagedRouterProcess.start()`, truyền thêm `--log-level warning` cho `uvicorn` để stderr bootstrap gọn, nhường runtime rotation `10 MiB x 5` cho `RotatingFileHandler` nội bộ trong `app/main.py` (`G08`). |
 | **`cli_tray_platform/`** `[SỬA]` | `188L → ~222L` | `none` | Thêm `TRAY_LOGGER = logging.getLogger("app.tray")`, `configure_tray_logging(data_dir: Path, db_path: Path \| None = None)`: gắn `RotatingFileHandler(<data_dir>/logs/nh-router-tray.log, 2 MiB x 3)`, cài `sys.excepthook` + `threading.excepthook` đã bọc `redact_secrets()`, gọi best-effort `sqlite_log_writer.write_system_event_sync` (`NH_TRAY_CRASH`, bọc `try/except`), và thay `pass` trong `copy_to_clipboard` / `iconbitmap` bằng `TRAY_LOGGER.warning(...)` đã redact. |
 | **`cli_tray_app/`** *(KHÔNG SỬA)* | `249L → 249L` | `none` | **Giữ nguyên 100% (`0` dòng sửa/thêm)** để tuyệt đối an toàn dưới trần `250L` (`Rule B1`). |
-| **`d:\Code\nh-router\app\cli\tray.py`** `[SỬA]` | `23L → ~32L` | `none` | Gọi `configure_tray_logging(settings.data_dir, settings.db_path)` ngay trước khi khởi tạo `TrayApp` trong `pythonw -m app.cli.tray` (`Rule B4` cho phép `app/cli/* -> L4a_cli`). |
+| **`.\app\cli\tray.py`** `[SỬA]` | `23L → ~32L` | `none` | Gọi `configure_tray_logging(settings.data_dir, settings.db_path)` ngay trước khi khởi tạo `TrayApp` trong `pythonw -m app.cli.tray` (`Rule B4` cho phép `app/cli/* -> L4a_cli`). |
 
 ---
 
@@ -241,7 +241,7 @@ Mọi thư mục atom đều tuân thủ cấu trúc 3 file (`ATOM.md`, `__init_
 
 ---
 
-### 2.7. `d:\Code\nh-router\app\main.py` (Hiện `180L` → Dự kiến `~228L`)
+### 2.7. `.\app\main.py` (Hiện `180L` → Dự kiến `~228L`)
 
 1. **Startup Lifespan (theo đúng thứ tự):**
    - `init_database(eff_db)` (tạo/migrate `19` bảng + `23` post-init indexes + scrub `user_prompt` + `schema_migrations`).
@@ -269,7 +269,7 @@ Mọi thư mục atom đều tuân thủ cấu trúc 3 file (`ATOM.md`, `__init_
 
 ### 3.1. Cập nhật Schema Guard (`test_L1_schema_ddl.py` & `test_L1_schema_statements.py`)
 
-Hai file test `d:\Code\nh-router\tests\atoms\test_L1_schema_ddl.py` (`:35-38,56-57`) và `d:\Code\nh-router\tests\atoms\test_L1_schema_statements.py` (`:16-18,30`) hiện đang assert các hằng số đếm `v0.3.0`. Khi triển khai **Pha P1**, bắt buộc cập nhật khớp **100%** với `LOGGING-SPEC.md §6.2–§6.3`:
+Hai file test `.\tests\atoms\test_L1_schema_ddl.py` (`:35-38,56-57`) và `.\tests\atoms\test_L1_schema_statements.py` (`:16-18,30`) hiện đang assert các hằng số đếm `v0.3.0`. Khi triển khai **Pha P1**, bắt buộc cập nhật khớp **100%** với `LOGGING-SPEC.md §6.2–§6.3`:
 
 | Hằng số / Assertion | Giá trị hiện tại (`v0.3.0`) | Giá trị mục tiêu (`LOGGING-SPEC.md §6.2–§6.3`) | Quy tắc thực thi & Thứ tự Migration |
 |---|---|---|---|
@@ -282,7 +282,7 @@ Hai file test `d:\Code\nh-router\tests\atoms\test_L1_schema_ddl.py` (`:35-38,56-
 
 Tuân thủ tuyệt đối `Rule B8–B9` (mỗi atom `APPROVED` có file `test_<layer_code>_<atom>.py` tương ứng, `>= 1` assertion thật, cấm `pytest.skip` / `xfail`, cấm gán `UPPER.attr = ...` trong `app/atoms/**`, mọi test đụng `"protocol_bridge"` logger phải bọc `try ... finally: teardown_bridge_observability()`):
 
-| Pha | File Test (`d:\Code\nh-router\tests\atoms\...`) | Phạm vi & Ca kiểm thử Bắt buộc (Behavior & Edge Cases) |
+| Pha | File Test (`.\tests\atoms\...`) | Phạm vi & Ca kiểm thử Bắt buộc (Behavior & Edge Cases) |
 |---|---|---|
 | **P0** | `test_L0_log_correlation.py` `[MỚI]`, `test_L0_crypto_aead.py` | Cô lập `_LOG_CTX`, `_EVENT_COLLECTOR`, `_ACTIVE_SECRETS` giữa `>= 10` `asyncio` tasks song song; `.reset(token)` khi task ném exception; thread-safety (`threading.Lock`) của `RequestEventCollector` khi gọi đồng thời từ thread worker, `MAX_EVENTS_PER_REQUEST = 64`, giữ `4` slot cuối cho `ERROR`, phát `NH_EVENT_CAP_REACHED`, dedupe `4`-tuple; `sanitize_trace_id`. `crypto_aead` redact `?apikey=...`, `?auth=...`, `"Bearer mysecretkey"`, và `_DICT_KEYS` mới (`token_value`, `api_secret`, `private_key`, `credential`). |
 | **P1** | `test_L1_schema_logging_ddl.py` `[MỚI]`, `test_L1_schema_statements.py`, `test_L1_schema_ddl.py`, `test_L1_sqlite_tx.py` | DB mới trên `tmp_path` (`19` bảng, `23` indexes, `41` DDL statements, `20` migrations); **migration test** seed DB `16` bảng cũ có `request_logs.user_prompt = 'CANARY_OLD_PROMPT'` → `init_database` chạy `ALTER TABLE ... ADD COLUMN trace_id` **trước** `idx_logs_trace`, xóa sạch `user_prompt` về `""` (`0001_logging_v040`), ghi `schema_migrations`, chạy lại lần 2 idempotent không lỗi; `sqlite_tx` bật `PRAGMA temp_store = MEMORY`. |
@@ -294,7 +294,7 @@ Tuân thủ tuyệt đối `Rule B8–B9` (mỗi atom `APPROVED` có file `test_
 | **P4A** | `test_L4a_cli_runtime_core.py`, `test_L4a_cli_logs_diagnostics.py` `[MỚI]`, `test_L4a_cli_logs_ask.py`, `test_L4a_cli_system_commands.py`, `test_L4a_cli_tray_daemon.py`, `test_L4a_cli_tray_platform.py`, `test_L4a_cli_tray_app.py` | `open_cli_ro_db()` mở `?mode=ro` không chạm write-lock; `nhctl logs trace <req_or_trace> --json` mặc định `--compact` (`512B` preview) vs `--full`, fallback `diagnostic_events` khi thiếu `request_logs`; `nhctl logs turns --since 1h --json` không `TypeError`; `logs diagnostics|system --json` + RBAC (`proxy_client` → `5`, `not_found` → `3`); `nhctl doctor --json` có `data.database` + `data.logging`; `app/cli/tray.py` → `configure_tray_logging` tạo `nh-router-tray.log` & `excepthook` redact secret (`cli_tray_app` giữ nguyên 249L). |
 | **P4B** | `test_L4b_http_logs_diagnostics.py` `[MỚI]`, `test_L4b_http_proxy.py`, `test_L4b_http_control_support.py`, tests 7 control-plane routers | 3 route GET mới trả JSON chuẩn, RBAC `403`, fallback `diagnostic_events` trên `/requests/{id}/diagnostics`, `404` khi cả 2 trống; pre-bridge `401/403/400/413/500/503` ghi `NH_HTTP_*` không chứa token/body; toàn bộ 7 control-plane routers (`http_routing`, `http_routing_drafts`, `http_agent_gateway`, `http_catalog`, `http_catalog_legs`, `http_catalog_keys`, `http_clients`) ghi `NH_CTRL_MUTATION`; `L4b_http` `<= 120L` & không import `sqlite3`. |
 
-### 3.3. Integration & Conformance Tests (`d:\Code\nh-router\tests\integration\`)
+### 3.3. Integration & Conformance Tests (`.\tests\integration\`)
 
 1. **`test_logging_concurrency_e2e.py` `[MỚI]`:** Chạy song song `>= 8` proxy requests (kết hợp non-stream `200 OK`, `429 -> fallback`, `400 -> RC11` kiểm tra `attempt_no` tăng đúng sau `on_rc11`, SSE `StreamingResponse` `_PrimedStreamIter` chunks `2..N` bị client cancel kiểm tra `499`/`client_disconnected`/`re-raise`, SSE `terminal_error`, sidecar `sidecar_ttl_expired` chỉ vào `system_events` không lọt sang request khác, và canary `CANARY_SHORT="mysecret99"` / `?apikey=` / `ProtocolBridgeError` riêng từng request) qua ASGI `TestClient` / `httpx.AsyncClient` + `MockTransport`. Xác nhận:
    - Mọi `DiagnosticWarning` và `LogRecord("protocol_bridge")` (kể cả ở chunk `2..N` của `StreamingResponse`) gắn đúng `request_id` & `attempt_no`, không chéo sang request khác (`G04`).
@@ -307,28 +307,28 @@ Tuân thủ tuyệt đối `Rule B8–B9` (mỗi atom `APPROVED` có file `test_
 
 ```powershell
 # 1. Kiểm tra Guard Kiến trúc B1–B10 & Đặc tả Docs (luôn chạy sau mỗi thay đổi)
-cd d:\Code\nh-router
-C:\Python314\python.exe -m pytest -v tests/test_design_spec.py tests/atoms/test_arch_guard.py
+cd .
+python.exe -m pytest -v tests/test_design_spec.py tests/atoms/test_arch_guard.py
 
 # 2. Kiểm tra CLI Parity (91+ atoms map & 22/22 schema)
-C:\Python314\python.exe -m app.cli --json map
-C:\Python314\python.exe -m app.cli --json schema
+python.exe -m app.cli --json map
+python.exe -m app.cli --json schema
 
 # 3. Kiểm tra E2E Concurrency, Migration & Retention mới
-C:\Python314\python.exe -m pytest -v tests/integration/test_logging_concurrency_e2e.py tests/integration/test_logging_migration_and_retention.py tests/integration/test_L3_conformance_harness.py
+python.exe -m pytest -v tests/integration/test_logging_concurrency_e2e.py tests/integration/test_logging_migration_and_retention.py tests/integration/test_L3_conformance_harness.py
 
 # 4. Chạy Full Suite & Kiểm tra Rule B10 (ui/ không đổi)
-C:\Python314\python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/
+python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/
 git status --short ui/
 ```
 
 ---
 
-## 4. Đề xuất Cải tiến Tùy chọn cho `D:\Code\protocol-bridge` (Không sửa trong đợt này)
+## 4. Đề xuất Cải tiến Tùy chọn cho `<protocol-bridge>` (Không sửa trong đợt này)
 
-Các phát hiện từ audit thực tế trên `D:\Code\protocol-bridge` (`v1.0.0`) dưới đây được tổng hợp để nhóm phát triển SDK cân nhắc ở một đợt phát hành sau (toàn bộ thiết kế phía `nh-router` ở §1–§3 **không phụ thuộc** vào các thay đổi này):
+Các phát hiện từ audit thực tế trên `<protocol-bridge>` (`v1.0.0`) dưới đây được tổng hợp để nhóm phát triển SDK cân nhắc ở một đợt phát hành sau (toàn bộ thiết kế phía `nh-router` ở §1–§3 **không phụ thuộc** vào các thay đổi này):
 
-| # | Đề xuất Cải tiến SDK | Vị trí liên quan trong `D:\Code\protocol-bridge` | Vấn đề giải quyết cho Host Router |
+| # | Đề xuất Cải tiến SDK | Vị trí liên quan trong `<protocol-bridge>` | Vấn đề giải quyết cho Host Router |
 |---|---|---|---|
 | **1** | **Correlation Context Hook / `extra` Identity Fields** | `src/protocol_bridge/types.py`, `__init__.py`, `turn_state.py`, `stream_*.py` | Bổ sung `contextvars.ContextVar` hoặc `set_diagnostic_context(...)` tùy chọn (hoặc truyền `pb_session_id` / `pb_issuer_fp` / `pb_correlation_id` vào `LogRecord.extra`) để `LogRecord` dưới `asyncio` đồng thời tự mang ngữ cảnh định danh mà không cần host tự gắn `contextvars` handler. |
 | **2** | **Trường `severity` tường minh trên `DiagnosticWarning`** | `src/protocol_bridge/types.py:75-95` | Thêm `severity: Literal["debug", "info", "warning", "error"] = "warning"` (giữ mặc định tương thích ngược) để `tx.warnings`, `tr.warnings`, `resp_warnings`, `sidecar.drain_warnings()` tự mang đúng mức độ (`debug` cho coercion/TTL/LRU thường; `warning` cho drift/mismatch/zip-bomb/oversized) thay vì host phải duy trì bảng ánh xạ `35` mã cứng. |
@@ -344,11 +344,11 @@ Các phát hiện từ audit thực tế trên `D:\Code\protocol-bridge` (`v1.0.
 
 Agent triển khai **phải dừng ngay** hoặc hoàn tác phần vừa sửa nếu gặp bất kỳ điều kiện nào sau đây:
 
-1. **Bẫy `test_b5_no_forbidden_filenames` (`d:\Code\nh-router\tests\atoms\test_arch_guard.py:474`):**
-   - Guard test kiểm tra `not (ROOT_DIR / "data" / "nh_router.db").exists()`. Trên workspace ngày `2026-11-24`, `d:\Code\nh-router\data\nh_router.db` (`208,896` bytes) **đang tồn tại sẵn** từ phiên chạy Tray cục bộ khiến `test_arch_guard.py` báo `9 passed, 1 failed` (`22` total checks).
+1. **Bẫy `test_b5_no_forbidden_filenames` (`.\tests\atoms\test_arch_guard.py:474`):**
+   - Guard test kiểm tra `not (ROOT_DIR / "data" / "nh_router.db").exists()`. Trên workspace ngày `2026-11-24`, `.\data\nh_router.db` (`208,896` bytes) **đang tồn tại sẵn** từ phiên chạy Tray cục bộ khiến `test_arch_guard.py` báo `9 passed, 1 failed` (`22` total checks).
    - **Cách xử lý đúng:** Di dời/sao lưu tạm `data/nh_router.db` (và các file `-wal`/`-shm` đi kèm nếu có) sang vị trí backup ngoài repo trước khi chạy guard test sạch; **tuyệt đối không xóa mất DB thật của người dùng khi chưa được phép**, và không sửa `test_arch_guard.py` để tắt rule `B5`.
-2. **Bẫy `test_b7_skill_tool_cli_parity` (`d:\Code\nh-router\tests\atoms\test_arch_guard.py:551-585`):**
-   - Guard test quét **toàn bộ** `d:\Code\nh-router\skills\routing-studio-agent\SKILL.md` bằng regex `r"^\|\s*`([a-z_]+)`\s*\|"` và assert **đúng `22` dòng**. Thêm bất kỳ bảng Markdown nào có cột 1 là `` `ten_lenh` `` vào `SKILL.md` sẽ làm gãy ngay `test_arch_guard.py`.
+2. **Bẫy `test_b7_skill_tool_cli_parity` (`.\tests\atoms\test_arch_guard.py:551-585`):**
+   - Guard test quét **toàn bộ** `.\skills\routing-studio-agent\SKILL.md` bằng regex `r"^\|\s*`([a-z_]+)`\s*\|"` và assert **đúng `22` dòng**. Thêm bất kỳ bảng Markdown nào có cột 1 là `` `ten_lenh` `` vào `SKILL.md` sẽ làm gãy ngay `test_arch_guard.py`.
 3. **Bẫy Giới hạn Dòng, DAG 1 Chiều & Rules `B1`, `B4`, `B6`, `B8`, `B10`:**
    - **Ngân sách dòng (`B1`):** `cli_tray_app` (`249/250L` — **giữ nguyên không sửa**, gọi `configure_tray_logging` từ `app/cli/tray.py`), `bridge_diagnostics` (`243L → ~235L`), `upstream_exec_types` (`239L → ~246L`), `repo_logs_query` (`237L → ~246L`), `stream_and_response_bridge` (`237L → ~246L`), `repo_logs_write` (`225L → <= 242L`), `http_control_support` (`118L → <= 120L`), `http_proxy` (`113L → <= 118L`). Vượt `250L` (`L0–L3, L4a_cli`), `120L` (`L4b_http`), hoặc `140` cột (từ dòng 5 trở đi) sẽ fail `B1`.
    - **Chống Cycle (`B4`) & `Tx:` (`B6`):** `L3` chỉ được import 1 chiều `bridge_diagnostics -> log_event_pipeline` (cấm chiều ngược lại). `L4b_http` cấm import `sqlite3`; `app/cli/*` chỉ import `L4a_cli`/`app.config`/`app.cli`; `L1/repo_*` bắt buộc `Tx: participant` và cấm `.commit()`/`.rollback()`; `sqlite_log_writer` (`Tx: owner`) dùng `WeakKeyDictionary` + `app.state.log_writer` (không `ContextVar`), chạy `wal_checkpoint(TRUNCATE)` ngoài `transaction()`.
@@ -371,8 +371,8 @@ Agent triển khai **phải dừng ngay** hoặc hoàn tác phần vừa sửa n
   - Áp dụng **Option A** trên test legacy `L3`/`L4b` và E2E (`user_prompt == ""`, `499`/`client_disconnected`, `os_obj.warnings`, không drain sidecar LRU trên mỗi request; cập nhật `test_fa5_logs_requests_and_turns_pagination_search_leg_and_type_filters` trong `tests/e2e/test_tier2_boundaries_and_rc.py` lọc theo `q=sess-flt-1` & xác nhận `q=alpha-needle-term` trả `0`, nâng ngưỡng poll ở `tests/atoms/test_L4a_cli_tray_daemon.py` lên `5.0s`).
   - Tạo & cập nhật unit tests + `test_arch_guard.py` + `tests/integration/test_logging_concurrency_e2e.py` + `tests/integration/test_logging_migration_and_retention.py`.
   - Bổ sung group-commit `done_fut: asyncio.Future[int | None]` trong `AsyncSqliteLogWriter` (`L1/sqlite_log_writer` `246L`) & `ShieldedLogFlusher` (`L3/stream_log_flusher` `246L`) để vừa gom lô async vừa đảm bảo read-your-writes ngay tức thì sau mỗi request proxy (`677/679` Full Suite sau edit `app/` cuối + `81/81` Re-Verify sau sửa 2 test PASS).
-- **Chưa làm / Để ngỏ ngoài phạm vi (`D:\Code\protocol-bridge` & `ui/`):**
-  - Không sửa `D:\Code\protocol-bridge` (§4 là đề xuất tùy chọn) và giữ nguyên `ui/` (`Rule B10`, `git status --short ui/` rỗng).
+- **Chưa làm / Để ngỏ ngoài phạm vi (`<protocol-bridge>` & `ui/`):**
+  - Không sửa `<protocol-bridge>` (§4 là đề xuất tùy chọn) và giữ nguyên `ui/` (`Rule B10`, `git status --short ui/` rỗng).
   - Chưa chạy `git commit` (chỉ chuẩn bị sẵn code + docs + changelog theo `GLOBAL-RULES.md`).
 - **Chưa verify riêng biệt ngoài suite tự động:**
   - Chưa benchmark độc lập tải dài hạn `100+ req/s` và chưa kích hoạt crash thật trên tiến trình `pythonw.exe` GUI (đã verify `excepthook` trong pytest `test_L4a_cli_tray_platform.py`).

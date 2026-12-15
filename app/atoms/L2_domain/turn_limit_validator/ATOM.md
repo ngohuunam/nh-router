@@ -19,5 +19,5 @@ Kiểm tra điều kiện trần giới hạn lượt hoạt động (`max_reque
 - Không thực hiện ghi DB, không phụ thuộc các atom L2 khác (`deps=[]`).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_turn_limit_validator.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_turn_limit_validator.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `3/3` (`test_L2_turn_limit_validator.py`) (`atom.py` `92` lines)

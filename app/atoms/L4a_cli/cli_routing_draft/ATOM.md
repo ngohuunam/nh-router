@@ -52,6 +52,6 @@ Nhóm lệnh CLI Agent-First (`nhctl state|draft|version`) phục vụ đọc tr
   - `5`: RBAC (`proxy_client` bị chặn toàn bộ; `internal_assistant` bị chặn `draft commit`, `draft apply --commit`, `version undo`; `external_agent` bị chặn sửa/xem draft của chủ sở hữu khác).
 
 ## 4. Kết Quả Kiểm Chứng (Cập nhật tại Bước 5)
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_routing_draft.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4a_cli_routing_draft.py tests/atoms/test_arch_guard.py`
 - Passed: `7/7` (`test_L4a_cli_routing_draft.py`) PASS (`atom.py`: `215` lines)
 - Chưa verify: Tương tác với Daemon live `L4b_http` (kiểm bằng `httpx.MockTransport`).

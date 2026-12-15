@@ -120,15 +120,15 @@ Từ repo root, chỉ đọc (`mode=ro`), không ghi DB:
 
 ```powershell
 # 1) Mọi sự kiện telemetry VISION của một request
-C:/Python314/python.exe -m app.cli --json logs trace req-<ID> --full |
+python.exe -m app.cli --json logs trace req-<ID> --full |
   ConvertFrom-Json | Select-Object -ExpandProperty data | Select-Object -ExpandProperty diagnostics |
   Where-Object event_code -eq NH_VISION_REQUEST_METADATA
 
 # 2) Lọc theo category nếu chỉ muốn telemetry VISION trong cửa sổ thời gian
-C:/Python314/python.exe -m app.cli --json logs diagnostics --category vision_request --since 1h --limit 50
+python.exe -m app.cli --json logs diagnostics --category vision_request --since 1h --limit 50
 
 # 3) Đếm nhanh số ảnh lớn nhất đã quan sát (ví dụ ảnh > 1 MiB estimate)
-C:/Python314/python.exe -m app.cli --json logs diagnostics --category vision_request --limit 200 |
+python.exe -m app.cli --json logs diagnostics --category vision_request --limit 200 |
   ConvertFrom-Json | ForEach-Object { $_.data.items } |
   Where-Object { $_.context.max_image_decoded_bytes_estimate -gt 1048576 }
 ```

@@ -36,7 +36,7 @@ Xuất khẩu trong `__init__.py` (`__all__`): `router` (`APIRouter`) với 12 e
 - `POST/PATCH /api/providers` dùng shared L1 để lưu `extra.buffered_stream_recovery` bool và trả `400` cho giá trị non-bool. Omission/extra partial giữ giá trị đang lưu và unrelated extra, false được lưu tường minh; GET catalog trả lại trong `extra`. Không đổi adapter/schema DB.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command từ repo root `D:/Code/nh-router`: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_catalog.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command từ repo root `.`: `python.exe -m pytest -v tests/atoms/test_L4b_http_catalog.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `9/9` (P10). POST/PATCH trả cảnh báo, giữ `extra.buffered_stream_max_duration_s` dạng số nguyên 1–3600. PATCH sai trả 400 và giữ nguyên `catalog_rev`.
 - RED trước sửa production: HTTP create nhận non-bool; GREEN kiểm tra create/patch/GET/DB tạm roundtrip, preserve partial extra và snapshot revision không đổi khi patch bị từ chối.
 - Chưa kiểm tra uvicorn/DB live và `ui/dist/` E2E. B10 chạy riêng.

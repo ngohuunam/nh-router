@@ -3,8 +3,8 @@
 > **Version:** `v0.6.0` (nền hiện tại: `nh-router v0.5.22-greenfield`, `130` Atom Folders `APPROVED` + `protocol-bridge v1.0.0`)
 > **Status:** `PROPOSED / READY_FOR_P0` (khởi tạo `2026-12-02`, **CHƯA** triển khai code)
 > **Date:** `2026-12-02`
-> **Companion Specification (Authoritative):** `d:\Code\nh-router\docs\backend\ANTIGRAVITY-BYOM-SPEC.md`
-> **Architecture Guards:** `d:\Code\nh-router\AGENTS.md`, `d:\Code\nh-router\app\AGENTS.md`, `d:\Code\nh-router\ui\AGENTS.md`, `d:\Code\nh-router\docs\backend\ATOM-DEV-GUIDE.md`, `d:\Code\nh-router\tests\atoms\test_arch_guard.py` (`B1–B10`)
+> **Companion Specification (Authoritative):** `.\docs\backend\ANTIGRAVITY-BYOM-SPEC.md`
+> **Architecture Guards:** `.\AGENTS.md`, `.\app\AGENTS.md`, `.\ui\AGENTS.md`, `.\docs\backend\ATOM-DEV-GUIDE.md`, `.\tests\atoms\test_arch_guard.py` (`B1–B10`)
 
 ---
 
@@ -30,37 +30,37 @@ Mọi atom Backend tuân thủ chu trình TDD 5 bước (`SPECIFIED` → `TEST_R
 | **P4** | **Local LLM Auto-Detect & `auth_optional`** (`L3` + `L4a` + `L4b`) | `L3_protocol_bridge/local_llm_detector` | `routing_overlay_view` (synthetic cred khi `auth_optional=true`), `outbound_wire_headers`, `outbound_translator`, `outbound_probe_and_pin`, `cli_catalog_providers` (`detect-local`), `http_catalog_probe` (`POST /api/catalog/detect-local`) | Quét song song `:11434` / `:1234` / `:8000` / `:8080` trong `<= 1.5s`; thêm nhanh provider Ollama/LM Studio/vLLM/llama.cpp không cần API key; probe/chat qua local provider PASS. |
 | **P5** | **Web UI Management + Version Bump `v0.6.0` + Full Verification** (`ui/` + docs + root) | `ui/src/components/clients/antigravity-sync-card/` (`spec.md`, `nh-antigravity-sync-card.ts`, `nh-antigravity-sync-card.styles.ts`, `index.ts`) | `ui/src/screens/screen-clients.ts`, `ui/src/screens/screen-providers.ts`, `ui/src/screens/screen-providers-dialogs.ts`, `ui/src/components/providers/oauth-row/`, `app/__init__.py`, `pyproject.toml`, `ui/package.json`, `SPEC.md`, `CHANGELOG.md`, `README.md`, `AGENTS.md` | `<nh-antigravity-sync-card>` đạt 6 bước Atom-by-Atom (Light DOM + Vitest + Playwright); form Provider/Leg có `auth_optional`, `antigravity_config`, `Detect Local`, `ChatGPT OAuth` + quota bars; `npm run build`, `vitest`, `pytest` full suite PASS `100%`; version `0.6.0` đồng bộ mọi nơi. |
 
-### Lệnh Kiểm Chứng Copy-Paste Theo Pha (`PowerShell`, `cwd = d:\Code\nh-router`)
+### Lệnh Kiểm Chứng Copy-Paste Theo Pha (`PowerShell`, `cwd = .`)
 
 ```powershell
 # Pha P0 — Schema 21 bảng, Migrations, Snapshot & Antigravity Settings Repo
-cd d:\Code\nh-router
-C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_schema_statements.py tests/atoms/test_L1_schema_ddl.py tests/atoms/test_L1_snapshot_records.py tests/atoms/test_L1_snapshot_ram_cache.py tests/atoms/test_L1_repo_catalog_legs.py tests/atoms/test_L1_repo_catalog_creds.py tests/atoms/test_L1_repo_antigravity_settings.py tests/atoms/test_arch_guard.py
+cd .
+python.exe -m pytest -v tests/atoms/test_L1_schema_statements.py tests/atoms/test_L1_schema_ddl.py tests/atoms/test_L1_snapshot_records.py tests/atoms/test_L1_snapshot_ram_cache.py tests/atoms/test_L1_repo_catalog_legs.py tests/atoms/test_L1_repo_catalog_creds.py tests/atoms/test_L1_repo_antigravity_settings.py tests/atoms/test_arch_guard.py
 
 # Pha P1 — CloudCode/AICode Interception, Gemini ReplayCache & :countTokens
-cd d:\Code\nh-router
-C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_gemini_replay_cache.py tests/atoms/test_L3_cloudcode_catalog_injector.py tests/atoms/test_L3_cloudcode_proxy_upstream.py tests/atoms/test_L3_inbound_adapter.py tests/atoms/test_L2_routing_candidate_picker.py tests/atoms/test_L4b_http_cloudcode_proxy.py tests/atoms/test_L4b_http_proxy.py tests/atoms/test_L4b_http_proxy_path_adapter.py tests/atoms/test_arch_guard.py
+cd .
+python.exe -m pytest -v tests/atoms/test_L3_gemini_replay_cache.py tests/atoms/test_L3_cloudcode_catalog_injector.py tests/atoms/test_L3_cloudcode_proxy_upstream.py tests/atoms/test_L3_inbound_adapter.py tests/atoms/test_L2_routing_candidate_picker.py tests/atoms/test_L4b_http_cloudcode_proxy.py tests/atoms/test_L4b_http_proxy.py tests/atoms/test_L4b_http_proxy_path_adapter.py tests/atoms/test_arch_guard.py
 
 # Pha P2 — Antigravity 3-Surface Sync (App 2.0 / IDE / CLI)
-cd d:\Code\nh-router
-C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_antigravity_jsonc_merge.py tests/atoms/test_L2_antigravity_surface_sync.py tests/atoms/test_L4a_cli_antigravity.py tests/atoms/test_L4b_http_antigravity.py tests/atoms/test_arch_guard.py
-C:\Python314\python.exe -m app.cli antigravity status --json
+cd .
+python.exe -m pytest -v tests/atoms/test_L2_antigravity_jsonc_merge.py tests/atoms/test_L2_antigravity_surface_sync.py tests/atoms/test_L4a_cli_antigravity.py tests/atoms/test_L4b_http_antigravity.py tests/atoms/test_arch_guard.py
+python.exe -m app.cli antigravity status --json
 
 # Pha P3 — ChatGPT Codex OAuth Pool & Live Quota
-cd d:\Code\nh-router
-C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_codex_oauth_flow.py tests/atoms/test_L3_codex_token_refresh.py tests/atoms/test_L3_codex_quota_client.py tests/atoms/test_L4a_cli_oauth_chatgpt.py tests/atoms/test_L4b_http_oauth_chatgpt.py tests/atoms/test_arch_guard.py
+cd .
+python.exe -m pytest -v tests/atoms/test_L3_codex_oauth_flow.py tests/atoms/test_L3_codex_token_refresh.py tests/atoms/test_L3_codex_quota_client.py tests/atoms/test_L4a_cli_oauth_chatgpt.py tests/atoms/test_L4b_http_oauth_chatgpt.py tests/atoms/test_arch_guard.py
 
 # Pha P4 — Local LLM Auto-Detect & auth_optional
-cd d:\Code\nh-router
-C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_local_llm_detector.py tests/atoms/test_L3_outbound_wire_headers.py tests/atoms/test_L4a_cli_catalog_providers.py tests/atoms/test_L4b_http_catalog_probe.py tests/atoms/test_arch_guard.py
-C:\Python314\python.exe -m app.cli catalog detect-local --json
+cd .
+python.exe -m pytest -v tests/atoms/test_L3_local_llm_detector.py tests/atoms/test_L3_outbound_wire_headers.py tests/atoms/test_L4a_cli_catalog_providers.py tests/atoms/test_L4b_http_catalog_probe.py tests/atoms/test_arch_guard.py
+python.exe -m app.cli catalog detect-local --json
 
 # Pha P5 — Web UI + E2E Integration + Design Spec + Full Verification
-cd d:\Code\nh-router\ui
+cd .\ui
 npx vitest run
 npm run build
-cd d:\Code\nh-router
-C:\Python314\python.exe -m pytest -v tests/integration/test_antigravity_byom_e2e.py tests/test_design_spec.py tests/atoms/test_arch_guard.py
+cd .
+python.exe -m pytest -v tests/integration/test_antigravity_byom_e2e.py tests/test_design_spec.py tests/atoms/test_arch_guard.py
 ```
 
 ---
@@ -69,7 +69,7 @@ C:\Python314\python.exe -m pytest -v tests/integration/test_antigravity_byom_e2e
 
 ### 2.1. Pha `P0` — Tầng `L1_persistence`
 
-1. **`[MỚI]` `d:\Code\nh-router\app\atoms\L1_persistence\repo_antigravity_settings\`** (ngân sách `<= 160L <= 250L`)
+1. **`[MỚI]` `.\app\atoms\L1_persistence\repo_antigravity_settings\`** (ngân sách `<= 160L <= 250L`)
    ```python
    """[ATOM] L1_persistence/repo_antigravity_settings — Singleton Antigravity sync settings CRUD and dedicated client bootstrap
    Layer: L1_persistence
@@ -91,7 +91,7 @@ C:\Python314\python.exe -m pytest -v tests/integration/test_antigravity_byom_e2e
 
 ### 2.2. Pha `P1` — Tầng `L3_protocol_bridge`, `L2_domain`, `L4b_http` & `app/main.py`
 
-1. **`[MỚI]` `d:\Code\nh-router\app\atoms\L3_protocol_bridge\gemini_replay_cache\`** (ngân sách `<= 190L <= 250L`)
+1. **`[MỚI]` `.\app\atoms\L3_protocol_bridge\gemini_replay_cache\`** (ngân sách `<= 190L <= 250L`)
    ```python
    """[ATOM] L3_protocol_bridge/gemini_replay_cache — Thread-safe in-memory TTL LRU replay cache and thoughtSignature invariant guard
    Layer: L3_protocol_bridge
@@ -100,7 +100,7 @@ C:\Python314\python.exe -m pytest -v tests/integration/test_antigravity_byom_e2e
    """
    ```
    - Exports: `PLACEHOLDER_THOUGHT_SIGNATURE`, `is_placeholder_thought_signature`, `is_byom_synthetic_thought_signature`, `sanitize_cloudcode_request_body`, `GeminiReplayCache`, `get_default_replay_cache`.
-2. **`[MỚI]` `d:\Code\nh-router\app\atoms\L3_protocol_bridge\cloudcode_catalog_injector\`** (ngân sách `<= 220L <= 250L`)
+2. **`[MỚI]` `.\app\atoms\L3_protocol_bridge\cloudcode_catalog_injector\`** (ngân sách `<= 220L <= 250L`)
    ```python
    """[ATOM] L3_protocol_bridge/cloudcode_catalog_injector — Pure CloudCode catalog, orchestrator-model-roles, and local countTokens builders
    Layer: L3_protocol_bridge
@@ -109,7 +109,7 @@ C:\Python314\python.exe -m pytest -v tests/integration/test_antigravity_byom_e2e
    """
    ```
    - Exports: `inject_byom_models_into_catalog(doc, snapshot)`, `inject_orchestrator_roles_into_experiments(doc, snapshot)`, `inject_orchestrator_roles_into_aicode_config(doc, snapshot)`, `estimate_gemini_count_tokens(payload) -> int`, `build_gemini_models_list(snapshot) -> dict[str, Any]`.
-3. **`[MỚI]` `d:\Code\nh-router\app\atoms\L3_protocol_bridge\cloudcode_proxy_upstream\`** (ngân sách `<= 210L <= 250L`)
+3. **`[MỚI]` `.\app\atoms\L3_protocol_bridge\cloudcode_proxy_upstream\`** (ngân sách `<= 210L <= 250L`)
    ```python
    """[ATOM] L3_protocol_bridge/cloudcode_proxy_upstream — Allowlisted CloudCode/AICode upstream forwarding and streaming passthrough
    Layer: L3_protocol_bridge
@@ -118,7 +118,7 @@ C:\Python314\python.exe -m pytest -v tests/integration/test_antigravity_byom_e2e
    """
    ```
    - Allowlist cứng `("https://daily-cloudcode-pa.googleapis.com", "https://cloudcode-pa.googleapis.com")` và `("https://aicode.googleapis.com",)`. Thực hiện fallback host trên `401/403/404/5xx`, mutate JSON chỉ trên 3 endpoints metadata, passthrough streaming dùng `sanitize_cloudcode_request_body` fail-open.
-4. **`[MỚI]` `d:\Code\nh-router\app\atoms\L4b_http\http_cloudcode_proxy\`** (ngân sách `<= 115L <= 120L`)
+4. **`[MỚI]` `.\app\atoms\L4b_http\http_cloudcode_proxy\`** (ngân sách `<= 115L <= 120L`)
    ```python
    """[ATOM] L4b_http/http_cloudcode_proxy — CloudCode/AICode HTTP routes delegating to L3 cloudcode_proxy_upstream
    Layer: L4b_http
@@ -135,7 +135,7 @@ C:\Python314\python.exe -m pytest -v tests/integration/test_antigravity_byom_e2e
 
 ### 2.3. Pha `P2` — Tầng `L2_domain`, `L4a_cli`, `L4b_http` & `app/main.py`
 
-1. **`[MỚI]` `d:\Code\nh-router\app\atoms\L2_domain\antigravity_jsonc_merge\`** (ngân sách `<= 210L <= 250L`)
+1. **`[MỚI]` `.\app\atoms\L2_domain\antigravity_jsonc_merge\`** (ngân sách `<= 210L <= 250L`)
    ```python
    """[ATOM] L2_domain/antigravity_jsonc_merge — JSONC parser, IDE/CLI settings merge, and atomic backup helper
    Layer: L2_domain
@@ -144,7 +144,7 @@ C:\Python314\python.exe -m pytest -v tests/integration/test_antigravity_byom_e2e
    """
    ```
    - Exports: `strip_jsonc`, `parse_jsonc_settings`, `merge_ide_settings_doc`, `unmerge_ide_settings_doc`, `merge_cli_settings_doc`, `unmerge_cli_settings_doc`, `write_file_with_backup_if_changed`.
-2. **`[MỚI]` `d:\Code\nh-router\app\atoms\L2_domain\antigravity_surface_sync\`** (ngân sách `<= 230L <= 250L`)
+2. **`[MỚI]` `.\app\atoms\L2_domain\antigravity_surface_sync\`** (ngân sách `<= 230L <= 250L`)
    ```python
    """[ATOM] L2_domain/antigravity_surface_sync — Cross-platform App 2.0, IDE, and CLI Antigravity sync/unsync orchestrator
    Layer: L2_domain
@@ -153,7 +153,7 @@ C:\Python314\python.exe -m pytest -v tests/integration/test_antigravity_byom_e2e
    """
    ```
    - Exports: `get_antigravity_sync_status(snapshot, *, endpoint_base, data_dir)`, `apply_antigravity_sync(snapshot, *, endpoint_base, client_token, data_dir)`, `remove_antigravity_sync(snapshot, *, endpoint_base, data_dir)`.
-3. **`[MỚI]` `d:\Code\nh-router\app\atoms\L4a_cli\cli_antigravity\`** (ngân sách `<= 180L <= 250L`)
+3. **`[MỚI]` `.\app\atoms\L4a_cli\cli_antigravity\`** (ngân sách `<= 180L <= 250L`)
    ```python
    """[ATOM] L4a_cli/cli_antigravity — CLI subcommands for nhctl antigravity status, sync, and unsync
    Layer: L4a_cli
@@ -161,7 +161,7 @@ C:\Python314\python.exe -m pytest -v tests/integration/test_antigravity_byom_e2e
    Tx: owner | Inputs: Namespace, InvocationContext, DbPath -> Outputs: CliResult
    """
    ```
-4. **`[MỚI]` `d:\Code\nh-router\app\atoms\L4b_http\http_antigravity\`** (ngân sách `<= 110L <= 120L`)
+4. **`[MỚI]` `.\app\atoms\L4b_http\http_antigravity\`** (ngân sách `<= 110L <= 120L`)
    ```python
    """[ATOM] L4b_http/http_antigravity — HTTP endpoints for Antigravity sync status, apply, and remove
    Layer: L4b_http
@@ -172,7 +172,7 @@ C:\Python314\python.exe -m pytest -v tests/integration/test_antigravity_byom_e2e
 
 ### 2.4. Pha `P3` — Tầng `L3_protocol_bridge`, `L4a_cli`, `L4b_http` & `app/main.py`
 
-1. **`[MỚI]` `d:\Code\nh-router\app\atoms\L3_protocol_bridge\codex_oauth_flow\`** (ngân sách `<= 240L <= 250L`)
+1. **`[MỚI]` `.\app\atoms\L3_protocol_bridge\codex_oauth_flow\`** (ngân sách `<= 240L <= 250L`)
    ```python
    """[ATOM] L3_protocol_bridge/codex_oauth_flow — ChatGPT Codex PKCE S256 non-blocking sign-in and ~/.codex/auth.json importer
    Layer: L3_protocol_bridge
@@ -181,7 +181,7 @@ C:\Python314\python.exe -m pytest -v tests/integration/test_antigravity_byom_e2e
    """
    ```
    - Chứa `CodexOAuthManager` (chỉ có tối đa 1 flow chạy nền, `127.0.0.1:1455/auth/callback`), JWT claims parser (`chatgpt_account_id`, `plan_type`, `email`, `sub`, `exp`), `import_codex_auth_file()` (`lstat` chặn symlink, `size <= 1 MiB`).
-2. **`[MỚI]` `d:\Code\nh-router\app\atoms\L3_protocol_bridge\codex_token_refresh\`** (ngân sách `<= 210L <= 250L`)
+2. **`[MỚI]` `.\app\atoms\L3_protocol_bridge\codex_token_refresh\`** (ngân sách `<= 210L <= 250L`)
    ```python
    """[ATOM] L3_protocol_bridge/codex_token_refresh — Per-credential singleflight Codex token refresh and upstream wire adapter
    Layer: L3_protocol_bridge
@@ -190,7 +190,7 @@ C:\Python314\python.exe -m pytest -v tests/integration/test_antigravity_byom_e2e
    """
    ```
    - Khóa `threading.Lock` / `asyncio.Lock` riêng theo `cred_id`, tôn trọng `earliest_refresh_at` & `clock_skew=300s`, hàm `adapt_codex_responses_wire(payload, session_id, account_id, access_token)` (chuẩn hóa `instructions`, `stream=True`, `store=False`, xóa `max_output_tokens`, gắn `originator`/`User-Agent`/`ChatGPT-Account-ID`/`session_id`).
-3. **`[MỚI]` `d:\Code\nh-router\app\atoms\L3_protocol_bridge\codex_quota_client\`** (ngân sách `<= 190L <= 250L`)
+3. **`[MỚI]` `.\app\atoms\L3_protocol_bridge\codex_quota_client\`** (ngân sách `<= 190L <= 250L`)
    ```python
    """[ATOM] L3_protocol_bridge/codex_quota_client — Live ChatGPT /backend-api/wham/usage and Codex /models fetcher with 60s cache
    Layer: L3_protocol_bridge
@@ -198,14 +198,14 @@ C:\Python314\python.exe -m pytest -v tests/integration/test_antigravity_byom_e2e
    Tx: none | Inputs: OAuth credentials, force flag -> Outputs: normalized quota windows and Codex models
    """
    ```
-4. **`[MỚI]` `d:\Code\nh-router\app\atoms\L4a_cli\cli_oauth_chatgpt\`** (ngân sách `<= 210L <= 250L`)
+4. **`[MỚI]` `.\app\atoms\L4a_cli\cli_oauth_chatgpt\`** (ngân sách `<= 210L <= 250L`)
    - Subcommands: `nhctl oauth chatgpt login|import-codex|status|usage|models`.
-5. **`[MỚI]` `d:\Code\nh-router\app\atoms\L4b_http\http_oauth_chatgpt\`** (ngân sách `<= 115L <= 120L`)
+5. **`[MỚI]` `.\app\atoms\L4b_http\http_oauth_chatgpt\`** (ngân sách `<= 115L <= 120L`)
    - Routes: `POST /api/oauth/chatgpt/start`, `GET /api/oauth/chatgpt/status`, `POST /api/oauth/chatgpt/cancel`, `POST /api/oauth/chatgpt/import-codex`, `GET /api/oauth/chatgpt/usage`, `GET /api/oauth/chatgpt/models`.
 
 ### 2.5. Pha `P4` — Tầng `L3_protocol_bridge`, `L2_domain`, `L4a_cli`, `L4b_http`
 
-1. **`[MỚI]` `d:\Code\nh-router\app\atoms\L3_protocol_bridge\local_llm_detector\`** (ngân sách `<= 180L <= 250L`)
+1. **`[MỚI]` `.\app\atoms\L3_protocol_bridge\local_llm_detector\`** (ngân sách `<= 180L <= 250L`)
    ```python
    """[ATOM] L3_protocol_bridge/local_llm_detector — Parallel localhost probe for Ollama, LM Studio, vLLM, and llama.cpp
    Layer: L3_protocol_bridge
@@ -216,13 +216,13 @@ C:\Python314\python.exe -m pytest -v tests/integration/test_antigravity_byom_e2e
 2. **`[SỬA]` `routing_overlay_view\atom.py`, `outbound_wire_headers\atom.py`, `outbound_translator\atom.py`, `outbound_probe_and_pin\atom.py`:** hỗ trợ `provider.extra.get("auth_optional") is True`.
 3. **`[SỬA]` `cli_catalog_providers\atom.py` & `http_catalog_probe\atom.py`:** thêm `nhctl catalog detect-local [--add] [--antigravity] --json` và `POST /api/catalog/detect-local`.
 
-### 2.6. Pha `P5` — Web UI (`ui/`), `D:/Code/nh-ui` (nếu cần), Version `0.6.0` & Docs
-1. **Component mới `<nh-antigravity-sync-card>`** tại `d:\Code\nh-router\ui\src\components\clients\antigravity-sync-card\`:
+### 2.6. Pha `P5` — Web UI (`ui/`), `<nh-ui>` (nếu cần), Version `0.6.0` & Docs
+1. **Component mới `<nh-antigravity-sync-card>`** tại `.\ui\src\components\clients\antigravity-sync-card\`:
    - `spec.md` (props `status`, `clients`, `busy`; events `nh-agy-sync`, `nh-agy-unsync`, `nh-agy-client-change`, `nh-agy-unlock-toggle`; a11y + `modern-web-guidance`)
    - `nh-antigravity-sync-card.ts` (Light DOM `createRenderRoot() { return this; }`, `<= 250L`)
    - `nh-antigravity-sync-card.styles.ts` (CSS tokens từ `tokens.css`, prefix `.nh-agy-sync`)
    - `index.ts`
-   - Unit test: `d:\Code\nh-router\ui\src\__tests__\nh-antigravity-sync-card.test.ts`
+   - Unit test: `.\ui\src\__tests__\nh-antigravity-sync-card.test.ts`
 2. **Tích hợp vào Screens (`ui/src/screens/`):**
    - `screen-clients.ts`: nạp `/api/antigravity/status`, gắn `<nh-antigravity-sync-card>`.
    - `screen-providers.ts` & `screen-providers-dialogs.ts`:
@@ -231,7 +231,7 @@ C:\Python314\python.exe -m pytest -v tests/integration/test_antigravity_byom_e2e
      - Panel OAuth trong Provider/Leg: nút `Đăng nhập ChatGPT (Codex)` (poll `/api/oauth/chatgpt/status`), `Nhập ~/.codex/auth.json`, `Tải danh sách model Codex`, và hiển thị thanh quota `5h`/`7d` kèm thời gian reset.
 3. **Đồng bộ Version & Docs (`0.5.22 → 0.6.0`):**
    - Cập nhật đồng bộ `app/__init__.py`, `pyproject.toml`, `ui/package.json` → `0.6.0`.
-   - Rebuild `cd d:\Code\nh-router\ui && npm run build`.
+   - Rebuild `cd .\ui && npm run build`.
    - Cập nhật `SPEC.md`, `CHANGELOG.md`, `README.md`, `AGENTS.md`, `app/AGENTS.md`, `ui/AGENTS.md`, `docs/design/UI-SPEC.md`, `docs/design/COMPONENTS.md`, `docs/design/COMPONENT-DEV-GUIDE.md`.
 
 ---
@@ -272,7 +272,7 @@ C:\Python314\python.exe -m pytest -v tests/integration/test_antigravity_byom_e2e
 
 - **Chưa làm:**
   - Chưa triển khai bất kỳ Pha nào từ `P0` đến `P5` (tất cả 16 atom folders mới, 4 file UI của `<nh-antigravity-sync-card>`, và các bản sửa đổi atom/screen hiện có đều đang ở trạng thái `PROPOSED`).
-  - Chưa xác định xem `D:\Code\protocol-bridge` có cần thêm option `CodexBackend` (`instructions` / `store=False` / `type="message"`) trực tiếp trong SDK hay xử lý hoàn toàn tại lớp `L3/codex_token_refresh` + `outbound_translator` — **sẽ kiểm tra `D:\Code\protocol-bridge` ở đầu Pha `P3` trước khi viết code**.
+  - Chưa xác định xem `<protocol-bridge>` có cần thêm option `CodexBackend` (`instructions` / `store=False` / `type="message"`) trực tiếp trong SDK hay xử lý hoàn toàn tại lớp `L3/codex_token_refresh` + `outbound_translator` — **sẽ kiểm tra `<protocol-bridge>` ở đầu Pha `P3` trước khi viết code**.
 - **Chưa verify:**
   - Chưa chạy `pytest`, `vitest`, `npm run build` hay Playwright cho các thay đổi `v0.6.0` (vì chưa viết code).
   - Chưa test live với Google Antigravity App 2.0 / IDE / CLI `agy` và endpoint thật của `auth.openai.com` / `chatgpt.com/backend-api/codex` thông qua `nh-router`.

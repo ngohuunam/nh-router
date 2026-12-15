@@ -14,7 +14,7 @@
 
 ## 1. Tóm tắt kết luận (Đọc 30 giây)
 
-Request chính **thành công** sau 24.425s trên FAN-3. XING-2 bị gate vì provider đã hết lượt phiên, không phải cooldown của case 001. CLI-1 được gọi hai lần, cùng key fingerprint `942aa9550bebb359`, lần đầu retry và lần sau next_leg. Cả hai body có `data.choices` thay vì `choices` cấp ngoài nên parser báo `missing_choices`.
+Request chính **thành công** sau 24.425s trên FAN-3. XING-2 bị gate vì provider đã hết lượt phiên, không phải cooldown của case 001. CLI-1 được gọi hai lần, cùng key fingerprint `942a…`, lần đầu retry và lần sau next_leg. Cả hai body có `data.choices` thay vì `choices` cấp ngoài nên parser báo `missing_choices`.
 
 Phát hiện mới: cả 16 request có CLI-1 trong session chia thành **12 request client stream=true thành công tại CLI-1** và **4 request stream không được chỉ định có 8 attempt missing_choices, cuối cùng recovered tại FAN-3**. Bốn request lỗi là RL 9377, 9602, 9613, 9629. Các request stream có 12 tools, nhóm JSON có 60 tools; đây là tương quan trong mẫu, chưa phải chứng minh chỉ riêng stream gây khác biệt.
 
@@ -23,8 +23,8 @@ Không nên đổi endpoint/tắt CLI-1 toàn cục khi nhánh SSE đang hoạt 
 ## 2. Lệnh tái hiện & Truy vấn kiểm chứng (Copy-Paste)
 
 ```powershell
-C:\Python314\python.exe -m app.cli --json logs trace req-fae9f505023b4a06a28a9c9796839aee
-C:\Python314\python.exe -m app.cli --json logs diagnostics --request-id req-fae9f505023b4a06a28a9c9796839aee
+python.exe -m app.cli --json logs trace req-fae9f505023b4a06a28a9c9796839aee
+python.exe -m app.cli --json logs diagnostics --request-id req-fae9f505023b4a06a28a9c9796839aee
 ```
 
 SQLite chỉ mở bằng `sqlite3.connect(f'file:{get_settings().db_path}?mode=ro', uri=True)`. Truy vấn request qua `JOIN request_attempts`, điều kiện `session_id='d8489b6d-42c4-4bb8-a27f-4b0c21bb7729' AND request_attempts.leg_id='CLI-1'`, thứ tự request ID; lấy 10 ID trước 9629 và tất cả ID sau có sẵn. Đọc `NH_WIRE_TRACE.stages.client_req.stream/tool_count`, timeline upstream, usage, prefix hash, key fingerprint và provider request IDs. Không chỉ lọc final leg vì sẽ mất các request recovered trên FAN-3.
@@ -44,7 +44,7 @@ Hai attempt lỗi chiếm tổng **4877.698ms**; không phải toàn bộ overhe
 
 Wire shape của hai response: top-level `data` mapping và `success` boolean; bên trong có `choices` (một phần tử mapping 4 keys), `id`, `model`, `object`, `generationId`, `usage`. **Shape chỉ giữ kiểu boolean, không giữ giá trị success; chưa chứng minh success=true hay nội dung message hoàn toàn hợp lệ.** Không có payload thô để chạy lại chính xác.
 
-FAN-3: `input_tokens=215057`, `cached_tokens=206848` (**96.1829%**), output 108; provider ID `021796303790807f2db16a35fd4123502b4c452e33b37e4887ce2`; key fingerprint `a19affc57b4cddeb`, prefix `1cb8e136da817b284e9de0d85f85f764`. Client stream null, 60 tools, 425 items; upstream FAN-3 stream true, 423 items. Upstream timeline 74 events: created, in_progress, output_item.added, 68 function_call_arguments.delta, arguments.done, item.done, completed. Usage có, không anomaly; client nhận response JSON completed có function_call. Timeline này thuộc FAN-3, không phải CLI-1.
+FAN-3: `input_tokens=215057`, `cached_tokens=206848` (**96.1829%**), output 108; provider ID `021796303790807f2db16a35fd4123502b4c452e33b37e4887ce2`; key fingerprint `a19a…`, prefix `1cb8e136da817b284e9de0d85f85f764`. Client stream null, 60 tools, 425 items; upstream FAN-3 stream true, 423 items. Upstream timeline 74 events: created, in_progress, output_item.added, 68 function_call_arguments.delta, arguments.done, item.done, completed. Usage có, không anomaly; client nhận response JSON completed có function_call. Timeline này thuộc FAN-3, không phải CLI-1.
 
 ### 10 request trước có cùng session và attempt CLI-1
 
@@ -61,17 +61,17 @@ FAN-3: `input_tokens=215057`, `cached_tokens=206848` (**96.1829%**), output 108;
 | 9626 | CLI-1 | 194402 / 193792 | 99.69% | 10317.1 | true |
 | 9627 | CLI-1 | 196141 / 194304 | 99.06% | 4637.6 | true |
 
-Cùng snapshot 43, các attempt CLI-1 cùng fingerprint `942aa9550bebb359`. Nhóm final CLI-1 có prefix `252862226b75e23ed248cdc9d011f831`; FAN-3 có prefix khác như trên. Không có prefix đo riêng cho attempt CLI-1 thất bại để kết luận prompt giống hoàn toàn. Không có usage đã parse trên attempt lỗi nên không biết cache/chi phí của hai lần gọi đó.
+Cùng snapshot 43, các attempt CLI-1 cùng fingerprint `942a…`. Nhóm final CLI-1 có prefix `252862226b75e23ed248cdc9d011f831`; FAN-3 có prefix khác như trên. Không có prefix đo riêng cho attempt CLI-1 thất bại để kết luận prompt giống hoàn toàn. Không có usage đã parse trên attempt lỗi nên không biết cache/chi phí của hai lần gọi đó.
 
 SSE CLI-1 thành công lân cận có 304–1354 events trong mẫu, các nhóm role/thinking_delta/text_delta/tool_call_delta, finish:tool_calls hoặc finish:stop, rồi [DONE]; has_usage=true, không anomaly. Toàn 12 request SSE thành công gồm RL 9604,9607,9609,9610,9611,9612,9621,9623,9624,9625,9626,9627.
 
 ## 4. Truy vết mã nguồn Liên-Repo & Phân tích cơ chế
 
-- `D:/Code/protocol-bridge/src/protocol_bridge/openai_chat.py:228`: `response_to_ir()` đọc response JSON; dòng 243 `choices = body.get("choices")`, dòng 244–247 từ chối thiếu/non-list/rỗng. Body có data.choices chưa đi qua bước này, nên lỗi xảy ra trước mapping CanonicalResponse sang Responses.
-- `D:/Code/protocol-bridge/src/protocol_bridge/stream_openai.py:198`: SSE parser đọc choices trong từng chunk và delta; không dùng parser response JSON trên. Không suy ra wrapper SSE từ wrapper JSON.
-- `D:/Code/protocol-bridge/src/protocol_bridge/turn_state.py:430`: tap vẫn parse/observe, rồi chuyển dòng gốc; replay phát canonical events. `tap_mode` chọn cách phát SSE, không bóc envelope JSON trước `response_to_ir()`. Bật/tắt tap không sửa missing_choices JSON.
+- `<protocol-bridge>/src/protocol_bridge/openai_chat.py:228`: `response_to_ir()` đọc response JSON; dòng 243 `choices = body.get("choices")`, dòng 244–247 từ chối thiếu/non-list/rỗng. Body có data.choices chưa đi qua bước này, nên lỗi xảy ra trước mapping CanonicalResponse sang Responses.
+- `<protocol-bridge>/src/protocol_bridge/stream_openai.py:198`: SSE parser đọc choices trong từng chunk và delta; không dùng parser response JSON trên. Không suy ra wrapper SSE từ wrapper JSON.
+- `<protocol-bridge>/src/protocol_bridge/turn_state.py:430`: tap vẫn parse/observe, rồi chuyển dòng gốc; replay phát canonical events. `tap_mode` chọn cách phát SSE, không bóc envelope JSON trước `response_to_ir()`. Bật/tắt tap không sửa missing_choices JSON.
 - Cả tap false/true cần được giữ nguyên cho SSE chuẩn nếu có bản vá envelope JSON; không ép mọi client stream=true để né lỗi, vì đó là thay hợp đồng client. Các nguồn stream/shield/observer và probe hai mode đã đối chiếu ở INV-20261203-001; case mới không nhận stream CLI-1 ở hai attempt lỗi nên không có sequence/shield event để kiểm trực tiếp.
-- Tài liệu chính chủ `D:/Code/protocol-bridge/docs/vendor-official/openai/migrate-to-responses.md:239` mô tả Chat completion với choices cấp ngoài; wrapper gateway không phải một bước chuyển đổi chuẩn. Parser đang từ chối đúng hợp đồng chuẩn; chưa đủ chứng cứ để gọi đó là bug bridge hay xác định endpoint harness nội bộ.
+- Tài liệu chính chủ `<protocol-bridge>/docs/vendor-official/openai/migrate-to-responses.md:239` mô tả Chat completion với choices cấp ngoài; wrapper gateway không phải một bước chuyển đổi chuẩn. Parser đang từ chối đúng hợp đồng chuẩn; chưa đủ chứng cứ để gọi đó là bug bridge hay xác định endpoint harness nội bộ.
 
 ## 5. Nhận định SAI ban đầu → Sự thật ĐÚNG (Anti-Regression Lesson)
 

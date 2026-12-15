@@ -24,7 +24,7 @@ Các helper phân tích cờ/JSON/HTTP (`_parse_bool`, `_parse_json`, `_collect`
 - `provider add|create|update` không truyền cờ giữ nguyên absent/current; các update extra partial và update field khác không xóa toggle.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command từ repo root `D:/Code/nh-router`: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_catalog_providers.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command từ repo root `.`: `python.exe -m pytest -v tests/atoms/test_L4a_cli_catalog_providers.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `9/9` (P10), gồm cờ cũ, cảnh báo và kiểm tra danh mục sau cập nhật.
 - RED trước sửa production: flags chưa đăng ký và JSON non-bool được chấp nhận. GREEN phủ absent/true/false khi create, update preserve/partial merge/explicit false, generic JSON và lỗi validation.
 - Chưa kiểm tra daemon/DB live. Kiểm thử cờ dùng DB tạm và mô phỏng `notify_daemon_reload`. B10 chạy riêng.

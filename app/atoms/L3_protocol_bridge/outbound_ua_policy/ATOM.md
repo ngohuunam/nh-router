@@ -24,5 +24,5 @@ Thực thi chính sách User-Agent 3 chế độ (`passthrough`, `fallback`, `ov
 - Thứ tự ưu tiên trong `build_attempt_base_headers`: `provider extra_headers` < `resolved User-Agent` (provider/hook policy) < `hook_headers` < `extra_base_headers` < `auth_headers`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_outbound_ua_policy.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_outbound_ua_policy.py`
 - Passed: `5/5` PASS (`2026-11-25`, `atom.py`: `230` lines)

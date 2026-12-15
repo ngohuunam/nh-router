@@ -21,5 +21,5 @@ Verified At: 2026-12-13 18:23
 - `secret_ciphertext`, `oauth_refresh_ciphertext`, `token_ciphertext` gắn `repr=False`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_snapshot_records.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_snapshot_records.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `5/5` (`test_L1_snapshot_records.py`)

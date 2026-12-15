@@ -21,5 +21,5 @@ Nạp quy tắc giới hạn lượt 3 cấp từ SQLite catalog (`providers`, `
 - Không tự ý đánh dấu `exceeded=True` lên cấp khác khi đã có cấp chạm `used >= allow`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_logs_limit_index.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_repo_logs_limit_index.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `1/1` (`test_L1_repo_logs_limit_index.py`) PASS

@@ -32,6 +32,6 @@ Cung cấp mã hóa/giải mã AEAD bằng Fernet (`NH_ROUTER_SECRET_KEY` / `NH_
 - `redact_secrets` thu thập và gộp các khoảng khớp (`interval merge`) cho `known_secrets` (`len >= 4`), header/Bearer (dừng tại `&` hoặc `#`), query string (`key`, `api_key`, `api-key`, `x-api-key`, `x-goog-api-key`, `access_token`, `refresh_token`, `client_secret`, `secret_key`, `token`, `secret`; dừng tại `&` hoặc `#`), JSON/Python dict (`x-api-key`, `x-goog-api-key`, `x-auth-token`, `anthropic-api-key`, `openai-api-key`, `authorization`, `proxy-authorization`, `api_key`, ...) và token prefix; giữ nguyên chuỗi đã che chứa `\u2022` (`sk-••••••••1234`, `Bearer sk-client-••••••••9f3a`).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L0_crypto_aead.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L0_crypto_aead.py tests/atoms/test_arch_guard.py`
 - Passed: 16/16 (`test_L0_crypto_aead.py`) (`atom.py` 248 lines)
 - Ghi chú: Đã mở rộng `_RE_QUERY_SECRET` (`api[-_]?key`, `auth`, chặn `(?!\\[\"'])`) và `_RE_HEADER_SECRET` hỗ trợ ký tự thoát `\\.` (kể cả `\"` / `\'`) trong giá trị bọc ngoặc kép/đơn.

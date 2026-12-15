@@ -23,5 +23,5 @@ Xuất khẩu trong `__init__.py` (`__all__`):
 - `severity`/`min_severity` không hợp lệ hoặc `since`/`until` không hợp lệ (`NaN`/`Inf`/âm/sai định dạng) trả HTTP `400`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_logs_diagnostics.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4b_http_logs_diagnostics.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `6/6` (`test_L4b_http_logs_diagnostics.py`) PASS

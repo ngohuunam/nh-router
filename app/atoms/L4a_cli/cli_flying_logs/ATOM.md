@@ -27,7 +27,7 @@ Read recent request, prompt-turn, or session metadata for the floating desktop l
 
 ## 4. Verification
 - Passed: `26/26` focused tests; `9/9` architecture checks, B10 deselected for root-owned version/UI build.
-- Command: `C:\Python314\python.exe -m pytest -q tests/atoms/test_L4a_cli_flying_logs.py tests/atoms/test_arch_guard.py -k 'not test_b10_ui_untouched'` -> `35 passed, 1 deselected`, exit 0.
+- Command: `python.exe -m pytest -q tests/atoms/test_L4a_cli_flying_logs.py tests/atoms/test_arch_guard.py -k 'not test_b10_ui_untouched'` -> `35 passed, 1 deselected`, exit 0.
 - RED: initial missing interface ImportError; deadline regression DID NOT RAISE; real final_error/499 cancellation failed prompt/session status before correction.
 - Source: 107 lines, maximum 126 columns. Scoped whitespace check exit 0.
 - Live desktop and live database deliberately not exercised; root owns CLI/tray integration and shared version/docs.

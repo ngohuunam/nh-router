@@ -88,7 +88,7 @@ def _make_responses_open_stream(
         inbound.original_payload, "openai_responses", "openai_responses",
         target_model="gpt-6.1-sol", issuer_id="XING-1:c1", session_id=inbound.session_id, capabilities=rb.capabilities,
     )
-    req = httpx.Request("POST", "https://api.xingchiapi.com/v1/responses")
+    req = httpx.Request("POST", "https://api.example-relay.invalid/v1/responses")
     lid = lg["id"] if isinstance(lg, dict) else lg.id
     att = AttemptTrace(attempt_no=1, leg_id=lid, provider_id=prov["id"], model_id="gpt-6.1-sol", status_code=200, stream=True)
     os_obj = OpenUpstreamStream(
@@ -174,7 +174,7 @@ def test_post_byte_midstream_drop_runs_custom_rule_metadata_and_burst_cooldown(t
     init_database(db_path)
     with sqlite3.connect(db_path) as conn:
         create_provider(conn, {
-            "id": "prov-xing", "name": "Xing", "prefix": "XING", "base_url": "https://api.xingchiapi.com",
+            "id": "prov-xing", "name": "Xing", "prefix": "XING", "base_url": "https://api.example-relay.invalid",
             "protocol": "openai_responses", "auth_mode": "api_key", "billing_mode": "topup",
         })
         create_leg(conn, {

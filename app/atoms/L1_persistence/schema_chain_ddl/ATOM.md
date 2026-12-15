@@ -25,5 +25,5 @@ Lưu trữ DDL cho bảng `template_items` (hỗ trợ leg, hook, và sub-templa
 - `template_items.item_type` chỉ nhận `('leg', 'hook', 'template')`; `leg_id` và `sub_template_id` đều dùng `ON DELETE RESTRICT`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_schema_chain_ddl.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_schema_chain_ddl.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `2/2` (`test_L1_schema_chain_ddl.py`)

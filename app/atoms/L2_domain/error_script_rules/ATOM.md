@@ -22,5 +22,5 @@ Verified At: 2026-11-26 23:05
 - `normalize_error_script(...) -> dict[str, Any]` bảo toàn `auto_lock_keys`/`custom_rules` qua `merge_error_script_meta` ở cả nhánh `rules is None`, sequence, và dict (hợp lệ hóa ReDoS/custom rules).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_error_script_rules.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_error_script_rules.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `4/4` (`test_L2_error_script_rules.py`) (`atom.py` `248` lines)

@@ -29,5 +29,5 @@ Chuẩn hóa cặp giới hạn lượt (`max_requests_per_turn`, `allow_request
 - `cred_used` dùng `max(cred_counts, fp_counts, uniform_count)` theo từng `scope` để tránh đếm trùng giữa RAM và SQLite hydration.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_turn_usage_tracker.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_turn_usage_tracker.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `7/7` (`test_L1_turn_usage_tracker.py`)

@@ -20,7 +20,7 @@ Phân loại lỗi dịch outbound (`OutboundClientError`, `OutboundLegPolicyErr
 - Ký tự điều khiển hoặc xung đột trong `X-Mock-Org`/`X-Mock-Scenario` ném `OutboundClientError` (`400`).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_outbound_wire_headers.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_outbound_wire_headers.py`
 - Passed: `4/4` PASS (`atom.py`: `228` lines)
 
 ## Audit regression contract (2026-12-02)

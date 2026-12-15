@@ -33,7 +33,7 @@ Lá chắn đệm SSE trước khi cam kết byte đầu tiên (`PreCommitSseShi
 
 ## 4. Kết Quả Kiểm Chứng
 - 2026-12-14, `31/31` ca của shield và `12/12` ca trong `tests/integration/test_sse_boundaries.py` đạt. Dùng stream giả lập, dịch trực tiếp và phát lại, SQLite tạm. Chưa kiểm chứng upstream thật.
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_stream_precommit_shield.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_stream_precommit_shield.py`
 - Passed: `19/19` PASS (`2026-12-03`, `atom.py`: `247` lines; gồm 5 regression audit 0.7.6).
 - Regression audit: foreign-context EOF giữ owner; bốn dạng `type` tùy ý qua live tap thành `unknown` trong telemetry và byte SSE giữ nguyên.
 - Lịch sử 0.7.5, ghép cụm hậu-byte: `tests/atoms/test_L3_stream_precommit_shield.py + tests/atoms/test_L3_stream_post_byte_outcome.py` → `20/20` PASS trong `2.64s`.

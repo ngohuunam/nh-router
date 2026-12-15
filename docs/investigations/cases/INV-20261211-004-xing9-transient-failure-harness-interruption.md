@@ -7,7 +7,7 @@
 | **Request chính** | `req-7cff07436cc64a4792582ecd8eee3655` (`RL35353`, `ATT42743`, diagnostics `97645..97650`) |
 | **Chuỗi liên quan** | Snapshot cutoff `request_logs.id=35360`: 10 trước + 2 sau cùng session/leg; session 40 request, 38 success / 2 lỗi |
 | **Session / Turn** | `457e0898-bcb3-4596-af21-7ec223d59606` / `turn_2_0f9a1bf3` |
-| **Client / Template / Leg / Provider** | `cli-zcode` / `tpl-zcode` / `XING-9` / `prov-xingchi-api`, model `gpt-6.1-sol`, Responses → Responses |
+| **Client / Template / Leg / Provider** | `cli-zcode` / `tpl-zcode` / `XING-9` / `prov-example-relay`, model `gpt-6.1-sol`, Responses → Responses |
 | **Mã lỗi / Cảnh báo** | `502 stream_error`, `upstream_error`, `Upstream service temporarily unavailable`; warning/drift `0/0` |
 | **Phiên bản / config** | Source hiện tại `0.7.14`; request `config_version=56`. Không dùng source version để suy exact revision của process lịch sử |
 | **Phán quyết** | `UPSTREAM_PROXY_RELAY_DRIFT` (terminal lỗi upstream, chưa chốt nguyên nhân bên trong relay) + `EXPECTED_ROUTING_BEHAVIOR` (live đã commit thì stop) |
@@ -26,9 +26,9 @@ Có hướng che lỗi transient khỏi Harness: giữ nội dung/tool của m�
 Từ PowerShell; chỉ đọc, không gọi lại upstream:
 
 ```powershell
-Set-Location D:\Code\nh-router
-C:\Python314\python.exe -B -m app.cli --json logs trace req-7cff07436cc64a4792582ecd8eee3655
-C:\Python314\python.exe -B -m app.cli --json logs diagnostics --request-id req-7cff07436cc64a4792582ecd8eee3655
+Set-Location .
+python.exe -B -m app.cli --json logs trace req-7cff07436cc64a4792582ecd8eee3655
+python.exe -B -m app.cli --json logs diagnostics --request-id req-7cff07436cc64a4792582ecd8eee3655
 ```
 
 Truy vấn snapshot chuỗi lân cận từ bất kỳ cwd; `-I` và URI `mode=ro`, không đọc prompt hoặc secret:
@@ -36,7 +36,7 @@ Truy vấn snapshot chuỗi lân cận từ bất kỳ cwd; `-I` và URI `mode=r
 ```powershell
 @'
 import sqlite3, json
-c = sqlite3.connect('file:D:/Code/nh-router/data/nh_router.db?mode=ro', uri=True)
+c = sqlite3.connect('file:./data/nh_router.db?mode=ro', uri=True)
 c.row_factory = sqlite3.Row
 sid = '457e0898-bcb3-4596-af21-7ec223d59606'
 cols = ('id,request_id,turn_id,leg_id,status_code,input_tokens,cached_tokens,'
@@ -47,7 +47,7 @@ for op, order in [('<', 'desc'), ('>', 'asc')]:
          f'and id{op}35353 and id<=35360 order by id {order} limit 10')
     print(json.dumps([dict(r) for r in c.execute(q, (sid, 'XING-9'))]))
 c.close()
-'@ | C:\Python314\python.exe -I -
+'@ | python.exe -I -
 ```
 
 Nếu DB chỉ còn retention ngắn hoặc thiếu request thì dừng suy luận từ số 0, đọc hồ sơ này như snapshot lịch sử. Không replay payload thật để kiểm chứng nếu chưa được phép gửi request tính phí.
@@ -69,7 +69,7 @@ Target provider request IDs: `21e66f7aabdb0e3f2f21e0cd33bd5d5b, b99c70c1-69f7-47
 
 ### 3.2. Chuỗi cùng session và XING-9
 
-Tất cả các dòng bên dưới cùng key fingerprint `19c6748f22393f80`, prefix `eb6e8b99ea1725ff4d5a6ad00984f360`. Mười request trước thuộc turn2 như target; RL35354/35358 thuộc `turn_3_bf29fef7`, không chứng minh recovery trong cùng turn. Target không có usage. Provider request IDs đã được đối chiếu trong query ở §2, thay đổi giữa các request. Fingerprint/prefix giống nhau không chứng minh toàn payload hoặc pool upstream giống nhau.
+Tất cả các dòng bên dưới cùng key fingerprint `19c6…`, prefix `eb6e8b99ea1725ff4d5a6ad00984f360`. Mười request trước thuộc turn2 như target; RL35354/35358 thuộc `turn_3_bf29fef7`, không chứng minh recovery trong cùng turn. Target không có usage. Provider request IDs đã được đối chiếu trong query ở §2, thay đổi giữa các request. Fingerprint/prefix giống nhau không chứng minh toàn payload hoặc pool upstream giống nhau.
 
 | RL | HTTP | Duration (s) | Input | Cached | Cache (%) |
 |---|---|---:|---:|---:|---:|
@@ -103,20 +103,20 @@ Phạm vi đã đối soát gồm router live/buffered, protocol-bridge tap/repl
 
 | File nguồn (đường dẫn từ repo tương ứng) | Cơ chế đã kiểm tra |
 |---|---|
-| `D:/Code/nh-router/app/config.py:110` | Default policy `[]`: live; buffered cap8MiB, tổng deadline120s,1additional dispatch |
+| `./app/config.py:110` | Default policy `[]`: live; buffered cap8MiB, tổng deadline120s,1additional dispatch |
 | `app/atoms/L2_domain/stream_recovery_policy/atom.py:16` | Chọn policy theo phạm vi, giới hạn ngân sách |
 | `app/atoms/L3_protocol_bridge/stream_recovery_budget/atom.py:27` | Deadline/bytes/dispatches cộng dồn cả request; same-pair retry trước next-leg |
 | `app/atoms/L3_protocol_bridge/stream_and_response_bridge/atom.py:138` | Chọn nhánh buffered theo policy |
 | `app/atoms/L3_protocol_bridge/stream_buffered_recovery/atom.py:43` | Nhận terminal502; stage output tới success, không commit sidecar/turn của failed attempt |
 | `app/atoms/L3_protocol_bridge/stream_live_sse/atom.py:95` | Live đã commit phát một lỗi chuẩn hóa, không retry mạng |
 | `app/atoms/L3_protocol_bridge/stream_precommit_shield/atom.py:94` | Text thật không holdable; cap16chunks/4096B không giải quyết failure sau text |
-| `D:/Code/protocol-bridge/src/protocol_bridge/__init__.py:402` | Quyết định tap/replay theo protocol/alias map thực tế |
-| `D:/Code/protocol-bridge/src/protocol_bridge/turn_state.py:430` | Parse/observe cả2mode, không completion giả, sidecar chỉ commit khi success |
-| `D:/Code/protocol-bridge/src/protocol_bridge/stream_responses.py:217` | Trích terminal `response.failed` độc lập với sequence anomaly |
+| `<protocol-bridge>/src/protocol_bridge/__init__.py:402` | Quyết định tap/replay theo protocol/alias map thực tế |
+| `<protocol-bridge>/src/protocol_bridge/turn_state.py:430` | Parse/observe cả2mode, không completion giả, sidecar chỉ commit khi success |
+| `<protocol-bridge>/src/protocol_bridge/stream_responses.py:217` | Trích terminal `response.failed` độc lập với sequence anomaly |
 
-Gateway tiền lệ tồn tại ở `D:/Code/customization/stream-recovery-gateway/gateway.py`: default1200s mỗi attempt,2MiB RAM spool/64MiB cap,backoff1..30s,không attempt cap. Raw `upstream_error` vớiHTTP200 **không** thuộc `TRANSIENT_CODES`; trong topology gateway→router, gateway nhận terminal đã chuẩn hóa `server_error` thì mới khớp nhánh retry (`:234`). Loop cùng bytes tại`:330`. Không lấy gateway này làm bằng chứng exact raw-upstream failure được nhận, cũng không khuyến nghị sao chép retry vô hạn làm default router.
+Gateway tiền lệ tồn tại ở `<customization>/stream-recovery-gateway/gateway.py`: default1200s mỗi attempt,2MiB RAM spool/64MiB cap,backoff1..30s,không attempt cap. Raw `upstream_error` vớiHTTP200 **không** thuộc `TRANSIENT_CODES`; trong topology gateway→router, gateway nhận terminal đã chuẩn hóa `server_error` thì mới khớp nhánh retry (`:234`). Loop cùng bytes tại`:330`. Không lấy gateway này làm bằng chứng exact raw-upstream failure được nhận, cũng không khuyến nghị sao chép retry vô hạn làm default router.
 
-`NH_WIRE_TRACE.client_res` là output tại translator, không phải biên nhận socket/SDK. Receipt ZCode4.2.0 đối chiếu trong `C:/Users/ngohu/.zcode/cli/log/zcode-2026-12-11.jsonl:27133`: internal request `d88ae0b5-45b5-48df-9885-54ccebfaa8e4`, query `01a2657f-e343-79d1-9c8e-b5ecbecf6cad`, client turn `turn_1e66b888-f9ed-49b3-b3c2-46350f9592fc`. Correlation qua cùng session UUID và cửa sổ thời gian; client log không có exact router request ID nên không gọi đây là direct request-ID join.
+`NH_WIRE_TRACE.client_res` là output tại translator, không phải biên nhận socket/SDK. Receipt ZCode4.2.0 đối chiếu trong `<user-home>/.zcode/cli/log/zcode-2026-12-11.jsonl:27133`: internal request `d88ae0b5-45b5-48df-9885-54ccebfaa8e4`, query `01a2657f-e343-79d1-9c8e-b5ecbecf6cad`, client turn `turn_1e66b888-f9ed-49b3-b3c2-46350f9592fc`. Correlation qua cùng session UUID và cửa sổ thời gian; client log không có exact router request ID nên không gọi đây là direct request-ID join.
 
 - Dòng27135 fetch bắt đầu14:41:43.754Z; dòng27137 nhận HTTP200 headers14:42:01.588Z; dòng27138–39 nhận text14:42:01.591Z, khớp shield commit.
 - Dòng27140 SDK fail14:42:12.078Z, duration28409ms, `baseURL=http://127.0.0.1:8000/v1`, attempt1, maxRetries10/maxAttempts11, `retryable=false`, `textDeltaChars=1`, reasoning0/tools0, `ProviderBusinessError`.
@@ -124,7 +124,7 @@ Gateway tiền lệ tồn tại ở `D:/Code/customization/stream-recovery-gatew
 - Query không có trường `streamRecoveryRetryNumber`, `streamRecoveryMaxRetries`, `streamRecoveryFromRequestId` và không có dispatch sau lỗi trong cùng query. **Không có outer recovery được ghi nhận**, số outer retry/max thực không biết; không nói đã exhausted10/10. `emittedRetryBoundaryEvent=true` chỉ là telemetry, không phải dispatch.
 - Query/client turn khác bắt đầu14:42:22.943Z (dòng27158), hoàn tất first call14:43:15.678Z (dòng27245). RL35354 một mình không chứng minh automatic recovery của target.
 
-TCP kiểm lúc14:45:24.427793Z:8000 nhận kết nối,8001 timeout2s; chỉ chứng minh trạng thái lúc kiểm, không chứng minh8001 đã down lúc request lỗi. Provider config hiện tại sanitized cũng trỏ `new-provider-4`, `openai-responses`, `8000/v1`. Desktop4.2.0 xác nhận qua package.json trong `C:/Users/ngohu/AppData/Local/Programs/ZCode/resources/app.asar` và `C:/Users/ngohu/.zcode/v2/logs/2026-12-11.log:23260`. Không sửa config hay giải mã secret.
+TCP kiểm lúc14:45:24.427793Z:8000 nhận kết nối,8001 timeout2s; chỉ chứng minh trạng thái lúc kiểm, không chứng minh8001 đã down lúc request lỗi. Provider config hiện tại sanitized cũng trỏ `new-provider-4`, `openai-responses`, `8000/v1`. Desktop4.2.0 xác nhận qua package.json trong `<user-home>/AppData/Local/Programs/ZCode/resources/app.asar` và `<user-home>/.zcode/v2/logs/2026-12-11.log:23260`. Không sửa config hay giải mã secret.
 
 ## 5. Nhận định SAI ban đầu → Sự thật ĐÚNG (Anti-Regression Lesson)
 
@@ -197,9 +197,9 @@ Probe4case dùng120 text deltas trước failure (stress boundary, không phải
 Lệnh focused có thể chạy lại từ Git Bash (không cần request thật):
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 C:/Python314/python.exe -B -m pytest -p no:cacheprovider -q D:/Code/nh-router/tests/atoms/test_L3_stream_terminal_error.py D:/Code/nh-router/tests/atoms/test_L3_stream_recovery_budget.py D:/Code/nh-router/tests/atoms/test_L2_stream_recovery_policy.py D:/Code/nh-router/tests/integration/test_stream_recovery_contract.py --tb=short
-PYTHONDONTWRITEBYTECODE=1 C:/Python314/python.exe -B -m pytest -p no:cacheprovider -q D:/Code/protocol-bridge/tests/test_stream_matrix_4x4.py D:/Code/protocol-bridge/tests/test_wire_trace.py D:/Code/protocol-bridge/tests/test_turn_state_and_sidecar.py -k 'full_stream_matrix_4x4 or stream_wire_observer or base_stream_translator or plan_recovery_and_base_stream_translator' --tb=short
-PYTHONDONTWRITEBYTECODE=1 C:/Python314/python.exe -B -m pytest -p no:cacheprovider -q D:/Code/nh-router/tests/test_design_spec.py
+PYTHONDONTWRITEBYTECODE=1 python.exe -B -m pytest -p no:cacheprovider -q ./tests/atoms/test_L3_stream_terminal_error.py ./tests/atoms/test_L3_stream_recovery_budget.py ./tests/atoms/test_L2_stream_recovery_policy.py ./tests/integration/test_stream_recovery_contract.py --tb=short
+PYTHONDONTWRITEBYTECODE=1 python.exe -B -m pytest -p no:cacheprovider -q <protocol-bridge>/tests/test_stream_matrix_4x4.py <protocol-bridge>/tests/test_wire_trace.py <protocol-bridge>/tests/test_turn_state_and_sidecar.py -k 'full_stream_matrix_4x4 or stream_wire_observer or base_stream_translator or plan_recovery_and_base_stream_translator' --tb=short
+PYTHONDONTWRITEBYTECODE=1 python.exe -B -m pytest -p no:cacheprovider -q ./tests/test_design_spec.py
 ```
 
 Receipt ZCode ở §4 là bằng chứng client lịch sử; rollout model-io của target không còn giữ khi đọc, record tái xuất sau đó thuộc request14:47:36–14:47:52. Chưa kiểm exact payload target từ rollout. Các baseline trong `INV-20261210-001`, `INV-20261211-002/003` và CHANGELOG0.7.14 là tiền lệ, không được tính thay bằng chứng target này. Không chạy full suite, không commit/push.

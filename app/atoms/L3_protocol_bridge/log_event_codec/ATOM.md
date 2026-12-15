@@ -22,5 +22,5 @@ Phân loại mã chẩn đoán `protocol-bridge` & `nh-router` (`classify_bridge
 - `0.7.14`: giữ nguyên năm key số VISION qua redaction: `routing_estimated_context_tokens`, `routing_image_tokens_each`, `image_tokens_reference_low`, `image_tokens_reference_high`, `image_tokens_reference_unknown`. Đây là allowlist tường minh, không mở cho mọi key chứa `token`; các giá trị vẫn qua redaction đệ quy. [Hợp đồng](../../../../docs/backend/VISION-REQUEST-TELEMETRY.md).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_log_event_codec.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_log_event_codec.py tests/atoms/test_arch_guard.py`
 - Passed: `2/2` (`test_L3_log_event_codec.py`) PASS (`2026-11-27`, `atom.py` `234` lines)

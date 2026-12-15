@@ -9,7 +9,7 @@
 Dùng Python có các dependency của dự án, `pytest` và `protocol-bridge`. Đoạn lệnh tạo một tệp `.py` riêng trong thư mục tạm của hệ điều hành, dùng được trong suốt phiên PowerShell. Đổi `02` thành hai chữ số cuối của mã bug cần kiểm tra. Chạy lại đoạn này trong phiên mới. Kiểm tra mã trước khi chạy.
 
 ```powershell
-$py = 'C:\Python314\python.exe'
+$py = 'python.exe'
 $case = '02'
 $repro = @'
 from pathlib import Path

@@ -25,7 +25,7 @@ Maintain immutable hook context and evaluate the hook scope bound to an expanded
 - Copy hook JSON mappings/sequences recursively, including snapshot `mappingproxy` windows; preserve malformed raw values so validation and fail-closed evaluation remain authoritative.
 
 ## Verification
-- Command: `C:/Python314/python.exe -m pytest -q tests/atoms/test_L2_chain_hook_policy.py tests/atoms/test_L2_chain_expander.py tests/atoms/test_L2_routing_selector.py tests/atoms/test_L3_time_lock_routing.py`.
+- Command: `python.exe -m pytest -q tests/atoms/test_L2_chain_hook_policy.py tests/atoms/test_L2_chain_expander.py tests/atoms/test_L2_routing_selector.py tests/atoms/test_L3_time_lock_routing.py`.
 - No live upstream or database verification.
 - Passed: `4/4` (`tests/atoms/test_L2_chain_hook_policy.py`), 2026-12-07; atom.py 98 lines.
 - RED: import failure before implementation; frozen snapshot regression reproduced `TypeError: cannot pickle 'mappingproxy' object` before recursive JSON copying.

@@ -1,9 +1,9 @@
 # Audit `docs/ATOMIC-ARCHITECTURE-RULES.md` — 20/11/2026
 
-**Mục đích:** Review độc lập bộ quy chuẩn Micro-Atom & CLI Agent-First (`0.1.0-rules`, 484 dòng) trước khi khởi tạo mã nguồn `d:\Code\nh-router\app\` — tìm 10 bug thiết kế và 10 cải tiến, theo đúng đề nghị tại §5 của chính tài liệu ("Checklist & Điểm Nóng Cho AI Agent Reviewer").
+**Mục đích:** Review độc lập bộ quy chuẩn Micro-Atom & CLI Agent-First (`0.1.0-rules`, 484 dòng) trước khi khởi tạo mã nguồn `.\app\` — tìm 10 bug thiết kế và 10 cải tiến, theo đúng đề nghị tại §5 của chính tài liệu ("Checklist & Điểm Nóng Cho AI Agent Reviewer").
 
 **Phạm vi đã kiểm tra (mốc `20/11/2026`):**
-- `d:\Code\nh-router\docs\ATOMIC-ARCHITECTURE-RULES.md` (484 dòng, v`0.1.0-rules`) — đối tượng audit chính
+- `.\docs\ATOMIC-ARCHITECTURE-RULES.md` (484 dòng, v`0.1.0-rules`) — đối tượng audit chính
 - Đối chiếu chéo với: `AGENTS.md` (gốc repo), `docs/BACKEND-PLAN.md` (`0.2.0-plan-rev2`), `docs/DESIGN.md`, `docs/design/UI-SPEC.md` (§1–§17), `skills/routing-studio-agent/SKILL.md` (§2, §3), `docs/BACKEND-AUDIT-2026-11-20.md` §5
 
 **Phạm vi và người thực hiện:**

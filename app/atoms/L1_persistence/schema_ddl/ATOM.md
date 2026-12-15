@@ -36,5 +36,5 @@ Verified At: 2026-12-13 18:23
 - `seed_defaults(conn)` idempotent: không ghi đè `routing_state_meta(id=1)` hay `routing_versions(version=1)` nếu đã tồn tại, và không xoay vòng token của `cli-assistant` nếu client nội bộ (`id='cli-assistant'` hoặc `is_internal=1`) đã có. Token thô sinh bằng `secrets` và mã hóa AEAD qua `L0/crypto_aead` (`encrypt_secret`, `hash_token`, `mask_secret`).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_schema_ddl.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_schema_ddl.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `11/11` (`test_L1_schema_ddl.py`, `21` bảng, `30` indexes, tái tạo `leg_credentials` thêm `'disabled'`, backfill `template_items` & `request_logs.turn_id_coalesce`)

@@ -21,5 +21,5 @@ Thành phần lõi của CLI runtime: định nghĩa hằng số Semantic Exit C
 - `notify_daemon_reload` dùng `httpx.Client(trust_env=False)` tới `127.0.0.1` với fallback `daemon.json`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_runtime_core.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4a_cli_runtime_core.py`
 - Passed: `3/3` PASS (`atom.py`: `229` lines)

@@ -21,5 +21,5 @@ Repository `Tx: participant` quản lý lưu trữ, truy vấn và dọn dẹp c
 - `get_logging_doctor_stats` luôn loại trừ `final_error_class = 'client_disconnected'` khỏi `errors_24h`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_logs_diagnostics.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_repo_logs_diagnostics.py tests/atoms/test_arch_guard.py`
 - Passed: `5/5` (`test_L1_repo_logs_diagnostics.py`) PASS

@@ -41,8 +41,8 @@ No real upstream socket, paid traffic, client/proxy header-wait acceptance or pr
 Copy-paste PowerShell command (offline):
 
 ```powershell
-Set-Location D:/Code/nh-router
-C:/Python314/python.exe -m pytest -q tests/atoms/test_L3_stream_buffered_recovery.py tests/integration/test_stream_recovery_contract.py
+Set-Location .
+python.exe -m pytest -q tests/atoms/test_L3_stream_buffered_recovery.py tests/integration/test_stream_recovery_contract.py
 ```
 
 Initial import and three forbidden terminal errors followed by ReadError were RED before implementation/fix. Content-free byte overflow, socket/slot release and auth/policy/quota preservation regressions are GREEN. Independent SDK/integration acceptance: 35/35; final architecture verification recorded below. Synthetic streams only.

@@ -115,10 +115,10 @@ Giới hạn phải nói rõ, không được đọc bảng trên như “nhanh 
 ## 9. Cách chạy lại
 
 ```powershell
-cd D:\Code\nh-router
+cd .
 
 # Backend + integration + design spec (bỏ B10 vì ui/ đã dirty sẵn)
-C:\Python314\python.exe -m pytest -q tests/atoms/ tests/integration/ tests/test_design_spec.py -k "not test_b10_ui_untouched"
+python.exe -m pytest -q tests/atoms/ tests/integration/ tests/test_design_spec.py -k "not test_b10_ui_untouched"
 
 # Rust
 cd desktop\flying-logs
@@ -128,10 +128,10 @@ cargo clippy --all-targets --locked -D warnings
 cd ..\..
 
 # Nghiệm thu cửa sổ thật (dùng release exe, dựng server SSE tổng hợp loopback)
-C:\Python314\python.exe scripts\verify-flying-logs.py
+python.exe scripts\verify-flying-logs.py
 
 # Đo tài nguyên so với baseline Tk (60 giây idle + burst)
-C:\Python314\python.exe scripts\benchmark-flying-logs.py --kind both --seconds 60 --output reports\flying-logs-benchmark-0.7.1.json
+python.exe scripts\benchmark-flying-logs.py --kind both --seconds 60 --output reports\flying-logs-benchmark-0.7.1.json
 
 # Web artifact
 cd ui; npm test; npm run build; cd ..

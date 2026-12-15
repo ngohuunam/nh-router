@@ -672,7 +672,7 @@ describe("Production Screens (§10–§17)", () => {
                 id: "p-sub-empty",
                 name: "Xingchi Api",
                 prefix: "XING",
-                base_url: "https://api.xingchiapi.com",
+                base_url: "https://api.example-relay.invalid",
                 protocol: "openai_responses",
                 auth_mode: "api_key",
                 billing_mode: "subscription",
@@ -714,7 +714,7 @@ describe("Production Screens (§10–§17)", () => {
 
     const emptyCard = cards[0]!;
     expect(emptyCard.querySelector(".nh-provider-card__meta")?.textContent).toContain("OpenAI Responses");
-    expect(emptyCard.querySelector(".nh-provider-card__meta")?.textContent).toContain("https://api.xingchiapi.com/v1/responses");
+    expect(emptyCard.querySelector(".nh-provider-card__meta")?.textContent).toContain("https://api.example-relay.invalid/v1/responses");
     expect(emptyCard.querySelector("nh-quota-bar")).toBeNull();
     expect(emptyCard.textContent).not.toContain("Hạn mức gói");
     expect(emptyCard.textContent).not.toContain("Không có API kiểm tra hạn mức");

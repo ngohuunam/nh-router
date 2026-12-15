@@ -9,7 +9,7 @@
 | Chuỗi liên quan | RL 44880–44923 trong cửa sổ ±10 cùng phiên. Mốc chốt dữ liệu toàn DB là RL 44945 |
 | Session / turn | `session-a83e6f9d-53d7-4ead-a0a6-3c6095a9e24e` / `turn_8_91590d77` |
 | Client / template / giao thức | `cli-dsh` / `tpl-dsh` r100 / `TEXT_TOOL`, `openai_responses`, `live` |
-| Leg / provider | `XING-8` / `prov-xingchi-api` theo sự kiện 129875. Model trống ở request này. RL 44889 và 44896 ghi `gpt-6.3-astra` |
+| Leg / provider | `XING-8` / `prov-example-relay` theo sự kiện 129875. Model trống ở request này. RL 44889 và 44896 ghi `gpt-6.3-astra` |
 | Kết quả | 499 `client_disconnected` · INFO `recovery` · `NH_REQUEST_RECOVERY_EXHAUSTED` |
 | Phiên bản | `NH_SYS_STARTUP` #1123 và `/health` cùng ghi `0.8.4`. Mã nguồn đối chiếu `0.8.11` (`2b8542d`), `protocol-bridge` `4d97ddd` |
 | Phán quyết | `CLIENT_INBOUND_ISSUE` · xác minh thời hạn chờ của client, giữ nguyên tuyến |
@@ -25,7 +25,7 @@ Giả thuyết phù hợp nhất là client hết thời gian chờ sự kiện 
 Chạy từ thư mục gốc bằng PowerShell. Các lệnh tra cứu dữ liệu đã lưu và tình trạng router nội bộ, không gửi lại request tới provider.
 
 ```powershell
-$py = 'C:\Python314\python.exe'
+$py = 'python.exe'
 $rid = 'req-542291ba67684f3aaedd59a12515d384'
 & $py -m app.cli --json logs show $rid
 & $py -m app.cli --json logs trace $rid --full
@@ -84,7 +84,7 @@ report('''SELECT r.id,r.client_id,d.leg_id,round(r.latency_ms),json_extract(d.co
 
 ### 3.2. Mười request trước và mười request sau
 
-Sắp theo `request_logs.id` khi ghi kết quả, có nhiều turn chạy chồng nhau. Cả 21 dòng đều có `XING-8` và `prov-xingchi-api` ở sự kiện continuity cuối. RL 44893 và 44900 trống leg ở bảng request. Bảng rút gọn prefix còn 8 ký tự đầu và provider request ID còn 8 ký tự cuối. Cột SSE ghi chế độ tại lúc shield mở và thời gian có nội dung đầu theo giây. Dấu `—` là thiếu dữ liệu. Cache tính theo `cached_tokens / input_tokens` với input đã gồm cached.
+Sắp theo `request_logs.id` khi ghi kết quả, có nhiều turn chạy chồng nhau. Cả 21 dòng đều có `XING-8` và `prov-example-relay` ở sự kiện continuity cuối. RL 44893 và 44900 trống leg ở bảng request. Bảng rút gọn prefix còn 8 ký tự đầu và provider request ID còn 8 ký tự cuối. Cột SSE ghi chế độ tại lúc shield mở và thời gian có nội dung đầu theo giây. Dấu `—` là thiếu dữ liệu. Cache tính theo `cached_tokens / input_tokens` với input đã gồm cached.
 
 | RL | Mã | Latency ms | Cache % | Prefix | Provider ID cuối | SSE / giây |
 |---|---:|---:|---:|---|---|---|
@@ -188,7 +188,7 @@ for tap in (False, True):
     assert any(a['code']=='non_monotonic_sequence_number' for a in t.wire_trace_summary()['anomalies'])
     h.discard()
     assert not h.buffered_count and not h.committed and not t.is_complete
-'@ | & C:\Python314\python.exe -
+'@ | & python.exe -
 ```
 
 ### 9.1. Phương án phòng ngừa phía router, chưa áp dụng live
@@ -199,8 +199,8 @@ Tại lần kiểm tra bổ sung ngày 2026-12-14, `cli-dsh` bật bảo vệ nh
 
 ```powershell
 $policy = '{"client_idle_timeout_s":300,"first_content_deadline_s":285,"transport_margin_s":15,"independent_provider_reserve_s":90,"heartbeat_s":15}'
-& C:\Python314\python.exe -m app.cli --json client continuity validate cli-dsh --mode enabled --policy-json $policy
-& C:\Python314\python.exe -m pytest -q tests/integration/test_continuity_incident.py tests/integration/test_continuity_http.py tests/integration/test_continuity_deadline.py tests/atoms/test_L3_continuity_route.py tests/atoms/test_L4b_http_proxy_heartbeat.py
+& python.exe -m app.cli --json client continuity validate cli-dsh --mode enabled --policy-json $policy
+& python.exe -m pytest -q tests/integration/test_continuity_incident.py tests/integration/test_continuity_http.py tests/integration/test_continuity_deadline.py tests/atoms/test_L3_continuity_route.py tests/atoms/test_L4b_http_proxy_heartbeat.py
 ```
 
 CLI xác nhận hợp lệ, không cảnh báo. 80 test trên source `0.8.11` đạt. Hai mô phỏng bổ sung qua `OfflineExchange`, `MockTransport` và SQLite tạm rút ngắn thời gian 100 lần. Tuyến chính chỉ phát comment rồi treo. Với tuyến dự phòng hợp lệ, bridge gửi sang tuyến thứ hai ở giây 1,97 và hoàn tất 200 đúng một lần. Với `encrypted_content` ghim issuer, bridge chỉ gửi một lần và hết hạn 504. Cả hai đóng luồng treo một lần và trả hết slot. Đây là thử nghiệm tại bridge, chưa kiểm thử client thật hoặc chạy trên server `0.8.4`.

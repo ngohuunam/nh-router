@@ -25,8 +25,8 @@ Tại thư mục gốc repo, chỉ đọc DB, không lấy prompt hay secret:
 
 ```powershell
 $rid = 'req-bd5b94b9b15746cfa25000191a647247'
-C:\Python314\python.exe -m app.cli --json logs show $rid
-$trace = C:\Python314\python.exe -m app.cli --json logs trace $rid --full | ConvertFrom-Json
+python.exe -m app.cli --json logs show $rid
+$trace = python.exe -m app.cli --json logs trace $rid --full | ConvertFrom-Json
 $trace.data.diagnostics | Where-Object { $_.event_code -eq 'NH_REQUEST_DEADLINE_PRESSURE' } |
   Select-Object id,leg_id,@{Name='reason';Expression={$_.context.skipped_candidate_reason}}
 ```
@@ -52,7 +52,7 @@ for col,val in [('session_id',sid),('leg_id','GRQ-1')]:
             where {col}=? and id{op}? order by id {order} limit 10''',(val,n)).fetchall())
 print(q('''select leg_id,event_code,json_extract(context_json,'$.skipped_candidate_reason')
     from diagnostic_events where request_id=? order by id''',(rid,)).fetchall())
-'@ | C:\Python314\python.exe -B -X utf8 -
+'@ | python.exe -B -X utf8 -
 ```
 
 Snapshot chỉ lưu routing, không có khóa `providers`; giao thức catalog hiện tại phải đọc riêng và không coi là snapshot catalog lịch sử.
@@ -126,4 +126,4 @@ Chưa đọc payload gốc/DSH replayState của phiên này, chưa xác định
 
 Hai probe gọi trực tiếp `compatible_payload(..., resume_interrupted=True)` trên dữ liệu giả có user → reasoning summary → assistant → user: thiếu ciphertext trả `(None, 'invalid_history')`; thêm `OFFLINE_SYNTHETIC_CIPHERTEXT` trả payload và `compatible_without_summary`. Không gọi HTTP, không chứng minh payload thật có cùng item lỗi.
 
-Kiểm chứng tài liệu: `C:\Python314\python.exe -m pytest -q tests/test_design_spec.py` đạt **15/15** (1,10 giây). `git diff --check -- docs/investigations/INDEX.md` không báo lỗi khoảng trắng. Không thay đổi mã nguồn hoặc version trong phiên này.
+Kiểm chứng tài liệu: `python.exe -m pytest -q tests/test_design_spec.py` đạt **15/15** (1,10 giây). `git diff --check -- docs/investigations/INDEX.md` không báo lỗi khoảng trắng. Không thay đổi mã nguồn hoặc version trong phiên này.

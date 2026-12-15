@@ -1,3 +1,3 @@
-// Compatibility entry. Implementation is maintained in D:/Code/nh-ui.
+// Compatibility entry. Implementation is maintained in <nh-ui>.
 import "@nh/ui/toast";
 export * from "@nh/ui/toast/nh-toast";

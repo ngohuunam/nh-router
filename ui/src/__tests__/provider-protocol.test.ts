@@ -47,9 +47,9 @@ describe("provider-protocol helper (URL resolution & clear labels)", () => {
     expect(oaiFull.requestUrl).toBe("https://open.bigmodel.cn/api/paas/v4/chat/completions");
     expect(oaiFull.probeUrl).toBe("https://open.bigmodel.cn/api/paas/v4/models");
 
-    const respV1 = previewProviderUrls("https://api.xingchiapi.com/v1/", "openai_responses", "api_key");
-    expect(respV1.requestUrl).toBe("https://api.xingchiapi.com/v1/responses");
-    expect(respV1.probeUrl).toBe("https://api.xingchiapi.com/v1/models");
+    const respV1 = previewProviderUrls("https://api.example-relay.invalid/v1/", "openai_responses", "api_key");
+    expect(respV1.requestUrl).toBe("https://api.example-relay.invalid/v1/responses");
+    expect(respV1.probeUrl).toBe("https://api.example-relay.invalid/v1/models");
 
     const antRoot = previewProviderUrls("https://api.anthropic.com", "anthropic", "both");
     expect(antRoot.requestUrl).toBe("https://api.anthropic.com/v1/messages");

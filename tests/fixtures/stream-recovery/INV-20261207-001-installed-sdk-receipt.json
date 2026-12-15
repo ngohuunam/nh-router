@@ -17,7 +17,7 @@
   },
   "red": {
     "date": "2026-12-07",
-    "command": "DSH_NODE_EXECUTABLE='C:/Users/ngohu/AppData/Local/Programs/DeepSeek Harness/DeepSeek Harness.exe' NH_SDK_NODE_MODULES='C:/Users/ngohu/AppData/Local/Programs/DeepSeek Harness/resources/app.asar/dsh/node_modules' C:/Python314/python.exe -m pytest -q D:/Code/nh-router/tests/sdk/test_installed_pi_ai.py -k 'read_error'",
+    "command": "DSH_NODE_EXECUTABLE='<user-home>/AppData/Local/Programs/DeepSeek Harness/DeepSeek Harness.exe' NH_SDK_NODE_MODULES='<user-home>/AppData/Local/Programs/DeepSeek Harness/resources/app.asar/dsh/node_modules' python.exe -m pytest -q ./tests/sdk/test_installed_pi_ai.py -k 'read_error'",
     "exit_code": 1,
     "failed": 4,
     "passed": 10,
@@ -35,7 +35,7 @@
   },
   "green": {
     "measured_at_utc": "2026-12-07T03:34:06.293259+00:00",
-    "command": "DSH_NODE_EXECUTABLE='C:/Users/ngohu/AppData/Local/Programs/DeepSeek Harness/DeepSeek Harness.exe' NH_SDK_NODE_MODULES='C:/Users/ngohu/AppData/Local/Programs/DeepSeek Harness/resources/app.asar/dsh/node_modules' C:/Python314/python.exe -m pytest -q D:/Code/nh-router/tests/sdk/test_installed_pi_ai.py",
+    "command": "DSH_NODE_EXECUTABLE='<user-home>/AppData/Local/Programs/DeepSeek Harness/DeepSeek Harness.exe' NH_SDK_NODE_MODULES='<user-home>/AppData/Local/Programs/DeepSeek Harness/resources/app.asar/dsh/node_modules' python.exe -m pytest -q ./tests/sdk/test_installed_pi_ai.py",
     "exit_code": 0,
     "passed": 26,
     "failed": 0,
@@ -339,8 +339,8 @@
   },
   "historical_receipt_sha256": "92a3a3e05cf216996475f1d4962800eb06a8d767a75e44d9b9610e8483b59203",
   "files": {
-    "adapter": "C:\\Users\\ngohu\\AppData\\Local\\Programs\\DeepSeek Harness\\resources\\app.asar\\dsh\\node_modules\\@deepseek-ai\\dsh-llm-pi-ai\\lib\\index.js",
-    "sdk": "C:\\Users\\ngohu\\AppData\\Local\\Programs\\DeepSeek Harness\\resources\\app.asar\\dsh\\node_modules\\@earendil-works\\pi-ai\\dist\\api\\openai-responses.js"
+    "adapter": "<user-home>\\AppData\\Local\\Programs\\DeepSeek Harness\\resources\\app.asar\\dsh\\node_modules\\@deepseek-ai\\dsh-llm-pi-ai\\lib\\index.js",
+    "sdk": "<user-home>\\AppData\\Local\\Programs\\DeepSeek Harness\\resources\\app.asar\\dsh\\node_modules\\@earendil-works\\pi-ai\\dist\\api\\openai-responses.js"
   },
   "limits": [
     "Offline synthetic SDK acceptance only; no ZCode client/session receipt",

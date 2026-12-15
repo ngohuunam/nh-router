@@ -25,5 +25,5 @@ Chuẩn hóa `turn_limit_scope` (`'turn' | 'session'`) và `turn_limit_error_pat
 - `weakref.finalize` tự dọn cache khi in-memory `sqlite3.Connection` bị GC.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_turn_session_tracker.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_turn_session_tracker.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `4/4` (`test_L1_turn_session_tracker.py`)

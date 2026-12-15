@@ -17,5 +17,5 @@ Cung cấp `router` cổng công cụ 22-tool cho `external_agent` (`POST /api/a
 - `atom.py <= 74` dòng (`Rule B1`), `Tx: none` (`Rule B6`).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_agent_gateway.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4b_http_agent_gateway.py`
 - Passed: `2/2` PASS (`atom.py`: `74` lines)

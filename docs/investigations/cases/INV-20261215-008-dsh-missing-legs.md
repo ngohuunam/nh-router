@@ -7,7 +7,7 @@
 | Request chính | `req-6dcab47971db42cfbb92c3dec08f73ef` · RL 48088 · attempts 60560–60566 · diagnostics 153526–153552 |
 | Chuỗi liên quan | RL 47946, 47947, 47957, 47971, 48009, 48039, 48055, 48057, 48058, 48087, 48088 |
 | Session / Turn | `session-3dd65d7e-1605-4b5e-8e0b-3a7a45465b87` / `turn_13_f3098dbb` |
-| Client / Template / Leg / Provider | `cli-dsh` · `TEXT_TOOL` · `tpl-dsh` · `XING-8` (`prov-xingchi-api`) → `KEYRUO-1` (`prov-keyruo-com`) · `gpt-6.3-astra` |
+| Client / Template / Leg / Provider | `cli-dsh` · `TEXT_TOOL` · `tpl-dsh` · `XING-8` (`prov-example-relay`) → `KEYRUO-1` (`prov-example-relay`) · `gpt-6.3-astra` |
 | Mã lỗi / Cảnh báo | HTTP 400 `replay_blocked` / `invalid_history` · `NH_REQUEST_DEADLINE_PRESSURE` (INFO) · `NH_REQUEST_RECOVERY_EXHAUSTED` (`no_candidate`) |
 | Phiên bản Router lúc xảy ra | `NH_SYS_STARTUP` 09:40:37.364Z (16:40:37.364 +07:00) ghi `0.8.20` · cấu hình r134 |
 | Phán quyết | `ROUTER_OR_BRIDGE_BUG` · cần đồng bộ cách xử lý lịch sử chỉ có tóm tắt và hiển thị lý do bỏ qua leg |
@@ -24,7 +24,7 @@ Trong PowerShell tại thư mục gốc `nh-router`, lấy lý do của các leg
 
 ```powershell
 $rid = 'req-6dcab47971db42cfbb92c3dec08f73ef'
-$trace = C:\Python314\python.exe -B -m app.cli --json logs trace $rid --full | ConvertFrom-Json
+$trace = python.exe -B -m app.cli --json logs trace $rid --full | ConvertFrom-Json
 $trace.data.attempts | Select-Object leg_id,attempt_kind,gate_reason
 $trace.data.diagnostics | Where-Object { $_.event_code -eq 'NH_REQUEST_DEADLINE_PRESSURE' } |
   Select-Object id,leg_id,@{Name='reason';Expression={$_.context.skipped_candidate_reason}}
@@ -56,7 +56,7 @@ for i,ws in q("select request_log_id,wire_shape_json from diagnostic_events wher
 print(q('''select request_log_id,event_code,json_extract(context_json,'$.skipped_candidate_reason'),
   count(*),max(json_extract(context_json,'$.dispatch_count')) from diagnostic_events
   where request_log_id in (48057,48058,48087,48088) group by 1,2,3''').fetchall())
-'@ | C:\Python314\python.exe -B -X utf8 -
+'@ | python.exe -B -X utf8 -
 ```
 
 ## 3. Số liệu thực đo & diễn biến chuỗi lân cận

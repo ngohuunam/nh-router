@@ -1,6 +1,6 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Phiên bản hiện hành `0.8.30` (2026-12-16).** Web đồng bộ phiên bản với [bản vá VERIFY BUG-06](../CHANGELOG.md#0830--2026-12-16). Giữ nguyên mã giao diện.
+**Phiên bản hiện hành `0.8.31` (2026-12-16).** Web đồng bộ phiên bản với [bản vá VERIFY BUG-06](../CHANGELOG.md#0830--2026-12-16). Giữ nguyên mã giao diện.
 
 **Bản trước `0.8.29` (2026-12-15).** Web đồng bộ phiên bản với [bản vá BUG-10](../CHANGELOG.md#0829--2026-12-15). Giữ nguyên mã giao diện.
 
@@ -100,7 +100,7 @@
 
 **Bản vá trước `0.5.22` (2026-12-02):** Thêm select `Reasoning kèm Tools (Chat API)` (`protocol_capabilities.supports_chat_tools_with_reasoning`) trong form Provider & Leg (`screen-providers-dialogs.ts`, `screen-providers.ts`) kèm test hồi quy ở `screens.test.ts` (`16/16` PASS). Rebuild `ui/dist/` `0.5.22`.
 
-**Bản vá trước `0.5.21` (2026-12-01):** UI dùng artifact `@nh/ui` + `@nh/router-ui` `0.1.0` từ `D:/Code/nh-ui`; component cũ là compatibility entry. Router sở hữu HTTP/SSE, draft, user storage và adapter collapse/preset. Thư viện đang ở giai đoạn pilot; xem `docs/design/UI-LIBRARY-MIGRATION.md`.
+**Bản vá trước `0.5.21` (2026-12-01):** UI dùng artifact `@nh/ui` + `@nh/router-ui` `0.1.0` từ `<nh-ui>`; component cũ là compatibility entry. Router sở hữu HTTP/SSE, draft, user storage và adapter collapse/preset. Thư viện đang ở giai đoạn pilot; xem `docs/design/UI-LIBRARY-MIGRATION.md`.
 
 
 **Bản vá trước `0.5.20` (2026-11-29):** đồng bộ phiên bản và rebuild `ui/dist/` `0.5.20` cho bản vá backend `INV-20261129-002` (không thay đổi `ui/src/`).
@@ -113,13 +113,13 @@
 
 **Bản vá trước `0.5.16` (2026-11-29):** đồng bộ active user qua `storage` giữa các tab; khôi phục URL Logs theo user mới; collapse chưa có state trở về giá trị `open` ban đầu. Test hồi quy trong `ui-state-users.test.ts`; số liệu `0.5.15` bên dưới là baseline.
 
-> **Đọc file này ĐẦU TIÊN khi chạm vào `d:\Code\nh-router\ui\`.** Nó là điểm vào: thứ tự đọc tài liệu,
+> **Đọc file này ĐẦU TIÊN khi chạm vào `.\ui\`.** Nó là điểm vào: thứ tự đọc tài liệu,
 > lệnh copy-paste, cái SAI đã biết và điều kiện dừng. Chi tiết quy trình nằm ở guide — file này
 > KHÔNG chép lại, chỉ trỏ và cảnh báo.
 
 ## 0. Bạn đang ở đâu (đọc 30 giây)
 
-- **QUY TẮC BẮT BUỘC NÂNG VERSION (`MANDATORY VERSION BUMP RULE` — xem `d:\Code\nh-router\AGENTS.md` §0):** Bất kỳ chỉnh sửa mã nguồn UI nào (`ui/src/**`, `ui/package.json`) **PHẢI** nâng `SemVer` đồng bộ ở `ui/package.json` + `app/__init__.py` + `pyproject.toml`, chạy **`npm run build`** (`ui/dist/` nhúng `__NH_UI_VERSION__` vào `.nh-version-badge`), cập nhật docs và pass `tests/test_design_spec.py::test_version_single_source_of_truth_synced`.
+- **QUY TẮC BẮT BUỘC NÂNG VERSION (`MANDATORY VERSION BUMP RULE` — xem `.\AGENTS.md` §0):** Bất kỳ chỉnh sửa mã nguồn UI nào (`ui/src/**`, `ui/package.json`) **PHẢI** nâng `SemVer` đồng bộ ở `ui/package.json` + `app/__init__.py` + `pyproject.toml`, chạy **`npm run build`** (`ui/dist/` nhúng `__NH_UI_VERSION__` vào `.nh-version-badge`), cập nhật docs và pass `tests/test_design_spec.py::test_version_single_source_of_truth_synced`.
 - Web UI là **BỀ MẶT PHỤ** của nh-router. Bề mặt chính là CLI `nhctl`. UI không chứa logic nghiệp vụ —
   nó gọi REST API `/api/*` cùng origin (dev: Vite proxy sang `http://127.0.0.1:8000`).
 - **HIỆN TRẠNG PHÁT TRIỂN (chốt 2026-11-29, `v0.5.15`):** ĐÃ HOÀN TẤT `31/31` COMPONENTS `APPROVED` (`42/42` files · `189/189` Vitest PASS · rebuild `ui/dist/` nhúng `UI_VERSION = "0.5.15"`, bổ sung User Workspace switcher & gán `client_owners` + lưu state UI riêng theo `(trình duyệt, user)` trong `ui/src/lib/ui-state.ts` ở `v0.5.15`, chống giật cục khi tải trang & chuyển tab với SWR cache theo `<nh-app>`, `whenReady` latch trong `startViewTransition`, `scrollbar-gutter: stable`, cố định nav topbar trước badge, độ trễ skeleton 300ms chuẩn và loại bỏ double-render ở `v0.5.14`, loại bỏ nhảy giật khi mở collapse lần đầu ở `Theo Lượt prompt` & `Theo Session` bằng inline skeleton khớp chiều cao/số lượng ở `v0.5.13`, truyền filter khi mở rộng row turns + xóa cache khi đổi filter + đồng nhất chip đếm + `<div role="button">` không lồng `<button>` ở `v0.5.12`, mặc định tải `1h` cho 5 chế độ bảng Logs `v0.5.11` · `v0.5.2–0.5.8` thiết kế lại toàn bộ bảng Logs & Dashboard sang **1 dòng cô đọng `28.8–35.0px`/dòng** đo thực tế trên Playwright Chromium, cùng tiến độ giới hạn lượt 3 cấp `.nh-lim-pill`/`.nh-lim-card` qua `ui/src/lib/limit-usage.ts`, chip `session_id` gọn, Dashboard 2 tầng `SESSION MỚI NHẤT` cạnh `LƯỢT PROMPT MỚI NHẤT`, Logs 5 chế độ xem gồm tab `Theo Session` drill-down `Session → Turns → Requests`, tô dịu bước `skipped` trong Simulate với `--text-secondary`, và gom + giới hạn chiều cao Wire Trace timeline dài `.nh-wire-timeline` + `<details class="nh-wire-timeline-raw">` trên nền đại tu Filter Logs `0.5.0` & `0.4.8–0.4.16`). Toàn bộ scaffolding tạm đã được thay thế bằng component chuẩn (Light DOM, CSS tokens + `animation.css`, `adoptedStyleSheets`), kết nối REST + SSE (`/api/events`) và kiểm chứng trực quan bằng Playwright Chromium (Chrome DevTools MCP không khả dụng do `DevToolsActivePort ENOENT`).
@@ -145,7 +145,7 @@ Mâu thuẫn giữa SVG/mockup và spec → **dừng phần bị ảnh hưởng,
 ## 2. Lệnh copy-paste & Tối ưu thời gian test (đo thật 2026-11-22)
 
 ```powershell
-cd d:\Code\nh-router\ui
+cd .\ui
 npm install                # chỉ lần đầu / khi đổi package.json
 npm run dev                # dev server http://localhost:5173 (showcase tại /showcase.html; proxy /api, /health -> 127.0.0.1:8000)
 npx vitest run src/__tests__/nh-<tên>.test.ts  # chạy nhanh 1 atom lúc dev (B2/B4)

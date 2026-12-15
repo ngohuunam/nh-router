@@ -19,5 +19,5 @@ Verified At: 2026-11-25 18:20
 - `LiveRoutingState.to_draft_state()` khởi tạo `leg_overrides={}`, `client_renames={}`, `deleted_client_ids=[]`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_routing_records.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_repo_routing_records.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `2/2` (`test_L1_repo_routing_records.py`)

@@ -33,6 +33,6 @@ Xuất khẩu tường minh trong `__init__.py` (`__all__`):
 - **`get_leg_stats` window validation:** `_parse_window` chỉ chấp nhận `int > 0` (không phải `bool`/`float`, tránh `Infinity`/`NaN` gây `500`) hoặc chuỗi `(\d+)([smhd]?)` có giá trị `> 0`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_draft_ops_engine.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_draft_ops_engine.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `6/6` (`test_L2_draft_ops_engine.py`) (`2026-11-25`, `atom.py` = 70 dòng)
 - Chưa verify: Tích hợp CLI (`L4a_cli`) và HTTP (`L4b_http`).

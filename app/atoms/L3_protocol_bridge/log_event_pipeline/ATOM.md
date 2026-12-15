@@ -21,5 +21,5 @@ Hợp nhất phân loại mã cảnh báo/lỗi `protocol-bridge` (`classify_bri
 - Mọi helper ghi log (`emit_system_event`, `record_http_rejection`, `audit_control_mutation`) ưu tiên `AsyncSqliteLogWriter` đang chạy trên event loop và fallback không gây crash.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_log_event_pipeline.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_log_event_pipeline.py tests/atoms/test_arch_guard.py`
 - Passed: `6/6` (`test_L3_log_event_pipeline.py`) PASS (`2026-11-27`, `atom.py` `238` lines)

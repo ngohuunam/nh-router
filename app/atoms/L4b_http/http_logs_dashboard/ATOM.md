@@ -26,5 +26,5 @@ Xuất khẩu trong `__init__.py` (`__all__`): `router` (`APIRouter`) với các
 - Tham số lọc không hợp lệ trả HTTP `400`; `include_summary=false` bỏ qua truy vấn summary/p95 (`summary: None`); không tìm kiếm cột dead `user_prompt`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_logs_dashboard.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4b_http_logs_dashboard.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `5/5` (`test_L4b_http_logs_dashboard.py`) PASS

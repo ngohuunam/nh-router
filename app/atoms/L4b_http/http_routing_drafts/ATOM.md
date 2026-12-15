@@ -18,5 +18,5 @@ Cung cấp `router` quản lý vòng đời routing drafts (`POST /api/routing/d
 - `commit` phát SSE `"routing_committed"`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_routing_drafts.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4b_http_routing_drafts.py`
 - Passed: `2/2` PASS (`atom.py`: `67` lines)

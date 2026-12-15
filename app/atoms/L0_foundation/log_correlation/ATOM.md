@@ -26,5 +26,5 @@ Cung cấp mô hình correlation ID chuẩn (`request_id`, `trace_id`, `attempt_
 - `RequestEventCollector` bảo vệ toàn bộ mutation/read bằng `threading.Lock` để an toàn khi handler logging chạy từ `asyncio.to_thread(...)`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L0_log_correlation.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L0_log_correlation.py tests/atoms/test_arch_guard.py`
 - Passed: 5/5 (`test_L0_log_correlation.py`) PASS

@@ -29,7 +29,7 @@ Cung cấp ứng dụng System Tray (`TrayAppController`), menu hiển thị rõ
 - `atom.py <= 250` dòng, `<= 140` cột, không dùng `;`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_tray_app.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4a_cli_tray_app.py`
 - Passed: `9/9` ngày 2026-12-13, gồm mở đúng đường dẫn, thiếu APPDATA, thiếu tệp và lỗi quyền truy cập. Đã đối chiếu tham số `os.startfile` giả lập với đường dẫn thực trên máy.
 - Lịch sử 0.7.1: native/app/tray + architecture `39 passed, 1 deselected` (B10 dirty UI). Kiểm chứng bản vá 0.7.2 và giới hạn tại `docs/BUG-AUDIT-0.7.1.md`.
 - Chưa verify: Vòng lặp GUI `pystray.Icon.run()` trên Windows desktop interactive session (đã test `build_menu`, toàn bộ callback `on_*` với fake icon & `nhctl tray --export-logo-dir`).

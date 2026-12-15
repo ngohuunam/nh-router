@@ -7,7 +7,7 @@ Ngày 13/12/2026, [bộ kiểm thử ngoại tuyến](../../tests/integration/te
 Chạy từ thư mục gốc của repo. Test tự đặt `NH_SESSION_CONTINUITY` trong tiến trình pytest, dùng SQLite trong `tmp_path` và định tuyến `openai_responses` qua `bridge_proxy_request` với `httpx.MockTransport`.
 
 ```powershell
-C:\Python314\python.exe -m pytest -q tests/integration/test_continuity_incident.py --tb=short
+python.exe -m pytest -q tests/integration/test_continuity_incident.py --tb=short
 ```
 
 ```json

@@ -2,7 +2,7 @@
 
 **Ngày review:** 2026-12-02 (Asia/Saigon)\
 **Ngày lập tài liệu:** 2026-12-02\
-**Repo:** `D:\Code\nh-router`\
+**Repo:** `.`\
 **Commit được review:** `6db2bce5b728ae4bc1423fdf3041ff45413c1b9f`\
 **Commit subject:** `feat: add Antigravity BYOM, ChatGPT Codex OAuth, and Local LLM support (v0.6.0) [antigravity:1a86d628]`\
 **Baseline so sánh:** commit trên so với first parent (`6db2bce^`).\
@@ -230,14 +230,14 @@
 
 | Nhóm | Lệnh/phạm vi | Kết quả |
 |---|---|---|
-| Spec + architecture | `C:\Python314\python.exe -m pytest -q tests/test_design_spec.py tests/atoms/test_arch_guard.py` | 25 PASS, exit 0 |
+| Spec + architecture | `python.exe -m pytest -q tests/test_design_spec.py tests/atoms/test_arch_guard.py` | 25 PASS, exit 0 |
 | Persistence + outbound | Các file bên dưới | 81 PASS, exit 0 |
-| Settings + app integration | `C:\Python314\python.exe -m pytest -q tests/atoms/test_L1_repo_antigravity_settings.py tests/integration/test_app_main.py` | 12 PASS, exit 0 |
+| Settings + app integration | `python.exe -m pytest -q tests/atoms/test_L1_repo_antigravity_settings.py tests/integration/test_app_main.py` | 12 PASS, exit 0 |
 
 Nhóm 81 test:
 
 ```powershell
-C:\Python314\python.exe -m pytest -q tests/atoms/test_L1_repo_catalog_creds.py tests/atoms/test_L1_repo_catalog_legs.py tests/atoms/test_L1_snapshot_ram_cache.py tests/atoms/test_L1_snapshot_records.py tests/atoms/test_L1_schema_ddl.py tests/atoms/test_L1_schema_statements.py tests/atoms/test_L1_schema_chain_ddl.py tests/atoms/test_L3_outbound_translator.py tests/atoms/test_L3_upstream_attempt_io.py
+python.exe -m pytest -q tests/atoms/test_L1_repo_catalog_creds.py tests/atoms/test_L1_repo_catalog_legs.py tests/atoms/test_L1_snapshot_ram_cache.py tests/atoms/test_L1_snapshot_records.py tests/atoms/test_L1_schema_ddl.py tests/atoms/test_L1_schema_statements.py tests/atoms/test_L1_schema_chain_ddl.py tests/atoms/test_L3_outbound_translator.py tests/atoms/test_L3_upstream_attempt_io.py
 ```
 
 Một invocation ban đầu dùng sai đường dẫn `tests/atoms/test_app_main.py` đã báo `ERROR: file or directory not found` và không chạy test. Sau khi định vị lại, invocation đúng `tests/integration/test_app_main.py` ở bảng trên đạt 12 PASS. Không tính invocation lỗi thành kiểm chứng thành công.
@@ -260,8 +260,8 @@ Probe cô lập xác nhận các mục có nhãn REPRODUCED; các probe kết th
 Từ repo root, sau khi thêm regression đúng phạm vi:
 
 ```powershell
-C:\Python314\python.exe -m pytest -v tests/test_design_spec.py
-C:\Python314\python.exe -m pytest -v tests/atoms/test_arch_guard.py
+python.exe -m pytest -v tests/test_design_spec.py
+python.exe -m pytest -v tests/atoms/test_arch_guard.py
 ```
 
 - Chạy targeted atom/integration tests tương ứng từng mục và regression mới; trước sửa phải chứng minh test mới fail đúng nguyên nhân, sau sửa phải pass. Không dùng `skip`, bỏ assertion, hoặc coi exit 5/0 tests là PASS.
@@ -322,13 +322,13 @@ Tất cả lệnh dưới đây chạy từ repo root trừ E. Không cộng cá
 **A — Codex/snapshot:** exit `0`, **73 passed, 1 deselected** (64 atom cases + 9 architecture guards). RED đầu tiên **9 failed**, exit `1`; AGY01 được tái kiểm sau prerequisite AGY06.
 
 ```powershell
-C:\Python314\python.exe -m pytest -q tests/atoms/test_L3_codex_token_refresh.py tests/atoms/test_L3_codex_oauth_flow.py tests/atoms/test_L3_outbound_translator.py tests/atoms/test_L3_outbound_wire_headers.py tests/atoms/test_L1_snapshot_ram_cache.py tests/atoms/test_L4a_cli_oauth_chatgpt.py tests/atoms/test_L4b_http_oauth_chatgpt.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched" --tb=short
+python.exe -m pytest -q tests/atoms/test_L3_codex_token_refresh.py tests/atoms/test_L3_codex_oauth_flow.py tests/atoms/test_L3_outbound_translator.py tests/atoms/test_L3_outbound_wire_headers.py tests/atoms/test_L1_snapshot_ram_cache.py tests/atoms/test_L4a_cli_oauth_chatgpt.py tests/atoms/test_L4b_http_oauth_chatgpt.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched" --tb=short
 ```
 
 **B — CloudCode:** RED exit `1`: **13 failed, 6 passed**; GREEN exit `0`: **19 passed**.
 
 ```powershell
-C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_cloudcode_proxy_upstream.py
+python.exe -m pytest -v tests/atoms/test_L3_cloudcode_proxy_upstream.py
 ```
 
 **C — Sync:** RED exit `1`: **8 failed, 8 passed**; additional rc-preservation RED **6 failed, 3 deselected**; GREEN exit `0`: **17 passed**.

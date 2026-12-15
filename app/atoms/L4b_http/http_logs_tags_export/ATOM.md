@@ -23,5 +23,5 @@ Cung cấp `router` và re-export `build_log_filters` cho quản lý nhãn log (
 - Sai `format`, `view`, `turn_scope`, `sort_by`, `severity`, hoặc filter trả HTTP `400` trước khi bắt đầu stream.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_logs_tags_export.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4b_http_logs_tags_export.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `4/4` (`test_L4b_http_logs_tags_export.py`) PASS

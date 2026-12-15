@@ -52,7 +52,7 @@ Quy trình tác chiến đầy đủ để biến một dấu vết thô (`req-.
 | Telemetry VISION (ảnh, token ước lượng, unknown/partial) | `docs/backend/VISION-REQUEST-TELEMETRY.md` |
 | Giới hạn lượt 3 cấp | `docs/backend/TURN-LIMIT-SPEC.md` |
 | Ranh giới atom, quy ước mã nguồn | `app/AGENTS.md`, `docs/backend/ATOM-DEV-GUIDE.md` |
-| Mã nguồn dịch 4×4 | `D:\Code\protocol-bridge` (`src/protocol_bridge/`) |
+| Mã nguồn dịch 4×4 | `<protocol-bridge>` (`src/protocol_bridge/`) |
 
 Bản đồ liên-repo nhanh:
 
@@ -60,7 +60,7 @@ Bản đồ liên-repo nhanh:
 |---|---|---|
 | Inbound HTTP/SSE | `app/atoms/L4b_http/http_proxy*` | ai mở socket, status, `ClosingStreamingResponse`, 499 |
 | Chọn tuyến | `app/atoms/L3_protocol_bridge/continuity_route`, `.../upstream_http_executor` | failover, reserve, `skipped_candidate_reason` |
-| Dịch giao thức 4×4 | `D:\Code\protocol-bridge\src\protocol_bridge\` | `stream_responses.py`, `stream_openai.py`, `feed_sse_line`, `tap_passthrough` |
+| Dịch giao thức 4×4 | `<protocol-bridge>\src\protocol_bridge\` | `stream_responses.py`, `stream_openai.py`, `feed_sse_line`, `tap_passthrough` |
 | Ghi log | `app/atoms/L3_protocol_bridge/log_event_*`, `wire_trace_recorder` | `event_code`, `wire_shape`, `sequence_number`, `drift_count` |
 | Lưu trữ | `app/atoms/L1_persistence/*` + `data/nh_router.db` | `request_logs`, `request_attempts`, `diagnostic_events` |
 
@@ -69,12 +69,12 @@ Bản đồ liên-repo nhanh:
 ## 3. Chuẩn bị môi trường (một lần / phiên)
 
 ```powershell
-cd D:\Code\nh-router
-$PY = "C:\Python314\python.exe"          # interpreter chuẩn của repo
+cd .
+$PY = "python.exe"          # interpreter chuẩn của repo
 $PY -m app.cli --json version            # xác nhận chạy được; KHÔNG dựa vào `nhctl` trên PATH
 ```
 
-`nhctl` **không có trên PATH** trong môi trường này — luôn gọi `C:\Python314\python.exe -m app.cli ...`.
+`nhctl` **không có trên PATH** trong môi trường này — luôn gọi `python.exe -m app.cli ...`.
 
 Đường dẫn dữ liệu:
 
@@ -95,7 +95,7 @@ conn.row_factory = sqlite3.Row
 Trợ thủ đã đóng gói (read-only, không import `app`, không side effect):
 
 ```powershell
-$Q = "D:\Code\nh-router\.dsh\skills\nh-router-investigate\scripts\inv_query.py"
+$Q = ".\.dsh\skills\nh-router-investigate\scripts\inv_query.py"
 $PY $Q chain  --session <session_id> --limit 8
 $PY $Q freq   --session <session_id> --limit 12
 $PY $Q budget --request-id <req_id>

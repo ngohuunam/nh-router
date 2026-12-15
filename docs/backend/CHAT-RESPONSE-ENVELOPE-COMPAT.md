@@ -2,7 +2,7 @@
 
 **Ngày:** 2026-12-03
 
-**Phạm vi:** router `nh-router` và gói editable `D:\Code\protocol-bridge`
+**Phạm vi:** router `nh-router` và gói editable `<protocol-bridge>`
 
 **Trạng thái:** đã triển khai trong source; chưa bật trên catalog live và chưa restart daemon đang chạy.
 
@@ -44,20 +44,20 @@ Bản vá không đổi payload request, prefix fingerprint, `(leg_id, cred_id)`
 Ví dụ bật riêng cho một leg sau khi đã xác minh gateway:
 
 ```powershell
-C:\Python314\python.exe -m app.cli --json leg update CLI-1 `
+python.exe -m app.cli --json leg update CLI-1 `
   --protocol-caps-json '{"chat_response_envelope":"data"}'
 ```
 
 Kiểm tra:
 
 ```powershell
-C:\Python314\python.exe -m app.cli --json leg list
+python.exe -m app.cli --json leg list
 ```
 
 Rollback về mặc định:
 
 ```powershell
-C:\Python314\python.exe -m app.cli --json leg update CLI-1 --protocol-caps-json '{}'
+python.exe -m app.cli --json leg update CLI-1 --protocol-caps-json '{}'
 ```
 
 Các lệnh trên ghi catalog qua transaction và yêu cầu daemon reload/restart theo cơ chế hiện có. Phiên này **không** chạy update trên DB live và **không** restart daemon; tiến trình đang chạy vẫn dùng snapshot/code đã nạp trước đó. Tiến trình cũ cần được khởi động lại để nạp SDK/code mới trước khi bật capability trong catalog. Snapshot reload đơn thuần không thay các module Python đã import. Phiên này hoàn tất source và kiểm thử cô lập; nghiệm thu traffic gateway thật vẫn để ngỏ.
@@ -73,7 +73,7 @@ Các lệnh trên ghi catalog qua transaction và yêu cầu daemon reload/resta
 
 ### Protocol bridge
 
-Bản vá ở `D:\Code\protocol-bridge` giữ nhánh helper JSON riêng, capability validation chặt và diagnostic DEBUG `chat_response_envelope_unwrapped` không ghi raw wire body. Kết quả trên source cuối:
+Bản vá ở `<protocol-bridge>` giữ nhánh helper JSON riêng, capability validation chặt và diagnostic DEBUG `chat_response_envelope_unwrapped` không ghi raw wire body. Kết quả trên source cuối:
 
 - Full pytest: **204 passed** trong 100.03s, không skip/fail.
 - Envelope contracts + AST: **31 passed** (21 contract mới + 10 guard).

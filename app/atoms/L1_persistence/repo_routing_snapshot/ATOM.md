@@ -19,5 +19,5 @@ Truy vấn trạng thái định tuyến live (`get_routing_state_meta`, `list_t
 - `_apply_leg_overrides` kiểm tra `base_entity_revision` khi `check_rev=True` và merge `capabilities` từng phần vào JSON hiện có của leg.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_routing_snapshot.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_repo_routing_snapshot.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `5/5` (`test_L1_repo_routing_snapshot.py`)

@@ -7,7 +7,7 @@
 | **Request chính** | `req-3b5a20681a2940be9b77ad79573cec1e` · `RL 24334` · `ATT 29707` · diagnostic `62436..62438` |
 | **Chuỗi liên quan** | Cùng session/leg: `RL 24329..24346`, cutoff cố định `id <= 24346`, 14 request (5 trước, lỗi chính, 8 sau) |
 | **Session / Turn** | `session-7bde3dd8-8687-486a-8601-e62d7dcb4d0b` / `turn_4_673093c6` |
-| **Client / Template / Leg / Provider** | `cli-dsh` / `tpl-dsh` / `XING-5` / `prov-xingchi-api` / `gpt-6.1-sol` |
+| **Client / Template / Leg / Provider** | `cli-dsh` / `tpl-dsh` / `XING-5` / `prov-example-relay` / `gpt-6.1-sol` |
 | **Giao thức / Routing** | `openai_responses → openai_responses`, `tap_mode=False`, routing version `47` |
 | **Mã lỗi / Cảnh báo** | Log final `502 stream_error`, `upstream_error`, `Upstream request failed`; `NH_WIRE_ANOMALY`, sequence lùi |
 | **Phiên bản đối chiếu** | Router source `0.7.6`, HEAD `e0b94c595062c1d78e36aa95530fd1fb7db3da11`; telemetry commit thực sự có trong DB live. Không suy ra chính xác version process chỉ từ source. DSH cài đặt `0.2.2-rc.5` |
@@ -26,8 +26,8 @@ Cache lượt gần nhất trước lỗi `66.71%`, lượt đầu sau lỗi `67
 Chỉ đọc DB live, không giải mã secret:
 
 ```powershell
-C:\Python314\python.exe -m app.cli --json logs trace req-3b5a20681a2940be9b77ad79573cec1e
-C:\Python314\python.exe -m app.cli --json logs diagnostics --request-id req-3b5a20681a2940be9b77ad79573cec1e
+python.exe -m app.cli --json logs trace req-3b5a20681a2940be9b77ad79573cec1e
+python.exe -m app.cli --json logs diagnostics --request-id req-3b5a20681a2940be9b77ad79573cec1e
 ```
 
 ```python
@@ -65,7 +65,7 @@ Client replay cũng `131` frames, terminal là **event:error**, không phải `r
 
 ### 3.2. Cache, latency và identity
 
-Tất cả 14 hàng dùng `XING-5`, fingerprint `002c1c5aeb701543`, prefix `a45e94c7ef2458392602b1dacafbd3f2`; key masked `sk-••••••••f104`. Prefix hash là fingerprint của router, không đủ chứng minh toàn bộ payload gửi upstream giống byte-for-byte.
+Tất cả 14 hàng dùng `XING-5`, fingerprint `002c…`, prefix `a45e94c7ef2458392602b1dacafbd3f2`; key masked `sk-••••`. Prefix hash là fingerprint của router, không đủ chứng minh toàn bộ payload gửi upstream giống byte-for-byte.
 
 | RL | HTTP | Input | Cached | Cache % | Latency ms |
 |---|---:|---:|---:|---:|---:|
@@ -120,14 +120,14 @@ Routing snapshot `47`: dây `XING-5 → CLI-1 → FAN-5`; `XING-5` standard có 
 - [stream_live_sse:100](../../../app/atoms/L3_protocol_bridge/stream_live_sse/atom.py#L100): terminal error trước byte đầu → discard shield và ném `StreamPreByteFailure`; sau byte đầu → gửi terminal error và đóng luồng, không mở attempt mới vào stream cũ.
 - [shield:83](../../../app/atoms/L3_protocol_bridge/stream_precommit_shield/atom.py#L83): reasoning/text không rỗng là non-holdable; [shield:15](../../../app/atoms/L3_protocol_bridge/stream_precommit_shield/atom.py#L15) giữ ngưỡng `16 chunks / 4096 B`. Tăng ngưỡng không thay đổi trigger non_holdable của mẫu này.
 - [post_byte:28](../../../app/atoms/L3_protocol_bridge/stream_post_byte_outcome/atom.py#L28): chạy bookkeeping/error script, burst guard `3 lỗi / 900s`; kết quả script sau commit không có nghĩa thực thi retry mạng trên stream cũ.
-- [bridge parser:217](D:/Code/protocol-bridge/src/protocol_bridge/stream_responses.py#L217): `response.failed` đặt `terminal_error`; replay tái phát canonical error. [translator:430](D:/Code/protocol-bridge/src/protocol_bridge/turn_state.py#L430): tap trả nguyên dòng sau parse/observe, replay qua emitter. [translator:477](D:/Code/protocol-bridge/src/protocol_bridge/turn_state.py#L477): sidecar chỉ commit khi complete và không có terminal_error.
-- [wire observer:380](D:/Code/protocol-bridge/src/protocol_bridge/wire_trace.py#L380): sequence lùi được cảnh báo, không chữa upstream.
+- [bridge parser:217](<protocol-bridge>/src/protocol_bridge/stream_responses.py#L217): `response.failed` đặt `terminal_error`; replay tái phát canonical error. [translator:430](<protocol-bridge>/src/protocol_bridge/turn_state.py#L430): tap trả nguyên dòng sau parse/observe, replay qua emitter. [translator:477](<protocol-bridge>/src/protocol_bridge/turn_state.py#L477): sidecar chỉ commit khi complete và không có terminal_error.
+- [wire observer:380](<protocol-bridge>/src/protocol_bridge/wire_trace.py#L380): sequence lùi được cảnh báo, không chữa upstream.
 
-Phần đối chiếu client dưới đây chỉ là bằng chứng tương thích cho đầu ra router, **không phải đề xuất sửa Harness**. Đã kiểm tra bản DSH cài `0.2.2-rc.5` qua manifest và Inspect `Config.listConfigs` cho `include:llm-retry` / `include:llm-pi-ai`. Source ở thư mục package trong `C:/Users/ngohu/AppData/Local/Programs/DeepSeek Harness/resources/app.asar/dsh/node_modules/@deepseek-ai/`:
+Phần đối chiếu client dưới đây chỉ là bằng chứng tương thích cho đầu ra router, **không phải đề xuất sửa Harness**. Đã kiểm tra bản DSH cài `0.2.2-rc.5` qua manifest và Inspect `Config.listConfigs` cho `include:llm-retry` / `include:llm-pi-ai`. Source ở thư mục package trong `<user-home>/AppData/Local/Programs/DeepSeek Harness/resources/app.asar/dsh/node_modules/@deepseek-ai/`:
 
-- [retry executor](<C:/Users/ngohu/AppData/Local/Programs/DeepSeek Harness/resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-llm-retry/src/index.ts#L190>): policy nằm ở từng provider, plugin retry không nhận `retryPolicy` riêng; `normal` kiểm `retryableCodes`, `maxRetries`; có durable `llm/retry` trước backoff và hủy được.
-- [agent loop](<C:/Users/ngohu/AppData/Local/Programs/DeepSeek Harness/resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-agent-loop/src/agent.ts#L548>): error finish được lưu `assistant/attempt`, gọi `agent/request-error`; nếu nhận `kind:retry` thì lặp request. Chỉ sau thành công mới lưu `assistant/message` và thực thi tool calls (dòng 572–599). Phục hồi tại đây bảo vệ công cụ khỏi thực thi từ attempt lỗi.
-- [pi-ai error mapping](<C:/Users/ngohu/AppData/Local/Programs/DeepSeek Harness/resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-llm-pi-ai/src/stream.ts#L49>): lỗi có `5xx` được phân loại `SERVER`; chuỗi đơn thuần `Upstream request failed` không khớp các rule trước và rơi về `PI_AI_ERROR`. Đây là dự đoán từ source cho đúng chuỗi, chưa phải failure code đã quan sát trong session gốc.
+- [retry executor](<<user-home>/AppData/Local/Programs/DeepSeek Harness/resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-llm-retry/src/index.ts#L190>): policy nằm ở từng provider, plugin retry không nhận `retryPolicy` riêng; `normal` kiểm `retryableCodes`, `maxRetries`; có durable `llm/retry` trước backoff và hủy được.
+- [agent loop](<<user-home>/AppData/Local/Programs/DeepSeek Harness/resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-agent-loop/src/agent.ts#L548>): error finish được lưu `assistant/attempt`, gọi `agent/request-error`; nếu nhận `kind:retry` thì lặp request. Chỉ sau thành công mới lưu `assistant/message` và thực thi tool calls (dòng 572–599). Phục hồi tại đây bảo vệ công cụ khỏi thực thi từ attempt lỗi.
+- [pi-ai error mapping](<<user-home>/AppData/Local/Programs/DeepSeek Harness/resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-llm-pi-ai/src/stream.ts#L49>): lỗi có `5xx` được phân loại `SERVER`; chuỗi đơn thuần `Upstream request failed` không khớp các rule trước và rơi về `PI_AI_ERROR`. Đây là dự đoán từ source cho đúng chuỗi, chưa phải failure code đã quan sát trong session gốc.
 - Schema provider hiện tại: mặc định `normal`, tối đa `5` retry, codes `EMPTY_RESPONSE,RATE_LIMIT,SERVER,TIMEOUT,TRANSPORT`, backoff `500ms → max 10000ms`, jitter `0.1`; không gồm `PI_AI_ERROR`. Chưa xác minh giá trị effective riêng của provider đã phục vụ request lỗi. Không suy từ default schema thành active config.
 
 ## 5. Nhận định SAI ban đầu → Sự thật ĐÚNG (Anti-Regression Lesson)
@@ -197,7 +197,7 @@ Probe synthetic trong process Python riêng dựng 131 SSE frames cùng cấu tr
 
 Đây là kiểm chứng cơ chế bằng synthetic stream, không phải replay byte-exact của request live.
 
-Kiểm tra cuối trên source baseline 0.7.6 tại thời điểm điều tra: `C:\Python314\python.exe -m pytest -q tests/test_design_spec.py tests/atoms/test_L3_stream_precommit_shield.py tests/atoms/test_L3_stream_post_byte_outcome.py tests/atoms/test_L3_stream_live_sse.py` → **52 passed in 13.57s**, gồm 15 design-spec tests. `git diff --check` PASS; Git chỉ cảnh báo chuẩn hóa LF→CRLF cho INDEX, không phải lỗi whitespace. Chỉ thay đổi tài liệu nên không nâng version/rebuild/restart. 52 tests là baseline, không chứng minh chuẩn hóa lỗi hoặc buffered recovery mới đã được triển khai.
+Kiểm tra cuối trên source baseline 0.7.6 tại thời điểm điều tra: `python.exe -m pytest -q tests/test_design_spec.py tests/atoms/test_L3_stream_precommit_shield.py tests/atoms/test_L3_stream_post_byte_outcome.py tests/atoms/test_L3_stream_live_sse.py` → **52 passed in 13.57s**, gồm 15 design-spec tests. `git diff --check` PASS; Git chỉ cảnh báo chuẩn hóa LF→CRLF cho INDEX, không phải lỗi whitespace. Chỉ thay đổi tài liệu nên không nâng version/rebuild/restart. 52 tests là baseline, không chứng minh chuẩn hóa lỗi hoặc buffered recovery mới đã được triển khai.
 
 Sau đính chính theo người dùng ngày 2026-12-06: giải pháp giới hạn tại nh-router; giữ dữ liệu đo ban đầu, rút đề xuất sửa Harness. Tên file giữ nguyên để không làm hỏng liên kết hồ sơ đã tạo; tiêu đề/nội dung hiện tại là kết luận có hiệu lực.
 

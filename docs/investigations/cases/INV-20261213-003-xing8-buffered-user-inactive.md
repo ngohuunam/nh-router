@@ -7,7 +7,7 @@
 | Request chính | `req-1ec62703dff7491f9fec50ddaca0c589` · RL 41399 · attempt 52146 · diagnostics 115621–115623 |
 | Chuỗi liên quan | RL 41391–41403, gồm 41397 và 41402 thuộc phiên khác |
 | Session / Turn | `session-840fc280-13d4-45af-9e69-400432cc1ca8` / `turn_6_c2dfdc39` |
-| Client / Template / Leg / Provider | `cli-dsh` / `tpl-dsh` / `XING-8` / `prov-xingchi-api` · `gpt-6.3-astra` · TEXT_TOOL · OpenAI Responses |
+| Client / Template / Leg / Provider | `cli-dsh` / `tpl-dsh` / `XING-8` / `prov-example-relay` · `gpt-6.3-astra` · TEXT_TOOL · OpenAI Responses |
 | Mã lỗi / Cảnh báo | HTTP 401 `USER_INACTIVE` · INFO `recovery` · `NH_REQUEST_RECOVERY_EXHAUSTED` · `credential_failure` |
 | Phiên bản Router lúc xảy ra | `0.8.0` theo `NH_SYS_STARTUP` lúc 10:23:44.833Z · routing v74 · mã đối chiếu `150daa4` |
 | Phán quyết | `UPSTREAM_CAPACITY_OR_POLICY_LIMIT` (tài khoản upstream) · `stop` theo chính sách buffered |
@@ -22,8 +22,8 @@ Chạy từ gốc repo. Chỉ đọc log và snapshot, không phát lại payloa
 
 ```powershell
 $rid = 'req-1ec62703dff7491f9fec50ddaca0c589'
-C:\Python314\python.exe -m app.cli --json logs trace $rid
-C:\Python314\python.exe -m app.cli --json logs diagnostics --request-id $rid
+python.exe -m app.cli --json logs trace $rid
+python.exe -m app.cli --json logs diagnostics --request-id $rid
 @'
 import sqlite3, json
 from app.config import get_settings
@@ -39,14 +39,14 @@ for t in s['templates']:
     if t['id'] in ('tpl-dsh','tpl-default-backup'):
         print(t['id'], [i.get('leg_id') or i.get('template_id') for i in t['items']])
 print(s['leg_states']['XING-8']['error_script']['key_exhausted'])
-'@ | C:\Python314\python.exe -X utf8 -
+'@ | python.exe -X utf8 -
 ```
 
 ## 3. Số liệu thực đo & Diễn biến chuỗi lân cận
 
 - `115621` bắt đầu ngân sách. `115622` ghi `recovery_mode=buffered`, `provider_attempt_count=1`, `retry_count=0`, `request_elapsed_ms=3543`, `deadline_remaining_ms=596457`, `last_failure=credential_failure`, `semantic_committed=false`, `tool_committed=false`, không có disconnect. `115623` ghi `upstream_http_4xx`, `stream_started=false`. Byte upstream ở 3520 ms phù hợp với phản hồi lỗi. Không có nội dung model.
 - Attempt 52146 mất 3435,6 ms. RL 41399 mất 3529,8 ms. `warnings_count=0`, `warning_count=0`, `drift_count=0`, `unbilled`. Không tìm thấy dòng tương ứng trong hai JSONL đang hoạt động.
-- Đến RL 41422 có 3 attempt HTTP 401 toàn DB, đều là `USER_INACTIVE` trên cùng fingerprint `c28b6e73e056e64d` qua 2 phiên (RL 41397–41399). Cả 3 đều `buffered`, `stop`, 0 retry và khớp cả 3 sự kiện `NH_REQUEST_RECOVERY_EXHAUSTED` toàn DB.
+- Đến RL 41422 có 3 attempt HTTP 401 toàn DB, đều là `USER_INACTIVE` trên cùng fingerprint `c28b…` qua 2 phiên (RL 41397–41399). Cả 3 đều `buffered`, `stop`, 0 retry và khớp cả 3 sự kiện `NH_REQUEST_RECOVERY_EXHAUSTED` toàn DB.
 - Cùng session và leg có 7 request trước và toàn bộ 3 request sau. Bảng rút gọn hash và ID còn 8 ký tự. Hai cột timeline đếm nhóm sự kiện tại translator. Dấu `–` là thiếu timeline hoặc không có mẫu số. Mọi timeline có dữ liệu đều đi từ `response.created` tới `response.completed`. Mọi dòng có `prior_session_turns=0`, `warning_count=drift_count=0`.
 
 | RL | HTTP | cached/input | % | ms | prefix | ID upstream | upstream/client |
@@ -63,7 +63,7 @@ print(s['leg_states']['XING-8']['error_script']['key_exhausted'])
 | 41401 | 200 | 0/74315 | 0 | 10380 | e3b3d442 | f17fddf8 | 12/– |
 | 41403 | 200 | 0/98281 | 0 | 85050 | 50f400dd | 5debf522 | 12/11 |
 
-Từ RL 41400 đến 41422, 23/23 request thuộc 4 phiên trả 200 trên XING-8, v81, fingerprint `85a1c25842da1560`. Ba request sau cùng phiên có prefix khác và cache báo 0%. Chưa tách được tác động của đổi credential, prefix và thời gian. Đây là các request mới.
+Từ RL 41400 đến 41422, 23/23 request thuộc 4 phiên trả 200 trên XING-8, v81, fingerprint `85a1…`. Ba request sau cùng phiên có prefix khác và cache báo 0%. Chưa tách được tác động của đổi credential, prefix và thời gian. Đây là các request mới.
 
 ## 4. Truy vết mã nguồn liên repo & Phân tích cơ chế
 

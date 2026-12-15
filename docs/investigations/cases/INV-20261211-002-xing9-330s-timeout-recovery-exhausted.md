@@ -7,8 +7,8 @@
 | **Request chính** | `req-f09594890251475693c417ad163f2f5e` / `trc-f09594890251475693c417ad163f2f5e`; `RL 33511`, `ATT 40639`, diagnostics `92126–92129` |
 | **Chuỗi liên quan** | 10 request trước và 1 sau cùng session/leg; snapshot đầu `max(RL)=33550`, cutoff cuối cố định `RL<=33580`; 92 request trong session tại cutoff cuối |
 | **Session / Turn** | `35d1fe2b-912b-4f6c-ade5-e7a9485ad587` / `turn_3_6205194c`; lượt sau `RL33577` ở `turn_4_0f9a1bf3` |
-| **Client / Template / Leg / Provider** | `cli-zcode` / `tpl-zcode` / `XING-9` / `prov-xingchi-api` / `gpt-6.1-sol`; `VISION`, Responses → Responses |
-| **Identity** | Target key fingerprint `bb5609e4d5d2c60b`, masked `sk-••••••••d18e`; prefix `eb6e8b99ea1725ff4d5a6ad00984f360`; config version `56` |
+| **Client / Template / Leg / Provider** | `cli-zcode` / `tpl-zcode` / `XING-9` / `prov-example-relay` / `gpt-6.1-sol`; `VISION`, Responses → Responses |
+| **Identity** | Target key fingerprint `bb56…`, masked `sk-••••`; prefix `eb6e8b99ea1725ff4d5a6ad00984f360`; config version `56` |
 | **Provider request IDs** | `af1ce0bc7f071e8b28210ad45c7fc648, 61dd04b4-f23e-4ef6-bafb-07dd7cd59876` |
 | **Lỗi / Cảnh báo** | Router log `502 stream_error`, `upstream_error`, `Upstream response stream timed out`; `NH_WIRE_ANOMALY`, `non_monotonic_sequence_number (0 <= 4)`, `sidecar_issuer_mismatch` |
 | **Phiên bản** | Source/worktree và `/health` khi điều tra: `0.7.13`, HEAD `7cf85bb2c2b8c042541e8fa0ea275b31f14ea204` có dirty changes tồn tại trước phiên. Chưa có build receipt chứng minh chính xác source runtime lịch sử |
@@ -31,13 +31,13 @@ Hai success lân cận giữ cache `79.7525%` và `79.7497%`, trên hai fingerpr
 Chỉ truy vấn metadata qua CLI hoặc SQLite URI `mode=ro`; không đọc/giải mã credential, không phát request trả phí.
 
 ```powershell
-Set-Location D:/Code/nh-router
-C:/Python314/python.exe -m app.cli --json logs trace req-f09594890251475693c417ad163f2f5e
-C:/Python314/python.exe -m app.cli --json logs diagnostics --request-id req-f09594890251475693c417ad163f2f5e
+Set-Location .
+python.exe -m app.cli --json logs trace req-f09594890251475693c417ad163f2f5e
+python.exe -m app.cli --json logs diagnostics --request-id req-f09594890251475693c417ad163f2f5e
 @'
 import json, sqlite3
 from pathlib import Path
-conn = sqlite3.connect(Path("D:/Code/nh-router/data/nh_router.db").as_uri()+"?mode=ro", uri=True)
+conn = sqlite3.connect(Path("./data/nh_router.db").as_uri()+"?mode=ro", uri=True)
 conn.row_factory = sqlite3.Row
 conn.execute("BEGIN")
 sid, target, cutoff = "35d1fe2b-912b-4f6c-ade5-e7a9485ad587", 33511, 33580
@@ -51,7 +51,7 @@ print([tuple(x) for x in conn.execute("SELECT status_code,COUNT(*) FROM request_
 print([tuple(x) for x in conn.execute("SELECT leg_id,error_code,COUNT(*) FROM request_attempts WHERE error_message=? AND request_log_id<=? GROUP BY leg_id,error_code",("Upstream response stream timed out",cutoff))])
 conn.rollback()
 conn.close()
-'@ | C:/Python314/python.exe -
+'@ | python.exe -
 ```
 
 Tra ngược đầu phiên không thấy request này trong [INDEX](../INDEX.md) hoặc [SPEC](../../../SPEC.md). Tiền lệ liên quan: [INV-20261210-001](INV-20261210-001-xing2-harness-interrupted-stream.md) về adapter retry boundary/gateway; [INV-20261207-002](INV-20261207-002-xing2-postcommit-sequence-regression-cache-variance.md) về sequence regression và cache; [INV-20261209-001](INV-20261209-001-xing5-timeout-then-td2-client-disconnect.md) về phân biệt native read timeout và disconnect. Không dùng kết quả live hoặc receipt cũ thay cho bằng chứng request mới.
@@ -65,7 +65,7 @@ Tra ngược đầu phiên không thấy request này trong [INDEX](../INDEX.md)
 | `05:56:29.960` | ZCode `request_started`, internal ID `af943a2c-80b5-44b0-84f6-9d0e8be181aa` |
 | `05:56:30.164` | SDK fetch bắt đầu |
 | `05:56:30.386` | Diagnostic `92126`: CLI-1 paused; đây là gate diagnostic, không phải một network attempt trên CLI-1 |
-| `05:56:30.394724` | ATT40639 bắt đầu XING-9; fingerprint `bb5609e4d5d2c60b` |
+| `05:56:30.394724` | ATT40639 bắt đầu XING-9; fingerprint `bb56…` |
 | `05:56:30.486` | Diagnostic `92127`: bỏ hydration sidecar khác issuer; expected fingerprint `fe95641b026e`, actual `00d2bb64e5f8` |
 | `05:56:45.030` | Diagnostic `92128`: shield `non_holdable`, `tap_mode=true`; giữ 4 chunks/979 B, xả 5 chunks/1179 B do `response.output_text.delta` |
 | `05:56:45.031–.034` | ZCode nhận HTTP headers 200 rồi first content; receipt ghi `textDeltaChars=1`, không có tool call hoàn tất |
@@ -79,7 +79,7 @@ Runtime JSONL tại `data/logs/nh-router.jsonl:8792–8801` có 5 emission ban �
 
 ### 3.2. Mười request trước và một sau, cùng session và XING-9
 
-Tất cả 12 hàng cùng prefix `eb6e8b99ea1725ff4d5a6ad00984f360`. Ký hiệu identity trong bảng: **A** = fingerprint `19c6748f22393f80`; **B** = fingerprint `bb5609e4d5d2c60b`. Thời gian là **timestamp hoàn tất log**, không phải thời gian dispatch. Hàng lỗi thiếu usage ghi N/A.
+Tất cả 12 hàng cùng prefix `eb6e8b99ea1725ff4d5a6ad00984f360`. Ký hiệu identity trong bảng: **A** = fingerprint `19c6…`; **B** = fingerprint `bb56…`. Thời gian là **timestamp hoàn tất log**, không phải thời gian dispatch. Hàng lỗi thiếu usage ghi N/A.
 
 | RL | Kết thúc UTC | HTTP | Key | Input / Cached | Cache % | Latency giây | Provider request IDs |
 |---:|---|---:|---|---|---:|---:|---|
@@ -121,7 +121,7 @@ Graphify repo `ngohuunam/nh-router` tại commit `7cf85bb2c2b8c042541e8fa0ea275b
 - [stream_post_byte_outcome/atom.py](../../../app/atoms/L3_protocol_bridge/stream_post_byte_outcome/atom.py): outcome sau commit chạy error script theo stream-started contract; target là `stream_error → stop` thay cho pre-byte `5xx → retry(1) → next_leg`.
 - [stream_terminal_error/atom.py](../../../app/atoms/L3_protocol_bridge/stream_terminal_error/atom.py): phân loại terminal giữ denial precedence, chuẩn hóa lỗi downstream; status/message formatter và mã status ghi log phải đọc đúng từng tầng, không trộn với HTTP headers đã commit.
 - [stream_health_guard/atom.py:54](../../../app/atoms/L2_domain/stream_health_guard/atom.py#L54): `record_mid_stream_failure` giữ timestamps theo pair, threshold 3/900s, backoff 45→90→180s. [Dòng 92](../../../app/atoms/L2_domain/stream_health_guard/atom.py#L92) reset pair khi success duration >=60s.
-- `D:/Code/protocol-bridge/src/protocol_bridge/__init__.py`, `turn_state.py`, `stream_responses.py`, `wire_trace.py`: tap được xác định từ proto/alias map; tap giữ success frames, replay qua emitter; observer vẫn giữ upstream sequence anomaly. Router có thể thay terminal sau translator, nên không xem `client_res.frame_count=6` là số frame thực tế SDK nhận nguyên trạng.
+- `<protocol-bridge>/src/protocol_bridge/__init__.py`, `turn_state.py`, `stream_responses.py`, `wire_trace.py`: tap được xác định từ proto/alias map; tap giữ success frames, replay qua emitter; observer vẫn giữ upstream sequence anomaly. Router có thể thay terminal sau translator, nên không xem `client_res.frame_count=6` là số frame thực tế SDK nhận nguyên trạng.
 
 Snapshot routing **version 56** có `tpl-zcode.leg_ids = [XING-9, XING-8, CLI-1, td-1, FAN-6]`, `stop_on_turn_limit=false`, không có override XING-9 trong `leg_overrides`. Catalog XING-9 hiện dùng preset `standard`: `5xx=[retry(1),next_leg]`, `timeout=[next_leg]`, `stream_error=[stop]`, `4xx=[stop]`. Catalog chỉ giải thích hợp đồng hiện tại; actual ATT40639 `stream_error/stop` và shield commit là bằng chứng đường chạy chính. Không có attempt trên XING-8/td-1/FAN-6 trong request này vì failure xảy ra sau commit, không phải do các leg đó đã được gọi rồi lỗi.
 
@@ -141,9 +141,9 @@ Snapshot routing **version 56** có `tpl-zcode.leg_ids = [XING-9, XING-8, CLI-1,
 
 ## 6. Phán quyết, Đề xuất hướng xử lý / Giải pháp & Hành động đã thực hiện
 
-**Khuyến nghị làm ngay:** dùng provider request IDs và cửa sổ `05:56:30–06:02:15Z` để đối soát phía `prov-xingchi-api`: vì sao relay chỉ phát một text delta rồi dừng bằng timeout khoảng 330s, có deadline/queue/vision processing nào chạm ngưỡng. Phạm vi đã chứng minh là lỗi terminal upstream lặp trên XING-9 và hai key; chưa xác định code nội bộ provider gây lỗi. Đối soát này không đổi prompt/payload/key, không ảnh hưởng Cache-Safe hoặc tap/replay.
+**Khuyến nghị làm ngay:** dùng provider request IDs và cửa sổ `05:56:30–06:02:15Z` để đối soát phía `prov-example-relay`: vì sao relay chỉ phát một text delta rồi dừng bằng timeout khoảng 330s, có deadline/queue/vision processing nào chạm ngưỡng. Phạm vi đã chứng minh là lỗi terminal upstream lặp trên XING-9 và hai key; chưa xác định code nội bộ provider gây lỗi. Đối soát này không đổi prompt/payload/key, không ảnh hưởng Cache-Safe hoặc tap/replay.
 
-**Khuyến nghị phục hồi phía client:** kiểm tra đường vào trước khi kỳ vọng gateway che lỗi. Request gốc dùng `http://127.0.0.1:8000/v1`; nếu tiếp tục dùng giải pháp gateway của [INV-20261210-001 §9](INV-20261210-001-xing2-harness-interrupted-stream.md#9-bản-sửa-và-bằng-chứng-triển-khai-2026-12-10), cần xác nhận dịch vụ `8001` chạy, provider ZCode thực tế trỏ `8001/v1`, và receipt của phiên mới xác nhận đường này. Các file liên quan nằm ở `D:/Code/customization/stream-recovery-gateway/supervisor.py`, `deployment.py`, `gateway.py` và cấu hình provider ZCode. Phiên điều tra này chỉ đề xuất, chưa thay endpoint hoặc khởi động dịch vụ. Acceptance cần fault drill offline và receipt end-to-end, không chỉ `/health`. Giữ body/session/tools/history/encrypted_content, không phát content/tool của attempt lỗi; cả tap/replay đều phải qua kiểm thử. Gateway không tự pin credential nội bộ router, và retry kéo dài có thể tăng thời gian chờ/phí; cần budget/cancel/cleanup theo hợp đồng đã chọn thay vì chỉ tăng số retry vô hạn để che nguyên nhân.
+**Khuyến nghị phục hồi phía client:** kiểm tra đường vào trước khi kỳ vọng gateway che lỗi. Request gốc dùng `http://127.0.0.1:8000/v1`; nếu tiếp tục dùng giải pháp gateway của [INV-20261210-001 §9](INV-20261210-001-xing2-harness-interrupted-stream.md#9-bản-sửa-và-bằng-chứng-triển-khai-2026-12-10), cần xác nhận dịch vụ `8001` chạy, provider ZCode thực tế trỏ `8001/v1`, và receipt của phiên mới xác nhận đường này. Các file liên quan nằm ở `<customization>/stream-recovery-gateway/supervisor.py`, `deployment.py`, `gateway.py` và cấu hình provider ZCode. Phiên điều tra này chỉ đề xuất, chưa thay endpoint hoặc khởi động dịch vụ. Acceptance cần fault drill offline và receipt end-to-end, không chỉ `/health`. Giữ body/session/tools/history/encrypted_content, không phát content/tool của attempt lỗi; cả tap/replay đều phải qua kiểm thử. Gateway không tự pin credential nội bộ router, và retry kéo dài có thể tăng thời gian chờ/phí; cần budget/cancel/cleanup theo hợp đồng đã chọn thay vì chỉ tăng số retry vô hạn để che nguyên nhân.
 
 **Tùy chọn tối ưu:** router có policy `NH_STREAM_RECOVERY_POLICIES` theo [STREAM-RECOVERY](../../backend/STREAM-RECOVERY.md). Nếu chọn buffer tại router thay cho tầng ngoài, scope hẹp `client_ids=[cli-zcode]`, `leg_ids=[XING-9]`, giữ same-pair retry/payload/cache identity và nghiệm thu client deadline. Default tổng budget120s thấp hơn cả timeout330s, nên không sao chép ví dụ default với kỳ vọng chờ được lỗi này rồi retry. Cần chọn budget phù hợp tổng các attempts, tối đa1h theo schema, byte/concurrency limits và deadline client; không tự bật live trong phiên điều tra. Không áp dụng cả nhiều tầng retry mà thiếu budget tổng. Các atom liên quan: `stream_recovery_budget`, `stream_buffered_recovery`, `stream_terminal_error`; cấu hình policy, không cần đổi parser để ignore warning.
 
@@ -172,7 +172,7 @@ Snapshot routing **version 56** có `tpl-zcode.leg_ids = [XING-9, XING-8, CLI-1,
 
 ### 9.1. Receipt client và tình trạng gateway
 
-Nguồn `C:/Users/ngohu/.zcode/cli/log/zcode-2026-12-11.jsonl:9911–9937`, được kiểm lại bằng phép chiếu JSON chỉ giữ metadata. Session log có thể dùng tiền tố `sess_` nhưng UUID khớp router. Correlation qua session/start/headers/end/duration; log client không chứa exact router request ID, không tuyên bố join trực tiếp bằng `req-f095...`.
+Nguồn `<user-home>/.zcode/cli/log/zcode-2026-12-11.jsonl:9911–9937`, được kiểm lại bằng phép chiếu JSON chỉ giữ metadata. Session log có thể dùng tiền tố `sess_` nhưng UUID khớp router. Correlation qua session/start/headers/end/duration; log client không chứa exact router request ID, không tuyên bố join trực tiếp bằng `req-f095...`.
 
 - Dòng9911: `request_started` lúc05:56:29.960Z; dòng9914 headers200 lúc05:56:45.031Z; dòng9915 first content05:56:45.034Z.
 - Dòng9930: `model.sdk.stream.failed`, duration346218ms, requestId `af943a2c-80b5-44b0-84f6-9d0e8be181aa`, baseURL8000, adapter attempt1, maxRetries10/maxAttempts11, retryablefalse, textDeltaChars1/toolCallCount0.
@@ -180,11 +180,11 @@ Nguồn `C:/Users/ngohu/.zcode/cli/log/zcode-2026-12-11.jsonl:9911–9937`, đư
 - Exception dòng9937: `UNKNOWN_ERROR → AiSdkModelAdapterError/model_request_failed → ProviderBusinessError/PROVIDER_BUSINESS_ERROR`; context `exceptionKind=provider_business`, `providerCode=server_error`, `responseStatus=200`, `retryable=false`. Không suy code numeric504 từ receipt này; code504 bên dưới là kết quả probe source hiện tại.
 - Success RL33505 tương quan internal request `51e10373-6d97-45d7-acb3-e12c4d419e82`, recovery6; success RL33509 tương quan `f24489c4-b4f8-4605-8369-2aa108a68144`, recovery9. Cả hai cùng query/iteration13. Bộ đếm recovery tồn tại qua success/những bước tiếp theo của iteration; chưa đọc source ZCode để chốt mọi quy tắc tăng/reset. Không gọi cửa sổ này là11 adapter retries của cùng một HTTP call hoặc11 lần người dùng bấm retry.
 
-Cấu hình hiện tại được đọc chọn lọc từ `C:/Users/ngohu/.zcode/v2/provider_config.json:29`, nhánh `config.providerConfigRules.providerRules[providerId=new-provider-4].config.api`: `type=openai-responses`, `baseUrl=http://127.0.0.1:8000/v1`; mtime `2026-12-10T05:31:07.412956Z`. `C:/Users/ngohu/.zcode/cli/config.json` hiện vắng key `modelStream`, mtime `2026-12-11T01:18:52.416337Z`; không suy timeout runtime lịch sử từ đây. GET `http://127.0.0.1:8001/health` lúc `2026-12-11T06:16:00.758166Z` báo `WinError 10061` connection refused. Đây là trạng thái **lúc kiểm**, không chứng minh gateway đã down vào thời điểm target. Receipt historical8000 tự nó chứng minh target đi trực tiếp. Cấu hình hiện tại khác ghi nhận triển khai trước ở INV-20261210-001 §9; chưa xác định actor/thời điểm hoàn tác. Không sửa hồ sơ lịch sử để biến trạng thái trước thành chưa từng triển khai.
+Cấu hình hiện tại được đọc chọn lọc từ `<user-home>/.zcode/v2/provider_config.json:29`, nhánh `config.providerConfigRules.providerRules[providerId=new-provider-4].config.api`: `type=openai-responses`, `baseUrl=http://127.0.0.1:8000/v1`; mtime `2026-12-10T05:31:07.412956Z`. `<user-home>/.zcode/cli/config.json` hiện vắng key `modelStream`, mtime `2026-12-11T01:18:52.416337Z`; không suy timeout runtime lịch sử từ đây. GET `http://127.0.0.1:8001/health` lúc `2026-12-11T06:16:00.758166Z` báo `WinError 10061` connection refused. Đây là trạng thái **lúc kiểm**, không chứng minh gateway đã down vào thời điểm target. Receipt historical8000 tự nó chứng minh target đi trực tiếp. Cấu hình hiện tại khác ghi nhận triển khai trước ở INV-20261210-001 §9; chưa xác định actor/thời điểm hoàn tác. Không sửa hồ sơ lịch sử để biến trạng thái trước thành chưa từng triển khai.
 
 ### 9.2. Probe exact terminal, hai tap mode và live/buffered
 
-Nhánh `wire-probe` chạy script tạm `C:/Users/ngohu/AppData/Local/Temp/wire_probe_task1.py`; receipt `C:/Users/ngohu/AppData/Local/Temp/wire-probe-task1/result.json`. Root đã đọc script/assertions và receipt. Tất cả HTTP qua `OfflineExchange`/MockTransport, DB cô lập trong Temp; không có network upstream thật hoặc source patch. Fixture giữ đúng type/order/sequence và exact terminal `{'code':'upstream_error','message':'Upstream response stream timed out'}`; delta dùng marker synthetic, không phải replay nguyên bytes của request thật.
+Nhánh `wire-probe` chạy script tạm `<user-home>/AppData/Local/Temp/wire_probe_task1.py`; receipt `<user-home>/AppData/Local/Temp/wire-probe-task1/result.json`. Root đã đọc script/assertions và receipt. Tất cả HTTP qua `OfflineExchange`/MockTransport, DB cô lập trong Temp; không có network upstream thật hoặc source patch. Fixture giữ đúng type/order/sequence và exact terminal `{'code':'upstream_error','message':'Upstream response stream timed out'}`; delta dùng marker synthetic, không phải replay nguyên bytes của request thật.
 
 | Probe | Mode được assert thực tế | Dispatch | Kết quả |
 |---|---|---:|---|
@@ -198,11 +198,11 @@ Nuance đo thực: `classify_terminal_stream_error(ERROR) == (504,'server_error'
 Focused existing tests do nhánh chạy:
 
 ```powershell
-C:/Python314/python.exe -B -m pytest -q -p no:cacheprovider --basetemp=C:/Users/ngohu/AppData/Local/Temp/wire-focused-task1 tests/atoms/test_L3_stream_terminal_error.py tests/atoms/test_L3_stream_precommit_shield.py tests/atoms/test_L3_stream_live_sse.py tests/atoms/test_L3_stream_post_byte_outcome.py tests/integration/test_stream_recovery_contract.py
+python.exe -B -m pytest -q -p no:cacheprovider --basetemp=<user-home>/AppData/Local/Temp/wire-focused-task1 tests/atoms/test_L3_stream_terminal_error.py tests/atoms/test_L3_stream_precommit_shield.py tests/atoms/test_L3_stream_live_sse.py tests/atoms/test_L3_stream_post_byte_outcome.py tests/integration/test_stream_recovery_contract.py
 ```
 
-**168 passed in13.80s**, exit0. Bốn probe synthetic bổ sung đều PASS; không cộng chúng vào số168 hoặc gọi đây là full-suite. Fixture không có lịch sử sidecar foreign issuer nên không tái hiện `sidecar_issuer_mismatch`; warning này được xác minh bằng log target, success lân cận và guard `D:/Code/protocol-bridge/src/protocol_bridge/turn_state.py:557–596`, không suy sự vắng mặt trong fixture phủ định log live. Không sửa assertions/source để đạt PASS.
+**168 passed in13.80s**, exit0. Bốn probe synthetic bổ sung đều PASS; không cộng chúng vào số168 hoặc gọi đây là full-suite. Fixture không có lịch sử sidecar foreign issuer nên không tái hiện `sidecar_issuer_mismatch`; warning này được xác minh bằng log target, success lân cận và guard `<protocol-bridge>/src/protocol_bridge/turn_state.py:557–596`, không suy sự vắng mặt trong fixture phủ định log live. Không sửa assertions/source để đạt PASS.
 
 ### 9.3. Kiểm chứng hồ sơ
 
-`C:/Python314/python.exe -B -m pytest -v -p no:cacheprovider tests/test_design_spec.py`: **15 passed in1.63s**, exit0 ở lượt cuối; lượt trước độc lập15passed/2.97s. Bao gồm version consistency và investigation/index guard. Kiểm đủ9 mục, whitespace nội dung của hồ sơ và bốn kết quả probe: PASS. Đã review diff INDEX, giữ các entry tồn tại trước phiên. `git diff --check` thô chưa sạch: công cụ edit ghiCRLF khiến Git báo trailing whitespace toànINDEX; phép kiểm nhậnCR-at-EOL còn báo hai Markdown hard-break ở dòng3–4 đã có từ trước. Thử replace newline qua công cụ edit không đổi kết quả; không coi phép kiểm này PASS và không tiếp tục churn định dạng ngoài nội dung điều tra. Phiên chỉ tạo tài liệu, giữ version hiện có0.7.13.
+`python.exe -B -m pytest -v -p no:cacheprovider tests/test_design_spec.py`: **15 passed in1.63s**, exit0 ở lượt cuối; lượt trước độc lập15passed/2.97s. Bao gồm version consistency và investigation/index guard. Kiểm đủ9 mục, whitespace nội dung của hồ sơ và bốn kết quả probe: PASS. Đã review diff INDEX, giữ các entry tồn tại trước phiên. `git diff --check` thô chưa sạch: công cụ edit ghiCRLF khiến Git báo trailing whitespace toànINDEX; phép kiểm nhậnCR-at-EOL còn báo hai Markdown hard-break ở dòng3–4 đã có từ trước. Thử replace newline qua công cụ edit không đổi kết quả; không coi phép kiểm này PASS và không tiếp tục churn định dạng ngoài nội dung điều tra. Phiên chỉ tạo tài liệu, giữ version hiện có0.7.13.

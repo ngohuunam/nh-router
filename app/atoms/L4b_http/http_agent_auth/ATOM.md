@@ -19,5 +19,5 @@ Xác thực `external_agent` độc lập (`require_agent_ctx`: hỗ trợ `NH_A
 - Mọi từ chối `401`/`403` trong `require_agent_ctx` đều gọi `record_http_rejection(..., event_code="NH_HTTP_CTRL_REJECTED", source="http_agent_auth")`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_agent_auth.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4b_http_agent_auth.py`
 - Passed: `4/4` PASS (`atom.py`: `77` lines)

@@ -25,6 +25,6 @@ Cung cấp các tích hợp hệ điều hành và giao diện bản địa cho 
 - `atom.py <= 250` dòng, `<= 140` cột, không dùng `;`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_tray_platform.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4a_cli_tray_platform.py`
 - Passed: `8/8` (`test_L4a_cli_tray_platform.py`, `atom.py` `241` lines)
 - Chưa verify: Tương tác click thực trên hộp thoại `tkinter` `open_settings_dialog` và key Registry Windows thật (đã kiểm qua mock `reg_backend` và cấu trúc `tkinter`).

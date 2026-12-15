@@ -36,5 +36,5 @@ Cung cấp hạ tầng quan sát chuẩn `protocol-bridge` (`19dd339`/`66f168f`)
 - `has_explicit_non_sse_content_type()` chỉ trả `True` khi header `Content-Type` có mặt và khác `text/event-stream` (bảo toàn tương thích với mock stream không gửi `Content-Type`).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_bridge_diagnostics.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_bridge_diagnostics.py tests/atoms/test_arch_guard.py`
 - Passed: `5/5` (`test_L3_bridge_diagnostics.py`) PASS (`2026-11-27`), `atom.py` = `247` lines

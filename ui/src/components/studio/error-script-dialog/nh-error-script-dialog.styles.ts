@@ -1,2 +1,2 @@
-// Compatibility entry. Implementation is maintained in D:/Code/nh-ui.
+// Compatibility entry. Implementation is maintained in <nh-ui>.
 export * from "@nh/router-ui/error-script-dialog/nh-error-script-dialog.styles";

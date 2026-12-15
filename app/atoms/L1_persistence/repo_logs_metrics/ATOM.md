@@ -37,5 +37,5 @@ Ghi nhận nhật ký siêu dữ liệu request/attempt/session (`sessions`, `re
 - `purge_expired_logs`: xóa theo lô `WHERE id IN (SELECT id FROM ... LIMIT ?)` (không phụ thuộc `SQLITE_ENABLE_UPDATE_DELETE_LIMIT`), bảo vệ `version = 1`, `routing_state_meta.current_version`, và `1000` version mới nhất trong `routing_versions`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_logs_metrics.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_repo_logs_metrics.py tests/atoms/test_arch_guard.py`
 - Passed: 6/6 (`test_L1_repo_logs_metrics.py`) + 10/10 (`test_arch_guard.py`) = 16/16 PASS

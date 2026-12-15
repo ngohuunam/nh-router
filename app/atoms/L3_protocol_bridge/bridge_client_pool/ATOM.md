@@ -39,6 +39,6 @@ Quản lý `InMemoryLRUSidecar` singleton (`RC10`: 4096 entries, 64 MiB, TTL 360
 - Protocol không hợp lệ (`bedrock`, `""`, hoặc `other` có `origin_protocol` sai) ném `CapabilityViolationError(code="unsupported_protocol", http_status=400)`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_bridge_client_pool.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_bridge_client_pool.py tests/atoms/test_arch_guard.py`
 - Passed: 14/14 (`test_L3_bridge_client_pool.py`) PASS (`2026-11-24`, `atom.py` = 222 lines)
 - Đã verify thêm: Tích hợp lifespan startup warmup trong `tests/integration/test_app_main.py` và live daemon proxy `tests/e2e/test_tier3_pairwise_combinations.py`.

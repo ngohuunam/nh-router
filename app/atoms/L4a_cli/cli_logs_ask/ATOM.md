@@ -28,5 +28,5 @@ Nhóm lệnh CLI tra cứu nhật ký request/turn, facets (`nhctl logs facets`)
 - RBAC: `LOGS_READ` cho `requests|turns|facets|turn-requests|show`, `LOGS_TAG` cho `tag`, `LOGS_EXPORT` cho `export`, `DASHBOARD_READ` cho `dashboard metrics`, `ASSISTANT_ASK` cho `ask`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_logs_ask.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4a_cli_logs_ask.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `7/7` (`test_L4a_cli_logs_ask.py`) PASS

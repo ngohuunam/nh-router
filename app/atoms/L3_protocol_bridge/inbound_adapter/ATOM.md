@@ -36,6 +36,6 @@ Chuẩn hóa HTTP proxy request đầu vào từ 4 giao thức (`/v1/chat/comple
 - `0.7.14`: sau phân loại, trong `bind_log_context`, ghi telemetry zero-content `stage=inbound` trước gate/chọn leg, nên request VISION bị chặn vẫn có metadata. Budget có estimate profile/output nhưng các giới hạn leg chưa biết là `null`; không sửa payload hoặc gate. [Hợp đồng](../../../../docs/backend/VISION-REQUEST-TELEMETRY.md).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_inbound_adapter.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_inbound_adapter.py tests/atoms/test_arch_guard.py`
 - Passed: `18/18` (`test_L3_inbound_adapter.py`) PASS (`2026-12-02`, `atom.py` `200` dòng)
 - Chưa verify: Tích hợp runtime với `L4b_http/http_proxy` và `L3/upstream_http_executor`.

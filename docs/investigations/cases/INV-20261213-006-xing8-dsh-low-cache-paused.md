@@ -7,7 +7,7 @@
 | Request chính | `req-aa2725aeb2c2413e99165e988451de7c` · RL 43101 · ATT 53863 · DE 121767–121770 |
 | Chuỗi | RL 43040–43101 sau lọc. Đối chứng RL 43039, 43102, 43103 |
 | Session / Turn mẫu | `session-0db4a57b-1697-4b95-898a-181822c68025` / `turn_7_ff788982` |
-| Client / Template / Leg / Provider | `cli-dsh` / `tpl-dsh` / `XING-8` / `prov-xingchi-api` · `gpt-6.3-astra` |
+| Client / Template / Leg / Provider | `cli-dsh` / `tpl-dsh` / `XING-8` / `prov-example-relay` · `gpt-6.3-astra` |
 | Mã sự kiện | HTTP 200 · INFO `NH_WIRE_TRACE` trong chuỗi. Sau cutoff có upstream 429 `openai_low_cache_paused` |
 | Phiên bản | `config_version` 90 và 91. Chưa xác định bản daemon từ log, source khảo sát `0.8.4` |
 | Phán quyết | `UPSTREAM_CAPACITY_OR_POLICY_LIMIT` xác nhận cho 429. Chưa xác định nguyên nhân làm giảm tỷ lệ cache |
@@ -21,7 +21,7 @@ Từ 22:53:39 đến 23:01:37 ngày 13/12 (+07), 24/24 request DSH kết thúc t
 Chạy PowerShell từ máy có DB lịch sử. Chỉ đọc metadata. Để liệt kê cả 960 mẫu, thay `if r['id'] >= 43039` bằng `if low(r)`.
 
 ```powershell
-Set-Location D:\Code\nh-router
+Set-Location .
 @'
 import sqlite3
 c = sqlite3.connect('file:data/nh_router.db?mode=ro', uri=True)
@@ -45,9 +45,9 @@ for r in c.execute('''SELECT a.id, r.id, time(a.timestamp,'unixepoch','+7 hours'
  WHERE r.client_id='cli-dsh' AND a.leg_id='XING-8' AND a.attempt_kind='upstream_call'
  AND (r.id BETWEEN 43102 AND 43109 OR (a.timestamp<? AND instr(a.error_message,'openai_low_cache_paused')>0))
  ORDER BY a.id''',(cut,)): print(tuple(r))
-'@ | C:\Python314\python.exe -
-C:\Python314\python.exe -m app.cli --json logs trace req-aa2725aeb2c2413e99165e988451de7c
-C:\Python314\python.exe -m app.cli --json logs diagnostics --request-id req-aa2725aeb2c2413e99165e988451de7c
+'@ | python.exe -
+python.exe -m app.cli --json logs trace req-aa2725aeb2c2413e99165e988451de7c
+python.exe -m app.cli --json logs diagnostics --request-id req-aa2725aeb2c2413e99165e988451de7c
 ```
 
 ## 3. Số liệu thực đo & diễn biến chuỗi lân cận
@@ -70,7 +70,7 @@ Trong 3.135 RL, 83 không có input nên tỷ lệ N/A. Có 332 dòng có input 
 | `04326957` | 43048, 43051, 43055, 43068, 43078, 43100 | 398.458 / 3.589.790 | 11,10% | 10/9 |
 | `22c68025` | 43044, 43052, 43063, 43067, 43070, 43076, 43077, 43079, 43101 | 103.843 / 1.211.973 | 8,57% | 6/0 |
 
-Đối chứng `22c68025`, cùng key `…2bbc`, prefix `a0008f06…`, 111 tools và `prior_session_turns=0`.
+Đối chứng `22c68025`, cùng key `…`, prefix `a0008f06…`, 111 tools và `prior_session_turns=0`.
 
 | RL | Giờ ghi | Cached / input | Cache | Latency (ms) | provider_request_id |
 |---|---|---:|---:|---:|---|
@@ -85,7 +85,7 @@ Trong 3.135 RL, 83 không có input nên tỷ lệ N/A. Có 332 dòng có input 
 
 ## 4. Truy vết mã nguồn liên repo & kiểm chứng
 
-- `app/atoms/L3_protocol_bridge/stream_log_flusher/atom.py:190,228` đặt giờ ghi log. Không cộng latency để suy thời điểm kết thúc. `inbound_session_freeze/atom.py:130` và `D:/Code/protocol-bridge/src/protocol_bridge/sidecar.py:495` chỉ fingerprint một phần đầu, gồm tên tools. `openai_responses.py:90,487` có đường truyền `prompt_cache_key`.
+- `app/atoms/L3_protocol_bridge/stream_log_flusher/atom.py:190,228` đặt giờ ghi log. Không cộng latency để suy thời điểm kết thúc. `inbound_session_freeze/atom.py:130` và `<protocol-bridge>/src/protocol_bridge/sidecar.py:495` chỉ fingerprint một phần đầu, gồm tên tools. `openai_responses.py:90,487` có đường truyền `prompt_cache_key`.
 - 24/24 `TEXT_TOOL` success với 24 provider request ID riêng, một upstream call mỗi RL, một key fingerprint, 3 prefix theo session. `client_req` và `upstream_req` khớp metadata từng cặp, có `prompt_cache_key`. ATT và RL khớp cả hai số token. 20/24 nằm trong 9–10%. Với `k=cached_tokens`, 16/20 thỏa `k == ((10*k+127)//128)*128//10` (9+7 mẫu của `ec3c97d4` và `22c68025`, 0/4 của `04326957`). Toàn lịch sử 132/146 mẫu 9–10% khớp. Đây là phép kiểm tra sau khi thấy dữ liệu, chưa cho biết cách tính của Xingchi.
 - `protocol_bridge/__init__.py:402`, `turn_state.py:430`, `stream_responses.py:366`, `usage.py:216` đọc `input_tokens_details.cached_tokens` trước khi tap chuyển dòng hoặc replay qua emitter. `wire_trace.py:386` kiểm tra sequence. `app/atoms/L3_protocol_bridge/stream_precommit_shield/atom.py:15` giới hạn 16 frame / 4096 B. Live thực đo `tap_mode=false` 24/24, `non_holdable` 22, `byte_limit` 2. Không suy alias cụ thể từ mode.
 - Cả hai phía đều `terminal_seen=true`, `has_usage=true` và không anomaly trên 24/24. Có 21 cặp timeline đầy đủ `response.created` → `response.completed`, 3 upstream timeline bị cắt ngắn (2 phía client cũng bị cắt). Không thấy `response.relay_ready` trong phần lưu. RL 43101 có 402 → 396 frame, không sequence drift. Wire dừng ở translator, không xác nhận socket receipt. Khác [INV-20261128-001](INV-20261128-001-xingchi-relay-ready-warning.md).
@@ -117,8 +117,8 @@ Chưa có cache key thực, tool schema và lịch sử đầy đủ để đố
 ## 9. Kiểm chứng sau khi cập nhật chỉ mục
 
 ```powershell
-Set-Location D:\Code\nh-router
-C:\Python314\python.exe -m pytest -v tests/test_design_spec.py
+Set-Location .
+python.exe -m pytest -v tests/test_design_spec.py
 ```
 
 Đối chiếu `INDEX.md` cả bảng hồ sơ và bảng triệu chứng với mã `INV-20261213-006`. Design spec không thay thế kiểm chứng usage thực của provider.

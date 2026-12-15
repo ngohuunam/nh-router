@@ -318,7 +318,7 @@ Thực hiện ngày **2026-12-01**, trên working tree đang có thay đổi t�
 |---|---|
 | Tại `ui`: `npm test -- --reporter=dot` | **43 file / 206 test PASS**, Vitest `2.1.9`, duration `34.86s`; có thông báo Lit dev mode, không phải production build |
 | Tại `ui`: `node_modules/.bin/tsc --noEmit` | **PASS**, exit `0` |
-| Tại gốc: `C:\Python314\python.exe -m pytest -v tests/test_design_spec.py` | **15/15 PASS**, `2.86s`, gồm guard đồng bộ version |
+| Tại gốc: `python.exe -m pytest -v tests/test_design_spec.py` | **15/15 PASS**, `2.86s`, gồm guard đồng bộ version |
 | `git diff --check` và kiểm tra Markdown có mục tiêu | **PASS**; 31 dòng ánh xạ = 21 U + 10 R; các liên kết nội bộ trong bốn tài liệu thay đổi đều tồn tại |
 
 Chưa chạy build phát hành mới, chưa nghiệm thu browser lại, chưa tạo package hay adapter, chưa kiểm thử trên repo thứ hai, chưa nghiệm thu thiết bị thật/screen reader. Không dùng trạng thái `31 APPROVED` lịch sử hoặc baseline 206 test để tuyên bố đã đạt các gate đó.

@@ -47,6 +47,6 @@ Xuất khẩu trong `__init__.py` (`__all__`):
 - `POST /api/internal/reload-snapshot` kiểm tra `X-Daemon-Token` (`403` nếu sai), làm mới `SnapshotStore` từ DB (`force=True`) và phát cả `"snapshot_reloaded"` lẫn `"routing_committed"`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_health_sse.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4b_http_health_sse.py tests/atoms/test_arch_guard.py`
 - Passed: `10/10` (`test_L4b_http_health_sse.py`) PASS (`atom.py = 113` lines)
 - Chưa verify: Live uvicorn server và `ui/dist/` E2E (thuộc M5.2 / Pha 6).

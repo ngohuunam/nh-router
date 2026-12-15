@@ -24,5 +24,5 @@ Internal `build_request_where` optionally accepts `exact_session_id: str | None`
 - Loại trừ hoàn toàn cột chết `user_prompt` khỏi tìm kiếm `q`; `SSE_REQUEST_LOGGED_DEFAULTS` đảm bảo Zero-Content tuyệt đối.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_logs_filter_spec.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_logs_filter_spec.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `5/5` (`test_L1_logs_filter_spec.py`) PASS

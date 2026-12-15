@@ -27,7 +27,7 @@ Thực thi HTTP GET probe `/models` & `balance_api_path` an toàn SSRF (`probe_h
 - Nếu lỗi SSRF chặn trước khi gửi HTTP thì `latency_ms = 0.0`; nếu timeout/lỗi mạng phát sinh trong `send()`/`probe` thì trả về thời gian trôi thực tế (ms).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_upstream_http_probe.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_upstream_http_probe.py`
 - Passed: `8/8` (2026-12-06 synthetic MockTransport run). Four observed HTTP 400/401/403/429 responses followed by ReadError were RED before fix and GREEN after fix; preserve original denial status. Buffered raw-byte accounting includes error bodies; cleanup is shielded and bounded to one second. No live calls.
 
 

@@ -27,7 +27,7 @@ Xử lý kết quả 2xx cho non-stream (`handle_non_stream_success` gom `bs_res
 - `SsrfBlockedError` ép `force_next_leg=True` không retry trên cùng leg; bỏ qua `record_cred_failure` với `ssrf_blocked`, `turn_limit`, `client_not_allowed`, `provider_quota_exhausted` và client `4xx` không khớp `custom_rules`; phát sự kiện `NH_ES_CUSTOM_RULE_MATCHED` khi khớp custom rule.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_upstream_stream_outcome.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_upstream_stream_outcome.py`
 - Passed: `3/3` PASS (`2026-11-27`, `atom.py`: `247` lines)
 
 

@@ -51,7 +51,7 @@ show("""SELECT id,leg_id,status_code,cached_tokens,input_tokens,substr(prefix_ha
         FROM request_logs WHERE session_id=(SELECT session_id FROM request_logs WHERE id=47638)
         AND id BETWEEN 47595 AND 47650 ORDER BY id""")
 c.close()
-'@ | C:\Python314\python.exe -B -X utf8 -
+'@ | python.exe -B -X utf8 -
 ```
 
 ## 3. Số liệu thực đo và chuỗi lân cận

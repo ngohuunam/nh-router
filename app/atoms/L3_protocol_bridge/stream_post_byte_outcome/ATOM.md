@@ -29,6 +29,6 @@ Bộ kết thúc hậu-byte (`finalize_post_byte_stream_outcome`) cho luồng SS
 
 ## 4. Kết Quả Kiểm Chứng
 - Passed: `8/8` trong cụm `61 passed, 1 deselected` (B10 tách riêng vì đồng bộ UI). Lệnh tại [stream_progress](../stream_progress/ATOM.md). Ba lần liên tiếp hết hạn hoặc nhận `request_loop_detected` không gây cooldown hay tăng streak. Chưa kiểm chứng live.
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_stream_post_byte_outcome.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_stream_post_byte_outcome.py`
 - Passed: `6/6` PASS (`2026-12-03`, `atom.py`: `91` lines)
 - Ghép cụm: `tests/atoms/test_L3_stream_post_byte_outcome.py + tests/atoms/test_L3_stream_precommit_shield.py` → `20/20` PASS trong `2.64s`.

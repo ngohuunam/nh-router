@@ -22,5 +22,5 @@ Tách các helper dùng chung cho định tuyến HTTP (`wrap_routing_repo_call`
 - Chuyển tiếp `turn_limit_scope` (từ chối giá trị không hợp lệ như `"global"` bằng HTTP `400`) và `turn_request_count` vào `L2_domain.routing_selector.simulate`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_routing_sim.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4b_http_routing_sim.py`
 - Passed: `1/1` PASS (`atom.py`: `107` lines)

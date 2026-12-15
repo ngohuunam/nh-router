@@ -48,7 +48,7 @@ for row in db.execute('''SELECT l.id,datetime(l.timestamp,'unixepoch'),a.id,a.at
      AND gate_reason='Max output 512000 > 393216'))) ORDER BY l.id,a.attempt_no'''):
     print(row)
 db.close()
-'@ | C:\Python314\python.exe -B -X utf8 -
+'@ | python.exe -B -X utf8 -
 ```
 
 ## 3. Số liệu thực đo và chuỗi lân cận

@@ -35,5 +35,5 @@ Nhận diện các lỗi nhất thời từ upstream relay / backend pool không
   - `duration_s < 60.0s` (tool-call ngắn): KHÔNG hủy cooldown đang chạy (`cd_until > ts`); khi chưa cooldown, `1–2` thành công ngắn giữ nguyên lịch sử rớt (tránh tool-call đơn lẻ xóa trí nhớ long-stream), nhưng `3` thành công ngắn liên tiếp (`recovery_successes=3`) xóa sạch lịch sử rớt để key khỏe mạnh không bị cooldown oan vì vài lỗi rời rạc trong `900s` (bảo toàn Prompt Cache).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_stream_health_guard.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_stream_health_guard.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `6/6` (`test_L2_stream_health_guard.py`) (`atom.py` `153` lines)

@@ -19,5 +19,5 @@ Verified At: 2026-11-24 21:23
 - `payload:user_turn` chuẩn hóa văn bản/strip `cache_control`, bỏ qua `tool_result`/`functionResponse` và các `role: "user"` tổng hợp từ harness (`<system-reminder>`, `Time sampled while preparing turn `, `Current runtime context...`, `Background subagent ...`, `Agent ... sent a message:`, `background job ...`), chỉ băm SHA-256 rút gọn (`turn_<N>_<hex8>`) bảo toàn Zero-Content `G01`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_inbound_session_freeze.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_inbound_session_freeze.py`
 - Passed: `4/4` PASS (`atom.py` ≤ 250 lines)

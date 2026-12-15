@@ -7,7 +7,7 @@
 | **Request chính** | `req-49968ebd951f47719ce22133b686e0e0` · `RL 26718` · `ATT 32242` · diagnostics `69779..69782` |
 | **Chuỗi liên quan** | 10 trước + 8 sau cùng session/leg, `RL 26702..26731`; session chốt `id <= 26731`, tần suất toàn DB chốt `request_log_id <= 26749` |
 | **Session / Turn** | `c5709cda-94f8-4eb4-84b6-004cc0948dd3` / `turn_2_ed5b9fff`; request kế tiếp thuộc `turn_3_0f9a1bf3` |
-| **Client / Template / Leg / Provider** | `cli-zcode` / `tpl-code-auditor` / `XING-2` / `prov-xingchi-api` / `gpt-6.1-sol` |
+| **Client / Template / Leg / Provider** | `cli-zcode` / `tpl-code-auditor` / `XING-2` / `prov-example-relay` / `gpt-6.1-sol` |
 | **Giao thức / Routing** | `openai_responses → openai_responses`, live `tap_mode=true`, routing snapshot `47` |
 | **Mã lỗi / Cảnh báo** | Final log `502 stream_error`, `upstream_stream_read_error`, `Upstream response stream was interrupted`; `NH_WIRE_ANOMALY`, sequence lùi `0 <= 2`; warning riêng `sidecar_issuer_mismatch` |
 | **Phiên bản đối chiếu** | Source working tree `0.7.7`, HEAD `e0b94c5` (`0.7.6`); `/health` được đọc trong phiên điều tra `2026-12-07` trả `status=ok, version=0.7.7`. Không có receipt build/process tại thời điểm request lỗi; không suy exact revision/config đang chạy từ version string |
@@ -29,18 +29,18 @@ Cache sát lỗi `99.338% → 99.994%` cùng key/leg/prefix. Lượt lỗi thi�
 Chạy trong PowerShell; tất cả truy vấn SQLite mở `mode=ro`, không giải mã credential:
 
 ```powershell
-Set-Location D:\Code\nh-router
-C:\Python314\python.exe -m app.cli --json logs trace req-49968ebd951f47719ce22133b686e0e0
-C:\Python314\python.exe -m app.cli --json logs diagnostics --request-id req-49968ebd951f47719ce22133b686e0e0
-Select-String -Path D:\Code\nh-router\docs\investigations\cases\*.md,D:\Code\nh-router\SPEC.md -Pattern 'upstream_stream_read_error|byte_limit|INV-20261207-001'
+Set-Location .
+python.exe -m app.cli --json logs trace req-49968ebd951f47719ce22133b686e0e0
+python.exe -m app.cli --json logs diagnostics --request-id req-49968ebd951f47719ce22133b686e0e0
+Select-String -Path .\docs\investigations\cases\*.md,.\SPEC.md -Pattern 'upstream_stream_read_error|byte_limit|INV-20261207-001'
 ```
 
-Chuỗi cố định dùng DB chuẩn tại `D:/Code/nh-router/data/nh_router.db`; nếu CLI dùng DB khác, đối chiếu `get_settings().db_path` trước:
+Chuỗi cố định dùng DB chuẩn tại `./data/nh_router.db`; nếu CLI dùng DB khác, đối chiếu `get_settings().db_path` trước:
 
 ```powershell
 @'
 import json, sqlite3
-conn = sqlite3.connect("file:D:/Code/nh-router/data/nh_router.db?mode=ro", uri=True)
+conn = sqlite3.connect("file:./data/nh_router.db?mode=ro", uri=True)
 conn.row_factory = sqlite3.Row
 sid = "c5709cda-94f8-4eb4-84b6-004cc0948dd3"
 rows = conn.execute("""
@@ -58,7 +58,7 @@ WHERE error_code='upstream_stream_read_error' AND request_log_id<=26749
 GROUP BY leg_id
 """).fetchall())
 conn.close()
-'@ | C:\Python314\python.exe -I -
+'@ | python.exe -I -
 ```
 
 Tra ngược đầu phiên: [INDEX](../INDEX.md), [SPEC](../../../SPEC.md), [INV-20261203-001](INV-20261203-001-xing2-midstream-failed-sequence-regression.md), [INV-20261206-001](INV-20261206-001-xing5-postcommit-upstream-failure-harness-recovery.md). Chưa có tiền lệ chứa exact request ID. Graphify không có tool được liệt kê/tìm thấy trong session; fallback sang code reads và literal search, không coi tìm kiếm text là call graph.
@@ -84,7 +84,7 @@ JSONL `nh-router.jsonl` và `nh-router-error.jsonl` mỗi file có 2 dòng chứ
 
 ### 3.2. Cache, latency và identity
 
-19 hàng dưới đây cùng session và `XING-2`, fingerprint `e2137ebb583010fa` (key masked chỉ dùng trong trace; không giải mã secret). Từ RL26702 tới RL26729 cùng prefix `a6a4ac76f0fc74cace4c8728b30305c4`; RL26731 đổi thành `0fd8a0abbaa4cdc4bfea2fc58985d2fe`.
+19 hàng dưới đây cùng session và `XING-2`, fingerprint `e213…` (key masked chỉ dùng trong trace; không giải mã secret). Từ RL26702 tới RL26729 cùng prefix `a6a4ac76f0fc74cace4c8728b30305c4`; RL26731 đổi thành `0fd8a0abbaa4cdc4bfea2fc58985d2fe`.
 
 | RL | HTTP | Input | Cached | Cache % | Latency ms |
 |---|---:|---:|---:|---:|---:|
@@ -139,8 +139,8 @@ Nguồn đối chiếu là working tree 0.7.7; không coi source hiện tại l�
 - `app/atoms/L3_protocol_bridge/stream_precommit_shield/atom.py`: ngưỡng `16 chunks / 4096 B`; lifecycle holdable vẫn xả khi vượt byte cap. Trigger byte_limit giải thích recovery window đóng từ prelude dù chưa thấy delta nội dung.
 - `app/atoms/L3_protocol_bridge/stream_live_sse/atom.py`: trước byte đầu có thể discard shield và ném `StreamPreByteFailure`; sau byte đầu chỉ kết thúc bằng lỗi, không dispatch attempt mới vào cùng stream.
 - `app/atoms/L3_protocol_bridge/stream_post_byte_outcome/atom.py`: lấy terminal error code/type để ghi attempt; post-byte error-script và burst guard không mở lại stream cũ.
-- `D:/Code/protocol-bridge/src/protocol_bridge/turn_state.py`: upstream observer nhận line trước parser/emitter; tap chuyển line gốc, replay phát canonical events. `stream_responses.py` lấy terminal error từ SSE object. Bằng chứng observer chứa event `error`, sequence và shape cho thấy lỗi đến từ **immediate upstream HTTP stream**; chưa phân biệt relay tự tổng hợp lỗi với server mô hình nội bộ.
-- `D:/Code/protocol-bridge/src/protocol_bridge/wire_trace.py`: sequence regression được cảnh báo, không tự sửa thành công; sequence lùi là bất thường đồng thời, chưa chứng minh gây stream interruption.
+- `<protocol-bridge>/src/protocol_bridge/turn_state.py`: upstream observer nhận line trước parser/emitter; tap chuyển line gốc, replay phát canonical events. `stream_responses.py` lấy terminal error từ SSE object. Bằng chứng observer chứa event `error`, sequence và shape cho thấy lỗi đến từ **immediate upstream HTTP stream**; chưa phân biệt relay tự tổng hợp lỗi với server mô hình nội bộ.
+- `<protocol-bridge>/src/protocol_bridge/wire_trace.py`: sequence regression được cảnh báo, không tự sửa thành công; sequence lùi là bất thường đồng thời, chưa chứng minh gây stream interruption.
 - [STREAM-RECOVERY](../../backend/STREAM-RECOVERY.md): 0.7.7 chuẩn hóa terminal downstream cả tap/replay nhưng không thay trigger byte cap; buffered opt-in mặc định tắt. Hợp đồng terminal và recovery không đồng nghĩa mọi request live sẽ tự retry.
 
 Snapshot routing47: dây `XING-2 → CLI-1 → FAN-3`; XING-2 persistent `5xx=[retry(2),next_key,next_leg]`, `stream_error=[stop]`. CLI-1 paused được diagnostic xác nhận tại lỗi. Catalog lúc điều tra: FAN-3 `max_output=allow_output_up_to=256000`, XING-2 `512000`. Shape chỉ biết có `max_output_tokens`, không có giá trị; chưa thể khẳng định FAN-3 đủ gate với payload thật. Không sửa provider/cap để ép fallback.
@@ -204,7 +204,7 @@ Gap đã xác minh: `stream_terminal_error/atom.py:18,33-55` regex transient kh�
 
 Đối chiếu SDK cài đặt nguyên trạng `pi-ai 1.3.0` và Harness adapter `0.2.2-rc.5`, Electron44.7.0, qua mock offline: wire HEAD raw tap=True và WT0.7.7 normalized tap=True đều được mapper phân loại `PI_AI_ERROR`, không phải `SERVER`; một error finish/calls1. Bridge-only tap/replay cũng PI_AI_ERROR. Hash các file SDK/adapter trước và sau không đổi, không network/DB write. Kết quả này chỉ chứng minh DSH/pi-ai SDK; request chính thuộc client ZCode nên **chưa có ZCode receipt**. Không dùng nghiệm thu `upstream_error / Upstream request failed` cũ để tuyên bố exact lỗi mới đã tương thích ZCode hoặc buffered sẽ retry.
 
-Kiểm chứng docs/version/index trong phiên điều tra trước vá: `C:\Python314\python.exe -m pytest -q tests/test_design_spec.py` → **15 passed in 1.85s**; lần cuối sau đồng bộ tài liệu **15 passed in 1.65s**. `git diff --check` không có lỗi whitespace; Git có cảnh báo chuẩn hóa LF→CRLF ở các file source đã dirty từ đầu phiên. Không chạy lại full suite/source tests trong phiên điều tra vì không sửa source. Các kết quả lịch sử trong STREAM-RECOVERY không được tính thành kết quả của phiên điều tra này.
+Kiểm chứng docs/version/index trong phiên điều tra trước vá: `python.exe -m pytest -q tests/test_design_spec.py` → **15 passed in 1.85s**; lần cuối sau đồng bộ tài liệu **15 passed in 1.65s**. `git diff --check` không có lỗi whitespace; Git có cảnh báo chuẩn hóa LF→CRLF ở các file source đã dirty từ đầu phiên. Không chạy lại full suite/source tests trong phiên điều tra vì không sửa source. Các kết quả lịch sử trong STREAM-RECOVERY không được tính thành kết quả của phiên điều tra này.
 
 ### 9.1. Bản vá router 0.7.8 và nghiệm thu offline (2026-12-07)
 
@@ -230,7 +230,7 @@ Lệnh copy-paste và toàn bộ bảng kiểm chứng mới ở [STREAM-RECOVER
 
 **Sai lầm coverage đã sửa:** integration lượt đầu38passed12.28s gắn nhãn replay nhưng dùng tool thường nên alias map rỗng, thực tế vẫn tap. Không dùng lượt đó chứng minh replay. Fixture corrected dùng reserved `web_search` tạo alias map thật; wrapper gọi translator thật và assert tap flag/map ở cả buffered attempts và live dispatch, đồng thời kiểm downstream unaliasing. Reviewer độc lập xác nhận và đóng finding. Corrected emulationRED7.98s diễn ra sau source fix trong process riêng, chỉ thay function trong RAM về condition0.7.7; không sửa file production hoặc biến đó thành bằng chứng RED theo thời gian trước fix.
 
-**Version/build ngày2026-12-07:** backend/Python/Web package+lock/native Cargo+lock/docs đồng bộ0.7.8; Web build PASS215modules,Vite5.01s, không warnings; native Windows18realtestsPASS (5geometry+9contract+4transport), compile2m06s, release5m01s, không warnings. Design/version guard **15 passed in3.37s**, lượt cuối sau cập nhật recovery/case/INDEX **15 passed in1.78s**; `git diff --check` sạch (Git chỉ báoLF→CRLF), Python mới/untracked parse AST và không trailing whitespace. Lệnh copy-paste ở STREAM-RECOVERY§6.3; artifact `D:/Code/nh-router/desktop/flying-logs/target/release/nh-flying-logs.exe`. UI source giữ nguyên; chưa mở GUI/version của process live.
+**Version/build ngày2026-12-07:** backend/Python/Web package+lock/native Cargo+lock/docs đồng bộ0.7.8; Web build PASS215modules,Vite5.01s, không warnings; native Windows18realtestsPASS (5geometry+9contract+4transport), compile2m06s, release5m01s, không warnings. Design/version guard **15 passed in3.37s**, lượt cuối sau cập nhật recovery/case/INDEX **15 passed in1.78s**; `git diff --check` sạch (Git chỉ báoLF→CRLF), Python mới/untracked parse AST và không trailing whitespace. Lệnh copy-paste ở STREAM-RECOVERY§6.3; artifact `./desktop/flying-logs/target/release/nh-flying-logs.exe`. UI source giữ nguyên; chưa mở GUI/version của process live.
 
 Receipt SDK mới: [`tests/fixtures/stream-recovery/INV-20261207-001-installed-sdk-receipt.json`](../../../tests/fixtures/stream-recovery/INV-20261207-001-installed-sdk-receipt.json), có14 case rows đo thực, lệnh RED/GREEN và hashes trước/sau. Historical `installed-sdk-receipt.json` giữ nguyên. Pi-ai1.3.0, Harness mapper0.2.2-rc.5, Electron44.7.0; original parser/mapper chỉ load với export hook trong RAM và mock fetch. SHA256 trước=sau: adapter `e956da3d7300e1426e13e14f47e6f981dd1ca345633a406568ee5058ad93e9d8`, SDK `abb110a531362658ce21c478a782bcac936ef41e922a80b067f444ccf3c39f7e`. Một error finish, reasoning+120 text deltas giữ nguyên, không completion giả.
 

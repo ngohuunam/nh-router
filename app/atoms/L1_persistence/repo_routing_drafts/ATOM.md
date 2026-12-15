@@ -28,6 +28,6 @@ Lưu trữ và cập nhật nguyên tử trạng thái định tuyến (`templat
 - Undo (`apply_routing_snapshot` với `check_entity_revisions=False, ignore_missing_leg_overrides=True`): khôi phục topology phiên bản cũ sang `current_version + 1` mà không hoàn tác `clients.token_*` hay `leg_credentials`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_routing_drafts.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_repo_routing_drafts.py tests/atoms/test_arch_guard.py`
 - Passed: 5/5 (`test_L1_repo_routing_drafts.py`) + 10/10 (`test_arch_guard.py`) = 15/15 PASS (`atom.py` 200` dòng)
 - Chưa verify: Tích hợp `L2/draft_ops_engine`, `L2/draft_verify_commit`, và SSE `routing_committed`.

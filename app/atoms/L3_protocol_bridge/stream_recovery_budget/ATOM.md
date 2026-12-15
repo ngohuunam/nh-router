@@ -49,8 +49,8 @@ No real-provider traffic, runtime policy enablement or rollout/drain verified he
 Copy-paste PowerShell command (offline):
 
 ```powershell
-Set-Location D:/Code/nh-router
-C:/Python314/python.exe -m pytest -q tests/atoms/test_L3_stream_recovery_budget.py
+Set-Location .
+python.exe -m pytest -q tests/atoms/test_L3_stream_recovery_budget.py
 ```
 
 Initial imports and six observed HTTP 4xx plus TimeoutError conflicts were RED before implementation/fix. Budget, sidecar, effective-gate selection, expired deadline and unsupported credential/upstream regressions are GREEN; final architecture verification recorded below. No upstream or DB live calls.

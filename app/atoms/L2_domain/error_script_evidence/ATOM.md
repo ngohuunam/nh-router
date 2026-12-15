@@ -24,4 +24,4 @@ Auth, quota, policy and genuine invalid request evidence win over transient labe
 `legacy_pool_mismatch(body_text: str) -> bool` retains narrow live handling for Responses-only account mismatch and encrypted content verification failures after denial checks. Buffered HTTP 400 requires structured evidence.
 
 ## Verification
-`C:/Python314/python.exe -m pytest tests/atoms/test_L2_error_script_evidence.py tests/integration/test_continuity_relay.py` runs synthetic requests and isolated SQLite. Focused run across seven atoms, integration, RC11 regression and architecture guard passed 189 tests in 52.52 s. B10 was deselected for the version build.
+`python.exe -m pytest tests/atoms/test_L2_error_script_evidence.py tests/integration/test_continuity_relay.py` runs synthetic requests and isolated SQLite. Focused run across seven atoms, integration, RC11 regression and architecture guard passed 189 tests in 52.52 s. B10 was deselected for the version build.

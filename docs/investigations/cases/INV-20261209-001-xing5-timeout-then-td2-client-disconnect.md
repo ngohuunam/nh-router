@@ -7,7 +7,7 @@
 | **Request chính** | `req-e20ac6fff807451f89235e5ef4028636` (`request_logs.id = 28701`, `request_attempts.id = 34390, 34391`, `diagnostic_events.id = 77053..77056`) |
 | **Chuỗi liên quan** | `RL 28690..28765` trong cùng session; 4 request trước và 15 request sau target trong dữ liệu đọc được; cùng leg td-2 chỉ có 2 request trước và 4 sau trong mẫu, nên không giả định có ±5 request td-2 trước incident |
 | **Session / Turn** | `901a727a-bf15-442d-ade8-fd5e675b30bc` / `turn_4_abf2b1fc` |
-| **Client / Template / Leg / Provider** | `cli-dsh` / `tpl-dsh` / XING-5 → CLI-1 (paused) → td-2 / `prov-xingchi-api` (`gpt-6.1-sol`) → `prov-api-trungdungth-top` (`deepseek-v4.1-flash`) |
+| **Client / Template / Leg / Provider** | `cli-dsh` / `tpl-dsh` / XING-5 → CLI-1 (paused) → td-2 / `prov-example-relay` (`gpt-6.1-sol`) → `prov-example-relay` (`deepseek-v4.1-flash`) |
 | **Mã lỗi / Cảnh báo** | HTTP `504 timeout` ở attempt XING-5 rồi HTTP `499 client_disconnected` ở td-2; `NH_STREAM_PRECOMMIT_COMMITTED` INFO; `chat_tools_with_reasoning_unsupported` INFO; wire trace ghi `client_disconnect`, `ok=true`, không anomaly |
 | **Phiên bản Router lúc xảy ra** | Source hiện tại `0.7.13`; bản đang chạy tại thời điểm request không được ghi trực tiếp và chưa xác minh |
 | **Phán quyết** | `CLIENT_INBOUND_ISSUE` (client disconnect được quan sát, tác nhân gây ngắt chưa xác định) + `EXPECTED_ROUTING_BEHAVIOR` (`timeout → next_leg`, rồi không retry stream đã commit) |
@@ -23,8 +23,8 @@ Không tìm thấy bằng chứng lỗi trong router, sai xử lý shield, hay n
 Các truy vấn SQLite của phiên điều tra đều mở bằng URI read-only `?mode=ro`, `uri=True`; không ghi DB và không giải mã secret. Lệnh xem trace/diagnostics:
 
 ```powershell
-C:\Python314\python.exe -m app.cli --json logs trace req-e20ac6fff807451f89235e5ef4028636 --full
-C:\Python314\python.exe -m app.cli --json logs diagnostics --request-id req-e20ac6fff807451f89235e5ef4028636
+python.exe -m app.cli --json logs trace req-e20ac6fff807451f89235e5ef4028636 --full
+python.exe -m app.cli --json logs diagnostics --request-id req-e20ac6fff807451f89235e5ef4028636
 ```
 
 Truy vấn lân cận có thể chạy read-only:
@@ -43,7 +43,7 @@ for row in rows:
     d = dict(row)
     d["cache_pct"] = round(100*d["cached_tokens"]/d["input_tokens"], 4) if d["input_tokens"] else None
     print(json.dumps(d))
-'@ | C:\Python314\python.exe -
+'@ | python.exe -
 ```
 
 Không tái phát sự kiện live: timeout/disconnect phụ thuộc vào client và upstream thật; không gửi request có phí hoặc gây side effect để tạo lại.
@@ -63,7 +63,7 @@ Không tái phát sự kiện live: timeout/disconnect phụ thuộc vào client
 
 `client_res` trong wire trace là quan sát tại translator, không chứng minh các byte đã đến socket hay SDK. Log không giữ downstream socket capture, client exception, hay nguyên nhân cancellation. Mã `499` cho biết router phân loại generator cancellation là disconnect; không nhận diện bên khởi phát.
 
-Request ghi `input_tokens=0`, `cached_tokens=0`, `output_tokens=0`, `billing_certainty=unbilled`, cost `0`; không có terminal usage để tính cache rate. Fingerprint key masked `sk-••••••••f104` / `002c1c5aeb701543` ở XING-5 và `sk-••••••••tJIc` / `e1b4f1b9e81149f6` ở td-2. Prefix hash target `12cbe806789c3f47acc68e8012879d01`. Không có giá trị secret nào được giải mã.
+Request ghi `input_tokens=0`, `cached_tokens=0`, `output_tokens=0`, `billing_certainty=unbilled`, cost `0`; không có terminal usage để tính cache rate. Fingerprint key masked `sk-••••` / `002c…` ở XING-5 và `sk-••••` / `e1b4…` ở td-2. Prefix hash target `12cbe806789c3f47acc68e8012879d01`. Không có giá trị secret nào được giải mã.
 
 ### 3.2. Chuỗi session, cùng leg và cache
 
@@ -89,7 +89,7 @@ Request ghi `input_tokens=0`, `cached_tokens=0`, `output_tokens=0`, `billing_cer
 
 RL `28719` repeats the two-stage pattern: XING-5 timeout `300.592s` then td-2 `499` after `10.194s`. RL `28725` completed after XING-5 timeout `300.568s`, then td-2 succeeded in `53.667s`, total `354.970s`. This contradicts a fixed 311-second client deadline. The session has 3 observed td-2 disconnects and 4 td-2 successes in these rows; small, selected sample only.
 
-Cache varies widely on successful neighboring requests, including same key/prefix metadata. The queried prefix hashes are `12cbe806789c3f47acc68e8012879d01` for RL `28691`, `28692`, `28696`, target `28701`, `28702`, `28705`, `28710`, `28719`, `28725`, `28727`, and `28765`; other session rows include `5c0f66cd5fbd285383513d72689e2503` (RL `28690`) and `c6b083c966c9f148c25cf9815a85a63c` (including RL `28713`, `28729`, `28732`, `28735`, `28737`, `28738`, `28741`, `28745`). The masked key is stable per leg in this sample: XING-5 `sk-••••••••f104`, td-2 `sk-••••••••tJIc`; key fingerprints are recorded above for the target attempts. Neighboring XING-5 successes have provider request IDs; td-2 rows and both target attempts have no provider request ID. Target and two other failures have no usage. Matching prefix hash and key fingerprint do not prove identical serialized payload or upstream cache pool. No causal link from cache to this disconnect is established. The reasoning INFO is also present on successful RL `28710`; it is not evidence of the disconnect cause.
+Cache varies widely on successful neighboring requests, including same key/prefix metadata. The queried prefix hashes are `12cbe806789c3f47acc68e8012879d01` for RL `28691`, `28692`, `28696`, target `28701`, `28702`, `28705`, `28710`, `28719`, `28725`, `28727`, and `28765`; other session rows include `5c0f66cd5fbd285383513d72689e2503` (RL `28690`) and `c6b083c966c9f148c25cf9815a85a63c` (including RL `28713`, `28729`, `28732`, `28735`, `28737`, `28738`, `28741`, `28745`). The masked key is stable per leg in this sample: XING-5 `sk-••••`, td-2 `sk-••••`; key fingerprints are recorded above for the target attempts. Neighboring XING-5 successes have provider request IDs; td-2 rows and both target attempts have no provider request ID. Target and two other failures have no usage. Matching prefix hash and key fingerprint do not prove identical serialized payload or upstream cache pool. No causal link from cache to this disconnect is established. The reasoning INFO is also present on successful RL `28710`; it is not evidence of the disconnect cause.
 
 ## 4. Truy vết mã nguồn Liên-Repo & Phân tích cơ chế
 
@@ -153,4 +153,4 @@ Giữ `timeout → next_leg` ở lỗi trước byte đầu, giữ skip leg paus
 - Nguồn: `nhctl logs trace --full`, `nhctl logs diagnostics`, SQLite read-only `request_logs`, `request_attempts`, `diagnostic_events`, `routing_versions`; không giải mã secret.
 - Source line references ở §4 là source checkout đang có; app package source khai báo version `0.7.13`, nhưng không có runtime receipt chứng minh đó là code đang chạy khi request xảy ra.
 - Dual-mode review đối chiếu source và test hiện hành; không chạy hai probe live, không khẳng định translator trace là socket receipt.
-- Chỉ tạo hồ sơ này và cập nhật index; không sửa mã nguồn. P7: `C:\\Python314\\python.exe -m pytest -v tests/test_design_spec.py` → **15 passed in 2.75s** (`2026-12-09`); bao gồm guard `test_request_investigation_system_and_cases_synced`.
+- Chỉ tạo hồ sơ này và cập nhật index; không sửa mã nguồn. P7: `python.exe -m pytest -v tests/test_design_spec.py` → **15 passed in 2.75s** (`2026-12-09`); bao gồm guard `test_request_investigation_system_and_cases_synced`.

@@ -21,5 +21,5 @@ Repository `Tx: participant` thực hiện xuất nhật ký dạng luồng O(N)
 - `iter_export_logs` dùng keyset streaming O(N), tuyệt đối không lặp `COUNT(*)` hay `p95_latency_ms` mỗi lô; `_csv_cell` vô hiệu hóa công thức CSV (`=`, `+`, `-`, `@`, `\t`, `\r`, `\n`).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_logs_export_facets.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_repo_logs_export_facets.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `5/5` (`test_L1_repo_logs_export_facets.py`) PASS

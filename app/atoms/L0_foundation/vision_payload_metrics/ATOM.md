@@ -35,9 +35,9 @@ Tổng hợp metadata ảnh zero-content từ payload bốn giao thức bằng t
 
 ## 4. Kiểm chứng
 
-- RED thật trước implementation: `C:/Python314/python.exe -m pytest -q tests/atoms/test_L0_vision_payload_metrics.py` -> exit 2, `ImportError: cannot import name 'summarize_vision_payload' from 'app.atoms.L0_foundation.vision_payload_metrics' (unknown location)`, 1 collection error, 1.51s.
+- RED thật trước implementation: `python.exe -m pytest -q tests/atoms/test_L0_vision_payload_metrics.py` -> exit 2, `ImportError: cannot import name 'summarize_vision_payload' from 'app.atoms.L0_foundation.vision_payload_metrics' (unknown location)`, 1 collection error, 1.51s.
 - GREEN ban đầu: `25 passed in 3.56s`. Regression mở rộng sau root review: RED `10 failed, 24 passed in 7.03s` (untyped/file_id/MIME/nested tool response/max aggregate) trước sửa.
-- GREEN cuối: `C:/Python314/python.exe -m pytest -q tests/atoms/test_L0_vision_payload_metrics.py tests/atoms/test_arch_guard.py -k 'not test_b10_ui_untouched'` -> `43 passed, 1 deselected in 10.77s`: 34 metrics cases + 9 B1–B9 architecture cases.
+- GREEN cuối: `python.exe -m pytest -q tests/atoms/test_L0_vision_payload_metrics.py tests/atoms/test_arch_guard.py -k 'not test_b10_ui_untouched'` -> `43 passed, 1 deselected in 10.77s`: 34 metrics cases + 9 B1–B9 architecture cases.
 - Passed: 34/34.
 - B10 loại vì ui dirty có sẵn, không làm yếu guard. Lỗi guard concurrent ngoài scope ở lần chạy đầu đã được lead sửa trước lần GREEN cuối.
 - AST parse PASS; atom 203 dòng, chiều rộng tối đa 132; stress 128 ảnh PNG uint31 dimensions tối đa có JSON compact 1370 bytes, dưới 2800.

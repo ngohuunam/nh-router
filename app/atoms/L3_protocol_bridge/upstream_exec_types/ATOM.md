@@ -25,7 +25,7 @@ ExecutionOptions.continuity giữ chung RequestBudget xuyên các lần replace,
 - `OpenUpstreamStream.aclose()` giải phóng stream và slot semaphore idempotent; timeout slot ném `StreamConcurrencyError` (`503`).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_upstream_exec_types.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_upstream_exec_types.py`
 - Passed: `4/4` PASS (`2026-11-25`, `atom.py`: `247` lines)
 
 

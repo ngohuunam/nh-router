@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 import httpx
 import pytest
 
-PB_ROOT = Path(r"D:\Code\protocol-bridge")
+PB_ROOT = Path(os.environ.get("NH_PROTOCOL_BRIDGE_DIR") or (Path(__file__).resolve().parents[2].parent / "protocol-bridge"))
 PB_SRC = PB_ROOT / "src"
 for _p in (str(PB_SRC), str(PB_ROOT)):
     if _p not in sys.path:

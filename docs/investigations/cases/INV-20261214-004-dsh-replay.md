@@ -35,7 +35,7 @@ print(c.execute('''select e.leg_id,count(distinct r.id) from request_logs r join
  where r.final_error_class='429' and json_extract(e.context_json,'$.skipped_candidate_reason')='issuer_mismatch'
  and '''+w+' group by 1').fetchall())
 c.close()
-'@ | C:\Python314\python.exe -
+'@ | python.exe -
 ```
 
 ## 3. Số liệu thực đo và chuỗi lân cận
@@ -119,9 +119,9 @@ Chưa gọi provider tính phí, chưa phát lại hội thoại thật, chưa �
 | E | Suite atom, tích hợp, E2E bốn giao thức, Client Simulator, vision, billing, custom scripts, turn limits, SDK cài đặt và Web |
 
 ```powershell
-C:\Python314\python.exe -m pytest -q tests/atoms tests/integration tests/e2e -k 'not test_b10_ui_untouched' --tb=short -ra
-C:\Python314\python.exe -m pytest -q tests/test_design_spec.py
-C:\Python314\python.exe -m pytest -q tests/sdk
+python.exe -m pytest -q tests/atoms tests/integration tests/e2e -k 'not test_b10_ui_untouched' --tb=short -ra
+python.exe -m pytest -q tests/test_design_spec.py
+python.exe -m pytest -q tests/sdk
 npm --prefix ui test -- --testTimeout=20000
 npm --prefix ui run build
 ```

@@ -20,5 +20,5 @@ Handler lệnh CLI cho quản trị nút định tuyến (`leg list|add|update|d
 - `key test` và `key update` yêu cầu RBAC `CATALOG_MUTATE`, tự reset failure streak (`reset_cred_failures`) khi kích hoạt lại hoặc probe OK; `_try_cli_reactivate_after_probe` đạt parity với HTTP (bảo vệ race sang `disabled`, xóa `last_error` trên key `active` mà không tăng `entity_revision`, thông báo daemon reload khi thay đổi trạng thái/lỗi); `key reveal` yêu cầu RBAC `KEY_REVEAL` và `--confirmed`; mọi lỗi bí mật đều đi qua `redact_secrets()`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_catalog_legs_keys.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4a_cli_catalog_legs_keys.py`
 - Passed: `7/7` PASS (`atom.py`: `241` lines)

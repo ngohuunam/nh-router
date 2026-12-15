@@ -26,6 +26,6 @@ Quản lý vòng đời tiến trình con `uvicorn app.main:app` chạy nền kh
 - `atom.py <= 250` dòng, `<= 140` cột, không dùng `;`; `ui_url` tự động bọc ngoặc vuông cho IPv6 (`[::1]`) và `build_uvicorn_cmd` bỏ `[]` cho `--host`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_tray_daemon.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4a_cli_tray_daemon.py`
 - Passed: `5/5` (`test_L4a_cli_tray_daemon.py`, `atom.py` `245` lines)
 - Live Smoke: Khởi chạy `uvicorn app.main:app` qua `ManagedRouterProcess` trên port `19105` -> `/health` `200`, `reload_snapshot()` `True`, `.secret_key` & `logs/nh-router.log` hợp lệ, `stop()` thoát sạch.

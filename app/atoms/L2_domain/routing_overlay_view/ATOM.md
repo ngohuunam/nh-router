@@ -19,7 +19,7 @@ Cung cấp các kiểu kết quả định tuyến (`CandidateLegDecision`, `Rou
 - `format_path_summary` dùng `" -> "` (ASCII) và rút gọn chuỗi > 3 hops thành `"{first} -> ... (+N leg) -> {last}"`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_routing_overlay_view.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_routing_overlay_view.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `5/5` (`tests/atoms/test_L2_routing_overlay_view.py`), 2026-12-07.
 - Architecture B1-B8 passed in the final combined runtime/caller/HTTP run; B9 passed separately after the verified test-count metadata update (1 passed, 9 deselected, 6.88s). B10 excluded for concurrent authorized UI/version work.
 

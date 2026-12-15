@@ -6,7 +6,7 @@
 | Request | `req-760fc62d3d1b41e197d3272ec55fae2b` · RL 38877 · ATT 47611–47613 · diagnostics 108969–108979 |
 | Session / Turn | `session-694204be-8fe1-453a-a3f1-a0d397bab26e` / `turn_15_e73bce8a` |
 | Client / Template | `cli-dsh` / `tpl-dsh` · `openai_responses → openai_responses` · config 71 |
-| Provider / Model | `prov-xingchi-api` / `gpt-6.3-astra` trên cả 3 lần thử |
+| Provider / Model | `prov-example-relay` / `gpt-6.3-astra` trên cả 3 lần thử |
 | Router | `NH_SYS_STARTUP` gần nhất trước sự cố, ID 547 lúc 2026-12-11 18:03:47.888Z ghi 0.7.15. Worktree 0.7.16, chưa xác nhận revision trong RAM |
 | Phán quyết | `UPSTREAM_PROXY_RELAY_DRIFT` (lỗi HTTP từ relay) + `EXPECTED_ROUTING_BEHAVIOR` · giữ cảnh báo |
 
@@ -22,8 +22,8 @@ Chạy tại gốc repo bằng PowerShell. Truy vấn dùng ID của DB lúc đi
 
 ```powershell
 $rid = 'req-760fc62d3d1b41e197d3272ec55fae2b'
-C:\Python314\python.exe -m app.cli --json logs trace $rid
-C:\Python314\python.exe -m app.cli --json logs diagnostics --request-id $rid
+python.exe -m app.cli --json logs trace $rid
+python.exe -m app.cli --json logs diagnostics --request-id $rid
 @'
 import sqlite3
 from app.config import get_settings
@@ -37,7 +37,7 @@ for row in db.execute('''SELECT r.id,r.leg_id,r.status_code,r.cached_tokens,r.in
  a.attempt_no,a.model_id,a.key_masked,a.status_code,a.provider_request_id,a.gate_reason''' + base + ''' AND r.id BETWEEN 38730 AND 38989
  AND r.session_id=(SELECT session_id FROM request_logs WHERE id=38877) ORDER BY r.id,a.attempt_no'''):
     print(row)
-'@ | C:\Python314\python.exe -
+'@ | python.exe -
 ```
 
 ## 3. Số liệu thực đo và diễn biến chuỗi lân cận
@@ -71,8 +71,8 @@ Trong 48 request VISION của phiên có gọi XING-8, không lần nào leg nà
 ## 4. Truy vết mã nguồn và hai chế độ stream
 
 - [stream_health_guard](../../../app/atoms/L2_domain/stream_health_guard/atom.py#L20-L43) nhận cả hai chuỗi `upstream request failed` và `upstream_error`. [error_script_classifier](../../../app/atoms/L2_domain/error_script_classifier/atom.py#L138-L156) giữ HTTP 400, phân lớp `5xx` với `upstream_relay_error` trước nhánh 4xx chung. Đây là quy tắc chọn hành động. Nguyên nhân nội bộ relay vẫn cần log provider.
-- [turn_state](D:/Code/protocol-bridge/src/protocol_bridge/turn_state.py#L308-L324) ghi cảnh báo khi không có quy tắc sửa payload RC11 phù hợp. Không có `NH_RC11_RECOVERY_APPLIED`. Hai lần đầu nhận JSON trước khi xử lý SSE, nên tap/replay, shield và sequence không can thiệp vào hai HTTP 400.
-- Lần ba, shield ID 108978 ghi `tap_mode=false`, `non_holdable` lúc 12:16:40.120. Giữ 1 chunk 504 B, xả 2 chunk 834 B khi `response.output_item.added`. Sau 11 delta đối số, `response.metadata` nằm giữa `response.output_item.done` và `response.completed`. [Parser](D:/Code/protocol-bridge/src/protocol_bridge/stream_responses.py#L209-L216) bỏ telemetry khi tái phát (18 → 17 frame). [Tap](D:/Code/protocol-bridge/src/protocol_bridge/turn_state.py#L430-L445) quan sát rồi chuyển dòng gốc khi bật. [Wire observer](D:/Code/protocol-bridge/src/protocol_bridge/wire_trace.py#L384-L388) không báo sequence lùi. Hai timeline có usage và terminal, không anomaly. [Wire trace](../../../app/atoms/L3_protocol_bridge/wire_trace_recorder/atom.py#L89-L90) ghi `failover_recovered`.
+- [turn_state](<protocol-bridge>/src/protocol_bridge/turn_state.py#L308-L324) ghi cảnh báo khi không có quy tắc sửa payload RC11 phù hợp. Không có `NH_RC11_RECOVERY_APPLIED`. Hai lần đầu nhận JSON trước khi xử lý SSE, nên tap/replay, shield và sequence không can thiệp vào hai HTTP 400.
+- Lần ba, shield ID 108978 ghi `tap_mode=false`, `non_holdable` lúc 12:16:40.120. Giữ 1 chunk 504 B, xả 2 chunk 834 B khi `response.output_item.added`. Sau 11 delta đối số, `response.metadata` nằm giữa `response.output_item.done` và `response.completed`. [Parser](<protocol-bridge>/src/protocol_bridge/stream_responses.py#L209-L216) bỏ telemetry khi tái phát (18 → 17 frame). [Tap](<protocol-bridge>/src/protocol_bridge/turn_state.py#L430-L445) quan sát rồi chuyển dòng gốc khi bật. [Wire observer](<protocol-bridge>/src/protocol_bridge/wire_trace.py#L384-L388) không báo sequence lùi. Hai timeline có usage và terminal, không anomaly. [Wire trace](../../../app/atoms/L3_protocol_bridge/wire_trace_recorder/atom.py#L89-L90) ghi `failover_recovered`.
 
 ## 5. Nhận định SAI → Sự thật ĐÚNG
 

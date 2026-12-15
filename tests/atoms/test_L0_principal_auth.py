@@ -344,11 +344,11 @@ def test_csrf_dns_rebinding_malformed_origin_and_sse_ticket_bounds() -> None:
     assert verify_same_origin_csrf({"Host": "testserver"}, method="GET", client_host=None) is False
 
     # Loopback reverse proxy (Tailscale Serve) X-Forwarded-Host must match allowlist regex and loopback client_host
-    ts_regex = r"^https?://(127\.0\.0\.1|localhost|\[::1\]|nhn-lenovo\.tail2f8d1e\.ts\.net)(:\d+)?$"
+    ts_regex = r"^https?://(127\.0\.0\.1|localhost|\[::1\]|my-pc\.tailnet\.example\.ts\.net)(:\d+)?$"
     ts_hdrs = {
         "Host": "127.0.0.1:8000",
-        "X-Forwarded-Host": "nhn-lenovo.tail2f8d1e.ts.net:8000",
-        "Origin": "https://nhn-lenovo.tail2f8d1e.ts.net:8000",
+        "X-Forwarded-Host": "my-pc.tailnet.example.ts.net:8000",
+        "Origin": "https://my-pc.tailnet.example.ts.net:8000",
     }
     assert verify_same_origin_csrf(ts_hdrs, method="POST", local_origin_regex=ts_regex, client_host="127.0.0.1") is True
     assert verify_same_origin_csrf(ts_hdrs, method="POST", local_origin_regex=ts_regex, client_host="203.0.113.10") is False

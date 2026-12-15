@@ -1,6 +1,6 @@
 # TURN-LIMIT-SPEC.md — Đặc tả Giới Hạn Lượt 3 Cấp (`turn`/`session`), Đồng Bộ Lượt Phiên Tiếp Tục & `error_script["turn_limit"]` (`v0.5.10`)
 
-> **Tài liệu dành cho AI Agent & Kỹ sư vận hành `d:\Code\nh-router`.**  
+> **Tài liệu dành cho AI Agent & Kỹ sư vận hành `.`.**  
 > **Cập nhật:** `2026-11-28` · **Trạng thái:** `APPROVED / IMPLEMENTED` (`v0.4.8` + `v0.5.1` Telemetry/Sessions + `v0.5.10` Mid-Session Resume Turn Sync) · **Atoms chính:** `#101 L1_persistence/turn_usage_tracker`, `#106 L1_persistence/turn_session_tracker`, `#102 L2_domain/turn_limit_policy`, `#107 L2_domain/turn_limit_validator`, `#104 L1_persistence/repo_catalog_policy`, `#120 L1_persistence/repo_logs_limit_index`, `#121 L1_persistence/repo_logs_limit_usage`, `#122 L1_persistence/repo_logs_sessions`, `#128 L3_protocol_bridge/inbound_history_turns`.
 
 ---
@@ -30,8 +30,8 @@
   - Khi cache miss (vd vừa restart daemon `nhctl serve`), `_hydrate_bucket` đọc `request_logs` trong `read_transaction` (`Tx: none`) để khôi phục ngay số lượt `2xx` đã dùng.
 
 ### 2.1. Đồng Bộ Lượt Tiền Sử Cho Phiên Tiếp Tục Giữa Chừng (`v0.5.10`, `SESSION-RESUME-TURN-SYNC-0510`)
-- **Bài toán thực tế:** Khi người dùng tiếp tục một phiên vốn bắt đầu ngoài `nh-router` (vd trực tiếp trên Xingchi rồi chuyển proxy giữa phiên), `request_logs` có `0` dòng `2xx` nên bộ đếm phiên bắt đầu từ `0`, trong khi upstream stateless (như `prov-xingchi-api` ngưỡng `105` lượt) đếm trực tiếp số lượt mô hình trong payload lịch sử và chặn ngay HTTP `400 session_turn_limit_exceeded`.
-- **Atom mới `#128 L3_protocol_bridge/inbound_history_turns` (`d:\Code\nh-router\app\atoms\L3_protocol_bridge\inbound_history_turns\atom.py`):**
+- **Bài toán thực tế:** Khi người dùng tiếp tục một phiên vốn bắt đầu ngoài `nh-router` (vd trực tiếp trên Xingchi rồi chuyển proxy giữa phiên), `request_logs` có `0` dòng `2xx` nên bộ đếm phiên bắt đầu từ `0`, trong khi upstream stateless (như `prov-example-relay` ngưỡng `105` lượt) đếm trực tiếp số lượt mô hình trong payload lịch sử và chặn ngay HTTP `400 session_turn_limit_exceeded`.
+- **Atom mới `#128 L3_protocol_bridge/inbound_history_turns` (`.\app\atoms\L3_protocol_bridge\inbound_history_turns\atom.py`):**
   - Hàm thuần `count_history_model_turns(src_proto: str, payload: Mapping[str, Any] | None) -> int` quét `O(N)` chỉ đọc trên `original_payload` đã đóng băng (`_ReadOnlyDict`/`_ReadOnlyList`, zero-copy, zero `deepcopy`, bảo toàn tuyệt đối `RC03` & Prompt Cache Priority #1):
     - `openai` (`messages`): đếm `role == "assistant"`; bỏ qua phần tử cuối nếu là bare prefill (không có `tool_calls` và không có `function_call`).
     - `anthropic` (`messages`): đếm `role == "assistant"`; bỏ qua phần tử cuối nếu là bare prefill (không có block `type == "tool_use"`).
@@ -53,15 +53,15 @@
   - `ext_hwm` là **đơn điệu không giảm** trong cùng `session_id` (bảo vệ an toàn trước các nhánh phụ ngắn / retry lịch sử hoặc provider đếm phía server và bảo toàn số đếm sau restart). Nếu client chạy `/compact` làm lịch sử co lại (vd `99 → 20` lượt) mà vẫn giữ nguyên `prompt_cache_key` (`session_id`), `ext_hwm` sẽ **không** tự hạ xuống cho tới khi mở phiên mới (`/new`, đổi `session_id`) hoặc hết `ttl_sec = 7200s` (RAM) — dù các provider stateless như Xingchi có thể đã cho phép tiếp tục sau `/compact`.
 - **Lệnh kiểm thử nhanh (`v0.5.10`):**
   ```powershell
-  cd d:\Code\nh-router
-  C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_inbound_history_turns.py tests/atoms/test_L3_inbound_adapter.py tests/atoms/test_L1_turn_session_tracker.py tests/atoms/test_L1_turn_usage_tracker.py tests/atoms/test_L1_repo_logs_limit_usage.py tests/integration/test_turn_limit_e2e.py
+  cd .
+  python.exe -m pytest -v tests/atoms/test_L3_inbound_history_turns.py tests/atoms/test_L3_inbound_adapter.py tests/atoms/test_L1_turn_session_tracker.py tests/atoms/test_L1_turn_usage_tracker.py tests/atoms/test_L1_repo_logs_limit_usage.py tests/integration/test_turn_limit_e2e.py
   ```
 
 ---
 
 ## 3. Cổng AND 3 Cấp & Xoay Vòng Khi Lỗi Thực Tế (Reactive)
 
-1. **Thứ tự đánh giá Proactive (`d:\Code\nh-router\app\atoms\L2_domain\turn_limit_policy\atom.py` + `capability_and_gate` + `routing_overlay_view`):**
+1. **Thứ tự đánh giá Proactive (`.\app\atoms\L2_domain\turn_limit_policy\atom.py` + `capability_and_gate` + `routing_overlay_view`):**
    - **Cấp 1 — Provider:** Nếu Provider nằm trong `exhausted_providers` hoặc `provider_used >= provider.allow_requests_per_turn` → khóa toàn bộ Leg thuộc Provider đó trong prompt hiện tại (tránh tràn khi xoay nhiều API key hoặc nhiều leg dùng chung tài khoản Provider).
    - **Cấp 2 — Leg:** Nếu Leg nằm trong `exhausted_legs` hoặc `leg_used >= leg.allow_requests_per_turn` → khóa Leg hiện tại và chuyển Leg tiếp theo trong Template.
    - **Cấp 3 — Credential (`Key`/`OAuth`):** Nếu Credential nằm trong `exhausted_creds` hoặc `cred_used(cred_id, leg_id, key_fingerprint) >= cred.allow_requests_per_turn` → bỏ qua Key đó trong `iter_usable_credentials` / `has_usable_credential`; nếu mọi key đều hết lượt mà vẫn active theo ngày, trả lý do `"Hết lượt prompt trên mọi key khả dụng"`.
@@ -87,25 +87,25 @@
 ## 4. Lệnh CLI & HTTP Copy-Paste
 
 ```powershell
-cd d:\Code\nh-router
+cd .
 
 # Cấu hình giới hạn & phạm vi (turn / session) ở 3 cấp qua CLI Agent-First
-C:\Python314\python.exe -m app.cli provider update <provider_id> --max-requests-per-turn 20 --turn-limit-scope session --turn-limit-patterns-json '["custom cap","re:turn=\\d+/\\d+"]' --json
-C:\Python314\python.exe -m app.cli leg update <leg_id> --max-requests-per-turn 12 --allow-requests-per-turn 10 --turn-limit-scope session --json
-C:\Python314\python.exe -m app.cli key update <cred_id> --max-requests-per-turn 6 --turn-limit-scope turn --status active --json
+python.exe -m app.cli provider update <provider_id> --max-requests-per-turn 20 --turn-limit-scope session --turn-limit-patterns-json '["custom cap","re:turn=\\d+/\\d+"]' --json
+python.exe -m app.cli leg update <leg_id> --max-requests-per-turn 12 --allow-requests-per-turn 10 --turn-limit-scope session --json
+python.exe -m app.cli key update <cred_id> --max-requests-per-turn 6 --turn-limit-scope turn --status active --json
 
 # Gỡ giới hạn
-C:\Python314\python.exe -m app.cli key update <cred_id> --max-requests-per-turn null --json
+python.exe -m app.cli key update <cred_id> --max-requests-per-turn null --json
 
 # Giả lập định tuyến tại lượt thứ N của prompt hoặc phiên (CLI & HTTP)
-C:\Python314\python.exe -m app.cli draft simulate <draft_id> --client <client> --turn-requests 18 --turn-limit-scope session --json
+python.exe -m app.cli draft simulate <draft_id> --client <client> --turn-requests 18 --turn-limit-scope session --json
 
 # Cấu hình error_script["turn_limit"] = stop (HTTP 400) cho leg có trần hiệu lực
-C:\Python314\python.exe -m app.cli draft leg error-script <draft_id> --leg <leg_id> --preset custom --rules-json '[{"on":"turn_limit","action":"stop"}]' --json
+python.exe -m app.cli draft leg error-script <draft_id> --leg <leg_id> --preset custom --rules-json '[{"on":"turn_limit","action":"stop"}]' --json
 
 # Kiểm thử riêng bộ Turn Limit (Backend + Integration + UI)
-C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_turn_usage_tracker.py tests/atoms/test_L1_turn_session_tracker.py tests/atoms/test_L2_turn_limit_policy.py tests/atoms/test_L2_turn_limit_validator.py tests/integration/test_turn_limit_e2e.py
-cd d:\Code\nh-router\ui; npx vitest run src/__tests__/turn-limit.test.ts src/__tests__/m5-features.test.ts; cd d:\Code\nh-router
+python.exe -m pytest -v tests/atoms/test_L1_turn_usage_tracker.py tests/atoms/test_L1_turn_session_tracker.py tests/atoms/test_L2_turn_limit_policy.py tests/atoms/test_L2_turn_limit_validator.py tests/integration/test_turn_limit_e2e.py
+cd .\ui; npx vitest run src/__tests__/turn-limit.test.ts src/__tests__/m5-features.test.ts; cd .
 ```
 
 - **HTTP Endpoints liên quan:** `POST/PATCH /api/providers/{id}`, `POST/PATCH /api/legs/{id}`, `POST /api/legs/{id}/keys`, `PATCH /api/keys/{cred_id}`, `POST /api/routing/drafts/{id}/simulate` (`turn_request_count`, `turn_limit_scope`), và telemetry `limit_usage` (`v0.5.1`) trên `/api/logs/requests`, `/api/logs/requests/{id}`, `/api/logs/turns`, `/api/logs/turns/{sid}/{tid}/requests`, `/api/logs/sessions`, `/api/logs/sessions/{sid}/turns`, `/api/dashboard/metrics` (`live_activity.requests|turns|sessions`).

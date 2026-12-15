@@ -19,5 +19,5 @@ Chuẩn hóa tên giao thức provider (`"gemini" -> "gemini_v1beta"`, `"other" 
 - Khóa lạ hoặc JSON lỗi với `strict_config=True` ném `CapabilityViolationError`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_bridge_capability_resolver.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_bridge_capability_resolver.py`
 - Passed: `2/2` PASS (`atom.py`: `216` lines)

@@ -18,5 +18,5 @@ Cung cấp endpoint `POST /api/providers/{provider_id}/probe` cùng `parse_probe
 - Kiểm tra `timeout > 0` hữu hạn (`400`), cập nhật `last_ping_status`, `last_ping_ms` (cả thành công lẫn thất bại) và `record_wallet_snapshot` qua `run_rw`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_catalog_probe.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4b_http_catalog_probe.py`
 - Passed: `3/3` PASS (`atom.py`: `103` lines)

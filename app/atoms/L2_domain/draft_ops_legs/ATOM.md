@@ -18,5 +18,5 @@ Thực thi 6 công cụ nháp trên chuỗi leg, thuộc tính leg và hủy b�
 - `Tx: owner`: kiểm tra `expected_revision` của leg qua `_load_leg_ov`, hợp lệ hóa `error_script` trước khi lưu vào `leg_overrides`; với `preset="custom"` có `rules` khác rỗng, kế thừa `base_script` từ override nháp hoặc script hiện tại của leg.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_draft_ops_legs.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_draft_ops_legs.py`
 - Passed: `8/8` (`test_L2_draft_ops_legs.py`) (`atom.py` `246` lines)

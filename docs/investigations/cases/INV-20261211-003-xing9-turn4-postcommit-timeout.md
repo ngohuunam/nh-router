@@ -7,8 +7,8 @@
 | **Request chính** | `req-7e2d47ce1fea42aeab517d592bdfc9fe`, trace `trc-7e2d47ce1fea42aeab517d592bdfc9fe`; `RL33790`, `ATT40932`, diagnostics `92538–92540` |
 | **Chuỗi liên quan** | Snapshot đầu33841:10trước/0sau,95requests; bổ sung cutoff cuối33873:10trước/4sau cùng session/leg,99requests. Số liệu cuối và cache reported0 tại §3.4; receipt recovery3/10, sau đó cancellation5/10 tại §9.2 |
 | **Session / Turn** | `35d1fe2b-912b-4f6c-ade5-e7a9485ad587` / `turn_4_0f9a1bf3` |
-| **Client / Template / Leg / Provider** | `cli-zcode` / `tpl-zcode` / `XING-9` / `prov-xingchi-api` / `gpt-6.1-sol`; VISION, Responses → Responses |
-| **Identity** | Fingerprint `bb5609e4d5d2c60b`, masked `sk-••••••••d18e`; prefix `eb6e8b99ea1725ff4d5a6ad00984f360`; config version `56` |
+| **Client / Template / Leg / Provider** | `cli-zcode` / `tpl-zcode` / `XING-9` / `prov-example-relay` / `gpt-6.1-sol`; VISION, Responses → Responses |
+| **Identity** | Fingerprint `bb56…`, masked `sk-••••`; prefix `eb6e8b99ea1725ff4d5a6ad00984f360`; config version `56` |
 | **Provider request IDs** | `ef1be12ee08402056b6efc0de70424eb, 884d422a-bd37-4b19-9f05-a78ac76235a9` |
 | **Lỗi / Cảnh báo** | Final log `502 stream_error`, `upstream_error`, `Upstream response stream timed out`; `NH_WIRE_ANOMALY`, sequence `0 <= 4` |
 | **Phiên bản** | Worktree nguồn `0.7.13` tại thời điểm sự cố; HEAD `7cf85bb2c2b8c042541e8fa0ea275b31f14ea204`; dirty changes có trước phiên. Phiên bổ sung telemetry VISION đã nâng worktree lên `0.7.14` (§9.4). Chưa có build receipt xác nhận revision process lịch sử |
@@ -29,13 +29,13 @@ Cache target là **N/A**, vì không có usage; số0 trong log không chứng m
 ## 2. Lệnh tái hiện & Truy vấn kiểm chứng (Copy-Paste)
 
 ```powershell
-Set-Location D:/Code/nh-router
-C:/Python314/python.exe -m app.cli --json logs trace req-7e2d47ce1fea42aeab517d592bdfc9fe
-C:/Python314/python.exe -m app.cli --json logs diagnostics --request-id req-7e2d47ce1fea42aeab517d592bdfc9fe
+Set-Location .
+python.exe -m app.cli --json logs trace req-7e2d47ce1fea42aeab517d592bdfc9fe
+python.exe -m app.cli --json logs diagnostics --request-id req-7e2d47ce1fea42aeab517d592bdfc9fe
 @'
 import sqlite3
 from pathlib import Path
-conn = sqlite3.connect(Path('D:/Code/nh-router/data/nh_router.db').as_uri()+'?mode=ro', uri=True)
+conn = sqlite3.connect(Path('./data/nh_router.db').as_uri()+'?mode=ro', uri=True)
 conn.row_factory = sqlite3.Row
 conn.execute('BEGIN')
 sid, target, cutoff = '35d1fe2b-912b-4f6c-ade5-e7a9485ad587', 33790, 33841
@@ -49,10 +49,10 @@ for condition, order in [('id < ?', 'DESC'), ('id > ?', 'ASC')]:
 print([tuple(r) for r in conn.execute('SELECT status_code,COUNT(*) FROM request_logs WHERE session_id=? AND id<=? GROUP BY status_code',(sid,cutoff))])
 conn.rollback()
 conn.close()
-'@ | C:/Python314/python.exe -
+'@ | python.exe -
 ```
 
-Tra ngược exact request trong kho investigations và SPEC đầu phiên không có kết quả. Tiền lệ chính là [INV-20261211-002](INV-20261211-002-xing9-330s-timeout-recovery-exhausted.md). Script truy vấn phiên này: `C:/Users/ngohu/AppData/Local/Temp/inv33790_readonly.py`; phép chiếu metadata gồm cutoff, neighbor IDs/cache/provider IDs, timelines, tần suất và cooldown lưu tại `C:/Users/ngohu/AppData/Local/Temp/inv33790_readonly.json`. Artifact Temp có thể bị dọn; bảng và kết luận trong hồ sơ giữ số liệu cần thiết để tra ngược.
+Tra ngược exact request trong kho investigations và SPEC đầu phiên không có kết quả. Tiền lệ chính là [INV-20261211-002](INV-20261211-002-xing9-330s-timeout-recovery-exhausted.md). Script truy vấn phiên này: `<user-home>/AppData/Local/Temp/inv33790_readonly.py`; phép chiếu metadata gồm cutoff, neighbor IDs/cache/provider IDs, timelines, tần suất và cooldown lưu tại `<user-home>/AppData/Local/Temp/inv33790_readonly.json`. Artifact Temp có thể bị dọn; bảng và kết luận trong hồ sơ giữ số liệu cần thiết để tra ngược.
 
 ## 3. Số liệu thực đo & Diễn biến chuỗi lân cận
 
@@ -72,7 +72,7 @@ Final request latency343512.306ms, attempt343365.052ms, actionstop. Warning_coun
 
 ### 3.2. Mười request trước và target, cùng session/XING-9
 
-Tất cả cùng prefix `eb6e8b99ea1725ff4d5a6ad00984f360`. **A** = fingerprint `19c6748f22393f80`; **B** = `bb5609e4d5d2c60b`. T3=`turn_3_6205194c`, T4=`turn_4_0f9a1bf3`. Bảng lấy request log đã hoàn tất; không có request sau target trong cùng session tại cutoff33841.
+Tất cả cùng prefix `eb6e8b99ea1725ff4d5a6ad00984f360`. **A** = fingerprint `19c6…`; **B** = `bb56…`. T3=`turn_3_6205194c`, T4=`turn_4_0f9a1bf3`. Bảng lấy request log đã hoàn tất; không có request sau target trong cùng session tại cutoff33841.
 
 | RL | Turn | Status | Key | Input / Cached | Cache% | Latency giây | Provider request IDs |
 |---:|---|---:|---|---|---:|---:|---|
@@ -113,7 +113,7 @@ Tất cả cùng session/leg/prefix và config56. RL33850 có6events giống tar
 
 Hai success T5 có has_usagetrue; vì input_tokens>0 nên `cached_tokens=0` ở đây là **tỷ lệ cache được ghi nhận0%**, khác failureN/A. RL33865 có800events nhưng timeline chỉ giữ47events, truncated_events753; terminal_seen/has_usage/ok đều true, không suy terminal vắng mặt từ timeline bị rút gọn. RL33867 có49events đầy đủ, response.completed; shield commit byte_limit tại response.created21781B nhưng vẫn success. Các success có attempt usage và final usage khớp; chưa có raw upstream usage để phân biệt giá trị0 thật với field cache vắng/không được báo. Không tuyên bố cache đã phục hồi79.75%, và cũng chưa gán việc giảm reported cache cho đổi pool, payload mutation hoặc timeout. Prefix hash/cùng key không chứng minh toàn body hoặc pool giống nhau; cần raw zero-content usage-presence và provider receipt nếu mở nhánh điều tra cache tiếp.
 
-Artifact bổ sung: `C:/Users/ngohu/AppData/Local/Temp/inv33790_followup.py` và `C:/Users/ngohu/AppData/Local/Temp/inv33790_followup.json`, chỉ metadata; CLI trace riêng2success đã đối chiếu. Kết luận cuối: lỗi upstream timeout lặp được xác nhận, còn cache reported0 trên turn5 là phát hiện riêng chưa chốt nguyên nhân.
+Artifact bổ sung: `<user-home>/AppData/Local/Temp/inv33790_followup.py` và `<user-home>/AppData/Local/Temp/inv33790_followup.json`, chỉ metadata; CLI trace riêng2success đã đối chiếu. Kết luận cuối: lỗi upstream timeout lặp được xác nhận, còn cache reported0 trên turn5 là phát hiện riêng chưa chốt nguyên nhân.
 
 ## 4. Truy vết mã nguồn Liên-Repo & Phân tích cơ chế
 
@@ -123,7 +123,7 @@ Graphify được gọi trước source exploration, commit graph khớp HEAD. K
 - [stream_live_sse/atom.py](../../../app/atoms/L3_protocol_bridge/stream_live_sse/atom.py): parse/observe trước khi giữ hoặc thay terminal; stream đã phát nội dung không dispatch/nối response khác.
 - [stream_post_byte_outcome/atom.py:46](../../../app/atoms/L3_protocol_bridge/stream_post_byte_outcome/atom.py#L46): extractor chọn final log status; [dòng60–79](../../../app/atoms/L3_protocol_bridge/stream_post_byte_outcome/atom.py#L60) xử lý stream_error/error-script và burst history.
 - [stream_terminal_error/atom.py](../../../app/atoms/L3_protocol_bridge/stream_terminal_error/atom.py): classifier/formatter có thể chuẩn hóa timeout thành server_error với message504, trong khi extractor post-byte ghi final log502. Đây là khác tầng, không phải HTTP headers504.
-- `D:/Code/protocol-bridge/src/protocol_bridge/turn_state.py`, `stream_responses.py`, `wire_trace.py`: tap success frames giữ raw, replay qua emitter; observer giữ upstream sequence regression. Phép probe §9 xác nhận `_tap_passthrough` và alias map thật ở cả2 mode, không suy mode từ tên test.
+- `<protocol-bridge>/src/protocol_bridge/turn_state.py`, `stream_responses.py`, `wire_trace.py`: tap success frames giữ raw, replay qua emitter; observer giữ upstream sequence regression. Phép probe §9 xác nhận `_tap_passthrough` và alias map thật ở cả2 mode, không suy mode từ tên test.
 
 Log `client_res` là output translator, không phải receipt socket/SDK. Chỉ metadata router chứng minh được shield release và kết quả terminal; kết luận client recovery phải dựa receipt riêng §9. Không coi `client_res.schema_ok=true` là success hoặc lý do bỏ warning upstream.
 
@@ -144,11 +144,11 @@ Log `client_res` là output translator, không phải receipt socket/SDK. Chỉ 
 
 ## 6. Phán quyết, Đề xuất hướng xử lý / Giải pháp & Hành động đã thực hiện
 
-**Khuyến nghị làm ngay:** đối soát phía `prov-xingchi-api` bằng provider request IDs target và cửa sổ06:28:17–06:34:01Z, kèm4 request T4. Cần tìm deadline/queue/processing ở relay tạo pattern330s sau delta đầu. Đây là bằng chứng đủ cho lỗi terminal upstream tái diễn, chưa xác định code nội bộ provider. Không đổi payload/key/cache prefix và không ảnh hưởng tap/replay. Phiên này không gửi thông tin ra provider.
+**Khuyến nghị làm ngay:** đối soát phía `prov-example-relay` bằng provider request IDs target và cửa sổ06:28:17–06:34:01Z, kèm4 request T4. Cần tìm deadline/queue/processing ở relay tạo pattern330s sau delta đầu. Đây là bằng chứng đủ cho lỗi terminal upstream tái diễn, chưa xác định code nội bộ provider. Không đổi payload/key/cache prefix và không ảnh hưởng tap/replay. Phiên này không gửi thông tin ra provider.
 
 **Theo dõi cache riêng:** hai successT5 ghi0cached trên input>0; cần kiểm metadata presence của `usage.input_tokens_details.cached_tokens` và receipt provider trước khi kết luận pool cache mất hoặc sửa translation. Giữ nguyên payload/key trong phép đo đối chứng; phiên này chưa sửa parser hoặc thu raw usage.
 
-**Tùy chọn tối ưu:** nếu cần che lỗi bằng buffering/recovery, cấu hình hẹp `NH_STREAM_RECOVERY_POLICIES` cho `cli-zcode`/`XING-9` theo [STREAM-RECOVERY](../../backend/STREAM-RECOVERY.md), hoặc tiếp tục gateway đã mô tả trong [INV-20261210-001](INV-20261210-001-xing2-harness-interrupted-stream.md). Acceptance cần xác minh endpoint thực, deadline client, cancel/cleanup và budget tổng trước khi triển khai. Default budget120s không đủ đợi failure330s rồi retry. Giữ same-pair retry, request bytes/headers/history/encrypted_content; không chồng nhiều tầng retry thiếu budget tổng. Atom liên quan: `stream_recovery_budget`, `stream_buffered_recovery`, `stream_terminal_error`; gateway ngoài repo tại `D:/Code/customization/stream-recovery-gateway`. Probe offline pass không chứng minh runtime đã bật policy hoặc request hiện tại qua gateway.
+**Tùy chọn tối ưu:** nếu cần che lỗi bằng buffering/recovery, cấu hình hẹp `NH_STREAM_RECOVERY_POLICIES` cho `cli-zcode`/`XING-9` theo [STREAM-RECOVERY](../../backend/STREAM-RECOVERY.md), hoặc tiếp tục gateway đã mô tả trong [INV-20261210-001](INV-20261210-001-xing2-harness-interrupted-stream.md). Acceptance cần xác minh endpoint thực, deadline client, cancel/cleanup và budget tổng trước khi triển khai. Default budget120s không đủ đợi failure330s rồi retry. Giữ same-pair retry, request bytes/headers/history/encrypted_content; không chồng nhiều tầng retry thiếu budget tổng. Atom liên quan: `stream_recovery_budget`, `stream_buffered_recovery`, `stream_terminal_error`; gateway ngoài repo tại `<customization>/stream-recovery-gateway`. Probe offline pass không chứng minh runtime đã bật policy hoặc request hiện tại qua gateway.
 
 **Giữ nguyên theo thiết kế:** shield cap16/4096B, live `stream_error=stop` sau commit, warning sequence, ngưỡng cooldown3/900s và cache identity. Không sửa parser để ignore failure hoặc cắt history/tools để chữa timeout chưa rõ nguyên nhân. Phương án khuyến nghị là đối soát nguyên nhân330s trước, sau đó chọn một tầng buffered recovery có budget và receipt end-to-end rõ ràng nếu cần.
 
@@ -173,7 +173,7 @@ Log `client_res` là output translator, không phải receipt socket/SDK. Chỉ 
 
 ### 9.1. Probe offline hai mode
 
-Chạy lại script đã đọc `C:/Users/ngohu/AppData/Local/Temp/wire_probe_task1.py` trên source hiện tại. Script chỉ dùng `OfflineExchange`/MockTransport và DB Temp, không có upstream thật; schema/order/sequence/exact error khớp target, delta thay bằng marker synthetic. Kết quả mới tại `C:/Users/ngohu/AppData/Local/Temp/wire-probe-task1/result.json`.
+Chạy lại script đã đọc `<user-home>/AppData/Local/Temp/wire_probe_task1.py` trên source hiện tại. Script chỉ dùng `OfflineExchange`/MockTransport và DB Temp, không có upstream thật; schema/order/sequence/exact error khớp target, delta thay bằng marker synthetic. Kết quả mới tại `<user-home>/AppData/Local/Temp/wire-probe-task1/result.json`.
 
 | Scenario | Mode được assert | Dispatch | Kết quả |
 |---|---|---:|---|
@@ -186,7 +186,7 @@ Chạy lại script đã đọc `C:/Users/ngohu/AppData/Local/Temp/wire_probe_ta
 
 ### 9.2. Receipt ZCode
 
-Nguồn `C:/Users/ngohu/.zcode/cli/log/zcode-2026-12-11.jsonl:9986–10155`, được đối chiếu bằng script whitelist `C:/Users/ngohu/AppData/Local/Temp/client_receipt_rl33790.py`. Root đã đọc script và artifact `C:/Users/ngohu/AppData/Local/Temp/client_receipt_rl33790_metadata.jsonl` gồm43 dòng metadata, không có prompt/output/raw headers/secret. Correlation qua session UUID, thời gian dispatch/headers/commit/end, không join trực tiếp bằng router request ID hoặc router turn: các định danh đó không có trong log client.
+Nguồn `<user-home>/.zcode/cli/log/zcode-2026-12-11.jsonl:9986–10155`, được đối chiếu bằng script whitelist `<user-home>/AppData/Local/Temp/client_receipt_rl33790.py`. Root đã đọc script và artifact `<user-home>/AppData/Local/Temp/client_receipt_rl33790_metadata.jsonl` gồm43 dòng metadata, không có prompt/output/raw headers/secret. Correlation qua session UUID, thời gian dispatch/headers/commit/end, không join trực tiếp bằng router request ID hoặc router turn: các định danh đó không có trong log client.
 
 - Dòng10080: internal request `041c4dad-e9ae-46c5-a423-7e19ea1aeefe` started06:28:16.823Z; fetch10082 lúc06:28:17.226Z. Query `01a263b9-dcaf-7793-91b6-d3ac5aaa4817`, iteration0, client turn `turn_f6f3a284-0fd6-4fed-8ea3-d806d5dc9847`.
 - Dòng10083: headers200 lúc06:28:30.991Z, khớp shield commit+.003s; first content10084 lúc06:28:31.001Z, commit+.013s.
@@ -212,29 +212,29 @@ Toàn bộ16timeout `upstream_error/Upstream response stream timed out` của XI
 
 Mốc đầu VISION là `RL33293 / req-c90413696d6243c189cd618baabcd5c1`, hoàn tất03:43:03.749Z, input130066, duration87.418s. Trước đó `RL33291` TEXT_TOOL/input125885 hoàn tất18.937s. Có **5successVISION trước timeout đầuRL33338**, rồi nhiều success xen lỗi: RL33328 success208.987s; RL33338/33339 timeout; RL33340 success254.542s với cùng top-level shape289→287items như hai lỗi. T3 có39Vision success+11timeout; T4 có5timeout+1disconnect; T5 có17Vision success. Cùng leg còn125Vision success ở3session khác. Bằng chứng này bác giả thuyết mọi request có ảnh đều lỗi; phù hợp hơn với vấn đề workload/history/ảnh cụ thể hoặc giới hạn xử lý relay, chưa phân biệt được từng khả năng.
 
-Artifact truy vấn chỉ đọc: `C:/Users/ngohu/AppData/Local/Temp/inv33790_vision_db.py`/`.json`, `inv33790_vision_neighbors.py`/`.json`. Các bản chiếu giữ số lượng, request IDs, public caps, cache, timeline; không credential hoặc nội dung prompt/ảnh.
+Artifact truy vấn chỉ đọc: `<user-home>/AppData/Local/Temp/inv33790_vision_db.py`/`.json`, `inv33790_vision_neighbors.py`/`.json`. Các bản chiếu giữ số lượng, request IDs, public caps, cache, timeline; không credential hoặc nội dung prompt/ảnh.
 
 #### B. Ảnh tới từ lịch sử tool, không cần attachment mới ở turn4
 
-`C:/Users/ngohu/.zcode/cli/log/zcode-2026-12-11.jsonl:9972` ghi attachmentCount0 cho turn4; giá trị này chỉ mô tả attachment lúc nhận input mới. [request_classifier/atom.py:66](../../../app/atoms/L2_domain/request_classifier/atom.py#L66) quét toàn bộ lịch sử dict/list trong input/messages, bao gồm outputlist của function_call_output, không giới hạn last user. Vì vậy ảnh cũ của tool đủ giữ nhãnVISION.
+`<user-home>/.zcode/cli/log/zcode-2026-12-11.jsonl:9972` ghi attachmentCount0 cho turn4; giá trị này chỉ mô tả attachment lúc nhận input mới. [request_classifier/atom.py:66](../../../app/atoms/L2_domain/request_classifier/atom.py#L66) quét toàn bộ lịch sử dict/list trong input/messages, bao gồm outputlist của function_call_output, không giới hạn last user. Vì vậy ảnh cũ của tool đủ giữ nhãnVISION.
 
-Đọc SQLite client `C:/Users/ngohu/.zcode/cli/db/db.sqlite` bằng URI `mode=ro`, giới hạn đúng session UUID, join message/part để chiếu metadata: có **12 tool Read hoàn tất trước target dispatch**, output đánh dấu9image/jpeg+3image/png và modelContentLayout tham chiếu attachmentIndex0. Nhóm đầu3ảnh tại message sequence53 kết thúc03:41:34.497–03:41:35.703Z, ngay trước RL33293 chuyểnVISION. Sau đó2ảnh ở sequence77 (04:33:38–39Z),6JPEG ở sequence89 (04:49:44–51Z),1PNG ở sequence94 (05:03:27.274Z). Đây là lịch sử ảnh tích lũy thực, không chỉ suy từ badge. Artifact `C:/Users/ngohu/AppData/Local/Temp/inv33790_tool_media.py`/`.json` giữ part/call IDs, thời gian, tool, MIME marker/counts; không đường dẫn ảnh, text hay bytes ảnh.
+Đọc SQLite client `<user-home>/.zcode/cli/db/db.sqlite` bằng URI `mode=ro`, giới hạn đúng session UUID, join message/part để chiếu metadata: có **12 tool Read hoàn tất trước target dispatch**, output đánh dấu9image/jpeg+3image/png và modelContentLayout tham chiếu attachmentIndex0. Nhóm đầu3ảnh tại message sequence53 kết thúc03:41:34.497–03:41:35.703Z, ngay trước RL33293 chuyểnVISION. Sau đó2ảnh ở sequence77 (04:33:38–39Z),6JPEG ở sequence89 (04:49:44–51Z),1PNG ở sequence94 (05:03:27.274Z). Đây là lịch sử ảnh tích lũy thực, không chỉ suy từ badge. Artifact `<user-home>/AppData/Local/Temp/inv33790_tool_media.py`/`.json` giữ part/call IDs, thời gian, tool, MIME marker/counts; không đường dẫn ảnh, text hay bytes ảnh.
 
-Đối chiếu rollout đúng session `C:/Users/ngohu/.zcode/cli/rollout/model-io-sess_35d1fe2b-912b-4f6c-ade5-e7a9485ad587.jsonl:1`: request muộn hơn bắt đầu07:01:53.289Z vẫn có **12 input_image trong function_call_output khớp đúng12 call IDs** kể trên (ngoài6ảnh phát sinh sau target). Rollout đã reset vì file vượt64MiB, nên chỉ còn7records từ07:01:53Z; exact target06:28Z không còn. Do đó xác nhận các tool ảnh đã tồn tại trước target và còn trong lịch sử muộn hơn, **chưa có exact body receipt để khẳng định target gửi đủ12ảnh hoặc ảnh nào gây lỗi**. Các image_url trong rollout là bản lưu đã rút gọn/ẩn dữ liệu; không suy kích thước, URL thật, decode success từ độ dài59ký tự. Artifact metadata `inv33790_rollout_vision.py`/`.json` không ghi raw URI/data.
+Đối chiếu rollout đúng session `<user-home>/.zcode/cli/rollout/model-io-sess_35d1fe2b-912b-4f6c-ade5-e7a9485ad587.jsonl:1`: request muộn hơn bắt đầu07:01:53.289Z vẫn có **12 input_image trong function_call_output khớp đúng12 call IDs** kể trên (ngoài6ảnh phát sinh sau target). Rollout đã reset vì file vượt64MiB, nên chỉ còn7records từ07:01:53Z; exact target06:28Z không còn. Do đó xác nhận các tool ảnh đã tồn tại trước target và còn trong lịch sử muộn hơn, **chưa có exact body receipt để khẳng định target gửi đủ12ảnh hoặc ảnh nào gây lỗi**. Các image_url trong rollout là bản lưu đã rút gọn/ẩn dữ liệu; không suy kích thước, URL thật, decode success từ độ dài59ký tự. Artifact metadata `inv33790_rollout_vision.py`/`.json` không ghi raw URI/data.
 
 #### C. Gate cho phép và giới hạn trace
 
 Catalog hiện đọc và snapshot routing56 đều ghi `XING-9 VISION={supported:true,mode:allow}`, TOOLallow; XING-8 tương tự. `cli-zcode` hiện gán cảTEXT_TOOL vàVISION vào `tpl-zcode`. [capability_and_gate/atom.py:122](../../../app/atoms/L2_domain/capability_and_gate/atom.py#L122) kiểm capability khai báo của leg; allow không phải phép đo vendor decode/nhận diện ảnh. Target đã qua gate và gọi upstream, không phải VISION Block.
 
-`D:/Code/protocol-bridge/src/protocol_bridge/wire_trace.py:128–140` với Responses chỉ đếm input items cấp ngoài; không có nested image count/source kind/detail/role. Bởi vậy schema_ok=true và471→469items không chứng minh ảnh còn đủ, cũng không chứng minh bị mất2ảnh. Chênh -2message còn có trên nhiều TEXT success trước khi ảnh xuất hiện.
+`<protocol-bridge>/src/protocol_bridge/wire_trace.py:128–140` với Responses chỉ đếm input items cấp ngoài; không có nested image count/source kind/detail/role. Bởi vậy schema_ok=true và471→469items không chứng minh ảnh còn đủ, cũng không chứng minh bị mất2ảnh. Chênh -2message còn có trên nhiều TEXT success trước khi ảnh xuất hiện.
 
 #### D. Probe offline đường ảnh và giới hạn riêng của bridge
 
-Child và root chạy lại `C:/Users/ngohu/AppData/Local/Temp/inv33790_vision_offline.py`, artifact `.json`, báo cáo `inv33790_vision_findings.md`; **15case assertions PASS**, socket/SQLite bị audit hook chặn, ảnhPNG synthetic1x1, không HTTP thật. So cả `protocol_bridge.translate_request` trực tiếp lẫn router `translate_for_attempt`; caller payload giữ nguyên.
+Child và root chạy lại `<user-home>/AppData/Local/Temp/inv33790_vision_offline.py`, artifact `.json`, báo cáo `inv33790_vision_findings.md`; **15case assertions PASS**, socket/SQLite bị audit hook chặn, ảnhPNG synthetic1x1, không HTTP thật. So cả `protocol_bridge.translate_request` trực tiếp lẫn router `translate_for_attempt`; caller payload giữ nguyên.
 
 - User image, ảnh user trong history, ảnh trong function_call_output list: classifierVISION và SHA256 của image_url giữ nguyên qua translationResponses→Responses. JSON ảnh nhúng text vẫnTEXT_TOOL, string giữ nguyên.
 - Tái hiện471→469 bằng3leading system/developer messages gom thành1developer, ảnh vẫn giữ nguyên. Empty assistant hoặc reasoning rỗng cũng có thể giảm item; target giảmmessage chứ reasoning/tool không đổi, nhưng chưa có body gốc xác định role nên không chốt instruction-merge là cơ chế thực tế.
-- Phát hiện **giới hạn riêng, chưa gán cho target**: message input_image có detail=high bị rơi detail; file_id-only mấtfile_id rồi xuất image_url rỗng. Source `D:/Code/protocol-bridge/src/protocol_bridge/openai_responses.py:589–590,610–611`. FixturePASS ở đây nghĩa xác nhận hành vi hiện tại, không phải bảo toàn đúng mọi field. Target chưa có evidence dùngfile_id/detail. Top-level/leading-system image edge shapes cũng có thể bị bỏ, chưa xác minh tính hợp lệ vendor; không quy cho request này.
+- Phát hiện **giới hạn riêng, chưa gán cho target**: message input_image có detail=high bị rơi detail; file_id-only mấtfile_id rồi xuất image_url rỗng. Source `<protocol-bridge>/src/protocol_bridge/openai_responses.py:589–590,610–611`. FixturePASS ở đây nghĩa xác nhận hành vi hiện tại, không phải bảo toàn đúng mọi field. Target chưa có evidence dùngfile_id/detail. Top-level/leading-system image edge shapes cũng có thể bị bỏ, chưa xác minh tính hợp lệ vendor; không quy cho request này.
 - Tap/replay chỉ điều khiển response stream; request translation diễn ra trước đó. Các bằng chứng hai response mode §9.1 vẫn giữ nguyên, không biến probe ảnh thành live canary.
 
 #### E. Hướng xử lý ưu tiên sau kiểm Vision
@@ -271,7 +271,7 @@ Kết luận §9.3 chỉ ra rằng metadata hiện có **không đủ** để đ
 
 ### 9.5. Kiểm chứng tài liệu và hợp đồng
 
-- Chạy lại5 file focused: `tests/atoms/test_L3_stream_terminal_error.py`, `tests/atoms/test_L3_stream_precommit_shield.py`, `tests/atoms/test_L3_stream_live_sse.py`, `tests/atoms/test_L3_stream_post_byte_outcome.py`, `tests/integration/test_stream_recovery_contract.py` bằng `C:/Python314/python.exe -B -m pytest -q -p no:cacheprovider`: **168 passed in31.50s**, exit0. Đây là kết quả mới của phiên, không kế thừa số liệu INV-002.
-- `C:/Python314/python.exe -B -m pytest -v -p no:cacheprovider tests/test_design_spec.py`: **15 passed in4.11s**, lần kiểm lại cuối sau cập nhật receipt/INDEX **15 passed in3.18s**, exit0; bao gồm version và investigation guard. Ở phiên điều tra chỉ sửa Markdown nên giữ version `0.7.13`, không build UI; phiên telemetry `0.7.14` (§9.4) đã build lại và đồng bộ version.
+- Chạy lại5 file focused: `tests/atoms/test_L3_stream_terminal_error.py`, `tests/atoms/test_L3_stream_precommit_shield.py`, `tests/atoms/test_L3_stream_live_sse.py`, `tests/atoms/test_L3_stream_post_byte_outcome.py`, `tests/integration/test_stream_recovery_contract.py` bằng `python.exe -B -m pytest -q -p no:cacheprovider`: **168 passed in31.50s**, exit0. Đây là kết quả mới của phiên, không kế thừa số liệu INV-002.
+- `python.exe -B -m pytest -v -p no:cacheprovider tests/test_design_spec.py`: **15 passed in4.11s**, lần kiểm lại cuối sau cập nhật receipt/INDEX **15 passed in3.18s**, exit0; bao gồm version và investigation guard. Ở phiên điều tra chỉ sửa Markdown nên giữ version `0.7.13`, không build UI; phiên telemetry `0.7.14` (§9.4) đã build lại và đồng bộ version.
 - Assertions trên snapshot33841: cả15 failure có đúng6-event timeline, sequence0<=4, has_usagefalse: PASS. Probe4 tình huống ở §9.1 PASS; không cộng4 probe vào168 tests.
 - Review diff INDEX giữ nguyên các entry có trước phiên. `git -c core.whitespace=cr-at-eol diff --check -- docs/investigations/INDEX.md` exit2 vì hai Markdown hard-break trailing spaces đã tồn tại ở dòng3–4; không coi check thô làPASS, không churn định dạng các dòng không liên quan. Hồ sơ mới được kiểm riêng đủ9 mục, liên kết và không có marker pending trước khi hoàn tất.

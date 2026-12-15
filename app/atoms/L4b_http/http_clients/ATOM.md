@@ -25,6 +25,6 @@ Xuất khẩu trong `__init__.py` (`__all__`): `router` (`APIRouter`) với 5 en
 - Không thể xóa (`409`) client đang bật (`enabled=True`) hoặc client nội bộ (`is_internal=True`), và không thể xoay token (`409`) khi client đang tắt.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_clients.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4b_http_clients.py tests/atoms/test_arch_guard.py`
 - Passed: `4/4` (`test_L4b_http_clients.py`) PASS (`atom.py` 115 dòng). RED thiếu `session_continuity` trong danh sách. GREEN có summary từng client và thống kê 24 giờ. B1–B9 PASS. B10 loại vì phiên này có thay đổi UI.
 - Chưa verify: Live uvicorn server và `ui/dist/` E2E (thuộc M5.2 / Pha 6).

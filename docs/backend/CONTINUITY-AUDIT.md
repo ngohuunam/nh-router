@@ -1,7 +1,7 @@
 # CONTINUITY-AUDIT — Ba vòng audit Session Continuity `0.8.0`
 
 **Ngày audit:** 2026-12-13 (Asia/Saigon).
-**Repository:** `D:\Code\nh-router` — branch `main`, HEAD `68c0b0c` (không commit, không push trong phiên này).
+**Repository:** `.` — branch `main`, HEAD `68c0b0c` (không commit, không push trong phiên này).
 **Đối tượng review:** toàn bộ thay đổi chưa commit so với HEAD, gồm 11 atom mới, 6 file integration mới, các atom cũ bị sửa và tài liệu.
 **Trạng thái:** FIXED_VERIFIED cho các mục trong §2; mục §3 là hành vi đúng thiết kế, không phải lỗi.
 **Phạm vi:** offline — fake clock, `httpx.MockTransport`, ASGI fixture, SQLite `tmp_path`. Không đọc/ghi DB live, không giải mã secret, không gọi provider thật, không restart daemon.
@@ -11,10 +11,10 @@ Hợp đồng tính năng: [SESSION-CONTINUITY](SESSION-CONTINUITY.md). Bằng c
 ## 1. Cách chạy lại
 
 ```powershell
-Set-Location D:\Code\nh-router
-C:\Python314\python.exe -m pytest -q tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/ -k "not test_b10_ui_untouched"
-C:\Python314\python.exe -m pytest -q tests/integration/test_continuity_incident.py
-C:\Python314\python.exe -m pytest -q tests/atoms/test_arch_guard.py
+Set-Location .
+python.exe -m pytest -q tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/ -k "not test_b10_ui_untouched"
+python.exe -m pytest -q tests/integration/test_continuity_incident.py
+python.exe -m pytest -q tests/atoms/test_arch_guard.py
 ```
 
 Bỏ `-k` để chạy đủ; `test_b10_ui_untouched` sẽ fail vì worktree đã dirty sẵn ở `ui/` từ trước phiên (xem §4).

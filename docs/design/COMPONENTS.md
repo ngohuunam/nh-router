@@ -9,7 +9,7 @@ Bộ component phát triển theo quy trình **folder-mỗi-component**: mỗi c
 trong `ui/src/components/<nhóm>/<tên>/` gồm `spec.md` + `design.svg` + `nh-*.ts` (+ `*.styles.ts`/
 `index.ts` khi tách), pipeline nghiệm thu `DESIGNED → SPECIFIED → IMPLEMENTED → TESTED → APPROVED`.
 Quy tắc đầy đủ (cây folder, ánh xạ §A–AE → folder, light DOM bắt buộc, kỷ luật CSS) tại
-`d:\Code\nh-router\docs\design\COMPONENT-DEV-GUIDE.md`. Phân vai nguồn sự thật:
+`.\docs\design\COMPONENT-DEV-GUIDE.md`. Phân vai nguồn sự thật:
 
 - **File này (§A–AE):** hình thức — số đo, biến thể, trạng thái, hành vi đặc tả.
 - **`spec.md` trong folder:** hợp đồng chức năng (tag, props, events, a11y) + trạng thái nghiệm thu

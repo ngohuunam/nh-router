@@ -141,7 +141,7 @@ def test_build_probe_request_strips_full_endpoint_paths() -> None:
 
 def test_build_probe_request_injects_ua_and_sanitized_headers() -> None:
     prov = {
-        "base_url": "https://api.xingchiapi.com",
+        "base_url": "https://api.example-relay.invalid",
         "protocol": "openai",
         "auth_mode": "api_key",
         "extra": {
@@ -157,15 +157,15 @@ def test_build_probe_request_injects_ua_and_sanitized_headers() -> None:
         },
     }
     url, hdrs = build_probe_request(prov, "sk-real-secret")
-    assert url == "https://api.xingchiapi.com/v1/models"
+    assert url == "https://api.example-relay.invalid/v1/models"
     assert hdrs["User-Agent"] == "HermesAgent/1.0"
     assert hdrs["X-Legacy"] == "1"
     assert hdrs["X-Custom"] == "ok"
     assert hdrs["Authorization"] == "Bearer sk-real-secret"
     assert "Host" not in hdrs and "X-Bad" not in hdrs
 
-    same_url, same_hdrs = resolve_balance_probe_target("https://api.xingchiapi.com/v1", "/v1/dashboard/billing", hdrs)
-    assert same_url == "https://api.xingchiapi.com/v1/dashboard/billing"
+    same_url, same_hdrs = resolve_balance_probe_target("https://api.example-relay.invalid/v1", "/v1/dashboard/billing", hdrs)
+    assert same_url == "https://api.example-relay.invalid/v1/dashboard/billing"
     assert same_hdrs["User-Agent"] == "HermesAgent/1.0"
-    _, cross_hdrs = resolve_balance_probe_target("https://api.xingchiapi.com/v1", "https://other.example/bal", hdrs)
+    _, cross_hdrs = resolve_balance_probe_target("https://api.example-relay.invalid/v1", "https://other.example/bal", hdrs)
     assert cross_hdrs == {}

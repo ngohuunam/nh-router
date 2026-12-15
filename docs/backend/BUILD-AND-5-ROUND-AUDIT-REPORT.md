@@ -1,7 +1,7 @@
 # Báo Cáo Tổng Kết Xây Dựng Backend `nh-router v0.3.0-greenfield` & 2 Vòng Kiểm Toán Chất Lượng (M0–M6 + M7 Rounds 1–2)
 
 > **Ngày lập báo cáo:** `2026-11-23` · **Phiên bản:** `0.3.0` (`v0.3.0-greenfield`)  
-> **Repo:** `d:\Code\nh-router` · **Thư viện giao thức lõi:** `D:\Code\protocol-bridge` (`1.0.0`, `38` exports)  
+> **Repo:** `.` · **Thư viện giao thức lõi:** `<protocol-bridge>` (`1.0.0`, `38` exports)  
 > **Trạng thái hiện tại:** **Pha 0–6 (`M0–M6`) HOÀN TẤT** + **M7 Quality Rounds 1–2 HOÀN TẤT** · **M7 Rounds 3–5 TẠM HOÃN / ĐỂ NGỎ (`DEFERRED / OPTIONAL`)** theo chỉ thị người dùng ngày `2026-11-23`.
 
 ---
@@ -10,17 +10,17 @@
 
 | Hạng mục | Kết quả thực đo | Mốc thời gian | Lệnh / Nguồn kiểm chứng |
 |---|---|---|---|
-| **Số Atom Folders** | **`86 / 86` `APPROVED`** (từ `33` gốc tách sạch zero-`;` ở M7 R1 Iter 2: `L0`: 5, `L1`: 18, `L2`: 21, `L3`: 17, `L4a`: 10, `L4b`: 15 + `app/main.py`) | `2026-11-23` | `C:\Python314\python.exe -m app.cli --json map` (`TOTAL MISMATCHES: 0` với `app/AGENTS.md`) |
-| **Full Backend + Integration + E2E Suite** | **`618 / 618` PASSED** (`690.41s` = `11m30s`, exit `0`, **`0` failed, `0` skipped**) | `2026-11-23` | `C:\Python314\python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/` |
+| **Số Atom Folders** | **`86 / 86` `APPROVED`** (từ `33` gốc tách sạch zero-`;` ở M7 R1 Iter 2: `L0`: 5, `L1`: 18, `L2`: 21, `L3`: 17, `L4a`: 10, `L4b`: 15 + `app/main.py`) | `2026-11-23` | `python.exe -m app.cli --json map` (`TOTAL MISMATCHES: 0` với `app/AGENTS.md`) |
+| **Full Backend + Integration + E2E Suite** | **`618 / 618` PASSED** (`690.41s` = `11m30s`, exit `0`, **`0` failed, `0` skipped**) | `2026-11-23` | `python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/` |
 | — Trong đó `tests/atoms/` | **`453 / 453` PASSED** (gồm `test_arch_guard.py` `B1–B10` siết chặt) | `2026-11-23` | Thành phần của `618/618` & `473/473` (`112.74s`) |
 | — Trong đó `tests/integration/` | **`8 / 8` PASSED** (`RouterConformanceHarness` `7/7 + RC11`, `mock_lab` `39/39` External, `test_app_main.py`) | `2026-11-23` | Thành phần của `618/618` |
-| — Trong đó `tests/test_design_spec.py` | **`13 / 13` PASSED** | `2026-11-23` | `C:\Python314\python.exe -m pytest -v tests/test_design_spec.py` |
+| — Trong đó `tests/test_design_spec.py` | **`13 / 13` PASSED** | `2026-11-23` | `python.exe -m pytest -v tests/test_design_spec.py` |
 | — Trong đó `tests/e2e/` (Opaque-Box) | **`144 / 144` PASSED** (Tier 1: `52`, Tier 2: `55`, Tier 3: `7`, Tier 4: `6`, Tier 5 Adversarial: `24`) | `2026-11-23` | Thành phần của `618/618` (`0` `app.atoms.*` imports) |
 | **Empirical Runtime Probes (M7 R2)** | **`108 / 108` assertions PASSED** across 10 Bugs + 12 Improvements + SSE coalescing fix | `2026-11-23` | Reviewer 2 `M7 Round 2` isolated temp-dir probes |
-| **CLI `nhctl` Parity (`Rule B7`)** | **`22 / 22`** `SKILL.md` tools (`schema_version: "1.0"`, `15` command groups) | `2026-11-23` | `C:\Python314\python.exe -m app.cli --json schema` |
-| **Lint (`ruff`)** | **`All checks passed!`** (`0` errors) | `2026-11-23` | `C:\Python314\python.exe -m ruff check --ignore F401 app/ tests/atoms/test_arch_guard.py` |
+| **CLI `nhctl` Parity (`Rule B7`)** | **`22 / 22`** `SKILL.md` tools (`schema_version: "1.0"`, `15` command groups) | `2026-11-23` | `python.exe -m app.cli --json schema` |
+| **Lint (`ruff`)** | **`All checks passed!`** (`0` errors) | `2026-11-23` | `python.exe -m ruff check --ignore F401 app/ tests/atoms/test_arch_guard.py` |
 | **Forensic Integrity Audit (M7 R2)** | **`CLEAN`** (`0` `;` packing, `0` IIFEs, `0` inline suites, `0` `>140`-col body lines, `0` intra-layer cycles, `0` `L1/repo_*` commit/rollback, `0` `L4b` `sqlite3`, `0` skips/stubs across `98` test files / `594` tests) | `2026-11-23` | Forensic Auditor `b1ce775e` |
-| **Frontend `ui/` (`Rule B10` Frozen)** | **`96 / 96` Vitest PASS** (`33` files, `9.06s`) + `npm run build` (`149` modules, `1.98s`) · `ui/` untouched (`git status --short ui/` rỗng) | `2026-11-22` (build) / `2026-11-23` (`git status`) | `cd d:\Code\nh-router\ui; npx vitest run; npm run build` & `git status --short ui/` |
+| **Frontend `ui/` (`Rule B10` Frozen)** | **`96 / 96` Vitest PASS** (`33` files, `9.06s`) + `npm run build` (`149` modules, `1.98s`) · `ui/` untouched (`git status --short ui/` rỗng) | `2026-11-22` (build) / `2026-11-23` (`git status`) | `cd .\ui; npx vitest run; npm run build` & `git status --short ui/` |
 
 ---
 
@@ -30,7 +30,7 @@
 
 | Milestone | Phạm vi & Số Atom bàn giao | Số lần lặp Gate | Kết quả Kiểm chứng Thực đo |
 |---|---|---|---|
-| **M0 — Phase 0 Cleanup & Arch Guard** | Xóa chọn lọc `110` file `.py` mock cũ, `8` test legacy, `data/nh_router.db`; giữ nguyên `app/AGENTS.md`, `ui/`, `tests/test_design_spec.py`, `skills/`, `docs/`. Cài editable `D:\Code\protocol-bridge` (`1.0.0`, `38` exports) & `d:\Code\nh-router` (`0.3.0`). Tạo `app/config.py`, `app/cli/__main__.py`, `tests/atoms/test_arch_guard.py` (`B1–B10`). | `2` (Iter 1 bắt lỗ hổng `B4` prefix `"app"` & `__init__.py` bypass) | **`23/23` PASS** (`4.13s`), **`50/50`** isolated DAG bypass probes, Forensic Audit `CLEAN` |
+| **M0 — Phase 0 Cleanup & Arch Guard** | Xóa chọn lọc `110` file `.py` mock cũ, `8` test legacy, `data/nh_router.db`; giữ nguyên `app/AGENTS.md`, `ui/`, `tests/test_design_spec.py`, `skills/`, `docs/`. Cài editable `<protocol-bridge>` (`1.0.0`, `38` exports) & `.` (`0.3.0`). Tạo `app/config.py`, `app/cli/__main__.py`, `tests/atoms/test_arch_guard.py` (`B1–B10`). | `2` (Iter 1 bắt lỗ hổng `B4` prefix `"app"` & `__init__.py` bypass) | **`23/23` PASS** (`4.13s`), **`50/50`** isolated DAG bypass probes, Forensic Audit `CLEAN` |
 | **M1 — `L0_foundation` (3) & `L1_persistence` (6)** | **Pha 1 (`L0`):** `crypto_aead` (`217L`), `ssrf_net_guard` (`250L`), `principal_auth` (`250L`).<br>**Pha 2 (`L1`):** `sqlite_tx` (`249L`, `Tx: owner`, `WAL`, `BEGIN IMMEDIATE`), `schema_ddl` (`210L`, 16 bảng + 4 điều chỉnh greenfield), `snapshot_ram_cache` (`241L`, `snapshot_publish_lock`), `repo_catalog_clients` (`250L`), `repo_routing_drafts` (`199L`), `repo_logs_metrics` (`209L`). (`9/33` `APPROVED`) | M1.1: `4` · M1.2: `2` (vá torn-read snapshot) · M1.3: `1` | **Combined M1 Gate: `99/99` PASS** (`13.10s`, `0` skipped), Forensic Audit `CLEAN` |
 | **M2 — `L2_domain` (8 atoms)** | **Pha 3 (`L2`):** `request_classifier` (`229L`), `capability_and_gate` (`235L`, AND Gate + `time_windows` overnight wrap), `error_script_engine` (`218L`, 6 lớp lỗi, `6/24` attempt caps), `routing_selector` (`246L`, ASCII `" -> "` `path_summary`), `billing_and_cost` (`224L`, `RC12` inclusive `CanonicalUsage`), `draft_ops_engine` (`249L`, 14+3 tools & dual aliases), `draft_verify_commit` (`245L`, 8 rules + 3 warnings, `undo_version`), `assistant_ask_nl` (`232L`, `⌘K` VI/EN NL parser, khóa cứng draft-only). (`17/33` `APPROVED`) | M2.1: `1` · M2.2: `2` · M2.3: `2` | **Combined M1+M2 Gate: `157/157` PASS** (`122.86s`, `0` skipped), `144/149` + `9/10` + `23/23` probes, Forensic Audit `CLEAN` |
 | **M3 — `L4a_cli` (5 atoms, Agent-First)** | **Pha 4A (`L4a` trước HTTP):** `cli_runtime` (`233L`), `cli_catalog` (`246L`), `cli_clients` (`130L`), `cli_routing_draft` (`202L`), `cli_logs_ask` (`166L`) + `app/cli/__main__.py` (`45L`). Đủ `22/22` parity `SKILL.md`, Semantic Exit Codes (`0,2,3,4,5,6,7`), `draft apply -f`, và Dual-Mode `X-Daemon-Token` reload. (`22/33` `APPROVED`) | M3.1: `2` · M3.2: `1` | **Combined M3 Gate: `184/184` PASS** (`127.36s`), `22/22` `B7`, `77/77` probes, real `ThreadingHTTPServer` Dual-Mode sync, Forensic Audit `CLEAN` |
@@ -70,7 +70,7 @@
 - **Iteration 2 Remediation:**
   - Chạy `ruff format --line-length 120` chứng minh `28/33` atom phình vượt trần nếu viết chuẩn PEP8.
   - Tái cấu trúc sạch toàn bộ `28` atom phình/nén thành `84` single-responsibility atoms + format `5` atom còn lại → **`86/86` Atom Folders `APPROVED`** (`L0`: 5, `L1`: 18, `L2`: 21, `L3`: 17, `L4a`: 10, `L4b`: 15; max `242L`/`112L` (và `249L`/`119L` sau R2)), giữ nguyên 100% `__init__.py` exports và `app/main.py` routers.
-  - Siết vĩnh viễn `d:\Code\nh-router\tests\atoms\test_arch_guard.py` bằng `_check_anti_packing` (cấm `;` qua `tokenize`, cấm IIFE lambda qua `ast`, cấm single-line compound suite, mọi dòng body `<= 140` cột) và DFS 3 màu cấm cycle nội tầng.
+  - Siết vĩnh viễn `.\tests\atoms\test_arch_guard.py` bằng `_check_anti_packing` (cấm `;` qua `tokenize`, cấm IIFE lambda qua `ast`, cấm single-line compound suite, mọi dòng body `<= 140` cột) và DFS 3 màu cấm cycle nội tầng.
 
 ### 2.2. Toàn Bộ 10 Bugs Đã Tìm & Vá Trong M7 Round 1
 
@@ -114,7 +114,7 @@
 
 ### 3.1. Toàn Bộ 10 Bugs Đã Tìm & Vá Trong M7 Round 2 (+ Surgical Fix `RC09` SSE)
 
-| # | Vị trí (`d:\Code\nh-router\...`) | Nguyên nhân gốc (Root Cause) | Giải pháp đã áp dụng | Regression Test(s) |
+| # | Vị trí (`.\...`) | Nguyên nhân gốc (Root Cause) | Giải pháp đã áp dụng | Regression Test(s) |
 |---:|---|---|---|---|
 | **1** | `app/atoms/L0_foundation/crypto_aead/atom.py:28,171-174` | `_RE_BEARER_SECRET` bôi đen cả từ tiếng Anh `>=6` ký tự đứng sau `Basic`/`Bearer`/`ApiKey` (`"Basic authentication failed"` → `"Basic [REDACTED] failed"`) | Thêm `_is_cred_like()` yêu cầu chữ số/ký tự đặc biệt/bullet/chuyển đổi hoa-thường trước khi redact | `tests/atoms/test_L0_crypto_aead.py::test_m7_r2_bug1_prose_after_auth_scheme_preserved` |
 | **2** | `app/atoms/L3_protocol_bridge/outbound_wire_headers/atom.py:30-38,184-240` | CTL trong `anthropic-version`/`anthropic-beta` gây `httpx.LocalProtocolError` (`502` failover); non-ASCII gây `UnicodeEncodeError` (`500`) | Thêm `_is_clean_ascii` & `_chk_inbound_hdr` trả `OutboundClientError(400, "invalid_header")`, vẫn giữ coalesce `Anthropic-Version` hợp lệ | `tests/atoms/test_L3_outbound_wire_headers.py::test_m7_r2_bug2_and_imp2_*` |
@@ -166,25 +166,25 @@ Theo chỉ thị ngày `2026-11-23` (*"tạm thời để lại vòng 3 - 5, m�
 ### 4.2. Các điểm chưa verify trong phiên chốt Docs cuối (`2026-11-23`)
 - **Frontend `ui/` Vitest & Vite build (`96/96` PASS, `149` modules):** lần chạy cuối tại **M6.2 (`2026-11-22`)**; từ đó tới cuối **M7 R2 + Docs Finalization (`2026-11-23`)** đã xác minh `git status --short ui/` rỗng (không file nào trong `ui/` bị chạm), chưa chạy lại `npx vitest run`.
 - **Full `618/618` E2E Suite:** lần chạy cuối ngay sau khi kết thúc chỉnh sửa code tại **M7 Round 2 Gate PASS (`2026-11-23`, `690.41s`)**; trong lượt Finalization chỉ sửa tài liệu (`*.md`), chỉ chạy lại bộ kiểm tra nhanh `tests/test_design_spec.py` + `tests/atoms/test_arch_guard.py` + `nhctl map/schema` + `ruff check` (theo đúng quy tắc Change-Aware Testing).
-- **`mock_lab` Internal Suite (`44/44`):** chạy nội bộ bên trong repo `D:\Code\protocol-bridge`, nằm ngoài scope E2E black-box `39/39` External của `nh-router`.
+- **`mock_lab` Internal Suite (`44/44`):** chạy nội bộ bên trong repo `<protocol-bridge>`, nằm ngoài scope E2E black-box `39/39` External của `nh-router`.
 - **`git commit` / `git push`:** chưa thực hiện theo đúng ràng buộc bàn giao.
 
 ### 4.3. Lệnh Copy-Paste Nếu Muốn Chạy Tiếp Vòng 3–5 Sau Này
 
 ```powershell
-cd d:\Code\nh-router
+cd .
 
 # 1. Xác nhận baseline M7 Round 2 hiện hữu còn nguyên vẹn
-C:\Python314\python.exe -m pytest -v tests/test_design_spec.py tests/atoms/test_arch_guard.py
-C:\Python314\python.exe -m app.cli --json map
-C:\Python314\python.exe -m ruff check --ignore F401 app/ tests/atoms/test_arch_guard.py
+python.exe -m pytest -v tests/test_design_spec.py tests/atoms/test_arch_guard.py
+python.exe -m app.cli --json map
+python.exe -m ruff check --ignore F401 app/ tests/atoms/test_arch_guard.py
 
 # 2. Chạy một atom khi triển khai Round 3 hoặc Round 4 (< 5s)
-C:\Python314\python.exe -m pytest -v tests/atoms/test_<layer>_<atom>.py tests/atoms/test_arch_guard.py
+python.exe -m pytest -v tests/atoms/test_<layer>_<atom>.py tests/atoms/test_arch_guard.py
 
 # 3. Chạy lại toàn bộ 618 tests + UI sau khi hoàn tất Round 3–5
-C:\Python314\python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/
-cd d:\Code\nh-router\ui; npx vitest run; npm run build; cd d:\Code\nh-router
+python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/
+cd .\ui; npx vitest run; npm run build; cd .
 ```
 
 ---

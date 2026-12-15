@@ -26,5 +26,5 @@ Xây dựng bản tóm tắt cấu trúc wire 4 chặng Zero-Content (`Client Re
 - Nếu không có active `RequestEventCollector` trong `contextvars`, `record_wire_trace_event()` vẫn trả về payload đã ẩn danh an toàn mà không ném ngoại lệ.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_wire_trace_recorder.py tests/atoms/test_arch_guard.py -k "not b10 and not b5"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_wire_trace_recorder.py tests/atoms/test_arch_guard.py -k "not b10 and not b5"`
 - Passed: `5/5` (`test_L3_wire_trace_recorder.py`) PASS (`2026-11-27`, `atom.py` `246` dòng `<= 250`)

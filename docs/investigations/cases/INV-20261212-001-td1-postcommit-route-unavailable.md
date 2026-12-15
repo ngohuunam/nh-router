@@ -7,7 +7,7 @@
 | Request chính | `req-da545e1bb7d04b4d9198d3429933cee2`; `trc-da545e1bb7d04b4d9198d3429933cee2`; `RL36137`, `ATT43892..43894`, diagnostics `101247..101254` |
 | Session / Turn | `530e26e4-f66c-4b00-ad80-145758558751` / router `turn_4_c72b5573` |
 | Client / Template | `cli-zcode` / `tpl-zcode`, request `VISION`, routing version `56` |
-| Provider / Leg / Model | `prov-api-trungdungth-top` / `td-1` / `deepseek-v4.1-flash`; `openai_responses → openai_responses`, tap thực tế `true` |
+| Provider / Leg / Model | `prov-example-relay` / `td-1` / `deepseek-v4.1-flash`; `openai_responses → openai_responses`, tap thực tế `true` |
 | Router | `/health` lúc điều tra: `0.7.15`, routing `56`, catalog revision `459`; startup gần nhất `2026-12-11T18:03:47.888Z` ghi `0.7.15` |
 | Phán quyết | `UPSTREAM_PROXY_RELAY_DRIFT` — terminal upstream báo tuyến không khả dụng; `EXPECTED_ROUTING_BEHAVIOR` — live sau commit dừng; bằng chứng client có `CLIENT_INBOUND_ISSUE` về tương thích phân loại/retry sau partial output |
 | Phạm vi bằng chứng | Cutoff SQLite `RL36158`, một read transaction `mode=ro`; 10 trước + 9 sau cùng session và td-1; không dùng request khác session thay mẫu |
@@ -30,11 +30,11 @@ Các **19 lượt lân cận đều thành công** trên cùng td-1/key. Cache b
 
 ## 2. Lệnh tái hiện & truy vấn kiểm chứng
 
-Từ workspace `D:/Code/nh-router`; các lệnh sau chỉ đọc log, không gửi model request:
+Từ workspace `.`; các lệnh sau chỉ đọc log, không gửi model request:
 
 ```powershell
-C:/Python314/python.exe -m app.cli --json logs trace req-da545e1bb7d04b4d9198d3429933cee2
-C:/Python314/python.exe -m app.cli --json logs diagnostics --request-id req-da545e1bb7d04b4d9198d3429933cee2
+python.exe -m app.cli --json logs trace req-da545e1bb7d04b4d9198d3429933cee2
+python.exe -m app.cli --json logs diagnostics --request-id req-da545e1bb7d04b4d9198d3429933cee2
 ```
 
 Truy vấn Python dùng `sqlite3.connect(f'file:{Path(get_settings().db_path).as_posix()}?mode=ro', uri=True)`, `row_factory=sqlite3.Row`, `BEGIN` để giữ snapshot, rồi `rollback/close`; chỉ SELECT/PRAGMA đọc. Không mở secret columns, không giải mã credential.
@@ -62,7 +62,7 @@ GROUP BY a.provider_id,a.leg_id,a.error_code;
 SELECT snapshot_json FROM routing_versions WHERE version=56;
 ```
 
-Client receipt đọc bằng phép chiếu JSON chỉ giữ timestamp/event/session/internal request ID, URL, status, counters, error code/message của incident; không in payload, headers hoặc cấu hình token. Nguồn [log ZCode](</C:/Users/ngohu/.zcode/cli/log/zcode-2026-12-12.jsonl#L14664>), chi tiết ở §3.4. Log client không có exact router `req-...`; liên kết bằng session + headers/commit + exact provider ID trong cause, không gọi là direct router-ID join.
+Client receipt đọc bằng phép chiếu JSON chỉ giữ timestamp/event/session/internal request ID, URL, status, counters, error code/message của incident; không in payload, headers hoặc cấu hình token. Nguồn [log ZCode](</<user-home>/.zcode/cli/log/zcode-2026-12-12.jsonl#L14664>), chi tiết ở §3.4. Log client không có exact router `req-...`; liên kết bằng session + headers/commit + exact provider ID trong cause, không gọi là direct router-ID join.
 
 ## 3. Số liệu thực đo & chuỗi lân cận
 
@@ -85,7 +85,7 @@ Observer `anomalies=[]`, `healed_frames=0`, `ok=true`; không sequence regressio
 
 ### 3.2 Cùng session và td-1, cutoff36158
 
-Giờ dưới đây là lúc chốt request log, UTC+7. `provider_request_id` rỗng ở tất cả mẫu. Cùng fingerprint `d060ccfb92730aa8`, không lưu secret/key plaintext.
+Giờ dưới đây là lúc chốt request log, UTC+7. `provider_request_id` rỗng ở tất cả mẫu. Cùng fingerprint `d060…`, không lưu secret/key plaintext.
 
 | RL | Giờ +07 | HTTP | Input | Cached | Cache % | Latency s |
 |---|---|---:|---:|---:|---:|---:|
@@ -127,7 +127,7 @@ Mười success trước và năm success đầu sau target cũng có8ảnh/7825
 
 ### 3.4 Receipt client thực tế
 
-Nguồn [log ZCode](</C:/Users/ngohu/.zcode/cli/log/zcode-2026-12-12.jsonl#L14664>), internal request `a36fa31b-aaa9-4741-a89a-6ac1991570c0`, query `01a26a24-926a-7270-b722-6f6713dfcf75`, client turn `turn_7c7d0c8b-75d6-4e5f-9d8e-902938c5f1d2`, UUID session khớp router.
+Nguồn [log ZCode](</<user-home>/.zcode/cli/log/zcode-2026-12-12.jsonl#L14664>), internal request `a36fa31b-aaa9-4741-a89a-6ac1991570c0`, query `01a26a24-926a-7270-b722-6f6713dfcf75`, client turn `turn_7c7d0c8b-75d6-4e5f-9d8e-902938c5f1d2`, UUID session khớp router.
 
 - Dòng14664..14666: request/fetch started `12:14:53.879..12:14:54.051Z`.
 - Dòng14667: headers HTTP**200**, `12:15:07.226Z`, sau router commit2ms; dòng14668 first_content `.228Z`.
@@ -149,7 +149,7 @@ Source HEAD `68c0b0c8b8b3924499d710d656abfe578a96bed6`; Graphify index cùng HEA
 - [Shield](../../../app/atoms/L3_protocol_bridge/stream_precommit_shield/atom.py):16chunks/4096B, reasoning thật mở `non_holdable`; target held1069B chưa chạm cap. Tăng byte cap không giúp sự kiện mở vì nội dung.
 - [Terminal classifier](../../../app/atoms/L3_protocol_bridge/stream_terminal_error/atom.py): structured code `upstream_error` là bằng chứng transient sau denial/auth/quota/policy/invalid precedence; message tiếng Trung riêng lẻ không đủ để coi mọi error là retryable.
 - [Budget failure_policy](../../../app/atoms/L3_protocol_bridge/stream_recovery_budget/atom.py#L67): terminal transient/server_error có thể retry cùng `(leg_id,cred_id)` trước next_leg nếu buffered được chọn và còn budget; `max_retries=1` chỉ hai dispatch tổng, không thêm fallback vô hạn.
-- Liên-repo [translator](</D:/Code/protocol-bridge/src/protocol_bridge/turn_state.py>) parse/observe cả tap/replay; [observer](</D:/Code/protocol-bridge/src/protocol_bridge/wire_trace.py>) kiểm sequence riêng với terminal failure. Tap success giữ bytes, terminal lỗi được router thay; replay qua StreamEmitter và unalias. Không ignore event:error hoặc warning.
+- Liên-repo [translator](</<protocol-bridge>/src/protocol_bridge/turn_state.py>) parse/observe cả tap/replay; [observer](</<protocol-bridge>/src/protocol_bridge/wire_trace.py>) kiểm sequence riêng với terminal failure. Tap success giữ bytes, terminal lỗi được router thay; replay qua StreamEmitter và unalias. Không ignore event:error hoặc warning.
 
 Kiểm chứng offline hai mode và focused suite được ghi ở §8; không dùng fixture thay raw SSE incident hoặc receipt SDK.
 
@@ -201,14 +201,14 @@ Kiểm chứng offline hai mode và focused suite được ghi ở §8; không d
 
 - Trace/diagnostics target: diagnostics101247..101254, upstreamATT43894. JSONL router chỉ lặp2gate warnings ở cả main/error file; không tính4dòng là4sự cố.
 - SQLite đọc một snapshot cutoff36158; saved metadata gồm19neighbors, session/global aggregates,3stageVision/commit/wire timelines. Các script/evidence tạm nằm ngoài repo trong Temp, không chứa body ảnh/headers/secrets; hồ sơ này giữ số liệu phục vụ tra cứu sau.
-- Client evidence: [log ZCode](</C:/Users/ngohu/.zcode/cli/log/zcode-2026-12-12.jsonl#L14664>),14664..14676; exact cause/provider ID và headers/commit corroborate. Không lấy receipt pi-ai của hồ sơ khác thay ZCode.
+- Client evidence: [log ZCode](</<user-home>/.zcode/cli/log/zcode-2026-12-12.jsonl#L14664>),14664..14676; exact cause/provider ID và headers/commit corroborate. Không lấy receipt pi-ai của hồ sơ khác thay ZCode.
 - Focused suite chạy trên working tree hiện hành: **201 passed in44.06s**. Lệnh:
 
 ```powershell
-C:/Python314/python.exe -B -m pytest -q -p no:cacheprovider tests/atoms/test_L3_stream_terminal_error.py tests/atoms/test_L3_stream_recovery_budget.py tests/atoms/test_L3_stream_precommit_shield.py tests/atoms/test_L3_stream_live_sse.py tests/atoms/test_L3_stream_buffered_recovery.py tests/integration/test_stream_recovery_contract.py --basetemp=C:/Users/ngohu/AppData/Local/Temp/nh-stream-check-da545-tests --tb=short
+python.exe -B -m pytest -q -p no:cacheprovider tests/atoms/test_L3_stream_terminal_error.py tests/atoms/test_L3_stream_recovery_budget.py tests/atoms/test_L3_stream_precommit_shield.py tests/atoms/test_L3_stream_live_sse.py tests/atoms/test_L3_stream_buffered_recovery.py tests/integration/test_stream_recovery_contract.py --basetemp=<user-home>/AppData/Local/Temp/nh-stream-check-da545-tests --tb=short
 ```
 
-- **6 exact-message probes PASS**: tap/replay × live/provider-success/provider-repeat-failure, `httpx.MockTransport`, SQLite tạm; chặn socket connect thật sau khi Windows asyncio loop khởi tạo. [Probe](</C:/Users/ngohu/AppData/Local/Temp/nh_stream_da545_probe.py>), [receipt](</C:/Users/ngohu/AppData/Local/Temp/nh-da545-offline-9zd_eatb/receipt.json>), mỗi case có failure-input/downstream SSE trong thư mục receipt. Fixture tổng hợp giữ420events,372reasoning/38arguments và exact terminal/message; **không khớp hoàn toàn thứ tự/lifecycle live**: fixture thêm in_progress, đặt reasoning done trước function call và thiếu tool output_item.done; sequence0..419 là synthetic, không phải sequence quan sát. Dùng để kiểm cơ chế, không coi byte-replay target.
+- **6 exact-message probes PASS**: tap/replay × live/provider-success/provider-repeat-failure, `httpx.MockTransport`, SQLite tạm; chặn socket connect thật sau khi Windows asyncio loop khởi tạo. [Probe](</<user-home>/AppData/Local/Temp/nh_stream_da545_probe.py>), [receipt](</<user-home>/AppData/Local/Temp/nh-da545-offline-9zd_eatb/receipt.json>), mỗi case có failure-input/downstream SSE trong thư mục receipt. Fixture tổng hợp giữ420events,372reasoning/38arguments và exact terminal/message; **không khớp hoàn toàn thứ tự/lifecycle live**: fixture thêm in_progress, đặt reasoning done trước function call và thiếu tool output_item.done; sequence0..419 là synthetic, không phải sequence quan sát. Dùng để kiểm cơ chế, không coi byte-replay target.
 
 | Probe offline | Tap thực/alias map | Dispatch | Kết quả |
 |---|---|---:|---|
@@ -221,7 +221,7 @@ Classifier exact code trả `(502,"server_error")`; chỉ message tiếng Trung 
 
 Hai lỗi ban đầu của **probe tạm**, không phải production/tests repo: socket guard chặn Windows socketpair khởi tạo loop; assertion replay quá hẹp đòi trigger chỉ có delta dù emitter ghép lifecycle. Đã sửa probe và chạy đủ6cases; không sửa source/assertions của repository.
 
-- Guard tài liệu/version sau lưu hồ sơ/chỉ mục: `C:/Python314/python.exe -B -m pytest -v tests/test_design_spec.py` → **15 passed in1.31s**, gồm version sync và investigation cases/index sync. Kiểm bổ sung:9mục đúng thứ tự, local links tồn tại, hồ sơ không trailing whitespace. Không cộng201tests và6probes thành full-suite.
+- Guard tài liệu/version sau lưu hồ sơ/chỉ mục: `python.exe -B -m pytest -v tests/test_design_spec.py` → **15 passed in1.31s**, gồm version sync và investigation cases/index sync. Kiểm bổ sung:9mục đúng thứ tự, local links tồn tại, hồ sơ không trailing whitespace. Không cộng201tests và6probes thành full-suite.
 - Lượt diff-check đầu phát hiện tool edit chuyển INDEX sang CRLF, làm Git báo trailing whitespace trên mọi dòng. Đã chuẩn hóa lại LF cho hai Markdown của phiên, giữ nguyên nội dung/hard-break lịch sử; kiểm diff cuối ghi nhận riêng. Không thay cấu hình Git để bỏ qua warning.
 
 Tiền lệ: [INV-20261207-003](INV-20261207-003-td1-postcommit-smart-route-stream-failure.md) cùng message nhưng Chat→Responses/replay và subtype smart_route khác; [INV-20261211-004](INV-20261211-004-xing9-transient-failure-harness-interruption.md) về client/server_error, phạm vi shared recovery và provider-toggle0.7.15. Không áp sequence regression/330s timeout của XING lên target này.

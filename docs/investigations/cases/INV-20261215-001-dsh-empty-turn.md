@@ -27,8 +27,8 @@ with zstd.open(p,'rb') as f:
               'degenerated again' in str(s))
 for key, value in [('session_id',sid), ('leg_id','KEYRUO-1')]:
     for row in c.execute(f'''select id,status_code,cached_tokens,input_tokens,substr(prefix_hash,1,8),round(latency_ms),substr(provider_request_id,1,10),drift_count from request_logs where {key}=? and id<=46322 order by id desc limit 12''',(value,)): print(row)
-'@ | C:\Python314\python.exe -
-C:\Python314\python.exe -m app.cli --json logs trace req-8472ec6579d2407ca275aa4347ad6ec9 --full
+'@ | python.exe -
+python.exe -m app.cli --json logs trace req-8472ec6579d2407ca275aa4347ad6ec9 --full
 ```
 
 Trong nhật ký cục bộ `~/.local/state/billion-context/bili.log`, lọc theo ID phiên và `degenerate terminal turn`, `headroom`, `acp-usage`. Nhật ký có thể đã xoay vòng.

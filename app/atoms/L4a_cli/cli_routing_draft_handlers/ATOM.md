@@ -19,5 +19,5 @@ Các handler thực thi cho `nhctl state show`, `draft create`, 13 thao tác nh�
 - Chỉ gọi `notify_daemon_reload()` sau khi đóng `conn` trên `commit` / `undo` / `apply --commit`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_routing_draft_handlers.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4a_cli_routing_draft_handlers.py`
 - Passed: `2/2` PASS (`atom.py`: `244` lines)

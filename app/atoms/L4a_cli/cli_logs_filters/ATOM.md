@@ -21,5 +21,5 @@ Xuất khẩu trong `__init__.py` (`__all__`):
 - Mọi giá trị cờ không hợp lệ (`--since`/`--until`, `--cache-status`, `--severity`, `--status-code`, `--config-version`, `--sort-by`, `--min-turn-requests`, v.v.) ném `CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", ...)` (exit code `2`).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_logs_filters.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4a_cli_logs_filters.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `4/4` (`test_L4a_cli_logs_filters.py`) PASS

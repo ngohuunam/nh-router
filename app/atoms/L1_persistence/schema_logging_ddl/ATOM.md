@@ -26,5 +26,5 @@ Lưu trữ DDL cho 3 bảng log mới (`schema_migrations`, `diagnostic_events`,
 - Không import từ `schema_statements` để giữ DAG 1 chiều (`schema_statements -> schema_logging_ddl`).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_schema_logging_ddl.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_schema_logging_ddl.py tests/atoms/test_arch_guard.py`
 - Passed: 1/1 (`test_L1_schema_logging_ddl.py`) PASS

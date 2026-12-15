@@ -27,7 +27,7 @@ for r in c.execute('''select r.id,r.session_id,r.config_version,r.leg_id,r.statu
  where r.id between 45731 and 45787 and r.client_id='cli-zcode' order by e.id'''): print(r)
 for v,j in c.execute('select version,snapshot_json from routing_versions where version between 104 and 106'):
     print(v,[(i.get('leg_id'),i.get('enabled',True)) for t in json.loads(j)['templates'] if t['id']=='tpl-zcode' for i in t['items']])
-'@ | C:\Python314\python.exe -
+'@ | python.exe -
 ```
 
 ## 3. Chuỗi lân cận

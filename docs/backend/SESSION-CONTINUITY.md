@@ -388,8 +388,8 @@ Rollout có kiểm soát:
 Lệnh:
 
 ```powershell
-C:\Python314\python.exe -m pytest -q tests/integration/test_continuity_incident.py
-C:\Python314\python.exe -m pytest -q tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/
+python.exe -m pytest -q tests/integration/test_continuity_incident.py
+python.exe -m pytest -q tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/
 ```
 
 | Nhóm | File | Số case |

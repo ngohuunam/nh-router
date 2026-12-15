@@ -20,5 +20,5 @@ Lưu DDL bảng và chỉ mục SQLite, hằng định danh client nội bộ (`
 - Bổ sung `turn_limit_scope` (`'turn'|'session'`) trên `providers`, `legs`, `leg_credentials`, `prior_session_turns INTEGER NOT NULL DEFAULT 0` trên `request_logs`, và trạng thái `'disabled'` trên `leg_credentials.status`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_schema_statements.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_schema_statements.py`
 - Passed: `2/2` (`test_L1_schema_statements.py`)

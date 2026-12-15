@@ -19,6 +19,6 @@ Tính toán sai khác ngữ nghĩa (`DiffResult`: danh sách dòng tóm tắt ti
 - Đánh dấu `is_destructive=True` khi xóa template, làm rỗng chuỗi leg của template cũ, tắt leg/block capability đang allow, xóa client, hoặc gỡ gán client đang bật.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_draft_diff_engine.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_draft_diff_engine.py`
 - Passed: `5/5` (`test_L2_draft_diff_engine.py`) (`atom.py` `209` lines)
 - Chưa verify: Chạy kèm `test_arch_guard.py` sau khi M2/M3/M4 hoàn tất.

@@ -24,7 +24,7 @@ Cung cấp bảng enum dùng chung cho catalog (`_ENUMS`, `_enum`), bộ trộn 
 - `extra.buffered_stream_recovery` (cả `extra` và `extra_json`) chỉ nhận `bool`; `null`, chuỗi, số kể cả `0/1`, list/object ném `CatalogValidationError`. Thiếu khóa giữ absent (mặc định runtime false), update partial giữ giá trị hiện tại; `false` được lưu tường minh và không xóa các khóa khác.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command từ repo root `D:/Code/nh-router`: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_catalog_policy.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command từ repo root `.`: `python.exe -m pytest -v tests/atoms/test_L1_repo_catalog_policy.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `8/8` (`test_L1_repo_catalog_policy.py`, 2026-12-11); `atom.py`: `250` lines.
 - RED trước sửa production: test merge từ chối non-bool thất bại; GREEN kiểm tra create/update, giữ unrelated extra và explicit false.
 - Chưa verify: DB/runtime live; B10 loại khỏi lệnh vì UI do agent khác phụ trách.

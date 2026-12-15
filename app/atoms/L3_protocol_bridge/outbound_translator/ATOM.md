@@ -35,10 +35,10 @@ Dịch request theo từng cặp `(leg x credential)` bên trong vòng lặp fai
 - `issuer_scope="provider"` chỉ hợp lệ khi toàn bộ leg/credential của provider dùng chung 1 ranh giới org/issuer upstream (như `mock_lab`); mặc định luôn dùng `f"{leg_id}:{cred_id}"`. Khi `allow_mock=True`, `_resolve_mock_headers` chỉ strip khoảng trắng ngang `" \t"` (`str(rv).strip(" \t")`) rồi chuẩn hóa đồng nhất `X-Mock-Org`/`X-Mock-Scenario` cho cả `issuer_id` và `headers`, từ chối ký tự điều khiển ASCII (`ord(c) < 32` hoặc `127`, kể cả `\r`/`\n`/`\x1f` ở đầu/cuối hoặc đứng một mình) và header lặp khác giá trị bằng `OutboundClientError` (`400`); khi `NH_PASSTHROUGH_MOCK_HEADERS=0` (`allow_mock=False`), `X-Mock-Org` và `X-Mock-Scenario` bị bỏ qua/tước hoàn toàn khỏi cả `issuer_id` và `headers`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_outbound_translator.py tests/atoms/test_arch_guard.py`
-- Command: `C:\Python314\python.exe -m pytest -q tests/atoms/test_L3_outbound_translator.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_outbound_translator.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -q tests/atoms/test_L3_outbound_translator.py`
 - Passed: `28/28` (includes the expired/fresh snapshot-only Codex refresh regression), verified 2026-12-02.
-- Guard command: `C:\Python314\python.exe -m pytest -q tests/atoms/test_L3_outbound_translator.py tests/atoms/test_L3_codex_token_refresh.py tests/atoms/test_arch_guard.py -k "not test_b8_no_monkeypatch_empty_tests_or_skip_abuse and not test_b10_ui_untouched"`
+- Guard command: `python.exe -m pytest -q tests/atoms/test_L3_outbound_translator.py tests/atoms/test_L3_codex_token_refresh.py tests/atoms/test_arch_guard.py -k "not test_b8_no_monkeypatch_empty_tests_or_skip_abuse and not test_b10_ui_untouched"`
 - Guard result: `43 passed, 2 deselected` (exit 0). The excluded repository-wide checks currently flag a pre-existing `pytest.skip()` in `tests/atoms/test_L2_antigravity_surface_sync.py` and existing dirty UI files.
 
 ## Audit regression contract (2026-12-02)

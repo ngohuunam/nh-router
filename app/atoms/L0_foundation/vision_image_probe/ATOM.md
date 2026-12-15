@@ -38,7 +38,7 @@ Chỉ trả đúng 7 keys:
 
 ## 4. Kiểm chứng
 
-- RED: `C:/Python314/python.exe -m pytest -q tests/atoms/test_L0_vision_image_probe.py` => exit 2 / ImportError API chưa tồn tại, trước implementation.
+- RED: `python.exe -m pytest -q tests/atoms/test_L0_vision_image_probe.py` => exit 2 / ImportError API chưa tồn tại, trước implementation.
 - GREEN: cùng lệnh => 58 passed (1.33s); `git diff --check` đúng scope => exit 0.
 - Passed: 58/58
 - `atom.py`: 180 dòng, không import sibling/higher layer; header 4 dòng và export tường minh.

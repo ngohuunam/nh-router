@@ -7,7 +7,7 @@
 | **Request chính** | `req-04b0b509e5c644a68fc6f73c1302dc66`; `RL 9374`, `ATT 11413`, diagnostics `18375–18376` |
 | **Chuỗi liên quan** | Toàn session 32 requests; 31 trên `XING-2` (26 thành công, 5 lỗi); đối chiếu sâu 10 request trước và toàn bộ 6 request sau, gồm 5 request sau cùng leg |
 | **Session / Turn** | `d8489b6d-42c4-4bb8-a27f-4b0c21bb7729` / `turn_1_8ef64faf` |
-| **Client / Template / Leg / Provider** | `cli-zcode` / `tpl-code-auditor` / `XING-2` / `prov-xingchi-api` / `gpt-6.1-sol`; `openai_responses → openai_responses` |
+| **Client / Template / Leg / Provider** | `cli-zcode` / `tpl-code-auditor` / `XING-2` / `prov-example-relay` / `gpt-6.1-sol`; `openai_responses → openai_responses` |
 | **Mã lỗi / Cảnh báo** | Kết quả log `502`, `stream_error`, `upstream_error`; `WARNING NH_WIRE_ANOMALY`, `non_monotonic_sequence_number`, stage `upstream_mid_stream` |
 | **Phiên bản Router lúc xảy ra** | Chưa xác minh version tiến trình live tại thời điểm request. Source đối chiếu `0.7.3`, HEAD `da69257c239fb63dc36fc17d1f0c5eb993d8608b`; routing snapshot `43` |
 | **Phán quyết** | `UPSTREAM_PROXY_RELAY_DRIFT` (`KEEP_WARNING`); lỗi do upstream phát `response.failed`, nguyên nhân nội bộ upstream chưa xác định. Stop sau commit và cooldown sau 3 lỗi là hành vi đúng thiết kế |
@@ -27,8 +27,8 @@ Cache thấp đã xuất hiện trước lỗi: 10 lượt sát trước có t�
 Các lệnh sau chỉ đọc log và metadata; không gọi lại provider:
 
 ```powershell
-C:\Python314\python.exe -m app.cli --json logs trace req-04b0b509e5c644a68fc6f73c1302dc66
-C:\Python314\python.exe -m app.cli --json logs diagnostics --request-id req-04b0b509e5c644a68fc6f73c1302dc66
+python.exe -m app.cli --json logs trace req-04b0b509e5c644a68fc6f73c1302dc66
+python.exe -m app.cli --json logs diagnostics --request-id req-04b0b509e5c644a68fc6f73c1302dc66
 ```
 
 Truy vấn toàn bộ session với SQLite read-only, lấy cả `provider_request_id`, key fingerprint, prefix và từng timeline SSE:
@@ -53,7 +53,7 @@ for row in conn.execute('''
 ''', (sid,)):
  print(json.dumps(dict(row), ensure_ascii=False))
 conn.close()
-'@ | C:\Python314\python.exe -
+'@ | python.exe -
 ```
 
 Đã đọc allowlist cấu hình từ `routing_versions.snapshot_json` phiên bản `43` và catalog hiện tại; không dump snapshot, không đọc/giải mã secret, không ghi DB live. Đã quét metadata hai JSONL hiện có: mỗi file 10,325 bản ghi, đến `2026-12-03T12:07:44.354Z`, không có correlation request chính; không suy ra request không tồn tại từ sự vắng mặt đó.
@@ -64,7 +64,7 @@ conn.close()
 
 - `request_logs.latency_ms=189522.6779`, `attempt.latency_ms=189497.8110`; một attempt, action `stop`.
 - `provider_request_id`: `f1e37fc7b8c922f07edbafa5e75cdd74, 4e5fdc44-deed-47ba-9f77-af02bc7e6e43`. Trường log chứa hai ID, chưa xác minh ý nghĩa từng hop.
-- Key fingerprint `e2137ebb583010fa`, prefix hash `252862226b75e23ed248cdc9d011f831`; toàn 31 request `XING-2` chỉ có một giá trị mỗi loại.
+- Key fingerprint `e213…`, prefix hash `252862226b75e23ed248cdc9d011f831`; toàn 31 request `XING-2` chỉ có một giá trị mỗi loại.
 - Stage request: client 131 items (`19 message / 46 function_call / 46 function_call_output / 20 reasoning`), upstream 129 items (`17 / 46 / 46 / 20`), cả hai `schema_ok=true`. Metadata không chứa nội dung hai message khác biệt; chưa quy kết nội dung bị cắt hay lỗi dịch.
 - Upstream: 7 frames, terminal có mặt, `has_usage=false`, `healed_frames=0`, anomaly duy nhất `Responses sequence_number regressed (0 <= 3)`.
 - Client: `stream_tap_passthrough`, `stream_started=true`, 7 frames. `schema_ok=true` ở client stage không phải xác nhận sequence đã được sửa; tap stage không có observer client độc lập.
@@ -137,7 +137,7 @@ Quét lịch sử tìm thêm 8 request `XING-5` có `non_monotonic_sequence_numb
 
 ## 4. Truy vết mã nguồn Liên-Repo & Phân tích cơ chế
 
-Source `nh-router` được đối chiếu với graph tại đúng HEAD `da69257c239fb63dc36fc17d1f0c5eb993d8608b`. `protocol-bridge` dùng editable import tại `D:/Code/protocol-bridge/src/protocol_bridge/`, HEAD `9ea832c075b949362717e73896078ed97bdfe9d7`; checkout có thay đổi sẵn ở các file OpenAI Chat/test liên quan, không sửa trong phiên này. Không coi HEAD đó là toàn bộ trạng thái working tree của bridge.
+Source `nh-router` được đối chiếu với graph tại đúng HEAD `da69257c239fb63dc36fc17d1f0c5eb993d8608b`. `protocol-bridge` dùng editable import tại `<protocol-bridge>/src/protocol_bridge/`, HEAD `9ea832c075b949362717e73896078ed97bdfe9d7`; checkout có thay đổi sẵn ở các file OpenAI Chat/test liên quan, không sửa trong phiên này. Không coi HEAD đó là toàn bộ trạng thái working tree của bridge.
 
 - `app/atoms/L3_protocol_bridge/stream_precommit_shield/atom.py:148`: `PreCommitSseShield.accept()` chỉ giữ chunk khi holdable **và** còn ngân sách 16 chunk / 4096 byte; vượt một ngưỡng hoặc gặp dữ liệu có thể commit thì `self.committed=True`, xả buffer. Số frame ít hơn 16 không đảm bảo chưa commit; chunk không đồng nghĩa SSE event.
 - `response.output_item.added` kiểu function call có thể commit; added/done kiểu reasoning có thể giữ. Vì metadata live không lưu `item.type`, byte count hay chunk boundaries, **chưa xác định frame/nguyên nhân commit của RL 9374**.
@@ -145,7 +145,7 @@ Source `nh-router` được đối chiếu với graph tại đúng HEAD `da6925
 - `app/atoms/L3_protocol_bridge/wire_trace_recorder/atom.py:219`: trace stage client tap là metadata tổng hợp, không phải client sequence validator độc lập. `NH_WIRE_ANOMALY` cần giữ ngay cả khi stage client `schema_ok=true`.
 - `app/atoms/L2_domain/stream_health_guard/atom.py`: guard đếm theo `(leg_id, cred_id)`, cửa sổ 900s, ngưỡng 3, cooldown tăng `45 → 90 → 180s`; success ngắn dưới 60s không xóa ngay lịch sử lỗi dài. Diagnostic live xác nhận ngưỡng đầu đã hoạt động.
 
-Đối chiếu chi tiết bridge: `D:/Code/protocol-bridge/src/protocol_bridge/__init__.py:402` chọn tap khi cùng protocol và không unalias tools; `D:/Code/protocol-bridge/src/protocol_bridge/turn_state.py:430` parse/observe rồi tap trả dòng gốc, `D:/Code/protocol-bridge/src/protocol_bridge/turn_state.py:467` đặt upstream `allow_heal=False`. `D:/Code/protocol-bridge/src/protocol_bridge/stream_responses.py:204` nhận failure và đặt terminal error ở dòng 217–220; `D:/Code/protocol-bridge/src/protocol_bridge/wire_trace.py:380` ghi sequence regression, `D:/Code/protocol-bridge/src/protocol_bridge/wire_trace.py:581` đánh dấu terminal cả khi failure. Replay phát `event:error` ở `D:/Code/protocol-bridge/src/protocol_bridge/stream_responses.py:399`, tự cấp sequence tăng ở `D:/Code/protocol-bridge/src/protocol_bridge/stream_responses.py:618`; không chữa failure upstream.
+Đối chiếu chi tiết bridge: `<protocol-bridge>/src/protocol_bridge/__init__.py:402` chọn tap khi cùng protocol và không unalias tools; `<protocol-bridge>/src/protocol_bridge/turn_state.py:430` parse/observe rồi tap trả dòng gốc, `<protocol-bridge>/src/protocol_bridge/turn_state.py:467` đặt upstream `allow_heal=False`. `<protocol-bridge>/src/protocol_bridge/stream_responses.py:204` nhận failure và đặt terminal error ở dòng 217–220; `<protocol-bridge>/src/protocol_bridge/wire_trace.py:380` ghi sequence regression, `<protocol-bridge>/src/protocol_bridge/wire_trace.py:581` đánh dấu terminal cả khi failure. Replay phát `event:error` ở `<protocol-bridge>/src/protocol_bridge/stream_responses.py:399`, tự cấp sequence tăng ở `<protocol-bridge>/src/protocol_bridge/stream_responses.py:618`; không chữa failure upstream.
 
 Nhánh sau commit tại `app/atoms/L3_protocol_bridge/stream_live_sse/atom.py:99` và handoff `app/atoms/L3_protocol_bridge/upstream_stream_outcome/atom.py:145` không thực hiện network retry. Finalizer `app/atoms/L3_protocol_bridge/stream_precommit_shield/atom.py:212` dùng effective class `stream_error` nếu không có custom rule; dòng 236 ghi burst cho non-aborted failure. Probe finalizer cô lập `db_path=None`, generic upstream_error, duration `189.5s`: kết quả `stop/502`; lỗi liên tiếp cho cooldown `0,0,45,90,180s`. Các probe không ghi DB.
 
@@ -190,7 +190,7 @@ Probe chứng minh cơ chế có thể xảy ra, **không tái hiện byte-for-b
 - Giữ ngưỡng burst `3 / 900s` và `45 → 90 → 180s`; đã có bằng chứng hoạt động, không hạ ngưỡng vì 1–2 lỗi.
 - Giữ `NH_WIRE_ANOMALY` và observer sequence; không thêm event/error vào ignore list. Replay đánh lại sequence không loại bỏ nhu cầu quan sát upstream.
 
-**Đã thực hiện:** tra tiền lệ, CLI trace/diagnostics, SQL read-only toàn session và lịch sử warning, đọc allowlist snapshot 43, đối chiếu source đúng HEAD, probe tổng hợp hai tap mode, lập hồ sơ và cập nhật INDEX/SPEC/CHANGELOG. Không thay source, routing, live DB, credential, service hoặc payload người dùng. Không cần version bump cho phiên chỉ sửa tài liệu. Kiểm chứng P7: `C:\Python314\python.exe -m pytest -v tests/test_design_spec.py` đạt **15 passed in 2.08s**, gồm version single-source và đồng bộ investigation/index/spec. `git diff --check` không có lỗi whitespace; Git chỉ cảnh báo chuẩn hóa LF→CRLF cho INDEX. Không dùng kết quả này để tuyên bố đã sửa hoặc tái hiện upstream live.
+**Đã thực hiện:** tra tiền lệ, CLI trace/diagnostics, SQL read-only toàn session và lịch sử warning, đọc allowlist snapshot 43, đối chiếu source đúng HEAD, probe tổng hợp hai tap mode, lập hồ sơ và cập nhật INDEX/SPEC/CHANGELOG. Không thay source, routing, live DB, credential, service hoặc payload người dùng. Không cần version bump cho phiên chỉ sửa tài liệu. Kiểm chứng P7: `python.exe -m pytest -v tests/test_design_spec.py` đạt **15 passed in 2.08s**, gồm version single-source và đồng bộ investigation/index/spec. `git diff --check` không có lỗi whitespace; Git chỉ cảnh báo chuẩn hóa LF→CRLF cho INDEX. Không dùng kết quả này để tuyên bố đã sửa hoặc tái hiện upstream live.
 
 ## 7. Điều kiện dừng / Dấu hiệu hỏng (Khi nào phải mở lại thành Bug Fix)
 

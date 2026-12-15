@@ -6,9 +6,9 @@
 
 **Phiên bản:** `0.1.1-rules`  
 **Ngày lập:** `2026-11-20` (đã vá toàn bộ `AB-01`..`AB-10` và `AI-01`..`AI-10` từ `docs/ATOMIC-RULES-AUDIT-2026-11-20.md`)  
-**Trạng thái:** Bản quy chuẩn hoàn chỉnh đã đóng các lỗ hổng kiểm chứng thực nghiệm (`AB-01`..`AB-10`), sẵn sàng cho Pha 1 khởi tạo `d:\Code\nh-router\app\`.  
-**Repo mục tiêu:** `d:\Code\nh-router`  
-**Repo đối chiếu thực nghiệm:** `D:\Code\smart-ai-router` (v2.7.77)
+**Trạng thái:** Bản quy chuẩn hoàn chỉnh đã đóng các lỗ hổng kiểm chứng thực nghiệm (`AB-01`..`AB-10`), sẵn sàng cho Pha 1 khởi tạo `.\app\`.  
+**Repo mục tiêu:** `.`  
+**Repo đối chiếu thực nghiệm:** `<smart-ai-router>` (v2.7.77)
 
 ---
 
@@ -20,21 +20,21 @@ Tài liệu này quy định **luật tổ chức mã nguồn và bề mặt đi
 3. Kiến trúc **Agent-First / CLI-First**: CLI `nhctl` (`python -m app.cli`) là **bề mặt điều khiển SỐ 1 (Primary Surface)**; Web UI (`Lit + Vite`) và REST API (`/api/*`) là **bề mặt phụ (Secondary View)** phục vụ người dùng giám sát và thao tác trực quan trên cùng một Core Micro-Atoms.
 
 ### Tài liệu nguồn sự thật liên quan (đường dẫn tuyệt đối)
-- Quy tắc nạp tự động cho Agent ở gốc repo: `d:\Code\nh-router\AGENTS.md`
-- Kế hoạch thiết kế kỹ thuật Backend (`0.2.0-plan-rev2`): `d:\Code\nh-router\docs\BACKEND-PLAN.md`
-- Đặc tả tổng thể: `d:\Code\nh-router\SPEC.md`
-- Quyết định kiến trúc đã chốt: `d:\Code\nh-router\docs\DESIGN.md`
-- Bề mặt tool cho agent & hộp lệnh ⌘K: `d:\Code\nh-router\skills\routing-studio-agent\SKILL.md`
+- Quy tắc nạp tự động cho Agent ở gốc repo: `.\AGENTS.md`
+- Kế hoạch thiết kế kỹ thuật Backend (`0.2.0-plan-rev2`): `.\docs\BACKEND-PLAN.md`
+- Đặc tả tổng thể: `.\SPEC.md`
+- Quyết định kiến trúc đã chốt: `.\docs\DESIGN.md`
+- Bề mặt tool cho agent & hộp lệnh ⌘K: `.\skills\routing-studio-agent\SKILL.md`
 
 ---
 
-## 1. Số Đo Thật Từ Repo Cũ & Bài Học Anti-Regression (`D:\Code\smart-ai-router`)
+## 1. Số Đo Thật Từ Repo Cũ & Bài Học Anti-Regression (`<smart-ai-router>`)
 
-### 1.1. Số đo thật trên đĩa tại `D:\Code\smart-ai-router\app\` (đo ngày `2026-11-20`)
+### 1.1. Số đo thật trên đĩa tại `<smart-ai-router>\app\` (đo ngày `2026-11-20`)
 
 Kiểm đếm trực tiếp các file trọng yếu trong repo cũ cho thấy trần `650 dòng` vẫn khiến các file "atom" phình to thành monolith thu nhỏ, chứa nhiều hàm hỗn tạp:
 
-| File tại `D:\Code\smart-ai-router\app\` | Kích thước (bytes) | Số dòng thực tế (đo `2026-11-20`) | Vấn đề thực tế gặp phải |
+| File tại `<smart-ai-router>\app\` | Kích thước (bytes) | Số dòng thực tế (đo `2026-11-20`) | Vấn đề thực tế gặp phải |
 |---|---:|---:|---|
 | `adapters\upstream_atoms\stream_executor.py` | 35.444 | 629 | Sát trần 650 dòng, trộn vòng lặp SSE, đọc token usage, timeout TTFT và giải phóng socket |
 | `core\pm_atoms\wallet_probe.py` | 29.386 | 625 | Trộn đọc balance API, parser 402, test key bằng `/chat/completions`, và health ping |
@@ -62,7 +62,7 @@ Kiểm đếm trực tiếp các file trọng yếu trong repo cũ cho thấy tr
 | 4 | Xem Web UI / REST API là bề mặt chính; Agent muốn chỉnh cấu hình phải tự lắp payload `curl` hoặc nhờ người dùng click UI. | **CLI Agent-First (`nhctl`):** CLI `nhctl` (`python -m app.cli`) là bề mặt điều khiển **SỐ 1**. Mọi lệnh đều hỗ trợ `--json` (`schema_version`), mã thoát ngữ nghĩa (`0/2/3/4/5/6/7`), `next_suggested_commands`, 1-shot batch `nhctl draft apply`, `nhctl map --json` và tự xuất schema `nhctl schema --json`. Web UI là bề mặt phụ. |
 | 5 | Tách nhiều hàm DB thành nhiều atom rồi để từng atom tự gọi `conn.commit()`, gây gãy atomicity nếu thao tác gọi 3 atom liên tiếp bị lỗi ở bước 3. | **Unit-of-Work Transaction Boundary (`Tx:`):** Các `repo_*` trong `db_atoms/` chỉ nhận `conn: sqlite3.Connection` đang mở (`Tx: participant`) và **TUYỆT ĐỐI KHÔNG tự `commit()`**. Các hàm điều phối cấp lệnh và background/infra được whitelist tường minh (`Tx: owner`, vd `op_commit_and_undo.py`, `catalog_*_crud.py`, `maintenance_retention_60d.py`, `snapshot_store.py`) mới được mở `with storage.transaction() as conn:` (`BEGIN IMMEDIATE`) rồi thực hiện `Transaction-to-Snapshot` (`BI-02`). |
 | 6 | CLI sửa thẳng SQLite khi tiến trình Daemon Proxy (`nhctl serve`) đang chạy, làm `In-Memory RoutingSnapshot` của Daemon bị cũ và Web UI không nhận được SSE. | **Dual-Mode CLI Execution & Read-Only Reload Notify (§4.3):** CLI luôn ghi trực tiếp SQLite qua một single writer path (`BEGIN IMMEDIATE`), không forward lệnh ghi qua loopback; nếu Daemon đang chạy cùng DB (`db_path_realpath` + `process_start_time`), CLI gửi tín hiệu read-only `POST /api/internal/reload-snapshot` kèm `daemon_control_token` để Daemon cập nhật RAM Snapshot + bắn SSE `route_state_committed` ngay lập tức. |
-| 7 | Bê nguyên các file > 250 dòng từ `smart-ai-router` (`stream_executor.py` 629 dòng, `wallet_probe.py` 625 dòng...) sang `nh-router`. | **Phân rã trước khi kế thừa (§3.3):** Toàn bộ module kế thừa từ `smart-ai-router` phải cắt thành các Micro-Atom ≤ 250 dòng ngay khi đưa sang `d:\Code\nh-router\app\`. |
+| 7 | Bê nguyên các file > 250 dòng từ `smart-ai-router` (`stream_executor.py` 629 dòng, `wallet_probe.py` 625 dòng...) sang `nh-router`. | **Phân rã trước khi kế thừa (§3.3):** Toàn bộ module kế thừa từ `smart-ai-router` phải cắt thành các Micro-Atom ≤ 250 dòng ngay khi đưa sang `.\app\`. |
 
 ---
 
@@ -153,12 +153,12 @@ Hoặc dùng thẳng lệnh CLI tích hợp (không phụ thuộc shell): `nhctl
 
 ## 3. Cây Thư Mục Micro-Atom Đích & Bảng Phân Rã Module Kế Thừa
 
-### 3.1. Cây thư mục đầy đủ dự kiến của `d:\Code\nh-router\app\`
+### 3.1. Cây thư mục đầy đủ dự kiến của `.\app\`
 
 Tổng cộng dự kiến **76 Micro-Atoms** (`cli 9 + db 13 + auth 2 + classify 2 + gate 4 + error 5 + draft 11 + catalog 6 + billing 4 + assistant 2 + norm 8 + upstream 10`) + **9 Thin Facades** + **6 Thin HTTP API Adapters**, cấu trúc 2 cấp rõ ràng:
 
 ```text
-d:\Code\nh-router\
+.\
 ├── AGENTS.md                                      # Quy tắc nạp tự động cho mọi AI Agent vào workspace
 ├── docs\
 │   ├── ATOMIC-ARCHITECTURE-RULES.md               # Tài liệu này (Quy chuẩn A1-A8, CLI nhctl, Decomposition Map)
@@ -281,7 +281,7 @@ d:\Code\nh-router\
 
 ### 3.2. Bảng Phân Rã Bắt Buộc (Decomposition Map) cho các file `> 250 dòng` kế thừa từ `smart-ai-router`
 
-| File nguồn tại `D:\Code\smart-ai-router\app\` | Dòng thật | Phải tách thành các Micro-Atoms tại `d:\Code\nh-router\app\` (mỗi file ≤ 250 dòng) |
+| File nguồn tại `<smart-ai-router>\app\` | Dòng thật | Phải tách thành các Micro-Atoms tại `.\app\` (mỗi file ≤ 250 dòng) |
 |---|---:|---|
 | `adapters/upstream_atoms/stream_executor.py` | 629 | `up_stream_runner.py` (~180d) + `up_stream_sse_reader.py` (~180d) + `up_stream_usage_extractor.py` (~140d) + `up_stream_graceful_close.py` (61d) |
 | `adapters/upstream_atoms/non_stream_executor.py` | 558 | `up_non_stream_runner.py` (~160d) + `up_response_parser.py` (~150d) *(phần failover cũ bỏ, thay bằng `error_atoms`)* |
@@ -429,7 +429,7 @@ AI Agent reviewer độc lập được đề nghị kiểm tra kỹ **6 điểm
 
 ## 6. Mã Nguồn Mẫu Cho Bài Test Guard Tự Động (`tests/test_atomic_architecture.py`)
 
-Khi bắt đầu Pha 1 khởi tạo `d:\Code\nh-router\app\`, bài test sau sẽ được kích hoạt trong `tests/` để tự động chặn mọi vi phạm Rules `A1`–`A8`:
+Khi bắt đầu Pha 1 khởi tạo `.\app\`, bài test sau sẽ được kích hoạt trong `tests/` để tự động chặn mọi vi phạm Rules `A1`–`A8`:
 
 ```python
 """Guard kiểm chứng tự động 8 quy tắc Micro-Atom & CLI Agent-First (A1-A8)."""
@@ -540,7 +540,7 @@ def test_micro_atom_limits_headers_dag_and_tx() -> None:
 
 ### Lệnh kiểm thử copy-paste được
 ```powershell
-cd d:\Code\nh-router
+cd .
 python -m pytest -v
 ```
 Lệnh quét nhanh toàn bộ bản đồ Micro-Atom (đã kiểm chứng trên PowerShell 5.1 & pwsh):
@@ -552,7 +552,7 @@ Get-ChildItem app -Recurse -Filter *.py | Select-String -Pattern '^"""\[ATOM\]|C
 
 ## 7. Chưa làm / Chưa verify (tính tới `2026-11-20`)
 
-- **Chưa làm:** Chưa tạo thư mục mã nguồn `d:\Code\nh-router\app\`, chưa kích hoạt bài test runtime `tests/test_atomic_architecture.py` (mã nguồn mẫu ở Mục 6 sẽ được đưa vào khi khởi tạo Pha 1), và chưa triển khai CLI `nhctl`.
+- **Chưa làm:** Chưa tạo thư mục mã nguồn `.\app\`, chưa kích hoạt bài test runtime `tests/test_atomic_architecture.py` (mã nguồn mẫu ở Mục 6 sẽ được đưa vào khi khởi tạo Pha 1), và chưa triển khai CLI `nhctl`.
 - **Chưa verify:** Chưa đo benchmark độ trễ Dual-Mode giữa `nhctl` và `nhctl serve` qua loopback cục bộ, và chưa kiểm chứng thực tế việc tách `stream_executor.py` thành 4 micro-atoms với test suite thu hồi socket B94/B95.
 
 ---

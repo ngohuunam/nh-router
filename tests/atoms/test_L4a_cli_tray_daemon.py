@@ -33,7 +33,7 @@ def test_tray_config_load_save_and_validation(tmp_path: Path, monkeypatch: pytes
         bridge_log_level="DEBUG",
         allow_loopback_upstream=True,
         auto_start=False,
-        tailnet_host="nhn-lenovo.tail2f8d1e.ts.net",
+        tailnet_host="my-pc.tailnet.example.ts.net",
     )
     saved = save_tray_config(tmp_path, custom)
     assert saved.is_file()
@@ -42,8 +42,8 @@ def test_tray_config_load_save_and_validation(tmp_path: Path, monkeypatch: pytes
     env_custom = ManagedRouterProcess(custom, tmp_path).build_env()
     import re
     rx = env_custom["NH_ROUTER_LOCAL_ORIGIN_REGEX"]
-    assert re.escape("nhn-lenovo.tail2f8d1e.ts.net") in rx
-    assert re.match(rx, "https://nhn-lenovo.tail2f8d1e.ts.net:8000")
+    assert re.escape("my-pc.tailnet.example.ts.net") in rx
+    assert re.match(rx, "https://my-pc.tailnet.example.ts.net:8000")
 
     saved.write_text("{broken-json", encoding="utf-8")
     assert load_tray_config(tmp_path).port == 8123

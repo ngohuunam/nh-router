@@ -7,7 +7,7 @@
 | **Request chính** | `req-37707bb6de1a412d9d0e3c31993a48ba`; `RL 28311`, `ATT 33963`, diagnostics `75089..75091` |
 | **Chuỗi liên quan** | 10 request trước + 5 sau cùng session/leg, chốt ở `RL 28330`; 16 request tổng cộng |
 | **Session / Turn** | `4e369311-ad14-4d9b-9109-b6fe85fe43f7` / `turn_2_0f9a1bf3` |
-| **Client / Template / Leg / Provider** | `cli-zcode` / `tpl-code-auditor` / `XING-2` / `prov-xingchi-api`; model `gpt-6.1-sol`, `openai_responses → openai_responses` |
+| **Client / Template / Leg / Provider** | `cli-zcode` / `tpl-code-auditor` / `XING-2` / `prov-example-relay`; model `gpt-6.1-sol`, `openai_responses → openai_responses` |
 | **Mã lỗi / Cảnh báo** | `502 stream_error`, `upstream_error`, `NH_WIRE_ANOMALY`: `non_monotonic_sequence_number`, `Responses sequence_number regressed (0 <= 12)`, `healed=false` |
 | **Phiên bản Router lúc xảy ra** | Request ghi `config_version=50`; chưa xác định revision source/policy chính xác trong process tại thời điểm lỗi. `/health` trong phiên điều tra báo `0.7.13`, routing `50`, catalog `400` |
 | **Phán quyết** | `UPSTREAM_PROXY_RELAY_DRIFT` (`KEEP_WARNING`); upstream phát terminal lỗi sau commit. Chưa xác định nguyên nhân bên trong relay hoặc nguyên nhân cache thấp |
@@ -27,8 +27,8 @@ Tiền lệ: [INV-20261206-001](INV-20261206-001-xing5-postcommit-upstream-failu
 Chạy từ repo root; CLI chỉ đọc, SQLite luôn mở `mode=ro`. Không gọi upstream để tái hiện live.
 
 ```powershell
-C:\Python314\python.exe -m app.cli --json logs trace req-37707bb6de1a412d9d0e3c31993a48ba
-C:\Python314\python.exe -m app.cli --json logs diagnostics --request-id req-37707bb6de1a412d9d0e3c31993a48ba
+python.exe -m app.cli --json logs trace req-37707bb6de1a412d9d0e3c31993a48ba
+python.exe -m app.cli --json logs diagnostics --request-id req-37707bb6de1a412d9d0e3c31993a48ba
 ```
 
 Truy vấn cửa sổ đã đóng băng; không đổi mẫu theo số request mới phát sinh:
@@ -36,7 +36,7 @@ Truy vấn cửa sổ đã đóng băng; không đổi mẫu theo số request m
 ```powershell
 @'
 import sqlite3
-c = sqlite3.connect('file:D:/Code/nh-router/data/nh_router.db?mode=ro', uri=True)
+c = sqlite3.connect('file:./data/nh_router.db?mode=ro', uri=True)
 c.row_factory = sqlite3.Row
 q = '''select id, request_id, timestamp, status_code, input_tokens, cached_tokens,
        latency_ms, key_fingerprint, prefix_hash, provider_request_id
@@ -48,7 +48,7 @@ q = '''select id,ts_utc,event_code,message_redacted,context_json,wire_shape_json
        from diagnostic_events where request_id=? order by id'''
 for r in c.execute(q, ('req-37707bb6de1a412d9d0e3c31993a48ba',)):
     print(dict(r))
-'@ | C:\Python314\python.exe -
+'@ | python.exe -
 ```
 
 Đã tra ngược request/triệu chứng tại [INDEX](../INDEX.md), [SPEC](../../../SPEC.md) và tiền lệ trước khi kết luận. Text search request trong các JSONL/log giữ lại không có hit; SQLite/CLI là bằng chứng chính. Không giải mã credential hoặc xuất payload nội dung.
@@ -58,7 +58,7 @@ for r in c.execute(q, ('req-37707bb6de1a412d9d0e3c31993a48ba',)):
 ### 3.1. Request chính và thời điểm commit
 
 - Request latency `42267.1043 ms`; attempt `42238.7765 ms`; một attempt thực tế, action `stop`, không recovered.
-- Key fingerprint `e2137ebb583010fa`; prefix `a6a4ac76f0fc74cace4c8728b30305c4`.
+- Key fingerprint `e213…`; prefix `a6a4ac76f0fc74cace4c8728b30305c4`.
 - `provider_request_id`: `41c6374d6006286506ffc6267b3794b7, 0ebe6d03-4239-4325-8cdb-95c380a2e6ad`.
 - Diagnostic `75089` lúc `12:56:10.498Z`: leg/provider tạm dừng (`CLI-1`), không phải một HTTP attempt lỗi gây request này.
 - Diagnostic `75090` lúc `12:56:45.754Z`: shield `tap_mode=true`, `non_holdable`, giữ `10/3931 B`, xả `11/4230 B`; trigger reasoning summary delta. Con số frames của shield là chunks, khác số SSE events của observer.
@@ -79,7 +79,7 @@ Log zero-content không chứa giá trị text của events 5–6; không suy ch
 
 ### 3.2. 10 trước + 5 sau cùng session / leg
 
-Giờ `+07:00`, ngày `2026-12-07`, là timestamp bản ghi request; latency là tổng request. Toàn bộ bảng dùng `XING-2`, fingerprint `e2137ebb583010fa`, prefix `a6a4ac76f0fc74cace4c8728b30305c4`. Ba lỗi không có usage: tokens log bằng 0 được ghi **N/A**, không tính cache 0%.
+Giờ `+07:00`, ngày `2026-12-07`, là timestamp bản ghi request; latency là tổng request. Toàn bộ bảng dùng `XING-2`, fingerprint `e213…`, prefix `a6a4ac76f0fc74cace4c8728b30305c4`. Ba lỗi không có usage: tokens log bằng 0 được ghi **N/A**, không tính cache 0%.
 
 | RL | Giờ | Status | Input | Cached | Cache % | Latency s |
 |---:|---|---:|---:|---:|---:|---:|
@@ -141,7 +141,7 @@ Bộ đếm RAM có thể reset bởi success >=60s. Replay thuần RAM bằng `
 
 ## 4. Truy vết mã nguồn Liên-Repo & Phân tích cơ chế
 
-Graphify router index trùng HEAD `7cf85bb2c2b8c042541e8fa0ea275b31f14ea204`; dùng graph để tìm caller/dependency, đọc source khi body graph chỉ có signature. Các file stream liên quan không nằm trong thay đổi time-lock sẵn có. `protocol-bridge` editable tại `D:/Code/protocol-bridge`, không có index trong workspace Graphify này.
+Graphify router index trùng HEAD `7cf85bb2c2b8c042541e8fa0ea275b31f14ea204`; dùng graph để tìm caller/dependency, đọc source khi body graph chỉ có signature. Các file stream liên quan không nằm trong thay đổi time-lock sẵn có. `protocol-bridge` editable tại `<protocol-bridge>`, không có index trong workspace Graphify này.
 
 | Vị trí | Cơ chế liên quan |
 |---|---|
@@ -181,7 +181,7 @@ Theo source hiện tại, downstream terminal dự kiến là `event: error`, `c
 
 Đặt qua `NH_STREAM_RECOVERY_POLICIES` tại [app/config.py](../../../app/config.py); policy do router sở hữu. Với `max_retries=1`, tối đa hai dispatch, ưu tiên một retry cùng `(leg_id, cred_id)`; không hứa fallback nếu đã dùng hết budget. Cả tap/replay giữ nội dung attempt lỗi trong RAM, chỉ xả attempt thành công; không đổi history/tools/encrypted_content/cache identity. Đổi lại phải chờ toàn bộ completion, tăng RAM/latency và có thể phí upstream; cần timeout chờ headers đủ cho budget, dừng sạch khi vượt byte/time/retry. Chưa kiểm thực tế giới hạn 8 MiB/120s đủ cho workload này. Triển khai theo drain trong [hợp đồng recovery](../../backend/STREAM-RECOVERY.md#4-đưa-vào-vận-hành-không-cắt-request), không reload process đang có stream.
 
-**Giữ nguyên theo thiết kế:** không đổi shield `16 chunks / 4096 B`, sequence observer, denial precedence, health success-reset/cooldown, sticky credential, payload và error-script live. Không đổi `D:/Code/protocol-bridge/src/protocol_bridge/stream_responses.py` để ignore/renumber upstream. Tap success giữ bytes gốc; replay có sequence output riêng nhưng warning upstream vẫn phải giữ. Không xoay key/hạ ưu tiên leg sau lỗi đơn lẻ để tránh phá prompt cache và issuer.
+**Giữ nguyên theo thiết kế:** không đổi shield `16 chunks / 4096 B`, sequence observer, denial precedence, health success-reset/cooldown, sticky credential, payload và error-script live. Không đổi `<protocol-bridge>/src/protocol_bridge/stream_responses.py` để ignore/renumber upstream. Tap success giữ bytes gốc; replay có sequence output riêng nhưng warning upstream vẫn phải giữ. Không xoay key/hạ ưu tiên leg sau lỗi đơn lẻ để tránh phá prompt cache và issuer.
 
 **Đã thực hiện:** tra tiền lệ; CLI/SQLite chỉ đọc; đối chiếu 16 lượt, wire timeline, historical snapshot, health; replay health thuần RAM; kiểm tra source và giao reviewer độc lập kiểm hai mode; lưu hồ sơ và cập nhật INDEX. Phiên này chỉ thêm/sửa tài liệu, không cần bump version. Không đụng thay đổi time-lock/version/UI sẵn có; không có bug kiến trúc mới cần sửa SPEC/CHANGELOG.
 
@@ -203,7 +203,7 @@ Chưa xác minh nguyên nhân nội bộ upstream/relay, pool/account phía prov
 
 ### 9.1. Review độc lập và probe hai mode
 
-Reviewer `dual-mode-review` chạy inline probe bằng `C:/Python314/python.exe -B -`, không tạo tracked script, không dùng DB live/network; fixture SSE tổng hợp đúng thứ tự 14 event và seq `0..12,0`. Dùng output text rỗng, reasoning giả và padding để khớp tổng byte tap, **không tái tạo nội dung gốc**. Assert actual factory args, `_tap_passthrough` và alias map; replay dùng reserved function `web_search` để tạo alias thật. Bridge HEAD `4d97ddde5c0c4673078c3aae1c717c8869823fb4`, import từ `D:/Code/protocol-bridge/src/protocol_bridge/__init__.py`; streaming source/test khảo sát không có diff ở hai repo.
+Reviewer `dual-mode-review` chạy inline probe bằng `python.exe -B -`, không tạo tracked script, không dùng DB live/network; fixture SSE tổng hợp đúng thứ tự 14 event và seq `0..12,0`. Dùng output text rỗng, reasoning giả và padding để khớp tổng byte tap, **không tái tạo nội dung gốc**. Assert actual factory args, `_tap_passthrough` và alias map; replay dùng reserved function `web_search` để tạo alias thật. Bridge HEAD `4d97ddde5c0c4673078c3aae1c717c8869823fb4`, import từ `<protocol-bridge>/src/protocol_bridge/__init__.py`; streaming source/test khảo sát không có diff ở hai repo.
 
 | Kiểm chứng synthetic | Tap | Replay |
 |---|---|---|
@@ -230,7 +230,7 @@ Control độc lập: (a) giữ `response.failed`, seq cuối `13`: vẫn termin
 Reviewer chạy bốn file stream bên dưới: **162 passed in 13.66s**, exit0; focused selection trước đó **82 passed, 46 deselected in 3.52s**, là lượt riêng, không cộng kết quả. Root chạy lại bốn file cộng design guard:
 
 ```powershell
-C:\Python314\python.exe -B -m pytest -q -p no:cacheprovider tests/atoms/test_L3_stream_precommit_shield.py tests/atoms/test_L3_stream_terminal_error.py tests/atoms/test_L3_stream_live_sse.py tests/integration/test_stream_recovery_contract.py tests/test_design_spec.py
+python.exe -B -m pytest -q -p no:cacheprovider tests/atoms/test_L3_stream_precommit_shield.py tests/atoms/test_L3_stream_terminal_error.py tests/atoms/test_L3_stream_live_sse.py tests/integration/test_stream_recovery_contract.py tests/test_design_spec.py
 ```
 
 Kết quả root: **176 passed, 1 failed in 17.00s**; toàn bộ 162 stream cases PASS, 14 design cases PASS. Failure duy nhất `test_request_investigation_system_and_cases_synced`: hồ sơ mới được tạo nhưng chưa đăng ký vào INDEX ở thời điểm chạy. Đã thêm hàng hồ sơ và hàng tra triệu chứng, giữ nguyên source/test/guard. Kiểm lại `tests/test_design_spec.py` sau đồng bộ: **15 passed in 1.04s**, exit0. Validator tài liệu riêng xác nhận đủ 9 mục, mọi local Markdown link có đích tồn tại và không trailing whitespace; `git diff --check -- docs/investigations/INDEX.md` PASS. Các kết quả là lượt chạy riêng, không ghép thành một lần full-suite PASS.

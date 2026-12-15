@@ -18,4 +18,4 @@ Verified At: 2026-12-13
 Không sửa payload. Không chuyển media và Gemini generateContent thành SSE. Giữ `x-request-id`, `x-trace-id`, bỏ hop-by-hop headers. Đóng iterator sau send lỗi và disconnect, kể cả ASGI 2.4.
 
 ## 4. Kiểm chứng
-- Passed: `10/10` (2026-12-13), 111 dòng. `C:/Python314/python.exe -m pytest -q tests/atoms/test_L4b_http_proxy_response.py` bao phủ protocol, ASGI 2.4 và backpressure khi gửi JSON/SSE. Guard B1–B9 PASS. Chưa kiểm chứng socket live.
+- Passed: `10/10` (2026-12-13), 111 dòng. `python.exe -m pytest -q tests/atoms/test_L4b_http_proxy_response.py` bao phủ protocol, ASGI 2.4 và backpressure khi gửi JSON/SSE. Guard B1–B9 PASS. Chưa kiểm chứng socket live.

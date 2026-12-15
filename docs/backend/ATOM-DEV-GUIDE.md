@@ -1,7 +1,7 @@
 # ATOM-DEV-GUIDE.md — Hướng Dẫn Kỹ Thuật Phát Triển Backend Micro-Atom (`v0.3.0-greenfield`)
 
 > **Phiên bản:** `1.1-greenfield` | **Cập nhật:** `2026-11-23`  
-> **Đối tượng:** AI Coding Agent & Reviewer làm việc trên **`87` Atom Folders (`87/87 APPROVED`)** trong `d:\Code\nh-router\app\atoms\` (tách sạch từ `33` folder gốc ở M7 Round 1 + bổ sung `L3_protocol_bridge/bridge_diagnostics`).  
+> **Đối tượng:** AI Coding Agent & Reviewer làm việc trên **`87` Atom Folders (`87/87 APPROVED`)** trong `.\app\atoms\` (tách sạch từ `33` folder gốc ở M7 Round 1 + bổ sung `L3_protocol_bridge/bridge_diagnostics`).  
 > **Điểm vào phiên làm việc:** [`app/AGENTS.md`](../../app/AGENTS.md) · **Kế hoạch tổng:** [`docs/BACKEND-REBUILD-PLAN.md`](../BACKEND-REBUILD-PLAN.md).
 
 ---
@@ -9,7 +9,7 @@
 ## 1. Kiến Trúc Folder-per-Atom & `10` Quy Tắc Guard (`B1–B10`)
 
 ### 1.1. Quy ước 3 file trong 1 Atom Folder
-Mỗi atom nằm tại `d:\Code\nh-router\app\atoms\<layer>\<atom_name>\` và **chỉ gồm đúng 3 file**:
+Mỗi atom nằm tại `.\app\atoms\<layer>\<atom_name>\` và **chỉ gồm đúng 3 file**:
 
 ```text
 app/atoms/<layer>/<atom_name>/
@@ -118,7 +118,7 @@ Kế thừa khung `16` bảng cốt lõi đã thiết kế cho UI tại `L1_pers
 
 ## 5. Cẩm Nang Tích Hợp `protocol-bridge` (`1.0.0`) Cho `L3_protocol_bridge`
 
-> Tham chiếu chuẩn gốc: [`D:\Code\protocol-bridge\docs\API-REFERENCE.md`](file:///D:/Code/protocol-bridge/docs/API-REFERENCE.md), [`ROUTER-CONFORMANCE-SPEC.md`](file:///D:/Code/protocol-bridge/docs/ROUTER-CONFORMANCE-SPEC.md), [`HOST-INTEGRATION-GUIDE.md`](file:///D:/Code/protocol-bridge/docs/HOST-INTEGRATION-GUIDE.md).
+> Tham chiếu chuẩn gốc: [`<protocol-bridge>\docs\API-REFERENCE.md`](file:///<protocol-bridge>/docs/API-REFERENCE.md), [`ROUTER-CONFORMANCE-SPEC.md`](file:///<protocol-bridge>/docs/ROUTER-CONFORMANCE-SPEC.md), [`HOST-INTEGRATION-GUIDE.md`](file:///<protocol-bridge>/docs/HOST-INTEGRATION-GUIDE.md).
 
 ### 5.1. Danh sách API chuẩn `protocol_bridge` dùng trong `L3`
 
@@ -156,15 +156,15 @@ Kế thừa khung `16` bảng cốt lõi đã thiết kế cho UI tại `L1_pers
 ### 5.2. Lệnh kiểm chứng `RouterConformanceHarness` & `mock_lab` (Pha 6)
 
 ```powershell
-cd d:\Code\nh-router
-$env:PYTHONPATH = "D:\Code\protocol-bridge;D:\Code\protocol-bridge\src"
+cd .
+$env:PYTHONPATH = "<protocol-bridge>;<protocol-bridge>\src"
 
 # 1. Xem danh sách 39 kịch bản External Black-Box
 python -m mock_lab verify --list --external-only --json
 
 # 2. Chạy Mock Lab đen với nh-router đang chạy
 python -m mock_lab serve --host 127.0.0.1 --port 0 --ready-file reports/mock_ready.json --json
-python -m mock_lab verify --mock-url http://127.0.0.1:<MOCK_PORT> --router-url http://127.0.0.1:<ROUTER_PORT> --router-config D:\Code\protocol-bridge\mock_lab\router_config.example.json --out reports/protocol-verification --json
+python -m mock_lab verify --mock-url http://127.0.0.1:<MOCK_PORT> --router-url http://127.0.0.1:<ROUTER_PORT> --router-config <protocol-bridge>\mock_lab\router_config.example.json --out reports/protocol-verification --json
 python -m mock_lab inspect --report reports/protocol-verification/report.json --only-failed --fail-on-error --json
 ```
 
@@ -193,5 +193,5 @@ python -m mock_lab inspect --report reports/protocol-verification/report.json --
 
 ## 7. Trạng Thái Thực Thi & Kiểm Chứng (`2026-11-23`)
 
-- **Đã hoàn tất & verify runtime (`M0–M6` + `M7 R1–R2` + Đồng bộ `protocol-bridge @ 66f168f`):** Đã cài `D:\Code\protocol-bridge` (`1.0.0`, `38` exports), triển khai đủ **`87/87` Atom Folders `APPROVED`** (`B1–B10` siết chặt cấm `;` packing, IIFE lambda, inline suite, dòng `> 140` cột và cycle nội tầng), `tests/atoms/test_arch_guard.py` + `tests/integration/test_mock_lab_external.py` (`39/39` External PASS) + `RouterConformanceHarness` (`7/7 + RC11` PASS) + `tests/e2e/` (`144/144` PASS) → tổng **`628/628` PASS** (`366.33s`, `2026-11-23`).
+- **Đã hoàn tất & verify runtime (`M0–M6` + `M7 R1–R2` + Đồng bộ `protocol-bridge @ 66f168f`):** Đã cài `<protocol-bridge>` (`1.0.0`, `38` exports), triển khai đủ **`87/87` Atom Folders `APPROVED`** (`B1–B10` siết chặt cấm `;` packing, IIFE lambda, inline suite, dòng `> 140` cột và cycle nội tầng), `tests/atoms/test_arch_guard.py` + `tests/integration/test_mock_lab_external.py` (`39/39` External PASS) + `RouterConformanceHarness` (`7/7 + RC11` PASS) + `tests/e2e/` (`144/144` PASS) → tổng **`628/628` PASS** (`366.33s`, `2026-11-23`).
 - **Tạm hoãn (`DEFERRED / OPTIONAL`):** M7 Quality Rounds 3–5 (xem `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV).

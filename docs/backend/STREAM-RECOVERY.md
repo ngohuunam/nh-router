@@ -112,12 +112,12 @@ Classifier 0.7.7 không có bằng chứng transient cho exact `code=upstream_st
 Chạy PowerShell trong repo; mọi HTTP là mock offline, DB dùng tmp_path:
 
 ```powershell
-Set-Location D:\Code\nh-router
-C:\Python314\python.exe -m pytest -q tests/atoms/test_L3_stream_terminal_error.py tests/atoms/test_L3_stream_recovery_budget.py tests/atoms/test_L3_stream_live_sse.py
-C:\Python314\python.exe -m pytest -q tests/integration/test_stream_recovery_contract.py --tb=short
-C:\Python314\python.exe -m pytest -q tests/atoms/test_L2_stream_recovery_policy.py tests/atoms/test_L2_error_script_classifier.py tests/atoms/test_L2_error_script_engine.py tests/atoms/test_L2_stream_health_guard.py
-C:\Python314\python.exe -m pytest -q tests/atoms/test_arch_guard.py --tb=short
-C:\Python314\python.exe -m pytest -q tests/test_design_spec.py
+Set-Location .
+python.exe -m pytest -q tests/atoms/test_L3_stream_terminal_error.py tests/atoms/test_L3_stream_recovery_budget.py tests/atoms/test_L3_stream_live_sse.py
+python.exe -m pytest -q tests/integration/test_stream_recovery_contract.py --tb=short
+python.exe -m pytest -q tests/atoms/test_L2_stream_recovery_policy.py tests/atoms/test_L2_error_script_classifier.py tests/atoms/test_L2_error_script_engine.py tests/atoms/test_L2_stream_health_guard.py
+python.exe -m pytest -q tests/atoms/test_arch_guard.py --tb=short
+python.exe -m pytest -q tests/test_design_spec.py
 ```
 
 | Phạm vi, đo 2026-12-07 | Kết quả |
@@ -136,7 +136,7 @@ C:\Python314\python.exe -m pytest -q tests/test_design_spec.py
 Caller suite đã chạy, không tính thành GREEN:
 
 ```powershell
-C:\Python314\python.exe -m pytest -q tests/atoms/test_L3_stream_buffered_recovery.py tests/atoms/test_L3_upstream_stream_outcome.py tests/atoms/test_L3_stream_and_response_bridge.py tests/atoms/test_L3_stream_sse_consumer.py tests/atoms/test_L3_upstream_http_executor.py tests/atoms/test_L3_upstream_http_probe.py tests/atoms/test_L3_stream_precommit_shield.py tests/atoms/test_L3_stream_post_byte_outcome.py tests/atoms/test_L4b_http_proxy.py tests/atoms/test_L4b_http_proxy_wait.py
+python.exe -m pytest -q tests/atoms/test_L3_stream_buffered_recovery.py tests/atoms/test_L3_upstream_stream_outcome.py tests/atoms/test_L3_stream_and_response_bridge.py tests/atoms/test_L3_stream_sse_consumer.py tests/atoms/test_L3_upstream_http_executor.py tests/atoms/test_L3_upstream_http_probe.py tests/atoms/test_L3_stream_precommit_shield.py tests/atoms/test_L3_stream_post_byte_outcome.py tests/atoms/test_L4b_http_proxy.py tests/atoms/test_L4b_http_proxy_wait.py
 ```
 
 Failure `test_L3_stream_precommit_shield.py::test_id479_xingchi_prelude_json_error_delta_held_prebyte_no_leak`: assertion cũ đòi status502, nhưng cause chứa `invalid_request_error` và classifier 0.7.7 đã trả400. Bỏ riêng exact-code condition trong bộ nhớ rồi chạy chính test này vẫn **1 failed, 2.28s**, cùng400-vs502; file source không đổi trong probe. Không sửa/hạ/xóa assertion để qua cửa, không thêm skip/xfail hoặc thay logic denial nhằm trả502 sai hợp đồng. Đây là failure có sẵn của working tree 0.7.7, không tuyên bố bộ caller toàn xanh.
@@ -144,9 +144,9 @@ Failure `test_L3_stream_precommit_shield.py::test_id479_xingchi_prelude_json_err
 SDK cài đặt nguyên trạng (mock fetch offline):
 
 ```powershell
-$env:DSH_NODE_EXECUTABLE = 'C:/Users/ngohu/AppData/Local/Programs/DeepSeek Harness/DeepSeek Harness.exe'
-$env:NH_SDK_NODE_MODULES = 'C:/Users/ngohu/AppData/Local/Programs/DeepSeek Harness/resources/app.asar/dsh/node_modules'
-C:\Python314\python.exe -m pytest -q D:/Code/nh-router/tests/sdk/test_installed_pi_ai.py
+$env:DSH_NODE_EXECUTABLE = '<user-home>/AppData/Local/Programs/DeepSeek Harness/DeepSeek Harness.exe'
+$env:NH_SDK_NODE_MODULES = '<user-home>/AppData/Local/Programs/DeepSeek Harness/resources/app.asar/dsh/node_modules'
+python.exe -m pytest -q ./tests/sdk/test_installed_pi_ai.py
 ```
 
 SDK RED `-k read_error`: **4 failed, 10 passed, 12 deselected in 9.39s**; exact/alternate × tap/replay nhận PI_AI_ERROR thay SERVER. Full owned file GREEN **26 passed in 19.32s**: original pi-ai1.3.0/Harness mapper0.2.2-rc.5 nhận terminal formatter `server_error` +502 là SERVER, denials giữ AUTH/QUOTA/INVALID_REQUEST. Raw baseline vẫn PI_AI_ERROR. Một error finish, không false completion, giữ reasoning+120 text deltas. [Receipt mới](../../tests/fixtures/stream-recovery/INV-20261207-001-installed-sdk-receipt.json) ghi14 case rows/lệnh/hash trước=sau; receipt lịch sử giữ nguyên. Không sửa SDK cài đặt, hook export chỉ trong bộ nhớ; không coi đây là receipt ZCode.
@@ -156,14 +156,14 @@ SDK RED `-k read_error`: **4 failed, 10 passed, 12 deselected in 9.39s**; exact/
 Backend `app.__version__`, Python package, Web package/lock, native Cargo manifest/lock và tài liệu hiện hành đồng bộ **0.7.8**. Không sửa UI sản phẩm. Lệnh build/guard ngày2026-12-07:
 
 ```powershell
-npm --prefix D:/Code/nh-router/ui run build
-cargo test --manifest-path D:/Code/nh-router/desktop/flying-logs/Cargo.toml --locked --offline
-cargo build --manifest-path D:/Code/nh-router/desktop/flying-logs/Cargo.toml --release --locked --offline
-C:/Python314/python.exe -m pytest -q D:/Code/nh-router/tests/test_design_spec.py
+npm --prefix ./ui run build
+cargo test --manifest-path ./desktop/flying-logs/Cargo.toml --locked --offline
+cargo build --manifest-path ./desktop/flying-logs/Cargo.toml --release --locked --offline
+python.exe -m pytest -q ./tests/test_design_spec.py
 ```
 
 - Web PASS:215 modules, Vite5.01s, bundle `main-B-K2eoBy.js` chứa0.7.8, không warnings.
-- Native Windows PASS:18 tests thật (5 geometry+9 contract+4 transport); compile2m06s, release5m01s, không warnings. Artifact `D:/Code/nh-router/desktop/flying-logs/target/release/nh-flying-logs.exe`. Không mở GUI hoặc thay process đang phục vụ.
+- Native Windows PASS:18 tests thật (5 geometry+9 contract+4 transport); compile2m06s, release5m01s, không warnings. Artifact `./desktop/flying-logs/target/release/nh-flying-logs.exe`. Không mở GUI hoặc thay process đang phục vụ.
 - Design/version guard **15 passed in3.37s**; lượt cuối sau cập nhật recovery/case/INDEX **15 passed in1.78s**. Mỗi lượt độc lập, không cộng vào badge từ các nhóm khác. `git diff --check` cuối sạch; Git chỉ báo chuẩn hóa LF→CRLF. Các Python files mới/untracked cũng parse AST và không có trailing whitespace.
 - Review độc lập source không thấy correctness/security regression của exact-code addition; finding replay test fixture đã sửa/đóng với bằng chứng ở bảng trên. Không tuyên bố toàn bộ dirty0.7.7/full-suite đã xanh.
 
@@ -188,16 +188,16 @@ Agent: **ZCode** (`new-provider-4/default`), Session Ref `dd489d02-6797-44c5-aa2
 PowerShell, từ repo root; mọi HTTP MockTransport và SQLite tạm, SDK cài đặt được đọc nguyên trạng:
 
 ```powershell
-Set-Location D:/Code/nh-router
-$env:DSH_NODE_EXECUTABLE = 'C:/Users/ngohu/AppData/Local/Programs/DeepSeek Harness/DeepSeek Harness.exe'
-$env:NH_SDK_NODE_MODULES = 'C:/Users/ngohu/AppData/Local/Programs/DeepSeek Harness/resources/app.asar/dsh/node_modules'
-C:/Python314/python.exe -m pytest -q tests/atoms/test_L2_stream_recovery_policy.py tests/atoms/test_L2_error_script_classifier.py tests/atoms/test_L2_error_script_engine.py tests/atoms/test_L2_stream_health_guard.py tests/atoms/test_L2_routing_selector.py tests/atoms/test_L3_stream_terminal_error.py tests/atoms/test_L3_stream_buffered_recovery.py tests/atoms/test_L3_stream_recovery_budget.py tests/atoms/test_L3_stream_live_sse.py tests/atoms/test_L3_stream_sse_consumer.py tests/atoms/test_L3_stream_and_response_bridge.py tests/atoms/test_L3_upstream_http_executor.py tests/atoms/test_L3_upstream_http_probe.py tests/atoms/test_L3_upstream_stream_outcome.py tests/atoms/test_L3_upstream_attempt_io.py tests/atoms/test_L3_stream_precommit_shield.py tests/atoms/test_L3_stream_post_byte_outcome.py tests/atoms/test_L4b_http_proxy.py tests/atoms/test_L4b_http_proxy_wait.py tests/integration/test_stream_recovery_contract.py tests/sdk --tb=short
-npm --prefix D:/Code/nh-router/ui test -- --testTimeout=20000
-npm --prefix D:/Code/nh-router/ui run build
-cargo test --manifest-path D:/Code/nh-router/desktop/flying-logs/Cargo.toml --locked --offline
-cargo build --manifest-path D:/Code/nh-router/desktop/flying-logs/Cargo.toml --release --locked --offline
-C:/Python314/python.exe -m pytest -q tests/test_design_spec.py
-C:/Python314/python.exe -m pytest -q tests/atoms/test_arch_guard.py
+Set-Location .
+$env:DSH_NODE_EXECUTABLE = '<user-home>/AppData/Local/Programs/DeepSeek Harness/DeepSeek Harness.exe'
+$env:NH_SDK_NODE_MODULES = '<user-home>/AppData/Local/Programs/DeepSeek Harness/resources/app.asar/dsh/node_modules'
+python.exe -m pytest -q tests/atoms/test_L2_stream_recovery_policy.py tests/atoms/test_L2_error_script_classifier.py tests/atoms/test_L2_error_script_engine.py tests/atoms/test_L2_stream_health_guard.py tests/atoms/test_L2_routing_selector.py tests/atoms/test_L3_stream_terminal_error.py tests/atoms/test_L3_stream_buffered_recovery.py tests/atoms/test_L3_stream_recovery_budget.py tests/atoms/test_L3_stream_live_sse.py tests/atoms/test_L3_stream_sse_consumer.py tests/atoms/test_L3_stream_and_response_bridge.py tests/atoms/test_L3_upstream_http_executor.py tests/atoms/test_L3_upstream_http_probe.py tests/atoms/test_L3_upstream_stream_outcome.py tests/atoms/test_L3_upstream_attempt_io.py tests/atoms/test_L3_stream_precommit_shield.py tests/atoms/test_L3_stream_post_byte_outcome.py tests/atoms/test_L4b_http_proxy.py tests/atoms/test_L4b_http_proxy_wait.py tests/integration/test_stream_recovery_contract.py tests/sdk --tb=short
+npm --prefix ./ui test -- --testTimeout=20000
+npm --prefix ./ui run build
+cargo test --manifest-path ./desktop/flying-logs/Cargo.toml --locked --offline
+cargo build --manifest-path ./desktop/flying-logs/Cargo.toml --release --locked --offline
+python.exe -m pytest -q tests/test_design_spec.py
+python.exe -m pytest -q tests/atoms/test_arch_guard.py
 ```
 
 - Lượt chốt sau giữ structured status: **394 passed, 39.15s** với lệnh focused phía trên thêm `tests/test_design_spec.py` (379 recovery/callers/SDK/integration +15 design/version). Trước đó **392 passed, 2 failed, 45.86s** do assertion mới cấm cả sidecar hợp lệ của attempt success. Đính chính kiểm chứng: success bắt buộc có sidecar chứa `SUCCESS_ONLY`, không có `FAILED_ONLY`; unknown stop bắt buộc không writes. Không thay assertion của các test kế thừa và không thay source để bỏ successful sidecar. Source architecture sau evidence fix: **9 passed, 1 deselected (B10), 23.93s**.
@@ -296,7 +296,7 @@ Trước khi phát kết quả, `handle_attempt_failure` dùng `guard_stream_fai
 - 401 mơ hồ, payload sai và terminal không rõ dừng trước custom rule, không tăng streak. `403 client_not_allowed` chuyển leg. 429 thông thường theo script của leg. `insufficient_quota` với subscription chuyển leg theo quota provider, kể cả khi message SSE không nêu nguyên nhân.
 - Loop bỏ qua retry và custom rule. Với `standard`, 5xx tạm thời và HTTP 400 relay có bằng chứng cấu trúc được thử lại trên cùng cặp trước khi chuyển leg.
 
-Kiểm tra ngoại tuyến bằng `C:\Python314\python.exe -m pytest -q tests/integration/test_unified_recovery_errors.py`. Các ca dùng MockTransport, SQLite tạm và translator tap/replay thật.
+Kiểm tra ngoại tuyến bằng `python.exe -m pytest -q tests/integration/test_unified_recovery_errors.py`. Các ca dùng MockTransport, SQLite tạm và translator tap/replay thật.
 
 ## 11. Hồ sơ stream (P07, 0.8.7)
 
@@ -312,4 +312,4 @@ Trường `stream` trong `NH_SESSION_CONTINUITY` đánh dấu hồ sơ mới. V�
 - Hồ sơ mới đang bật dùng nhánh lỗi P06. `RequestBudget` tính thời gian từ ingress và đếm lượt gửi thật. `RouteGuard` áp dụng trần provider/leg và phần dự phòng. Bộ đệm mới không đặt thêm trần thời gian hay lượt. Dữ liệu đang giữ không gia hạn chờ nội dung đầu tiên. RC11 tắt khi giữ kết quả.
 - Tổng byte upstream đã đọc và đầu ra đã dịch của mọi lần thử được phép bằng 8 MiB. Vượt một byte trả `buffer_byte_limit` (502), không phát dở. Sidecar chỉ được ghi sau completion, EOF và đóng thành công trong hạn. Đường chuẩn bị không hỗ trợ SSE hoặc dùng Codex OAuth đồng bộ trả 400 trước khi gửi.
 
-Chạy lại bằng `C:\Python314\python.exe -m pytest -q tests/integration/test_continuity_incident.py tests/integration/test_unified_recovery_bridge.py`. Các ca dùng đồng hồ giả, SQLite tạm và `MockTransport`. Bài kiểm tra thiếu SSE mô phỏng kết quả chuẩn bị wire không streaming.
+Chạy lại bằng `python.exe -m pytest -q tests/integration/test_continuity_incident.py tests/integration/test_unified_recovery_bridge.py`. Các ca dùng đồng hồ giả, SQLite tạm và `MockTransport`. Bài kiểm tra thiếu SSE mô phỏng kết quả chuẩn bị wire không streaming.

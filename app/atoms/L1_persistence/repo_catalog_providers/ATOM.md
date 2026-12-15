@@ -23,7 +23,7 @@ Thực thi CRUD cho bảng `providers` (`get_provider`, `create_provider`, `upda
 - Provider create/update lưu `extra.buffered_stream_recovery` qua shared `merge_provider_extra`: bool tường minh, thiếu mặc định false mà không thêm khóa; partial extra/patch thường giữ unrelated extra và giá trị false. Cả JSON object `extra` và chuỗi JSON `extra_json` có cùng validation; từ chối giá trị không phải bool trước khi ghi.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command từ repo root `D:/Code/nh-router`: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_catalog_providers.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command từ repo root `.`: `python.exe -m pytest -v tests/atoms/test_L1_repo_catalog_providers.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `26/26` (`test_L1_repo_catalog_providers.py`, 2026-12-11); production CRUD không cần sửa.
 - RED trước sửa production: create chấp nhận non-bool; GREEN phủ create/update cả hai aliases, partial merge, explicit false và đọc lại DB tạm sau transaction.
 - Chưa verify: DB/runtime live; B10 loại khỏi lệnh vì UI do agent khác phụ trách.

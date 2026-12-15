@@ -29,7 +29,7 @@ from app.atoms.L2_domain.draft_verify_commit import commit_draft
 from app.atoms.L3_protocol_bridge.bridge_client_pool import make_catalog_caps_validator
 
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
-PB_ROOT = Path(r"D:\Code\protocol-bridge")
+PB_ROOT = Path(os.environ.get("NH_PROTOCOL_BRIDGE_DIR") or (Path(__file__).resolve().parents[2].parent / "protocol-bridge"))
 MOCK_LAB_PROFILES = PB_ROOT / "mock_lab" / "profiles.json"
 MOCK_LAB_ROUTER_CFG = PB_ROOT / "mock_lab" / "router_config.example.json"
 _DETERMINISTIC_KEY = base64.urlsafe_b64encode(b"nh-router-mock-lab-test-key-32by").decode("ascii")

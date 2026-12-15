@@ -19,5 +19,5 @@ Chuẩn hóa payload `--error-script-json` / `error_script` cho CLI `nhctl leg a
 - Không mở rộng `{}` rỗng thành `"standard"` khi `preset == "custom"` (để bộ kiểm tra ném lỗi exit `2`); giữ nguyên payload sai schema như `{"bogus": []}` để `_chk_es_strict` từ chối exit `2`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_catalog_validation.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4a_cli_catalog_validation.py`
 - Passed: `3/3` PASS (`atom.py`: `66` lines)

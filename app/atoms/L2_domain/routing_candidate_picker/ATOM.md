@@ -18,7 +18,7 @@ Chọn chuỗi leg ứng viên (`select_candidate_legs`, `select_client_route`) 
 - Client tắt trả `403` (`client_disabled`); thiếu assignment trả `422` (`unassigned_type`); mọi leg bị chặn trả `503` (`gate_blocked_all`), tách riêng thông điệp `"Mọi leg trong chuỗi đều đang tạm dừng"` (kèm `all_paused: True` trên `NH_GATE_BLOCKED_ALL`) khi toàn bộ chuỗi tạm dừng và `"Mọi leg trong chuỗi đều hết lượt prompt"` khi các leg active còn lại đều cạn lượt.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_routing_candidate_picker.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_routing_candidate_picker.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `12/12` (`tests/atoms/test_L2_routing_candidate_picker.py`), 2026-12-15.
 ## Time-lock gate contract
 - Resolve `cache_hit_guard` per client, root template, leg and hook in the current database namespace before picking credentials.

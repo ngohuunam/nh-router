@@ -6,11 +6,11 @@ description: "Quy trình điều tra chuyên sâu request_id (req-...), cảnh b
 # `request-investigation` — Skill Tác Chiến Điều Tra Request & Lưu Trữ Tiền Lệ
 
 > **Nguồn sự thật đầy đủ (Quy tắc, Quy trình 7 bước, Bản đồ Liên-Repo, Ma trận Phán quyết & Khuôn mẫu Hồ sơ):**
-> - Chỉ mục tra cứu ngược: [`d:\Code\nh-router\docs\investigations\INDEX.md`](file:///d:/Code/nh-router/docs/investigations/INDEX.md)
-> - Cẩm nang & Quy trình chuẩn: [`d:\Code\nh-router\docs\investigations\INVESTIGATION-GUIDE.md`](file:///d:/Code/nh-router/docs/investigations/INVESTIGATION-GUIDE.md)
+> - Chỉ mục tra cứu ngược: [`.\docs\investigations\INDEX.md`](file:///d:/Code/nh-router/docs/investigations/INDEX.md)
+> - Cẩm nang & Quy trình chuẩn: [`.\docs\investigations\INVESTIGATION-GUIDE.md`](file:///d:/Code/nh-router/docs/investigations/INVESTIGATION-GUIDE.md)
 > *(Theo `GLOBAL-RULES.md` §2.3, skill này chỉ giữ playbook tác chiến nhanh và trỏ về `docs/investigations/` để tránh trùng lặp lệch bản.)*
 
-> **Bản đầy đủ tự chứa (khuyến nghị cho AI Agent trong DSH):** [`d:\Code\nh-router\.dsh\skills\nh-router-investigate\SKILL.md`](file:///d:/Code/nh-router/.dsh/skills/nh-router-investigate/SKILL.md) — toàn bộ `P1`–`P7`, `IR-01`..`IR-05`, ma trận 5 nhánh, lệnh `nhctl`/SQLite copy-paste, khuôn mẫu hồ sơ 9 mục, cộng phần `0.8.x` về session continuity & buffered stream recovery và script read-only `scripts/inv_query.py`.
+> **Bản đầy đủ tự chứa (khuyến nghị cho AI Agent trong DSH):** [`.\.dsh\skills\nh-router-investigate\SKILL.md`](file:///d:/Code/nh-router/.dsh/skills/nh-router-investigate/SKILL.md) — toàn bộ `P1`–`P7`, `IR-01`..`IR-05`, ma trận 5 nhánh, lệnh `nhctl`/SQLite copy-paste, khuôn mẫu hồ sơ 9 mục, cộng phần `0.8.x` về session continuity & buffered stream recovery và script read-only `scripts/inv_query.py`.
 
 ---
 
@@ -38,13 +38,13 @@ Kích hoạt ngay từ lượt đầu tiên khi người dùng gửi:
 Thay `<req-id>` bằng `req-[0-9a-f]{32}` đã tách sạch tiền tố badge UI (`TXT`/`VIS`/`IMG`/`VID`):
 
 ```powershell
-cd d:\Code\nh-router
+cd .
 # 1. Tra ngược tiền lệ trong kho hồ sơ & SPEC.md
-Select-String -Path "d:\Code\nh-router\docs\investigations\**\*.md","d:\Code\nh-router\SPEC.md" -Pattern "<req-id>"
+Select-String -Path ".\docs\investigations\**\*.md",".\SPEC.md" -Pattern "<req-id>"
 
 # 2. Lấy trace đầy đủ + diagnostic_events của request
-C:\Python314\python.exe -m app.cli --json logs trace <req-id>
-C:\Python314\python.exe -m app.cli --json logs diagnostics --request-id <req-id>
+python.exe -m app.cli --json logs trace <req-id>
+python.exe -m app.cli --json logs diagnostics --request-id <req-id>
 ```
 
 Ngay sau khi lấy được `session_id` và `event_code` từ kết quả trên, chạy tiếp truy vấn chuỗi session & tần suất toàn DB trong [`INVESTIGATION-GUIDE.md` §2 (`P3`)](file:///d:/Code/nh-router/docs/investigations/INVESTIGATION-GUIDE.md).
@@ -58,10 +58,10 @@ Ngay sau khi lấy được `session_id` và `event_code` từ kết quả trên
    - Chỉ rõ file mã nguồn hoặc cấu hình (`nhctl` / `protocol_capabilities` / `protocol-bridge`) cần chạm tới.
    - Đánh giá tác động lên **Cache-Safe Priority #1** (`AGENTS.md` §0.1) và cả **`tap_mode = False/True`** (`IR-03`), nêu rõ **phương án khuyến nghị** để người dùng duyệt triển khai ngay.
 2. Nếu phiên tạo ra phân tích nguyên nhân/kết luận mới:
-   - Lưu hồ sơ đủ 9 mục chuẩn tại `d:\Code\nh-router\docs\investigations\cases\INV-YYYYMMDD-NNN-<slug>.md` (bắt buộc có `Nhận định SAI`, `Điều kiện dừng`, và `Chưa làm / Chưa verify`).
+   - Lưu hồ sơ đủ 9 mục chuẩn tại `.\docs\investigations\cases\INV-YYYYMMDD-NNN-<slug>.md` (bắt buộc có `Nhận định SAI`, `Điều kiện dừng`, và `Chưa làm / Chưa verify`).
    - Cập nhật bảng tra cứu trong [`INDEX.md`](file:///d:/Code/nh-router/docs/investigations/INDEX.md) (và [`SPEC.md`](file:///d:/Code/nh-router/SPEC.md) §4 nếu có tác động kiến trúc/bug).
 3. Chạy kiểm chứng đặc tả trước khi báo cáo:
 
 ```powershell
-C:\Python314\python.exe -m pytest -v tests/test_design_spec.py
+python.exe -m pytest -v tests/test_design_spec.py
 ```

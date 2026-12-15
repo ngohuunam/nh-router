@@ -41,7 +41,7 @@ Cầu nối phản hồi non-stream & SSE streaming (`RC07` unalias, `RC08` stre
 - `path_summary` dùng `L2/routing_selector.format_path_summary` (ASCII `" -> "`), bảo toàn `cached_tokens == 0` qua `L2/billing_and_cost` (`RC12`).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_stream_and_response_bridge.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_stream_and_response_bridge.py tests/atoms/test_arch_guard.py`
 - Passed: `22/22` (`test_L3_stream_and_response_bridge.py`) PASS (`2026-11-25`), `atom.py` `249` dòng (`<= 250`).
 - Đã verify: Live HTTP SSE với `L4b_http/http_proxy` + `mock_lab` External (`39/39`) + `tests/integration/test_app_main.py`.
 

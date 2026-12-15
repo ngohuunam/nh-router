@@ -23,6 +23,6 @@ Verified At: 2026-11-23 09:15
 - `InvocationContext` từ chối `actor_id` rỗng hoặc chỉ toàn khoảng trắng (`ValueError`).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L0_principal_rbac.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L0_principal_rbac.py`
 - Passed: `3/3` (`test_L0_principal_rbac.py`) + `10/10` (`test_arch_guard.py`) (`atom.py` 229` lines)
 - Chưa verify: Chạy kèm `test_arch_guard.py` sau khi Worker 2B/2C hoàn tất.

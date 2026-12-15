@@ -22,6 +22,6 @@ Mở rộng đệ quy chuỗi template có thứ tự (`leg`, `hook`, `template`
 - `apply_hook_to_context` gộp header không phân biệt hoa thường, tước auth/hop-by-hop headers, hook sau ghi đè hook trước.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_chain_expander.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_chain_expander.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `11/11` (`tests/atoms/test_L2_chain_expander.py`), 2026-12-07.
 - RED: 3 new expansion regressions raised missing `time_locks`; GREEN: 11/11 cases. Hook policy extracted to `chain_hook_policy`; existing public context/apply exports remain compatible.

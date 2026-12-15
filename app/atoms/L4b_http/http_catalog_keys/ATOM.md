@@ -19,5 +19,5 @@ Cung cấp các endpoint quản trị credential (`POST /api/legs/{leg_id}/keys`
 - `POST /api/keys/{cred_id}/test` khi probe `ok` tự xóa `last_error` tồn đọng ngay cả khi key đã ở trạng thái `active`, và cả `PATCH /api/keys/{cred_id}` (`status="active"`) lẫn `test` thành công đều reset `reset_cred_failures(cred_id)`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_catalog_keys.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4b_http_catalog_keys.py`
 - Passed: `9/9` PASS (`atom.py`: `116` lines)

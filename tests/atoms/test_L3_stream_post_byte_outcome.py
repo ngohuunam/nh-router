@@ -26,7 +26,7 @@ def _open_stream(*, cred: dict | None = None, leg: dict | None = None) -> OpenUp
     prov = {"id": "prov-xing", "protocol": "openai_responses", "billing_mode": "topup"}
     lg = leg or {"id": "XING-1", "provider_id": "prov-xing", "model_id": "gpt-6.1-sol", "error_script_preset": "standard"}
     rb = resolve_leg_capabilities(prov, lg)
-    req = httpx.Request("POST", "https://api.xingchiapi.com/v1/responses")
+    req = httpx.Request("POST", "https://api.example-relay.invalid/v1/responses")
     return OpenUpstreamStream(
         response=httpx.Response(200, headers={"content-type": "text/event-stream"}, content=b"", request=req),
         leg=lg, provider=prov, cred=cred or {"id": "c1", "key_generation": 1}, gate=GateResult(True),

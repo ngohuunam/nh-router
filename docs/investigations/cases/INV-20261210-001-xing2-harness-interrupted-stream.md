@@ -7,7 +7,7 @@
 | **Request chính** | `req-49b02165518942b8968fae9e94fd942b` · `RL 30848` · `ATT 37186` · diagnostics `84807–84809` |
 | **Chuỗi liên quan** | 10 trước + 2 sau trong cùng session và `XING-2`; DB read-only cutoff `request_logs.id=30864` |
 | **Session / Turn** | `8aaf38d2-7ba7-495b-88c5-c0f251356240` / `turn_2_3a33ade3` |
-| **Client / Template / Leg / Provider** | `cli-zcode` (`zcode`) / `tpl-code-auditor` / `XING-2` / `prov-xingchi-api` / `gpt-6.1-sol` |
+| **Client / Template / Leg / Provider** | `cli-zcode` (`zcode`) / `tpl-code-auditor` / `XING-2` / `prov-example-relay` / `gpt-6.1-sol` |
 | **Giao thức / Tap** | `openai_responses → openai_responses`, `tap_mode=true`; client SDK receipt correlates internal request `393db46f-3f15-43e9-aca4-5afe0bcacb77` |
 | **Mã lỗi / Cảnh báo** | Final router log `502 stream_error`; attempt `upstream_stream_read_error`; upstream terminal `response.failed`; 581 `response.function_call_arguments.delta`; no sequence anomaly, no usage. ZCode receipt: HTTP headers `200`, SDK exception `provider_business`, `providerCode=server_error`, `responseStatus=200`, `retryable=false`, `exceptionKind=provider_business`; `turn_error 2045` |
 | **Phiên bản Router lúc xảy ra** | Request `config_version=50`; exact running source/build revision chưa có receipt. Source hiện đọc được trong worktree có exact-code handling trong `stream_terminal_error`; không suy ngược revision đang phục vụ từ source hiện tại |
@@ -17,7 +17,7 @@
 
 Request `RL 30848` chạy một upstream attempt trên XING-2 trong `196707.707 ms`, rồi log `502 final_error / stream_error`. Wire observer thấy `607` events: prelude text/reasoning, sau đó `581` tool argument deltas và terminal `response.failed` với `upstream_stream_read_error`; `has_usage=false`, `anomalies=[]`, `healed_frames=0`. Diagnostic shield `84808` ghi `non_holdable`, `tap_mode=true`, mở stream sau 10 chunks / 2539 B đã giữ, ở trigger `response.output_text.delta`, tổng 11 chunks / 2740 B. Terminal đến khoảng `185.126 s` sau commit. Khi đã phát nội dung, router live giữ một terminal error và không retry/nối output khác vào stream đó.
 
-Đối chiếu trực tiếp receipt ZCode tại `C:/Users/ngohu/.zcode/cli/log/zcode-2026-12-10.jsonl:1092-1111` khớp request router qua session, timestamp và duration: internal request `393db46f-3f15-43e9-aca4-5afe0bcacb77` bắt đầu `01:41:41.766Z`, nhận response headers status `200` lúc `01:41:53.481Z`, rồi SDK failed sau `197929 ms`. SDK ghi `maxRetries=10`/`maxAttempts=11` nhưng lần này `retryable=false`, `reason=unknown`, `exceptionKind=provider_business`, `providerCode=server_error`, `responseStatus=200`, 581 `tool-input-delta`, `toolCallCount=0`; sau đó delay resolver ghi `canRetry=false` và session ghi `turn_error` sequence `2045`. `emittedRetryBoundaryEvent=true` là telemetry event, không phải bằng chứng đã dispatch retry; diagnostics cũng chỉ có attempt 1. Do đó receipt chứng minh client không tự retry request này và không chuyển phần tool arguments dang dở thành tool call hợp lệ. Cause trực tiếp là upstream terminal failure sau commit; compatibility gap là ZCode phân loại terminal `server_error` trong HTTP 200 SSE thành business error không retryable.
+Đối chiếu trực tiếp receipt ZCode tại `<user-home>/.zcode/cli/log/zcode-2026-12-10.jsonl:1092-1111` khớp request router qua session, timestamp và duration: internal request `393db46f-3f15-43e9-aca4-5afe0bcacb77` bắt đầu `01:41:41.766Z`, nhận response headers status `200` lúc `01:41:53.481Z`, rồi SDK failed sau `197929 ms`. SDK ghi `maxRetries=10`/`maxAttempts=11` nhưng lần này `retryable=false`, `reason=unknown`, `exceptionKind=provider_business`, `providerCode=server_error`, `responseStatus=200`, 581 `tool-input-delta`, `toolCallCount=0`; sau đó delay resolver ghi `canRetry=false` và session ghi `turn_error` sequence `2045`. `emittedRetryBoundaryEvent=true` là telemetry event, không phải bằng chứng đã dispatch retry; diagnostics cũng chỉ có attempt 1. Do đó receipt chứng minh client không tự retry request này và không chuyển phần tool arguments dang dở thành tool call hợp lệ. Cause trực tiếp là upstream terminal failure sau commit; compatibility gap là ZCode phân loại terminal `server_error` trong HTTP 200 SSE thành business error không retryable.
 
 Mười request trước dùng cùng fingerprint và prefix. 8/10 có cached_tokens=0, hai gần nhất `6.5926%` và `6.4378%`; weighted trước đó `7168/533776 = 1.3429%`. Request lỗi thiếu usage nên tỷ lệ cache của nó là **N/A**, không phải 0%. Hai request sau trong cùng session/leg là một `502 stream_timeout` ở turn tiếp theo và một `499 client_disconnected`; không có success sau trong session để xác nhận retry. Đã triển khai gateway giữ attempt đến completion và tự retry lỗi tạm thời; request smoke qua gateway/router đã hoàn tất. Kết quả và phần ZCode session còn chưa verify được ghi ở §9.
 
@@ -26,9 +26,9 @@ Mười request trước dùng cùng fingerprint và prefix. 8/10 có cached_tok
 Các truy vấn dưới đây đọc DB theo `get_settings().db_path` qua URI `mode=ro`; không lấy payload, token, ciphertext hoặc header thô:
 
 ```powershell
-Set-Location D:\Code\nh-router
-C:\Python314\python.exe -m app.cli --json logs trace req-49b02165518942b8968fae9e94fd942b
-C:\Python314\python.exe -m app.cli --json logs diagnostics --request-id req-49b02165518942b8968fae9e94fd942b
+Set-Location .
+python.exe -m app.cli --json logs trace req-49b02165518942b8968fae9e94fd942b
+python.exe -m app.cli --json logs diagnostics --request-id req-49b02165518942b8968fae9e94fd942b
 @'
 import json, sqlite3
 from app.config import get_settings
@@ -53,7 +53,7 @@ WHERE error_code='upstream_stream_read_error' AND request_log_id<=30864
 GROUP BY leg_id ORDER BY leg_id
 """).fetchall())
 conn.close()
-'@ | C:\Python314\python.exe -I -
+'@ | python.exe -I -
 ```
 
 Tra ngược: [INDEX](../INDEX.md), [SPEC](../../../SPEC.md), [INV-20261207-001](INV-20261207-001-xing2-oversized-prelude-stream-read-error.md), [INV-20261207-002](INV-20261207-002-xing2-postcommit-sequence-regression-cache-variance.md), [INV-20261203-001](INV-20261203-001-xing2-midstream-failed-sequence-regression.md). Hồ sơ đã được đăng ký trong INDEX và SPEC.
@@ -70,11 +70,11 @@ Tra ngược: [INDEX](../INDEX.md), [SPEC](../../../SPEC.md), [INV-20261207-001]
 | `01:44:58.607Z` | `84809`: `NH_WIRE_TRACE`, terminal `upstream_mid_stream`, `607` events, `581` argument deltas, `response.failed`, usage absent, anomalies empty, `ok=true` |
 | `01:44:58.608Z` | Request log finalized `502`, latency `196707.707 ms`, final class `stream_error`; single attempt `stop` |
 
-Receipt `C:/Users/ngohu/.zcode/cli/log/zcode-2026-12-10.jsonl:1092-1111` ghi start `01:41:41.766Z`, headers `200` tại shield timestamp, SDK failure sau `197929 ms`, `581` tool-input deltas, `toolCallCount=0`, `retryable=false`, `maxRetries=10` nhưng `canRetry=false`; đây là downstream SDK evidence, khác với router translator `client_res`.
+Receipt `<user-home>/.zcode/cli/log/zcode-2026-12-10.jsonl:1092-1111` ghi start `01:41:41.766Z`, headers `200` tại shield timestamp, SDK failure sau `197929 ms`, `581` tool-input deltas, `toolCallCount=0`, `retryable=false`, `maxRetries=10` nhưng `canRetry=false`; đây là downstream SDK evidence, khác với router translator `client_res`.
 
 ### 3.2. Mười request trước và hai request sau
 
-Cả 12 hàng đều cùng `session_id`, `XING-2`, key fingerprint `e2137ebb583010fa`, prefix `0ad1565b09e0b207dd17229c2fc828fb`. `provider_request_id` được giữ để correlation upstream. `cache % = cached_tokens / input_tokens`.
+Cả 12 hàng đều cùng `session_id`, `XING-2`, key fingerprint `e213…`, prefix `0ad1565b09e0b207dd17229c2fc828fb`. `provider_request_id` được giữ để correlation upstream. `cache % = cached_tokens / input_tokens`.
 
 | RL | Turn | HTTP | Input | Cached | Cache % | Latency ms | Provider request ID |
 |---:|---|---:|---:|---:|---:|---:|---|
@@ -109,10 +109,10 @@ Graphify index tại commit `7cf85bb2c2b8c042541e8fa0ea275b31f14ea204` được 
 - `app/atoms/L3_protocol_bridge/stream_live_sse/atom.py`: tạo shield với tap mode được xác định từ giao thức và alias map; parse/observe upstream, terminal trước commit có thể ném pre-byte failure, terminal sau byte đầu được format thành một lỗi downstream. Finalizer ghi outcome và request/attempt metadata; không có dispatch retry trong live iterator.
 - `app/atoms/L3_protocol_bridge/stream_precommit_shield/atom.py`: mặc định 16 chunks / 4096 B; giữ lifecycle và text delta holdable đến khi gặp nội dung thật, non-holdable hoặc limit. Case commit do `non_holdable`, không phải oversized prelude.
 - `app/atoms/L3_protocol_bridge/stream_terminal_error/atom.py`: working tree hiện có nhánh exact `error.get('code') == 'upstream_stream_read_error'` sau auth/quota/policy/invalid guards, phân loại 502/server_error. Bằng chứng live RL30848 vẫn là log `stream_error`; config version 50, exact runtime source chưa được receipt xác nhận.
-- `D:/Code/protocol-bridge/src/protocol_bridge/__init__.py`: `tap_mode = (src_proto == dst_proto) and not unalias_tools`. Cùng proto Responses và không alias tools khiến tap true.
-- `D:/Code/protocol-bridge/src/protocol_bridge/turn_state.py`: `feed_sse_line` quan sát upstream rồi parser; tap trả dòng SSE gốc, replay phát canonical events qua emitter. Terminal được giữ ở parser; `finalize` không commit sidecar cho stream terminal lỗi.
-- `D:/Code/protocol-bridge/src/protocol_bridge/stream_responses.py`: parser nhận `error`/`response.failed` và lưu terminal error; không bỏ qua terminal này.
-- `D:/Code/protocol-bridge/src/protocol_bridge/wire_trace.py`: sequence observer kiểm tra monotonically increasing sequence; case này không có anomaly. `wire_trace ok=true` là kết quả observer/schema, không khẳng định client đã nhận thành công hoặc tự retry.
+- `<protocol-bridge>/src/protocol_bridge/__init__.py`: `tap_mode = (src_proto == dst_proto) and not unalias_tools`. Cùng proto Responses và không alias tools khiến tap true.
+- `<protocol-bridge>/src/protocol_bridge/turn_state.py`: `feed_sse_line` quan sát upstream rồi parser; tap trả dòng SSE gốc, replay phát canonical events qua emitter. Terminal được giữ ở parser; `finalize` không commit sidecar cho stream terminal lỗi.
+- `<protocol-bridge>/src/protocol_bridge/stream_responses.py`: parser nhận `error`/`response.failed` và lưu terminal error; không bỏ qua terminal này.
+- `<protocol-bridge>/src/protocol_bridge/wire_trace.py`: sequence observer kiểm tra monotonically increasing sequence; case này không có anomaly. `wire_trace ok=true` là kết quả observer/schema, không khẳng định client đã nhận thành công hoặc tự retry.
 - `tests/integration/test_stream_recovery_contract.py`: `test_live_reasoning_120_deltas_one_terminal_no_completion` tham số hóa tap/replay để xác nhận một terminal, không completion giả. `test_policy_off_remains_live_no_network_retry` xác nhận policy off không dispatch thêm; buffered recovery tests kiểm cả hai mode và same-pair behavior.
 - Contract hiện tại [STREAM-RECOVERY](../../backend/STREAM-RECOVERY.md) mô tả live sau commit không retry; buffered recovery opt-in có giới hạn. Acceptance offline không chứng minh ZCode SDK retry semantics; receipt ZCode ở case này cho thấy exact failure không retryable ở client.
 
@@ -148,7 +148,7 @@ Graphify index tại commit `7cf85bb2c2b8c042541e8fa0ea275b31f14ea204` được 
 
 ## 8. Chưa làm / Chưa verify
 
-- Đã đọc trực tiếp `C:/Users/ngohu/.zcode/cli/log/zcode-2026-12-10.jsonl:1092-1111`; các dòng tương quan request/session, response headers 200, SDK failure, retry decision=false và turn_error. Chưa kiểm tra toàn bộ file/hash hoặc mọi sự kiện session ngoài cửa sổ này.
+- Đã đọc trực tiếp `<user-home>/.zcode/cli/log/zcode-2026-12-10.jsonl:1092-1111`; các dòng tương quan request/session, response headers 200, SDK failure, retry decision=false và turn_error. Chưa kiểm tra toàn bộ file/hash hoặc mọi sự kiện session ngoài cửa sổ này.
 - Chưa có raw SSE/payload hoặc inbound UA/header vì không lưu trong DB; chưa xác định hop nội bộ upstream nào phát terminal, cũng không kết luận sequence hay cache variance gây lỗi.
 - Chưa có receipt rollout/build/process chứng minh exact router source/config đang chạy khi request phát sinh. Worktree hiện có exact-code classifier trong source nhưng không dùng để suy lịch sử runtime.
 - Không có success cùng session sau failure; không chứng minh client auto retry. Dữ liệu cuối cùng trong cùng session/leg sau đó là `RL 30852` 502 và `RL 30858` 499.
@@ -158,26 +158,26 @@ Graphify index tại commit `7cf85bb2c2b8c042541e8fa0ea275b31f14ea204` được 
 
 ### Tái lập probe SDK cài đặt (chốt commit 2026-12-11)
 
-PowerShell, dùng bundle ZCode đã cài và Node có sẵn, từ repo root `D:/Code/nh-router`:
+PowerShell, dùng bundle ZCode đã cài và Node có sẵn, từ repo root `.`:
 
 ```powershell
 $env:DSH_NODE_EXECUTABLE = 'C:/Program Files/nodejs/node.exe'
-$env:NH_ZCODE_BUNDLE = 'C:/Users/ngohu/AppData/Local/Programs/ZCode/resources/glm/zcode.cjs'
-C:/Python314/python.exe -m pytest -q D:/Code/nh-router/tests/sdk/test_installed_zcode.py
+$env:NH_ZCODE_BUNDLE = '<user-home>/AppData/Local/Programs/ZCode/resources/glm/zcode.cjs'
+python.exe -m pytest -q ./tests/sdk/test_installed_zcode.py
 ```
 
 `NH_ZCODE_BUNDLE` là override tùy chọn; mặc định probe tìm bundle tại đường dẫn cài đặt trên. `tests/sdk/installed_zcode_probe.cjs` chỉ dùng Node builtins, trích 26 symbol hàm minified rồi chạy trong VM với frame synthetic và policy seam tường minh. Không chạy entrypoint bundle, network hoặc sửa profile; hash trước/sau chỉ xác nhận file không bị sửa, không pin revision. Bundle cập nhật có thể đổi symbol: nếu extraction lỗi thì dừng và kiểm lại source, không skip assertion. Lượt chốt **9/9 PASS, 5.47s**; đây là tập riêng của phiên này, không phải số **46** lịch sử phía dưới. Chưa có nghiệm thu end-to-end từ runtime/session ZCode chỉ nhờ probe này.
 
 ### Bằng chứng triển khai lịch sử
 
-- Đã triển khai gateway độc lập `D:/Code/customization/stream-recovery-gateway/gateway.py` phiên bản `0.1.0`, listen `127.0.0.1:8001`, upstream cố định `127.0.0.1:8000`. Không restart router hoặc sửa DB live.
+- Đã triển khai gateway độc lập `<customization>/stream-recovery-gateway/gateway.py` phiên bản `0.1.0`, listen `127.0.0.1:8001`, upstream cố định `127.0.0.1:8000`. Không restart router hoặc sửa DB live.
 - Streaming giữ riêng từng attempt trong spool (2 MiB RAM, giới hạn 64 MiB), chỉ phát output sau terminal completion hợp lệ. Lỗi stream tạm thời/EOF/HTTP 408, 425, 429 và 5xx gửi lại cùng request body và các header auth/session; backoff 1–30 giây, không giới hạn số attempt. Mỗi attempt có deadline 1.200 giây. Client cancel đóng attempt và spool; tool calls của attempt lỗi không được phát.
 - Denial/auth/quota/invalid và response.incomplete dừng với lỗi rõ ràng. Không ghép output hai attempt, không tạo completion giả. JSON nonstream giữ passthrough; SSE nén được giải mã trước khi kiểm completion.
 - `deployment.py apply` exit 0; endpoint đúng provider `new-provider-4` đã đổi từ `http://127.0.0.1:8000/v1` sang `http://127.0.0.1:8001/v1`. Các token URL khác được giữ nguyên, ghi file có kiểm tra concurrent change. Có lệnh `deployment.py rollback` hoàn tác endpoint, timeout và startup.
-- Đã đọc lại `C:/Users/ngohu/.zcode/cli/config.json:14`: `modelStream.idleTimeoutMs=86400000` (24 giờ), giữ cấu hình plugins. Schema cài đặt chỉ chấp nhận số dương, nên không dùng 0. Đây là thời gian hữu hạn, không phải vô hiệu hóa watchdog.
-- Đã xác nhận HKCU Run `NHStreamRecoveryGateway` trỏ `C:\Python314\pythonw.exe D:\Code\customization\stream-recovery-gateway\supervisor.py`; supervisor singleton theo Windows mutex và tự khởi động lại child. Sau khi cắt khỏi job của phiên, supervisor được chạy tách rời (`DETACHED_PROCESS|CREATE_NEW_PROCESS_GROUP|CREATE_NO_WINDOW` bằng `pythonw.exe`); `verify_detached.py` kill child uvicorn rồi supervisor tự dựng child mới, `/health` trả đúng service/version/target và PID supervisor không đổi. Dịch vụ không còn phụ thuộc job của phiên; HKCU Run phủ lần đăng nhập sau.
+- Đã đọc lại `<user-home>/.zcode/cli/config.json:14`: `modelStream.idleTimeoutMs=86400000` (24 giờ), giữ cấu hình plugins. Schema cài đặt chỉ chấp nhận số dương, nên không dùng 0. Đây là thời gian hữu hạn, không phải vô hiệu hóa watchdog.
+- Đã xác nhận HKCU Run `NHStreamRecoveryGateway` trỏ `pythonw.exe <customization>\stream-recovery-gateway\supervisor.py`; supervisor singleton theo Windows mutex và tự khởi động lại child. Sau khi cắt khỏi job của phiên, supervisor được chạy tách rời (`DETACHED_PROCESS|CREATE_NEW_PROCESS_GROUP|CREATE_NO_WINDOW` bằng `pythonw.exe`); `verify_detached.py` kill child uvicorn rồi supervisor tự dựng child mới, `/health` trả đúng service/version/target và PID supervisor không đổi. Dịch vụ không còn phụ thuộc job của phiên; HKCU Run phủ lần đăng nhập sau.
 - Kiểm chứng cuối (một lượt): gateway `22 passed` (70,31 giây, hai cảnh báo deprecation thư viện websockets) + probe SDK cài đặt + design spec = `46 passed` trong 8,88 giây trước khi thêm drill. `gateway.py` nhận endpoint qua `GATEWAY_LISTEN_*`/`GATEWAY_TARGET_*` để drill tiêm lỗi; mặc định vẫn là loopback `8001 → 8000`. Suite gateway gồm 12 lần lỗi liên tiếp rồi success, không lộ tool output lỗi, giữ body/auth/session, TCP heartbeat/cancel, gzip, timeout khi chờ headers, HTTP retry và resource guard.
-- **Live smoke:** `live_smoke.py` dùng cấu hình provider hiện có, gửi prompt ngắn không có tool qua `8001 → 8000`. HTTP 200, `response.completed`, 8.392 giây, 16026 B, router request `req-85b79f2670104457a8fdefd5e30a4ef3`; health từ 0 lên `requests=1, attempts=1, completed=1, retries=0, active=0`. Receipt tại `D:/Code/customization/stream-recovery-gateway/live-smoke-receipt.json`. Đây là thành công live, không phải phép thử gây lỗi upstream thật.
-- **Fault drill (upstream cắt thật):** `fault_drill.py` dựng upstream giả phát prelude + partial text rồi abort socket ở attempt 1, client chỉ nhận một HTTP 200 liên tục: `upstream_attempts=2`, `retries=1`, `completed=1`, `permanent_failures=0`; text partial không xuất hiện, đúng một `response.completed`. Receipt `D:/Code/customization/stream-recovery-gateway/fault-drill-receipt.json`.
+- **Live smoke:** `live_smoke.py` dùng cấu hình provider hiện có, gửi prompt ngắn không có tool qua `8001 → 8000`. HTTP 200, `response.completed`, 8.392 giây, 16026 B, router request `req-85b79f2670104457a8fdefd5e30a4ef3`; health từ 0 lên `requests=1, attempts=1, completed=1, retries=0, active=0`. Receipt tại `<customization>/stream-recovery-gateway/live-smoke-receipt.json`. Đây là thành công live, không phải phép thử gây lỗi upstream thật.
+- **Fault drill (upstream cắt thật):** `fault_drill.py` dựng upstream giả phát prelude + partial text rồi abort socket ở attempt 1, client chỉ nhận một HTTP 200 liên tục: `upstream_attempts=2`, `retries=1`, `completed=1`, `permanent_failures=0`; text partial không xuất hiện, đúng một `response.completed`. Receipt `<customization>/stream-recovery-gateway/fault-drill-receipt.json`.
 - **Giới hạn còn mở:** Chưa có receipt từ runtime ZCode sau đổi endpoint; `tasklist` không thấy `ZCode.exe`. Timeout được đọc khi tạo adapter; phiên cũ chưa được restart/retry qua API chính thức. Orca runtime metadata vắng mặt, còn API DSH đang chạy là hệ thống khác với session ZCode này. Không coi smoke HTTP hoặc probe hàm SDK là end-to-end của phiên ZCode, và không cam kết mọi loại lỗi đều tự phục hồi.
 - Đổi lại, client nhận nội dung/tool sau khi một attempt hoàn tất; thời gian chờ không có text delta tăng. Giữ identity request giúp tránh thay đổi prefix, nhưng router vẫn có thể đổi key/leg theo policy sức khỏe hiện có giữa các request; gateway không cam kết pin credential nội bộ của router.

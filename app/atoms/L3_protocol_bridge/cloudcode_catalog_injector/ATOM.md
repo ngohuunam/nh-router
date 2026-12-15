@@ -18,5 +18,5 @@ Tiêm model BYOM (kèm `thinkingLevel`, `groupedModels`, `maxTokens + 40K reserv
 - Chỉ inject các Leg có `antigravity_config.enabled == True` và provider `active`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_cloudcode_catalog_injector.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_cloudcode_catalog_injector.py tests/atoms/test_arch_guard.py`
 - Passed: `2/2` (`test_L3_cloudcode_catalog_injector.py`)

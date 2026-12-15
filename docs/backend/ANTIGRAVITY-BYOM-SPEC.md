@@ -3,9 +3,9 @@
 > **Version:** `v0.6.0` (mục tiêu triển khai trên nền `nh-router v0.5.22-greenfield` + `protocol-bridge v1.0.0`)
 > **Status:** `SPECIFIED / PROPOSED` (chỉ mới lập spec & plan ngày `2026-12-02`, **CHƯA** triển khai code)
 > **Date:** `2026-12-02`
-> **Companion Implementation Plan:** `d:\Code\nh-router\docs\backend\ANTIGRAVITY-BYOM-IMPLEMENTATION-PLAN.md`
-> **Reference Codebase (đã đối chiếu):** `D:\Github\agy-byom` (`v1.3.0`), `d:\Code\nh-router` (`130` Atom Folders `APPROVED`)
-> **Tài liệu bắt buộc đọc kèm:** `d:\Code\nh-router\AGENTS.md`, `d:\Code\nh-router\app\AGENTS.md`, `d:\Code\nh-router\ui\AGENTS.md`, `d:\Code\nh-router\docs\backend\ATOM-DEV-GUIDE.md`, `d:\Code\nh-router\docs\backend\LOGGING-SPEC.md`, `d:\Code\nh-router\docs\backend\TURN-LIMIT-SPEC.md`, `d:\Code\nh-router\docs\design\UI-SPEC.md`, `d:\Code\nh-router\docs\design\COMPONENT-DEV-GUIDE.md`
+> **Companion Implementation Plan:** `.\docs\backend\ANTIGRAVITY-BYOM-IMPLEMENTATION-PLAN.md`
+> **Reference Codebase (đã đối chiếu):** `D:\Github\agy-byom` (`v1.3.0`), `.` (`130` Atom Folders `APPROVED`)
+> **Tài liệu bắt buộc đọc kèm:** `.\AGENTS.md`, `.\app\AGENTS.md`, `.\ui\AGENTS.md`, `.\docs\backend\ATOM-DEV-GUIDE.md`, `.\docs\backend\LOGGING-SPEC.md`, `.\docs\backend\TURN-LIMIT-SPEC.md`, `.\docs\design\UI-SPEC.md`, `.\docs\design\COMPONENT-DEV-GUIDE.md`
 
 ---
 
@@ -105,7 +105,7 @@ flowchart LR
 ## 3. Mô hình Dữ liệu, Migration SQLite & RAM Snapshot (`L1_persistence`)
 
 ### 3.1. Thay đổi Schema SQLite (`20` bảng → `21` bảng)
-Bám theo `d:\Code\nh-router\app\atoms\L1_persistence\schema_statements\atom.py` & `schema_ddl\atom.py`:
+Bám theo `.\app\atoms\L1_persistence\schema_statements\atom.py` & `schema_ddl\atom.py`:
 
 1. **Bảng mới `antigravity_settings` (singleton `id = 1`):**
    ```sql
@@ -198,7 +198,7 @@ Bám theo `d:\Code\nh-router\app\atoms\L1_persistence\schema_statements\atom.py`
 - **Quy tắc chống `HTTP 400 INVALID_THOUGHT_SIGNATURE`:**
   - Mọi response Gemini wire do `nh-router` phát ra (kể cả qua `protocol-bridge` hoặc lớp adapter `L3_protocol_bridge`) **KHÔNG BAO GIỜ** nhét replay blob riêng của OpenAI Responses / Anthropic vào `Part.thoughtSignature`; chỉ phát `PLACEHOLDER_THOUGHT_SIGNATURE`.
   - Dữ liệu replay (OpenAI Responses `encrypted_content` prefix hoặc Anthropic thinking signature) được lưu trong `L3_protocol_bridge/gemini_replay_cache` (in-memory thread-safe LRU có giới hạn `max_entries=4096`, `max_bytes=32 MiB`, `ttl=24h`, **zero disk persistence**).
-  - Trước khi bổ sung hoặc thay đổi bất kỳ hành vi dịch `thoughtSignature` nào trong `D:\Code\protocol-bridge`, phải kiểm tra `D:\Code\protocol-bridge` trước; trường hợp `protocol-bridge` đã quản lý sidecar replay cho `gemini_v1beta` thì tái sử dụng `InMemoryLRUSidecar` và chỉ thêm lớp guard ở `L3/gemini_replay_cache` để đảm bảo 100% outgoing `thoughtSignature` là base64 hợp lệ / không rò blob lạ.
+  - Trước khi bổ sung hoặc thay đổi bất kỳ hành vi dịch `thoughtSignature` nào trong `<protocol-bridge>`, phải kiểm tra `<protocol-bridge>` trước; trường hợp `protocol-bridge` đã quản lý sidecar replay cho `gemini_v1beta` thì tái sử dụng `InMemoryLRUSidecar` và chỉ thêm lớp guard ở `L3/gemini_replay_cache` để đảm bảo 100% outgoing `thoughtSignature` là base64 hợp lệ / không rò blob lạ.
 
 ---
 
@@ -254,28 +254,28 @@ Thực hiện trong `L2_domain/antigravity_surface_sync` + `antigravity_jsonc_me
 ### 7.1. CLI `nhctl` (`L4a_cli`, giữ nguyên parity 22 tools trong `cli_routing_draft`)
 Mọi lệnh hỗ trợ `--json` và Semantic Exit Codes (`0,2,3,4,5,6,7`):
 ```powershell
-cd d:\Code\nh-router
+cd .
 
 # 1. Antigravity Sync & Unlock Orchestrator
-C:\Python314\python.exe -m app.cli antigravity status --json
-C:\Python314\python.exe -m app.cli antigravity sync --client cli-antigravity-byom --unlock-orchestrator --json
-C:\Python314\python.exe -m app.cli antigravity sync --unlock-orchestrator=false --json
-C:\Python314\python.exe -m app.cli antigravity unsync --json
+python.exe -m app.cli antigravity status --json
+python.exe -m app.cli antigravity sync --client cli-antigravity-byom --unlock-orchestrator --json
+python.exe -m app.cli antigravity sync --unlock-orchestrator=false --json
+python.exe -m app.cli antigravity unsync --json
 
 # 2. Cấu hình Leg riêng cho Antigravity
-C:\Python314\python.exe -m app.cli leg add --provider prov-openai --name "GPT-5 Codex (AGY)" --model-id gpt-5-codex --antigravity-json '{"enabled":true,"alias":"gpt-5-codex","display_name":"GPT-5 Codex","roles":["orchestrator","executor"],"thinking_efforts":["low","medium","high"],"default_thinking":"high"}' --json
-C:\Python314\python.exe -m app.cli leg update <leg_id> --antigravity-json '{"enabled":true,"alias":"qwen4-max"}' --json
+python.exe -m app.cli leg add --provider prov-openai --name "GPT-5 Codex (AGY)" --model-id gpt-5-codex --antigravity-json '{"enabled":true,"alias":"gpt-5-codex","display_name":"GPT-5 Codex","roles":["orchestrator","executor"],"thinking_efforts":["low","medium","high"],"default_thinking":"high"}' --json
+python.exe -m app.cli leg update <leg_id> --antigravity-json '{"enabled":true,"alias":"qwen4-max"}' --json
 
 # 3. ChatGPT Codex OAuth & Import ~/.codex/auth.json
-C:\Python314\python.exe -m app.cli oauth chatgpt login --leg <leg_id> --json
-C:\Python314\python.exe -m app.cli oauth chatgpt import-codex --leg <leg_id> --json
-C:\Python314\python.exe -m app.cli oauth chatgpt status --leg <leg_id> --json
-C:\Python314\python.exe -m app.cli oauth chatgpt usage --leg <leg_id> --force --json
-C:\Python314\python.exe -m app.cli oauth chatgpt models --leg <leg_id> --json
+python.exe -m app.cli oauth chatgpt login --leg <leg_id> --json
+python.exe -m app.cli oauth chatgpt import-codex --leg <leg_id> --json
+python.exe -m app.cli oauth chatgpt status --leg <leg_id> --json
+python.exe -m app.cli oauth chatgpt usage --leg <leg_id> --force --json
+python.exe -m app.cli oauth chatgpt models --leg <leg_id> --json
 
 # 4. Quét Local LLM (Ollama / LM Studio / vLLM / llama.cpp)
-C:\Python314\python.exe -m app.cli catalog detect-local --json
-C:\Python314\python.exe -m app.cli catalog detect-local --add --antigravity --json
+python.exe -m app.cli catalog detect-local --json
+python.exe -m app.cli catalog detect-local --add --antigravity --json
 ```
 
 ### 7.2. REST API (`L4b_http`)
@@ -299,7 +299,7 @@ C:\Python314\python.exe -m app.cli catalog detect-local --add --antigravity --js
   - `POST /api/catalog/detect-local` (query/body `add?: bool`, `antigravity?: bool`)
 
 ### 7.3. Giao diện Quản lý trên Web UI (`ui/`, Lit 3 Light DOM)
-Bám đúng quy trình `d:\Code\nh-router\ui\AGENTS.md` và `COMPONENT-DEV-GUIDE.md`:
+Bám đúng quy trình `.\ui\AGENTS.md` và `COMPONENT-DEV-GUIDE.md`:
 1. **Component mới `<nh-antigravity-sync-card>`** tại `ui/src/components/clients/antigravity-sync-card/` (tuân thủ đầy đủ 6 bước Atom-by-Atom: `spec.md` → test đỏ → `nh-antigravity-sync-card.ts` + `.styles.ts` → test xanh + Playwright → `APPROVED`), đặt ở đầu màn hình **Clients** (`screen-clients.ts`):
    - Hiển thị trạng thái 3 bề mặt (`Desktop App 2.0`, `Antigravity IDE`, `Antigravity CLI`), cảnh báo `settingsChanged` (chỉ nhắc khởi động lại Antigravity khi file trên đĩa thực sự đổi), chọn Client Antigravity BYOM, toggle `Unlock Orchestrator mode (free tiers)`, danh sách model BYOM đang xuất sang Antigravity, và nút `Đồng bộ ngay` / `Gỡ đồng bộ`.
 2. **Màn hình Providers & Legs (`screen-providers.ts`, `screen-providers-dialogs.ts`):**
@@ -325,7 +325,7 @@ Bám đúng quy trình `d:\Code\nh-router\ui\AGENTS.md` và `COMPONENT-DEV-GUIDE
 ### Điều kiện dừng bắt buộc khi triển khai
 - **DỪNG NGAY** nếu `tests/atoms/test_arch_guard.py` fail ở `B1–B9` hoặc `test_b4_one_way_dag_and_no_http_sql`.
 - **DỪNG NGAY** nếu phát hiện `handle_upstream_passthrough` làm biến đổi chữ ký `thoughtSignature` native của Google hoặc gửi OAuth token Google sang provider ngoài.
-- **DỪNG NGAY** nếu `D:\Code\protocol-bridge` thiếu hỗ trợ cần thiết cho Codex Responses (`store=False`, `instructions`, `type="message"`) mà không có adapter rõ ràng ở `L3_protocol_bridge` — báo cáo cho người dùng trước khi chạm vào repo ngoài `d:\Code\nh-router`.
+- **DỪNG NGAY** nếu `<protocol-bridge>` thiếu hỗ trợ cần thiết cho Codex Responses (`store=False`, `instructions`, `type="message"`) mà không có adapter rõ ràng ở `L3_protocol_bridge` — báo cáo cho người dùng trước khi chạm vào repo ngoài `.`.
 
 ---
 
@@ -333,9 +333,9 @@ Bám đúng quy trình `d:\Code\nh-router\ui\AGENTS.md` và `COMPONENT-DEV-GUIDE
 
 - **Trạng thái hiện tại (`2026-12-02`):** Đây là tài liệu thiết kế **mới khởi tạo (`SPECIFIED / PROPOSED`)**.
 - **Chưa làm:**
-  - Chưa viết bất kỳ dòng code Python/TypeScript/SQLite migration nào cho tính năng Antigravity BYOM, ChatGPT Codex OAuth, hay Local LLM Auto-Detect trong `d:\Code\nh-router`.
+  - Chưa viết bất kỳ dòng code Python/TypeScript/SQLite migration nào cho tính năng Antigravity BYOM, ChatGPT Codex OAuth, hay Local LLM Auto-Detect trong `.`.
   - Chưa tạo bảng `antigravity_settings` hoặc các cột `legs.antigravity_config_json`, `leg_credentials.oauth_meta_json`.
-  - Chưa triển khai component `<nh-antigravity-sync-card>` trong `ui/` hay `D:/Code/nh-ui`.
+  - Chưa triển khai component `<nh-antigravity-sync-card>` trong `ui/` hay `<nh-ui>`.
 - **Chưa verify:**
   - Chưa kiểm tra live với Antigravity Desktop App 2.0 / IDE / CLI `agy` thông qua `nh-router` (toàn bộ hành vi giao thức CloudCode/AICode & IDE settings dựa trên đọc mã nguồn `D:\Github\agy-byom` ngày `2026-12-02`).
   - Chưa chạy `pytest` hoặc `vitest` cho bản thiết kế `v0.6.0` này.

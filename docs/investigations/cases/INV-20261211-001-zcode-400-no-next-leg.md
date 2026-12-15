@@ -7,7 +7,7 @@
 | **Request chính** | `req-d709f600fc3045a4826f9b266a18eb90` (`request_logs.id = 32625`, `request_attempts.id = 39312..39314`, `diagnostic_events.id = 89938..89943`) |
 | **Chuỗi liên quan** | Session `46458454-3d12-46c3-8718-ca74812c696f`; `turn_3_27ab7512`; config version `56` |
 | **Session / Turn** | `46458454-3d12-46c3-8718-ca74812c696f` / `turn_3_27ab7512` |
-| **Client / Template / Leg / Provider** | `cli-zcode` / `tpl-zcode` / `td-1` (`prov-api-trungdungth-top`, `deepseek-v4.1-flash`); fallback kế tiếp là `FAN-6` |
+| **Client / Template / Leg / Provider** | `cli-zcode` / `tpl-zcode` / `td-1` (`prov-example-relay`, `deepseek-v4.1-flash`); fallback kế tiếp là `FAN-6` |
 | **Mã lỗi / Cảnh báo** | HTTP `400` · `client_4xx` · `recovery_unmatched_400` · `NH_TURN_LIMIT_BLOCKED` |
 | **Phiên bản Router lúc xảy ra** | Không xác minh được từ record; workspace hiện hành `v0.7.13`; runtime request ghi `config_version = 56` |
 | **Phán quyết** | Request gốc: `UPSTREAM_CAPACITY_OR_POLICY_LIMIT` + `EXPECTED_ROUTING_BEHAVIOR` (`KEEP_CURRENT_GENERIC_4XX_STOP`). Cập nhật sau: `td-1` hiện `VISION=block`, `td-2` cùng provider có lịch sử nhận `image_url` và trả 200; fallback hiện tại qua `FAN-6` hoạt động |
@@ -16,7 +16,7 @@
 
 Request **không dừng vì router quên chuyển leg**. Router đã đi theo chuỗi nhưng:
 
-1. `XING-9` và `XING-8` cùng provider `prov-xingchi-api` bị proactive session turn-limit gate chặn, nên không gửi upstream call.
+1. `XING-9` và `XING-8` cùng provider `prov-example-relay` bị proactive session turn-limit gate chặn, nên không gửi upstream call.
 2. `CLI-1` bị bỏ qua vì provider `prov-cline` đang `paused`.
 3. `td-1` là leg đầu tiên thực sự gọi upstream. Upstream trả HTTP `400`, stream chưa bắt đầu, body có dạng `new_api_error` / `bad_response_status_code` và mô tả tổng quát về tham số, context hoặc attachment.
 4. Error script của `td-1` là preset `standard`: lớp `4xx` có hành động `stop`. Vì vậy router trả nguyên lỗi `400` về Harness và **không tới `FAN-6`**.
@@ -28,13 +28,13 @@ Request **không dừng vì router quên chuyển leg**. Router đã đi theo ch
 Các lệnh dưới đây chỉ đọc DB/log và không giải mã credential:
 
 ```powershell
-Set-Location D:/Code/nh-router
-C:/Python314/python.exe -m app.cli --json logs trace req-d709f600fc3045a4826f9b266a18eb90
-C:/Python314/python.exe -m app.cli --json logs diagnostics --request-id req-d709f600fc3045a4826f9b266a18eb90
+Set-Location .
+python.exe -m app.cli --json logs trace req-d709f600fc3045a4826f9b266a18eb90
+python.exe -m app.cli --json logs diagnostics --request-id req-d709f600fc3045a4826f9b266a18eb90
 
-C:/Python314/python.exe -c "import sqlite3,json; c=sqlite3.connect('file:data/nh_router.db?mode=ro',uri=True); c.row_factory=sqlite3.Row; q='''SELECT r.id,r.request_id,r.turn_id,r.status_code,r.outcome_category,a.attempt_no,a.leg_id,a.provider_id,a.attempt_kind,a.gate_reason,a.status_code,a.error_class,a.error_code,a.script_action FROM request_logs r JOIN request_attempts a ON a.request_log_id=r.id WHERE r.session_id=? ORDER BY r.id,a.attempt_no'''; print(json.dumps([dict(x) for x in c.execute(q,('46458454-3d12-46c3-8718-ca74812c696f',))],ensure_ascii=False,indent=2))"
+python.exe -c "import sqlite3,json; c=sqlite3.connect('file:data/nh_router.db?mode=ro',uri=True); c.row_factory=sqlite3.Row; q='''SELECT r.id,r.request_id,r.turn_id,r.status_code,r.outcome_category,a.attempt_no,a.leg_id,a.provider_id,a.attempt_kind,a.gate_reason,a.status_code,a.error_class,a.error_code,a.script_action FROM request_logs r JOIN request_attempts a ON a.request_log_id=r.id WHERE r.session_id=? ORDER BY r.id,a.attempt_no'''; print(json.dumps([dict(x) for x in c.execute(q,('46458454-3d12-46c3-8718-ca74812c696f',))],ensure_ascii=False,indent=2))"
 
-C:/Python314/python.exe -c "import sqlite3,json; c=sqlite3.connect('file:data/nh_router.db?mode=ro',uri=True); c.row_factory=sqlite3.Row; q='''SELECT l.id,l.provider_id,l.enabled,p.status,p.protocol FROM legs l JOIN providers p ON p.id=l.provider_id WHERE l.id IN ('XING-9','XING-8','CLI-1','td-1','FAN-6')'''; print(json.dumps([dict(x) for x in c.execute(q)],ensure_ascii=False,indent=2))"
+python.exe -c "import sqlite3,json; c=sqlite3.connect('file:data/nh_router.db?mode=ro',uri=True); c.row_factory=sqlite3.Row; q='''SELECT l.id,l.provider_id,l.enabled,p.status,p.protocol FROM legs l JOIN providers p ON p.id=l.provider_id WHERE l.id IN ('XING-9','XING-8','CLI-1','td-1','FAN-6')'''; print(json.dumps([dict(x) for x in c.execute(q)],ensure_ascii=False,indent=2))"
 ```
 
 Điều kiện dừng: không replay live request tới provider vì có thể tốn quota/chi phí và không cần để chứng minh nhánh error script.
@@ -62,7 +62,7 @@ Chẩn đoán quan trọng:
 - `NH_WIRE_TRACE` có `error_stage.code=client_inbound`, nhưng `client_req` và `upstream_req` đều `schema_ok=true`; nhãn này mô tả nhóm 4xx hiện tại, không đủ để kết luận client gửi JSON malformed.
 - Payload đã dịch có `11` tools, `409` input items (`80 message`, `124 function_call`, `124 function_call_output`, `81 reasoning`) và `274` upstream messages. Bridge có cảnh báo capability rằng chat target không nhận `reasoning_effort` cùng tool calling và đã bỏ field đó. Body 400 của upstream chỉ mô tả tổng quát, nên chưa chốt được lỗi cụ thể là context, attachment, tool shape hay giới hạn model.
 - Request chính được phân loại `VISION`, nhưng `NH_WIRE_TRACE.stages.upstream_req.content_part_types` chỉ liệt kê `text` và `tool_calls`, không có `image_url`; do đó trace này không chứng minh TD đã nhận ảnh rồi từ chối vision.
-- Đối chứng live lịch sử: `req-7c695b1bb254476a806abb2812e38950` (`config_version=52`, `cli-dsh`, `VISION`) kết thúc `200` trên cùng `prov-api-trungdungth-top` / model `deepseek-v4.1-flash` qua `td-2`. Attempt thành công có `dst_proto=openai`; wire trace upstream ghi `content_part_types=[image_url, text, tool_calls]`. Đây là bằng chứng endpoint/model đã chấp nhận request có ảnh, không phải chỉ cờ capability. Trace trả tool calls nên chưa đo chất lượng nhận diện nội dung ảnh.
+- Đối chứng live lịch sử: `req-7c695b1bb254476a806abb2812e38950` (`config_version=52`, `cli-dsh`, `VISION`) kết thúc `200` trên cùng `prov-example-relay` / model `deepseek-v4.1-flash` qua `td-2`. Attempt thành công có `dst_proto=openai`; wire trace upstream ghi `content_part_types=[image_url, text, tool_calls]`. Đây là bằng chứng endpoint/model đã chấp nhận request có ảnh, không phải chỉ cờ capability. Trace trả tool calls nên chưa đo chất lượng nhận diện nội dung ảnh.
 - Trong read-only aggregate, `td-2` có `26` request VISION với attempt `200` ở config version `50/52`; `td-1` có `3` request VISION kết thúc `400` và thêm `1` attempt `502` trước retry. Đây không phải canary cùng payload: bối cảnh/tool count/route khác nhau.
 - Routing snapshot đã lưu version `56` (commit `2026-12-10 15:40Z`) ghi `td-1` và `td-2` `VISION=allow`; request chính chỉ ghi `config_version=56`, không ghi `catalog_revision`. Ở lần đọc sau request, catalog revision `454` (updated `2026-12-11 01:10Z`) hiện `td-1 VISION=block`, `td-2 VISION=allow`, và provider protocol hiện là `openai_responses`; request lỗi lúc `00:51Z` wire ghi `dst_proto=openai`. Không có lịch sử catalog đủ chi tiết để xác định chính xác khi các giá trị hiện tại đổi, nên không suy diễn config sau sự cố thành config hiệu lực tại thời điểm request.
 
@@ -76,7 +76,7 @@ Chẩn đoán quan trọng:
 
 ## 4. Truy vết mã nguồn Liên-Repo & Phân tích cơ chế
 
-1. `app/atoms/L2_domain/routing_candidate_picker/atom.py:144-206` đánh giá AND-gate cho từng node. Gate turn-limit của provider được ghi diagnostic; leg bị chặn vẫn được giữ trong `RouteSelection` để executor có thể ghi attempt gate-blocked. `XING-9` và `XING-8` dùng chung `prov-xingchi-api`, nên cùng bị chặn theo provider/session.
+1. `app/atoms/L2_domain/routing_candidate_picker/atom.py:144-206` đánh giá AND-gate cho từng node. Gate turn-limit của provider được ghi diagnostic; leg bị chặn vẫn được giữ trong `RouteSelection` để executor có thể ghi attempt gate-blocked. `XING-9` và `XING-8` dùng chung `prov-example-relay`, nên cùng bị chặn theo provider/session.
 2. `app/atoms/L3_protocol_bridge/upstream_http_executor/atom.py:69-88` bỏ qua leg paused và ghi gate-blocked cho leg bị chặn bởi điều kiện khác. Vì `CLI-1` thuộc provider paused, nó không được gọi.
 3. `app/atoms/L2_domain/error_script_classifier/atom.py:146-157` chỉ đặc biệt biến `404/405` thành `force_next_leg`. Các status `400..499` khác trở thành `FailureClassification(error_class='4xx', is_client_4xx=True)`.
 4. `app/atoms/L2_domain/error_script_rules/atom.py:27-34` định nghĩa preset `standard`: `"4xx": [{"action": "stop"}]`; `td-1` đang dùng đúng preset này.
@@ -138,10 +138,10 @@ Mở lại thành bug fix nếu có một trong các dấu hiệu sau:
 
 ## 9. Kiểm chứng và bằng chứng tái lập (2026-12-11)
 
-Từ repo root `D:/Code/nh-router`, tra lại metadata bằng CLI chỉ đọc:
+Từ repo root `.`, tra lại metadata bằng CLI chỉ đọc:
 
 ```powershell
-C:/Python314/python.exe -m app.cli --json logs trace req-d709f600fc3045a4826f9b266a18eb90 --full
+python.exe -m app.cli --json logs trace req-d709f600fc3045a4826f9b266a18eb90 --full
 ```
 
 Đối chiếu `data.diagnostics` và attempts với §3–§5: provider/session gate ở XING-9/XING-8, provider paused ở CLI-1, upstream 400 và `4xx=stop` ở td-1. Lệnh trên là công thức tái lập; phiên chốt commit không chạy lại truy vấn DB live hoặc gửi canary. Receipt/log lịch sử ở các mục trên chỉ chứng minh quyết định routing đã quan sát, chưa chứng minh nguyên nhân upstream 400; giữ nguyên điều kiện mở lại §7 và giới hạn §8.

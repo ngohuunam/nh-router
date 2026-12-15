@@ -18,5 +18,5 @@ Hub phát sóng SSE an toàn đa luồng & đa event-loop (`ALLOWED_SSE_EVENTS`:
 - `close()` đánh dấu `_closed = True` và gửi `None` đánh thức tất cả subscriber.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_sse_event_hub.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_sse_event_hub.py`
 - Passed: `2/2` PASS (`atom.py`: `112` lines)

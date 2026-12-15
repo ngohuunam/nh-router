@@ -31,6 +31,6 @@ Xuất khẩu trong `__init__.py` (`__all__`): `router` (`APIRouter`) với 11 e
 - Số nguyên tham số (`base_version`, `draft_revision`, `target_version`, `estimated_context_tokens`, `requested_max_output`) từ chối `bool`/`float` với HTTP `400`; `get_leg_stats` từ chối `float`/`Infinity`/`NaN` với `400`; `simulate` truyền `requested_model`/`model`, cho phép `requested_max_output == 0`, và từ chối `estimated_context_tokens < 0`, `requested_max_output < 0` và `simulated_failures` không hợp lệ với `400`.
 
 ## 4. Kết Quả Kiểm Chứng (Cập nhật tại Bước 5)
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_routing.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4b_http_routing.py tests/atoms/test_arch_guard.py`
 - Passed: `17/17` (`tests/atoms/test_L4b_http_routing.py`) PASS. Hai mode time_lock đi qua draft → validate → simulate → commit → state/snapshot; bốn cấu hình lỗi trả 400 và không đổi diff. Snapshot được đối chiếu nội dung sau khi bỏ lớp frozen tuple/mappingproxy.
 - Chưa verify: Live uvicorn server và `ui/dist/` E2E (thuộc Pha 6).

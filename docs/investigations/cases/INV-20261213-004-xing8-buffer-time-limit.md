@@ -7,7 +7,7 @@
 | Request chính | `req-8c716e73393a4a6f97166a0af2097351` · RL 42680 · attempt 53420 · diagnostics 120157–120159 |
 | Chuỗi liên quan | 10 trước và 10 sau trên XING-8, RL 42627–42747 |
 | Session / Turn | `session-7cf246d3-cfdc-4b35-a812-df50ba3244f0` / `turn_9_03d4b5d2` |
-| Client / Template / Leg / Provider | `cli-dsh` / `tpl-dsh` / `XING-8` / `prov-xingchi-api` · `gpt-6.3-astra` · TEXT_TOOL · OpenAI Responses |
+| Client / Template / Leg / Provider | `cli-dsh` / `tpl-dsh` / `XING-8` / `prov-example-relay` · `gpt-6.3-astra` · TEXT_TOOL · OpenAI Responses |
 | Mã lỗi / Cảnh báo | `504` trong log · `buffer_time_limit` · INFO `recovery` · `NH_REQUEST_RECOVERY_EXHAUSTED` |
 | Phiên bản Router lúc xảy ra | `0.8.1` theo `system_events` 911, `NH_SYS_STARTUP` 11:58:41.334Z · routing v86. HEAD `3ffdad4`, kiểm chứng ngoại tuyến trên cây làm việc `0.8.3` |
 | Phán quyết | `EXPECTED_ROUTING_BEHAVIOR` khi hết hạn buffered. `ROUTER_OR_BRIDGE_BUG` ở nhãn chẩn đoán Wire, đã vá source 0.8.4, xem §9.1 |
@@ -24,8 +24,8 @@ Từ gốc repo, đọc metadata trong thời hạn lưu log. Hai JSONL `nh-rout
 
 ```powershell
 $rid = 'req-8c716e73393a4a6f97166a0af2097351'
-C:\Python314\python.exe -m app.cli --json logs trace $rid
-C:\Python314\python.exe -m app.cli --json logs diagnostics --request-id $rid
+python.exe -m app.cli --json logs trace $rid
+python.exe -m app.cli --json logs diagnostics --request-id $rid
 @'
 import sqlite3, json
 from app.config import get_settings
@@ -46,7 +46,7 @@ print(c.execute('''SELECT count(distinct d.request_id),count(distinct d.session_
  JOIN request_attempts a ON a.request_log_id=d.request_log_id
  WHERE d.ts_utc<'2026-12-13T14:57:00Z' AND d.event_code='NH_REQUEST_RECOVERY_EXHAUSTED'
  AND json_extract(d.context_json,'$.recovery_outcome')='buffer_time_limit' ''',(sid,)).fetchone())
-'@ | C:\Python314\python.exe -X utf8 -
+'@ | python.exe -X utf8 -
 ```
 
 ## 3. Số liệu thực đo & Diễn biến chuỗi lân cận
@@ -56,7 +56,7 @@ print(c.execute('''SELECT count(distinct d.request_id),count(distinct d.session_
 - `120159` ghi 2.186 frame upstream, 2.182 frame đầu ra translator. Cả hai có 1 text delta, 2 reasoning summary text delta, 2.164 delta đối số tool, không terminal, không usage, không anomaly hay frame được sửa. Replay gộp hai phần tóm tắt thành một và không phát lại `response.metadata`, giải thích chênh lệch 4 frame. `provider_request_id=8420f9c9-378d-4bc5-9d46-308297af16ae`.
 - Trước mốc chốt, toàn DB có 27 request `buffer_time_limit` trên 5 phiên, đều `cli-dsh` / `XING-8`, 120,039–120,317 giây, `stop`, không retry, không terminal upstream và không commit nội dung/tool. Trong đó 11 có heartbeat. Hai trường hợp 0 frame vẫn ghi nhận byte. Cùng phiên có 7/32 request XING-8 hết giới hạn và 25 thành công. Hai request 499 không có leg nằm ngoài mẫu so sánh.
 
-Theo thứ tự RL, rút gọn prefix và ID upstream còn 8 ký tự. Cột cuối đếm frame upstream / client tại translator. Cả 21 dòng cùng fingerprint `85a1c25842da1560` (`sk-••••••••2bbc`), 21 ID upstream khác nhau, `prior_session_turns=warning_count=drift_count=0`. Dấu `–` là thiếu mẫu số.
+Theo thứ tự RL, rút gọn prefix và ID upstream còn 8 ký tự. Cột cuối đếm frame upstream / client tại translator. Cả 21 dòng cùng fingerprint `85a1…` (`sk-••••`), 21 ID upstream khác nhau, `prior_session_turns=warning_count=drift_count=0`. Dấu `–` là thiếu mẫu số.
 
 | RL | HTTP log | cached/input | % | ms | prefix | ID upstream | frame |
 |---|---|---|---|---|---|---|---|

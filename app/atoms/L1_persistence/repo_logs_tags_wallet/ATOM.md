@@ -19,5 +19,5 @@ Quản lý gắn nhãn log (`list_tags`, `add_log_tag`, `remove_log_tag`), dọn
 - `purge_expired_logs` xóa `routing_versions` theo lô với `ORDER BY version ASC LIMIT ?` khớp đúng thứ tự `fold_rows` gộp vào `v1.leg_states`, và luôn giữ `version = 1`, `current_version`, và `1000` phiên bản gần nhất.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_logs_tags_wallet.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_repo_logs_tags_wallet.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `5/5` (`test_L1_repo_logs_tags_wallet.py`) (`atom.py` `237` lines)

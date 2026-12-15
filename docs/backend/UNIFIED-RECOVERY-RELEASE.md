@@ -52,7 +52,7 @@ Hai phép thử trong RAM không thay tệp test. Lệnh pytest chuẩn dưới 
 ## Lệnh kiểm tra từ thư mục gốc
 
 ```powershell
-$py = 'C:\Python314\python.exe'
+$py = 'python.exe'
 $matrix = Get-ChildItem tests/integration -File -Filter 'test_*.py' |
     Where-Object { $_.BaseName -match '^test_(continuity_|unified_recovery_|stream_recovery_contract|client_continuity_reload)' } |
     ForEach-Object { $_.FullName }

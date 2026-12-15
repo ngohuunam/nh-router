@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const vm = require('node:vm');
 const crypto = require('node:crypto');
-const sourcePath = process.env.NH_ZCODE_BUNDLE || 'C:/Users/ngohu/AppData/Local/Programs/ZCode/resources/glm/zcode.cjs';
+const sourcePath = process.env.NH_ZCODE_BUNDLE || '<user-home>/AppData/Local/Programs/ZCode/resources/glm/zcode.cjs';
 const source = fs.readFileSync(sourcePath, 'utf8');
 const digest = () => crypto.createHash('sha256').update(fs.readFileSync(sourcePath)).digest('hex');
 const before = digest();

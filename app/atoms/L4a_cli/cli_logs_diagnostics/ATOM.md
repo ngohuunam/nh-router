@@ -20,5 +20,5 @@ Cung cấp bộ lệnh CLI chỉ đọc chuẩn Agent-First (`nhctl logs trace <
 - `--since`/`--until` hỗ trợ epoch, ISO-8601 và relative durations (`15m`, `1h`, `24h`, `7d`); giá trị sai trả `EXIT_VALIDATION` (`2`).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_logs_diagnostics.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4a_cli_logs_diagnostics.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `4/4` (`test_L4a_cli_logs_diagnostics.py`) PASS

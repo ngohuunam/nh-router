@@ -25,5 +25,5 @@ Nạp cấu hình giới hạn lượt 3 cấp (`providers`, `legs`, `leg_creden
 - Ngữ nghĩa `exceeded`: cấp có `used >= allow` luôn `True`; chỉ khi `final_error_class == "turn_limit"` mà chưa cấp nào `used >= allow` mới đánh dấu đúng cấp reactive ưu tiên (`provider -> leg -> credential`).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_logs_limit_usage.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_repo_logs_limit_usage.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `6/6` (`test_L1_repo_logs_limit_usage.py`) PASS

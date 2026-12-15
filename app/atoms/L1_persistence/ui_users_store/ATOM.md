@@ -30,5 +30,5 @@ Lưu trữ và cập nhật nguyên tử (atomic write + per-path lock) danh sá
 - Ghi file qua `tempfile.mkstemp` cùng thư mục + `os.replace` dưới khóa `threading.Lock` theo đường dẫn.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_ui_users_store.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_ui_users_store.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: 6/6 (`test_L1_ui_users_store.py`) PASS

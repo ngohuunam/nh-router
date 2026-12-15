@@ -9,7 +9,7 @@
 | Turn | `turn_65_6f176dbf` | `turn_61_c3a12af4` |
 | KEYRUO-1 | 400, WARNING `NH_TURN_LIMIT_REACTIVE`, kết quả router 502 | 200, `response.completed` |
 
-Cả hai đi từ `cli-dsh` qua `tpl-dsh` r100, OpenAI Responses, `prov-keyruo-com` / `KEYRUO-1`, `gpt-6.3-astra`. `NH_SYS_STARTUP` gần nhất trước sự cố ghi 0.8.4 lúc 2026-12-13 16:07:09Z / 23:07:09 +07:00. Mã nguồn lúc điều tra là 0.8.12.
+Cả hai đi từ `cli-dsh` qua `tpl-dsh` r100, OpenAI Responses, `prov-example-relay` / `KEYRUO-1`, `gpt-6.3-astra`. `NH_SYS_STARTUP` gần nhất trước sự cố ghi 0.8.4 lúc 2026-12-13 16:07:09Z / 23:07:09 +07:00. Mã nguồn lúc điều tra là 0.8.12.
 
 ## 1. Tóm tắt kết luận
 
@@ -37,7 +37,7 @@ report('''select request_log_id,leg_id,event_code,json_extract(context_json,'$.l
  json_extract(wire_shape_json,'$.stages.upstream_res.timeline[#-1].ev')
  from diagnostic_events indexed by idx_diag_log_fk where request_log_id in
  (45207,45541,45543,45544,45550) order by id''')
-for table,field,value in [('providers','id','prov-keyruo-com'),('legs','id','KEYRUO-1'),('leg_credentials','leg_id','KEYRUO-1')]:
+for table,field,value in [('providers','id','prov-example-relay'),('legs','id','KEYRUO-1'),('leg_credentials','leg_id','KEYRUO-1')]:
     report(f'select max_requests_per_turn,allow_requests_per_turn,turn_limit_scope from {table} where {field}=?',value)
 for target in (45541,45550):
     sid, = c.execute('select session_id from request_logs where id=?',(target,)).fetchone()
@@ -53,7 +53,7 @@ for target in (45541,45550):
             and id {op} ? and id<=45576 order by id {order} limit {n}''',*args,target)
 report("select status_code,count(*) from request_attempts where leg_id='KEYRUO-1' and attempt_kind='upstream_call' and request_log_id<=45576 group by status_code")
 report("select ts_utc,message_redacted from system_events where event_code='NH_SYS_STARTUP' and ts_utc<'2026-12-14T10:43:00Z' order by id desc limit 1")
-'@ | C:\Python314\python.exe -
+'@ | python.exe -
 ```
 
 ## 3. Số liệu thực đo và chuỗi lân cận
@@ -101,4 +101,4 @@ Không có số đếm nội bộ của nhà cung cấp cho RL 45541. Chưa th�
 
 ## 9. Kiểm chứng ngoại tuyến
 
-Kiểm tra đồng bộ hồ sơ và chỉ mục bằng `C:\Python314\python.exe -m pytest -q tests/test_design_spec.py`.
+Kiểm tra đồng bộ hồ sơ và chỉ mục bằng `python.exe -m pytest -q tests/test_design_spec.py`.

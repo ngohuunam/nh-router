@@ -39,6 +39,6 @@ Verified At: 2026-11-27
 - `validate_time_windows`: kiểm tra `0 <= start_hour < 24`, `0 <= end_hour <= 24`, `start_hour != end_hour`, `tz_offset` trong `[-12, 14]`, `mode in {"allow", "block"}`, `modifier >= 0`, và `not windows_overlap(windows)`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_capability_and_gate.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_capability_and_gate.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `13/13` (`test_L2_capability_and_gate.py`) (`atom.py` `160` lines)
 - Chưa verify: Tích hợp runtime với `L2/routing_selector`, `L2/draft_verify_commit`, `L3/outbound_translator` (kiểm chứng ở các pha sau).

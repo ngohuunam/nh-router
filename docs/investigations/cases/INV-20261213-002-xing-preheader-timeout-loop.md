@@ -7,7 +7,7 @@
 | Request chính | `req-0a68502b14a14b06a127d6787cf20c7e` · RL 39990 · ATT 49246–49250 · diagnostics 110450–110466 |
 | Chuỗi liên quan | RL 39984, 39986 cùng lượt. Đối chứng độc lập RL 40022–40024. Mốc thống kê RL 40084 |
 | Session / Turn | `session-3c143adc-9dd5-4df4-b981-d94315bd1541` / `turn_5_4be0a1a2` |
-| Client / Template / Leg / Provider | `cli-dsh` / `tpl-dsh` r71 / XING-8 → XING-1 → XING-2 / `prov-xingchi-api`, `gpt-6.3-astra`, Responses VISION |
+| Client / Template / Leg / Provider | `cli-dsh` / `tpl-dsh` r71 / XING-8 → XING-1 → XING-2 / `prov-example-relay`, `gpt-6.3-astra`, Responses VISION |
 | Mã lỗi / cảnh báo | HTTP 400 ×4, WARNING recovery `recovery_unmatched_400` ×4, `499 client_disconnected`. Hai request chồng lấn nhận `400 request_loop_detected` |
 | Phiên bản | `/health` lúc điều tra 0.7.16, revision routing ghi tại request là 71. Chưa xác nhận binary đúng thời điểm lỗi |
 | Phán quyết | `UPSTREAM_PROXY_RELAY_DRIFT` + `CLIENT_INBOUND_ISSUE` (quan sát disconnect) + thiếu ngân sách liên leg và phân loại lỗi tuyến tại router |
@@ -22,8 +22,8 @@ Từ thư mục repo, chỉ đọc metadata và dùng DB tạm cho test.
 
 ```powershell
 $rid = 'req-0a68502b14a14b06a127d6787cf20c7e'
-C:\Python314\python.exe -m app.cli --json logs trace $rid
-C:\Python314\python.exe -m app.cli --json logs diagnostics --request-id $rid
+python.exe -m app.cli --json logs trace $rid
+python.exe -m app.cli --json logs diagnostics --request-id $rid
 @'
 import sqlite3
 from app.config import get_settings
@@ -37,8 +37,8 @@ for r in q('''select r.id,a.status_code,a.latency_ms,json_extract(e.context_json
  from request_logs r join request_attempts a on r.id=a.request_log_id join diagnostic_events e
  on e.request_log_id=r.id and e.field='inbound' where r.config_version=71 and r.template_id='tpl-dsh'
  and r.id<=40084 and r.request_type='VISION' and a.leg_id='td-2' order by a.latency_ms'''): print(r)
-'@ | C:\Python314\python.exe -
-C:\Python314\python.exe -m pytest -q tests/atoms/test_L4b_http_proxy_wait.py tests/atoms/test_L4b_http_proxy.py tests/atoms/test_L2_error_script_classifier.py tests/atoms/test_L3_stream_recovery_budget.py tests/atoms/test_L3_stream_live_sse.py tests/atoms/test_L3_stream_precommit_shield.py tests/integration/test_stream_recovery_contract.py
+'@ | python.exe -
+python.exe -m pytest -q tests/atoms/test_L4b_http_proxy_wait.py tests/atoms/test_L4b_http_proxy.py tests/atoms/test_L2_error_script_classifier.py tests/atoms/test_L3_stream_recovery_budget.py tests/atoms/test_L3_stream_live_sse.py tests/atoms/test_L3_stream_precommit_shield.py tests/integration/test_stream_recovery_contract.py
 ```
 
 ## 3. Số liệu thực đo và diễn biến chuỗi lân cận
@@ -68,14 +68,14 @@ DSH đang chạy `0.3.0-rc.1`, session `session-5e068a00-f88f-4edb-9886-aa1bd70e
 
 - [Bridge](../../../app/atoms/L3_protocol_bridge/stream_and_response_bridge/atom.py#L146) đợi `gen.__anext__()` trước khi [HTTP proxy](../../../app/atoms/L4b_http/http_proxy/atom.py#L94) trả `ClosingStreamingResponse`. [Watcher](../../../app/atoms/L4b_http/http_proxy_wait/atom.py#L18) chỉ chạy khi `monitor` bật theo cấu hình recovery. Tại lúc kiểm tra không có provider bật buffered và môi trường CLI có 0 policy. Chưa xác minh biến môi trường process phục vụ lúc lỗi.
 - [Classifier](../../../app/atoms/L2_domain/error_script_classifier/atom.py#L138) nhận `Upstream request failed` là `upstream_relay_error/5xx` nhưng `request_loop_detected` rơi vào `is_client_4xx=True`. [Xử lý attempt](../../../app/atoms/L3_protocol_bridge/upstream_stream_outcome/atom.py#L195) áp thêm [policy buffered](../../../app/atoms/L3_protocol_bridge/stream_recovery_budget/atom.py#L75) theo HTTP gốc. Cả hai HTTP 400 đều `force_stop=True` khi buffered.
-- `D:/Code/protocol-bridge/src/protocol_bridge/turn_state.py:430-445` phân tích rồi chuyển nguyên dòng khi tap, tái phát khi replay. `D:/Code/protocol-bridge/src/protocol_bridge/wire_trace.py:384-388` kiểm tra thứ tự sequence. Target replay `tap_mode=false`, `non_holdable` do text, giữ 3 frame/1.869 B, xả 4/2.553 B. Translator ghi 46 event, 37 text delta, không terminal, không usage hay cảnh báo sequence. `client_res` không xác nhận socket đã nhận. HTTP 400 xảy ra trước cả hai nhánh SSE.
+- `<protocol-bridge>/src/protocol_bridge/turn_state.py:430-445` phân tích rồi chuyển nguyên dòng khi tap, tái phát khi replay. `<protocol-bridge>/src/protocol_bridge/wire_trace.py:384-388` kiểm tra thứ tự sequence. Target replay `tap_mode=false`, `non_holdable` do text, giữ 3 frame/1.869 B, xả 4/2.553 B. Translator ghi 46 event, 37 text delta, không terminal, không usage hay cảnh báo sequence. `client_res` không xác nhận socket đã nhận. HTTP 400 xảy ra trước cả hai nhánh SSE.
 
 ## 5. Nhận định SAI ban đầu → Sự thật ĐÚNG
 
 | Nhận định SAI | Sự thật ĐÚNG |
 |---|---|
 | 499 chứng minh người dùng bấm dừng | Router chỉ biết downstream đã ngắt khi xử lý stream. Ca đối chứng đã hết idle timeout trước đó. |
-| Ba leg là ba đường dự phòng độc lập | Cả ba cùng `prov-xingchi-api`. Hai leg đầu đã chiếm gần hết thời gian chờ. |
+| Ba leg là ba đường dự phòng độc lập | Cả ba cùng `prov-example-relay`. Hai leg đầu đã chiếm gần hết thời gian chờ. |
 | Bật buffered sẽ cứu được lượt này | Mặc định 120 s, 8 MiB, 1 dispatch thêm. Với lỗi này policy dừng từ HTTP 400 đầu tiên kể cả khi tăng số lần thử. |
 
 ## 6. Phán quyết, đề xuất và hành động đã thực hiện

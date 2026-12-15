@@ -24,8 +24,8 @@ Chạy từ thư mục gốc `nh-router` để đọc log đã lưu. Điều ki�
 
 ```powershell
 $rid = 'req-19c20eadea584bfba366339df4e546ab'
-C:\Python314\python.exe -m app.cli --json logs trace $rid
-C:\Python314\python.exe -m app.cli --json logs diagnostics --request-id $rid
+python.exe -m app.cli --json logs trace $rid
+python.exe -m app.cli --json logs diagnostics --request-id $rid
 @'
 import sqlite3
 from app.config import get_settings
@@ -51,7 +51,7 @@ for row in c.execute(w + '''SELECT id,session_id,turn_id,prior_session_turns,pre
  OR id IN (42895,43025,43045) ORDER BY id'''):
     print(row)
 c.close()
-'@ | C:\Python314\python.exe -
+'@ | python.exe -
 ```
 
 ## 3. Số liệu thực đo & Diễn biến chuỗi lân cận
@@ -70,7 +70,7 @@ ATT mất 1.013,7 ms, RL mất 1.023,7 ms. Mốc bắt đầu của các phép �
 
 ### 3.2. Cùng session và leg
 
-Truy vấn ±10 cho đúng 2 trước và 0 sau. Cả ba cùng turn, `prior_session_turns=0`, `prefix_hash` trùng session, fingerprint `da906c1f940f47e1`, `provider_request_id` trống. Usage thiếu nên `cached_tokens / input_tokens` là N/A. Không suy ra cache giảm hoặc chi phí thực từ `0/0`.
+Truy vấn ±10 cho đúng 2 trước và 0 sau. Cả ba cùng turn, `prior_session_turns=0`, `prefix_hash` trùng session, fingerprint `da90…`, `provider_request_id` trống. Usage thiếu nên `cached_tokens / input_tokens` là N/A. Không suy ra cache giảm hoặc chi phí thực từ `0/0`.
 
 | RL / ATT | Kết thúc (+07) | ms | `stream_options` trong request | Wire upstream → tap | Kết quả |
 |---|---|---:|---|---|---|
@@ -81,15 +81,15 @@ Truy vấn ±10 cho đúng 2 trước và 0 sau. Cả ba cùng turn, `prior_sess
 ### 3.3. Đối chứng mở rộng, tách riêng các phiên khác
 
 - Trong 10 RL trước và 10 RL sau kết thúc trên TYP-1, có 4 lỗi SSE trước và 16 JSON thành công (6 trước, 10 sau). Nhóm JSON có 16 prefix khác nhau, 16 `provider_request_id` khác nhau, 689,3–3.609,5 ms, cache ghi nhận 0/2.751 token. Toàn cửa sổ cùng fingerprint, `prior_session_turns=0`. Không dùng JSON khác phiên để ước lượng cache của request lỗi.
-- Trên toàn bộ mẫu TYP-1 chốt ở RL 43050, 7/7 SSE lỗi đều từ Hermes, 6 `finish:stop` và 1 `finish:length` (RL 43025). Sáu tap, một replay. 496/496 JSON thành công gồm 495 của `cli-translate` và 1 của Hermes. RL 42895 của Hermes cùng template, cấu hình, model và fingerprint, khác phiên, 9.189,1 ms, 15 input / 6 output, `chatcmpl-ae39dfe185221bfd`. Mẫu khác nhau về client và nội dung, chưa đủ dự báo tỷ lệ thành công tương lai.
+- Trên toàn bộ mẫu TYP-1 chốt ở RL 43050, 7/7 SSE lỗi đều từ Hermes, 6 `finish:stop` và 1 `finish:length` (RL 43025). Sáu tap, một replay. 496/496 JSON thành công gồm 495 của `cli-translate` và 1 của Hermes. RL 42895 của Hermes cùng template, cấu hình, model và fingerprint, khác phiên, 9.189,1 ms, 15 input / 6 output, `chatcmpl-ae39…`. Mẫu khác nhau về client và nội dung, chưa đủ dự báo tỷ lệ thành công tương lai.
 - Trong diagnostics còn lưu, `missing_done_sentinel` xuất hiện 7 lần trên TYP-1 và 1 lần trên CLI-1. `provider_specific_fields` xuất hiện ở 7 cảnh báo delta SSE và 496 cảnh báo `response_unknown_message_keys` JSON trên TYP-1, thêm 1 cảnh báo JSON trên SEA-1.
 - Năm lỗi đầu cùng cặp leg/key trong khoảng 390,4 s gồm RL 42929, 42939, 42941, 42942, 42949. Ba lần cuối kích hoạt 45 → 90 → 180 s trong cửa sổ 900 s. RL 42942 bắt đầu khi còn khoảng 13,7 s của hạn 45 s, nằm trong ngưỡng ngắn 15 s của [gate](../../../app/atoms/L2_domain/capability_and_gate/atom.py#L84-L86). Sau RL 42949, 8 request dịch bị gate `Không có key/OAuth khả dụng` rồi AGN-1 trả 200. RL 42968 gọi lại TYP-1 sau mốc 22:48:02.216 và thành công bằng JSON.
 - Hai lỗi mới RL 43025 và 43045 vẫn thiếu marker, lần lượt 17 và 11 frame. Trong hai nhóm phiên đó, các request riêng RL 43026, 43028 và 43046 đi `TYP-1 (gate) -> AGN-1` (`agnes-3.0-flash`) có usage, `[DONE]` và 200. Đây là bằng chứng cho phương án SSE khác model. Không quy kết Hermes tự retry hoặc payload giống hệt.
 
 ## 4. Truy vết mã nguồn Liên-Repo & Phân tích cơ chế
 
-1. [Parser Chat](file:///D:/Code/protocol-bridge/src/protocol_bridge/stream_openai.py#L82-L102) đặt `is_complete=True` khi thấy `[DONE]`. [Xử lý delta](file:///D:/Code/protocol-bridge/src/protocol_bridge/stream_openai.py#L243-L292) ghi warning cho khóa lạ, lưu `finish_reason` riêng. [Wire](file:///D:/Code/protocol-bridge/src/protocol_bridge/wire_trace.py#L451-L484) gắn `tool_call_delta` theo sự hiện diện của khóa, kể cả giá trị `null`. [Kiểm tra cuối Chat](file:///D:/Code/protocol-bridge/src/protocol_bridge/wire_trace.py#L551-L557) phân biệt thiếu finish với thiếu sentinel.
-2. [Translator](file:///D:/Code/protocol-bridge/src/protocol_bridge/turn_state.py#L430-L487) luôn quan sát và parse trước. Tap chuyển dòng gốc. Replay dùng `StreamEmitter`, chỉ finalize thành công khi parser hoàn tất và không có lỗi. Không tự chữa đầu vào hoặc commit sidecar của luồng thiếu marker. RL 42942 là replay thật từ Chat sang Responses, shield xả 1.137 B, Wire client có 4 event mở và 4 text delta, không `response.completed`, `completed=false`. [Kiểm tra sequence](file:///D:/Code/protocol-bridge/src/protocol_bridge/wire_trace.py#L380-L388) chỉ áp dụng cho Responses, không thấy lùi sequence ở replay.
+1. [Parser Chat](file:///<protocol-bridge>/src/protocol_bridge/stream_openai.py#L82-L102) đặt `is_complete=True` khi thấy `[DONE]`. [Xử lý delta](file:///<protocol-bridge>/src/protocol_bridge/stream_openai.py#L243-L292) ghi warning cho khóa lạ, lưu `finish_reason` riêng. [Wire](file:///<protocol-bridge>/src/protocol_bridge/wire_trace.py#L451-L484) gắn `tool_call_delta` theo sự hiện diện của khóa, kể cả giá trị `null`. [Kiểm tra cuối Chat](file:///<protocol-bridge>/src/protocol_bridge/wire_trace.py#L551-L557) phân biệt thiếu finish với thiếu sentinel.
+2. [Translator](file:///<protocol-bridge>/src/protocol_bridge/turn_state.py#L430-L487) luôn quan sát và parse trước. Tap chuyển dòng gốc. Replay dùng `StreamEmitter`, chỉ finalize thành công khi parser hoàn tất và không có lỗi. Không tự chữa đầu vào hoặc commit sidecar của luồng thiếu marker. RL 42942 là replay thật từ Chat sang Responses, shield xả 1.137 B, Wire client có 4 event mở và 4 text delta, không `response.completed`, `completed=false`. [Kiểm tra sequence](file:///<protocol-bridge>/src/protocol_bridge/wire_trace.py#L380-L388) chỉ áp dụng cho Responses, không thấy lùi sequence ở replay.
 3. [Live SSE](../../../app/atoms/L3_protocol_bridge/stream_live_sse/atom.py#L118-L152) phát terminal lỗi khi EOF thiếu completion sau commit. [Finalizer](../../../app/atoms/L3_protocol_bridge/stream_post_byte_outcome/atom.py#L45-L98) ghi 502 và báo [burst](../../../app/atoms/L2_domain/stream_health_guard/atom.py#L80-L89). [Buffered](../../../app/atoms/L3_protocol_bridge/stream_buffered_recovery/atom.py#L74-L80) cũng kiểm `is_complete` và trả failure cho attempt thiếu marker.
 4. [LiveProgress](../../../app/atoms/L3_protocol_bridge/stream_progress/atom.py#L88-L100) coi `finish_reason` có chữ là tín hiệu `completion`. [RequestBudget](../../../app/atoms/L2_domain/session_continuity/atom.py#L163-L169) lưu cờ này độc lập với điều kiện thành công của parser. Vì vậy tap ghi `completed=true` ngay cả khi `recovery_outcome=post_commit_failure`.
 

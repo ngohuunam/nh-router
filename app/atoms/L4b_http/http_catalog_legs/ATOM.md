@@ -18,5 +18,5 @@ Cung cấp helper `non_empty_patch` và các endpoint CRUD cho routing legs (`PO
 - Tự động clamp `allow_context_up_to` / `allow_output_up_to` khi giảm `max_*` và validate `protocol_capabilities` qua `make_catalog_caps_validator`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_catalog_legs.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4b_http_catalog_legs.py`
 - Passed: `6/6` PASS (`atom.py`: `114` lines)

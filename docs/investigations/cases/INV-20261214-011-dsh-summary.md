@@ -7,7 +7,7 @@ Ngày 14/12/2026, 15:54:59–16:02:11 UTC (22:54:59–23:02:11 UTC+7), `cli-dsh`
 ## 2. Lệnh kiểm chứng
 
 ```powershell
-C:\Python314\python.exe -m app.cli --json logs trace req-cd30121fd6d6450db5af75ab66e283bf --full
+python.exe -m app.cli --json logs trace req-cd30121fd6d6450db5af75ab66e283bf --full
 ```
 
 ```sql

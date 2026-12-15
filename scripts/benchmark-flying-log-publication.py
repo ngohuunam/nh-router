@@ -1,7 +1,7 @@
 """Reproducible FL-AUD-02 benchmark; isolated temporary SQLite only.
 
 Run the same command before and after changing the writer/read model:
-C:\\Python314\\python.exe scripts/benchmark-flying-log-publication.py --history 20000 --batch 64 --label before
+python.exe scripts/benchmark-flying-log-publication.py --history 20000 --batch 64 --label before
 No live database, providers, subscriber, or limit rules are used.
 """
 from __future__ import annotations

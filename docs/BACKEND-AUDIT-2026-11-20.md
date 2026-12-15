@@ -1,7 +1,7 @@
 # Audit backend smart-ai-router — 20/11/2026
 
 **Mục đích:** quyết định phần nào của backend cũ giữ được cho NH Router, phần nào làm lại, phần nào thiếu hẳn — trước khi viết spec backend mới.
-**Cách làm:** chỉ đọc qua muse-bridge (profile `@smart-ai-router`, D:/Code/smart-ai-router, git clean, phiên bản 2.7.77). Đã kiểm kê toàn bộ cây file, đọc schema DB, entry point, API surface và đầu các module lõi. Đây là audit ở mức cấu trúc/module — không phải rà soát từng dòng (riêng các file lớn nhất chỉ đọc được phần đầu qua bridge).
+**Cách làm:** chỉ đọc qua muse-bridge (profile `@smart-ai-router`, <smart-ai-router>, git clean, phiên bản 2.7.77). Đã kiểm kê toàn bộ cây file, đọc schema DB, entry point, API surface và đầu các module lõi. Đây là audit ở mức cấu trúc/module — không phải rà soát từng dòng (riêng các file lớn nhất chỉ đọc được phần đầu qua bridge).
 **Kết luận nhanh:** phần "ống nước" (proxy, streaming, chuẩn hoá giao thức, tính tiền, ghi log) đã được tôi luyện qua 95+ đợt vá lỗi và **nên giữ**; phần "bộ não" (cách quyết định route, cách quản lý cấu hình) đi theo mô hình khác hẳn NH Router và **phải làm lại**; toàn bộ khái niệm trung tâm của NH Router (template, cổng thuộc tính dạng dữ liệu, kịch bản lỗi từng leg, bản nháp/commit) **chưa tồn tại** trong backend cũ.
 
 ---

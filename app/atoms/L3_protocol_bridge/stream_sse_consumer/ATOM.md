@@ -20,7 +20,7 @@ Dịch phản hồi JSON non-stream (`translate_non_stream_response`, truyền `
 - `_PrimedStreamIter.aclose()` an toàn idempotent khi gọi nhiều lần hoặc khi generator bên trong đang chạy (`ag_running`), không nuốt `RuntimeError` khác.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_stream_sse_consumer.py tests/atoms/test_L3_chat_response_envelope.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_stream_sse_consumer.py tests/atoms/test_L3_chat_response_envelope.py`
 - Passed: `20/20` PASS (`2026-12-03`; accounting/envelope và legacy SDK regression plus existing stream consumer coverage; `atom.py`: `246` lines).
 - Lịch sử 0.7.4, targeted router guard/design run: `101 passed, 1 deselected` (`test_b10_ui_untouched`), exit `0`.
 

@@ -21,5 +21,5 @@ Chuẩn hóa, kiểm chứng và khớp kịch bản lỗi tùy chỉnh (`custom
 - Bộ đếm lỗi liên tiếp (`record_cred_failure`, `reset_cred_failures`) an toàn đa luồng (`threading.Lock`) và giới hạn tối đa `4096` khóa.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_error_script_custom_rules.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_error_script_custom_rules.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `7/7` (`test_L2_error_script_custom_rules.py`) (`atom.py` `249` lines)

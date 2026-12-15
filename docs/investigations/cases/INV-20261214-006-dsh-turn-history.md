@@ -2,7 +2,7 @@
 
 ## 1. Tóm tắt kết luận
 
-`req-9dbf3783fb704b44ba88efb2bf8da915`, RL 45541, ATT 56933–56934, diagnostics 132917–132921, session `session-a83e6f9d-53d7-4ead-a0a6-3c6095a9e24e`. Ngày 2026-12-14, `cli-dsh` / `tpl-dsh` r100 → KEYRUO-1 (`prov-keyruo-com`, `gpt-6.3-astra`) trả 200 lúc 10:28:13Z / 17:28:13 +07:00. Cả RL 45537, 45539 và 45541 giữ `turn_61_c3a12af4`. DSH ghi lượt 8, bước 33–35. Bổ sung cho [INV-20261214-005](INV-20261214-005-keyruo-session-turns.md), cùng mốc khởi động router 0.8.4.
+`req-9dbf3783fb704b44ba88efb2bf8da915`, RL 45541, ATT 56933–56934, diagnostics 132917–132921, session `session-a83e6f9d-53d7-4ead-a0a6-3c6095a9e24e`. Ngày 2026-12-14, `cli-dsh` / `tpl-dsh` r100 → KEYRUO-1 (`prov-example-relay`, `gpt-6.3-astra`) trả 200 lúc 10:28:13Z / 17:28:13 +07:00. Cả RL 45537, 45539 và 45541 giữ `turn_61_c3a12af4`. DSH ghi lượt 8, bước 33–35. Bổ sung cho [INV-20261214-005](INV-20261214-005-keyruo-session-turns.md), cùng mốc khởi động router 0.8.4.
 
 ## 2. Lệnh kiểm chứng
 
@@ -33,7 +33,7 @@ for i,t,tid in c.execute('select id,timestamp,turn_id from request_logs where se
 for group in (rows,[r for r in rows if r[3]==113]):
     print(len(group),[(a[0],b[0]) for a,b in zip(group,group[1:]) if a[2]>b[2]])
 print(rows[-3:])
-'@ | C:\Python314\python.exe -
+'@ | python.exe -
 ```
 
 ## 3. Số liệu thực đo
@@ -76,4 +76,4 @@ Không xác định được số lượt KEYRUO-1 tính sau nén, không quy m�
 
 ## 9. Kiểm chứng ngoại tuyến
 
-`C:\Python314\python.exe -m pytest -q tests/test_design_spec.py` kiểm tra tính đồng bộ tài liệu.
+`python.exe -m pytest -q tests/test_design_spec.py` kiểm tra tính đồng bộ tài liệu.

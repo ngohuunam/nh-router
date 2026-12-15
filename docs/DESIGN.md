@@ -101,7 +101,7 @@
 ## 7. Điểm còn mở
 
 - ~~Chốt theme cuối~~ ĐÃ CHỐT 2026-11-19: theme hiện đại sạch, sáng/tối theo design tokens.
-- Nơi đặt repo thật: máy người dùng (D:/Code/nh-router + profile muse-bridge mới) hay phát triển tại workspace này rồi chuyển qua?
+- Nơi đặt repo thật: máy người dùng (. + profile muse-bridge mới) hay phát triển tại workspace này rồi chuyển qua?
 - ~~Stack backend: kế thừa FastAPI + uvicorn của smart-ai-router hay chọn lại?~~ ĐÃ CHỐT 2026-11-19 (xem mục 8).
 
 ## 8. Stack kỹ thuật (ĐÃ CHỐT 2026-11-19)

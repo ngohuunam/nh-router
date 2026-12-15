@@ -28,5 +28,5 @@ Verified At: 2026-11-25 19:50
 - `classify_turn_limit_gate_reason` nhận diện cả `"hết lượt prompt"`, `"hết lượt phiên"`, và `"prompt turn limit"`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_turn_limit_policy.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_turn_limit_policy.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `11/11` (`test_L2_turn_limit_policy.py`) + `11/11` (`test_arch_guard.py`) = `22/22` PASS (2026-12-15, BUG-06); `atom.py` `≤250` dòng. Giữ `APPROVED` cho hợp đồng đã kiểm; regression SSE có thêm các ca đối chứng trong test này.

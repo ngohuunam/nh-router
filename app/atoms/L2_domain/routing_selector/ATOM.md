@@ -48,7 +48,7 @@ Xuất khẩu tường minh trong `__init__.py` (`__all__`):
 - **Zero DB Writes & `B1–B10`:** Không gọi `.commit()`/`.rollback()`, không làm biến đổi dict/DB đầu vào, `atom.py <= 250` dòng, không import `protocol_bridge`, `L3`, `L4a_cli`, `L4b_http`, `app.main`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_routing_selector.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_routing_selector.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `53/53` (`tests/atoms/test_L2_routing_selector.py`), 2026-12-07.
 - Verified runtime consumers: 28/28 existing upstream executor cases plus 2/2 dedicated time-lock MockTransport cases. No live upstream verification.
 

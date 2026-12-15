@@ -33,7 +33,7 @@ Xuất khẩu trong `__init__.py` (`__all__`): `ProxyAuthError`, `router` (`APIR
 - Offline `tests/integration/test_continuity_http.py` PASS `9/9` với ASGI, MockTransport và SQLite tạm. Xác nhận heartbeat, retry giữ payload, 499 trong lúc chờ upstream hoặc retry, 408 cho chậm upload, không rò task/slot. Tổng 4 atom + integration + guard B1–B9 `63 passed, 1 deselected` trong `125.81s`. B10 loại riêng do đồng bộ phiên bản UI. Chưa kiểm tra mạng live.
 
 ### Kết quả lịch sử
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_proxy.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4b_http_proxy.py tests/atoms/test_arch_guard.py`
 - Passed: `13/13` (2026-12-06) (`test_L4b_http_proxy.py`) PASS (`atom.py = 120` lines), gồm buffered disconnect trước headers: không emit, một upstream call, socket đóng và slot về 0. Wait + proxy + architecture B1–B9: `28 passed, 1 deselected` (B10 do bump version/build UI được phép).
 - Đã verify cùng toàn bộ `tests/integration/` (`test_L3_conformance_harness.py`, `test_app_main.py`, `test_mock_lab_external.py`).
 

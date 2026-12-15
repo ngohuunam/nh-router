@@ -37,5 +37,5 @@ Chuẩn hóa và hợp lệ hóa Error Script đa định dạng (`standard`, `p
 - `sanitize_error_message`: chuyển đổi an toàn `None`/`BaseException`/giá trị bất kỳ thành `str`, ủy quyền `redact_secrets` xóa toàn bộ token/key, cắt độ dài an toàn nếu `max_length > 0`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_error_script_engine.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_error_script_engine.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Historical result before continuity work was `8/8`.

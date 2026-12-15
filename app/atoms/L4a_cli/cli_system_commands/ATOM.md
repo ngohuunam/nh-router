@@ -22,5 +22,5 @@ Các handler lệnh hệ thống cho `nhctl`: `map` (quét `app/atoms/*`), `sche
 - `doctor` bọc kiểm tra SQLite trong `try ... except sqlite3.Error` và dùng `httpx.Client(trust_env=False)`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_system_commands.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4a_cli_system_commands.py`
 - Passed: `4/4` PASS (`2026-11-25 09:26`, `atom.py`: `225` lines)

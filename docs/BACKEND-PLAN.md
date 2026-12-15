@@ -7,43 +7,43 @@
 **Phiên bản kế hoạch:** `0.2.0-plan-rev3`  
 **Ngày lập:** `2026-11-20` (vá `BR-01..10`, `BI-01..10`, đồng bộ kiến trúc Micro-Atom ≤ 250 dòng & CLI Agent-First `nhctl`)  
 **Trạng thái:** Bản thiết kế hoàn chỉnh đã đóng các lỗ hổng bảo mật/đồng bộ/hợp đồng thiết kế, đồng bộ với `docs/ATOMIC-ARCHITECTURE-RULES.md`, sẵn sàng cho bước review cuối và triển khai mã nguồn `app/`.  
-**Repo mục tiêu:** `d:\Code\nh-router`  
-**Repo kế thừa (nguồn các module `GIỮ`):** `D:\Code\smart-ai-router` (phiên bản `2.7.77`, đã audit ở `d:\Code\nh-router\docs\BACKEND-AUDIT-2026-11-20.md`)
+**Repo mục tiêu:** `.`  
+**Repo kế thừa (nguồn các module `GIỮ`):** `<smart-ai-router>` (phiên bản `2.7.77`, đã audit ở `.\docs\BACKEND-AUDIT-2026-11-20.md`)
 
 ---
 
 ## Mục đích tài liệu (dành cho AI Agent Review & Triển khai)
 
-Tài liệu này là **hợp đồng thiết kế nghiệp vụ & dữ liệu** của Backend `nh-router` (Python + FastAPI + SQLite + CLI `nhctl`), đi cặp với `d:\Code\nh-router\docs\ATOMIC-ARCHITECTURE-RULES.md` (quy chuẩn cắt Micro-Atom ≤ 250 dòng & CLI Agent-First). Một AI Agent chưa biết ngữ cảnh phiên trước có thể đọc trọn file này để:
+Tài liệu này là **hợp đồng thiết kế nghiệp vụ & dữ liệu** của Backend `nh-router` (Python + FastAPI + SQLite + CLI `nhctl`), đi cặp với `.\docs\ATOMIC-ARCHITECTURE-RULES.md` (quy chuẩn cắt Micro-Atom ≤ 250 dòng & CLI Agent-First). Một AI Agent chưa biết ngữ cảnh phiên trước có thể đọc trọn file này để:
 1. Hiểu rõ kiến trúc Data Plane + Control Plane, mô hình phân quyền, bảo mật và đồng bộ dữ liệu.
 2. Đối chiếu mọi yêu cầu từ bộ UI đã duyệt (`UI-SPEC.md`, `COMPONENTS.md`) và Agent Skill (`skills/routing-studio-agent/SKILL.md`).
-3. Kiểm chứng rằng toàn bộ 10 lỗi/rủi ro thiết kế (`BR-01`..`BR-10`) và 10 cải tiến (`BI-01`..`BI-10`) từ `docs/BACKEND-AUDIT-2026-11-20.md §5` đã được xử lý triệt để trước khi viết code vào `d:\Code\nh-router\app\`.
+3. Kiểm chứng rằng toàn bộ 10 lỗi/rủi ro thiết kế (`BR-01`..`BR-10`) và 10 cải tiến (`BI-01`..`BI-10`) từ `docs/BACKEND-AUDIT-2026-11-20.md §5` đã được xử lý triệt để trước khi viết code vào `.\app\`.
 
 ### Tài liệu nguồn sự thật liên quan (đường dẫn tuyệt đối)
-- Quy chuẩn kiến trúc Micro-Atom & CLI Agent-First (`nhctl`): `d:\Code\nh-router\docs\ATOMIC-ARCHITECTURE-RULES.md`
-- Quy tắc nạp tự động cho Agent ở gốc repo: `d:\Code\nh-router\AGENTS.md`
-- Đặc tả tổng thể: `d:\Code\nh-router\SPEC.md`
-- Quyết định kiến trúc đã chốt: `d:\Code\nh-router\docs\DESIGN.md`
-- Audit backend cũ & Phụ lục review Agent Z: `d:\Code\nh-router\docs\BACKEND-AUDIT-2026-11-20.md`
-- Thông số 5 màn hình UI & hộp lệnh ⌘K: `d:\Code\nh-router\docs\design\UI-SPEC.md`
-- Đặc tả 31 component dùng chung (`A`–`AE`): `d:\Code\nh-router\docs\design\COMPONENTS.md`
-- Bề mặt tool cho agent & hộp lệnh ⌘K: `d:\Code\nh-router\skills\routing-studio-agent\SKILL.md`
+- Quy chuẩn kiến trúc Micro-Atom & CLI Agent-First (`nhctl`): `.\docs\ATOMIC-ARCHITECTURE-RULES.md`
+- Quy tắc nạp tự động cho Agent ở gốc repo: `.\AGENTS.md`
+- Đặc tả tổng thể: `.\SPEC.md`
+- Quyết định kiến trúc đã chốt: `.\docs\DESIGN.md`
+- Audit backend cũ & Phụ lục review Agent Z: `.\docs\BACKEND-AUDIT-2026-11-20.md`
+- Thông số 5 màn hình UI & hộp lệnh ⌘K: `.\docs\design\UI-SPEC.md`
+- Đặc tả 31 component dùng chung (`A`–`AE`): `.\docs\design\COMPONENTS.md`
+- Bề mặt tool cho agent & hộp lệnh ⌘K: `.\skills\routing-studio-agent\SKILL.md`
 
 ---
 
 ## 1. Bảng Đối Chiếu Kế Thừa Từ `smart-ai-router` v2.7.77 (Đo ngày `2026-11-20`)
 
 Nguyên tắc lõi của `nh-router`: **Router chỉ định tuyến và ghi log siêu dữ liệu, không quản lý hay cắt xén context**.  
-Kiểm kê trực tiếp trên cây `D:\Code\smart-ai-router\app\` ngày `2026-11-20` cho ra phán quyết rõ ràng cho từng nhóm module:
+Kiểm kê trực tiếp trên cây `<smart-ai-router>\app\` ngày `2026-11-20` cho ra phán quyết rõ ràng cho từng nhóm module:
 
 | Nhóm module | Đường dẫn tuyệt đối & kích thước thật tại repo cũ | Phán quyết | Ghi chú kỹ thuật & lý do |
 |---|---|---|---|
-| **Chuẩn hóa giao thức (Norm Atoms)** | `D:\Code\smart-ai-router\app\adapters\norm_atoms\anthropic_to_openai.py` (13.550 B)<br>`openai_to_anthropic.py` (17.736 B)<br>`openai_responses.py` (24.173 B)<br>`stream_translators.py` (12.188 B) | **GIỮ & BỌC LẠI** | Bê sang `d:\Code\nh-router\app\adapters\norm_atoms\`. Giữ nguyên chuyển đổi 2 chiều Anthropic ↔ OpenAI Chat ↔ OpenAI Responses và stream translators. |
-| **Quản lý kết nối & Stream (B92–B95)** | `D:\Code\smart-ai-router\app\adapters\upstream_atoms\http_and_headers.py` (14.278 B)<br>`stream_capacity.py` (5.624 B)<br>`stream_graceful_close.py` (2.591 B)<br>`stream_executor.py` (35.444 B)<br>`non_stream_executor.py` (26.611 B)<br>`media_executor.py` (14.417 B)<br>B92 Uvicorn shutdown bridge trong `D:\Code\smart-ai-router\app\main.py` | **GIỮ LÕI STREAMING, TÁCH KHỎI ROUTER CŨ** | Kế thừa nguyên vẹn shared `httpx.AsyncClient` pool, `stream_slot()` + `release_attempt()` (B95 chống rò `CLOSE-WAIT`), `graceful_close_chunks()` (B73 đóng stream an toàn sau byte đầu tiên), và B92 shutdown bridge tránh treo 13 phút khi SSE đang mở. Bọc kiểm tra `validate_outbound_url` (BR-03) và thay phần chọn đường/failover bằng `routing_engine` & `error_script_runner` mới. |
-| **Nhận diện cạn ví & OAuth refresh wait** | `D:\Code\smart-ai-router\app\adapters\upstream_atoms\failover_policy.py` (19.928 B) | **GIỮ BÀI HỌC, VIẾT LẠI ENGINE** | Giữ `_is_insufficient_funds` / `_is_insufficient_funds_from_text` (B28/BUG-01), tham số tham chiếu `_SHORT_COOLDOWN_WAIT_S = 15.0`, `_OAUTH_REFRESH_WAIT_S = 120.0`, `_OAUTH_POLL_INTERVAL_S = 3.0`, đồng bộ OAuth pool trước khi gọi (B78). Bỏ cơ chế failover toàn cục cũ, tách rõ scope key vs provider quota (BR-10). |
-| **Tính chi phí, dự báo cache & Wallet Probe** | `D:\Code\smart-ai-router\app\core\pm_atoms\cost_calculator.py` (25.177 B)<br>`wallet_probe.py` (29.386 B)<br>`session_tracker.py` (15.622 B) | **GIỮ & MỞ RỘNG** | Giữ công thức tính `cost_vnd`, `official_cost_vnd`, `saved_vnd`, đối soát hóa đơn, `compute_session_fingerprint` (B10 seed dùng `client_id`), `compute_prefix_hash`, `extract_active_user_prompt` (B17/B27), `_wallet_numbers_from_body` (đọc `available_vnd`/`required_vnd` từ 402), và tỷ giá quy đổi đo thật từ 403 hóa đơn B31/B68 (`1 Credit = 1 CNY = 0.149925 USD`). Ghi hạch toán ở cấp attempt (BI-05) và mở rộng lên cấp Provider (`topup` + `subscription`). |
-| **7 Client Harness Adapters** | `D:\Code\smart-ai-router\app\core\harness_atoms\*` (`claude_code`, `cline`, `codex`, `hermes`, `qwen`, `mausbot`, `generic`)<br>`D:\Code\smart-ai-router\app\api\client_harness_endpoints.py` (10.892 B) | **BỎ HOÀN TOÀN** | **Chốt ngày `2026-11-20`:** Không dùng harness adapter can thiệp cấu hình ứng dụng client. Client trong `nh-router` chỉ là thực thể định danh bằng token (`sk-client-...`) ở trang Clients (`UI-SPEC §15`) và gán 4 ô loại request. |
-| **Router động & Dashboard cũ** | `D:\Code\smart-ai-router\app\core\router_atoms\*`<br>`D:\Code\smart-ai-router\app\static\*`<br>Cấu hình chia đôi `providers.json` + SQLite (`BA-01`) | **BỎ HOÀN TOÀN** | Làm mới 100% theo mô hình dây khai báo (template), cổng thuộc tính AND, kịch bản lỗi từng leg, bản nháp/commit có `version`, UI Lit (`tokens.css`). |
+| **Chuẩn hóa giao thức (Norm Atoms)** | `<smart-ai-router>\app\adapters\norm_atoms\anthropic_to_openai.py` (13.550 B)<br>`openai_to_anthropic.py` (17.736 B)<br>`openai_responses.py` (24.173 B)<br>`stream_translators.py` (12.188 B) | **GIỮ & BỌC LẠI** | Bê sang `.\app\adapters\norm_atoms\`. Giữ nguyên chuyển đổi 2 chiều Anthropic ↔ OpenAI Chat ↔ OpenAI Responses và stream translators. |
+| **Quản lý kết nối & Stream (B92–B95)** | `<smart-ai-router>\app\adapters\upstream_atoms\http_and_headers.py` (14.278 B)<br>`stream_capacity.py` (5.624 B)<br>`stream_graceful_close.py` (2.591 B)<br>`stream_executor.py` (35.444 B)<br>`non_stream_executor.py` (26.611 B)<br>`media_executor.py` (14.417 B)<br>B92 Uvicorn shutdown bridge trong `<smart-ai-router>\app\main.py` | **GIỮ LÕI STREAMING, TÁCH KHỎI ROUTER CŨ** | Kế thừa nguyên vẹn shared `httpx.AsyncClient` pool, `stream_slot()` + `release_attempt()` (B95 chống rò `CLOSE-WAIT`), `graceful_close_chunks()` (B73 đóng stream an toàn sau byte đầu tiên), và B92 shutdown bridge tránh treo 13 phút khi SSE đang mở. Bọc kiểm tra `validate_outbound_url` (BR-03) và thay phần chọn đường/failover bằng `routing_engine` & `error_script_runner` mới. |
+| **Nhận diện cạn ví & OAuth refresh wait** | `<smart-ai-router>\app\adapters\upstream_atoms\failover_policy.py` (19.928 B) | **GIỮ BÀI HỌC, VIẾT LẠI ENGINE** | Giữ `_is_insufficient_funds` / `_is_insufficient_funds_from_text` (B28/BUG-01), tham số tham chiếu `_SHORT_COOLDOWN_WAIT_S = 15.0`, `_OAUTH_REFRESH_WAIT_S = 120.0`, `_OAUTH_POLL_INTERVAL_S = 3.0`, đồng bộ OAuth pool trước khi gọi (B78). Bỏ cơ chế failover toàn cục cũ, tách rõ scope key vs provider quota (BR-10). |
+| **Tính chi phí, dự báo cache & Wallet Probe** | `<smart-ai-router>\app\core\pm_atoms\cost_calculator.py` (25.177 B)<br>`wallet_probe.py` (29.386 B)<br>`session_tracker.py` (15.622 B) | **GIỮ & MỞ RỘNG** | Giữ công thức tính `cost_vnd`, `official_cost_vnd`, `saved_vnd`, đối soát hóa đơn, `compute_session_fingerprint` (B10 seed dùng `client_id`), `compute_prefix_hash`, `extract_active_user_prompt` (B17/B27), `_wallet_numbers_from_body` (đọc `available_vnd`/`required_vnd` từ 402), và tỷ giá quy đổi đo thật từ 403 hóa đơn B31/B68 (`1 Credit = 1 CNY = 0.149925 USD`). Ghi hạch toán ở cấp attempt (BI-05) và mở rộng lên cấp Provider (`topup` + `subscription`). |
+| **7 Client Harness Adapters** | `<smart-ai-router>\app\core\harness_atoms\*` (`claude_code`, `cline`, `codex`, `hermes`, `qwen`, `mausbot`, `generic`)<br>`<smart-ai-router>\app\api\client_harness_endpoints.py` (10.892 B) | **BỎ HOÀN TOÀN** | **Chốt ngày `2026-11-20`:** Không dùng harness adapter can thiệp cấu hình ứng dụng client. Client trong `nh-router` chỉ là thực thể định danh bằng token (`sk-client-...`) ở trang Clients (`UI-SPEC §15`) và gán 4 ô loại request. |
+| **Router động & Dashboard cũ** | `<smart-ai-router>\app\core\router_atoms\*`<br>`<smart-ai-router>\app\static\*`<br>Cấu hình chia đôi `providers.json` + SQLite (`BA-01`) | **BỎ HOÀN TOÀN** | Làm mới 100% theo mô hình dây khai báo (template), cổng thuộc tính AND, kịch bản lỗi từng leg, bản nháp/commit có `version`, UI Lit (`tokens.css`). |
 
 ---
 
@@ -173,7 +173,7 @@ flowchart TD
 
 ## 4. Thiết Kế Schema SQLite Hợp Nhất (13 Bảng Chính + Bảng Audit/Tag — DDL Đầy Đủ)
 
-Tệp triển khai dự kiến: `d:\Code\nh-router\app\db\schema.py`.
+Tệp triển khai dự kiến: `.\app\db\schema.py`.
 
 ```sql
 -- 1. Nhà cung cấp (lưu trực tiếp từ trang Providers & Keys)
@@ -782,11 +782,11 @@ Service layer chuẩn hóa một Pydantic schema nguồn cho cả UI, `/api/agen
 ### 8.1. Lộ trình 4 pha (tuân thủ Micro-Atom ≤ 250 dòng & CLI `nhctl` Agent-First trong `docs/ATOMIC-ARCHITECTURE-RULES.md`)
 - **Pha 1 — Nền tảng DB, Security & Snapshot (`app/config.py`, `app/db/storage.py`, `app/db/db_atoms/` — 13 Micro-Atoms ≤ 250 dòng):** Cài đặt AEAD encryption (`crypto_aead.py`), `validate_outbound_url` (`ssrf_outbound_guard.py`), DDL 13+3 bảng (`schema_ddl.py`), WAL/RLock & Transaction UoW (`storage.py`), `Transaction-to-Snapshot` (`snapshot_store.py`), 8 repo không tự `commit()`, seed client nội bộ `"Assistant"` & template mặc định, retention 60 ngày theo lô (`maintenance_retention_60d.py`).
 - **Pha 2 — Engine Định tuyến, Control Plane & CLI Chính (`app/core/`, `app/cli/` — mỗi Micro-Atom ≤ 250 dòng):** Cài đặt `auth_atoms/`, `classify_atoms/` (kèm `max_output_tokens`), `gate_atoms/` (kèm qua nửa đêm), `error_atoms/` (scope key vs quota + con trỏ `retry/next_key` + sanitize error), `draft_atoms/` (`InvocationContext` permission matrix, field-level delta, strict commit check, undo), `catalog_atoms/`, `assistant_atoms/` (`⌘K` & `nhctl ask`), và **bề mặt chính CLI `nhctl`** (`app/cli/main.py` + 9 `cli_atoms/`, `--json`, Semantic Exit Codes, Dual-Mode reload Snapshot).
-- **Pha 3 — Kế thừa & Phân rã Data Plane (`app/adapters/norm_atoms/`, `upstream_atoms/`, `billing_atoms/` — cắt mọi file > 250 dòng theo Decomposition Map):** Chuyển và tách `norm_atoms` (8 micro-atoms), `upstream_atoms` (10 micro-atoms bảo toàn B94/B95 `release_attempt()` ở `up_stream_runner.py` & `up_stream_graceful_close.py` B73), `billing_atoms` (4 micro-atoms: tính tiền cấp attempt, session/turn tracker) và `probe_*` từ `D:\Code\smart-ai-router` sang kiến trúc sạch.
+- **Pha 3 — Kế thừa & Phân rã Data Plane (`app/adapters/norm_atoms/`, `upstream_atoms/`, `billing_atoms/` — cắt mọi file > 250 dòng theo Decomposition Map):** Chuyển và tách `norm_atoms` (8 micro-atoms), `upstream_atoms` (10 micro-atoms bảo toàn B94/B95 `release_attempt()` ở `up_stream_runner.py` & `up_stream_graceful_close.py` B73), `billing_atoms` (4 micro-atoms: tính tiền cấp attempt, session/turn tracker) và `probe_*` từ `<smart-ai-router>` sang kiến trúc sạch.
 - **Pha 4 — Thin REST API Phụ, SSE, Docs & Full Tests (`app/api/`, `app/main.py`, `tests/` — mỗi API Adapter ≤ 120 dòng):** Đấu nối 5 màn hình + proxy `/v1/*` + Same-Origin/CSRF guard + SSE heartbeat 10s + viết `docs/BACKEND-SPEC.md` + kích hoạt `tests/test_atomic_architecture.py` (Rules `A1`–`A8`) cùng bộ acceptance test cho `BR-01..10`, `BI-01..10`, CLI `nhctl` và benchmark 300.000 dòng.
 
 ### 8.2. Lệnh kiểm thử copy-paste được
-Kiểm thử đặc tả hiện tại (chạy tại `d:\Code\nh-router`):
+Kiểm thử đặc tả hiện tại (chạy tại `.`):
 ```powershell
 python -m pytest -v
 ```
@@ -796,5 +796,5 @@ python -m pytest tests/test_design_spec.py tests/test_atomic_architecture.py tes
 ```
 
 ### 8.3. Chưa làm / Chưa verify (tính tới `2026-11-20`)
-- **Chưa làm:** Chưa tạo bất kỳ file mã nguồn runtime nào trong `d:\Code\nh-router\app/` (đang hoàn thiện đặc tả thiết kế `0.2.0-plan-rev2` trước khi triển khai Pha 1–4). Chưa khởi tạo mã nguồn Frontend `Lit + Vite`.
+- **Chưa làm:** Chưa tạo bất kỳ file mã nguồn runtime nào trong `.\app/` (đang hoàn thiện đặc tả thiết kế `0.2.0-plan-rev2` trước khi triển khai Pha 1–4). Chưa khởi tạo mã nguồn Frontend `Lit + Vite`.
 - **Chưa verify:** Chưa chạy kiểm thử thực tế với upstream API thật, chưa chạy benchmark SQLite 300.000 dòng thực tế, chưa kiểm thử tích hợp SSRF/AEAD/SSE cancellation ở runtime, và chưa xác minh luồng OAuth thực tế ngoài Cline/WorkOS đã có ở `smart-ai-router`.

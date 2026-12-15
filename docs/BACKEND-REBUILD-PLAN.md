@@ -1,8 +1,8 @@
 # Kế Hoạch Tái Thiết Greenfield Backend `nh-router` (`v0.3.0-greenfield`)
 
 > **Tài liệu chuẩn cho AI Coding Agent & Reviewer** (`Cập nhật: 2026-11-23` — **ĐÃ TRIỂN KHAI HOÀN TẤT M0–M6 + M7 R1–R2**; bản đồ thực tế `86` atoms nằm tại `app/AGENTS.md` và báo cáo tại `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md`).  
-> **Mục tiêu cốt lõi:** Xóa bỏ toàn bộ code Backend cũ/mock trong `d:\Code\nh-router`, giữ nguyên 100% Web UI đã build xong tại `d:\Code\nh-router\ui\`, và xây dựng mới hoàn toàn Backend theo 4 trụ cột:
-> 1. **Agent-First / CLI-First (`nhctl`):** CLI là bề mặt điều khiển hạng nhất — mọi thao tác đọc/ghi, `22/22` công cụ trong `d:\Code\nh-router\skills\routing-studio-agent\SKILL.md`, quản trị provider/client/logs đều chạy qua `nhctl ... --json` với Semantic Exit Codes và Dual-Mode reload.
+> **Mục tiêu cốt lõi:** Xóa bỏ toàn bộ code Backend cũ/mock trong `.`, giữ nguyên 100% Web UI đã build xong tại `.\ui\`, và xây dựng mới hoàn toàn Backend theo 4 trụ cột:
+> 1. **Agent-First / CLI-First (`nhctl`):** CLI là bề mặt điều khiển hạng nhất — mọi thao tác đọc/ghi, `22/22` công cụ trong `.\skills\routing-studio-agent\SKILL.md`, quản trị provider/client/logs đều chạy qua `nhctl ... --json` với Semantic Exit Codes và Dual-Mode reload.
 > 2. **Tương thích tuyệt đối với FE đã build (`ui/src/` & `ui/dist/`):** Khớp từng route, query param, JSON field, tên sự kiện SSE và format lỗi để `ui/dist/` chạy ngay không cần sửa 1 dòng UI.
 > 3. **Kiến trúc Folder-per-Atom & Quy trình 5 bước cứng:** Mỗi atom là 1 thư mục tự trị (`ATOM.md` + `atom.py` + `tests/atoms/test_*.py`), tuân thủ vòng đời `SPECIFIED → TEST_RED → IMPLEMENTED → TEST_GREEN → APPROVED`.
 > 4. **Tích hợp `protocol-bridge` (`1.0.0`):** Đạt chuẩn `protocol-bridge-conformant: 1.0.0` (`RC01–RC12`), biên dịch 4×4 (`openai` ↔ `anthropic` ↔ `openai_responses` ↔ `gemini_v1beta`), nghiệm thu black-box qua `RouterConformanceHarness` + `mock_lab`.
@@ -13,12 +13,12 @@
 
 | Hạng mục | Thực tế đo được tại `2026-11-22` | Hành động trong kế hoạch |
 |---|---|---|
-| `d:\Code\nh-router\app\` | `110` file `.py` cũ (chứa logic mock/legacy từ giai đoạn dev UI) | **XÓA SẠCH ở Pha 0**, xây lại `33` Atom Folders + 4 entrypoint files |
-| `d:\Code\nh-router\tests\` | Gồm `test_design_spec.py` (UI guard), `test_atomic_architecture.py` + `7` file `test_backend_*.py` | **GIỮ** `test_design_spec.py`; **XÓA** `test_atomic_architecture.py` & `7` file `test_backend_*.py` ở Pha 0; thay bằng `tests/atoms/` |
-| `d:\Code\nh-router\data\nh_router.db` | SQLite DB cũ từ bản mock | **XÓA SẠCH ở Pha 0** (tái tạo sạch bởi `L1_persistence/schema_ddl`) |
-| `d:\Code\nh-router\ui\` | `30/30` component `APPROVED`, `33` Vitest files (`96/96 PASS`), `tsc && vite build` PASS, `ui/dist/` đã build | **GIỮ NGUYÊN 100% — CẤM SỬA** (Mount thẳng `ui/dist/` qua `StaticFiles` ở `/` trong `app/main.py`) |
-| `d:\Code\nh-router\tests\test_design_spec.py` | Bắt buộc tồn tại các docs gốc (`README.md`, `SPEC.md`, `CHANGELOG.md`, `AGENTS.md`, `docs/DESIGN.md`, `docs/ATOMIC-ARCHITECTURE-RULES.md`, `docs/BACKEND-AUDIT-2026-11-20.md`, `docs/BACKEND-PLAN.md`, `docs/UI-AUDIT-2026-11-20.md`, `docs/design/UI-SPEC.md`, `docs/design/COMPONENTS.md`, `ui/src/tokens.css`, `skills/routing-studio-agent/SKILL.md`) + `59` file `*-current.svg` | **KHÔNG ĐƯỢC XÓA** các file docs cũ mà `test_design_spec.py` đang assert; khi hoàn tất rebuild sẽ gắn nhãn `[SUPERSEDED by docs/BACKEND-REBUILD-PLAN.md]` vào docs BE cũ nếu cần |
-| `protocol_bridge` trong `C:\Python314\python.exe` | **Chưa cài** trong interpreter hiện tại | **CÀI ĐẶT Ở Pha 0:** `pip install -e D:\Code\protocol-bridge` |
+| `.\app\` | `110` file `.py` cũ (chứa logic mock/legacy từ giai đoạn dev UI) | **XÓA SẠCH ở Pha 0**, xây lại `33` Atom Folders + 4 entrypoint files |
+| `.\tests\` | Gồm `test_design_spec.py` (UI guard), `test_atomic_architecture.py` + `7` file `test_backend_*.py` | **GIỮ** `test_design_spec.py`; **XÓA** `test_atomic_architecture.py` & `7` file `test_backend_*.py` ở Pha 0; thay bằng `tests/atoms/` |
+| `.\data\nh_router.db` | SQLite DB cũ từ bản mock | **XÓA SẠCH ở Pha 0** (tái tạo sạch bởi `L1_persistence/schema_ddl`) |
+| `.\ui\` | `30/30` component `APPROVED`, `33` Vitest files (`96/96 PASS`), `tsc && vite build` PASS, `ui/dist/` đã build | **GIỮ NGUYÊN 100% — CẤM SỬA** (Mount thẳng `ui/dist/` qua `StaticFiles` ở `/` trong `app/main.py`) |
+| `.\tests\test_design_spec.py` | Bắt buộc tồn tại các docs gốc (`README.md`, `SPEC.md`, `CHANGELOG.md`, `AGENTS.md`, `docs/DESIGN.md`, `docs/ATOMIC-ARCHITECTURE-RULES.md`, `docs/BACKEND-AUDIT-2026-11-20.md`, `docs/BACKEND-PLAN.md`, `docs/UI-AUDIT-2026-11-20.md`, `docs/design/UI-SPEC.md`, `docs/design/COMPONENTS.md`, `ui/src/tokens.css`, `skills/routing-studio-agent/SKILL.md`) + `59` file `*-current.svg` | **KHÔNG ĐƯỢC XÓA** các file docs cũ mà `test_design_spec.py` đang assert; khi hoàn tất rebuild sẽ gắn nhãn `[SUPERSEDED by docs/BACKEND-REBUILD-PLAN.md]` vào docs BE cũ nếu cần |
+| `protocol_bridge` trong `python.exe` | **Chưa cài** trong interpreter hiện tại | **CÀI ĐẶT Ở Pha 0:** `pip install -e <protocol-bridge>` |
 
 ---
 
@@ -50,10 +50,10 @@ flowchart TD
   MAIN["app/main.py (FastAPI App + StaticFiles ui/dist)"] --> HTTP
 ```
 
-### 1.1. Cây thư mục mục tiêu (`d:\Code\nh-router\app\`)
+### 1.1. Cây thư mục mục tiêu (`.\app\`)
 
 ```text
-d:\Code\nh-router\
+.\
 ├── app\
 │   ├── __init__.py
 │   ├── config.py                     # Cấu hình env duy nhất (NH_ROUTER_DB, NH_MASTER_KEY, ALLOW_LOOPBACK_UPSTREAM...)
@@ -223,7 +223,7 @@ stateDiagram-v2
 
 ### 3.2. Bề mặt 2 — Khóa cứng 9 điểm tương thích 100% với FE đã build (`ui/src/` & `ui/dist/`)
 
-Tất cả các hợp đồng dưới đây đã được kiểm tra trực tiếp từ mã nguồn TypeScript của `d:\Code\nh-router\ui\src\`; **tuyệt đối không tự ý đổi tên key hay hình dạng JSON**, nếu đổi UI đã build sẽ lỗi runtime:
+Tất cả các hợp đồng dưới đây đã được kiểm tra trực tiếp từ mã nguồn TypeScript của `.\ui\src\`; **tuyệt đối không tự ý đổi tên key hay hình dạng JSON**, nếu đổi UI đã build sẽ lỗi runtime:
 
 1. **SSE Ticket & Tên sự kiện (`ui/src/api/client.ts:130-150`):**
    - `POST /api/sse/ticket` → trả `{ "ticket": string }`.
@@ -311,12 +311,12 @@ Tất cả các hợp đồng dưới đây đã được kiểm tra trực ti�
 
 ### Pha 0 — Clean Slate, Cài `protocol-bridge` & Dựng Architecture Guard
 - **Việc làm:**
-  1. Xóa toàn bộ code/thư mục legacy trong `d:\Code\nh-router\app\` (**NHƯNG GIỮ NGUYÊN `d:\Code\nh-router\app\AGENTS.md`**), xóa `d:\Code\nh-router\tests\test_atomic_architecture.py`, `d:\Code\nh-router\tests\test_backend_*.py`, `d:\Code\nh-router\data\nh_router.db`. **Giữ 100%** `ui/`, `tests/test_design_spec.py`, `skills/`, `app/AGENTS.md`, và mọi doc mà `test_design_spec.py` đang kiểm tra.
-  2. Cài đặt gói cục bộ: `C:\Python314\python.exe -m pip install -e D:\Code\protocol-bridge` (và kiểm tra `fastapi`, `uvicorn`, `httpx`, `cryptography`, `pytest`, `pytest-asyncio`).
+  1. Xóa toàn bộ code/thư mục legacy trong `.\app\` (**NHƯNG GIỮ NGUYÊN `.\app\AGENTS.md`**), xóa `.\tests\test_atomic_architecture.py`, `.\tests\test_backend_*.py`, `.\data\nh_router.db`. **Giữ 100%** `ui/`, `tests/test_design_spec.py`, `skills/`, `app/AGENTS.md`, và mọi doc mà `test_design_spec.py` đang kiểm tra.
+  2. Cài đặt gói cục bộ: `python.exe -m pip install -e <protocol-bridge>` (và kiểm tra `fastapi`, `uvicorn`, `httpx`, `cryptography`, `pytest`, `pytest-asyncio`).
   3. Tạo `app/config.py`, `app/cli/__main__.py`, `app/AGENTS.md`, cập nhật `pyproject.toml` (thêm `[project.scripts] nhctl = "app.cli.__main__:main"`), và tạo `tests/atoms/test_arch_guard.py` thực thi đủ `B1–B10`.
 - **Gate kiểm tra Pha 0:**
   ```powershell
-  cd d:\Code\nh-router
+  cd .
   python -c "import protocol_bridge; print(protocol_bridge.__version__)"
   python -m pytest -v tests/test_design_spec.py tests/atoms/test_arch_guard.py
   ```
@@ -350,19 +350,19 @@ Tất cả các hợp đồng dưới đây đã được kiểm tra trực ti�
 ### Pha 6 — Nghiệm thu toàn diện (CLI + Built UI + Conformance Harness + `mock_lab` Black-Box)
 Chạy tuần tự 5 cửa ải sau (đều phải PASS `100%`, không sửa/bỏ assertion):
 ```powershell
-cd d:\Code\nh-router
+cd .
 
 # 1. Toàn bộ Atom Tests + Architecture Guard B1–B10 + Design/UI Spec Guard
 python -m pytest -v tests/atoms/ tests/test_design_spec.py
 
 # 2. Frontend không bị chạm & build hiện hữu vẫn xanh
-cd d:\Code\nh-router\ui; npx vitest run; npm run build; cd d:\Code\nh-router
+cd .\ui; npx vitest run; npm run build; cd .
 
 # 3. Protocol-Bridge Conformance Harness (mục tiêu 7/7 + RC11 + RC12)
 # (Chạy qua test runner tích hợp live uvicorn server trên cổng cục bộ với config conformance)
 python -m pytest -v tests/atoms/test_e2e_conformance.py
 
-# 4. Mock Lab Black-Box Verification (theo D:\Code\protocol-bridge\docs\MOCK-LAB-GUIDE.md)
+# 4. Mock Lab Black-Box Verification (theo <protocol-bridge>\docs\MOCK-LAB-GUIDE.md)
 # Mục tiêu: External 39/39 PASS + Internal 44/44 PASS
 python -m pytest -v tests/atoms/test_e2e_mock_lab.py
 ```
@@ -373,7 +373,7 @@ Sau khi 4 bước trên xanh, khởi động server (`nhctl serve`), mở `http:
 ## 6. Điều kiện dừng (Stop Conditions)
 
 Dừng ngay và báo cho người dùng nếu gặp 1 trong các dấu hiệu sau (không đoán tiếp hay tự ý lách):
-1. `D:\Code\protocol-bridge` không thể cài hoặc API thực tế của `protocol-bridge` (`1.0.0`) thiếu hàm/kiểu mà `docs/API-REFERENCE.md` mô tả.
+1. `<protocol-bridge>` không thể cài hoặc API thực tế của `protocol-bridge` (`1.0.0`) thiếu hàm/kiểu mà `docs/API-REFERENCE.md` mô tả.
 2. Trong lúc dựng atom thuộc `L0–L4a`, phát hiện `atom.py` vượt `250` dòng (hoặc `L4b_http` vượt `120` dòng) mà chưa tách thành 2 atom rõ ràng.
 3. Thử chạy `RouterConformanceHarness` hoặc `mock_lab` bị fail ở 1 mã `RC01–RC12` sau **2 lần** sửa → dừng để phân tích nguyên nhân gốc tại `L3_protocol_bridge` hoặc kiểm tra bug upstream `protocol-bridge`.
 4. Built `ui/dist/` gặp mismatch JSON field thực tế không khớp với 9 điểm ở Mục 3.2 → dừng báo rõ route + field lệch (KHÔNG tự ý sửa `ui/` trừ khi được người dùng cho phép).
@@ -385,4 +385,4 @@ Dừng ngay và báo cho người dùng nếu gặp 1 trong các dấu hiệu sa
 - **Đã hoàn tất (`M0–M6` + `M7 Quality Rounds 1–2`):**
   - Toàn bộ Pha 0–6 đã hoàn tất: xóa sạch `110` file `.py` legacy, cài editable `protocol-bridge 1.0.0`, dựng `33` atom folders gốc rồi tách sạch zero-`;` thành **`86/86` Micro-Atoms `APPROVED`** (theo `app/AGENTS.md` & `tests/atoms/test_arch_guard.py`), `app/main.py` mount `ui/dist/` giữ nguyên `100%` (`96/96` UI Vitest PASS).
   - Kiểm chứng thực tế tại `M7 Round 2` (`2026-11-23`): **`618/618` Backend + Integration + E2E PASS** (`690.41s`, `0` skipped), **`mock_lab` `39/39` External PASS**, **`RouterConformanceHarness` `7/7 + RC11` PASS**, **`nhctl` `22/22` parity**, **`108/108` empirical probes PASS**, Forensic Auditor **`CLEAN`**.
-- **Chưa làm / Để ngỏ (`DEFERRED / OPTIONAL`):** **M7 Quality Rounds 3–5** (Streaming/SSE/WAL concurrency, Edge cases & RBAC parity, Adversarial E2E stress) tạm hoãn theo chỉ thị `2026-11-23` — xem chi tiết tại `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV. *(Lưu ý: `44/44` `mock_lab` Internal suite chạy bên trong repo `D:\Code\protocol-bridge`, không thuộc scope black-box External `39/39` của `nh-router`.)*
+- **Chưa làm / Để ngỏ (`DEFERRED / OPTIONAL`):** **M7 Quality Rounds 3–5** (Streaming/SSE/WAL concurrency, Edge cases & RBAC parity, Adversarial E2E stress) tạm hoãn theo chỉ thị `2026-11-23` — xem chi tiết tại `docs/backend/BUILD-AND-5-ROUND-AUDIT-REPORT.md` §IV. *(Lưu ý: `44/44` `mock_lab` Internal suite chạy bên trong repo `<protocol-bridge>`, không thuộc scope black-box External `39/39` của `nh-router`.)*

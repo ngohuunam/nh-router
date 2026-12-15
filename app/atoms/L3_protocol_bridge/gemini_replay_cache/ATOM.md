@@ -18,5 +18,5 @@ Quản lý `GeminiReplayCache` trong RAM (LRU có giới hạn dung lượng & T
 - `sanitize_cloudcode_request_body` luôn fail-open nếu gzip/JSON lỗi và **tuyệt đối không** sửa chữ ký native của Google.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_gemini_replay_cache.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_gemini_replay_cache.py tests/atoms/test_arch_guard.py`
 - Passed: `3/3` (`test_L3_gemini_replay_cache.py`)

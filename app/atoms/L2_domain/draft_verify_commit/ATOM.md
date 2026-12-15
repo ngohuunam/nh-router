@@ -30,6 +30,6 @@ Xuất khẩu tường minh trong `__init__.py` (`__all__`):
 - **Commit & Undo:** `commit_draft` kiểm `Permission.DRAFT_COMMIT` (`internal_assistant` & `proxy_client` bị chặn `403`), `base_version`, `requires_strict_draft_revision(ctx)` (`ui_admin` optional, agent/CLI strict), merge client mới tạo khi draft đang mở (M1 caveat), và ghi `leg_states`/`prev_leg_states` vào snapshot phiên bản. `undo_version` khôi phục cả topology lẫn toàn bộ thuộc tính `legs` (`enabled`, `capabilities`, `allow_context_up_to`, `allow_output_up_to`, `time_windows`, `error_script_preset`, `error_script`) về đúng trạng thái tại `target_version` (kể cả baseline `v1`), không động token/secret, xử lý client tạo sau `target_version`. Sau `transaction()`, cập nhật `RoutingSnapshot` dưới `snapshot_publish_lock` với `force=True`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_draft_verify_commit.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_draft_verify_commit.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `10/10` (`test_L2_draft_verify_commit.py`) + `9/9` (`test_arch_guard.py`) = `19/19` PASS (`atom.py` = 236 dòng)
 - Chưa verify: Tích hợp `assistant_ask_nl`, `L4a_cli`, `L4b_http`.

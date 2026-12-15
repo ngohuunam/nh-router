@@ -23,6 +23,6 @@ Xuất `router: APIRouter` quản trị Session Continuity tại `/api/clients/{
 - JSON và policy sai trả `400`, quyền `403`, client không tồn tại `404`, revision cũ `409`.
 
 ## 4. Kiểm chứng
-- Command: `C:\Python314\python.exe -m pytest -q tests/atoms/test_L4b_http_client_continuity.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -q tests/atoms/test_L4b_http_client_continuity.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `7/7` (P10), gồm từ chối quy tắc quản trị sai trước commit, kiểm tra revision, hoàn tác và không phát SSE khi chuyển đổi không đổi dữ liệu.
 - Chưa kiểm chứng dịch vụ live.

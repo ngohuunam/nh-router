@@ -21,5 +21,5 @@ Dựng request probe `/models` & `balance_api_path`, trích xuất danh sách mo
 - `build_probe_request` tách đúng hậu tố endpoint đầy đủ (`/chat/completions`, `/messages`, `/responses`, `/models/{m}:generateContent`) về `/models` khi dựng URL probe.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_outbound_probe_and_pin.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_outbound_probe_and_pin.py`
 - Passed: `6/6` PASS (`2026-11-25`, `atom.py`: `240` lines)

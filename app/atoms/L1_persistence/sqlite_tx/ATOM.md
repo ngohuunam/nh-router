@@ -36,6 +36,6 @@ Sở hữu kết nối SQLite WAL, chuẩn hóa đường dẫn DB động từ 
   - Bất biến re-entrancy: cùng một thread đã mở `transaction(path)` tuyệt đối không được gọi lồng `transaction(path)` bằng path/None (sẽ mở connection thứ 2 bị SQLite single-writer lock chặn); các hàm lồng nhau phải truyền `conn` vào `transaction(conn)`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_sqlite_tx.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_sqlite_tx.py tests/atoms/test_arch_guard.py`
 - Passed: 12/12 (`test_L1_sqlite_tx.py`) + 10/10 (`test_arch_guard.py`) = 21/21 PASS
 - Chưa verify: Tương tranh đa tiến trình thật giữa CLI `nhctl` và daemon `uvicorn` (sẽ kiểm chứng ở Pha 4A/5/6).

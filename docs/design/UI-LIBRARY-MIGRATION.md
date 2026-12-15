@@ -2,7 +2,7 @@
 
 Ngày: **2026-12-01** · Library **0.1.0** · Trạng thái **pilot**.
 
-Đã triển khai việc tách theo [kế hoạch](UI-LIBRARY-EXTRACTION-PLAN.md) sang **`D:/Code/nh-ui`**. Nguồn implementation mới nằm ở `packages/ui` (21 core) và `packages/router-ui` (10 presentation). Catalog độc lập có đủ **31 entries**; spec/SVG nguồn được giữ làm provenance.
+Đã triển khai việc tách theo [kế hoạch](UI-LIBRARY-EXTRACTION-PLAN.md) sang **`<nh-ui>`**. Nguồn implementation mới nằm ở `packages/ui` (21 core) và `packages/router-ui` (10 presentation). Catalog độc lập có đủ **31 entries**; spec/SVG nguồn được giữ làm provenance.
 
 ## Consumer Router
 
@@ -26,7 +26,7 @@ Ngày: **2026-12-01** · Library **0.1.0** · Trạng thái **pilot**.
 
 Hai test Router được cập nhật theo hợp đồng mới: masked secret không đưa plaintext vào live region ẩn; style idempotence dùng Document cô lập và kiểm tra nonce. Không bỏ assertion hoặc skip để đạt suite.
 
-Chi tiết tại `D:/Code/nh-ui/docs/VERIFICATION.md`, kiến trúc tại `D:/Code/nh-ui/SPEC.md`, CSS ownership và rollback tại `D:/Code/nh-ui/docs/`.
+Chi tiết tại `<nh-ui>/docs/VERIFICATION.md`, kiến trúc tại `<nh-ui>/SPEC.md`, CSS ownership và rollback tại `<nh-ui>/docs/`.
 
 ### Modern Web Guidance
 
@@ -36,4 +36,4 @@ Chi tiết tại `D:/Code/nh-ui/docs/VERIFICATION.md`, kiến trúc tại `D:/Co
 
 **P5 còn mở**: chưa có sản phẩm thực thứ hai, fixture không được tính là adoption thực. Chưa chạy Firefox/WebKit, zoom 200%, toàn bộ keyboard/theme/width matrix, screen reader và cảm ứng thật; chưa nghiệm thu tất cả flow trên server live. Browser checks dùng API giả, không ghi database. Chưa diễn tập rollback toàn tree, chưa publish registry hoặc chọn license phát hành; package private/UNLICENSED.
 
-Giữ compatibility entries và trạng thái library/catalog **TESTED / pilot** đến khi các gate liên quan đạt. Snapshot source/dist trước migration lưu local trong `D:/Code/nh-ui/artifacts/`; phục hồi có chọn lọc để giữ các thay đổi chưa commit có sẵn. Không commit trong phiên này.
+Giữ compatibility entries và trạng thái library/catalog **TESTED / pilot** đến khi các gate liên quan đạt. Snapshot source/dist trước migration lưu local trong `<nh-ui>/artifacts/`; phục hồi có chọn lọc để giữ các thay đổi chưa commit có sẵn. Không commit trong phiên này.

@@ -37,14 +37,14 @@ Thay vì phải chỉnh tay URL/API key trong từng ứng dụng AI mỗi khi m
 
 1. **Yêu cầu phần mềm:**
    - **Python `>= 3.11`**
-   - Gói nội bộ `protocol-bridge` (`1.0.0` tại `D:\Code\protocol-bridge`)
-   - Node.js `^22.12.0 || ^24.0.0 || >=26.0.0` (khuyến nghị Node 24 LTS; không hỗ trợ Node 23/25) để build Web UI từ source hoặc chạy unit test UI với Vite 7 / Vitest 5. `ui/dist/` không track trong Git: sau khi clone, chạy `npm --prefix D:/Code/nh-router/ui install` và `npm --prefix D:/Code/nh-router/ui run build`. Máy chỉ phục vụ artifact đã build không cần Node.js.
+   - Gói nội bộ `protocol-bridge` (`1.0.0` tại `<protocol-bridge>`)
+   - Node.js `^22.12.0 || ^24.0.0 || >=26.0.0` (khuyến nghị Node 24 LTS; không hỗ trợ Node 23/25) để build Web UI từ source hoặc chạy unit test UI với Vite 7 / Vitest 5. `ui/dist/` không track trong Git: sau khi clone, chạy `npm --prefix ./ui install` và `npm --prefix ./ui run build`. Máy chỉ phục vụ artifact đã build không cần Node.js.
 2. **Cài đặt phụ thuộc:**
    ```powershell
-   pip install -e D:\Code\protocol-bridge
-   pip install -e d:\Code\nh-router
+   pip install -e <protocol-bridge>
+   pip install -e .
    # Hoặc kèm giao diện khay hệ thống (pystray + Pillow):
-   pip install -e "d:\Code\nh-router[tray]"
+   pip install -e ".[tray]"
    ```
 3. **Đặt khóa bảo mật AEAD** (dùng để mã hóa API keys và đồng bộ giải mã giữa CLI và Web UI):
    ```powershell
@@ -56,7 +56,7 @@ Thay vì phải chỉnh tay URL/API key trong từng ứng dụng AI mỗi khi m
    ```
 4. **Khởi chạy máy chủ:**
    ```powershell
-   cd d:\Code\nh-router
+   cd .
    nhctl serve
    ```
    Hoặc khởi chạy qua **System Tray** (không cần giữ cửa sổ terminal, tự giữ khóa tại `data/.secret_key`):

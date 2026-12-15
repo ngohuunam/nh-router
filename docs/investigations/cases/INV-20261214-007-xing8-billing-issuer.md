@@ -7,7 +7,7 @@
 | Request chính | `req-9a70284d058d46eaba03a462a74db0bc` (RL 45719, attempts 57154–57156, diagnostics 133771–133777) |
 | Chuỗi liên quan | RL 45678–45699, 45708–45718, 45720–45722, 45724, 45727, 45730 |
 | Session / Turn | `session-a55e42ef-c5a9-41cc-a7c4-20d7b0b0360f` / `turn_21_82f13476` |
-| Client / template / leg | `cli-dsh` / `tpl-dsh` r102 / `XING-8` (`prov-xingchi-api`, `gpt-6.3-astra`, Responses) |
+| Client / template / leg | `cli-dsh` / `tpl-dsh` r102 / `XING-8` (`prov-example-relay`, `gpt-6.3-astra`, Responses) |
 | Lỗi | HTTP 503 `billing_service_error` ×3, `NH_REQUEST_DEADLINE_PRESSURE` ×4, `NH_REQUEST_RECOVERY_EXHAUSTED` 502 |
 | Runtime | `NH_SYS_STARTUP` 0.8.4 ngày 13/12 lúc 23:07:09 UTC+7, khớp `pythonw` PID 15344 trên cổng 8000 khởi động 23:06:58. Không có version riêng trong RL. Workspace 0.8.12 |
 | Phán quyết | `UPSTREAM_CAPACITY_OR_POLICY_LIMIT` kèm giới hạn đổi issuer của bản đang chạy. Cùng cơ chế [INV-20261214-004](INV-20261214-004-dsh-replay.md) |
@@ -21,7 +21,7 @@ XING-8 báo dịch vụ billing tạm thời không khả dụng. Sau hai retry 
 PowerShell từ repo, đọc metadata. Dùng `json_valid` vì attempt thành công có thể lưu chuỗi rỗng ở `error_wire_shape_json`.
 
 ```powershell
-Set-Location D:\Code\nh-router
+Set-Location .
 @'
 import sqlite3, json
 c = sqlite3.connect('file:data/nh_router.db?mode=ro', uri=True)
@@ -37,7 +37,7 @@ for q in [
     for row in c.execute(q): print(row)
 for v,s in c.execute('select version,snapshot_json from routing_versions where version between 101 and 104'):
     print(v, [(i['leg_id'],i.get('enabled',True)) for t in json.loads(s)['templates'] if t['id']=='tpl-dsh' for i in t['items']])
-'@ | C:\Python314\python.exe -
+'@ | python.exe -
 ```
 
 ## 3. Số liệu thực đo và chuỗi lân cận

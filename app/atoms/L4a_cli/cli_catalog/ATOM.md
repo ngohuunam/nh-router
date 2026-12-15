@@ -33,7 +33,7 @@ Verified At: 2026-12-11
 - `provider add|create|update` đăng ký cặp cờ loại trừ nhau `--buffered-stream-recovery` / `--no-buffered-stream-recovery`; default `None` trên cả create/update. Không truyền cờ thì update giữ cấu hình, create giữ absent (false). Handler gộp vào `extra.buffered_stream_recovery` và vẫn hỗ trợ `--extra-json`.
 
 ## 4. Kết Quả Kiểm Chứng (Cập nhật tại Bước 5)
-- Command từ repo root `D:/Code/nh-router`: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_catalog.py tests/atoms/test_L4a_cli_catalog_providers.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command từ repo root `.`: `python.exe -m pytest -v tests/atoms/test_L4a_cli_catalog.py tests/atoms/test_L4a_cli_catalog_providers.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `10/10` (`test_L4a_cli_catalog.py`) và `9/9` (`test_L4a_cli_catalog_providers.py`, 2026-12-11); `atom.py`: `210` lines.
 - RED trước sửa production: parser từ chối cờ recovery; GREEN phủ parser/handler create/update, cờ âm lưu false và omission giữ cấu hình.
 - Chưa verify: Daemon/DB live; B10 loại khỏi lệnh vì UI do agent khác phụ trách.

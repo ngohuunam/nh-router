@@ -5,7 +5,7 @@
 | Ngày | 15/12/2026, 02:24:19.826 UTC / 09:24:19.826 UTC+7 |
 | Request | `req-f805f4d58a394fdeaca0b1a3dfbbaf97` · RL 46623 · ATT 58102 · diagnostics 139282–139288 |
 | Session / turn | `session-4dde51b1-6c1e-4603-abf5-bbaebce02c34` / `turn_29_0668e141` |
-| Tuyến | `cli-dsh` · TEXT_TOOL · `tpl-dsh` r113 · `XING-8` / `prov-xingchi-api` · `gpt-6.3-astra` · Responses buffered |
+| Tuyến | `cli-dsh` · TEXT_TOOL · `tpl-dsh` r113 · `XING-8` / `prov-example-relay` · `gpt-6.3-astra` · Responses buffered |
 | Provider request ID | `54a902c9a5a9fec081755571d9d7b29c` |
 | Mã nguồn đối chiếu | 0.8.15, `7668ac0` · chưa xác minh bản tiến trình tại thời điểm lỗi |
 | Phán quyết | `ROUTER_OR_BRIDGE_BUG` · sửa phân loại lỗi trước commit |
@@ -49,7 +49,7 @@ with zstd.open(p,'rb') as f:
         e = json.loads(line)
         if e.get('seq') in (713,715,721,723):
             print(e['seq'],e['time'],e['type'],[k in str(e['data']) for k in (rid,'401','API_KEY_AUTH_OVERLOADED')])
-'@ | C:\Python314\python.exe -B -
+'@ | python.exe -B -
 ```
 
 ## 3. Số liệu thực đo và diễn biến
@@ -111,7 +111,7 @@ Chưa triển khai lên tiến trình phục vụ, đổi profile, catalog hay D
 
 **Sau bản vá 0.8.16**, [bộ phân loại](../../../app/atoms/L2_domain/error_script_evidence/atom.py) nhận mã quá tải chính xác trong `code` ở gốc, `error` hoặc `response.error` trên HTTP 503 khi các trường có cấu trúc nhất quán. Giữ nguyên xử lý HTTP 401/403 thật, terminal SSE và sau commit. [Wire](../../../app/atoms/L3_protocol_bridge/wire_trace_recorder/atom.py) hiển thị 503 ở upstream khi router kết thúc với 502 và có bằng chứng HTTP khớp lần gọi cuối.
 
-Đạt 277 kiểm thử Python gồm guard B1–B10 trước khi nâng phiên bản Web. Bốn [ca tích hợp](../../../tests/integration/test_unified_recovery_bridge.py) dùng `MockTransport` cho ba lần 503 liên tiếp rồi phản hồi hoàn tất từ leg dự phòng. Cả `direct` và `buffered` với `tap_mode` bật và tắt đều giữ nguyên URL, header và body của ba lần gửi đầu, chỉ dịch SSE của lần thành công. Có thể chạy lại bằng `C:\Python314\python.exe -m pytest -q tests/integration/test_unified_recovery_bridge.py -k auth_overload`.
+Đạt 277 kiểm thử Python gồm guard B1–B10 trước khi nâng phiên bản Web. Bốn [ca tích hợp](../../../tests/integration/test_unified_recovery_bridge.py) dùng `MockTransport` cho ba lần 503 liên tiếp rồi phản hồi hoàn tất từ leg dự phòng. Cả `direct` và `buffered` với `tap_mode` bật và tắt đều giữ nguyên URL, header và body của ba lần gửi đầu, chỉ dịch SSE của lần thành công. Có thể chạy lại bằng `python.exe -m pytest -q tests/integration/test_unified_recovery_bridge.py -k auth_overload`.
 
 ```powershell
 @'
@@ -130,5 +130,5 @@ for v,s in c.execute('select version,snapshot_json from routing_versions where v
             print(v,code,f.status_code,f.failure_kind,f.force_stop,dec.directive)
             if dec.directive != 'retry': break
             cur = dec.cursor
-'@ | C:\Python314\python.exe -B -
+'@ | python.exe -B -
 ```

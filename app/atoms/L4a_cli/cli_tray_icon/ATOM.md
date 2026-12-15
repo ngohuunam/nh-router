@@ -24,6 +24,6 @@ Thiết kế và render logo chính thức của NH Router (`512×512` vector SV
 - `atom.py <= 250` dòng, `<= 140` cột, không dùng `;`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_tray_icon.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4a_cli_tray_icon.py`
 - Passed: `3/3` (`test_L4a_cli_tray_icon.py`, `atom.py` `195` lines)
 - Visual Check: Đã kiểm tra trực quan `assets/logo/nh-router-logo.png` (`512x512`) và contact sheet 4 trạng thái `running/starting/stopped/error`.

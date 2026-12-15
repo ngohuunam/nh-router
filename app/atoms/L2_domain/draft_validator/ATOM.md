@@ -20,5 +20,5 @@ Verified At: 2026-11-26 23:45
 - Khi `error_script` nằm trong `leg_overrides.*.fields`, `_validate_state` tính `eff_p` và `base_script` từ `live_legs` đồng bộ hoàn toàn với `routing_overlay_view.overlay_draft_state`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_draft_validator.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_draft_validator.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `6/6` (`test_L2_draft_validator.py`) (`atom.py` `245` lines)

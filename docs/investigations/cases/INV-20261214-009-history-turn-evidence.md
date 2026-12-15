@@ -47,7 +47,7 @@ show("""SELECT r.id,a.attempt_no,a.leg_id,a.status_code,json_extract(nullif(a.er
  AND json_extract(d.context_json,'$.rule_version')=1 AND a.attempt_kind='upstream_call'
  ORDER BY r.id,a.attempt_no""")
 c.close()
-'@ | C:\Python314\python.exe -
+'@ | python.exe -
 ```
 
 ## 3. Số liệu thực đo và chuỗi lân cận
@@ -89,7 +89,7 @@ Chưa xác nhận số đếm hay ngưỡng của từng provider. Không gửi 
 
 ## 9. Kiểm chứng ngoại tuyến
 
-`C:\Python314\python.exe -m pytest -q tests/atoms/test_L3_history_turn_diagnostics.py tests/integration/test_history_turn_diagnostics.py` đạt 24/24. Thử thêm bằng `ProtocolExchange`, SQLite tạm và `MockTransport` trên JSON, live SSE và buffered. Mỗi chế độ dùng cùng ba đầu vào giả lập, trong đó U là user và A là assistant.
+`python.exe -m pytest -q tests/atoms/test_L3_history_turn_diagnostics.py tests/integration/test_history_turn_diagnostics.py` đạt 24/24. Thử thêm bằng `ProtocolExchange`, SQLite tạm và `MockTransport` trên JSON, live SSE và buffered. Mỗi chế độ dùng cùng ba đầu vào giả lập, trong đó U là user và A là assistant.
 
 | Thứ tự | Wire `item_types` | Kết quả ghép §2 |
 |---|---|---|

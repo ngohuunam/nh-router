@@ -1,7 +1,7 @@
 # BUG-AUDIT-0.7.1 — Bàn giao sửa lỗi Flying Logs live Rust/Slint
 
 **Ngày audit/lập báo cáo:** 2026-12-03 (Asia/Saigon).  
-**Repository:** `D:\Code\nh-router` — branch `main`.  
+**Repository:** `.` — branch `main`.  
 **HEAD tại thời điểm audit:** `1b49259748469908b7c2dd6ea6907681bbd3a299`.  
 **Đối tượng review:** toàn bộ thay đổi chưa commit so với HEAD trên, gồm file mới/untracked; không phải chỉ diff của commit HEAD. Worktree chứa thay đổi `0.7.0` và `0.7.1` trên baseline `0.6.2`.  
 **Trạng thái:** FIXED_VERIFIED — **FL-AUD-01..05** đã sửa trong working tree `0.7.2`, có regression RED/GREEN; chưa commit. Giới hạn GUI và artifact đang chạy được ghi riêng ở §8–§9.  
@@ -20,7 +20,7 @@
 Lệnh nhận diện baseline:
 
 ```powershell
-Set-Location D:\Code\nh-router
+Set-Location .
 git rev-parse HEAD
 git status --short
 git diff --stat
@@ -174,7 +174,7 @@ Slint minimum: 380 logical = 760 physical
 Lệnh root tại repo:
 
 ```powershell
-C:\Python314\python.exe -m pytest -q tests/atoms/test_L1_repo_logs_live.py tests/atoms/test_L1_repo_logs_write.py tests/atoms/test_L1_sqlite_log_writer.py tests/atoms/test_L3_stream_log_flusher.py tests/atoms/test_L3_stream_live_sse.py tests/atoms/test_L3_stream_and_response_bridge.py tests/integration/test_flying_live_contract.py tests/atoms/test_arch_guard.py tests/test_design_spec.py -k 'not test_b10_ui_untouched'
+python.exe -m pytest -q tests/atoms/test_L1_repo_logs_live.py tests/atoms/test_L1_repo_logs_write.py tests/atoms/test_L1_sqlite_log_writer.py tests/atoms/test_L3_stream_log_flusher.py tests/atoms/test_L3_stream_live_sse.py tests/atoms/test_L3_stream_and_response_bridge.py tests/integration/test_flying_live_contract.py tests/atoms/test_arch_guard.py tests/test_design_spec.py -k 'not test_b10_ui_untouched'
 ```
 
 Kết quả: **87 passed, 1 deselected in 60.12s**, exit `0`. B10 bị deselect vì `ui/` đã dirty từ trước, không phải vì audit sửa UI.
@@ -182,7 +182,7 @@ Kết quả: **87 passed, 1 deselected in 60.12s**, exit `0`. B10 bị deselect 
 Lệnh backend leaf (có phần chồng với root; không cộng dồn thành tổng test duy nhất):
 
 ```powershell
-C:\Python314\python.exe -m pytest -q -p no:cacheprovider tests/atoms/test_L1_repo_logs_live.py tests/atoms/test_L1_repo_logs_write.py tests/atoms/test_L1_sqlite_log_writer.py tests/atoms/test_L3_stream_log_flusher.py tests/integration/test_flying_live_contract.py
+python.exe -m pytest -q -p no:cacheprovider tests/atoms/test_L1_repo_logs_live.py tests/atoms/test_L1_repo_logs_write.py tests/atoms/test_L1_sqlite_log_writer.py tests/atoms/test_L3_stream_log_flusher.py tests/integration/test_flying_live_contract.py
 ```
 
 Kết quả: **29 passed in 17.11s**, exit `0`.
@@ -205,8 +205,8 @@ Không dùng số full-suite `1135 passed` từ [báo cáo triển khai trước
 
 #### FL-AUD-01 — identity, linkage và hydration
 
-- RED: `C:\Python314\python.exe -m pytest -q tests/atoms/test_L1_repo_logs_write.py tests/atoms/test_L1_repo_logs_live.py -k 'identity or comma or batch_builder'` → **9 failed, 22 deselected**, exit `1`, `7.24s` (gồm FL-AUD-03 và batch API). Hai case `test_identity_redaction_preserves_distinct_linkage_and_fresh_hydration` thấy session/turn hợp lệ bị lưu thành `[REDACTED]`.
-- RED bổ sung: `C:\Python314\python.exe -m pytest -q tests/atoms/test_L1_repo_logs_live.py -k regex_like` → **1 failed, 23 deselected**, exit `1`, `11.74s`; request ID khác nhau bị redact về cùng khóa, gây `sqlite3.IntegrityError: UNIQUE constraint failed: request_logs.request_id`.
+- RED: `python.exe -m pytest -q tests/atoms/test_L1_repo_logs_write.py tests/atoms/test_L1_repo_logs_live.py -k 'identity or comma or batch_builder'` → **9 failed, 22 deselected**, exit `1`, `7.24s` (gồm FL-AUD-03 và batch API). Hai case `test_identity_redaction_preserves_distinct_linkage_and_fresh_hydration` thấy session/turn hợp lệ bị lưu thành `[REDACTED]`.
+- RED bổ sung: `python.exe -m pytest -q tests/atoms/test_L1_repo_logs_live.py -k regex_like` → **1 failed, 23 deselected**, exit `1`, `11.74s`; request ID khác nhau bị redact về cùng khóa, gây `sqlite3.IntegrityError: UNIQUE constraint failed: request_logs.request_id`.
 - Review độc lập tìm thêm catalog ID hợp lệ `sk-leg-11111111` bị đổi thành `[REDACTED]`. Regression `-k valid_catalog_identity` trước bản sửa bổ sung → **1 failed, 24 deselected**, exit `1`, `12.16s`; fresh `usage.leg_used(original_leg)` bằng `0` thay vì `1`. Phân biệt identity routing/correlation với metadata hiển thị; kiểm cả hai scope turn/session và limit telemetry.
 - Sau review: persistence giữ nguyên request/trace/session/turn/client/provider/leg/template IDs và fingerprint dùng để hydrate credential counters; SSE giữ ID/target ID và mảng provider/leg, không đưa fingerprint vào whitelist. Label/model/error vẫn được redact. GREEN cuối `write + live + filter + arch` sau điều chỉnh allowlist và assertion template/attempt: **46 passed, 1 deselected**, exit `0`, `35.54s`; cụm rộng gồm limit/usage/integration trước điều chỉnh template cuối: **64 passed, 1 deselected**, exit `0`, `67.58s`.
 - GREEN đầu tiên cho correlation IDs: lệnh cụm identity tại §8.3 → **61 passed**, exit `0`, `18.40s`; đó là trước bản mở rộng catalog-ID do review, kết quả cuối ghi riêng bên dưới.
@@ -214,16 +214,16 @@ Không dùng số full-suite `1135 passed` từ [báo cáo triển khai trước
 
 #### FL-AUD-02 — commit acknowledgement và publication
 
-- RED: `C:\Python314\python.exe -m pytest -q tests/atoms/test_L1_sqlite_log_writer.py -k commit_ack` → **1 failed, 3 deselected**, exit `1`, `5.63s`; assertion `SQL committed but acknowledgement waits for snapshot`.
+- RED: `python.exe -m pytest -q tests/atoms/test_L1_sqlite_log_writer.py -k commit_ack` → **1 failed, 3 deselected**, exit `1`, `5.63s`; assertion `SQL committed but acknowledgement waits for snapshot`.
 - [Writer](../app/atoms/L1_persistence/sqlite_log_writer/atom.py) resolve future ngay sau SQL commit, trước builder/callback. Một publisher FIFO riêng gọi batch builder; queue giới hạn `maxsize` batch, mỗi batch tối đa `batch_size` callback. Khi đầy, backpressure xảy ra sau acknowledgement; không sinh task cho từng request. Batch builder dùng một read transaction/revision và dùng lại aggregate cùng group; metadata group dùng SQL `MAX`/`DISTINCT`.
-- GREEN: `C:\Python314\python.exe -m pytest -q tests/atoms/test_L1_sqlite_log_writer.py tests/atoms/test_arch_guard.py tests/integration/test_flying_live_contract.py tests/atoms/test_L3_stream_log_flusher.py tests/atoms/test_bugfix_0_3_8.py -k 'not test_b10_ui_untouched'` → **38 passed, 1 deselected**, exit `0`, `22.27s`. [9 writer tests](../tests/atoms/test_L1_sqlite_log_writer.py) kiểm barrier, batch kế tiếp, SQL/snapshot/callback failure, queue saturation, thứ tự và close/drain/deadline. Một lần guard trung gian fail do dòng 141 cột đã được sửa; root kiểm guard lần cuối sau tích hợp.
+- GREEN: `python.exe -m pytest -q tests/atoms/test_L1_sqlite_log_writer.py tests/atoms/test_arch_guard.py tests/integration/test_flying_live_contract.py tests/atoms/test_L3_stream_log_flusher.py tests/atoms/test_bugfix_0_3_8.py -k 'not test_b10_ui_untouched'` → **38 passed, 1 deselected**, exit `0`, `22.27s`. [9 writer tests](../tests/atoms/test_L1_sqlite_log_writer.py) kiểm barrier, batch kế tiếp, SQL/snapshot/callback failure, queue saturation, thứ tự và close/drain/deadline. Một lần guard trung gian fail do dòng 141 cột đã được sửa; root kiểm guard lần cuối sau tích hợp.
 - Failure publication là best effort, không replay; không thay kết quả persistence đã commit. Close bình thường drain hết; deadline hủy publisher và bỏ publication đang đợi. Hủy await `to_thread` không giết thread SQLite đang chạy, nhưng kết quả đến muộn không gọi callback sau cancellation.
 
 Benchmark tái chạy bằng [script trong repo](../scripts/benchmark-flying-log-publication.py):
 
 ```powershell
-C:\Python314\python.exe scripts/benchmark-flying-log-publication.py --history 20000 --batch 64 --label before
-C:\Python314\python.exe scripts/benchmark-flying-log-publication.py --history 20000 --batch 64 --label after
+python.exe scripts/benchmark-flying-log-publication.py --history 20000 --batch 64 --label before
+python.exe scripts/benchmark-flying-log-publication.py --history 20000 --batch 64 --label after
 ```
 
 Cả hai exit `0`; Python `3.14.3`, Windows `11`, SQLite tạm, `20.000` lịch sử cùng session/turn, batch `64`, không limit rules/subscriber. Script assert đủ và đúng thứ tự request ID, revision đơn điệu.
@@ -244,9 +244,9 @@ Số đo gồm cả tách acknowledgement và tối ưu aggregate dùng chung; k
 
 #### FL-AUD-04 — endpoint của owned child
 
-- RED: `C:\Python314\python.exe -m pytest -q tests/atoms/test_L4a_cli_flying_app.py tests/atoms/test_L4a_cli_tray_app.py -k 'live_endpoint_switch or real_tray_flying_wrapper'` → **3 failed, 18 deselected**, exit `1`; wrapper trả `False` sai, không gọi launcher mới (`DID NOT RAISE` trong case launcher lỗi), và controller thật chỉ thấy URL cũ.
+- RED: `python.exe -m pytest -q tests/atoms/test_L4a_cli_flying_app.py tests/atoms/test_L4a_cli_tray_app.py -k 'live_endpoint_switch or real_tray_flying_wrapper'` → **3 failed, 18 deselected**, exit `1`; wrapper trả `False` sai, không gọi launcher mới (`DID NOT RAISE` trong case launcher lỗi), và controller thật chỉ thấy URL cũ.
 - [Process wrapper](../app/atoms/L4a_cli/cli_flying_app/atom.py) resolve/normalize URL hiện hành trước dedup, lưu endpoint của child đang sở hữu; endpoint đổi thì reset ownership, terminate/wait có hạn rồi kill/wait nếu cần trước relaunch. Endpoint trùng vẫn dedup; dead child/failure có đường mở lại. Cấu hình vẫn qua stdin.
-- GREEN: `C:\Python314\python.exe -m pytest -q tests/atoms/test_L4a_cli_flying_app.py tests/atoms/test_L4a_cli_tray_app.py` → **21 passed**, exit `0`, `5.86s` (**13 app + 8 tray**). Test dùng controller và wrapper thật, fake child/router và mock save/spawn; chưa khởi chạy GUI thật.
+- GREEN: `python.exe -m pytest -q tests/atoms/test_L4a_cli_flying_app.py tests/atoms/test_L4a_cli_tray_app.py` → **21 passed**, exit `0`, `5.86s` (**13 app + 8 tray**). Test dùng controller và wrapper thật, fake child/router và mock save/spawn; chưa khởi chạy GUI thật.
 
 #### FL-AUD-05 — logical geometry
 
@@ -260,7 +260,7 @@ Số đo gồm cả tách acknowledgement và tối ưu aggregate dùng chung; k
 Cụm identity ban đầu (trước bổ sung catalog-ID do review):
 
 ```powershell
-C:\Python314\python.exe -m pytest -q tests/atoms/test_L1_repo_logs_write.py tests/atoms/test_L1_repo_logs_live.py tests/atoms/test_L1_repo_logs_query.py tests/atoms/test_L1_repo_logs_sessions.py tests/atoms/test_L1_logs_filter_spec.py tests/atoms/test_L1_turn_usage_tracker.py tests/atoms/test_L1_turn_session_tracker.py tests/integration/test_flying_live_contract.py -k 'not test_b10_ui_untouched'
+python.exe -m pytest -q tests/atoms/test_L1_repo_logs_write.py tests/atoms/test_L1_repo_logs_live.py tests/atoms/test_L1_repo_logs_query.py tests/atoms/test_L1_repo_logs_sessions.py tests/atoms/test_L1_logs_filter_spec.py tests/atoms/test_L1_turn_usage_tracker.py tests/atoms/test_L1_turn_session_tracker.py tests/integration/test_flying_live_contract.py -k 'not test_b10_ui_untouched'
 ```
 
 - `tests/test_design_spec.py`: **15 passed**, exit `0`, `0.89s`.
@@ -271,13 +271,13 @@ C:\Python314\python.exe -m pytest -q tests/atoms/test_L1_repo_logs_write.py test
 - **Kiểm chứng cuối sau review (source đã freeze): 160 passed, 1 deselected in 72.71s**, exit `0`, bằng lệnh dưới. Gồm **9/9 architecture guards** và **15/15 design tests**; B10 là mục duy nhất deselect. Reviewer độc lập đọc lại source cuối không còn finding actionable cho 5 mục này.
 
 ```powershell
-C:\Python314\python.exe -m pytest -q tests/atoms/test_L1_repo_logs_write.py tests/atoms/test_L1_repo_logs_live.py tests/atoms/test_L1_repo_logs_query.py tests/atoms/test_L1_repo_logs_sessions.py tests/atoms/test_L1_logs_filter_spec.py tests/atoms/test_L1_repo_logs_limit_usage.py tests/atoms/test_L1_turn_usage_tracker.py tests/atoms/test_L1_turn_session_tracker.py tests/atoms/test_L1_sqlite_log_writer.py tests/atoms/test_L3_stream_log_flusher.py tests/atoms/test_L3_stream_live_sse.py tests/atoms/test_L3_stream_and_response_bridge.py tests/atoms/test_L4a_cli_flying_app.py tests/atoms/test_L4a_cli_tray_app.py tests/integration/test_flying_live_contract.py tests/atoms/test_arch_guard.py tests/test_design_spec.py -k 'not test_b10_ui_untouched'
+python.exe -m pytest -q tests/atoms/test_L1_repo_logs_write.py tests/atoms/test_L1_repo_logs_live.py tests/atoms/test_L1_repo_logs_query.py tests/atoms/test_L1_repo_logs_sessions.py tests/atoms/test_L1_logs_filter_spec.py tests/atoms/test_L1_repo_logs_limit_usage.py tests/atoms/test_L1_turn_usage_tracker.py tests/atoms/test_L1_turn_session_tracker.py tests/atoms/test_L1_sqlite_log_writer.py tests/atoms/test_L3_stream_log_flusher.py tests/atoms/test_L3_stream_live_sse.py tests/atoms/test_L3_stream_and_response_bridge.py tests/atoms/test_L4a_cli_flying_app.py tests/atoms/test_L4a_cli_tray_app.py tests/integration/test_flying_live_contract.py tests/atoms/test_arch_guard.py tests/test_design_spec.py -k 'not test_b10_ui_untouched'
 ```
 
 **Native release:** build mặc định exit `1` vì Windows không cho thay executable hiện có (`Access is denied. (os error 5)`). Không kill hoặc thay tiến trình của người dùng. Để verify compilation/link release, copy `src/`, `ui/`, `build.rs`, Cargo manifest/lock hiện hành vào thư mục ignored `desktop/flying-logs/target/audit-source-v072`; manifest bản sao chỉ thêm `autobins = false` và target binary tên `nh-flying-logs-v072` trỏ `src/main.rs`, giữ package/dependency/version/lock/profile. Chạy:
 
 ```powershell
-cargo build --release --locked --offline --manifest-path D:\Code\nh-router\desktop\flying-logs\target\audit-source-v072\Cargo.toml --target-dir D:\Code\nh-router\desktop\flying-logs\target --bin nh-flying-logs-v072
+cargo build --release --locked --offline --manifest-path .\desktop\flying-logs\target\audit-source-v072\Cargo.toml --target-dir .\desktop\flying-logs\target --bin nh-flying-logs-v072
 ```
 
 **PASS, exit `0`, `3m 09s`**, optimized release. Artifact: [nh-flying-logs-v072.exe](../desktop/flying-logs/target/release/nh-flying-logs-v072.exe). Source staging được so byte-for-byte với source chính sau build. Chỉ đổi tên binary trên manifest bản sao; manifest source chính không đổi thêm. Artifact này chưa được mở GUI hay cài thay file mặc định; có thể chọn tường minh qua `NH_FLYING_LOGS_EXE` khi người dùng muốn chạy bản mới. Không suy ra cửa sổ đang chạy đã nhận bản vá.
@@ -305,7 +305,7 @@ cargo build --release --locked --offline --manifest-path D:\Code\nh-router\deskt
 - Full atoms/integration/design đã chạy một lần trong khi các nhánh đang hoàn thiện: **1153 passed, 1 failed, 1 deselected**, exit `1`, `586.56s`. Lỗi duy nhất là writer ATOM thiếu dòng `Passed: M/N`; đã bổ sung `Passed: 9/9` và re-verify guard trong cụm GREEN cuối. Run này được collect trước regression catalog-ID cuối, không được mô tả là full suite GREEN trên revision cuối. E2E không chạy lại; frontend đã chạy đầy đủ.
 - Chưa quan sát GUI native thật, OS/Slint DPI clamp hay chuyển monitor. Chưa kiểm trực quan badge version trên browser/tray thật; đã xác nhận manifest/settings/bundle version và design guard.
 - Chưa benchmark production traffic hoặc DB live; số hiệu năng là probe cô lập trên máy audit. Không đọc/ghi DB live, giải mã secret hay gọi provider.
-- Bản build release mặc định bị chặn khi thay executable hiện có: `error: failed to remove file D:\Code\nh-router\desktop\flying-logs\target\release\nh-flying-logs.exe` / `Access is denied. (os error 5)`, exit `1`. Không dừng GUI của người dùng; thử build một binary tên riêng để kiểm chứng source, kết quả ghi tại §8.3. File đang chạy không tự nhận bản vá.
+- Bản build release mặc định bị chặn khi thay executable hiện có: `error: failed to remove file .\desktop\flying-logs\target\release\nh-flying-logs.exe` / `Access is denied. (os error 5)`, exit `1`. Không dừng GUI của người dùng; thử build một binary tên riêng để kiểm chứng source, kết quả ghi tại §8.3. File đang chạy không tự nhận bản vá.
 
 ## 10. Bàn giao và hoàn tất H-01..H-04
 
@@ -333,7 +333,7 @@ cargo build --release --locked --offline --manifest-path D:\Code\nh-router\deskt
 Lệnh full regression đề xuất, chạy từ repo root; kiểm tra hướng dẫn hiện hành trước khi dùng:
 
 ```powershell
-C:\Python314\python.exe -m pytest -q tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/ -k 'not test_b10_ui_untouched'
+python.exe -m pytest -q tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/ -k 'not test_b10_ui_untouched'
 ```
 
 Không mở rộng scope sang reconnect/replay, packaging tự động hoặc Web UI consumer SSE; đây không phải lỗi chưa sửa của 5 finding. Không benchmark production/đọc secret để thay cho fixture. Cập nhật từng H-01..H-04 bằng kết quả thực tế và nêu rõ phần cần người dùng hỗ trợ.
@@ -341,7 +341,7 @@ Không mở rộng scope sang reconnect/replay, packaging tự động hoặc We
 ### Prompt để mở session mới
 
 ```text
-Tiếp tục hoàn tất Flying Logs 0.7.2 tại D:\Code\nh-router.
+Tiếp tục hoàn tất Flying Logs 0.7.2 tại ..
 Đọc AGENTS.md, app/AGENTS.md, ui/AGENTS.md và docs/BUG-AUDIT-0.7.1.md, đặc biệt §8–§10.
 
 FL-AUD-01..05 đã sửa và có RED/GREEN; không làm lại như lỗi OPEN.
@@ -365,7 +365,7 @@ Cập nhật trạng thái H-01..H-04, lệnh/count/exit/time và giới hạn t
 - FL-AUD-01..05 giữ `FIXED_VERIFIED`; không triển khai lại. Named artifact 0.7.2 xác nhận **12,465,152 bytes**, SHA256 `A775C20AB591F2254678DBA8A2AFD9C2DD4B13CB4085D2A6AFFEAA394D933637`; 10 source/staging files hash khớp, manifests tương đương sau bỏ riêng tên bin staging.
 - **Finding mới H-03/version:** Cargo/backend/UI là 0.7.2 nhưng Slint title/footer hardcode **0.7.1**. UIA của artifact 0.7.2 xác nhận title thật `NH Router — Flying Logs v0.7.1`; smoke chức năng thành công không đồng nghĩa version hiển thị đúng.
 - Sửa native: property `app-version`, `ui.set_app_version(env!("CARGO_PKG_VERSION").into());`, title/footer bind property. Mở rộng `test_version_single_source_of_truth_synced` kiểm Cargo version + binding, không đổi routing/cache/CSV/SSE v1/after-commit/redaction. Theo AGENTS, bump đồng bộ **0.7.3**, rebuild UI/native; không bump vô cớ cho việc docs.
-- Regression RED: `C:\Python314\python.exe -m pytest -q tests/test_design_spec.py -k version_single_source` → **1 failed, 14 deselected**, pytest **3.19s**, exit **1**, wall **7.544s**, 16:07:27–16:07:35. Assertion: `Native title/footer must use Cargo package version, not a stale literal`.
+- Regression RED: `python.exe -m pytest -q tests/test_design_spec.py -k version_single_source` → **1 failed, 14 deselected**, pytest **3.19s**, exit **1**, wall **7.544s**, 16:07:27–16:07:35. Assertion: `Native title/footer must use Cargo package version, not a stale literal`.
 - GREEN cùng lệnh trên source sửa → **1 passed, 14 deselected**, exit **0**, wall **9.897s**, 16:10:59–16:11:09. Các deselect ở lượt targeted là selector version, không phải skip.
 - Một full run khởi chạy trước phát hiện version đã hủy để chốt source; **không** dùng lượt hủy hoặc full cũ làm GREEN. Log giữ tại `reports/flying-logs-v072-completion/` (tên folder theo nhiệm vụ đầu phiên; kết quả `full-final*` dành cho 0.7.3).
 - Phát hiện preexisting `ui/package-lock.json` gán dependency `rrweb-cssom` version 0.7.2 trong khi resolved tarball/installed là 0.7.1. **Giữ nguyên dirty baseline này**, không npm install hoặc sửa dependency ngoài scope; chỉ root application versions lên 0.7.3.
@@ -385,7 +385,7 @@ Cập nhật trạng thái H-01..H-04, lệnh/count/exit/time và giới hạn t
 
 - Mở DB bằng `sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)`, `PRAGMA query_only=ON` trả **1**, `BEGIN` cho snapshot đọc, SELECT/PRAGMA metadata rồi rollback/close; không import application/migration. Marker aggregate `SUM(instr(COALESCE(field_name, ''), '[REDACTED]') > 0)`. Candidate query group theo FK chính xác và count distinct intact values; không join bằng timestamp/model.
 - Live request range snapshot đầu: **2026-11-24 10:29:25 UTC → 2026-12-03 09:07:08 UTC**; snapshot overlap sau đến **09:07:42 UTC** vì live writer vẫn hoạt động. Backup kết thúc **2026-11-25 15:17:44 UTC**, không thể cung cấp identity cho request mới hơn.
-- `C:\Python314\python.exe -B -c <inline aggregate SQLite assessment>`: exit **0**, **0.556306s** (live 0.533078s, backup 0.023149s). `... -c <inline backup overlap + JSONL structural counts>`: exit **0**, **0.817221s**. Inventory metadata exit **0**, **0.140299s**. Bằng chứng aggregate chép tại `reports/flying-logs-v072-completion/history-assessment.json`; không chứa original identities/secrets.
+- `python.exe -B -c <inline aggregate SQLite assessment>`: exit **0**, **0.556306s** (live 0.533078s, backup 0.023149s). `... -c <inline backup overlap + JSONL structural counts>`: exit **0**, **0.817221s**. Inventory metadata exit **0**, **0.140299s**. Bằng chứng aggregate chép tại `reports/flying-logs-v072-completion/history-assessment.json`; không chứa original identities/secrets.
 - Cơ chế: `crypto_aead/atom.py:228–246` thay span bằng hằng `[REDACTED]`, không lưu reversible map. Chỉ nguồn còn intact với correlation **exact, unique, consistent** (diagnostic FK hoặc backup trước hỏng) mới có thể hỗ trợ phục hồi có điều kiện. Latest sessions state hay timestamp tương tự không đủ. JSONL projection chuẩn không có session/turn, rotation 10 MiB × 5 và selective retention diagnostics không đảm bảo coverage.
 - Chưa verify: deleted pages/WAL forensics, missing inserts, external/machine-wide backups, dữ liệu đã xóa hoặc bản sao ngoài workspace. Không giải mã, không in field nhạy cảm, không recovery/migration.
 
@@ -394,9 +394,9 @@ Cập nhật trạng thái H-01..H-04, lệnh/count/exit/time và giới hạn t
 
 - Native final artifact: `desktop/flying-logs/target/release/nh-flying-logs.exe`, **0.7.3**, **12,466,176 bytes**, SHA256 `14ec3e584d00b51c51e487d832ca2010c1a90ee9c3f1e071565ee51583ea4a86`. Lần build này **không tái hiện os error 5**; không kill GUI của người dùng hoặc thay settings để vượt khóa. Giữ nguyên named 0.7.2 artifact/staging phục vụ đối chiếu lịch sử.
 - `cargo fmt --check`, `cargo test --locked --offline`, `cargo clippy --all-targets --locked --offline -- -D warnings`, `cargo build --release --locked --offline`, cwd `desktop/flying-logs`: tất cả exit **0**. **18 tests PASS** (5 geometry + 9 contract + 4 transport, không cộng empty lib/doc harness thành tests). 16:10:59–16:13:17 tests+fmt wall **137.642s**; clippy đến 16:14:07 **50.429s**; release đến 16:17:35 **207.353s**. Compiler reported tests build 2m07s, clippy49.08s. Các file `rust-*.txt`, `rust-result.json` lưu lệnh/kết quả.
-- Smoke cũ để xác nhận named artifact: `C:\Python314\python.exe scripts/verify-flying-logs.py --exe desktop/flying-logs/target/release/nh-flying-logs-v072.exe --reports reports/flying-logs-v072-completion/native-v072`: **10/10 checks**, exit **0**, wall **18.846s**, 16:07:17–16:07:36; UIA cho thấy version cũ 0.7.1, không dùng làm version GREEN cuối.
-- Smoke source/artifact cuối: `C:\Python314\python.exe -B scripts/verify-flying-logs.py --exe desktop/flying-logs/target/release/nh-flying-logs.exe --reports reports/flying-logs-v072-completion/native-final`: **10/10 checks**, exit **0**, wall **16.579s**, 16:17:53–16:18:10. Cửa sổ Windows thật qua Python launcher/controller thật, synthetic authenticated SSE loopback: dedup child, controls, Req/Prompt/Session, 4→15 rows, lower edge, topmost on/off/on, endpoint mutex duplicate exit1, close button exit0; chỉ POST ticket + GET events.
-- `C:\Python314\python.exe -B reports/flying-logs-v072-completion/extended-native-smoke.py`: **4/4 additional checks**, exit **0**, wall **7.173s** (script scope **5.269s**), đến 16:18:17. Win32 + UIA xác nhận title **NH Router — Flying Logs v0.7.3** và footer **NH Router v0.7.3 · schema v1**. Hai fixture endpoints: owned PID **8320→14984**, old child exited, new child kết nối endpoint B, repeated B dedup, close UI exit0. Đây là real native processes, không fake Popen; synthetic token truyền stdin, không secret argv. Chỉ cleanup children do harness sở hữu.
+- Smoke cũ để xác nhận named artifact: `python.exe scripts/verify-flying-logs.py --exe desktop/flying-logs/target/release/nh-flying-logs-v072.exe --reports reports/flying-logs-v072-completion/native-v072`: **10/10 checks**, exit **0**, wall **18.846s**, 16:07:17–16:07:36; UIA cho thấy version cũ 0.7.1, không dùng làm version GREEN cuối.
+- Smoke source/artifact cuối: `python.exe -B scripts/verify-flying-logs.py --exe desktop/flying-logs/target/release/nh-flying-logs.exe --reports reports/flying-logs-v072-completion/native-final`: **10/10 checks**, exit **0**, wall **16.579s**, 16:17:53–16:18:10. Cửa sổ Windows thật qua Python launcher/controller thật, synthetic authenticated SSE loopback: dedup child, controls, Req/Prompt/Session, 4→15 rows, lower edge, topmost on/off/on, endpoint mutex duplicate exit1, close button exit0; chỉ POST ticket + GET events.
+- `python.exe -B reports/flying-logs-v072-completion/extended-native-smoke.py`: **4/4 additional checks**, exit **0**, wall **7.173s** (script scope **5.269s**), đến 16:18:17. Win32 + UIA xác nhận title **NH Router — Flying Logs v0.7.3** và footer **NH Router v0.7.3 · schema v1**. Hai fixture endpoints: owned PID **8320→14984**, old child exited, new child kết nối endpoint B, repeated B dedup, close UI exit0. Đây là real native processes, không fake Popen; synthetic token truyền stdin, không secret argv. Chỉ cleanup children do harness sở hữu.
 - Môi trường Windows có **1 monitor 1920×1080**, workarea **[0,0,1920,1032]**, **96 DPI (100%)**. Compact rect **[1268,842,1908,1020]** =640×178; expanded **[1268,600,1908,1020]** =640×420; 12 logical px right/bottom inset, nonclient **[0,0]**. **Không có physical high-DPI/multimonitor để verify chuyển màn hình**; không đổi display settings giả lập. Rust tests 1.0/1.5/2.0, negative origin/moved anchors là pure tests, không thay cho thiết bị thật.
 - Browser Playwright Chromium headless trên **existing http://127.0.0.1:8000/**, fresh context, không sửa storage/settings: title **NH Router BE v0.7.1 ≠ UI v0.7.3**, badge **BE v0.7.1 ≠ UI v0.7.3**; exit **0**, **31.856s**. `/health` GET200 báo backend process **0.7.1**, đúng với tiến trình cũ chưa restart. UI rebuilt bundle `main-siP8NLfB.js` chứa application literal duy nhất **0.7.3**, SHA256 `2cae4cd3bcd93d8ec0a32e039b7f710bf0f33e5bd8677bbf0703fd8097308965`.
 - Đã đọc ảnh compact/expanded và footer thật; hình chứng cứ `native-final-version.png`, `native-final/flying-logs-rust-compact.png`, `native-final/flying-logs-rust-expanded.png`, `browser-version-badge.png`. UIA JSON và kết quả Win32 tại `native-final-version-uia.json`, `native-extended-result.json`.
@@ -407,10 +407,10 @@ Cập nhật trạng thái H-01..H-04, lệnh/count/exit/time và giới hạn t
 - UI production build: `cd ui; npm run build` → exit **0**, **215 modules**, Vite **21.96s**, wrapper **44.361s**, 16:13:20–16:14:04. Artifact version được xác nhận trong bundle và browser tại §10.4.
 - UI full: `cd ui; npx vitest run` lượt đầu **212 passed / 1 failed**, **45 files**, duration **123.60s**, exit **1**, wall **140.677s**. `turn-limit.test.ts` vượt timeout **5000ms** khi Rust compile/full Python chạy song song. Giữ nguyên test/source/timeout; không khẳng định nguyên nhân chỉ dựa vào timing.
 - Chạy lại **toàn bộ** UI sau khi native build xong, cùng lệnh/source → **213 passed / 45 files**, duration **32.95s**, exit **0**, wall **43.278s**, 16:18:05–16:18:49. Log `ui-tests-final.txt`, receipt `ui-tests-final-result.json`. Không dùng số liệu UI cũ làm GREEN.
-- Full source cuối lượt 1: `C:\Python314\python.exe -m pytest -q tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/ -k 'not test_b10_ui_untouched' --junitxml=reports/flying-logs-v072-completion/full-final.xml` → **1,405 passed, 2 failed, 1 deselected**, pytest **1117.61s**, exit **1**, wall **1123.251s**, 16:10:59–16:29:42. Không ghi lượt này là GREEN.
+- Full source cuối lượt 1: `python.exe -m pytest -q tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/ -k 'not test_b10_ui_untouched' --junitxml=reports/flying-logs-v072-completion/full-final.xml` → **1,405 passed, 2 failed, 1 deselected**, pytest **1117.61s**, exit **1**, wall **1123.251s**, 16:10:59–16:29:42. Không ghi lượt này là GREEN.
 - Failure 1: `test_concurrent_creates_remain_valid_json` tại `ui_users_store/atom.py:121`, `os.replace` trả **PermissionError: [WinError 5] Access is denied** khi thay JSON trong **pytest tmp_path**, không phải DB/file live. Failure 2: `test_sse_hub_broadcast_validation_and_delivery` kỳ vọng event tại chunk thứ hai nhưng nhận **b': keep-alive\\n\\n'**; test chờ **0.01s** với heartbeat **0.05s**, cho phép scheduler/load làm heartbeat đến trước. Chưa chứng minh nguyên nhân Windows file lock; không thay nguồn/test/timeout chỉ vì một lần lỗi.
-- Targeted recheck hai atom có failure ở full run: `C:\Python314\python.exe -m pytest -q tests/atoms/test_L1_ui_users_store.py tests/atoms/test_L3_sse_event_hub.py --junitxml=reports/flying-logs-v072-completion/atoms-recheck.xml` → **8 passed**, pytest **2.04s**, wall **5.243s**, exit **0**, 16:22:34–16:22:39. Kết quả này chỉ là recheck, không thay full regression.
-- **Full final GREEN, cùng source, không chạy đồng thời Rust/UI build:** `C:\Python314\python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/ -k 'not test_b10_ui_untouched' --junitxml=reports/flying-logs-v072-completion/full-serial.xml --durations=10` → **1,407 passed, 1 deselected, 0 failed, 0 skipped**, exit **0**, pytest **912.67s**, wrapper **923.267s**, **16:30:07–16:45:30 Asia/Saigon**. Coverage: **1,112 atoms + 28 integration + 15 design + 252 E2E**. Hai test từng fail đều PASS trong chính lượt full này; không sửa source/test/timeout giữa hai lượt. Điều này xác nhận lượt hiện tại GREEN, không chứng minh lỗi môi trường không bao giờ tái diễn.
+- Targeted recheck hai atom có failure ở full run: `python.exe -m pytest -q tests/atoms/test_L1_ui_users_store.py tests/atoms/test_L3_sse_event_hub.py --junitxml=reports/flying-logs-v072-completion/atoms-recheck.xml` → **8 passed**, pytest **2.04s**, wall **5.243s**, exit **0**, 16:22:34–16:22:39. Kết quả này chỉ là recheck, không thay full regression.
+- **Full final GREEN, cùng source, không chạy đồng thời Rust/UI build:** `python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/ -k 'not test_b10_ui_untouched' --junitxml=reports/flying-logs-v072-completion/full-serial.xml --durations=10` → **1,407 passed, 1 deselected, 0 failed, 0 skipped**, exit **0**, pytest **912.67s**, wrapper **923.267s**, **16:30:07–16:45:30 Asia/Saigon**. Coverage: **1,112 atoms + 28 integration + 15 design + 252 E2E**. Hai test từng fail đều PASS trong chính lượt full này; không sửa source/test/timeout giữa hai lượt. Điều này xác nhận lượt hiện tại GREEN, không chứng minh lỗi môi trường không bao giờ tái diễn.
 - **Giải thích B10:** duy nhất `test_b10_ui_untouched` bị deselect. Guard này so sánh toàn bộ `ui/` với Git HEAD nên không thể GREEN khi phải bảo toàn dirty UI đã có và phải bump package/rebuild version theo AGENTS. Không xóa/sửa guard, không skip hoặc deselect test chức năng nào khác. `ui/src` không đổi trong phiên; hash baseline và UI full/build mới kiểm chứng riêng. B1–B9 đều chạy trong full GREEN; targeted design+architecture trước đó **24 passed, 1 deselected**, **13.84s**, exit **0**.
 - Evidence: `full-serial.txt`, `full-serial.xml`, `full-serial-result.json` trong `reports/flying-logs-v072-completion/`. Các file `full-final*` giữ nguyên thất bại lượt đầu, không bị ghi đè bằng kết quả GREEN. **H-02 = VERIFIED_FINAL_SOURCE**.
 
@@ -419,7 +419,7 @@ Cập nhật trạng thái H-01..H-04, lệnh/count/exit/time và giới hạn t
 - Đối chiếu SHA256 tại 16:34:31 với **1,127 file baseline** và **1,119 file source freeze**: **0 file mất** ở cả hai tập; chỉ **17 file** thay đổi có chủ đích so với baseline (native version/binding, regression guard, version manifests và docs). Sau source freeze chỉ **5 file Markdown** đổi: report, root/app/ui AGENTS và SPEC. Bằng chứng machine-readable: `reports/flying-logs-v072-completion/preservation-final.json`.
 - Closeout 16:46:38: HEAD vẫn `1b49259748469908b7c2dd6ea6907681bbd3a299`, branch `main`, **29 tracked modified / 121 untracked files**, **staged = []**; tracked diff **603 insertions / 105 deletions** (gồm cả thay đổi có sẵn, không phải riêng phiên này). `git diff --check` exit **0**; không commit/reset/clean/stash. Các bản vá FL-AUD-01..05 và toàn bộ dirty/untracked khác giữ nguyên. UI `dist` được rebuild theo version bắt buộc; không sửa `ui/src` hoặc dependency preexisting ngoài scope.
 - Không kill cửa sổ có sẵn, không restart router/tray, không đổi persisted settings hoặc ghi DB live. GUI harness chỉ quản lý children do chính nó tạo và fixture endpoints cô lập. Artifact mới đã sẵn sàng nhưng process backend live vẫn 0.7.1; không đồng nhất artifact trên đĩa với runtime đã triển khai.
-- Sau cập nhật kết quả report: `C:\Python314\python.exe -m pytest -q tests/test_design_spec.py` → **15 passed**, pytest **1.18s**, wrapper **3.179s**, exit **0**, 16:46:13–16:46:16; receipt `design-closeout-result.json`. Chỉ bổ sung số liệu closeout Markdown sau lần kiểm này, không thay source.
+- Sau cập nhật kết quả report: `python.exe -m pytest -q tests/test_design_spec.py` → **15 passed**, pytest **1.18s**, wrapper **3.179s**, exit **0**, 16:46:13–16:46:16; receipt `design-closeout-result.json`. Chỉ bổ sung số liệu closeout Markdown sau lần kiểm này, không thay source.
 
 ### 10.7. Trạng thái H-01..H-04 tại closeout
 

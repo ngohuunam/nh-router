@@ -84,7 +84,7 @@ describe("M5 Feature Suite (Items 1, 2, 3, 5)", () => {
               id: "prov-xingchi",
               name: "Xingchi",
               prefix: "XING",
-              base_url: "https://api.xingchiapi.com",
+              base_url: "https://api.example-relay.invalid",
               protocol: "openai_responses",
               auth_mode: "api_key",
               billing_mode: "subscription",
@@ -1194,7 +1194,7 @@ describe("M5 Feature Suite (Items 1, 2, 3, 5)", () => {
         return {
           ok: true,
           json: async () => ({
-            providers: [{ id: "p-xing", name: "Xingchi Api", prefix: "XING", base_url: "https://api.xingchiapi.com", protocol: "openai_responses", auth_mode: "api_key", billing_mode: "topup", status: "active" }],
+            providers: [{ id: "p-xing", name: "Xingchi Api", prefix: "XING", base_url: "https://api.example-relay.invalid", protocol: "openai_responses", auth_mode: "api_key", billing_mode: "topup", status: "active" }],
             legs: [{
               id: "XING-3", provider_id: "p-xing", name: "zalo-agent", model_id: "gpt-6.1-sol",
               enabled: true, max_context: 200000, allow_context_up_to: 200000, max_output: 65536, allow_output_up_to: 65536,
@@ -1326,12 +1326,12 @@ describe("M5 Feature Suite (Items 1, 2, 3, 5)", () => {
           json: async () => ({
             providers: [
               {
-                id: "p-fan", name: "Apikey.fan", prefix: "FAN", base_url: "https://api.apikey.fan",
+                id: "p-fan", name: "Apikey.fan", prefix: "FAN", base_url: "https://api.example-relay.invalid",
                 protocol: "openai_responses", auth_mode: "api_key", billing_mode: "topup", status: "active",
                 last_ping_ms: 529.38, last_ping_status: "ok", extra: {},
               },
               {
-                id: "p-xing", name: "Xingchi Api", prefix: "XING", base_url: "https://api.xingchiapi.com",
+                id: "p-xing", name: "Xingchi Api", prefix: "XING", base_url: "https://api.example-relay.invalid",
                 protocol: "openai_responses", auth_mode: "api_key", billing_mode: "subscription", status: "active",
                 last_ping_ms: 1062.64, last_ping_status: "ok", extra: { ua_mode: "override", user_agent: "codex_cli_rs/0.39.0" },
               },

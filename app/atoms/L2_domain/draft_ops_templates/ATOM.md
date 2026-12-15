@@ -19,6 +19,6 @@ Thực thi 7 công cụ nháp ở cấp template & client (`create_template`, `c
 - Chặn xóa template đang được gán, chặn gỡ `TEXT_TOOL`, chặn sửa/xóa client nội bộ hoặc client đang bật.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_draft_ops_templates.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_draft_ops_templates.py`
 - Passed: `2/2` (`test_L2_draft_ops_templates.py`) (`atom.py` `227` lines)
 - Chưa verify: Chạy kèm `test_arch_guard.py` sau khi M2/M3/M4 hoàn tất.

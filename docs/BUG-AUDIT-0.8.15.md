@@ -130,7 +130,7 @@ Windows, Python 3.14, `httpx.MockTransport`, `OfflineExchange`, `Incident`, đ�
 Lệnh gốc từ thư mục gốc repo đạt **254 passed in 17.84s**, exit 0.
 
 ```powershell
-C:\Python314\python.exe -B -m pytest -q -p no:cacheprovider tests/atoms/test_L3_continuity_route.py tests/atoms/test_L2_routing_candidate_picker.py tests/atoms/test_L2_routing_selector.py tests/atoms/test_L2_session_continuity.py tests/atoms/test_L2_cache_pause.py tests/atoms/test_L2_turn_limit_policy.py tests/atoms/test_L2_error_script_custom_rules.py tests/atoms/test_L2_error_script_engine.py tests/atoms/test_L3_replay_route.py tests/integration/test_continuity_incident.py
+python.exe -B -m pytest -q -p no:cacheprovider tests/atoms/test_L3_continuity_route.py tests/atoms/test_L2_routing_candidate_picker.py tests/atoms/test_L2_routing_selector.py tests/atoms/test_L2_session_continuity.py tests/atoms/test_L2_cache_pause.py tests/atoms/test_L2_turn_limit_policy.py tests/atoms/test_L2_error_script_custom_rules.py tests/atoms/test_L2_error_script_engine.py tests/atoms/test_L3_replay_route.py tests/integration/test_continuity_incident.py
 ```
 
 Bộ [10 ca bổ sung](backend/ROUTING-REPRO-0.8.15.md) chạy riêng đạt trạng thái **RED**, `10 failed in 21.47s`, exit 1. Tất cả dừng ở assertion cuối của ca tương ứng. Không cộng hai lượt chạy thành kết quả toàn suite. Chưa kiểm chứng trên provider thật, chưa sửa hoặc triển khai. Cập nhật bằng chứng sau sửa trong [sổ bàn giao](backend/ROUTING-FIX-PLAN-0.8.15.md#nhật-ký-bàn-giao).

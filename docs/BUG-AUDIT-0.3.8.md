@@ -1,9 +1,9 @@
 # BUG-AUDIT-0.3.8 — 15 bug đã tìm, tái hiện và sửa (2026-11-25)
 
 > Agent: **Antigravity** · Session Ref: `20260125-0621`
-> Đọc cho agent. Repo root: `d:\Code\nh-router`. Python: `C:\Python314\python.exe`.
+> Đọc cho agent. Repo root: `.`. Python: `python.exe`.
 > Baseline trước sửa (đo 2026-11-25 06:24): `tests/atoms tests/integration tests/test_design_spec.py` → 2 FAIL (B15, B14 dưới đây), còn lại PASS.
-> Repro scratch: `C:\Users\ngohu\.gemini\antigravity\scratch\` (ngoài repo, không phải nguồn sự thật).
+> Repro scratch: `<user-home>\.gemini\antigravity\scratch\` (ngoài repo, không phải nguồn sự thật).
 
 ## Danh sách bug (đã SAI → hành vi ĐÚNG)
 
@@ -39,8 +39,8 @@
 
 ## Lệnh kiểm chứng
 ```powershell
-cd d:\Code\nh-router
-C:\Python314\python.exe -m pytest -q tests/atoms/test_bugfix_0_3_8.py
-C:\Python314\python.exe -m pytest -q tests/atoms tests/integration tests/test_design_spec.py
+cd .
+python.exe -m pytest -q tests/atoms/test_bugfix_0_3_8.py
+python.exe -m pytest -q tests/atoms tests/integration tests/test_design_spec.py
 ```
 Kết quả sau sửa: xem `CHANGELOG.md` mục `[0.3.8]`.

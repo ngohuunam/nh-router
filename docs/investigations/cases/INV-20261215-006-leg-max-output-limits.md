@@ -13,7 +13,7 @@
 ## 1. Tóm tắt kết luận
 
 - Cổng so sánh `requested_max_output` với **`allow_output_up_to`** ([`capability_and_gate/atom.py:90-164`](../../../app/atoms/L2_domain/capability_and_gate/atom.py#L90-L164)); `max_output` chỉ là trần khai báo mà validator buộc `allow <= max`.
-- 20 leg non-free chia 4 nhóm: `CLI-1` (Cline), `td-1..3` (DeepSeek relay), `FAN-1..6` (apikey.fan), `XING-1/2/7/8/9` + `KEYRUO-1/2/3` (relay astra), `ANT-1/2` (antitools `paused`).
+- 20 leg non-free chia 4 nhóm: `CLI-1` (Cline), `td-1..3` (DeepSeek relay), `FAN-1..6` (example-relay.invalid), `XING-1/2/7/8/9` + `KEYRUO-1/2/3` (relay astra), `ANT-1/2` (antitools `paused`).
 - **Sửa được 10 leg có trần thật xác minh**: `CLI-1` (output 512000 → 393216, context 512000 → 1048576) và 9 leg DeepSeek (`td-1..3`, `FAN-1..6`) output 512000 → 393216, context giữ 1000000.
 - **Giữ nguyên 10 leg vì "chưa rõ"**: 8 leg `gpt-6.3-astra` (docs OpenAI 128000 output **xung đột** với relay đã nhận 218000/215000 rồi trả 200) và `ANT-1/2` (alias antitools không có catalog, provider `paused`, endpoint local không chạy).
 - Không leg nào có trần thật < 32768 (thấp nhất 65536) ⇒ **không leg nào cần loại khỏi template Hermes**.
@@ -26,11 +26,11 @@
 Invoke-RestMethod http://127.0.0.1:8000/api/routing/state | ConvertTo-Json -Depth 6
 
 # B) Đỉnh output thực đo theo leg (read-only; lower bound)
-cd d:\Code\nh-router
-C:\Python314\python.exe -B -X utf8 -c "import sqlite3; from pathlib import Path; c=sqlite3.connect(Path('data/nh_router.db').as_uri()+'?mode=ro&immutable=1',uri=True); c.row_factory=sqlite3.Row; [print(dict(r)) for r in c.execute(\"select leg_id,model_id,max(output_tokens) peak_out,max(input_tokens) peak_in,count(*) n from request_logs where status_code=200 and leg_id in ('CLI-1','XING-7','XING-8','XING-9','KEYRUO-2','td-1','td-2','td-3','FAN-1','FAN-3','FAN-4','FAN-5') group by leg_id,model_id order by peak_out desc\")]"
+cd .
+python.exe -B -X utf8 -c "import sqlite3; from pathlib import Path; c=sqlite3.connect(Path('data/nh_router.db').as_uri()+'?mode=ro&immutable=1',uri=True); c.row_factory=sqlite3.Row; [print(dict(r)) for r in c.execute(\"select leg_id,model_id,max(output_tokens) peak_out,max(input_tokens) peak_in,count(*) n from request_logs where status_code=200 and leg_id in ('CLI-1','XING-7','XING-8','XING-9','KEYRUO-2','td-1','td-2','td-3','FAN-1','FAN-3','FAN-4','FAN-5') group by leg_id,model_id order by peak_out desc\")]"
 
 # C) Bằng chứng xung đột của relay astra: request lớn vẫn 200
-C:\Python314\python.exe -B -X utf8 -c "import sqlite3; from pathlib import Path; c=sqlite3.connect(Path('data/nh_router.db').as_uri()+'?mode=ro&immutable=1',uri=True); c.row_factory=sqlite3.Row; [print(dict(r)) for r in c.execute(\"select leg_id,requested_max_output,status_code,count(*) n from request_logs where model_id='gpt-6.3-astra' and status_code=200 and requested_max_output>=215000 group by leg_id,requested_max_output,status_code\")]"
+python.exe -B -X utf8 -c "import sqlite3; from pathlib import Path; c=sqlite3.connect(Path('data/nh_router.db').as_uri()+'?mode=ro&immutable=1',uri=True); c.row_factory=sqlite3.Row; [print(dict(r)) for r in c.execute(\"select leg_id,requested_max_output,status_code,count(*) n from request_logs where model_id='gpt-6.3-astra' and status_code=200 and requested_max_output>=215000 group by leg_id,requested_max_output,status_code\")]"
 ```
 
 Khối (D) — kiểm cổng 32768 cho toàn bộ leg non-free, đúng luồng thật:
@@ -67,7 +67,7 @@ print(reasons)  # không được có khoá bắt đầu bằng 'Max output'
 | `td-1` | trungdungth / `deepseek-v4.1-flash` | 512000 / 512000 (ctx 1000000) | 393216 | 7436 |
 | `td-2` | như trên | 512000 / 512000 | 393216 | 36630 |
 | `td-3` | như trên | 512000 / 512000 | 393216 | — |
-| `FAN-1` | apikey.fan / `deepseek-flash-economy` | 512000 / 512000 (ctx 1000000) | 393216 | 11056 |
+| `FAN-1` | example-relay.invalid / `deepseek-flash-economy` | 512000 / 512000 (ctx 1000000) | 393216 | 11056 |
 | `FAN-2` | như trên | 512000 / 512000 | 393216 | — |
 | `FAN-3` | như trên | 512000 / 512000 | 393216 | 17549 |
 | `FAN-4` | như trên | 512000 / 512000 | 393216 | 2346 |
@@ -126,7 +126,7 @@ Backup #3 → hiện tại: chỉ 9 leg `FAN`/`td` đổi ở `max_output` + `al
 
 **Khuyến nghị làm ngay (đã làm):**
 1. `CLI-1`: `max_output`/`allow_output_up_to` `512000 → 393216`, `max_context`/`allow_context_up_to` `512000 → 1048576` — căn cứ catalog ClinePass commit `df56020`.
-2. `td-1..3`, `FAN-1..6`: `max_output`/`allow_output_up_to` `512000 → 393216` — căn cứ docs DeepSeek (`max_tokens ≤ 384K`) + catalog apikey.fan ("384K max output") + `models.dev`.
+2. `td-1..3`, `FAN-1..6`: `max_output`/`allow_output_up_to` `512000 → 393216` — căn cứ docs DeepSeek (`max_tokens ≤ 384K`) + catalog example-relay.invalid ("384K max output") + `models.dev`.
 3. Ghi chuẩn khai báo vào [`docs/backend/PROVIDER-LIMITS.md`](../../backend/PROVIDER-LIMITS.md) + quy trình §7 của [`skills/routing-studio-agent/SKILL.md`](../../../skills/routing-studio-agent/SKILL.md) + dòng chỉ mục trong `AGENTS.md` §1 và `INDEX.md`.
 
 **Tùy chọn tối ưu (chưa làm, cần người dùng quyết):**
@@ -145,7 +145,7 @@ Backup #3 → hiện tại: chỉ 9 leg `FAN`/`td` đổi ở `max_output` + `al
 
 ## 8. Chưa làm / Chưa verify
 
-- Chưa chốt trần thật của `gpt-6.3-astra` trên `prov-xingchi-api` và `prov-keyruo-com` (xung đột vendor 128000 vs relay chấp nhận 218000/215000). Chưa hạ 8 leg này.
+- Chưa chốt trần thật của `gpt-6.3-astra` trên `prov-example-relay` và `prov-example-relay` (xung đột vendor 128000 vs relay chấp nhận 218000/215000). Chưa hạ 8 leg này.
 - Chưa xác minh `gemini-4-argon-medium` có cùng trần `32768` như `gemini-4-argon`; chưa bật lại `prov-antitools` để đo.
 - Chưa sửa `allow_context_up_to` của `XING`/`KEYRUO` (1000000 > 922000 max input vendor) và `ANT-1/2` (218000 < 1048576) — thiếu căn cứ relay.
 - Chưa có ca `200` thực tế cho `td-3`, `FAN-2`, `FAN-6`, `KEYRUO-1`, `KEYRUO-3`, `ANT-1`, `ANT-2`; các đỉnh output ở §3 chỉ là lower bound của các leg đã có ca.

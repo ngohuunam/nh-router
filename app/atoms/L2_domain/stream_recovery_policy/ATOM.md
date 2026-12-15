@@ -41,8 +41,8 @@ No live rollout, real-provider traffic or client/proxy header-wait acceptance is
 Copy-paste PowerShell command (offline):
 
 ```powershell
-Set-Location D:/Code/nh-router
-C:/Python314/python.exe -m pytest -q tests/atoms/test_L2_stream_recovery_policy.py
+Set-Location .
+python.exe -m pytest -q tests/atoms/test_L2_stream_recovery_policy.py
 ```
 
 Initial imports were RED before implementation. P02 focused verification: policy file `25/25`; combined continuity/recovery policy, architecture and contract regressions `137 passed`. No live calls.

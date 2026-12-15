@@ -29,6 +29,6 @@ Verified At: 2026-11-23 09:15
 - `SseTicketStore` kiểm tra `ttl_seconds` hữu hạn (`math.isfinite`) > 0 (chặn `NaN`/`inf`/`bool`/non-numeric) và `max_tickets` là `int` >= 1 (chặn `bool`/float), dùng `threading.Lock`, `secrets.token_urlsafe(32)`, tiêu thụ nguyên tử đúng 1 lần (`require_consume` ném `SseTicketError` `401` nếu thiếu/hết hạn/đã dùng), chặn `proxy_client` & `internal_assistant`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L0_crypto_aead.py tests/atoms/test_L0_ssrf_net_guard.py tests/atoms/test_L0_principal_auth.py tests/atoms/test_arch_guard.py tests/test_design_spec.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L0_crypto_aead.py tests/atoms/test_L0_ssrf_net_guard.py tests/atoms/test_L0_principal_auth.py tests/atoms/test_arch_guard.py tests/test_design_spec.py`
 - Passed: 13/13 (`test_L0_principal_auth.py`) + 10/10 (`test_arch_guard.py`) = 22/22 PASS (`atom.py` 234` lines)
 - Chưa verify: Tích hợp runtime với `L4a_cli`, `L4b_http`, và `ui/dist/` (sẽ kiểm chứng ở Pha 4A–6).

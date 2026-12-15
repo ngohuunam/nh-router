@@ -7,7 +7,7 @@
 | **Request chính** | `req-a3b53055634946bcb7418b066de119dc` (`request_logs.id = 1813`, `request_attempts.id = 2825, 2826, 2827`, `diagnostic_events.id = 5104, 5105, 5106, 5107`) |
 | **Chuỗi liên quan** | `RL 1808` (`req-a49ebe963fde4f0db17f401729f5f0ef`), `RL 1809` (`req-cb4bd9a98d274efc90171c7a9111ea4a`), `RL 1810` (`req-1798cb26d65140bb8ad900b985e388c2`), `RL 1811` (`req-0d06f5c577f343178734c824ee3ef506`), `RL 1812` (`req-5abbac1967944b82992b10ca1b4441e8`), `RL 1813` (`req-a3b53055634946bcb7418b066de119dc`); đối chứng `RL 1796..1807` |
 | **Session / Turn** | `session-df0ec249-105a-41b3-bc60-4fda363d7e7d` / `turn_5_319f56aa` (`trace_id = trc-a3b53055634946bcb7418b066de119dc`, `prior_session_turns = 1`) |
-| **Client / Template / Leg / Provider** | `cli-dsh` (`dsh`, `TEXT_TOOL`, `53` tools) → `tpl-dsh` (`config_version = 43`, dây `XING-5 → CLI-1 → FAN-5`) · `XING-5` (`prov-xingchi-api`, `https://api.xingchiapi.com`, `gpt-6.1-sol`, `sk-••••••••f104`) · `CLI-1` (`prov-cline`, `gate_blocked`) · `FAN-5` (`prov-apikey-fan`, `https://api.apikey.fan`, `deepseek-flash-economy`, `sk-••••••••65a0`) |
+| **Client / Template / Leg / Provider** | `cli-dsh` (`dsh`, `TEXT_TOOL`, `53` tools) → `tpl-dsh` (`config_version = 43`, dây `XING-5 → CLI-1 → FAN-5`) · `XING-5` (`prov-example-relay`, `https://api.example-relay.invalid`, `gpt-6.1-sol`, `sk-••••`) · `CLI-1` (`prov-cline`, `gate_blocked`) · `FAN-5` (`prov-example-relay`, `https://api.example-relay.invalid`, `deepseek-flash-economy`, `sk-••••`) |
 | **Mã lỗi / Cảnh báo** | `HTTP 502` (`outcome = final_error`) · `final_error_class = ssrf_blocked` · `error_code = dns_resolution_failed` · `NH_WIRE_TRACE` (`ssrf_guard`) |
 | **Phiên bản Router lúc xảy ra** | `v0.5.17` (`system_events.id = 387`, khởi động `2026-11-29T07:27:54.217Z`, `routing_version = 43`, `catalog_revision = 241`) |
 | **Phán quyết** | `ROUTER_OR_BRIDGE_BUG` kích hoạt bởi `HOST_NETWORK_DNS_OUTAGE` (**`FIXED_IN_V0518`** — đã vá đủ 3 lỗi thiết kế trong `v0.5.18`) |
@@ -16,8 +16,8 @@
 
 ## 1. Tóm tắt kết luận (Đọc 30 giây)
 
-- **Nguyên nhân kích hoạt trực tiếp từ hạ tầng host:** Trong khoảng `48` giây (`07:41:02Z` → `07:41:50Z`, tức `14:41:02` → `14:41:50 +07:00`), card mạng Ethernet trên máy Windows gặp sự cố mất/nhảy link (`e1dexpress` Event ID `27` lúc `14:41:07 +07:00`, nối lại `14:41:11`, kéo theo `Configuration-Change-Monitor` lúc `14:41:18` và `Hyper-V-VmSwitch` reset NIC lúc `14:41:25–14:41:27`). Kết quả là kết nối đang mở ở `RL 1808` đứt bằng `ReadError` sau `16,346.3 ms`, và toàn bộ `6` lượt retry kế tiếp (`RL 1808..1813`) chết tại bước phân giải DNS trên cả `api.xingchiapi.com` (`XING-5`) lẫn `api.apikey.fan` (`FAN-5`).
-- **Xác minh đối chứng:** Kiểm tra DNS trực tiếp lúc `14:54:58 +07:00` cho thấy cả hai domain phân giải về IP public hợp lệ (`api.xingchiapi.com` → `15.204.77.186`, `51.81.153.40`; `api.apikey.fan` → `104.18.0.165`, `104.18.1.165`), không vi phạm chính sách SSRF. `CLI-1` bị `gate_blocked` (`Max output 215000 > 128000`) là đúng cấu hình (`max_output = 128000`).
+- **Nguyên nhân kích hoạt trực tiếp từ hạ tầng host:** Trong khoảng `48` giây (`07:41:02Z` → `07:41:50Z`, tức `14:41:02` → `14:41:50 +07:00`), card mạng Ethernet trên máy Windows gặp sự cố mất/nhảy link (`e1dexpress` Event ID `27` lúc `14:41:07 +07:00`, nối lại `14:41:11`, kéo theo `Configuration-Change-Monitor` lúc `14:41:18` và `Hyper-V-VmSwitch` reset NIC lúc `14:41:25–14:41:27`). Kết quả là kết nối đang mở ở `RL 1808` đứt bằng `ReadError` sau `16,346.3 ms`, và toàn bộ `6` lượt retry kế tiếp (`RL 1808..1813`) chết tại bước phân giải DNS trên cả `api.example-relay.invalid` (`XING-5`) lẫn `api.example-relay.invalid` (`FAN-5`).
+- **Xác minh đối chứng:** Kiểm tra DNS trực tiếp lúc `14:54:58 +07:00` cho thấy cả hai domain phân giải về IP public hợp lệ (`api.example-relay.invalid` → `203.0.113.10`, `203.0.113.11`; `api.example-relay.invalid` → `203.0.113.12`, `203.0.113.13`), không vi phạm chính sách SSRF. `CLI-1` bị `gate_blocked` (`Max output 215000 > 128000`) là đúng cấu hình (`max_output = 128000`).
 - **3 lỗi thiết kế thật trong `nh-router` lộ ra từ sự cố này:**
   1. **Gộp nhầm lỗi DNS mạng thành `ssrf_blocked` & phá Cache-Safe Priority #1:** `ssrf_ip_policy` ném `SsrfBlockedError(code="dns_resolution_failed")` khi `getaddrinfo` gặp `OSError`, khiến `upstream_attempt_io` gắn `error_class="ssrf_blocked"` + `force_next_leg=True`, `wire_trace_recorder` báo `"SSRF guard chặn"`, và `error_script_engine` bỏ qua bước `retry(1)` trên `XING-5` — ép nhảy dây sớm ngay sau 1 lần DNS chớp tắt, đe dọa chuỗi Prompt Cache `62.88%–99.45%`.
   2. **Blocking asyncio event loop:** `upstream_http_probe` gọi đồng bộ `prepare_pinned_target()` (`socket.getaddrinfo`) trực tiếp trên event loop, làm treo toàn bộ server tới `1,104.9 ms` mỗi lần DNS timeout (`RL 1810`).
@@ -28,11 +28,11 @@
 ## 2. Lệnh tái hiện & Truy vấn kiểm chứng (Copy-Paste)
 
 ```powershell
-cd d:\Code\nh-router
+cd .
 
 # 1. Lấy trace & diagnostic_events của request chính
-C:\Python314\python.exe -m app.cli --json logs trace req-a3b53055634946bcb7418b066de119dc
-C:\Python314\python.exe -m app.cli --json logs diagnostics --request-id req-a3b53055634946bcb7418b066de119dc
+python.exe -m app.cli --json logs trace req-a3b53055634946bcb7418b066de119dc
+python.exe -m app.cli --json logs diagnostics --request-id req-a3b53055634946bcb7418b066de119dc
 
 # 2. Đối chiếu chuỗi session và attempts (SQLite Read-Only)
 @'
@@ -51,7 +51,7 @@ WHERE session_id = ?
 ORDER BY id
 """, ("session-df0ec249-105a-41b3-bc60-4fda363d7e7d",)).fetchall()
 print(json.dumps([dict(r) for r in rows], indent=2, ensure_ascii=False))
-'@ | C:\Python314\python.exe -
+'@ | python.exe -
 
 # 3. Thống kê toàn DB mọi lỗi ssrf_blocked / dns_resolution_failed
 @'
@@ -69,17 +69,17 @@ GROUP BY error_class, error_code, error_message, provider_id, leg_id
 ORDER BY last_seen DESC
 """).fetchall()
 print(json.dumps([dict(r) for r in rows], indent=2, ensure_ascii=False))
-'@ | C:\Python314\python.exe -
+'@ | python.exe -
 
 # 4. Kiểm tra DNS và sự kiện NIC trên Windows quanh thời điểm sự cố
 @'
 import socket, json, os, urllib.request
 res = {"env_proxies": {k: v for k, v in os.environ.items() if "proxy" in k.lower()}, "sys_proxies": urllib.request.getproxies(), "dns": {}}
-for host in ("api.xingchiapi.com", "api.apikey.fan", "api.openai.com"):
+for host in ("api.example-relay.invalid", "api.example-relay.invalid", "api.openai.com"):
     infos = socket.getaddrinfo(host, 443, socket.AF_UNSPEC, socket.SOCK_STREAM)
     res["dns"][host] = sorted({i[4][0] for i in infos})
 print(json.dumps(res, indent=2))
-'@ | C:\Python314\python.exe -
+'@ | python.exe -
 Get-WinEvent -FilterHashtable @{LogName='System'; StartTime=(Get-Date '2026-11-29 14:40:50'); EndTime=(Get-Date '2026-11-29 14:45:00')} | Select-Object TimeCreated, Id, ProviderName, LevelDisplayName, Message
 ```
 
@@ -89,7 +89,7 @@ Get-WinEvent -FilterHashtable @{LogName='System'; StartTime=(Get-Date '2026-11-2
 
 ### 3.1. Chuỗi `RL 1802..1813` trong `session-df0ec249-105a-41b3-bc60-4fda363d7e7d` (`cli-dsh`, `prefix_hash = fda86c5fa5e31487529e2548882bcb0f`)
 
-*(Toàn bộ session có `18` requests từ `RL 1796` đến `RL 1813`; các lượt `RL 1796..1807` đều đạt `200 OK` trên `XING-5`, key `sk-••••••••f104`.)*
+*(Toàn bộ session có `18` requests từ `RL 1796` đến `RL 1813`; các lượt `RL 1796..1807` đều đạt `200 OK` trên `XING-5`, key `sk-••••`.)*
 
 | `id` | `ts_utc` | `turn_id` | Leg cuối | Status | `input` | `cached` | Cache % | `latency` (ms) | `path_summary` / Ghi chú |
 |---:|---|---|---|---:|---:|---:|---:|---:|---|
@@ -108,9 +108,9 @@ Get-WinEvent -FilterHashtable @{LogName='System'; StartTime=(Get-Date '2026-11-2
 
 ### 3.2. Chi tiết `attempts` & `diagnostic_events` của `RL 1813` (`req-a3b53055634946bcb7418b066de119dc`)
 - **Attempts:**
-  1. `id=2825` (`attempt_no=1`, `XING-5`, `prov-xingchi-api`, `sk-••••••••f104`): `502`, `error_class = "ssrf_blocked"`, `error_code = "dns_resolution_failed"`, `error_message = "DNS failed for api.xingchiapi.com"`, `script_action = "next_leg"`, `latency_ms = 0.0`, `warnings_count = 1`.
+  1. `id=2825` (`attempt_no=1`, `XING-5`, `prov-example-relay`, `sk-••••`): `502`, `error_class = "ssrf_blocked"`, `error_code = "dns_resolution_failed"`, `error_message = "DNS failed for api.example-relay.invalid"`, `script_action = "next_leg"`, `latency_ms = 0.0`, `warnings_count = 1`.
   2. `id=2826` (`attempt_no=2`, `CLI-1`, `prov-cline`): `attempt_kind = "gate_blocked"`, `gate_reason = "Max output 215000 > 128000"`, `latency_ms = 0.0`.
-  3. `id=2827` (`attempt_no=3`, `FAN-5`, `prov-apikey-fan`, `sk-••••••••65a0`): `502`, `error_class = "ssrf_blocked"`, `error_code = "dns_resolution_failed"`, `error_message = "DNS failed for api.apikey.fan"`, `script_action = "next_leg"`, `latency_ms = 0.0`, `warnings_count = 1`.
+  3. `id=2827` (`attempt_no=3`, `FAN-5`, `prov-example-relay`, `sk-••••`): `502`, `error_class = "ssrf_blocked"`, `error_code = "dns_resolution_failed"`, `error_message = "DNS failed for api.example-relay.invalid"`, `script_action = "next_leg"`, `latency_ms = 0.0`, `warnings_count = 1`.
 - **Diagnostics (`4` bản ghi):**
   - `id=5104` (`07:41:50.803Z`, `DEBUG`): `NH_GATE_BLOCKED_LEG` (`CLI-1`, `"Max output 215000 > 128000"`).
   - `id=5105` (`07:41:50.875Z`, `DEBUG`): `effort_clamped` (`XING-5`, `'none' → 'low'`). Giải thích vì sao `attempt_no=1` có `warnings_count=1` trong khi `request_logs.warning_count=0`.
@@ -118,13 +118,13 @@ Get-WinEvent -FilterHashtable @{LogName='System'; StartTime=(Get-Date '2026-11-2
   - `id=5107` (`07:41:50.882Z`, `INFO`): `NH_WIRE_TRACE` (`openai_responses -> openai_responses`, `stream = true`, `tool_count = 53`, `input_item_count = 90`, `error_stage = {"code": "ssrf_guard", "label": "SSRF guard chặn", "source": "ssrf_guard"}`, `upstream_res.stream_started = false`, `client_res.kind = "error_response"`, `ok = true`, `anomalies = []`, `healed_frames = 0`).
 
 ### 3.3. Đối chiếu Windows System Event Log, tần suất DB & kiểm tra DNS sau sự cố
-- **Thống kê toàn DB `request_attempts`:** Toàn bộ lịch sử DB chỉ có duy nhất cụm `6` requests `RL 1808..1813` (`07:41:02Z` → `07:41:50Z`) dính `ssrf_blocked` / `dns_resolution_failed`: `6` lần trên `XING-5` (`api.xingchiapi.com`) và `6` lần trên `FAN-5` (`api.apikey.fan`).
+- **Thống kê toàn DB `request_attempts`:** Toàn bộ lịch sử DB chỉ có duy nhất cụm `6` requests `RL 1808..1813` (`07:41:02Z` → `07:41:50Z`) dính `ssrf_blocked` / `dns_resolution_failed`: `6` lần trên `XING-5` (`api.example-relay.invalid`) và `6` lần trên `FAN-5` (`api.example-relay.invalid`).
 - **Tương quan 1:1 với Windows System Event Log:**
   - `07:41:07Z` (`14:41:07 +07:00`): `e1dexpress` Event ID `27` (`Warning` — Intel Ethernet link down), ngay trong khi `RL 1808` Attempt 1 đang stream từ `07:41:02Z`.
   - `07:41:11Z` (`14:41:11 +07:00`): `e1dexpress` Event ID `32` (`Information` — link up).
   - `07:41:18Z` (`14:41:18 +07:00`): `Microsoft-Windows-Configuration-Change-Monitor` Event ID `1` — trùng giây với `RL 1808` Attempt 1 kết thúc bằng `ReadError` sau `16,346.3 ms`, rồi Attempt 2 (`retry`) & Attempt 4 dính `DNS failed`.
   - `07:41:25Z` – `07:41:27Z` (`14:41:25` – `14:41:27 +07:00`): `Microsoft-Windows-Hyper-V-VmSwitch` ghi nhận disconnect & re-init liên hoàn trên `Default Switch` và `WSL (Hyper-V firewall)`, làm DNS trên host tiếp tục rớt trong suốt `RL 1809..1813`.
-- **Kiểm tra DNS & Proxy thực tế tại `14:54:58 +07:00`:** `env_proxies = {}`, `sys_proxies = {}`; `api.xingchiapi.com` → `["15.204.77.186", "51.81.153.40"]`; `api.apikey.fan` → `["104.18.0.165", "104.18.1.165"]`; `api.openai.com` → `["162.159.140.245", "172.66.0.243"]`.
+- **Kiểm tra DNS & Proxy thực tế tại `14:54:58 +07:00`:** `env_proxies = {}`, `sys_proxies = {}`; `api.example-relay.invalid` → `["203.0.113.10", "203.0.113.11"]`; `api.example-relay.invalid` → `["203.0.113.12", "203.0.113.13"]`; `api.openai.com` → `["162.159.140.245", "172.66.0.243"]`.
 - **File log JSONL:** `data/logs/nh-router.jsonl` và `data/logs/nh-router-error.jsonl` có `LastWriteTime = 29/11/2026 00:03:29 +07:00`, nên không chứa các sự kiện lúc `14:41 +07:00`.
 
 ---
@@ -150,7 +150,7 @@ Get-WinEvent -FilterHashtable @{LogName='System'; StartTime=(Get-Date '2026-11-2
 ## 5. Nhận định SAI ban đầu → Sự thật ĐÚNG (Anti-Regression Lesson)
 
 - **Nhận định SAI 1 (nếu chỉ nhìn `NH_WIRE_TRACE` & path summary):**
-  - Thấy `error_class = ssrf_blocked`, `error_stage.label = "SSRF guard chặn"`, dễ kết luận nhầm rằng `api.xingchiapi.com` / `api.apikey.fan` đã trỏ DNS về IP nội bộ/loopback (`127.0.0.1` / `10.x` / `192.168.x`) nên bị tường lửa SSRF của `nh-router` chặn để bảo vệ hệ thống.
+  - Thấy `error_class = ssrf_blocked`, `error_stage.label = "SSRF guard chặn"`, dễ kết luận nhầm rằng `api.example-relay.invalid` / `api.example-relay.invalid` đã trỏ DNS về IP nội bộ/loopback (`127.0.0.1` / `10.x` / `192.168.x`) nên bị tường lửa SSRF của `nh-router` chặn để bảo vệ hệ thống.
   - **Sự thật ĐÚNG:** Không có IP nội bộ nào bị trả về. `SsrfBlockedError` dùng chung cho cả lỗi mạng `OSError` từ `socket.getaddrinfo` (`code="dns_resolution_failed"`), kích hoạt đúng vào cửa sổ `48s` (`07:41:02Z–07:41:50Z`) khi `e1dexpress` & `Hyper-V-VmSwitch` trên Windows làm đứt mạng/DNS.
 - **Nhận định SAI 2 (nếu thấy do mạng host rồi bỏ qua không kiểm tra code router):**
   - Thấy nguyên nhân gốc là rớt mạng LAN trên host nên kết luận router hoạt động hoàn hảo.

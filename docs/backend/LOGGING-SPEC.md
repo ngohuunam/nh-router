@@ -4,10 +4,10 @@
 > **Status:** `APPROVED / IMPLEMENTED` (`v0.4.0` `P0–P5` + `v0.5.0` Unified Logs Filter, Facets, Streaming Export & Parity + `v0.5.1` 3-Level `limit_usage` & Sessions API/CLI/UI: `124/124` Micro-Atoms `APPROVED`, `20` bảng / `30` chỉ mục)
 > **Date:** `2026-11-27` (khởi tạo `2026-11-24`)
 > **Target Codebases (Absolute Paths):**
-> - Host Router (đã triển khai): `d:\Code\nh-router` (`99/99` Micro-Atoms `APPROVED`, giữ nguyên `ui/dist/` theo `Rule B10`)
-> - Protocol SDK (chỉ đọc, không sửa đợt này): `D:\Code\protocol-bridge` (`v1.0.0`, editable install, `16` modules, `38` `__all__` exports)
-> **Companion Implementation Plan:** `d:\Code\nh-router\docs\backend\LOGGING-IMPLEMENTATION-PLAN.md`
-> **Tài liệu đối chiếu bắt buộc:** `d:\Code\nh-router\AGENTS.md`, `d:\Code\nh-router\docs\backend\ATOM-DEV-GUIDE.md`, `D:\Code\protocol-bridge\docs\HOST-INTEGRATION-GUIDE.md`, `D:\Code\protocol-bridge\docs\API-REFERENCE.md`, `D:\Code\protocol-bridge\docs\ROUTER-CONFORMANCE-SPEC.md`
+> - Host Router (đã triển khai): `.` (`99/99` Micro-Atoms `APPROVED`, giữ nguyên `ui/dist/` theo `Rule B10`)
+> - Protocol SDK (chỉ đọc, không sửa đợt này): `<protocol-bridge>` (`v1.0.0`, editable install, `16` modules, `38` `__all__` exports)
+> **Companion Implementation Plan:** `.\docs\backend\LOGGING-IMPLEMENTATION-PLAN.md`
+> **Tài liệu đối chiếu bắt buộc:** `.\AGENTS.md`, `.\docs\backend\ATOM-DEV-GUIDE.md`, `<protocol-bridge>\docs\HOST-INTEGRATION-GUIDE.md`, `<protocol-bridge>\docs\API-REFERENCE.md`, `<protocol-bridge>\docs\ROUTER-CONFORMANCE-SPEC.md`
 
 ---
 
@@ -15,7 +15,7 @@
 1. [§1. Hiện trạng & Phân tích khoảng trống ("Cái gì đang SAI / bị mất")](#1-hiện-trạng--phân-tích-khoảng-trống-cái-gì-đang-sai--bị-mất)
 2. [§2. Mô hình Correlation & Cách ly Async (`contextvars`)](#2-mô-hình-correlation--cách-ly-async-contextvars)
 3. [§3. Event Taxonomy & Bảng Ánh Xạ Severity (`DEBUG`/`INFO`/`WARNING`/`ERROR`)](#3-event-taxonomy--bảng-ánh-xạ-severity-debuginfowarningerror)
-4. [§4. Tích hợp `D:\Code\protocol-bridge` & Sự kiện Ngoài Vòng Đời Request](#4-tích-hợp-dcodeprotocol-bridge--sự-kiện-ngoài-vòng-đời-request)
+4. [§4. Tích hợp `<protocol-bridge>` & Sự kiện Ngoài Vòng Đời Request](#4-tích-hợp-dcodeprotocol-bridge--sự-kiện-ngoài-vòng-đời-request)
 5. [§5. Chính sách Dữ liệu Adaptive Zero-Content & Bảo mật Redaction](#5-chính-sách-dữ-liệu-adaptive-zero-content--bảo-mật-redaction)
 6. [§6. Kiến trúc SQLite, Migration An toàn, Non-Blocking Write & Retention](#6-kiến-trúc-sqlite-migration-an-toàn-non-blocking-write--retention)
 7. [§7. Bề mặt Truy vấn Agent-First (`nhctl ... --json` & Additive HTTP)](#7-bề-mặt-truy-vấn-agent-first-nhctl---json--additive-http)
@@ -29,16 +29,16 @@ Toàn bộ các lỗi và điểm mù dưới đây đã được xác minh tr�
 
 | ID | Hiện tượng SAI / Mất dữ liệu (Verified) | Vị trí chính xác trong code (File & Line) | Hệ quả thực tế |
 |---|---|---|---|
-| **G01** | **Vi phạm Zero-Content trên `200 OK`:** Trích xuất tối đa `500` ký tự văn bản chat của người dùng và lưu vào `request_logs.user_prompt` trên **mọi** request (kể cả thành công). | `d:\Code\nh-router\app\atoms\L3_protocol_bridge\inbound_session_freeze\atom.py:183-206`, `stream_and_response_bridge\atom.py:187,224`, `stream_live_sse\atom.py:220`, `repo_logs_write\atom.py:166-169`, `repo_logs_query\atom.py:38` | Rò rỉ nội dung hội thoại vào SQLite & file export, trong khi `d:\Code\nh-router\ui\src\screens\screen-logs.ts:27-70,310-370` **không hề đọc `user_prompt`**. |
-| **G02** | **Mất toàn bộ `DiagnosticWarning`, `wire_shape` & `error_code` khi ghi SQLite:** `AttemptTrace` có sẵn `warnings`, `error_wire_shape`, `error_code`, nhưng `to_attempt_dict()` cắt bỏ hoàn toàn (`15` field xuất ra); `StreamPreByteFailure.error_wire_shape` và `tr.terminal_error` không được lưu vào DB. | `d:\Code\nh-router\app\atoms\L3_protocol_bridge\upstream_exec_types\atom.py:56-102`, `upstream_http_executor\atom.py:175-184`, `upstream_attempt_io\atom.py:121-129`, `stream_log_flusher\atom.py:44-53,196-198`, `schema_statements\atom.py:142-194` | Agent chạy `nhctl logs show <id> --json` không thấy protocol drift (`response_*`, `sse_*`, `RC11`), không thấy cấu trúc lỗi redacted (`error_wire_shape`), không thể tự chẩn đoán lỗi upstream. |
-| **G03** | **`BridgeJsonFormatter` làm rơi thông điệp lỗi & Correlation IDs:** Hàm `format()` chỉ xuất `{ts, level, logger, code, field, spec_ref, wire_shape}` và bỏ qua `record.getMessage()`, `record.exc_info`, `request_id`, `trace_id`, `attempt_no`, `leg_id`. Ngoài ra `emit_bridge_warnings` chỉ đẩy ra `logging.Logger` (`app.*` chưa gắn handler hoặc stderr). | `d:\Code\nh-router\app\atoms\L3_protocol_bridge\bridge_diagnostics\atom.py:33-46,62-96,152-172` | Log console/stderr bị cụt ngữ cảnh; cảnh báo drift từ `emit_bridge_warnings` biến mất nếu logger `app.*` chưa được cấu hình handler. |
-| **G04** | **Xung đột `contextvars` & Race condition trên Singleton Sidecar:** `logging.getLogger("protocol_bridge")` (`LOGGER_NAME`) và `InMemoryLRUSidecar` (`_DEFAULT_POOL`) là singleton toàn tiến trình, không có `request_id`/`session_id` trên `LogRecord.extra` (`D:\Code\protocol-bridge\src\protocol_bridge\types.py:438-443`). Tuy nhiên `nh-router` lại gọi `drain_sidecar_warnings(sc)` ngay trong luồng từng request! | `d:\Code\nh-router\app\atoms\L3_protocol_bridge\bridge_client_pool\atom.py:83`, `stream_and_response_bridge\atom.py:181,196`, `stream_live_sse\atom.py:192`, `D:\Code\protocol-bridge\src\protocol_bridge\sidecar.py:227-232` | Hai request chạy song song trên `asyncio` event loop sẽ **cướp lẫn nhau** cảnh báo `sidecar_ttl_expired`/`sidecar_lru_evicted` của session khác, làm sai lệch attribution theo request. |
-| **G05** | **Phân loại sai Severity cho `sidecar_ttl_expired` & `sidecar_lru_evicted`:** `emit_bridge_warnings` kiểm tra `wire_shape is None and code in _REQUEST_COERCION_CODES` → `DEBUG`, còn lại → `WARNING`. | `d:\Code\nh-router\app\atoms\L3_protocol_bridge\bridge_diagnostics\atom.py:164-165`, `D:\Code\protocol-bridge\src\protocol_bridge\sidecar.py:257,330,356` | Vì `sidecar_ttl_expired` và `sidecar_lru_evicted` (thường) có `wire_shape != None`, `nh-router` gắn nhầm `WARNING` thay vì `DEBUG` như SDK định nghĩa. |
-| **G06** | **Ghi SQLite đồng bộ trên Event Loop & Couping lỗi sau `200 OK`:** `ShieldedLogFlusher._persist_and_notify` gọi `flush_proxy_log_sync` (`BEGIN IMMEDIATE`) trực tiếp trong `async def` trên luồng `asyncio`. Với non-streaming (`_best_effort=False`), lỗi lock SQLite biến kết quả `200 OK` từ LLM thành `HTTP 503` trả cho client! | `d:\Code\nh-router\app\atoms\L3_protocol_bridge\stream_log_flusher\atom.py:143-171`, `app\atoms\L4b_http\http_proxy\atom.py:93-94`, `app\atoms\L1_persistence\sqlite_tx\atom.py:170-218` | Nghẽn event loop khi tải cao / WAL checkpoint, và nguy cơ hỏng trải nghiệm client (`503`) dù token upstream đã tiêu tốn. |
-| **G07** | **Mất ngữ cảnh quyết định định tuyến & billing:** `capability_and_gate` tính `matched_window_id`, `error_script_engine` tính `cap_reached`, `billing_pricing_resolver.to_log_fields()` bỏ `billing_certainty`, `inbound_session_freeze` tính `session_source`/`turn_source`, nhưng không cột nào được lưu. `RouteSelection.reason` bị rỗng (`""`) mỗi khi chọn leg thành công. | `d:\Code\nh-router\app\atoms\L2_domain\capability_and_gate\atom.py:136`, `error_script_engine\atom.py:152`, `billing_pricing_resolver\atom.py:94-101`, `routing_candidate_picker\atom.py:83-90`, `stream_log_flusher\atom.py:223` | Không thể giải thích vì sao chọn leg A thay vì leg B, áp giá giờ cao điểm/thấp điểm nào, hay có đụng trần retry `MAX_ATTEMPTS_PER_LEG=6`/`MAX_TOTAL_ATTEMPTS=24` không. |
-| **G08** | **Điểm mù ngoài vòng đời bridge (`400/401/403/413/500`, Lifecycle, Tray `pythonw`):** Auth fail (`401`/`403`), JSON lỗi (`400`), quá kích thước (`413`), lỗi `500`/`503` ở `http_proxy` không vào SQLite. Startup/shutdown, `audit_snapshot_capabilities` (`RC05`), `uvicorn` runtime rotation (`data/logs/nh-router.log` chỉ check 5 MiB lúc `start()`), và crash trên Windows Tray không console (`pythonw -m app.cli.tray`) bị nuốt hoặc mất dấu. | `d:\Code\nh-router\app\atoms\L4b_http\http_proxy\atom.py:63-101`, `app\main.py:107-154`, `app\atoms\L4a_cli\cli_tray_daemon\atom.py:164-181`, `app\atoms\L4a_cli\cli_tray_app\atom.py:55-60,192-220` | Agent không thể kiểm tra lỗi xác thực, lỗi khởi động daemon, hoặc nguyên nhân Tray tự tắt chỉ từ SQLite / `data/logs/`. |
-| **G09** | **Client Disconnect vs Upstream Drop lẫn lộn & `tr.terminal_error` chưa redact:** Trong `iter_live_sse_stream`, nếu client ngắt kết nối (`CancelledError`/`GeneratorExit`), khối `finally:` ghi `outcome_category="final_error"`, `status_code=502`, `error_class="stream_error"`, `error_message=""`. Đồng thời `tr.terminal_error` từ `BaseStreamTranslator` là dict thô chưa qua `redact_error_summary()`. | `d:\Code\nh-router\app\atoms\L3_protocol_bridge\stream_live_sse\atom.py:174-220`, `D:\Code\protocol-bridge\src\protocol_bridge\turn_state.py:372-472` | Không phân biệt được client tự hủy với lỗi upstream; nguy cơ rò rỉ thông tin nhạy cảm nếu ghi thẳng `tr.terminal_error`. |
-| **G10** | **Retention chỉ theo ngày & chưa có `wal_checkpoint`:** `purge_expired_logs` chỉ xóa theo `60` ngày / `180` ngày, không có giới hạn tổng dung lượng DB (`MB`), chưa xóa `diagnostic_events`/`system_events`, và không chạy `PRAGMA wal_checkpoint(TRUNCATE)`. Ghi chú phụ: `SPEC.md:16` từng ghi `"16 bảng + schema_migrations"`, nhưng thực tế `schema_statements` hiện mới có `16` bảng và chưa có `schema_migrations`. | `d:\Code\nh-router\app\atoms\L1_persistence\repo_logs_tags_wallet\atom.py:99-144`, `app\atoms\L1_persistence\schema_statements\atom.py:17-34` | File `-wal` có thể phình to theo thời gian; DB trên máy ổ đĩa nhỏ có nguy cơ đầy đĩa nếu log error/diagnostic tăng đột biến. |
+| **G01** | **Vi phạm Zero-Content trên `200 OK`:** Trích xuất tối đa `500` ký tự văn bản chat của người dùng và lưu vào `request_logs.user_prompt` trên **mọi** request (kể cả thành công). | `.\app\atoms\L3_protocol_bridge\inbound_session_freeze\atom.py:183-206`, `stream_and_response_bridge\atom.py:187,224`, `stream_live_sse\atom.py:220`, `repo_logs_write\atom.py:166-169`, `repo_logs_query\atom.py:38` | Rò rỉ nội dung hội thoại vào SQLite & file export, trong khi `.\ui\src\screens\screen-logs.ts:27-70,310-370` **không hề đọc `user_prompt`**. |
+| **G02** | **Mất toàn bộ `DiagnosticWarning`, `wire_shape` & `error_code` khi ghi SQLite:** `AttemptTrace` có sẵn `warnings`, `error_wire_shape`, `error_code`, nhưng `to_attempt_dict()` cắt bỏ hoàn toàn (`15` field xuất ra); `StreamPreByteFailure.error_wire_shape` và `tr.terminal_error` không được lưu vào DB. | `.\app\atoms\L3_protocol_bridge\upstream_exec_types\atom.py:56-102`, `upstream_http_executor\atom.py:175-184`, `upstream_attempt_io\atom.py:121-129`, `stream_log_flusher\atom.py:44-53,196-198`, `schema_statements\atom.py:142-194` | Agent chạy `nhctl logs show <id> --json` không thấy protocol drift (`response_*`, `sse_*`, `RC11`), không thấy cấu trúc lỗi redacted (`error_wire_shape`), không thể tự chẩn đoán lỗi upstream. |
+| **G03** | **`BridgeJsonFormatter` làm rơi thông điệp lỗi & Correlation IDs:** Hàm `format()` chỉ xuất `{ts, level, logger, code, field, spec_ref, wire_shape}` và bỏ qua `record.getMessage()`, `record.exc_info`, `request_id`, `trace_id`, `attempt_no`, `leg_id`. Ngoài ra `emit_bridge_warnings` chỉ đẩy ra `logging.Logger` (`app.*` chưa gắn handler hoặc stderr). | `.\app\atoms\L3_protocol_bridge\bridge_diagnostics\atom.py:33-46,62-96,152-172` | Log console/stderr bị cụt ngữ cảnh; cảnh báo drift từ `emit_bridge_warnings` biến mất nếu logger `app.*` chưa được cấu hình handler. |
+| **G04** | **Xung đột `contextvars` & Race condition trên Singleton Sidecar:** `logging.getLogger("protocol_bridge")` (`LOGGER_NAME`) và `InMemoryLRUSidecar` (`_DEFAULT_POOL`) là singleton toàn tiến trình, không có `request_id`/`session_id` trên `LogRecord.extra` (`<protocol-bridge>\src\protocol_bridge\types.py:438-443`). Tuy nhiên `nh-router` lại gọi `drain_sidecar_warnings(sc)` ngay trong luồng từng request! | `.\app\atoms\L3_protocol_bridge\bridge_client_pool\atom.py:83`, `stream_and_response_bridge\atom.py:181,196`, `stream_live_sse\atom.py:192`, `<protocol-bridge>\src\protocol_bridge\sidecar.py:227-232` | Hai request chạy song song trên `asyncio` event loop sẽ **cướp lẫn nhau** cảnh báo `sidecar_ttl_expired`/`sidecar_lru_evicted` của session khác, làm sai lệch attribution theo request. |
+| **G05** | **Phân loại sai Severity cho `sidecar_ttl_expired` & `sidecar_lru_evicted`:** `emit_bridge_warnings` kiểm tra `wire_shape is None and code in _REQUEST_COERCION_CODES` → `DEBUG`, còn lại → `WARNING`. | `.\app\atoms\L3_protocol_bridge\bridge_diagnostics\atom.py:164-165`, `<protocol-bridge>\src\protocol_bridge\sidecar.py:257,330,356` | Vì `sidecar_ttl_expired` và `sidecar_lru_evicted` (thường) có `wire_shape != None`, `nh-router` gắn nhầm `WARNING` thay vì `DEBUG` như SDK định nghĩa. |
+| **G06** | **Ghi SQLite đồng bộ trên Event Loop & Couping lỗi sau `200 OK`:** `ShieldedLogFlusher._persist_and_notify` gọi `flush_proxy_log_sync` (`BEGIN IMMEDIATE`) trực tiếp trong `async def` trên luồng `asyncio`. Với non-streaming (`_best_effort=False`), lỗi lock SQLite biến kết quả `200 OK` từ LLM thành `HTTP 503` trả cho client! | `.\app\atoms\L3_protocol_bridge\stream_log_flusher\atom.py:143-171`, `app\atoms\L4b_http\http_proxy\atom.py:93-94`, `app\atoms\L1_persistence\sqlite_tx\atom.py:170-218` | Nghẽn event loop khi tải cao / WAL checkpoint, và nguy cơ hỏng trải nghiệm client (`503`) dù token upstream đã tiêu tốn. |
+| **G07** | **Mất ngữ cảnh quyết định định tuyến & billing:** `capability_and_gate` tính `matched_window_id`, `error_script_engine` tính `cap_reached`, `billing_pricing_resolver.to_log_fields()` bỏ `billing_certainty`, `inbound_session_freeze` tính `session_source`/`turn_source`, nhưng không cột nào được lưu. `RouteSelection.reason` bị rỗng (`""`) mỗi khi chọn leg thành công. | `.\app\atoms\L2_domain\capability_and_gate\atom.py:136`, `error_script_engine\atom.py:152`, `billing_pricing_resolver\atom.py:94-101`, `routing_candidate_picker\atom.py:83-90`, `stream_log_flusher\atom.py:223` | Không thể giải thích vì sao chọn leg A thay vì leg B, áp giá giờ cao điểm/thấp điểm nào, hay có đụng trần retry `MAX_ATTEMPTS_PER_LEG=6`/`MAX_TOTAL_ATTEMPTS=24` không. |
+| **G08** | **Điểm mù ngoài vòng đời bridge (`400/401/403/413/500`, Lifecycle, Tray `pythonw`):** Auth fail (`401`/`403`), JSON lỗi (`400`), quá kích thước (`413`), lỗi `500`/`503` ở `http_proxy` không vào SQLite. Startup/shutdown, `audit_snapshot_capabilities` (`RC05`), `uvicorn` runtime rotation (`data/logs/nh-router.log` chỉ check 5 MiB lúc `start()`), và crash trên Windows Tray không console (`pythonw -m app.cli.tray`) bị nuốt hoặc mất dấu. | `.\app\atoms\L4b_http\http_proxy\atom.py:63-101`, `app\main.py:107-154`, `app\atoms\L4a_cli\cli_tray_daemon\atom.py:164-181`, `app\atoms\L4a_cli\cli_tray_app\atom.py:55-60,192-220` | Agent không thể kiểm tra lỗi xác thực, lỗi khởi động daemon, hoặc nguyên nhân Tray tự tắt chỉ từ SQLite / `data/logs/`. |
+| **G09** | **Client Disconnect vs Upstream Drop lẫn lộn & `tr.terminal_error` chưa redact:** Trong `iter_live_sse_stream`, nếu client ngắt kết nối (`CancelledError`/`GeneratorExit`), khối `finally:` ghi `outcome_category="final_error"`, `status_code=502`, `error_class="stream_error"`, `error_message=""`. Đồng thời `tr.terminal_error` từ `BaseStreamTranslator` là dict thô chưa qua `redact_error_summary()`. | `.\app\atoms\L3_protocol_bridge\stream_live_sse\atom.py:174-220`, `<protocol-bridge>\src\protocol_bridge\turn_state.py:372-472` | Không phân biệt được client tự hủy với lỗi upstream; nguy cơ rò rỉ thông tin nhạy cảm nếu ghi thẳng `tr.terminal_error`. |
+| **G10** | **Retention chỉ theo ngày & chưa có `wal_checkpoint`:** `purge_expired_logs` chỉ xóa theo `60` ngày / `180` ngày, không có giới hạn tổng dung lượng DB (`MB`), chưa xóa `diagnostic_events`/`system_events`, và không chạy `PRAGMA wal_checkpoint(TRUNCATE)`. Ghi chú phụ: `SPEC.md:16` từng ghi `"16 bảng + schema_migrations"`, nhưng thực tế `schema_statements` hiện mới có `16` bảng và chưa có `schema_migrations`. | `.\app\atoms\L1_persistence\repo_logs_tags_wallet\atom.py:99-144`, `app\atoms\L1_persistence\schema_statements\atom.py:17-34` | File `-wal` có thể phình to theo thời gian; DB trên máy ổ đĩa nhỏ có nguy cơ đầy đĩa nếu log error/diagnostic tăng đột biến. |
 
 ---
 
@@ -102,7 +102,7 @@ HTTP POST /v1/* (http_proxy)
             │         ├─ Mọi lệnh gọi đồng bộ vào protocol_bridge (translate_request, translate_response, build_recovery_request, create_stream_translator, feed_sse_bytes, finalize)
             │         │  khi gọi logging.getLogger("protocol_bridge.*").warning/debug(...) sẽ chạy TRỰC TIẾP trên cùng asyncio Task!
             │         └─ BridgeRecordCaptureHandler (trên logger "protocol_bridge" + "app.*") đọc get_log_context(), get_active_secrets() & _EVENT_COLLECTOR.get()
-            │            → gắn chính xác (request_id, trace_id, attempt_no, attempt_uid, leg_id) mà KHÔNG sửa D:\Code\protocol-bridge!
+            │            → gắn chính xác (request_id, trace_id, attempt_no, attempt_uid, leg_id) mà KHÔNG sửa <protocol-bridge>!
             └─ Đường StreamingResponse (SSE live — BẮT BUỘC giữ context sau khi bridge_proxy_request return):
                  ├─ bridge_proxy_request._prime_live chỉ kéo chunk #1 rồi trả BridgedResponse(stream_iter=_PrimedStreamIter(...)) và thoát bind_log_context() trước khi http_proxy trả StreamingResponse.
                  ├─ Do đó, _PrimedStreamIter và iter_live_sse_stream PHẢI mang theo (stream_ctx, collector, active_secrets) của attempt thắng cuộc,
@@ -133,7 +133,7 @@ Mọi dòng trong `diagnostic_events` và `system_events` chỉ dùng đúng 4 g
 
 ### 3.2. Ánh xạ Đầy Đủ Toàn Bộ Mã `protocol-bridge` (`35` mã `DiagnosticWarning` + `ProtocolBridgeError`)
 
-Bảng dưới đây đối chiếu 100% mã từ `D:\Code\protocol-bridge\src\protocol_bridge\` (đã kiểm chứng trực tiếp trên mã nguồn SDK):
+Bảng dưới đây đối chiếu 100% mã từ `<protocol-bridge>\src\protocol_bridge\` (đã kiểm chứng trực tiếp trên mã nguồn SDK):
 
 #### Nhóm A — `20` mã `emit_diagnostic()` từ `protocol-bridge`
 
@@ -171,7 +171,7 @@ Các mã sau là **coercion tất định khi dịch request**, SDK khởi tạo
 
 #### Nhóm C — `ProtocolBridgeError` Exceptions (`protocol_bridge` không tự log)
 
-Khi `translate_request`, `translate_response`, `create_stream_translator` ném `ProtocolBridgeError` — chỉ gồm đúng **4 lớp con thực tế** trong `D:\Code\protocol-bridge\src\protocol_bridge\types.py:259-321`: `StatelessGuardError`, `InvalidProtocolPayloadError`, `CapabilityViolationError`, và `UnsupportedFeatureError` (lưu ý `unsupported_protocol`, `corrupt_sidecar_payload`, `capability_violation`, `invalid_canonical_ir` là các giá trị chuỗi `exc.code`, không phải tên class riêng):
+Khi `translate_request`, `translate_response`, `create_stream_translator` ném `ProtocolBridgeError` — chỉ gồm đúng **4 lớp con thực tế** trong `<protocol-bridge>\src\protocol_bridge\types.py:259-321`: `StatelessGuardError`, `InvalidProtocolPayloadError`, `CapabilityViolationError`, và `UnsupportedFeatureError` (lưu ý `unsupported_protocol`, `corrupt_sidecar_payload`, `capability_violation`, `invalid_canonical_ir` là các giá trị chuỗi `exc.code`, không phải tên class riêng):
 - `nh-router` bắt exception tại `L3`, trích `exc.code` (ví dụ `unsupported_protocol`, `invalid_openai_chat_payload`, `missing_messages`, `invalid_anthropic_payload`, `invalid_responses_payload`, `stateless_previous_response_id_forbidden`, `native_tool_rejected`, `corrupt_sidecar_payload`, ...), **`category = "bridge_error"`**, **`severity = "ERROR"`** (hoặc `WARNING` nếu là client payload `400` ở `inbound`), và trích `exc.details.get("wire_shape")` nếu có (`InvalidProtocolPayloadError`).
 - **Scrubbing `ProtocolBridgeError.args[0]`:** Vì `canonical_ir.py:163,184` và `schema_utils.py:95` có thể chèn `{key!r}`, `{effort!r}`, `{tool_label!r}` thô vào `str(exc)`, `L3` bắt buộc chạy `sanitize_error_message(exc, known_secrets=get_active_secrets())` (hoặc ánh xạ thông điệp an toàn theo `exc.code`, không echo raw key/value đầu vào) trước khi ghi vào `final_error_message`, `error_message`, hay `message_redacted`.
 
@@ -224,9 +224,9 @@ Khi `translate_request`, `translate_response`, `create_stream_translator` ném `
 
 ---
 
-## 4. Tích hợp `D:\Code\protocol-bridge` & Sự kiện Ngoài Vòng Đời Request
+## 4. Tích hợp `<protocol-bridge>` & Sự kiện Ngoài Vòng Đời Request
 
-### 4.1. Điểm nối chính xác với `D:\Code\protocol-bridge` (Không sửa code SDK)
+### 4.1. Điểm nối chính xác với `<protocol-bridge>` (Không sửa code SDK)
 
 1. **`LOGGER_NAME = "protocol_bridge"` và 12 child loggers (`types.py:52,333-335`):**
    - Trong `app/atoms/L3_protocol_bridge/log_event_pipeline/`: giữ tương thích với `configure_bridge_observability` / `teardown_bridge_observability` hiện có tại `bridge_diagnostics`, bổ sung `BridgeRecordCaptureHandler(logging.Handler)` gắn lên `logging.getLogger(LOGGER_NAME)` và logger `"app"`.
@@ -287,7 +287,7 @@ Telemetry VISION `0.7.14` chỉ lưu số đếm, dimensions/byte estimate giớ
 
 ### 5.2. Chuỗi Redaction Đa Tầng (Defense-in-Depth)
 
-Lý do phải kết hợp cả **SDK** lẫn **Host** (đã kiểm chứng trực tiếp trên `types.py`): `D:\Code\protocol-bridge` dùng `_is_sensitive_identifier()` (`types.py:501-517`) để kiểm tra 30 prefix bí mật (`sk-`, `AIza`, `ghp_`, ...) và chuỗi dài `>= 16` ký tự phức tạp, nhưng **sẽ bỏ lọt secret ngắn `< 16` ký tự không có prefix chuẩn** (ví dụ `"mysecret99"`) hoặc tên dict key ngắn không có chữ số (`_safe_dict_key` tại `types.py:55,520-524`). Do đó, mọi payload đi vào SQLite hoặc file log bắt buộc qua **3 lớp**:
+Lý do phải kết hợp cả **SDK** lẫn **Host** (đã kiểm chứng trực tiếp trên `types.py`): `<protocol-bridge>` dùng `_is_sensitive_identifier()` (`types.py:501-517`) để kiểm tra 30 prefix bí mật (`sk-`, `AIza`, `ghp_`, ...) và chuỗi dài `>= 16` ký tự phức tạp, nhưng **sẽ bỏ lọt secret ngắn `< 16` ký tự không có prefix chuẩn** (ví dụ `"mysecret99"`) hoặc tên dict key ngắn không có chữ số (`_safe_dict_key` tại `types.py:55,520-524`). Do đó, mọi payload đi vào SQLite hoặc file log bắt buộc qua **3 lớp**:
 
 1. **Lớp 1 — Cấu trúc SDK (`protocol_bridge`):**
    - HTTP error body `>= 400` hoặc `tr.terminal_error` → `protocol_bridge.redact_error_summary(status_code, raw_body, dst_proto=dst_proto)` (chỉ giữ `http_status`, `dst_proto`, `body_kind`, `body_len`, `wire_shape`, `error_type/code/status/param` qua `safe_enum_label`; **không bao giờ** copy `error.message`).
@@ -424,7 +424,7 @@ Bổ sung vào `DDL_STATEMENTS` (bảng mới tạo) và `_GREENFIELD_COLUMN_MIG
    - `schema_ddl.migrate_schema(conn)` kiểm tra `PRAGMA table_info(table)` + `ALTER TABLE ... ADD COLUMN` cho `14` cột mới (cộng `6` cột cũ = **`20`** entries trong `_GREENFIELD_COLUMN_MIGRATIONS`), **sau đó** chạy `CREATE INDEX IF NOT EXISTS idx_logs_trace ON request_logs(trace_id)` (`+1` migrated index), chạy `UPDATE request_logs SET user_prompt = '' WHERE user_prompt != ''` để scrub prompt lịch sử trên DB cũ, và ghi bản ghi vào `schema_migrations` (`version = "0001_logging_v040"`).
    - **Hằng số guard tests chuẩn (nhất quán 100%, không mâu thuẫn):** `tests/atoms/test_L1_schema_ddl.py` và `tests/atoms/test_L1_schema_statements.py` hiện assert `16` bảng / `14` index / `30` DDL / `6` migrations; khi triển khai cập nhật chính xác thành: **`19` `EXPECTED_TABLES`**, **`23` post-init `EXPECTED_INDEXES`** (`14` cũ + `6` trên `diagnostic_events` gồm `idx_diag_attempt_fk` + `2` trên `system_events` + `1` `idx_logs_trace` tạo sau `ALTER TABLE`), **`41` `DDL_STATEMENTS` (`+1` migrated `idx_logs_trace` trong `migrate_schema()`)**, và **`20` `_GREENFIELD_COLUMN_MIGRATIONS`**.
 2. **Tương thích `repo_logs_query.export_logs` (`SELECT r.*`):**
-   - Trong `d:\Code\nh-router\app\atoms\L1_persistence\repo_logs_query\atom.py:105,211-237`, `query_request_logs` dùng `SELECT r.* FROM request_logs r...`, và `export_logs` dùng lại trực tiếp kết quả `query_request_logs` để xuất `json` / `jsonl` / `csv`.
+   - Trong `.\app\atoms\L1_persistence\repo_logs_query\atom.py:105,211-237`, `query_request_logs` dùng `SELECT r.* FROM request_logs r...`, và `export_logs` dùng lại trực tiếp kết quả `query_request_logs` để xuất `json` / `jsonl` / `csv`.
    - **Chứng minh an toàn:** `6` cột mới trên `request_logs` (`trace_id`, `session_source`, `turn_source`, `billing_certainty`, `warning_count`, `drift_count`) đều là **metadata scalar thuần túy** (không chứa prompt, không chứa payload, không chứa secret, không phải JSON lớn). Do đó:
      - Giữ `SELECT r.*` ở `query_request_logs` và `export_logs` **hoàn toàn an toàn**, giúp CSV/JSONL export tự động có thêm 6 cột metadata hữu ích và mọi cell vẫn đi qua `_csv_cell()` chống formula injection.
      - Toàn bộ JSON lớn hơn (`wire_shape_json`, `context_json`) được **tách sang `diagnostic_events` và `request_attempts.error_wire_shape_json`**, không phình bảng `request_logs` và không làm nặng CSV export.
@@ -476,10 +476,10 @@ và tuân thủ **7 Semantic Exit Codes** (`0=ok`, `2=validation`, `3=not_found`
 
 1. **Truy vết trọn vẹn 1 request từ đầu đến cuối (1 lệnh duy nhất):**
    ```powershell
-   C:\Python314\python.exe -m app.cli logs trace req-abc123 --json
+   python.exe -m app.cli logs trace req-abc123 --json
    # Hoặc tra theo trace_id, lọc severity, hoặc lấy full wire_shape/context (mặc định --compact preview 512 bytes):
-   C:\Python314\python.exe -m app.cli logs trace trc-abc123 --severity WARNING --limit 100 --json
-   C:\Python314\python.exe -m app.cli logs trace req-abc123 --full --json
+   python.exe -m app.cli logs trace trc-abc123 --severity WARNING --limit 100 --json
+   python.exe -m app.cli logs trace req-abc123 --full --json
    ```
    - **Quyền RBAC:** `Permission.LOGS_READ` (`internal_assistant`, `external_agent`, `ui_admin`).
    - **Hành vi gọn ngữ cảnh & Fallback Pre-Bridge:**
@@ -549,16 +549,16 @@ và tuân thủ **7 Semantic Exit Codes** (`0=ok`, `2=validation`, `3=not_found`
 
 2. **Truy vấn chéo các sự kiện chẩn đoán / drift / warning / error:**
    ```powershell
-   C:\Python314\python.exe -m app.cli logs diagnostics --severity WARNING --since 1h --limit 50 --json
-   C:\Python314\python.exe -m app.cli logs diagnostics --event-code response_missing_container --leg-id leg_a --json
-   C:\Python314\python.exe -m app.cli logs diagnostics --trace-id trc-abc123 --json
+   python.exe -m app.cli logs diagnostics --severity WARNING --since 1h --limit 50 --json
+   python.exe -m app.cli logs diagnostics --event-code response_missing_container --leg-id leg_a --json
+   python.exe -m app.cli logs diagnostics --trace-id trc-abc123 --json
    ```
    - **Flags:** `--severity` (`DEBUG|INFO|WARNING|ERROR`), `--min-severity`, `--category`, `--event-code`, `--source`, `--request-id`, `--trace-id`, `--leg-id`, `--since` (`30m`, `1h`, `24h`, `7d`, hoặc ISO-8601 UTC), `--until`, `--limit` (`1..200`, mặc định `50`), `--page`.
 
 3. **Truy vấn sự kiện hệ thống (startup, shutdown, RC05 audit, tray crash, dropped logs, pre-bridge auth):**
    ```powershell
-   C:\Python314\python.exe -m app.cli logs system --severity WARNING --since 24h --limit 50 --json
-   C:\Python314\python.exe -m app.cli logs system --category capability_audit --json
+   python.exe -m app.cli logs system --severity WARNING --since 24h --limit 50 --json
+   python.exe -m app.cli logs system --category capability_audit --json
    ```
    - **Flags:** `--severity`, `--min-severity`, `--category`, `--event-code`, `--component`, `--since`, `--until`, `--limit`, `--page`.
 
@@ -572,16 +572,16 @@ và tuân thủ **7 Semantic Exit Codes** (`0=ok`, `2=validation`, `3=not_found`
 
 ```powershell
 # Bước 1: Kiểm tra tổng quan sức khỏe hệ thống & sự cố 24h gần nhất (1 lệnh)
-C:\Python314\python.exe -m app.cli doctor --json
+python.exe -m app.cli doctor --json
 
 # Bước 2A: Nếu thấy drift/warning/error tăng -> liệt kê top sự kiện gần nhất
-C:\Python314\python.exe -m app.cli logs diagnostics --min-severity WARNING --since 1h --limit 20 --json
+python.exe -m app.cli logs diagnostics --min-severity WARNING --since 1h --limit 20 --json
 
 # Bước 2B: Lấy request_id từ Bước 2A (hoặc header x-request-id) -> soi toàn bộ chuỗi attempt + wire_shape
-C:\Python314\python.exe -m app.cli logs trace <request_id> --json
+python.exe -m app.cli logs trace <request_id> --json
 
 # Bước 2C: Nếu nghi lỗi daemon / startup / RC05 / pre-bridge auth / drop queue
-C:\Python314\python.exe -m app.cli logs system --min-severity WARNING --since 24h --limit 30 --json
+python.exe -m app.cli logs system --min-severity WARNING --since 24h --limit 30 --json
 ```
 
 ### 7.3. Additive Read-Only HTTP Endpoints (`L4b_http`, Không Đụng `ui/`)
@@ -639,15 +639,15 @@ Ngừng triển khai hoặc kích hoạt rollback ngay nếu xuất hiện một
    - `SKILL.md` bị thêm bảng có cột 1 là `` `identifier` `` làm lệch `22` tools trong `test_b7_skill_tool_cli_parity`.
 4. **Hỏng tương thích UI / Schema:** Thay đổi làm mất trường trong `/api/logs/*`, `/api/dashboard/metrics`, `/api/events` (`request_logged`), hoặc đổi `" -> "` trong `path_summary`.
 5. **Contention / Rớt log bất thường:** `AsyncSqliteLogWriter.dropped_count > 0` dưới tải bình thường, hoặc request `200 OK` bị biến thành `503` do lỗi ghi log SQLite, hoặc `flush_and_close()` treo vượt `timeout_s=5.0`.
-6. **Cảnh báo `test_b5_no_forbidden_filenames` trên workspace hiện tại:** Khi chạy `pytest tests/atoms/test_arch_guard.py`, nếu thấy `FAIL` tại `test_b5_no_forbidden_filenames` do `d:\Code\nh-router\data\nh_router.db` tồn tại sẵn trên đĩa từ phiên chạy Tray cục bộ (`208,896` bytes, ghi nhận ngày `2026-11-24`), đó là artifact runtime cục bộ — cần di dời/sao lưu tạm trước khi chạy guard test sạch (không xóa mất DB của người dùng khi chưa hỏi).
+6. **Cảnh báo `test_b5_no_forbidden_filenames` trên workspace hiện tại:** Khi chạy `pytest tests/atoms/test_arch_guard.py`, nếu thấy `FAIL` tại `test_b5_no_forbidden_filenames` do `.\data\nh_router.db` tồn tại sẵn trên đĩa từ phiên chạy Tray cục bộ (`208,896` bytes, ghi nhận ngày `2026-11-24`), đó là artifact runtime cục bộ — cần di dời/sao lưu tạm trước khi chạy guard test sạch (không xóa mất DB của người dùng khi chưa hỏi).
 
 ### 8.2. Tình Trạng Triển Khai & Phạm Vi Đã / Chưa Verify (`2026-11-24`)
 
-- **Đã triển khai hoàn tất (`P0–P5` trong `d:\Code\nh-router`):**
+- **Đã triển khai hoàn tất (`P0–P5` trong `.`):**
   - `L0–L4b` mở rộng từ `91 → 99` Micro-Atoms `APPROVED` (bổ sung `L0/log_correlation`, `L1/schema_logging_ddl`, `L1/repo_logs_diagnostics`, `L1/sqlite_log_writer`, tách `L3/log_event_codec` + `L3/log_event_pipeline` tuân thủ trần `B1 <= 250L`, `L4a/cli_logs_diagnostics`, `L4b/http_logs_diagnostics`), `app/config.py`, `app/cli/tray.py`, và `app/main.py` (`AsyncSqliteLogWriter` + JSONL file handlers + `NH_SYS_STARTUP`/`NH_SYS_SHUTDOWN`/`NH_SYS_CAPABILITY_AUDIT` + selective retention & `TRUNCATE` size-cap checkpoint).
-  - Khóa `Zero-Content` (`user_prompt == ""` trên proxy `200/4xx/5xx`, scrub trong migration `0001_logging_v040`), `499 client_disconnected`, `X-Trace-Id` end-to-end, `NH_CTRL_MUTATION` audit trên control-plane + `reveal_key`, và không sửa `ui/` (`Rule B10`) hay `D:\Code\protocol-bridge`.
+  - Khóa `Zero-Content` (`user_prompt == ""` trên proxy `200/4xx/5xx`, scrub trong migration `0001_logging_v040`), `499 client_disconnected`, `X-Trace-Id` end-to-end, `NH_CTRL_MUTATION` audit trên control-plane + `reveal_key`, và không sửa `ui/` (`Rule B10`) hay `<protocol-bridge>`.
 - **Chưa verify ngoài phạm vi tự động / tùy chọn tương lai:**
   - Benchmark tải lớn độc lập `100+ req/s` kéo dài nhiều giờ (đã kiểm chứng đồng thời `12` requests async qua `test_logging_concurrency_e2e.py` với `AsyncSqliteLogWriter` & post-commit SSE ordering).
   - Kiểm chứng crash trực tiếp qua `pythonw.exe` GUI process thực trên Windows Desktop (đã kiểm chứng unit logic `NH_TRAY_CRASH` và `cli_tray_platform` `excepthook` trên CLI/pytest).
   - Migration thử nghiệm trực tiếp lên bản backup DB cục bộ `208,896` bytes trong scratch (đã kiểm chứng migration pre-`v0.4.0` → `19` bảng qua `test_L1_schema_ddl.py` & `test_logging_migration_and_retention.py`).
-  - Các cải tiến tùy chọn đối với `D:\Code\protocol-bridge` (§4 trong `LOGGING-IMPLEMENTATION-PLAN.md`) chưa triển khai trong đợt này.
+  - Các cải tiến tùy chọn đối với `<protocol-bridge>` (§4 trong `LOGGING-IMPLEMENTATION-PLAN.md`) chưa triển khai trong đợt này.

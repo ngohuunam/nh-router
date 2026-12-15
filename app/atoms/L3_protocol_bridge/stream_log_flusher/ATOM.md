@@ -21,5 +21,5 @@ Cung cấp `StreamBridgeError`, `StreamPreByteFailure` (kèm `error_wire_shape` 
 - `ShieldedLogFlusher.flush_once()` đảm bảo idempotent dù gọi nhiều lần; lỗi callback SSE không làm hỏng persistence DB.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_stream_log_flusher.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_stream_log_flusher.py`
 - Passed: `4/4` PASS (`2026-11-27`)

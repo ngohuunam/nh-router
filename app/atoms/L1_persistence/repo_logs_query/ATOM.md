@@ -19,6 +19,6 @@ Truy vấn phân trang `request_logs` (`query_request_logs`) và `turns` (`query
 - `_build_where` thoát `%`, `_`, `\` trong tìm kiếm `LIKE`, ánh xạ `outcome="gate_blocked_only"` -> `gate_blocked_all` và `outcome="200"` -> `status_code = 200`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_logs_query.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_repo_logs_query.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `10/10` (`test_L1_repo_logs_query.py`) PASS
 - Ghi chú: `export_logs` cố định `page_size=200` trên mọi trang và cắt lát phần dư `[: lim - len(items)]` để không dịch chuyển `OFFSET`.

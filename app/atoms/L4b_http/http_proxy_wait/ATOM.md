@@ -24,8 +24,8 @@ Không sửa payload, retry policy, DB hoặc stream bytes. Không còn task ch�
 Lệnh PowerShell offline
 
 ```powershell
-Set-Location D:/Code/nh-router
-C:/Python314/python.exe -m pytest -q tests/atoms/test_L4b_http_proxy_wait.py
+Set-Location .
+python.exe -m pytest -q tests/atoms/test_L4b_http_proxy_wait.py
 ```
 
 - Passed: `6/6` (2026-12-06).

@@ -4,7 +4,7 @@
 
 # nh-router
 
-**Phiên bản `0.8.30` (2026-12-16).** Lịch sử thay đổi xem [CHANGELOG.md](CHANGELOG.md) · đặc tả tổng thể ở [SPEC.md](SPEC.md).
+**Phiên bản `0.8.31` (2026-12-16).** Lịch sử thay đổi xem [CHANGELOG.md](CHANGELOG.md) · đặc tả tổng thể ở [SPEC.md](SPEC.md).
 
 **Proxy định tuyến AI đa giao thức 4×4, Agent-First, minh bạch chi phí** cho các coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Gemini CLI, Hermes...).
 
@@ -30,12 +30,12 @@ flowchart LR
 
 ## Cài đặt & khởi chạy nhanh
 
-Yêu cầu: Python `>= 3.11`, gói `protocol-bridge 1.0.0` tại `D:\Code\protocol-bridge`, Node `^22.12.0 || ^24.0.0 || >=26.0.0` (khuyến nghị 24 LTS) để build Web UI từ source.
+Yêu cầu: Python `>= 3.11`, gói `protocol-bridge 1.0.0` tại `<protocol-bridge>`, Node `^22.12.0 || ^24.0.0 || >=26.0.0` (khuyến nghị 24 LTS) để build Web UI từ source.
 
 ```powershell
 # 1. Cài đặt (protocol-bridge là thư viện nội bộ, cài editable)
-pip install -e D:\Code\protocol-bridge
-pip install -e D:\Code\nh-router
+pip install -e <protocol-bridge>
+pip install -e .
 
 # 2. Build Web UI lần đầu (ui/dist/ không track trong git)
 cd ui; npm install; npm run build; cd ..
@@ -91,16 +91,16 @@ Cửa sổ log nổi (chỉ đọc): `nhctl flying-logs` hoặc menu tray — b�
 
 ```powershell
 # Guard kiến trúc + đặc tả (< 10s)
-C:\Python314\python.exe -m pytest -v tests/test_design_spec.py tests/atoms/test_arch_guard.py
+python.exe -m pytest -v tests/test_design_spec.py tests/atoms/test_arch_guard.py
 
 # CLI parity: bản đồ atom, schema lệnh, chẩn đoán
-C:\Python314\python.exe -m app.cli --json map
-C:\Python314\python.exe -m app.cli --json schema
-C:\Python314\python.exe -m app.cli --json doctor
+python.exe -m app.cli --json map
+python.exe -m app.cli --json schema
+python.exe -m app.cli --json doctor
 
 # Web UI
 cd ui; npx vitest run; npm run build; cd ..
 
 # Toàn bộ backend + integration + E2E (bỏ B10 khi vừa sửa ui/)
-C:\Python314\python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/ -k "not test_b10_ui_untouched"
+python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/ -k "not test_b10_ui_untouched"
 ```

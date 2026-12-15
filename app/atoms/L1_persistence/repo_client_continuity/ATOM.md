@@ -24,6 +24,6 @@ Lưu cấu hình continuity riêng trong vòng đời một hàng `clients`. C�
 - Revision ngẫu nhiên ngay khi tạo và khi nâng cấp từ DB cũ. Không tái dùng revision khi xóa rồi tạo lại cùng ID.
 
 ## 4. Kiểm chứng
-- Command: `C:\Python314\python.exe -m pytest -q tests/atoms/test_L1_repo_client_continuity.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -q tests/atoms/test_L1_repo_client_continuity.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `31/31` kiểm thử atom, gồm đối chiếu danh mục DB và snapshot trước khi đổi thời lượng đệm. B10 kiểm riêng theo kế hoạch P10.
 - Đã kiểm tra với SQLite tạm, gồm nâng cấp DB cũ, ghi đồng thời, rollback, snapshot sau khi khởi động lại và xóa qua draft. Chưa triển khai hoặc kiểm tra trên DB live.

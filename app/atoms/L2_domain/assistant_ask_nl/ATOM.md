@@ -24,5 +24,5 @@ Xuất khẩu tường minh trong `__init__.py` (`__all__`):
 - **Không bịa ID:** Mọi tên template/leg/client phải khớp catalog/state thật trong DB; không tồn tại hoặc mơ hồ trả `clarification`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_assistant_ask_nl.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_assistant_ask_nl.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `7/7` (`test_L2_assistant_ask_nl.py`) (`atom.py` `93` lines)

@@ -22,5 +22,5 @@ Cung cấp lệnh CLI Agent-First `nhctl logs sessions --json` (tổng hợp phi
 - Tham số sai (`--page <= 0`, `--limit <= 0`, `--offset < 0`, `--sort-by` / `--sort-dir` / `--session-scope` / `--min-session-requests` / `--min-session-cost-vnd` không hợp lệ) ném `CliCommandError(EXIT_VALIDATION, ...)`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_logs_sessions.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4a_cli_logs_sessions.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `2/2` (`test_L4a_cli_logs_sessions.py`) PASS

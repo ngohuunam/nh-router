@@ -20,6 +20,6 @@ Chuẩn hóa đường dẫn DB (`resolve_db_path`, URI `file:` và `:memory:`),
 - Kết nối `:memory:` dùng `_nh_mem_lock` riêng trên instance, không rò rỉ `_DB_LOCKS`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_sqlite_lock_registry.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_sqlite_lock_registry.py`
 - Passed: `2/2` (`test_L1_sqlite_lock_registry.py`) (`atom.py` 144` lines)
 - Chưa verify: Chạy kèm `test_arch_guard.py` sau khi Worker 2B/2C hoàn tất.

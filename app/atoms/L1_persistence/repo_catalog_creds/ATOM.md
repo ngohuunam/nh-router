@@ -21,5 +21,5 @@ Quản lý `leg_credentials` (`add_leg_credential`, `clone_leg_credential`, `clo
 - `update_leg_credential` (khi hạ/xóa `max_requests_per_turn`) và `delete_leg_credential` gọi `validate_cred_turn_limit_ceiling_removal` để chặn xóa trần duy nhất nếu leg cha đang bật `turn_limit -> stop|return_400`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_catalog_creds.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_repo_catalog_creds.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `8/8` (`test_L1_repo_catalog_creds.py`)

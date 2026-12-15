@@ -28,7 +28,7 @@ Kiểm tra đặc tả và kiến trúc trên baseline đầu phiên đạt **25
 ```powershell
 # Trích xuất phụ lục theo hướng dẫn, rồi chạy cả 10 ca trên HEAD.
 & $py -B -m pytest -p no:cacheprovider -q --tb=short $repro
-C:\Python314\python.exe -B -m pytest -p no:cacheprovider -q --tb=short tests/test_design_spec.py tests/atoms/test_arch_guard.py
+python.exe -B -m pytest -p no:cacheprovider -q --tb=short tests/test_design_spec.py tests/atoms/test_arch_guard.py
 ```
 
 ## Chạy bằng DSH Autopilot
@@ -115,7 +115,7 @@ Những điểm trên là yêu cầu đối chiếu bổ sung cho phiên code m�
 ```powershell
 # Từ thư mục gốc. Chạy lại ca đã chọn sau khi sửa trong phiên có $repro và $case.
 & $py -B -m pytest -p no:cacheprovider -q --tb=short $repro -k "test_${case}_"
-C:\Python314\python.exe -B -m pytest -q tests/atoms/test_arch_guard.py tests/test_design_spec.py
+python.exe -B -m pytest -q tests/atoms/test_arch_guard.py tests/test_design_spec.py
 git diff --check
 git status --short
 ```

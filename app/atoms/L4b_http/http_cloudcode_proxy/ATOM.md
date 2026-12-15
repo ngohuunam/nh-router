@@ -18,5 +18,5 @@ Cung cấp FastAPI router cho CloudCode (`/v1internal:*`), AICode (`/v1alpha:*`,
 - `Tx: none`, không import `sqlite3`, `<= 120` dòng (`Rule B1`, `B4`, `B6`).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_cloudcode_proxy.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4b_http_cloudcode_proxy.py tests/atoms/test_arch_guard.py`
 - Passed: `1/1` (`test_L4b_http_cloudcode_proxy.py`)

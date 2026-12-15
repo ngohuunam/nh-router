@@ -5,7 +5,7 @@
 > Đối với Backend greenfield `v0.3.0` (đang chuẩn bị triển khai `0/33` atoms), hãy đọc [`app/AGENTS.md`](../app/AGENTS.md), [`docs/BACKEND-REBUILD-PLAN.md`](BACKEND-REBUILD-PLAN.md) và [`docs/backend/ATOM-DEV-GUIDE.md`](backend/ATOM-DEV-GUIDE.md).
 
 > **Phiên bản:** `0.2.0` | **Cập nhật:** `2026-11-22`
-> **Kiến trúc:** Micro-Atom (`A1`–`A8` tại `d:\Code\nh-router\docs\ATOMIC-ARCHITECTURE-RULES.md`) + CLI Agent-First (`nhctl`)
+> **Kiến trúc:** Micro-Atom (`A1`–`A8` tại `.\docs\ATOMIC-ARCHITECTURE-RULES.md`) + CLI Agent-First (`nhctl`)
 
 ---
 
@@ -13,20 +13,20 @@
 
 ### Chạy kiểm thử toàn bộ Backend + Architecture Guard (28/28 PASS đo 2026-11-22)
 ```powershell
-cd d:\Code\nh-router
+cd .
 python -m pytest -v
 ```
 
 ### Build & kiểm thử Frontend (33 files · `96/96` Vitest PASS, `ui/dist/` built in `2.00s` đo 2026-11-22)
 ```powershell
-cd d:\Code\nh-router\ui
+cd .\ui
 npx vitest run
 npm run build
 ```
 
 ### Khởi chạy Daemon FastAPI (`127.0.0.1:8000`)
 ```powershell
-cd d:\Code\nh-router
+cd .
 nhctl serve
 ```
 
@@ -43,12 +43,12 @@ nhctl state show --json
 
 | Tầng | Đường dẫn tuyệt đối | Giới hạn dòng | Trách nhiệm |
 |---|---|---|---|
-| DB & Security | `d:\Code\nh-router\app\db\db_atoms\*.py` | `≤ 250` | DDL 13+3 bảng, AEAD crypto, SSRF guard, `RoutingSnapshot`, repo (`Tx: participant`), purge 60d (`Tx: owner`) |
-| Core Auth/Classify/Gate/Error/Draft/Catalog/Billing/Assistant | `d:\Code\nh-router\app\core\*_atoms\*.py` | `≤ 250` | 4-Principal RBAC, phân loại 4 loại request, Cổng AND, Error Script 6 lớp, Draft/Commit/Undo, CRUD trực tiếp, Billing VND/USD, `⌘K` |
-| Facades Core | `d:\Code\nh-router\app\core\control_plane.py`, `routing_engine.py` | `≤ 100` | Điều phối 22 tools (`SKILL.md`) và Data Plane auth/profile |
-| Protocol & Upstream Adapters | `d:\Code\nh-router\app\adapters\norm_atoms\*.py`, `upstream_atoms\*.py` | `≤ 250` | Dịch OpenAI/Anthropic/Responses, B95 stream slot, B94 heartbeat, error script failover, attempt logger |
-| Thin HTTP API Adapters | `d:\Code\nh-router\app\api\api_*.py` | `≤ 120` | Map HTTP ↔ Core/DB, CSRF Same-Origin, SSE ticket |
-| CLI `nhctl` | `d:\Code\nh-router\app\cli\cli_atoms\*.py` | `≤ 250` | 100% tính năng qua CLI `--json` + Semantic Exit Codes (`0,2,3,4,5,6,7`) + Dual-Mode reload |
+| DB & Security | `.\app\db\db_atoms\*.py` | `≤ 250` | DDL 13+3 bảng, AEAD crypto, SSRF guard, `RoutingSnapshot`, repo (`Tx: participant`), purge 60d (`Tx: owner`) |
+| Core Auth/Classify/Gate/Error/Draft/Catalog/Billing/Assistant | `.\app\core\*_atoms\*.py` | `≤ 250` | 4-Principal RBAC, phân loại 4 loại request, Cổng AND, Error Script 6 lớp, Draft/Commit/Undo, CRUD trực tiếp, Billing VND/USD, `⌘K` |
+| Facades Core | `.\app\core\control_plane.py`, `routing_engine.py` | `≤ 100` | Điều phối 22 tools (`SKILL.md`) và Data Plane auth/profile |
+| Protocol & Upstream Adapters | `.\app\adapters\norm_atoms\*.py`, `upstream_atoms\*.py` | `≤ 250` | Dịch OpenAI/Anthropic/Responses, B95 stream slot, B94 heartbeat, error script failover, attempt logger |
+| Thin HTTP API Adapters | `.\app\api\api_*.py` | `≤ 120` | Map HTTP ↔ Core/DB, CSRF Same-Origin, SSE ticket |
+| CLI `nhctl` | `.\app\cli\cli_atoms\*.py` | `≤ 250` | 100% tính năng qua CLI `--json` + Semantic Exit Codes (`0,2,3,4,5,6,7`) + Dual-Mode reload |
 
 ---
 

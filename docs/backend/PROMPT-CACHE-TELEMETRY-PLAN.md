@@ -1,6 +1,6 @@
 # Kế hoạch triển khai Prompt Cache Telemetry theo session
 
-Lập ngày 14/12/2026 tại `D:\Code\nh-router`. Trạng thái **đề xuất**, chưa triển khai. Đường dẫn tính từ repo root. Mỗi session mới chỉ cần phần đầu đến hết “Quy ước chung”, mục S tương ứng và dòng bàn giao gần nhất. Không cần sao chép hội thoại hoặc đọc lại log live.
+Lập ngày 14/12/2026 tại `.`. Trạng thái **đề xuất**, chưa triển khai. Đường dẫn tính từ repo root. Mỗi session mới chỉ cần phần đầu đến hết “Quy ước chung”, mục S tương ứng và dòng bàn giao gần nhất. Không cần sao chép hội thoại hoặc đọc lại log live.
 
 ## Điểm bắt đầu
 
@@ -11,7 +11,7 @@ Lập ngày 14/12/2026 tại `D:\Code\nh-router`. Trạng thái **đề xuất**
 Dán cùng một prompt vào mỗi **session mới** trong dự án. Đọc bảng từ trên xuống, mỗi lần làm đúng một phần. Có thể thay “phần tiếp theo” bằng mã cụ thể để tiếp tục một phần dở dang.
 
 ```text
-Triển khai phần tiếp theo trong D:\Code\nh-router\docs\backend\PROMPT-CACHE-TELEMETRY-PLAN.md. Đọc quy ước chung, dòng bàn giao và đúng mục S đầu tiên chưa xong. Kiểm tra điều kiện đầu vào trên working tree, làm đúng một phần, test và cập nhật bảng cùng dòng bàn giao trong file này rồi dừng. Không tự commit, push, sửa DB live hay gọi provider.
+Triển khai phần tiếp theo trong .\docs\backend\PROMPT-CACHE-TELEMETRY-PLAN.md. Đọc quy ước chung, dòng bàn giao và đúng mục S đầu tiên chưa xong. Kiểm tra điều kiện đầu vào trên working tree, làm đúng một phần, test và cập nhật bảng cùng dòng bàn giao trong file này rồi dừng. Không tự commit, push, sửa DB live hay gọi provider.
 ```
 
 | Xong | Mã | Phạm vi phiên | Điều kiện hoàn thành |
@@ -39,11 +39,11 @@ Triển khai phần tiếp theo trong D:\Code\nh-router\docs\backend\PROMPT-CACH
 - Theo B1–B10 và TDD của repo. Mỗi phần có source tự hoàn thành bump SemVer từ bản đang có, đồng bộ docs/changelog, manifests, native và build UI theo `AGENTS.md`. Chạy test liên quan, guard và design spec. Ghi rõ giới hạn kiểm chứng. Chỉ đánh dấu `[x]` khi có test thực pass và hoàn tất yêu cầu của phần đó. Nếu một phần phát sinh quá rộng, ghi điểm dừng vào bàn giao, tiếp tục cùng mã ở session mới.
 
 ```powershell
-Set-Location D:\Code\nh-router
+Set-Location .
 git status --short
-C:\Python314\python.exe -m pytest -q tests/atoms/test_arch_guard.py tests/test_design_spec.py
+python.exe -m pytest -q tests/atoms/test_arch_guard.py tests/test_design_spec.py
 # Với phần sửa source, sau khi đồng bộ version
-Push-Location D:\Code\nh-router\ui
+Push-Location .\ui
 npm run build
 Pop-Location
 ```
@@ -128,8 +128,8 @@ Trong JSON, tỷ lệ là số từ 0 đến 1 trừ trường có hậu tố `_
 **Làm** Thêm `nhctl logs cache` hỗ trợ text và JSON, filter client/leg, cutoff và threshold. Mặc định báo tổng hợp. Đề xuất `--group-by` theo một chiều của S05, `--session` để xem các cặp liền trước và `--limit` để giới hạn chi tiết. Hiện số mẫu, độ phủ, phạm vi đã quan sát và lý do `unknown`. Với credential, dùng bí danh cục bộ trong báo cáo. Không in HMAC hay payload thô. Dành hai phần JSON `diagnostics` và `guard` cho S07 và S08. Cập nhật CLI help, hướng dẫn vận hành và [cẩm nang điều tra](../investigations/INVESTIGATION-GUIDE.md). Các lệnh dưới đây là giao diện đề xuất sau S06, chỉ dùng ID sự cố làm ví dụ.
 
 ```powershell
-Set-Location D:\Code\nh-router
-C:\Python314\python.exe -m app.cli --json logs cache --client cli-dsh --leg XING-8 --until 2026-12-13T23:02:40+07:00 --threshold 45
+Set-Location .
+python.exe -m app.cli --json logs cache --client cli-dsh --leg XING-8 --until 2026-12-13T23:02:40+07:00 --threshold 45
 nhctl logs cache --client cli-dsh --group-by leg --threshold 45
 nhctl logs cache --client cli-dsh --session <session_id> --limit 20 --json
 ```

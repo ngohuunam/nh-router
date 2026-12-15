@@ -19,5 +19,5 @@ Xác thực token client mặt phẳng dữ liệu (`ProxyAuthError`, `extract_p
 - `ClosingStreamingResponse.stream_response` luôn gọi `await aclose()` (hoặc `close()`, kèm `close()` cho sync iterator gốc) trong `finally` được bảo vệ bởi `anyio.CancelScope(shield=True)` kể cả khi `send()` bị hủy (`CancelledError`).
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_proxy_auth.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4b_http_proxy_auth.py`
 - Passed: `5/5` PASS (`atom.py`: `120` lines)

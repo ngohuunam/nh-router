@@ -5,7 +5,7 @@
 | Ngày xảy ra và điều tra | 14/12/2026, các giờ dưới đây theo UTC+7 |
 | Request | `req-776da6362f3748a7995027cdc8f4f5eb` · RL 45209 · ATT 56547–56548 · diagnostic 131436–131440 |
 | Session / Turn | `session-f41f5035-8caf-476b-8a60-15d3a4cce66b` / `turn_18_dddb24d5` |
-| Tuyến | `cli-dsh` / `tpl-dsh` / `XING-8` (`prov-xingchi-api`, `gpt-6.3-astra`) → `KEYRUO-1` |
+| Tuyến | `cli-dsh` / `tpl-dsh` / `XING-8` (`prov-example-relay`, `gpt-6.3-astra`) → `KEYRUO-1` |
 | Sự kiện | `DEBUG` / `routing_gate` / `NH_GATE_BLOCKED_LEG` · HTTP cuối 200 |
 | Phiên bản | Snapshot 100, đối chiếu source 0.8.11, chưa xác minh binary live |
 | Phán quyết | `EXPECTED_ROUTING_BEHAVIOR` |
@@ -19,7 +19,7 @@ Gate chạy lúc **15:14:38.901**. Dữ liệu cho thấy key A đã bị tắt,
 Các timestamp `ts_utc` trong kết quả là UTC. `leg_credentials.status` phản ánh thời điểm truy vấn và có thể đã đổi sau sự cố.
 
 ```powershell
-Set-Location D:\Code\nh-router
+Set-Location .
 @'
 import sqlite3
 c = sqlite3.connect('file:data/nh_router.db?mode=ro', uri=True)
@@ -40,7 +40,7 @@ for row in c.execute('''select r.id,r.session_id=(select session_id from request
  from request_logs r join request_attempts a on r.id=a.request_log_id where r.id between 45177 and 45319
  and (r.session_id=(select session_id from request_logs where id=45209) or (r.id>=45189 and a.leg_id='XING-8')) order by a.id'''):
     print(row)
-'@ | C:\Python314\python.exe -
+'@ | python.exe -
 ```
 
 ## 3. Số liệu thực đo và chuỗi lân cận
@@ -86,6 +86,6 @@ Audit 1193 liệt kê trường cập nhật, không lưu giá trị trước/sa
 ## 9. Kiểm chứng offline
 
 ```powershell
-Set-Location D:\Code\nh-router
-C:\Python314\python.exe -m pytest -q tests/test_design_spec.py
+Set-Location .
+python.exe -m pytest -q tests/test_design_spec.py
 ```

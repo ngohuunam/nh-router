@@ -38,10 +38,10 @@ Leg free = provider hoặc model có chữ `free` (`prov-*-free`, `*-free`) ho�
 | Provider id | Tên / base_url | Protocol | Trạng thái | Model dùng bởi leg | Giới hạn thật **đã xác minh** | Nguồn | Mức tin cậy |
 |---|---|---|---|---|---|---|---|
 | `prov-cline` | Cline · `https://api.cline.bot/api/v1` | `openai` | `paused` | `cline-pass/deepseek-v4.1-flash-1017` | output **393216**, context **1048576** (max input 1048576) | Catalog ClinePass `catalog.generated.ts` (cline/cline commit `df56020eed56a6f375e39f04746968d41d0b4df6`, entry `cline-pass/deepseek-v4.1-flash-1017`), khoá `maxTokens`/`contextWindow`/`maxInputTokens` | Đã xác minh |
-| `prov-api-trungdungth-top` | api.trungdungth.top · `https://api.trungdungth.top` | `openai_responses` | `active` | `deepseek-v4.1-flash` | output **393216**, context **1000000** | `api-docs.deepseek.com/api/create-chat-completion` ("between 1 and 384K (393216)"); `models.dev` deepseek-flash `output 393216`; đỉnh thực đo 36.630 token | Đã xác minh |
-| `prov-apikey-fan` | Apikey.fan · `https://api.apikey.fan` | `openai_responses` | `active` | `deepseek-flash-economy` | output **393216**, context **1000000** | Trang catalog của chính apikey.fan: "deepseek-flash — 1M context and 384K max output"; `models.dev` | Đã xác minh |
-| `prov-xingchi-api` | Xingchi Api · `https://api.xingchiapi.com` | `openai_responses` | `active` | `gpt-6.3-astra` | **chưa rõ** (khai hiện tại 512000 hoặc 1000000). Vendor OpenAI ghi 128000 output / 1050000 ctx / 922000 input | `developers.openai.com/api/docs/models/gpt-6.3-astra` **xung đột** với relay: đã nhận `requested_max_output` 218000 (XING-9) và 215000 (XING-8, 402 request) rồi trả 200 | Xung đột — giữ nguyên |
-| `prov-keyruo-com` | keyruo.com · `https://api.keyruo.com` | `openai_responses` | `active` | `gpt-6.3-astra` | **chưa rõ** (như trên; KEYRUO-2 từng nhận 218000 → 200) | như XING | Xung đột — giữ nguyên |
+| `prov-example-relay` | api.example-relay.invalid · `https://api.example-relay.invalid` | `openai_responses` | `active` | `deepseek-v4.1-flash` | output **393216**, context **1000000** | `api-docs.deepseek.com/api/create-chat-completion` ("between 1 and 384K (393216)"); `models.dev` deepseek-flash `output 393216`; đỉnh thực đo 36.630 token | Đã xác minh |
+| `prov-example-relay` | Apikey.fan · `https://api.example-relay.invalid` | `openai_responses` | `active` | `deepseek-flash-economy` | output **393216**, context **1000000** | Trang catalog của chính example-relay.invalid: "deepseek-flash — 1M context and 384K max output"; `models.dev` | Đã xác minh |
+| `prov-example-relay` | Xingchi Api · `https://api.example-relay.invalid` | `openai_responses` | `active` | `gpt-6.3-astra` | **chưa rõ** (khai hiện tại 512000 hoặc 1000000). Vendor OpenAI ghi 128000 output / 1050000 ctx / 922000 input | `developers.openai.com/api/docs/models/gpt-6.3-astra` **xung đột** với relay: đã nhận `requested_max_output` 218000 (XING-9) và 215000 (XING-8, 402 request) rồi trả 200 | Xung đột — giữ nguyên |
+| `prov-example-relay` | example-relay.invalid · `https://api.example-relay.invalid` | `openai_responses` | `active` | `gpt-6.3-astra` | **chưa rõ** (như trên; KEYRUO-2 từng nhận 218000 → 200) | như XING | Xung đột — giữ nguyên |
 | `prov-antitools` | antitools · `http://127.0.0.1:8045` | `gemini_v1beta` | `paused` | `gemini-4-argon-medium`, `gemini-3.8-flash-low` | **chưa rõ**. `models.dev`: `gemini-4-argon` output **32768**, `gemini-3.8-flash` output **65536** | `models.dev/api.json`; không có catalog riêng của antitools, endpoint local đang không chạy (connection refused) | Không xác minh được |
 
 > 33 provider còn lại đều thuộc nhóm free (`prov-*-free`) và nằm ngoài phạm vi tài liệu này (§1.3).
@@ -53,21 +53,21 @@ Leg free = provider hoặc model có chữ `free` (`prov-*-free`, `*-free`) ho�
 | Leg | Provider / model | `max_output` | `allow_output_up_to` | `max_context` | `allow_context_up_to` | Đỉnh output thực đo | Trạng thái cổng 32768 |
 |---|---|---|---|---|---|---|---|
 | `CLI-1` | `prov-cline` / `cline-pass/deepseek-v4.1-flash-1017` | 393216 | 393216 | 1048576 | 1048576 | 15115 | Provider `paused` (không đổi) |
-| `td-1` | `prov-api-trungdungth-top` / `deepseek-v4.1-flash` | 393216 | 393216 | 1000000 | 1000000 | 7436 | OK |
+| `td-1` | `prov-example-relay` / `deepseek-v4.1-flash` | 393216 | 393216 | 1000000 | 1000000 | 7436 | OK |
 | `td-2` | như trên | 393216 | 393216 | 1000000 | 1000000 | 36630 | OK |
 | `td-3` | như trên | 393216 | 393216 | 1000000 | 1000000 | (chưa có ca 200) | OK |
-| `FAN-1` | `prov-apikey-fan` / `deepseek-flash-economy` | 393216 | 393216 | 1000000 | 1000000 | 11056 | OK |
+| `FAN-1` | `prov-example-relay` / `deepseek-flash-economy` | 393216 | 393216 | 1000000 | 1000000 | 11056 | OK |
 | `FAN-2` | như trên | 393216 | 393216 | 1000000 | 1000000 | (chưa có) | OK |
 | `FAN-3` | như trên | 393216 | 393216 | 1000000 | 1000000 | 17549 | OK |
 | `FAN-4` | như trên | 393216 | 393216 | 1000000 | 1000000 | 2346 | OK |
 | `FAN-5` | như trên | 393216 | 393216 | 1000000 | 1000000 | 7429 | OK |
 | `FAN-6` | như trên | 393216 | 393216 | 1000000 | 1000000 | (chưa có) | OK |
-| `XING-1` | `prov-xingchi-api` / `gpt-6.3-astra` | 512000 | 512000 | 1000000 | 1000000 | 3935 | OK |
+| `XING-1` | `prov-example-relay` / `gpt-6.3-astra` | 512000 | 512000 | 1000000 | 1000000 | 3935 | OK |
 | `XING-2` | như trên | 512000 | 512000 | 1000000 | 1000000 | (không có key) | Chặn: thiếu key/OAuth |
 | `XING-7` | như trên | 1000000 | 1000000 | 1000000 | 1000000 | 1414 | OK |
 | `XING-8` | như trên | 512000 | 512000 | 1000000 | 1000000 | 10035 | OK |
 | `XING-9` | như trên | 512000 | 512000 | 1000000 | 1000000 | 3708 | OK |
-| `KEYRUO-1` | `prov-keyruo-com` / `gpt-6.3-astra` | 512000 | 512000 | 512000 | 512000 | — | OK |
+| `KEYRUO-1` | `prov-example-relay` / `gpt-6.3-astra` | 512000 | 512000 | 512000 | 512000 | — | OK |
 | `KEYRUO-2` | như trên | 512000 | 512000 | 512000 | 512000 | 2500 | OK |
 | `KEYRUO-3` | như trên | 1000000 | 1000000 | 1000000 | 1000000 | — | OK |
 | `ANT-1` | `prov-antitools` / `gemini-4-argon-medium` | 65536 | 65536 | 218000 | 218000 | — | Chặn: provider `paused` |
@@ -80,9 +80,9 @@ Chuỗi Hermes phần non-free: `XING-7 → KEYRUO-3 → td-3 → FAN-3` (các c
 | Provider | Tra ở đâu | Ghi chú |
 |---|---|---|
 | `prov-cline` | `https://github.com/cline/cline` → `sdk/packages/llms/src/catalog/catalog.generated.ts` (raw: `raw.githubusercontent.com/cline/cline/<commit>/sdk/packages/llms/src/catalog/catalog.generated.ts`) | Tìm entry theo `model_id`; các khoá `contextWindow`, `maxInputTokens`, `maxTokens` |
-| `prov-apikey-fan` | `https://apikey.fan/en/model` (trang danh mục; trang chi tiết từng model có thể 404) | Trang danh mục công bố "1M context and 384K max output" |
-| `prov-api-trungdungth-top` | `https://api-docs.deepseek.com/api/create-chat-completion` (vendor) + `https://models.dev/api.json` | Relay không công bố giới hạn riêng ⇒ dùng trần của model gốc |
-| `prov-xingchi-api`, `prov-keyruo-com` | `https://developers.openai.com/api/docs/models/gpt-6.3-astra` (vendor) + log thực tế | **Bắt buộc** đối chiếu chéo log: nếu relay đã nhận giá trị > trần vendor mà vẫn 200 ⇒ kết luận "chưa rõ" |
+| `prov-example-relay` | `https://example-relay.invalid/en/model` (trang danh mục; trang chi tiết từng model có thể 404) | Trang danh mục công bố "1M context and 384K max output" |
+| `prov-example-relay` | `https://api-docs.deepseek.com/api/create-chat-completion` (vendor) + `https://models.dev/api.json` | Relay không công bố giới hạn riêng ⇒ dùng trần của model gốc |
+| `prov-example-relay`, `prov-example-relay` | `https://developers.openai.com/api/docs/models/gpt-6.3-astra` (vendor) + log thực tế | **Bắt buộc** đối chiếu chéo log: nếu relay đã nhận giá trị > trần vendor mà vẫn 200 ⇒ kết luận "chưa rõ" |
 | `prov-antitools` | `https://models.dev/api.json` mục `google` | Không có catalog riêng; alias có hậu tố effort (`-medium`, `-low`) nên cần xác minh mapping trước khi đổi |
 | Bất kỳ provider mới | 1) trang model/catalog của chính provider; 2) `models.dev/api.json` theo provider key; 3) docs vendor của model gốc; 4) log 200 của chính leg | Ghi nguồn + ngày vào bảng §2 ngay khi xác minh |
 
@@ -102,8 +102,8 @@ Chuỗi Hermes phần non-free: `XING-7 → KEYRUO-3 → td-3 → FAN-3` (các c
 ### A. Đo đỉnh output/input thực tế (read-only)
 
 ```powershell
-cd d:\Code\nh-router
-C:\Python314\python.exe -B -X utf8 -c "import sqlite3; from pathlib import Path; c=sqlite3.connect(Path('data/nh_router.db').as_uri()+'?mode=ro&immutable=1',uri=True); c.row_factory=sqlite3.Row; [print(dict(r)) for r in c.execute(\"select leg_id,model_id,requested_max_output,output_tokens,status_code,timestamp from request_logs where status_code=200 and leg_id=?\", ('<LEG_ID>',))]"
+cd .
+python.exe -B -X utf8 -c "import sqlite3; from pathlib import Path; c=sqlite3.connect(Path('data/nh_router.db').as_uri()+'?mode=ro&immutable=1',uri=True); c.row_factory=sqlite3.Row; [print(dict(r)) for r in c.execute(\"select leg_id,model_id,requested_max_output,output_tokens,status_code,timestamp from request_logs where status_code=200 and leg_id=?\", ('<LEG_ID>',))]"
 ```
 
 ### B. Sửa khai báo leg (atomic, publish nóng)
@@ -125,7 +125,7 @@ Chạy khối script trong [INV-20261215-006](../investigations/cases/INV-202612
 |---|---|---|---|---|
 | `2026-12-15` | `CLI-1` | `max_output`, `allow_output_up_to` | 512000 → 393216 | Catalog ClinePass `df56020` |
 | `2026-12-15` | `CLI-1` | `max_context`, `allow_context_up_to` | 512000 → 1048576 | Catalog ClinePass `df56020` (`contextWindow`/`maxInputTokens`) |
-| `2026-12-15` | `FAN-1` … `FAN-6` | `max_output`, `allow_output_up_to` | 512000 → 393216 | apikey.fan catalog "384K max output" + docs DeepSeek + `models.dev` |
+| `2026-12-15` | `FAN-1` … `FAN-6` | `max_output`, `allow_output_up_to` | 512000 → 393216 | example-relay.invalid catalog "384K max output" + docs DeepSeek + `models.dev` |
 | `2026-12-15` | `td-1`, `td-2`, `td-3` | `max_output`, `allow_output_up_to` | 512000 → 393216 | docs DeepSeek + `models.dev` |
 
 ## 8. Chưa xác minh / cần quyết

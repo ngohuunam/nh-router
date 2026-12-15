@@ -19,6 +19,6 @@ Phân tích câu lệnh ngôn ngữ tự nhiên VI/EN thành chuỗi thao tác n
 - Chặn bật/tắt/xóa client trực tiếp từ trợ lý nháp.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_assistant_nl_ops_parser.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_assistant_nl_ops_parser.py`
 - Passed: `2/2` (`test_L2_assistant_nl_ops_parser.py`) (`atom.py` 184` lines)
 - Chưa verify: Chạy kèm `test_arch_guard.py` sau khi Worker 2B/2C hoàn tất.

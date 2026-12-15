@@ -49,7 +49,7 @@ Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x crede
 - Không bao giờ làm rò rỉ slot semaphore khi timeout/lỗi/hủy; giữ nguyên casing `AttemptTrace.headers` cho `RouterConformanceHarness`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_upstream_http_executor.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L3_upstream_http_executor.py tests/atoms/test_arch_guard.py`
 - Passed: `28/28` (`test_L3_upstream_http_executor.py`) PASS (`2026-11-29`), `atom.py` `250` dòng (`<= 250`) sau bản vá BUG-01 `2026-12-15`.
 - Đã verify: Live TCP `AsyncHTTPTransport` với `mock_lab` External (`39/39`) và `RouterConformanceHarness` (`7/7 + RC11`).
 

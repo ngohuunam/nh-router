@@ -33,6 +33,6 @@ Thực thi toàn bộ CRUD SQLite cho danh mục upstream (`providers`, `legs`, 
 - `rotate_client_token` chặn nếu client bị tắt (`enabled == 0`); `delete_client` chặn nếu `enabled == 1` hoặc `is_internal == 1`; `update_client` chặn tắt hoặc đổi tên `is_internal == 1`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_catalog_clients.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_repo_catalog_clients.py tests/atoms/test_arch_guard.py`
 - Passed: `9/9` (`test_L1_repo_catalog_clients.py`)
 - Chưa verify: Tương tác thực tế với `L2_domain`, `L4a_cli`, `L4b_http` và `validate_capability_layers(..., strict_config=True)`.

@@ -19,6 +19,6 @@ Cung cấp 3 công cụ đọc (`get_route_state`, `list_catalog`, `get_leg_stat
 - `list_catalog` xóa sạch `secret_ciphertext` và `oauth_refresh_ciphertext` trước khi trả kết quả.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_draft_ops_read.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L2_draft_ops_read.py`
 - Passed: `2/2` (`test_L2_draft_ops_read.py`) (`atom.py` `247` lines)
 - Chưa verify: Chạy kèm `test_arch_guard.py` sau khi M2/M3/M4 hoàn tất.

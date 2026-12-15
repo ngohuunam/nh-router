@@ -21,5 +21,5 @@ Chuẩn hóa đường dẫn proxy đầu vào thích ứng (`normalize_proxy_pa
 - Request vốn đã chuẩn không có thêm header `x-nh-adapted-path`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4b_http_proxy_path_adapter.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4b_http_proxy_path_adapter.py`
 - Passed: `72/72` PASS (`atom.py`: `114` lines)

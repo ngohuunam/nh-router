@@ -15,3 +15,11 @@ data/
 *.lnk
 /desktop/flying-logs/target/
 
+# Local reports & caches (public-repo prep 2026-12-16)
+reports/
+.ruff_cache/
+.dsh-graphify-mcp/
+.env.*
+!.env.example
+*.pem
+*.key

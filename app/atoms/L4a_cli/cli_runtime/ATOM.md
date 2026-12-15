@@ -39,6 +39,6 @@ Runtime cốt lõi của CLI Agent-First (`nhctl` / `python -m app.cli`):
 - `Tx: none`: không gọi `.commit()`/`.rollback()` trực tiếp trong `cli_runtime` (`B6`).
 
 ## 4. Kết Quả Kiểm Chứng (Cập nhật tại Bước 5)
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L4a_cli_runtime.py tests/atoms/test_arch_guard.py`
+- Command: `python.exe -m pytest -v tests/atoms/test_L4a_cli_runtime.py tests/atoms/test_arch_guard.py`
 - Passed: `14/14` (`test_L4a_cli_runtime.py`) PASS (`atom.py`: `142` lines)
 - Ghi chú: `cli_tray_app` cung cấp thêm subcommand `nhctl tray`.

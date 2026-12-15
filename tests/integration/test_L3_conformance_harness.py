@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Sequence, Tuple, Union
@@ -11,7 +12,7 @@ import httpx
 import pytest
 from cryptography.fernet import Fernet
 
-PB_TESTS_DIR = Path(r"D:\Code\protocol-bridge\tests")
+PB_TESTS_DIR = Path(os.environ.get("NH_PROTOCOL_BRIDGE_DIR") or (Path(__file__).resolve().parents[2].parent / "protocol-bridge")) / "tests"
 if str(PB_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(PB_TESTS_DIR))
 

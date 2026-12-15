@@ -8,7 +8,7 @@
 - Đạt 2.401 ca Python gồm B1–B9, thiết kế, phiên bản và E2E. Nhóm phục hồi 374/374 nằm trong suite này. Chạy thêm trong RAM đạt 48/48 ca hồ sơ mới và 96/96 ca ASGI.
 - Đạt 251/251 ca Vitest, build Web thành công, bundle nhúng `0.8.11`. Chưa build native, chuyển cấu hình thật hoặc kiểm chứng live.
 - **P12 còn mở** vì `test_b10_ui_untouched` thất bại hai lần trên cùng 16 tệp UI đã sửa trước phiên. Mã băm diff UI không đổi.
-- Tiếp tục P12 trên cây sạch chứa đúng bản đã tích hợp bằng `C:\Python314\python.exe -m pytest -q tests/atoms/test_arch_guard.py::test_b10_ui_untouched --tb=short`. Cập nhật hồ sơ và đánh dấu hoàn tất khi đạt. Không tự rollout.
+- Tiếp tục P12 trên cây sạch chứa đúng bản đã tích hợp bằng `python.exe -m pytest -q tests/atoms/test_arch_guard.py::test_b10_ui_untouched --tb=short`. Cập nhật hồ sơ và đánh dấu hoàn tất khi đạt. Không tự rollout.
 
 ## Quy ước giao nhận
 
@@ -65,8 +65,8 @@ Mỗi hàng là một phiên độc lập về ngữ cảnh. Thực hiện theo 
 Chạy lại P03 từ thư mục gốc. Lệnh đầu chạy nhóm hồi quy, lệnh sau in báo cáo JSON trước/sau trên dữ liệu giả lập trong RAM.
 
 ```powershell
-C:\Python314\python.exe -m pytest -q tests/integration/test_unified_recovery_migration.py tests/integration/test_continuity_incident.py tests/integration/test_stream_recovery_contract.py tests/atoms/test_L2_client_continuity.py tests/atoms/test_L2_continuity_policy.py tests/atoms/test_L2_stream_recovery_policy.py tests/atoms/test_L3_stream_recovery_budget.py tests/atoms/test_arch_guard.py --tb=short
-C:\Python314\python.exe -m pytest -q -s tests/integration/test_unified_recovery_migration.py -k test_migration_report
+python.exe -m pytest -q tests/integration/test_unified_recovery_migration.py tests/integration/test_continuity_incident.py tests/integration/test_stream_recovery_contract.py tests/atoms/test_L2_client_continuity.py tests/atoms/test_L2_continuity_policy.py tests/atoms/test_L2_stream_recovery_policy.py tests/atoms/test_L3_stream_recovery_budget.py tests/atoms/test_arch_guard.py --tb=short
+python.exe -m pytest -q -s tests/integration/test_unified_recovery_migration.py -k test_migration_report
 ```
 
 - Mỗi phiên code tuân thủ quy trình atom, test hồi quy RED → GREEN, guard, nâng version, đồng bộ tài liệu và build theo [quy tắc repo](../../AGENTS.md). Dùng test đúng phạm vi phiên. Giữ riêng kết quả B10 nếu có thay đổi UI bắt buộc.

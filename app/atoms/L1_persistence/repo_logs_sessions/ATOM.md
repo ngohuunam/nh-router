@@ -27,5 +27,5 @@ Repository `Tx: participant` cung cấp truy vấn nhật ký tổng hợp theo 
 - DAG một chiều trong `L1_persistence`: không import `repo_logs_export_facets`, `repo_logs_query`, hay `repo_logs_metrics`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L1_repo_logs_sessions.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
+- Command: `python.exe -m pytest -v tests/atoms/test_L1_repo_logs_sessions.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `3/3` (`test_L1_repo_logs_sessions.py`) PASS
