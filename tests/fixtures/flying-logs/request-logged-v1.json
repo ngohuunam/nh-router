@@ -61,6 +61,7 @@
       "warning_count": 0,
       "drift_count": 0,
       "limit_usage": [],
+      "tags": [],
       "revision": 1,
       "primary_limit": null
     },
@@ -96,6 +97,7 @@
       "models": [],
       "providers": [],
       "legs": [],
+      "tags": [],
       "revision": 1,
       "primary_limit": null,
       "turn_id": "t1",
@@ -133,6 +135,7 @@
       "models": [],
       "providers": [],
       "legs": [],
+      "tags": [],
       "revision": 1,
       "primary_limit": null,
       "turn_count": 0,

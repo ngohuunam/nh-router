@@ -4,7 +4,9 @@
 
 # nh-router
 
-**Phiên bản hiện tại `0.8.24` (2026-12-15).** SSE Responses trước commit có mã `session_turn_limit_exceeded` giữ đúng phạm vi lượt/phiên và chuyển sang leg dự phòng theo chính sách hiện có; không phạt key. [Ghi chú phát hành](CHANGELOG.md#0824--2026-12-15).
+**Phiên bản hiện tại `0.8.25` (2026-12-15).** Trang Logs áp dụng payload SSE `request_logged` trực tiếp, không tải lại API sau mỗi request; API chỉ dùng để resync và đối soát định kỳ. [Ghi chú phát hành](CHANGELOG.md#0825--2026-12-15).
+
+**Bản trước `0.8.24` (2026-12-15).** SSE Responses trước commit có mã `session_turn_limit_exceeded` giữ đúng phạm vi lượt/phiên và chuyển sang leg dự phòng theo chính sách hiện có; không phạt key. [Ghi chú phát hành](CHANGELOG.md#0824--2026-12-15).
 
 **Bản trước `0.8.23` (2026-12-15).** HTTP 403 với mã hết quota subscription rõ ràng chuyển provider dự phòng, lưu hạn reset và không phạt key. [Ghi chú phát hành](CHANGELOG.md#0823--2026-12-15).
 

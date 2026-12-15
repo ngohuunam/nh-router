@@ -1,3 +1,3 @@
-"""NH Router package (v0.8.24-greenfield)."""
+"""NH Router package (v0.8.25-greenfield)."""
 
-__version__ = "0.8.24"
+__version__ = "0.8.25"

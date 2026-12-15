@@ -164,6 +164,22 @@
         "exceeded"
       ]
     },
+    "tag": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tag": {
+          "type": "string"
+        },
+        "color_index": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tag",
+        "color_index"
+      ]
+    },
     "request": {
       "type": "object",
       "additionalProperties": false,
@@ -285,6 +301,12 @@
             "$ref": "#/$defs/limit"
           }
         },
+        "tags": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tag"
+          }
+        },
         "revision": {
           "type": "integer"
         },
@@ -337,6 +359,7 @@
         "warning_count",
         "drift_count",
         "limit_usage",
+        "tags",
         "revision",
         "primary_limit"
       ]
@@ -459,6 +482,12 @@
             "type": "string"
           }
         },
+        "tags": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tag"
+          }
+        },
         "revision": {
           "type": "integer"
         },
@@ -511,6 +540,7 @@
         "models",
         "providers",
         "legs",
+        "tags",
         "revision",
         "primary_limit",
         "turn_id",
@@ -635,6 +665,12 @@
             "type": "string"
           }
         },
+        "tags": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tag"
+          }
+        },
         "revision": {
           "type": "integer"
         },
@@ -693,6 +729,7 @@
         "models",
         "providers",
         "legs",
+        "tags",
         "revision",
         "primary_limit",
         "turn_count",

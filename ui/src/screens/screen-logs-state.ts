@@ -395,7 +395,11 @@ function matchStatusToken(code: number, tokens: string[]): boolean {
 
 export function matchesSseLogEvent(data: unknown, f: LogsFilterState): boolean {
   if (!data || typeof data !== "object") return true;
-  const d = data as Record<string, unknown>;
+  const raw = data as Record<string, unknown>;
+  // Bundle payload (schema v1): flat metadata mirrors nested request; prefer nested.
+  const nested = raw.request;
+  const d: Record<string, unknown> =
+    nested && typeof nested === "object" ? { ...raw, ...(nested as Record<string, unknown>) } : raw;
   if (Object.keys(d).length === 0) return true;
 
   const str = (k: string) => String(d[k] ?? "").trim();
@@ -449,6 +453,250 @@ export function matchesSseLogEvent(data: unknown, f: LogsFilterState): boolean {
   if (f.maxCostVnd && Number.isFinite(cost) && cost > Number(f.maxCostVnd)) return false;
 
   return true;
+}
+
+export interface SseTagEntry {
+  tag: string;
+  color_index?: number;
+}
+
+export interface SseLimitEntry {
+  level: string;
+  scope: string;
+  target_id: string;
+  target_label?: string;
+  used: number;
+  allow: number;
+  max: number;
+  exceeded?: boolean;
+}
+
+export interface SseRequestRow {
+  id?: number;
+  request_id: string;
+  trace_id?: string;
+  session_id: string;
+  turn_id: string;
+  session_source?: string;
+  turn_source?: string;
+  timestamp: number;
+  client_id: string;
+  client_label?: string;
+  provider_id?: string;
+  leg_id?: string;
+  model_id?: string;
+  request_type?: string;
+  src_proto?: string;
+  protocol?: string;
+  path_summary?: string;
+  config_version?: number;
+  status_code?: number;
+  outcome_category?: string;
+  final_error_class?: string;
+  final_error_message?: string;
+  input_tokens?: number;
+  output_tokens?: number;
+  cached_tokens?: number;
+  cache_write_tokens?: number;
+  reasoning_tokens?: number;
+  total_tokens?: number;
+  cache_pct?: number | null;
+  billing_certainty?: string;
+  cost_vnd?: number;
+  official_cost_vnd?: number;
+  saved_vnd?: number;
+  latency_ms?: number;
+  warning_count?: number;
+  drift_count?: number;
+  limit_usage?: SseLimitEntry[];
+  tags?: SseTagEntry[];
+  revision?: number;
+  primary_limit?: SseLimitEntry | null;
+}
+
+export interface SseGroupRow {
+  session_id: string;
+  started_at?: number;
+  last_at?: number;
+  client_id?: string;
+  client_label?: string;
+  request_count?: number;
+  request_types?: string[];
+  src_proto?: string;
+  protocol?: string;
+  input_tokens?: number;
+  cached_tokens?: number;
+  cache_write_tokens?: number;
+  reasoning_tokens?: number;
+  output_tokens?: number;
+  total_tokens?: number;
+  cost_vnd?: number;
+  latency_ms?: number;
+  warning_count?: number;
+  drift_count?: number;
+  error_classes?: string[];
+  recovered_count?: number;
+  gate_blocked_count?: number;
+  client_4xx_count?: number;
+  unassigned_count?: number;
+  client_disabled_count?: number;
+  disconnected_count?: number;
+  cache_pct?: number | null;
+  limit_usage?: SseLimitEntry[];
+  models?: string[];
+  providers?: string[];
+  legs?: string[];
+  tags?: SseTagEntry[];
+  revision?: number;
+  primary_limit?: SseLimitEntry | null;
+  turn_id?: string;
+  turn_status?: string;
+  turn_count?: number;
+  ok_request_count?: number;
+  session_source?: string;
+  session_status?: string;
+}
+
+export interface SseLoggedBundle {
+  schema_version?: number;
+  request?: SseRequestRow;
+  prompt?: SseGroupRow | null;
+  session?: SseGroupRow | null;
+  [key: string]: unknown;
+}
+
+export function parseSseLoggedBundle(data: unknown): SseLoggedBundle | null {
+  if (!data || typeof data !== "object") return null;
+  const d = data as Record<string, unknown>;
+  const req = d.request;
+  if (!req || typeof req !== "object") return null;
+  const r = req as SseRequestRow;
+  if (!r.request_id) return null;
+  const prompt = d.prompt && typeof d.prompt === "object" ? (d.prompt as SseGroupRow) : null;
+  const session = d.session && typeof d.session === "object" ? (d.session as SseGroupRow) : null;
+  return { ...(d as SseLoggedBundle), request: r, prompt, session };
+}
+
+function toLimitEntries(raw: SseLimitEntry[] | undefined): LimitUsageEntry[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  return raw.map((e) => ({
+    level: (e.level === "provider" || e.level === "leg" || e.level === "credential" ? e.level : "leg") as LimitUsageEntry["level"],
+    scope: (e.scope === "session" ? "session" : "turn") as LimitUsageEntry["scope"],
+    target_id: String(e.target_id ?? ""),
+    target_label: e.target_label,
+    used: Number(e.used ?? 0),
+    allow: Number(e.allow ?? 0),
+    max: Number(e.max ?? 0),
+    exceeded: Boolean(e.exceeded),
+  }));
+}
+
+export function sseRequestToLogItem(r: SseRequestRow): LogRequestItem {
+  const input = Number(r.input_tokens ?? 0);
+  const output = Number(r.output_tokens ?? 0);
+  return {
+    request_id: r.request_id,
+    trace_id: r.trace_id ?? "",
+    session_id: r.session_id ?? "",
+    turn_id: r.turn_id ?? "",
+    timestamp: Number(r.timestamp ?? 0),
+    client_id: r.client_id ?? "",
+    client_label: r.client_label ?? "",
+    provider_id: r.provider_id ?? "",
+    leg_id: r.leg_id ?? "",
+    request_type: r.request_type ?? "",
+    model_id: r.model_id ?? "",
+    src_proto: r.src_proto ?? "",
+    protocol: r.protocol ?? "",
+    path_summary: r.path_summary ?? "",
+    outcome_category: r.outcome_category ?? "",
+    status_code: Number(r.status_code ?? 0),
+    latency_ms: Number(r.latency_ms ?? 0),
+    input_tokens: input,
+    cached_tokens: Number(r.cached_tokens ?? 0),
+    output_tokens: output,
+    total_tokens: Number(r.total_tokens ?? input + output),
+    cost_vnd: Number(r.cost_vnd ?? 0),
+    cache_pct: r.cache_pct ?? null,
+    final_error_class: r.final_error_class ?? "",
+    final_error_message: r.final_error_message ?? "",
+    warning_count: Number(r.warning_count ?? 0),
+    drift_count: Number(r.drift_count ?? 0),
+    config_version: Number(r.config_version ?? 0),
+    tags: (r.tags ?? []).map((t) => ({ tag: String(t.tag ?? "") })),
+    limit_usage: toLimitEntries(r.limit_usage),
+  };
+}
+
+export function sseGroupToTurnItem(g: SseGroupRow): LogTurnItem {
+  return {
+    session_id: g.session_id ?? "",
+    turn_id: g.turn_id ?? "",
+    started_at: Number(g.started_at ?? 0),
+    client_id: g.client_id ?? "",
+    client_label: g.client_label ?? "",
+    request_count: Number(g.request_count ?? 0),
+    request_types: g.request_types ?? [],
+    src_proto: g.src_proto ?? "",
+    protocol: g.protocol ?? "",
+    input_tokens: Number(g.input_tokens ?? 0),
+    cached_tokens: Number(g.cached_tokens ?? 0),
+    output_tokens: Number(g.output_tokens ?? 0),
+    total_tokens: Number(g.total_tokens ?? (Number(g.input_tokens ?? 0) + Number(g.output_tokens ?? 0))),
+    latency_ms: Number(g.latency_ms ?? 0),
+    cost_vnd: Number(g.cost_vnd ?? 0),
+    cache_pct: g.cache_pct ?? null,
+    turn_status: g.turn_status === "error" ? "error" : "ok",
+    recovered_count: Number(g.recovered_count ?? 0),
+    warning_count: Number(g.warning_count ?? 0),
+    drift_count: Number(g.drift_count ?? 0),
+    error_classes: g.error_classes ?? [],
+    gate_blocked_count: Number(g.gate_blocked_count ?? 0),
+    client_4xx_count: Number(g.client_4xx_count ?? 0),
+    unassigned_count: Number(g.unassigned_count ?? 0),
+    client_disabled_count: Number(g.client_disabled_count ?? 0),
+    disconnected_count: Number(g.disconnected_count ?? 0),
+    tags: (g.tags ?? []).map((t) => ({ tag: String(t.tag ?? "") })),
+    limit_usage: toLimitEntries(g.limit_usage),
+  };
+}
+
+export function sseGroupToSessionItem(g: SseGroupRow): LogSessionItem {
+  return {
+    session_id: g.session_id ?? "",
+    session_source: g.session_source,
+    started_at: Number(g.started_at ?? 0),
+    last_at: Number(g.last_at ?? g.started_at ?? 0),
+    client_id: g.client_id ?? "",
+    client_label: g.client_label ?? "",
+    turn_count: Number(g.turn_count ?? 0),
+    request_count: Number(g.request_count ?? 0),
+    ok_request_count: Number(g.ok_request_count ?? 0),
+    request_types: g.request_types ?? [],
+    providers: g.providers ?? [],
+    legs: g.legs ?? [],
+    src_proto: g.src_proto ?? "",
+    protocol: g.protocol ?? "",
+    input_tokens: Number(g.input_tokens ?? 0),
+    cached_tokens: Number(g.cached_tokens ?? 0),
+    output_tokens: Number(g.output_tokens ?? 0),
+    total_tokens: Number(g.total_tokens ?? (Number(g.input_tokens ?? 0) + Number(g.output_tokens ?? 0))),
+    latency_ms: Number(g.latency_ms ?? 0),
+    cost_vnd: Number(g.cost_vnd ?? 0),
+    cache_pct: g.cache_pct ?? null,
+    session_status: g.session_status === "error" ? "error" : "ok",
+    recovered_count: Number(g.recovered_count ?? 0),
+    warning_count: Number(g.warning_count ?? 0),
+    drift_count: Number(g.drift_count ?? 0),
+    error_classes: g.error_classes ?? [],
+    gate_blocked_count: Number(g.gate_blocked_count ?? 0),
+    client_4xx_count: Number(g.client_4xx_count ?? 0),
+    unassigned_count: Number(g.unassigned_count ?? 0),
+    client_disabled_count: Number(g.client_disabled_count ?? 0),
+    disconnected_count: Number(g.disconnected_count ?? 0),
+    tags: (g.tags ?? []).map((t) => ({ tag: String(t.tag ?? "") })),
+    limit_usage: toLimitEntries(g.limit_usage),
+  };
 }
 
 export type { LogFacetsData };

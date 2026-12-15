@@ -8,7 +8,7 @@ Verified At: 2026-12-03 14:43
 
 Read committed requests and affected prompt/session from shared API query read models in one read transaction. No content/attempt/wire fields. Explicit metadata whitelist; recursively redact display strings with caller known secrets while preserving correlation keys. Snapshot revision is global committed request_logs MAX(id), independent of request timestamps. Groups may include the whole committed batch. Request primary_limit selects current leg then first backend entry; groups select first entry. No limits => null.
 
-API: build_live_logged_event(db_path_or_conn, log_pk, *, known_secrets=()) -> dict | None. Returns None for missing/uncommitted request. Nested row fields frozen in docs/design/flying-logs-schema-v1.json; fixture tests/fixtures/flying-logs/request-logged-v1.json.
+API: build_live_logged_event(db_path_or_conn, log_pk, *, known_secrets=()) -> dict | None. Returns None for missing/uncommitted request. Nested row fields frozen in docs/design/flying-logs-schema-v1.json; fixture tests/fixtures/flying-logs/request-logged-v1.json. Mỗi nested row luôn có `tags`: request từ `fetch_tags_map(request)`, prompt từ `format_turn_row` của `query_turn_logs`, session luôn `[]` (API session không gắn tags) — để Web Logs render trực tiếp từ payload SSE mà không cần gọi API tags.
 
 Tests: tests/atoms/test_L1_repo_logs_live.py
 - Passed: `25/25` collected cases (`test_L1_repo_logs_live.py`), 2026-12-03. New RED: six comma-ID cases returned null/wrong group, batch builder missing AttributeError, regex-like request IDs collided with UNIQUE constraint; GREEN plus neighboring read models, hydration stores and live integration: `61 passed in 18.40s`, exit 0. Batch query reuse and separate per-event metadata redaction covered.

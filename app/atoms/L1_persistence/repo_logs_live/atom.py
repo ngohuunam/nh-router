@@ -12,6 +12,7 @@ from typing import Any
 from app.atoms.L0_foundation.crypto_aead import redact_secrets
 from app.atoms.L0_foundation.log_correlation import utc_iso_ms
 from app.atoms.L1_persistence.logs_filter_spec import build_request_logged_sse_data, cache_pct
+from app.atoms.L1_persistence.repo_logs_export_facets import fetch_tags_map
 from app.atoms.L1_persistence.repo_logs_query import query_turn_logs
 from app.atoms.L1_persistence.repo_logs_write import _rows
 from app.atoms.L1_persistence.repo_logs_limit_usage import enrich_request_limit_usage
@@ -23,13 +24,13 @@ REQUEST_FIELDS = (
     'provider_id leg_id model_id request_type src_proto protocol path_summary config_version status_code '
     'outcome_category final_error_class final_error_message input_tokens output_tokens cached_tokens cache_write_tokens '
     'reasoning_tokens total_tokens cache_pct billing_certainty cost_vnd official_cost_vnd saved_vnd latency_ms '
-    'warning_count drift_count limit_usage'
+    'warning_count drift_count limit_usage tags'
 ).split()
 GROUP_FIELDS = (
     'session_id started_at last_at client_id client_label request_count request_types src_proto protocol input_tokens '
     'cached_tokens cache_write_tokens reasoning_tokens output_tokens total_tokens cost_vnd latency_ms warning_count '
     'drift_count error_classes recovered_count gate_blocked_count client_4xx_count unassigned_count client_disabled_count '
-    'disconnected_count cache_pct limit_usage models providers legs'
+    'disconnected_count cache_pct limit_usage models providers legs tags'
 ).split()
 LIMIT_FIELDS = ('level', 'scope', 'target_id', 'target_label', 'used', 'allow', 'max', 'exceeded')
 IDENTITY_FIELDS = frozenset('request_id trace_id session_id turn_id client_id provider_id leg_id target_id providers legs'.split())
@@ -84,6 +85,9 @@ def build_live_logged_events(
         for row in rows:
             row['cache_pct'] = cache_pct(row['cached_tokens'], row['input_tokens'])
         enrich_request_limit_usage(conn, rows)
+        request_tags = fetch_tags_map(conn, 'request', [str(r['request_id']) for r in rows])
+        for row in rows:
+            row['tags'] = request_tags.get(str(row['request_id']), [])
         by_id = {row['id']: row for row in rows}
         sessions, prompts, events = {}, {}, []
         for pk, secrets in pending:
@@ -94,8 +98,9 @@ def build_live_logged_events(
             sid, tid = row['session_id'], row['turn_id']
             if sid and sid not in sessions:
                 sr = query_session_logs(conn, exact_session_id=sid, include_summary=False)['items']
+                session_row = {**sr[0], **_group_meta(conn, sid), 'tags': []} if sr else None
                 sessions[sid] = _project(
-                    {**sr[0], **_group_meta(conn, sid)},
+                    session_row,
                     GROUP_FIELDS + ['turn_count', 'ok_request_count', 'session_source', 'session_status'], revision) if sr else None
             if sid and tid and (sid, tid) not in prompts:
                 pr = query_turn_logs(conn, exact_session_id=sid, exact_turn_id=tid, include_summary=False)['items']

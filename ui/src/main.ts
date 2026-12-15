@@ -193,6 +193,11 @@ export class NhApp extends LitElement {
       (st) => {
         const prev = this.sseState;
         this.sseState = st;
+        // Notify screens (Logs) about connection-state transitions only.
+        // client.ts reports "connected" on every event, so gate on real change.
+        if (prev !== st) {
+          window.dispatchEvent(new CustomEvent("nh-sse-status", { detail: { state: st } }));
+        }
         if (prev !== "connected" && st === "connected") {
           void this._refreshVersion();
         }

@@ -64,9 +64,16 @@ import {
   loadLogsSessionState,
   matchesSseLogEvent,
   parseHops,
+  parseSseLoggedBundle,
   parseLogsHash,
   saveLogsSessionState,
+  sseGroupToSessionItem,
+  sseGroupToTurnItem,
+  sseRequestToLogItem,
   sysFilterToRecord,
+  type SseGroupRow,
+  type SseLoggedBundle,
+  type SseRequestRow,
   type DiagFilterState,
   type DiagnosticEventItem,
   type LogDiagnosticsResponse,
@@ -101,6 +108,8 @@ const COL_TO_SORT_KEY: Record<string, string> = {
   cost_vnd: "cost_vnd",
   path: "drift_count",
 };
+
+const LIVE_RESYNC_MS = 60_000;
 
 @customElement("nh-screen-logs")
 export class NhScreenLogs extends LitElement {
@@ -168,6 +177,9 @@ export class NhScreenLogs extends LitElement {
   private _sessCopyTimer: ReturnType<typeof setTimeout> | null = null;
   private _undoFilter: { toastId: string; prev: LogsFilterState } | null = null;
   private _ready = createReadyLatch();
+  private _liveTimer: ReturnType<typeof setInterval> | null = null;
+  private _itemRevisions = new Map<string, number>();
+  private _groupRevisions = new Map<string, number>();
 
   get whenReady(): Promise<void> {
     return this._ready.promise;
@@ -257,6 +269,7 @@ export class NhScreenLogs extends LitElement {
     }
 
     window.addEventListener("nh-sse-event", this._onSse);
+    window.addEventListener("nh-sse-status", this._onSseStatus);
     window.addEventListener("keydown", this._onKeyDown);
     window.addEventListener("nh-toast-action", this._onToastAction as EventListener);
     window.addEventListener("nh-user-changed", this._onUserChanged);
@@ -276,6 +289,9 @@ export class NhScreenLogs extends LitElement {
     void this._loadCatalogAndTags();
     void this._load(!hit);
     if (this._isRequestFamily(this.viewMode)) void this._loadFacets();
+    this._liveTimer = setInterval(() => {
+      if (!this.livePaused && this._isRequestFamily(this.viewMode)) void this._load(false);
+    }, LIVE_RESYNC_MS);
   }
 
   disconnectedCallback() {
@@ -291,7 +307,9 @@ export class NhScreenLogs extends LitElement {
     if (this._sseTimer) { clearTimeout(this._sseTimer); this._sseTimer = null; }
     if (this._reqCopyTimer) { clearTimeout(this._reqCopyTimer); this._reqCopyTimer = null; }
     if (this._sessCopyTimer) { clearTimeout(this._sessCopyTimer); this._sessCopyTimer = null; }
+    if (this._liveTimer) { clearInterval(this._liveTimer); this._liveTimer = null; }
     window.removeEventListener("nh-sse-event", this._onSse);
+    window.removeEventListener("nh-sse-status", this._onSseStatus);
     window.removeEventListener("keydown", this._onKeyDown);
     window.removeEventListener("nh-toast-action", this._onToastAction as EventListener);
     window.removeEventListener("nh-user-changed", this._onUserChanged);
@@ -689,16 +707,167 @@ export class NhScreenLogs extends LitElement {
     this._refreshTurnChildrenOnSse();
   }
 
+  private _onSseStatus = (e: Event) => {
+    const st = (e as CustomEvent<{ state?: string }>).detail?.state;
+    if (st !== "connected") return;
+    if (this.viewMode === "diagnostics" || this.viewMode === "system") return;
+    void this._load(false);
+    if (this.viewMode === "turns" || this.viewMode === "sessions") this._refreshTurnChildrenOnSse();
+  };
+
+  private _mapChildRequest(r: LogRequestItem): NhTurnChildRequest {
+    const stBadge = formatErrorStageBadge(r);
+    const childStatus: NhTurnChildRequest["status"] =
+      r.outcome_category === "gate_blocked_all"
+        ? "gate_blocked"
+        : r.outcome_category === "recovered"
+          ? "recovered"
+          : (r.outcome_category === "final_error" || r.outcome_category === "client_4xx" || r.outcome_category === "unassigned_type" || r.outcome_category === "client_disabled" || (r.status_code ?? 200) >= 400)
+            ? "error"
+            : "ok";
+    return {
+      id: r.request_id,
+      timeText: formatCompactDateTime(r.timestamp),
+      timeTitle: formatDateTime(r.timestamp),
+      requestType: r.request_type,
+      modelId: r.model_id,
+      pathHops: parseHops(r.path_summary, r.outcome_category === "final_error"),
+      finalError: r.outcome_category === "final_error",
+      errorSnippet: r.final_error_message,
+      latencyMs: r.latency_ms,
+      totalTokens: r.total_tokens,
+      inputTokens: r.input_tokens,
+      outputTokens: r.output_tokens,
+      cachedTokens: r.cached_tokens,
+      costVnd: r.cost_vnd,
+      srcProto: r.src_proto,
+      protocol: r.protocol,
+      errorStageLabel: stBadge?.label,
+      errorStageVariant: stBadge?.variant,
+      driftCount: r.drift_count ?? 0,
+      gateBlocked: r.outcome_category === "gate_blocked_all",
+      cachePct: r.cache_pct ?? calcCachePct(r.input_tokens, r.cached_tokens) ?? 0,
+      status: childStatus,
+      limitUsage: r.limit_usage,
+    };
+  }
+
+  private _upsertByKey<T>(list: T[], keyOf: (x: T) => string, item: T, insertAtHead: boolean): T[] {
+    const key = keyOf(item);
+    const idx = list.findIndex((x) => keyOf(x) === key);
+    if (idx >= 0) {
+      const next = [...list];
+      next[idx] = item;
+      if (insertAtHead && idx > 0) {
+        next.splice(idx, 1);
+        next.unshift(item);
+      }
+      return next;
+    }
+    return insertAtHead ? [item, ...list] : [...list, item];
+  }
+
+  private _applySseBundle(bundle: SseLoggedBundle): boolean {
+    const reqRow = bundle.request as SseRequestRow;
+    const item = sseRequestToLogItem(reqRow);
+    const itemRev = Number(reqRow.revision ?? reqRow.id ?? 0);
+    const knownItemRev = this._itemRevisions.get(item.request_id);
+    if (knownItemRev !== undefined && itemRev < knownItemRev) return false;
+    this._itemRevisions.set(item.request_id, Math.max(knownItemRev ?? 0, itemRev));
+
+    const sortBy = this.filter.sortBy || "timestamp";
+    const sortDir = this.filter.sortDir || "desc";
+    const insertAtHead = sortBy === "timestamp" && sortDir === "desc";
+
+    let changed = false;
+    if (this.viewMode === "requests" && this.page === 1) {
+      const exists = this.requests.some((r) => r.request_id === item.request_id);
+      let next = this._upsertByKey(this.requests, (r) => r.request_id, item, insertAtHead);
+      if (next.length > this.pageSize) next = next.slice(0, this.pageSize);
+      if (!exists) this.total += 1;
+      this.requests = next;
+      changed = true;
+    }
+
+    const prompt = bundle.prompt as SseGroupRow | null | undefined;
+    if (prompt && prompt.session_id && prompt.turn_id) {
+      const key = `${prompt.session_id}::${prompt.turn_id}`;
+      const rev = Number(prompt.revision ?? 0);
+      const known = this._groupRevisions.get(`turn:${key}`);
+      if (known === undefined || rev >= known) {
+        this._groupRevisions.set(`turn:${key}`, rev);
+        const turnItem = sseGroupToTurnItem(prompt);
+        if (this.viewMode === "turns" && this.page === 1) {
+          const exists = this.turns.some((t) => `${t.session_id}::${t.turn_id}` === key);
+          let next = this._upsertByKey(this.turns, (t) => `${t.session_id}::${t.turn_id}`, turnItem, insertAtHead);
+          if (next.length > this.pageSize) next = next.slice(0, this.pageSize);
+          if (!exists) this.total += 1;
+          this.turns = next;
+          changed = true;
+        }
+        if (this.viewMode === "sessions") {
+          const bucket = this.sessionTurns[prompt.session_id];
+          if (bucket) {
+            const exists = bucket.items.some((t) => `${t.session_id}::${t.turn_id}` === key);
+            let items = this._upsertByKey(bucket.items, (t) => `${t.session_id}::${t.turn_id}`, turnItem, insertAtHead);
+            if (items.length > 10) items = items.slice(0, 10);
+            this.sessionTurns = {
+              ...this.sessionTurns,
+              [prompt.session_id]: { ...bucket, items, total: Math.max(bucket.total, exists ? bucket.total : bucket.total + 1) },
+            };
+            changed = true;
+          }
+        }
+        const childKey = key;
+        if (this.expandedTurns[childKey]) {
+          const bucket = this.turnChildren[childKey];
+          if (bucket) {
+            const child = this._mapChildRequest(item);
+            const exists = bucket.items.some((c) => c.id === child.id);
+            let items = this._upsertByKey(bucket.items, (c) => c.id, child, true);
+            if (items.length > 10) items = items.slice(0, 10);
+            this.turnChildren = {
+              ...this.turnChildren,
+              [childKey]: { ...bucket, items, total: Math.max(bucket.total, exists ? bucket.total : bucket.total + 1) },
+            };
+            changed = true;
+          }
+        }
+      }
+    }
+
+    const session = bundle.session as SseGroupRow | null | undefined;
+    if (session && session.session_id) {
+      const rev = Number(session.revision ?? 0);
+      const known = this._groupRevisions.get(`session:${session.session_id}`);
+      if (known === undefined || rev >= known) {
+        this._groupRevisions.set(`session:${session.session_id}`, rev);
+        if (this.viewMode === "sessions" && this.page === 1) {
+          const sessItem = sseGroupToSessionItem(session);
+          const exists = this.sessions.some((s) => s.session_id === sessItem.session_id);
+          let next = this._upsertByKey(this.sessions, (s) => s.session_id, sessItem, insertAtHead);
+          if (next.length > this.pageSize) next = next.slice(0, this.pageSize);
+          if (!exists) this.total += 1;
+          this.sessions = next;
+          changed = true;
+        }
+      }
+    }
+    return changed;
+  }
+
   private _onSse = (e: Event) => {
     const detail = (e as CustomEvent<{ ev: string; data?: unknown }>).detail;
     if (detail?.ev !== "request_logged") return;
     if (this.viewMode === "diagnostics" || this.viewMode === "system") return;
+    const bundle = parseSseLoggedBundle(detail.data);
+    const flat = bundle
+      ? bundle.request
+      : (detail.data && typeof detail.data === "object" ? (detail.data as Record<string, unknown>) : {});
     const scopedIds = getUserClientIds();
     if (scopedIds !== null) {
       if (scopedIds.length === 0) return;
-      const cid = detail.data && typeof detail.data === "object"
-        ? String((detail.data as Record<string, unknown>).client_id ?? "").trim()
-        : "";
+      const cid = String((flat as Record<string, unknown>).client_id ?? "").trim();
       if (cid && !scopedIds.includes(cid)) return;
     }
     if (!matchesSseLogEvent(detail.data, this.filter)) return;
@@ -708,6 +877,10 @@ export class NhScreenLogs extends LitElement {
       return;
     }
 
+    if (bundle) {
+      if (this._applySseBundle(bundle)) return;
+      return;
+    }
     const elapsed = Date.now() - this._lastSseLoadAt;
     if (elapsed >= 1500) {
       if (this._sseTimer) { clearTimeout(this._sseTimer); this._sseTimer = null; }
@@ -959,42 +1132,7 @@ export class NhScreenLogs extends LitElement {
         `/api/logs/turns/${encodeURIComponent(sessionId)}/${encodeURIComponent(turnId)}/requests?${qs}`,
       );
       if (seq !== this._turnChildSeq[key] || (this.viewMode !== "turns" && this.viewMode !== "sessions")) return;
-      const mapped: NhTurnChildRequest[] = (res.items ?? []).map((r) => {
-        const stBadge = formatErrorStageBadge(r);
-        const childStatus: NhTurnChildRequest["status"] =
-          r.outcome_category === "gate_blocked_all"
-            ? "gate_blocked"
-            : r.outcome_category === "recovered"
-              ? "recovered"
-              : (r.outcome_category === "final_error" || r.outcome_category === "client_4xx" || r.outcome_category === "unassigned_type" || r.outcome_category === "client_disabled" || (r.status_code ?? 200) >= 400)
-                ? "error"
-                : "ok";
-        return {
-          id: r.request_id,
-          timeText: formatCompactDateTime(r.timestamp),
-          timeTitle: formatDateTime(r.timestamp),
-          requestType: r.request_type,
-          modelId: r.model_id,
-          pathHops: parseHops(r.path_summary, r.outcome_category === "final_error"),
-          finalError: r.outcome_category === "final_error",
-          errorSnippet: r.final_error_message,
-          latencyMs: r.latency_ms,
-          totalTokens: r.total_tokens,
-          inputTokens: r.input_tokens,
-          outputTokens: r.output_tokens,
-          cachedTokens: r.cached_tokens,
-          costVnd: r.cost_vnd,
-          srcProto: r.src_proto,
-          protocol: r.protocol,
-          errorStageLabel: stBadge?.label,
-          errorStageVariant: stBadge?.variant,
-          driftCount: r.drift_count ?? 0,
-          gateBlocked: r.outcome_category === "gate_blocked_all",
-          cachePct: r.cache_pct ?? calcCachePct(r.input_tokens, r.cached_tokens) ?? 0,
-          status: childStatus,
-          limitUsage: r.limit_usage,
-        };
-      });
+      const mapped: NhTurnChildRequest[] = (res.items ?? []).map((r) => this._mapChildRequest(r));
       this.turnChildren = {
         ...this.turnChildren,
         [key]: { items: offset === 0 ? mapped : [...prev, ...mapped], total: res.turn_totals?.cnt ?? mapped.length, loading: false },

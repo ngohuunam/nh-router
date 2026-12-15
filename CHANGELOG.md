@@ -4,6 +4,11 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [Unreleased]
 
+## [0.8.25] — 2026-12-15
+
+- Logs render trực tiếp từ payload SSE `request_logged` đầy đủ: trang chèn/cập nhật hàng request, lượt và phiên từ chính payload (kèm `tags`, `limit_usage`, đếm lỗi chẩn đoán), chống trùng theo `revision`, mà không gọi lại API sau mỗi sự kiện. API chỉ còn dùng để resync khi SSE kết nối lại và đối soát định kỳ 60 giây; payload phẳng cũ vẫn có nhánh fallback tải lại qua API.
+- Backend `repo_logs_live` bổ sung `tags` cho row `request` và `session` trong bundle SSE (row `prompt` đã có từ trước; session luôn `[]` vì API phiên không gắn tags). Schema v1 (`docs/design/flying-logs-schema-v1.json`) và fixture `request-logged-v1.json` được khóa thêm trường `tags` bắt buộc.
+
 ## [0.8.24] — 2026-12-15
 
 - Sửa [BUG-06](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-06): SSE Responses trước commit có `error.code = session_turn_limit_exceeded` đi theo reactive failover đúng `turn_limit_scope` (Provider/Leg/Credential, turn/session) và Error Script của provider, không bị nhầm thành lỗi client hay phạt key. Giữ nhánh commit và các mã không khớp.

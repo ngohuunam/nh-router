@@ -1,8 +1,10 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.8.24` (`v0.8.24-greenfield`)
+**Phiên bản:** `0.8.25` (`v0.8.25-greenfield`)
 
 **Cập nhật bản vá:** `2026-12-15`.
+
+**Bản vá 0.8.25.** [Logs](docs/design/UI-SPEC.md#14-trang-logs) render trực tiếp từ payload SSE `request_logged` đầy đủ (`request`/`prompt`/`session` kèm `tags` và `limit_usage`); backend `repo_logs_live` bổ sung `tags`, schema v1 khóa chặt các trường này. API chỉ dùng khi kết nối lại hoặc đối soát định kỳ 60 giây.
 
 **Bản vá 0.8.24.** [BUG-06](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-06) nhận mã `session_turn_limit_exceeded` trong SSE Responses trước commit, áp phạm vi giới hạn và chuyển sang leg kế tiếp khi phù hợp. Không cooldown key.
 

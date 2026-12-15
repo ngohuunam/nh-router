@@ -575,7 +575,7 @@ describe("UI Bug Fixes (UI-01, UI-02, UI-03, UI-09)", () => {
       expect(requestUrls[0]).not.toContain("outcome=");
     });
 
-    it("refreshes expanded turnChildren on request_logged SSE and invalidates collapsed turns", async () => {
+    it("refreshes expanded turnChildren on legacy flat request_logged SSE via API and invalidates collapsed turns", async () => {
       let childCount = 1;
       const childUrls: string[] = [];
       const makeChild = (idx: number) => ({
@@ -645,7 +645,7 @@ describe("UI Bug Fixes (UI-01, UI-02, UI-03, UI-09)", () => {
       });
     });
 
-    it("ignores stale offset > 0 _loadTurnChildren resolution overtaken by request_logged SSE offset=0", async () => {
+    it("ignores stale offset > 0 _loadTurnChildren resolution overtaken by legacy flat request_logged SSE offset=0", async () => {
       let currentTotal = 11;
       let resolveOffset10!: (v: unknown) => void;
       const makeChild = (id: string, idx: number) => ({
