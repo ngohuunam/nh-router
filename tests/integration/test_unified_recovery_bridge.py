@@ -8,7 +8,7 @@ import pytest
 from app.atoms.L2_domain.continuity_policy import parse_policy
 from app.atoms.L2_domain.session_continuity import RequestBudget
 from app.atoms.L3_protocol_bridge.upstream_exec_types import get_active_stream_count
-from tests.integration.test_stream_recovery_contract import OfflineExchange, isolated_ram  # noqa: F401
+from tests.integration.test_stream_recovery_contract import OfflineExchange, isolated_ram, observed_stream_translators  # noqa: F401
 from tests.sdk.stream_recovery_fixture import TrackedStream, response_frames
 
 
@@ -17,6 +17,30 @@ def buffered(tmp_path, scripts, clock=lambda: 0, **options):
     policy = parse_policy('{"default":{"stream":{"mode":"buffered"},"client_idle_timeout_s":300}}')
     exchange.options = replace(exchange.options, continuity=RequestBudget(policy, 0, clock))
     return exchange
+
+
+@pytest.mark.parametrize('tap', [True, False])
+@pytest.mark.parametrize('mode', ['direct', 'buffered'])
+async def test_auth_overload_retries_same_pair_then_uses_backup(tmp_path, observed_stream_translators, tap, mode):
+    script = {'5xx': [{'action': 'retry', 'times': 2}, {'action': 'next_key'}, {'action': 'next_leg'}]}
+    legs = [dict(leg_id=lid, protocol='openai_responses', model_id='gpt-5', base_url='https://93.184.216.34',
+                 provider_pcaps={'origin_protocol': 'openai_responses'}, error_script=script) for lid in ('main', 'backup')]
+    errors = [httpx.Response(503, json={'code': 'API_KEY_AUTH_OVERLOADED', 'message': 'x' * 49}) for _ in range(3)]
+    ex = OfflineExchange(tmp_path, scripts=[*errors, response_frames(marker='OK', success=True)], legs=legs)
+    policy = parse_policy(json.dumps({'default': {'stream': {'mode': mode}}}))
+    ex.options = replace(ex.options, continuity=RequestBudget(policy, 0, lambda: 0))
+    if not tap:
+        ex.payload['tools'] = [{'type': 'function', 'name': 'web_search', 'description': 'offline',
+                                'parameters': {'type': 'object', 'properties': {}}}]
+    response, wire = await ex.run()
+    assert response.ok and b'response.completed' in wire and b'API_KEY_AUTH_OVERLOADED' not in wire
+    assert (response.stream_iter is not None) == (mode == 'direct')
+    assert [(a.leg_id, a.status_code, a.error_class, a.script_action) for a in response.attempts[:-1]] == [
+        ('main', 503, '5xx', action) for action in ('retry', 'retry', 'next_leg')]
+    assert response.attempts[-1].leg_id == 'backup'
+    assert len(ex.requests) == 4 and ex.requests[0] == ex.requests[1] == ex.requests[2]
+    assert observed_stream_translators == [(tap, {} if tap else {'pb_alias_web_search': 'web_search'})]
+    ex.assert_closed()
 
 
 @pytest.mark.parametrize('elapsed', [145, 285])

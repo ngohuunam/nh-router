@@ -179,6 +179,22 @@ def test_build_and_record_wire_trace_info_vs_anomaly_and_zero_content() -> None:
     assert secret_canary not in json.dumps(evs_anom)
 
 
+def test_wire_preserves_last_http_503_when_router_returns_502():
+    attempt = dict(attempt_kind='upstream_call', status_code=503, error_class='5xx',
+                   error_wire_shape={'http_status': 503, 'error_code': 'API_KEY_AUTH_OVERLOADED'})
+    trace = build_wire_trace_payload(outcome_category='final_error', status_code=502, error_class='5xx',
+                                     attempts=[attempt, {'attempt_kind': 'gate_blocked'}], is_stream=True)
+    assert trace['stages']['upstream_res']['status_code'] == 503
+    assert trace['stages']['client_res']['status_code'] == 502
+    assert trace['error_stage']['code'] == 'upstream_http_5xx'
+    assert trace['error_stage']['label'] == 'Upstream HTTP 503'
+    assert trace['ok']
+    later = dict(attempt_kind='upstream_call', status_code=502, error_class='5xx')
+    trace = build_wire_trace_payload(outcome_category='final_error', status_code=502, error_class='5xx',
+                                     attempts=[attempt, later])
+    assert trace['stages']['upstream_res']['status_code'] == 502
+
+
 def test_error_status_does_not_false_positive_wire_anomaly() -> None:
     col = RequestEventCollector()
     with bind_log_context(LogCorrelationContext(request_id="req-wt-to", trace_id="trc-wt-to"), collector=col):

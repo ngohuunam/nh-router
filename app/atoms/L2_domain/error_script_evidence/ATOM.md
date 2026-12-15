@@ -5,10 +5,12 @@ Layer: L2_domain
 Tx: none
 CLI: none | Tool: none
 Test File: tests/atoms/test_L2_error_script_evidence.py
-Verified At: 2026-12-14 15:53 Asia/Saigon
-Passed: `23/23` (offline only, no rollout)
+Verified At: 2026-12-15 10:15 Asia/Saigon
+Passed: `34/34` (0.8.16, ngoại tuyến, chưa triển khai)
 
 ## Contract
+HTTP 503 có `code=API_KEY_AUTH_OVERLOADED` ở gốc, `error` hoặc `response.error` là `503/server_error` khi các trường có cấu trúc nhất quán. Không suy từ văn bản, mã gần giống, `type`, HTTP khác hay terminal SSE. Giữ ưu tiên từ chối nếu có bằng chứng mâu thuẫn. Error Script quyết định retry và chuyển tuyến trước commit.
+
 `classify_evidence` trả `status=429`, `wire_code=openai_low_cache_paused` khi mã tạm dừng ở `code` hoặc `upstream_code` của gốc, `error` hoặc `response.error`. Nhận `permission_error` đi cùng mã chính xác trên HTTP 429, 502 và terminal SSE. Đọc thêm một lớp JSON lỗi nguyên vẹn trong `message` của `upstream_error`, `server_error` hoặc `error` thiếu mã và loại trên HTTP 429/502. Không chấp nhận JSON trùng khóa, mã gần giống hoặc trích dẫn tự do. Giữ ưu tiên cho bằng chứng từ chối mâu thuẫn.
 
 P06: `confirmed_inactive(body)` chỉ xác nhận `code` đúng `USER_INACTIVE` ở gốc, `error` hoặc `response.error` khi không có mã, trạng thái hay loại lỗi mâu thuẫn. Không suy từ message, type hoặc JSON lỗi. Caller kiểm tra nguồn HTTP 401 hoặc terminal SSE.

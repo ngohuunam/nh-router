@@ -182,12 +182,8 @@ def build_wire_trace_payload(
 
     anomalies: list[dict[str, Any]] = []
     seen: set[tuple[str, str, str]] = set()
-    for st_name, st_obj in (
-        ("client_req", stage1),
-        ("upstream_req", stage2),
-        ("upstream_res", stage3),
-        ("client_res", stage4),
-    ):
+    stages = {"client_req": stage1, "upstream_req": stage2, "upstream_res": stage3, "client_res": stage4}
+    for st_name, st_obj in stages.items():
         for raw_a in st_obj.get("anomalies") or ():
             if not isinstance(raw_a, Mapping):
                 continue
@@ -203,14 +199,17 @@ def build_wire_trace_payload(
                 anomalies.append(item)
 
     healed_frames = int((stream_wire_trace or {}).get("healed_frames") or 0) if isinstance(stream_wire_trace, Mapping) else 0
+    error_stage = classify_error_stage(outcome_category=outcome_category, status_code=st_code, error_class=error_class,
+                                       attempts=attempts, stream_started=stream_started)
+    if st_code == 502 and error_stage['code'] == 'upstream_http_5xx' and not stream_started and up_stream is None:
+        original = _att_attr(_att_attr(last_up, 'error_wire_shape'), 'http_status')
+        if isinstance(original, int) and 500 <= original < 600 and original == _att_attr(last_up, 'status_code'):
+            stage3['status_code'] = original
+            error_stage['label'] = f'Upstream HTTP {original}'
     payload = {
         "mode": "stream_sse" if is_stream else "json",
         "src_proto": str(src_proto or ""), "dst_proto": eff_dst,
-        "error_stage": classify_error_stage(
-            outcome_category=outcome_category, status_code=st_code, error_class=error_class,
-            attempts=attempts, stream_started=stream_started,
-        ),
-        "stages": {"client_req": stage1, "upstream_req": stage2, "upstream_res": stage3, "client_res": stage4},
+        "error_stage": error_stage, "stages": stages,
         "anomalies": anomalies, "healed_frames": healed_frames, "ok": len(anomalies) == 0 and healed_frames == 0,
     }
     return cast(dict[str, Any], redact_nested_secrets(payload, known_secrets))

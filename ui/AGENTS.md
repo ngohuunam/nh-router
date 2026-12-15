@@ -1,6 +1,8 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Phiên bản hiện hành `0.8.15` (2026-12-14).** Web đồng bộ với bản vá DSH. Giữ nguyên mã giao diện.
+**Phiên bản hiện hành `0.8.16` (2026-12-15).** Web đồng bộ phiên bản với bản vá phân loại HTTP 503. Giữ nguyên mã giao diện.
+
+**Bản trước `0.8.15` (2026-12-14).** Web đồng bộ với bản vá DSH. Giữ nguyên mã giao diện.
 
 **Bản trước `0.8.14` (2026-12-14).** Web đồng bộ phiên bản với [bản vá ZCode](../docs/investigations/cases/INV-20261214-008-zcode-issuer.md). Giữ nguyên mã giao diện.
 

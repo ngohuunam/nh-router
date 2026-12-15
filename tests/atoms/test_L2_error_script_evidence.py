@@ -3,6 +3,42 @@ import json
 import pytest
 
 
+@pytest.mark.parametrize('envelope', [
+    {'code': 'API_KEY_AUTH_OVERLOADED', 'message': 'API key authentication overloaded'},
+    {'error': {'code': 'API_KEY_AUTH_OVERLOADED', 'type': 'server_error', 'status_code': 503}},
+    {'response': {'status': 'failed', 'error': {'code': 'API_KEY_AUTH_OVERLOADED'}}},
+])
+def test_auth_overload_requires_http_503(envelope):
+    from app.atoms.L2_domain.error_script_evidence import classify_evidence
+
+    for body in (envelope, json.dumps(envelope), json.dumps(envelope).encode()):
+        result = classify_evidence(body, http_status=503)
+        assert (result.status, result.wire_code, result.loop, result.relay) == (503, 'server_error', False, False)
+        for status in (0, 400, 401, 403, 502):
+            assert classify_evidence(body, http_status=status).status == 401
+
+
+@pytest.mark.parametrize('conflict', [
+    {'type': 'authentication_error'}, {'status_code': 403}, {'http_status': '429'},
+    {'error': {'code': 'invalid_api_key'}}, {'response': {'error': {'type': 'content_policy_violation'}}},
+    {'error': {'code': 'insufficient_quota'}}, {'upstream_code': 'USER_INACTIVE'},
+])
+def test_auth_overload_never_overrides_structured_denial(conflict):
+    from app.atoms.L2_domain.error_script_classifier import classify_upstream_failure
+
+    body = json.dumps({'code': 'API_KEY_AUTH_OVERLOADED', **conflict})
+    assert classify_upstream_failure(status_code=503, body_text=body).force_stop
+
+
+def test_auth_overload_needs_exact_code():
+    from app.atoms.L2_domain.error_script_evidence import classify_evidence
+
+    for body in ({'message': 'API_KEY_AUTH_OVERLOADED'}, {'type': 'API_KEY_AUTH_OVERLOADED'},
+                 {'code': 'API_KEY_AUTH_OVERLOADED_EXTRA'}, {'code': 'api_key_auth_overloaded'},
+                 '{"code":"invalid_api_key","code":"API_KEY_AUTH_OVERLOADED"}'):
+        assert classify_evidence(body, http_status=503).status != 503
+
+
 def test_confirmed_inactive_requires_unambiguous_structured_code():
     from app.atoms.L2_domain.error_script_evidence import confirmed_inactive
 

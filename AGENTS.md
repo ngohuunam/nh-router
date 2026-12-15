@@ -1,6 +1,10 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Phiên bản hiện hành `0.8.15` (2026-12-14).** [Tiếp tục phiên DSH bị gián đoạn](docs/investigations/cases/INV-20261214-011-dsh-summary.md).
+**Phiên bản hiện hành `0.8.16` (2026-12-15).** [Quá tải xác thực HTTP 503](docs/investigations/cases/INV-20261215-002-dsh-auth-overloaded.md) đi theo Error Script 5xx trước commit.
+
+**Bản trước `0.8.15` (2026-12-14).** [Tiếp tục phiên DSH bị gián đoạn](docs/investigations/cases/INV-20261214-011-dsh-summary.md).
+
+**Audit điều phối `0.8.15` (2026-12-15).** [10 lỗi và bằng chứng](docs/BUG-AUDIT-0.8.15.md) · [Kế hoạch sửa từng phiên, trạng thái và prompt mở phiên](docs/backend/ROUTING-FIX-PLAN-0.8.15.md) · [Bộ tái hiện ngoại tuyến](docs/backend/ROUTING-REPRO-0.8.15.md).
 
 **Bản trước `0.8.14` (2026-12-14).** [Khôi phục phiên ZCode](docs/investigations/cases/INV-20261214-008-zcode-issuer.md) khi tuyến đầu đang tắt.
 

@@ -1,5 +1,9 @@
 # Chỉ Mục Hồ Sơ Điều Tra Request & Sự Cố Live (`docs/investigations/`)
 
+> **2026-12-15** · [INV-20261215-002](cases/INV-20261215-002-dsh-auth-overloaded.md) · RL 46623. Router đổi 503 `API_KEY_AUTH_OVERLOADED` thành 401 rồi dừng trước `next_leg`. DSH ghi nhận lỗi và kết thúc lượt.
+
+> **2026-12-15** · [INV-20261215-001](cases/INV-20261215-001-dsh-empty-turn.md) · ACP báo lượt rỗng sau khi thử lại. Ba lần JSON công cụ bị cắt ở 512 token. Đã tăng giới hạn riêng cho model trong DSH Desktop.
+
 > **2026-12-14** · [INV-20261214-011](cases/INV-20261214-011-dsh-summary.md) · DSH bị chặn trước khi gửi vì `unsupported_summary`.
 
 > **2026-12-14** · [INV-20261214-010](cases/INV-20261214-010-history-turn-coverage.md) · Ghép được H với 16 lần gửi Responses. Ba lần dựng lại giảm số mục mà giữ H. Còn thiếu cặp có xác nhận nén từ client.
@@ -47,6 +51,8 @@ Select-String -Path "d:\Code\nh-router\docs\investigations\**\*.md","d:\Code\nh-
 
 | Mã INV | Ngày | Request mẫu / Phạm vi | Mã sự kiện / HTTP | Provider / Leg | Triệu chứng & Root Cause tóm tắt | Phán quyết | Hồ sơ |
 |---|---|---|---|---|---|---|---|
+| `INV-20261215-002` | 2026-12-15 | `req-f805f4d58a394fdeaca0b1a3dfbbaf97` (RL 46623) | 503 `API_KEY_AUTH_OVERLOADED` → 401 | `prov-xingchi-api` / `XING-8` | Khớp chuỗi con `AUTH` tạo `upstream_denial` và ép `stop` trước Error Script, lặp 6 lần cùng phiên | `ROUTER_OR_BRIDGE_BUG` | [Chi tiết](cases/INV-20261215-002-dsh-auth-overloaded.md) |
+| `INV-20261215-001` | 2026-12-15 | DSH lượt 9–10, đối chiếu RL 46304–46305 | `PI_AI_ERROR`, 400 | `deepseek-flash-economy` | Chỉ có suy luận sau retry. Trần 512 token dùng chung cho suy luận và câu trả lời. Lượt 11 đổi tuyến gặp `replay_blocked` | `CLIENT_INBOUND_ISSUE` | [Chi tiết](cases/INV-20261215-001-dsh-empty-turn.md) |
 | `INV-20261214-011` | 2026-12-14 | RL 46157–46208 | 400 `unsupported_summary` | cli-dsh | Tái hiện lượt ngắt thiếu phản hồi sau summary | ROUTER_OR_BRIDGE_BUG | [Chi tiết](cases/INV-20261214-011-dsh-summary.md) |
 | **`INV-20261214-010`** | `2026-12-14` | RL 45827–46079 | `NH_HISTORY_TURNS`, `NH_ISSUER_REPLAY`, 200 | XING-8 | 16 số đo trước gửi khớp 16 lần gọi. Ba lần `compatible_without_summary` giữ H dù bỏ 9 mục mỗi lần | Chưa phân định quy tắc upstream sau nén | [Chi tiết](cases/INV-20261214-010-history-turn-coverage.md) |
 | **`INV-20261214-009`** | `2026-12-14` | RL 44880–44881, 45228 và 45232 | 200, thiếu `NH_HISTORY_TURNS` | XING-8 | Log trước 0.8.13 thiếu H ở cả hai phía mỗi lần nén | Chưa phân định cách upstream đếm | [Chi tiết](cases/INV-20261214-009-history-turn-evidence.md) |
@@ -88,6 +94,8 @@ Select-String -Path "d:\Code\nh-router\docs\investigations\**\*.md","d:\Code\nh-
 
 | Triệu chứng / `event_code` / Trạng thái gặp phải | Ý nghĩa kỹ thuật cần kiểm tra ngay | Hồ sơ / Mã đối chiếu |
 |---|---|---|
+| Attempt 503 `API_KEY_AUTH_OVERLOADED`, request 401 `client_4xx`, `script_stop` | Xem `error_wire_shape_json` của attempt. `_AUTH.search` khớp `AUTH` trong mã quá tải, `force_stop` chặn cả rule `4xx → next_leg` | [INV-20261215-002](cases/INV-20261215-002-dsh-auth-overloaded.md) |
+| `PI_AI_ERROR` · `the turn degenerated again after the continuation nudge` | Đối chiếu model đang chọn, `maxTokens`, số token đầu ra và bộ đếm văn bản của ACP trước khi truy router | [INV-20261215-001](cases/INV-20261215-001-dsh-empty-turn.md) |
 | `unsupported_summary` | Kiểm tra thứ tự summary và phản hồi khi replay, số lần gửi và lịch sử công cụ | [INV-20261214-011](cases/INV-20261214-011-dsh-summary.md) |
 | `NH_HISTORY_TURNS` có `reused=false` và số mục upstream giảm | So `client_req` với `upstream_req` trong từng request và kiểm tra `NH_ISSUER_REPLAY` trước khi suy luận về nén | [INV-20261214-010](cases/INV-20261214-010-history-turn-coverage.md) |
 | Thiếu `NH_HISTORY_TURNS` khi đối chiếu trước và sau nén | Kiểm tra `NH_SYS_STARTUP`, ghép `upstream_req` theo từng attempt. `item_types` không giữ thứ tự | [INV-20261214-009](cases/INV-20261214-009-history-turn-evidence.md) |

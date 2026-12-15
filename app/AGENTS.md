@@ -1,6 +1,8 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.15-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.16-greenfield`)
 
-**Phiên bản hiện hành `0.8.15` (2026-12-14).** L3 [responses_replay](atoms/L3_protocol_bridge/responses_replay/ATOM.md) xử lý lượt DSH bị ngắt.
+**Phiên bản hiện hành `0.8.16` (2026-12-15).** [Phân loại quá tải 503 và ghi mã HTTP gốc](../docs/investigations/cases/INV-20261215-002-dsh-auth-overloaded.md).
+
+**Bản trước `0.8.15` (2026-12-14).** L3 [responses_replay](atoms/L3_protocol_bridge/responses_replay/ATOM.md) xử lý lượt DSH bị ngắt.
 
 **Bản trước `0.8.14` (2026-12-14).** L3 [replay_route](atoms/L3_protocol_bridge/replay_route/ATOM.md) kiểm tra nguồn của lịch sử ZCode.
 
@@ -276,6 +278,10 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **v0.5.15 Users** | `L1_persistence` | 129 | `L1_persistence/ui_users_store` | `test_L1_ui_users_store.py` | `APPROVED` (`224L`, `6/6`) |
 | **v0.5.15 Users** | `L4b_http` | 130 | `L4b_http/http_ui_users` | `test_L4b_http_ui_users.py` | `APPROVED` (`90L`, `4/4`) |
 
+
+### Kiểm chứng `0.8.16` (2026-12-15)
+
+Ngoại tuyến đạt 34/34 ca [error_script_evidence](atoms/L2_domain/error_script_evidence/ATOM.md) và 7/7 ca [wire_trace_recorder](atoms/L3_protocol_bridge/wire_trace_recorder/ATOM.md). Bốn ca bridge kiểm tra `retry(2)` cùng cặp rồi chuyển leg trong cả `direct` và `buffered`, có và không có alias công cụ.
 
 ### Kiểm chứng `0.8.14` (2026-12-14)
 

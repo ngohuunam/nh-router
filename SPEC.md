@@ -1,8 +1,10 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.8.15` (`v0.8.15-greenfield`)
+**Phiên bản:** `0.8.16` (`v0.8.16-greenfield`)
 
-**Cập nhật bản vá:** `2026-12-14`.
+**Cập nhật bản vá:** `2026-12-15`.
+
+**Bản vá 0.8.16.** HTTP 503 có mã `API_KEY_AUTH_OVERLOADED` và các trường lỗi nhất quán đi theo [Error Script 5xx](docs/investigations/cases/INV-20261215-002-dsh-auth-overloaded.md). Giữ nguyên ranh giới commit và các điều kiện chuyển tuyến.
 
 **Bản vá 0.8.15.** [Khôi phục DSH](docs/backend/SESSION-CONTINUITY.md) sau lượt bị ngắt có summary hợp lệ.
 

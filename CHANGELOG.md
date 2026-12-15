@@ -4,6 +4,11 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [Unreleased]
 
+## [0.8.16] — 2026-12-15
+
+- Sửa [INV-20261215-002](docs/investigations/cases/INV-20261215-002-dsh-auth-overloaded.md). Router xử lý HTTP 503 `API_KEY_AUTH_OVERLOADED` theo quy tắc 5xx khi các trường lỗi nhất quán. Wire giữ mã upstream khi router trả 502 cho client.
+- Đạt 277 kiểm thử ngoại tuyến gồm phân loại, retry cùng cặp, chuyển leg và guard B1–B10 trước bước đồng bộ phiên bản Web. Chưa triển khai lên tiến trình phục vụ.
+
 ## [0.8.15] — 2026-12-14
 
 Sửa `unsupported_summary` khi DSH tiếp tục sau lượt gián đoạn. Kiểm thử ngoại tuyến đạt 120 ca replay và issuer, gồm 12 ca mới, cùng 251 ca UI. [Bằng chứng và giới hạn](docs/investigations/cases/INV-20261214-011-dsh-summary.md).

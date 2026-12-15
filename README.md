@@ -4,7 +4,9 @@
 
 # nh-router
 
-**Phiên bản hiện tại `0.8.15` (2026-12-14).** DSH có thể [tiếp tục lượt bị ngắt](docs/backend/SESSION-CONTINUITY.md) khi tóm tắt hợp lệ và lịch sử công cụ đầy đủ.
+**Phiên bản hiện tại `0.8.16` (2026-12-15).** Khi upstream báo [503 API_KEY_AUTH_OVERLOADED](docs/investigations/cases/INV-20261215-002-dsh-auth-overloaded.md) trước khi phát nội dung, router có thể thử lại và chuyển tuyến theo quy tắc 5xx của leg.
+
+**Bản trước `0.8.15` (2026-12-14).** DSH có thể [tiếp tục lượt bị ngắt](docs/backend/SESSION-CONTINUITY.md) khi tóm tắt hợp lệ và lịch sử công cụ đầy đủ.
 
 **Bản trước `0.8.14` (2026-12-14).** Khi tuyến đầu bị tắt, ZCode ưu tiên nguồn đã tạo lịch sử mã hóa. Nếu mất thông tin nguồn sau khi khởi động lại, Router có thể [khôi phục phiên từ lịch sử đầy đủ](docs/backend/SESSION-CONTINUITY.md).
 

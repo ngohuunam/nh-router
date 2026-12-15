@@ -79,6 +79,7 @@ def _envelope(body: Any) -> Mapping[str, Any]:
 
 
 _GATEWAY = ('server_error', 'upstream_error')
+_AUTH_OVERLOAD = 'API_KEY_AUTH_OVERLOADED'
 _PAUSE_CODES = (None, CACHE_PAUSE_CODE, 429, '429', 'rate_limit_error', 'rate_limit_exceeded', *_GATEWAY)
 _PAUSE_TYPES = (None, 'error', 'response.failed', 'permission_error', 'rate_limit_error', 'rate_limit_exceeded', *_GATEWAY)
 
@@ -112,6 +113,24 @@ def _confirmed_pause(root: Mapping[str, Any], http_status: int, *, wrapped: bool
     return False
 
 
+def _confirmed_auth_overload(root: Mapping, response: Mapping, error: Mapping, nested: Mapping) -> bool:
+    """AUTH names the overloaded service here. Require consistent structured evidence throughout."""
+    if not any(part.get('code') == _AUTH_OVERLOAD for part in (root, error, nested)):
+        return False
+    for part in (root, response, error, nested):
+        if part.get('code') not in (None, _AUTH_OVERLOAD, 503, '503', *_GATEWAY):
+            return False
+        if part.get('upstream_code') not in (None, _AUTH_OVERLOAD):
+            return False
+        if part.get('type') not in (None, 'error', 'response.failed', *_GATEWAY):
+            return False
+        if part.get('status') not in (None, 503, '503', 'failed'):
+            return False
+        if any(part.get(key) not in (None, 503, '503') for key in ('status_code', 'http_status')):
+            return False
+    return True
+
+
 def classify_evidence(body: Any, *, http_status: int = 0, message: str = '', error_class: str = 'stream_error') -> ErrorEvidence:
     """Only structured error fields can make an HTTP 400 eligible for relay recovery."""
     root = _envelope(body)
@@ -120,6 +139,8 @@ def classify_evidence(body: Any, *, http_status: int = 0, message: str = '', err
     response = _mapping(root.get('response'))
     error = _mapping(root.get('error'))
     nested = _mapping(response.get('error'))
+    if http_status == 503 and _confirmed_auth_overload(root, response, error, nested):
+        return ErrorEvidence(503, 'server_error')
     cause = error if http_status else nested or error or root
     loop = cause.get('code') == _LOOP and http_status in (0, 400)
     fields = [str(part[key]) for part in (root, response, error, nested) for key in _FIELDS
