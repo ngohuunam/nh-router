@@ -1,6 +1,22 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Phiên bản hiện hành `0.8.16` (2026-12-15).** [Quá tải xác thực HTTP 503](docs/investigations/cases/INV-20261215-002-dsh-auth-overloaded.md) đi theo Error Script 5xx trước commit.
+**Phiên bản hiện hành `0.8.23` (2026-12-15).** [BUG-05](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-05) giữ kết luận quota subscription trên HTTP 403 có mã có cấu trúc nhất quán; 401 mơ hồ và 403 từ chối vẫn dừng.
+
+**Bản trước `0.8.22` (2026-12-15).** [BUG-04](docs/backend/ROUTING-FIX-STATUS-0.8.15.md) bỏ qua các leg anh em của provider vừa hết hạn mức đăng ký trong cùng request; key không bị phạt.
+
+**Bản trước `0.8.21` (2026-12-15).** [Chi tiết request trong Logs](docs/design/UI-SPEC.md#14-trang-logs) tách các lượt bỏ qua trước khi gửi khỏi danh sách lần thử.
+
+**Kế hoạch chưa triển khai (2026-12-15).** [Replay thất bại thì hạ cấp cold-resume](docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md) — mặc định tắt, kèm bằng chứng DB, vị trí code và checklist cho phiên code mới. Khi triển khai, chọn phiên bản sau `0.8.22` vì `0.8.21` và `0.8.22` đã dùng.
+
+**Bản trước `0.8.20` (2026-12-15).** [BUG-03](docs/backend/ROUTING-FIX-STATUS-0.8.15.md) chỉ giữ lượt dự phòng cho tuyến đi tới được khi provider đứng trước bị tạm nghỉ.
+
+**Bản trước `0.8.19` (2026-12-15).** [BUG-01](docs/backend/ROUTING-FIX-STATUS-0.8.15.md) kiểm lại hạn mức provider và key đích trước mỗi lần gửi lại sau backoff.
+
+**Bản trước `0.8.18` (2026-12-15).** [BUG-02](docs/backend/ROUTING-FIX-STATUS-0.8.15.md) giữ đúng issuer của lịch sử Responses khi key đầu khả dụng trở lại.
+
+**Bản trước `0.8.17` (2026-12-15).** [Xóa UA Provider và ưu tiên Hook](CHANGELOG.md#0817--2026-12-15). Override trống giữ UA client.
+
+**Bản trước `0.8.16` (2026-12-15).** [Quá tải xác thực HTTP 503](docs/investigations/cases/INV-20261215-002-dsh-auth-overloaded.md) đi theo Error Script 5xx trước commit.
 
 **Bản trước `0.8.15` (2026-12-14).** [Tiếp tục phiên DSH bị gián đoạn](docs/investigations/cases/INV-20261214-011-dsh-summary.md).
 
@@ -170,8 +186,9 @@ Fall back to grep or file reads only for what the graph does not model: literal 
 | **Báo cáo tổng kết** | Báo cáo Build `M0–M6` + Audit `R1–R2` & Kinh nghiệm | Chi tiết `M0–M6`, `M7 R1–R2` (`20` bugs + `24` improvements), `R3–R5` để ngỏ & bài học thực chiến | `d:\Code\nh-router\docs\backend\BUILD-AND-5-ROUND-AUDIT-REPORT.md` |
 | **Backend (Logging Spec)** | Đặc tả Hệ thống Ghi Log Khoa học (`v0.4.0`, mở rộng Filter `v0.5.0`, **`APPROVED / IMPLEMENTED`**) | Thiết kế correlation `contextvars`, taxonomy sự kiện, tích hợp `protocol-bridge`, Adaptive Zero-Content & redaction, SQLite WAL + truy vấn `nhctl` & HTTP (`/api/logs/facets`, streaming export, unified filters) | `d:\Code\nh-router\docs\backend\LOGGING-SPEC.md` |
 | **Backend (Turn Limit Spec)** | Đặc tả Giới Hạn Lượt Theo Prompt 3 Cấp (`v0.4.0`, **`APPROVED / IMPLEMENTED`**, mở rộng `v0.4.8`) | Đếm lượt `2xx` theo `(session_id, turn_id)` hoặc `session_id` (`turn_limit_scope`), 3 cấp `Provider`/`Leg`/`Credential`, per-leg `error_script["turn_limit"]`, RAM LRU + SQLite hydration, Reactive failover không cooldown | `d:\Code\nh-router\docs\backend\TURN-LIMIT-SPEC.md` |
+| **Provider & Leg Limits** | Giới hạn output/context thật của provider và chuẩn khai báo leg (`max_output`/`allow_output_up_to`/`max_context`/`allow_context_up_to`): bảng 6 provider non-free + 20 leg, nguồn catalog từng provider, quy trình 8 bước khi thêm provider/leg | Khi thêm/sửa/audit leg, khi gặp `Max output <req> > <allow>`, khi cần trần thật của provider | `d:\Code\nh-router\docs\backend\PROVIDER-LIMITS.md` |
 | **Backend (Logging Plan)** | Kế hoạch Triển khai Micro-Atom Hệ thống Log (`B1–B10`, **`IMPLEMENTED`**) | Lộ trình phân rã atom `L0–L4b` + `app/main.py` + `app/cli/tray.py`, chữ ký, ngân sách dòng, TDD & cập nhật guard `schema_ddl` | `d:\Code\nh-router\docs\backend\LOGGING-IMPLEMENTATION-PLAN.md` |
-| **Skill Agent** | Skill `nhctl` & Routing Studio (`v1.0.0`) | Quy trình 9 bước, đủ `22` tools + quản trị catalog/client/logs & hook/sub-chain qua `nhctl ... --json` | `d:\Code\nh-router\skills\routing-studio-agent\SKILL.md` |
+| **Skill Agent** | Skill `nhctl` & Routing Studio (`v1.1.0`, §7 giới hạn provider/leg) | Quy trình 9 bước, đủ `22` tools + quản trị catalog/client/logs & hook/sub-chain qua `nhctl ... --json` | `d:\Code\nh-router\skills\routing-studio-agent\SKILL.md` |
 | **Điều tra Request (Kho & Guide)** | Chỉ mục tra ngược & Cẩm nang Điều tra (`IR-01`..`IR-05`) | Lưu trữ hồ sơ điều tra `INV-YYYYMMDD-NNN`, quy trình 7 bước `P1–P7`, bản đồ liên-repo & ma trận phán quyết 5 nhánh | `d:\Code\nh-router\docs\investigations\INDEX.md`, `d:\Code\nh-router\docs\investigations\INVESTIGATION-GUIDE.md` |
 | **Skill Điều tra Request** | Skill `request-investigation` | Playbook tác chiến 3 lệnh đầu tiên khi nhận `req-...` / `⚠ Wire` / sụt cache / lỗi `4xx`/`5xx`/`499` | `d:\Code\nh-router\skills\request-investigation\SKILL.md` |
 | **Tổng thể** | Đặc tả tổng thể & Bug Fix Matrix | Tổng quan kiến trúc `v0.5.15-greenfield`, danh mục docs Agent & Human | `d:\Code\nh-router\SPEC.md` |

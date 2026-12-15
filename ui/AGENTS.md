@@ -1,6 +1,20 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Phiên bản hiện hành `0.8.16` (2026-12-15).** Web đồng bộ phiên bản với bản vá phân loại HTTP 503. Giữ nguyên mã giao diện.
+**Phiên bản hiện hành `0.8.23` (2026-12-15).** Web đồng bộ phiên bản với [bản vá BUG-05](../CHANGELOG.md#0823--2026-12-15). Giữ nguyên mã giao diện.
+
+**Bản trước `0.8.22` (2026-12-15).** Web đồng bộ phiên bản với [bản vá BUG-04](../CHANGELOG.md#0822--2026-12-15). Giữ nguyên mã giao diện.
+
+**Bản trước `0.8.21` (2026-12-15).** [Logs → Chi tiết request](../docs/design/UI-SPEC.md#14-trang-logs) hiển thị các lượt bỏ qua trước khi gửi theo thứ tự chẩn đoán. Chỉ dùng `context.skipped_leg_id` của chính request.
+
+**Bản trước `0.8.20` (2026-12-15).** Web đồng bộ phiên bản với [bản vá BUG-03](../CHANGELOG.md#0820--2026-12-15). Giữ nguyên logic giao diện.
+
+**Bản trước `0.8.19` (2026-12-15).** Web đồng bộ phiên bản với [bản vá BUG-01](../CHANGELOG.md#0819--2026-12-15). Giữ nguyên logic giao diện.
+
+**Bản trước `0.8.18` (2026-12-15).** Web đồng bộ phiên bản với [bản vá BUG-02](../CHANGELOG.md#0818--2026-12-15). Giữ nguyên logic giao diện.
+
+**Bản trước `0.8.17` (2026-12-15).** [Form Provider](../docs/design/UI-SPEC.md#131-provider) gửi PATCH xóa UA và header đã lưu. Cho phép override trống.
+
+**Bản trước `0.8.16` (2026-12-15).** Web đồng bộ phiên bản với bản vá phân loại HTTP 503. Giữ nguyên mã giao diện.
 
 **Bản trước `0.8.15` (2026-12-14).** Web đồng bộ với bản vá DSH. Giữ nguyên mã giao diện.
 

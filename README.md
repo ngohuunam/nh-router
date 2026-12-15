@@ -4,7 +4,21 @@
 
 # nh-router
 
-**Phiên bản hiện tại `0.8.16` (2026-12-15).** Khi upstream báo [503 API_KEY_AUTH_OVERLOADED](docs/investigations/cases/INV-20261215-002-dsh-auth-overloaded.md) trước khi phát nội dung, router có thể thử lại và chuyển tuyến theo quy tắc 5xx của leg.
+**Phiên bản hiện tại `0.8.23` (2026-12-15).** Khi upstream trả HTTP 403 với mã hết quota subscription rõ ràng, chế độ Trực tiếp và Giữ đến khi hoàn tất chuyển sang provider dự phòng, lưu hạn reset và không phạt key. [Ghi chú phát hành](CHANGELOG.md#0823--2026-12-15).
+
+**Bản trước `0.8.22` (2026-12-15).** Provider gói đăng ký hết hạn mức giữa request thì router bỏ qua các leg anh em của chính provider đó, không thử key kế tiếp và không phạt key. [Ghi chú phát hành](CHANGELOG.md#0822--2026-12-15).
+
+**Bản trước `0.8.21` (2026-12-15).** Mở **Nhật ký → Chi tiết Request → Bỏ qua trước khi gửi** để xem leg và lý do bỏ qua. Khi có dữ liệu, tiêu đề cho biết tổng số lần router gửi request lên upstream. [Ghi chú phát hành](CHANGELOG.md#0821--2026-12-15).
+
+**Bản trước `0.8.20` (2026-12-15).** Khi các tuyến dự phòng cùng thuộc một provider sẽ bị bỏ qua do key tạm nghỉ, router vẫn gửi ngay qua tuyến chính còn khả dụng. [Ghi chú phát hành](CHANGELOG.md#0820--2026-12-15).
+
+**Bản trước `0.8.19` (2026-12-15).** Sau backoff và trước mỗi lần gửi lại, router kiểm tra lại hạn mức `turn`/`session` của provider và key đích. [Ghi chú phát hành](CHANGELOG.md#0819--2026-12-15).
+
+**Bản trước `0.8.18` (2026-12-15).** Khi key đầu hoạt động trở lại, phiên Responses tiếp tục dùng [key đã tạo lịch sử mã hóa](CHANGELOG.md#0818--2026-12-15) nếu key đó còn đủ điều kiện. Router giữ nguyên `encrypted_content` và `prompt_cache_key`.
+
+**Bản trước `0.8.17` (2026-12-15).** Bạn có thể xóa User-Agent và headers đã lưu trong form Provider. Chọn `override` và để trống UA sẽ giữ UA của client. Hook đặt UA được ưu tiên hơn Provider, kể cả trên Codex Responses.
+
+**Bản trước `0.8.16` (2026-12-15).** Khi upstream báo [503 API_KEY_AUTH_OVERLOADED](docs/investigations/cases/INV-20261215-002-dsh-auth-overloaded.md) trước khi phát nội dung, router có thể thử lại và chuyển tuyến theo quy tắc 5xx của leg.
 
 **Bản trước `0.8.15` (2026-12-14).** DSH có thể [tiếp tục lượt bị ngắt](docs/backend/SESSION-CONTINUITY.md) khi tóm tắt hợp lệ và lịch sử công cụ đầy đủ.
 
@@ -66,9 +80,9 @@ Kiểm thử ngoại tuyến `0.8.5` đạt 11 ca riêng cho hook, 270 ca hồi 
 
 **Bản vá trước `0.5.17`:** Sửa modal User giật/chớp khi mở và đóng bằng cách giữ ổn định nội dung xuyên suốt animation.
 
-![UI Tests 0.7.15](https://img.shields.io/badge/UI%20Tests%200.7.15-229%2F229%20PASS-047857)
+![Focused UI tests 0.8.17](https://img.shields.io/badge/Focused%20UI%200.8.17-47%2F47%20PASS-047857)
 ![UI Components](https://img.shields.io/badge/UI%20Components-32%2F32%20APPROVED-047857)
-![Focused backend and version checks 0.7.15](https://img.shields.io/badge/Focused%20Backend%20%2B%20Version%200.7.15-322%2F322%20PASS-047857)
+![Focused backend and version checks 0.8.17](https://img.shields.io/badge/Focused%20Backend%20%2B%20Version%200.8.17-91%2F91%20PASS-047857)
 
 Kiểm chứng `0.7.15`, ngày `2026-12-11`: **229/229 UI** (full Vitest, 46 files, 29.93s), **322/322 focused backend/integration/design/architecture** (78.90s, loại B10 vì có sửa UI) và **15/15 design/version** PASS; Web build PASS. Backend không phải full suite, chưa kiểm upstream/client thật; [phạm vi và giới hạn](CHANGELOG.md#0715--2026-12-11).
 

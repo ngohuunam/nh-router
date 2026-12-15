@@ -23,7 +23,7 @@ import {
   truncateMiddle,
 } from "../lib/format-vi";
 import { icons } from "../lib/icons";
-import { isContinuityEvent, renderContinuityPanel } from "./screen-logs-continuity";
+import { continuitySteps, isContinuityEvent, renderContinuityPanel, renderSkippedLegs } from "./screen-logs-continuity";
 import { renderLimitBreakdownCard, shortSessionId } from "../lib/limit-usage";
 import type { LogViewMode } from "../lib/toast-bus";
 import type { LogsFilterState } from "../components/logs/filter-bar";
@@ -169,6 +169,7 @@ export function renderDetailDialogBody(opts: {
   const traceId = d.trace_id || diagnostics?.trace_id || "";
   const provId = d.provider_id || d.attempts?.[0]?.provider_id || "";
   const sessShort = shortSessionId(d.session_id);
+  const events = continuitySteps(d.request_id, diagnostics);
 
   return html`<div class="nh-stack">
     <div class="nh-between">
@@ -207,6 +208,7 @@ export function renderDetailDialogBody(opts: {
       @nh-tag-remove=${(e: CustomEvent<{ tag: string }>) => onToggleTag(d.request_id, e.detail.tag, false)}
     ></nh-tag-chip>
 
+    ${renderSkippedLegs(events)}
     <nh-attempt-list
       route-reason=${d.route_reason || ""}
       .attempts=${(d.attempts ?? []).map((a): NhAttemptItem => ({
@@ -231,7 +233,7 @@ export function renderDetailDialogBody(opts: {
       @nh-attempt-filter-leg=${(e: CustomEvent<{ legId: string }>) => onQuickFilter({ legId: e.detail.legId }, `Leg ${e.detail.legId}`)}
       @nh-attempt-open-leg=${(e: CustomEvent<{ legId: string }>) => onOpenLegInStudio(e.detail.legId)}
     ></nh-attempt-list>
-    ${renderContinuityPanel(d.request_id, diagnostics)}
+    ${renderContinuityPanel(events)}
     ${renderWireTracePanel(diagnostics)}
   </div>`;
 }

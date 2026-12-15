@@ -168,16 +168,17 @@ def translate_for_attempt(
         inbound_headers=inbound_headers, hook_ua_mode=hook_ua_mode,
         hook_user_agent=hook_user_agent, hook_headers=hook_headers,
     )
-    headers = merge_upstream_headers(
-        base_headers, tx.extra_headers, inbound_headers=inbound_headers,
-        passthrough_mock_headers=passthrough_mock_headers, include_anthropic_inbound=(tx.dst_proto == "anthropic"),
-    )
     if codex and tx.dst_proto == "openai_responses":
         acct = str(oauth_meta.get("account_id") or "") if isinstance(oauth_meta, Mapping) else ""
         codex_pay, codex_hdrs = adapt_codex_responses_wire(tx.payload, session_id=session_id, account_id=acct, access_token=secret)
         tx = replace(tx, payload=codex_pay)
-        base_headers = {**base_headers, **codex_hdrs}
-        headers = {**headers, **codex_hdrs}
+        if any(name.lower() == "user-agent" for name in base_headers):
+            codex_hdrs.pop("User-Agent", None)
+        base_headers = merge_upstream_headers(base_headers, codex_hdrs, passthrough_mock_headers=False)
+    headers = merge_upstream_headers(
+        base_headers, tx.extra_headers, inbound_headers=inbound_headers,
+        passthrough_mock_headers=passthrough_mock_headers, include_anthropic_inbound=(tx.dst_proto == "anthropic"),
+    )
     url = build_upstream_url(base_url, tx.dst_proto, target_model, tx.action_suffix)
     upstream_stream = bool(
         (route_stream_flag is True) or (tx.payload.get("stream") is True)

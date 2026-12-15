@@ -4,6 +4,52 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [Unreleased]
 
+## [0.8.23] — 2026-12-15
+
+- Sửa [BUG-05](docs/BUG-AUDIT-0.8.15.md#bug-05): hồ sơ direct và buffered giữ `provider_quota_exhausted`, hạn reset và `force_next_leg` khi HTTP 403 có mã quota có cấu trúc nhất quán. Trước bản vá, guard ghi đè thành `upstream_denial` rồi trả 403; nay A1 chuyển sang B, bỏ A2 cùng provider nhờ BUG-04 và trả 200.
+- Chỉ xác nhận mã quota chính xác ở gốc, `error` hoặc `response.error`. Văn bản trích dẫn, JSON trong message, mã gần giống, JSON trùng khóa và trường denial mâu thuẫn không cho phép ngoại lệ. Giữ `force_stop`, trần gửi, 401 mơ hồ, 403 thường và `client_not_allowed`.
+- Regression ngoại tuyến dùng MockTransport và SQLite tạm kiểm hạn reset được lưu, key giữ active và streak không tăng. [Sổ bàn giao](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-05) ghi RED/GREEN, guard và build. Chưa kiểm live hoặc triển khai.
+
+## [0.8.22] — 2026-12-15
+
+- Sửa [BUG-04](docs/BUG-AUDIT-0.8.15.md#bug-04). Khi provider gói đăng ký báo hết hạn mức giữa request (`402`, hoặc `429` với `insufficient_quota`), router ghi nhận **provider** đó đã cạn hạn mức và bỏ qua các leg anh em còn lại của cùng provider. Trước bản vá, router thử tiếp leg kế tiếp cùng provider và gọi lại upstream hai lần cho một lỗi hạn mức.
+- Key không bị phạt và không bị đánh dấu hỏng: `leg_credentials.status` giữ `active`, không tạo cooldown. `quota_exhausted_until` vẫn được ghi như trước để cổng hạn mức chặn ở request kế tiếp; router vẫn bám cặp `(leg, key)` đang giữ cache khi provider còn hạn mức.
+- Ca `A1` (provider `P`, `subscription`) trả `402` → `A2` (cùng `P`) → `B` (provider `Q`): router gửi `A1` rồi `B` và trả `200`, `A2` không được gửi. Khi `P` là provider duy nhất, router dừng sau `A1` với lỗi và không gửi thêm.
+- Mười ca ngoại tuyến mới: bốn tham số ở `tests/atoms/test_L3_continuity_route.py` và sáu ca ở `tests/integration/test_provider_quota_in_request.py`, dựng catalog thật trong SQLite tạm. Ca 04 của bộ tái hiện đổi từ `['A1', 'A2']` sang `['A1', 'B']`. Không đổi payload, prompt cache, thứ tự leg hay dự phòng cuối request.
+
+## [0.8.21] — 2026-12-15
+
+- [Nhật ký → Chi tiết Request](docs/design/UI-SPEC.md#14-trang-logs) hiển thị **Bỏ qua trước khi gửi** trên danh sách lần thử. Mỗi nhóm có lý do tiếng Việt và mã chẩn đoán. Có thể thu gọn nhóm và xem từng lượt trong **Duy trì phiên**.
+- [RL 48088](docs/investigations/cases/INV-20261215-008-dsh-missing-legs.md) hiện 16 lượt bỏ qua, gồm `XING-8` và `KEYRUO-1` với `invalid_history`. Danh sách lần thử vẫn có 7 chặng bị cổng chặn. Tổng số lần gửi upstream là 0. Giữ nguyên cơ chế replay.
+- Kiểm chứng ngoại tuyến đạt 256/256 ca Vitest, 15/15 ca đặc tả và build Web. Chromium mở chi tiết từ bảng Nhật ký với metadata của RL 48088 ở 1366 px sáng và 390 px tối. Phần mới dùng `details` và `summary` theo Modern Web Guidance, không tràn ngang và giữ focus khi thu gọn bằng Enter rồi mở lại bằng Space.
+
+## [0.8.20] — 2026-12-15
+
+- Sửa [BUG-03](docs/BUG-AUDIT-0.8.15.md#bug-03). `has_backup` dò theo thứ tự dây. Trong ca `td-2 → XING-8 → XING-1`, khi mọi key qua gate của `XING-8` đều tạm nghỉ, router bỏ qua `XING-1` vì cùng provider `relay`. Router gửi `td-2` một lần ở giây 0 và trả `200`.
+- Không đổi `replay.paused`, thời hạn pause, lượt gửi hay quyền probe khi chỉ dò dự phòng. Giữ quy tắc issuer, `turn_limit → stop` và domain có loop.
+- Ca 03 của bộ tái hiện đạt; thêm bảy ca ngoại tuyến gồm một ca atom và sáu tham số tích hợp. [Sổ bàn giao](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#nhật-ký-bàn-giao) ghi kết quả và giới hạn.
+
+## [0.8.19] — 2026-12-15
+
+- Sửa [BUG-01](docs/BUG-AUDIT-0.8.15.md#bug-01). Sau backoff và trước mỗi lần gửi lại, router kiểm tra lại hạn mức `turn`/`session` của provider và key đích. Hết lượt thì ghi `gate_blocked`, chuyển leg và không trừ lượt gửi. Leg bật `stop` hoặc `return_400` cho `turn_limit` trả `400` ngay, không gửi thêm.
+- Không tự quay lại key đầu tiên khi key đích vừa hết lượt, nên cặp `(leg, key)` đang giữ cache vẫn được ưu tiên khi còn hạn mức.
+- Năm ca ngoại tuyến mới tại `tests/integration/test_turn_limit_recheck.py` (`RED` bốn lỗi, sau sửa `5/5`). [Ca 01](docs/backend/ROUTING-REPRO-0.8.15.md#L128-L147) của bộ tái hiện từ lỗi thành đạt.
+
+## [0.8.18] — 2026-12-15
+
+- Sửa [BUG-02](docs/BUG-AUDIT-0.8.15.md#bug-02). Khi key đầu mở lại, router ưu tiên key khả dụng khớp issuer đã xác minh trong cùng leg. Bước dò dự phòng dùng cùng quy tắc. Các key cùng chia sẻ issuer của provider giữ nguyên thứ tự.
+- Đạt 85 ca về replay, issuer và dự phòng cùng 198 ca hồi quy liên quan. [Sổ bàn giao](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#nhật-ký-bàn-giao) ghi kết quả kiểm tra B10 và phạm vi kiểm chứng ngoại tuyến.
+
+## [0.8.17] — 2026-12-15
+> Agent: **ZCode** · Session Ref: `20261215-1247` · Agent-Ref: `zcode/20261215-124704`
+
+### Fixed
+- `ui/src/screens/screen-providers.ts` gửi `user_agent: null` và `extra_headers: {}` khi xóa dữ liệu đã lưu. Bỏ qua trường trong PATCH từng làm giá trị cũ xuất hiện lại. `screen-providers-dialogs.ts` giải thích rằng `override` trống giữ UA client.
+- `app/atoms/L3_protocol_bridge/outbound_translator/atom.py` giữ một UA cho Codex Responses kể cả RC11. Hook đặt UA thắng Provider. UA mặc định Codex chỉ áp dụng khi chưa có giá trị sau khi xét chính sách UA.
+
+### Tests
+- `test_L3_outbound_translator.py`, `test_v048_tier2_ua_keys_and_403_boundaries.py` và `m5-features.test.ts` kiểm tra tên header khác kiểu chữ, thứ tự ưu tiên, PATCH xóa UA và cả hai dạng header. Kiểm thử theo phạm vi đạt 91/91 ca backend, E2E và đặc tả, 47/47 ca UI. Web và Windows build thành công. Chưa thử trên upstream thật hoặc triển khai router.
+
 ## [0.8.16] — 2026-12-15
 
 - Sửa [INV-20261215-002](docs/investigations/cases/INV-20261215-002-dsh-auth-overloaded.md). Router xử lý HTTP 503 `API_KEY_AUTH_OVERLOADED` theo quy tắc 5xx khi các trường lỗi nhất quán. Wire giữ mã upstream khi router trả 502 cho client.

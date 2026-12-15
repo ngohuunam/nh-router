@@ -16,7 +16,7 @@ from app.atoms.L2_domain.error_script_custom_rules import (
     match_custom_error_rule,
     parse_retry_after_seconds,
 )
-from app.atoms.L2_domain.error_script_evidence import classify_evidence, confirmed_inactive
+from app.atoms.L2_domain.error_script_evidence import classify_evidence, confirmed_inactive, confirmed_subscription_quota
 from app.atoms.L2_domain.error_script_rules import (
     MAX_ATTEMPTS_PER_LEG,
     MAX_TOTAL_ATTEMPTS,
@@ -36,6 +36,8 @@ def guard_stream_failure(
     if limited or cls.force_stop or cls.error_class == 'ssrf_blocked':
         return replace(cls, force_stop=True)
     if cls.error_class == 'turn_limit' or cls.failure_kind in ('upstream_route_loop', CACHE_PAUSE_CODE):
+        return cls
+    if status == 403 and cls.failure_kind == 'provider_quota_exhausted' and confirmed_subscription_quota(body):
         return cls
     terminal = getattr(exc, 'terminal_error', None) if getattr(exc, 'sse_terminal', False) else None
     # An unknown SSE code has a synthetic 502. Never promote a real HTTP 502 or an exception message.

@@ -3,6 +3,35 @@ import json
 import pytest
 
 
+@pytest.mark.parametrize('code', ['insufficient_quota', 'insufficient_balance', 'insufficient_funds', 'payment_required'])
+def test_confirmed_subscription_quota_requires_exact_consistent_code(code):
+    from app.atoms.L2_domain.error_script_evidence import confirmed_subscription_quota
+
+    cause = {'code': code, 'type': 'permission_error', 'message': 'Monthly subscription quota exhausted'}
+    for obj in (cause, {'error': cause}, {'response': {'status': 'failed', 'error': cause}}):
+        for body in (obj, json.dumps(obj), json.dumps(obj).encode()):
+            assert confirmed_subscription_quota(body)
+
+
+@pytest.mark.parametrize('body', [
+    {'message': 'insufficient_quota'}, {'error': {'message': '{"code":"insufficient_quota"}'}},
+    {'error': {'code': 'insufficient_quota_extra'}}, {'error': {'type': 'insufficient_quota'}},
+    {'code': 'invalid_api_key', 'error': {'code': 'insufficient_quota'}},
+    {'error': {'code': 'insufficient_quota', 'type': 'authentication_error'}},
+    {'error': {'code': 'insufficient_quota', 'status_code': 401}},
+    {'error': {'code': 'insufficient_quota', 'http_status': 400}},
+    {'error': {'code': 'insufficient_quota', 'status': '401'}},
+    {'error': {'code': 'insufficient_quota', 'upstream_code': 'content_policy_violation'}},
+    {'response': {'error': {'code': 'content_policy_violation'}}, 'code': 'insufficient_quota'},
+    '{"error":{"code":"invalid_api_key","code":"insufficient_quota"}}',
+    'insufficient_quota',
+])
+def test_quoted_or_conflicting_subscription_quota_is_not_confirmed(body):
+    from app.atoms.L2_domain.error_script_evidence import confirmed_subscription_quota
+
+    assert not confirmed_subscription_quota(body)
+
+
 @pytest.mark.parametrize('envelope', [
     {'code': 'API_KEY_AUTH_OVERLOADED', 'message': 'API key authentication overloaded'},
     {'error': {'code': 'API_KEY_AUTH_OVERLOADED', 'type': 'server_error', 'status_code': 503}},

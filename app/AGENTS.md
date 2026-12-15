@@ -1,6 +1,20 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.16-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.23-greenfield`)
 
-**Phiên bản hiện hành `0.8.16` (2026-12-15).** [Phân loại quá tải 503 và ghi mã HTTP gốc](../docs/investigations/cases/INV-20261215-002-dsh-auth-overloaded.md).
+**Phiên bản hiện hành `0.8.23` (2026-12-15).** [BUG-05](../docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-05) thêm `confirmed_subscription_quota` trong `error_script_evidence`; `error_script_engine` chỉ giữ quota trên HTTP 403 khi bằng chứng nhất quán. Hai atom ở `IMPLEMENTED` chờ B10 trên cây tích hợp sạch.
+
+**Bản trước `0.8.22` (2026-12-15).** [BUG-04](../docs/backend/ROUTING-FIX-STATUS-0.8.15.md) thêm pause hạn mức theo provider cho request hiện tại trong `ReplayRoute`, đọc bởi `has_backup` và `eligible_candidate`. Không đổi cách ghi attempt, đếm lượt gửi và xử lý replay.
+
+**Bản trước `0.8.21` (2026-12-15).** [Logs](../docs/design/UI-SPEC.md#14-trang-logs) đọc `skipped_leg_id` từ diagnostics sẵn có. Giữ nguyên cách ghi attempt, đếm lượt gửi và xử lý replay.
+
+**Bản trước `0.8.20` (2026-12-15).** [continuity_route](atoms/L3_protocol_bridge/continuity_route/ATOM.md) dò dự phòng theo thứ tự dây. Khi mọi key qua gate của một leg đều tạm nghỉ, lần dò bỏ qua các leg sau cùng provider. Giữ nguyên trần gửi và thời hạn pause.
+
+**Bản trước `0.8.19` (2026-12-15).** [continuity_route](atoms/L3_protocol_bridge/continuity_route/ATOM.md) kiểm lại hạn mức provider và key đích trước mỗi lần gửi lại sau backoff. Hết lượt thì ghi `gate_blocked` rồi chuyển leg, không trừ lượt gửi.
+
+**Bản trước `0.8.18` (2026-12-15).** [replay_route](atoms/L3_protocol_bridge/replay_route/ATOM.md) ưu tiên issuer đã xác minh trong cùng leg. [continuity_route](atoms/L3_protocol_bridge/continuity_route/ATOM.md) áp dụng cùng quy tắc cho gửi và dò dự phòng.
+
+**Bản trước `0.8.17` (2026-12-15).** [Codex Responses](atoms/L3_protocol_bridge/outbound_translator/ATOM.md) giữ UA từ Hook trước Provider ở lần gửi đầu và RC11. Override trống giữ UA client.
+
+**Bản trước `0.8.16` (2026-12-15).** [Phân loại quá tải 503 và ghi mã HTTP gốc](../docs/investigations/cases/INV-20261215-002-dsh-auth-overloaded.md).
 
 **Bản trước `0.8.15` (2026-12-14).** L3 [responses_replay](atoms/L3_protocol_bridge/responses_replay/ATOM.md) xử lý lượt DSH bị ngắt.
 
@@ -278,6 +292,32 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **v0.5.15 Users** | `L1_persistence` | 129 | `L1_persistence/ui_users_store` | `test_L1_ui_users_store.py` | `APPROVED` (`224L`, `6/6`) |
 | **v0.5.15 Users** | `L4b_http` | 130 | `L4b_http/http_ui_users` | `test_L4b_http_ui_users.py` | `APPROVED` (`90L`, `4/4`) |
 
+
+### Kiểm chứng `0.8.20` (2026-12-15)
+
+| Atom | Số ca đạt ngoại tuyến | Trạng thái |
+|---|---:|---|
+| `L3_protocol_bridge/continuity_route` | 14/14 | IMPLEMENTED |
+
+BUG-03 đạt ca 03 của [bộ tái hiện](../docs/backend/ROUTING-REPRO-0.8.15.md#L168-L175), `162/162` ca dự phòng/replay/pause/sự cố và `112/112` ca hồi quy issuer, retry, executor, ngân sách và bridge. Chờ kiểm lại B10 trên cây tích hợp sạch trước khi chuyển atom sang `APPROVED`. [Nhật ký và giới hạn kiểm chứng](../docs/backend/ROUTING-FIX-STATUS-0.8.15.md#nhật-ký-bàn-giao).
+
+### Kiểm chứng `0.8.19` (2026-12-15)
+
+| Atom | Số ca đạt ngoại tuyến | Trạng thái |
+|---|---:|---|
+| `L3_protocol_bridge/continuity_route` | 13/13 | IMPLEMENTED |
+| `L3_protocol_bridge/upstream_http_executor` | 32/32 | IMPLEMENTED |
+
+BUG-01 đạt `5/5` ca [turn_limit_recheck](../tests/integration/test_turn_limit_recheck.py) và `46/46` ca `test_continuity_incident`. Ca 01 của [bộ tái hiện](../docs/backend/ROUTING-REPRO-0.8.15.md#L128-L147) đạt. Chờ kiểm lại B10 trên cây tích hợp sạch trước khi chuyển hai atom sang `APPROVED`. [Nhật ký và giới hạn kiểm chứng](../docs/backend/ROUTING-FIX-STATUS-0.8.15.md#nhật-ký-bàn-giao).
+
+### Kiểm chứng `0.8.18` (2026-12-15)
+
+| Atom | Số ca đạt ngoại tuyến | Trạng thái |
+|---|---:|---|
+| `L3_protocol_bridge/replay_route` | 57/57 | IMPLEMENTED |
+| `L3_protocol_bridge/continuity_route` | 13/13 | IMPLEMENTED |
+
+BUG-02 đạt cả 15 ca `issuer_fence`. Chờ kiểm lại B10 trên cây tích hợp sạch trước khi chuyển hai atom sang `APPROVED`. [Nhật ký và giới hạn kiểm chứng](../docs/backend/ROUTING-FIX-STATUS-0.8.15.md#nhật-ký-bàn-giao).
 
 ### Kiểm chứng `0.8.16` (2026-12-15)
 

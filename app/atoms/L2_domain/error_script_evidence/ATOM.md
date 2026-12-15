@@ -1,6 +1,6 @@
 # ATOM: L2_domain/error_script_evidence
 
-Status: APPROVED
+Status: IMPLEMENTED
 Layer: L2_domain
 Tx: none
 CLI: none | Tool: none
@@ -9,6 +9,8 @@ Verified At: 2026-12-15 10:15 Asia/Saigon
 Passed: `34/34` (0.8.16, ngoại tuyến, chưa triển khai)
 
 ## Contract
+`confirmed_subscription_quota(body)` yêu cầu mã chính xác `insufficient_quota`, `insufficient_balance`, `insufficient_funds` hoặc `payment_required` ở gốc, `error` hoặc `response.error`. Chấp nhận `permission_error` cùng mã quota trên HTTP 403 khi các mã, loại và trạng thái không mâu thuẫn. Không suy từ message, JSON trong message, mã gần giống hoặc JSON trùng khóa. Caller giữ ràng buộc subscription và trạng thái HTTP.
+
 HTTP 503 có `code=API_KEY_AUTH_OVERLOADED` ở gốc, `error` hoặc `response.error` là `503/server_error` khi các trường có cấu trúc nhất quán. Không suy từ văn bản, mã gần giống, `type`, HTTP khác hay terminal SSE. Giữ ưu tiên từ chối nếu có bằng chứng mâu thuẫn. Error Script quyết định retry và chuyển tuyến trước commit.
 
 `classify_evidence` trả `status=429`, `wire_code=openai_low_cache_paused` khi mã tạm dừng ở `code` hoặc `upstream_code` của gốc, `error` hoặc `response.error`. Nhận `permission_error` đi cùng mã chính xác trên HTTP 429, 502 và terminal SSE. Đọc thêm một lớp JSON lỗi nguyên vẹn trong `message` của `upstream_error`, `server_error` hoặc `error` thiếu mã và loại trên HTTP 429/502. Không chấp nhận JSON trùng khóa, mã gần giống hoặc trích dẫn tự do. Giữ ưu tiên cho bằng chứng từ chối mâu thuẫn.

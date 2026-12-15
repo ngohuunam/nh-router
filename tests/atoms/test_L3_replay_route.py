@@ -3,6 +3,7 @@ import asyncio
 import copy
 import json
 import sqlite3
+import time
 from contextlib import closing
 from dataclasses import replace
 
@@ -297,6 +298,64 @@ async def next_turn(ex):
         if result.stream_iter:
             _ = [chunk async for chunk in result.stream_iter]
         return result
+
+
+async def returning_key_exchange(tmp_path, *, buffered=False, shared=False):
+    ex = OfflineExchange(tmp_path, scripts=[response_frames(marker='B', success=True), response_frames(success=True)],
+        policies=(policy(),) if buffered else (), legs=[{
+            'leg_id': 'A', 'provider_id': 'P', 'protocol': 'openai_responses', 'base_url': 'https://93.184.216.34',
+            'secrets': ['synthetic-one', 'synthetic-two'], 'provider_extra': {'issuer_scope': 'provider'} if shared else {},
+        }])
+    now = time.time()
+    record_pause('P', 'A-c0', 1, {'retry-after': '30'}, now=now)
+    ex.options = replace(ex.options, now_ts=now)
+    first, _ = await ex.run()
+    assert first.ok and [a.cred_id for a in first.attempts] == ['A-c1']
+    assert AttemptStore(ex.sidecar, ex.cli.id, 'session-acceptance').owner('ENC_B')
+    ex.payload['input'] += [
+        {'type': 'reasoning', 'id': 'rs_B', 'summary': [], 'encrypted_content': 'ENC_B'},
+        {'role': 'assistant', 'content': 'prior'}, {'role': 'user', 'content': 'next'},
+    ]
+    ex.options = replace(ex.options, now_ts=now + 31)
+    return ex
+
+
+@pytest.mark.parametrize('buffered', [False, True], ids=['live', 'buffered'])
+@pytest.mark.parametrize('mode', ['off', 'replay', 'shared'])
+async def test_select_known_issuer_among_usable_keys(tmp_path, monkeypatch, buffered, mode):
+    if mode != 'replay':
+        monkeypatch.setenv('NH_RESPONSES_REPLAY_CLIENTS', 'off')
+    ex = await returning_key_exchange(tmp_path, buffered=buffered, shared=mode == 'shared')
+    original = copy.deepcopy(ex.payload)
+    result = await next_turn(ex)
+    expected = 'A-c0' if mode == 'shared' else 'A-c1'
+    assert (result.status_code, [a.cred_id for a in result.attempts], len(ex.requests)) == (200, [expected], 2)
+    assert (result.stream_iter is None) is buffered
+    sent = json.loads(ex.requests[1][2])
+    assert sent['input'][1]['encrypted_content'] == 'ENC_B'
+    assert sent['prompt_cache_key'] == original['prompt_cache_key'] and ex.payload == original
+    assert [c.cred_id for c in ex.snap.legs_by_id['A'].credentials] == ['A-c0', 'A-c1']
+    ex.assert_closed()
+
+
+@pytest.mark.parametrize('blocked', ['pause', 'limit', 'chain'])
+async def test_unavailable_owner_cannot_rehome_ciphertext(tmp_path, monkeypatch, blocked):
+    monkeypatch.setenv('NH_RESPONSES_REPLAY_CLIENTS', 'off')
+    ex = await returning_key_exchange(tmp_path)
+    if blocked == 'pause':
+        record_pause('P', 'A-c1', 1, {'retry-after': '30'}, now=ex.options.now_ts)
+    elif blocked == 'limit':
+        leg = ex.snap.legs_by_id['A']
+        other, owner = leg.credentials
+        owner = replace(owner, max_requests_per_turn=1, allow_requests_per_turn=1, turn_limit_scope='session')
+        ex.snap = replace(ex.snap, legs_by_id={'A': replace(leg, credentials=(other, owner))},
+                          credentials_by_id={other.cred_id: other, owner.cred_id: owner})
+    else:
+        set_disabled(ex, 'A')
+    result = await next_turn(ex)
+    assert result.status_code == {'pause': 429, 'limit': 400, 'chain': 503}[blocked]
+    assert len(ex.requests) == 1 and not result.attempts
+    ex.assert_closed()
 
 
 @pytest.mark.parametrize('buffered', [False, True])

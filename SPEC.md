@@ -1,8 +1,16 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.8.16` (`v0.8.16-greenfield`)
+**Phiên bản:** `0.8.23` (`v0.8.23-greenfield`)
 
 **Cập nhật bản vá:** `2026-12-15`.
+
+**Bản vá 0.8.23.** [BUG-05](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-05) giữ kết luận hạn mức subscription trên HTTP 403 có mã quota nhất quán trong hồ sơ direct và buffered. Router chuyển provider, lưu hạn reset và không phạt key; 401 mơ hồ và 403 từ chối vẫn dừng.
+
+**Bản vá 0.8.22.** [BUG-04](docs/backend/ROUTING-FIX-STATUS-0.8.15.md) bỏ qua các leg anh em của provider vừa báo hết hạn mức đăng ký trong cùng request, thay vì thử key kế tiếp. Key không bị phạt; hạn mức đã ghi vẫn mở cổng chặn cho request sau.
+
+**Bản vá 0.8.21.** [Logs](docs/design/UI-SPEC.md#14-trang-logs) hiển thị riêng các leg bị bỏ qua trước khi gửi từ chẩn đoán có sẵn của request. Giữ nguyên API, dữ liệu lưu và chính sách định tuyến.
+
+**Bản vá 0.8.20.** Router chỉ dành thời gian và lượt gửi cuối cho [tuyến dự phòng đi tới được](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-03). Giữ nguyên trần gửi, thời hạn pause và quy tắc issuer.
 
 **Bản vá 0.8.16.** HTTP 503 có mã `API_KEY_AUTH_OVERLOADED` và các trường lỗi nhất quán đi theo [Error Script 5xx](docs/investigations/cases/INV-20261215-002-dsh-auth-overloaded.md). Giữ nguyên ranh giới commit và các điều kiện chuyển tuyến.
 
@@ -167,6 +175,12 @@
 
 | Mã | Nguồn phát hiện | Vấn đề | Giải pháp / Trạng thái |
 |---|---|---|---|
+| `INV-20261215-008` | [RL 48088](docs/investigations/cases/INV-20261215-008-dsh-missing-legs.md) | Hai leg đầu chỉ có trong diagnostics. Khi cần dựng lại lịch sử, hai mục `reasoning` chỉ có tóm tắt gây `invalid_history` | Tái hiện ngoại tuyến trên 0.8.20 khi chỉ xác minh được một phần nguồn sau khi khởi động lại. 0.8.21 hiển thị leg và lý do trong Logs. Chưa thay đổi replay. |
+| `BUG-01` | [Audit 0.8.15](docs/BUG-AUDIT-0.8.15.md#bug-01) | Retry không kiểm lại hạn mức đã đổi trong lúc backoff nên vượt trần `1/1` | 0.8.19 kiểm tra lại provider và key đích trước mỗi lần gửi lại; hết lượt thì ghi `gate_blocked`, chuyển leg hoặc trả `400` khi leg bật `stop`, không trừ lượt gửi. |
+| `BUG-02` | [Audit 0.8.15](docs/BUG-AUDIT-0.8.15.md#bug-02) | Key đầu mở lại khiến lượt Responses tiếp theo bỏ qua key đã tạo lịch sử | 0.8.18 ưu tiên [issuer đã xác minh](app/atoms/L3_protocol_bridge/replay_route/ATOM.md) trong số key qua gate và không bị pause trên cùng leg, cả khi dò dự phòng. |
+| `BUG-03` | [Audit 0.8.15](docs/BUG-AUDIT-0.8.15.md#bug-03) | Router dành thời gian cho một leg sẽ bị bỏ qua và trả `429` khi chưa gửi | 0.8.20 dò [theo thứ tự dây](app/atoms/L3_protocol_bridge/continuity_route/ATOM.md). Khi mọi key qua gate của một leg đều tạm nghỉ, lần dò bỏ qua các leg sau cùng provider. Vẫn tôn trọng `turn_limit → stop`, issuer và loại domain có loop. |
+| `UA-CLEAR-0817` | Web Provider | Xóa UA hoặc headers rồi lưu vẫn còn dữ liệu cũ | 0.8.17 gửi [giá trị xóa tường minh](docs/design/UI-SPEC.md#131-provider). Override trống giữ UA client. |
+| `UA-CODEX-0817` | Codex Responses | Adapter ghi đè UA hoặc gửi hai header khi khác kiểu chữ | 0.8.17 [gộp header trước RC11](app/atoms/L3_protocol_bridge/outbound_translator/ATOM.md). Hook đặt UA thắng Provider. |
 | `INV-20261213-004` | `req-8c716e73393a4a6f97166a0af2097351` (RL 42680) | Wire gắn `upstream_timeout_pre_byte` khi buffered hết 120 giây sau 2.186 frame | **Đã vá source 0.8.4**. Phân loại `buffer_time_limit` trước nhánh 504 chung, giữ nguyên cơ chế dừng trước commit. [Hồ sơ](docs/investigations/cases/INV-20261213-004-xing8-buffer-time-limit.md) |
 | `INV-XING-IDLE-20261213` | `req-0a68502b14a14b06a127d6787cf20c7e` (RL 39990) | 4 HTTP 400 relay → XING-2 commit sau 337,6 s → 499. Ca đối chứng RL 40024 hết idle 300 s và retry dừng ở `request_loop_detected` | **Đề xuất, chưa triển khai**. Deadline chung trước nội dung, dành thời gian cho provider độc lập, phân loại loop chính xác, giám sát disconnect. Buffered hiện dừng ở HTTP 400 đầu. [INV-20261213-002](docs/investigations/cases/INV-20261213-002-xing-preheader-timeout-loop.md) |
 | `UI-HOOK-0.7.11` | Yêu cầu Hook tự do trong dây, 2026-12-07 | Menu chia đầu/cuối gây hiểu nhầm; thẻ cha chặn Enter/Space từ nút con | **ĐÃ VÁ SOURCE/BUILD 0.7.11**: hai loại hook luôn thêm cuối, di chuyển bằng drag/trái-phải; Inspector giải thích scope phía sau và cảnh báo cuối dây; Hook/Sub-chain chỉ xử lý phím khi chính thẻ là target. 42/42 focused UI và 36/36 design/backend PASS; keyboard thật chưa verify. [Chi tiết](CHANGELOG.md#0711--2026-12-07). |

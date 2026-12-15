@@ -1,5 +1,6 @@
 """P06 exercises the internal stream error path without migrating any client profiles."""
 import asyncio
+import json
 from dataclasses import replace
 
 import httpx
@@ -80,3 +81,41 @@ def test_terminal_subscription_quota_is_not_key_rate_limit(tmp_path, code, actio
     if action == 'next_leg':
         assert peek_cred_failures('main-c0', 'main') == 0
     ex.assert_closed()
+
+
+@pytest.mark.parametrize('mode', ['direct', 'buffered'])
+@pytest.mark.parametrize('status,error,allowed', [
+    (403, {'code': 'insufficient_quota', 'type': 'permission_error'}, True),
+    (429, {'code': 'insufficient_quota'}, True),
+    (403, {'code': 'permission_denied', 'message': 'permission denied'}, False),
+    (403, {'message': 'quoted insufficient_quota'}, False),
+    (403, {'code': 'insufficient_quota', 'type': 'content_policy_violation'}, False),
+    (401, {'code': 'insufficient_quota'}, False),
+    (403, {'code': 'client_not_allowed'}, True),
+])
+def test_http_subscription_quota_403_keeps_provider_verdict(tmp_path, monkeypatch, mode, status, error, allowed):
+    from app.atoms.L2_domain.error_script_classifier import next_reset_ts
+    from tests.integration.test_provider_quota_in_request import (
+        calls, exchange, locked_keys, provider_row, quota_until, seed, subscription,
+    )
+
+    monkeypatch.setenv('NH_SESSION_CONTINUITY', json.dumps({'default': {'stream': {'mode': mode}}}))
+    monkeypatch.setenv('NH_RESPONSES_REPLAY_CLIENTS', 'off')
+    ex = exchange(tmp_path, httpx.Response(status, json={'error': error}))
+    monkeypatch.setenv('NH_ROUTER_SECRET_KEY', ex.key.decode())
+    seed(ex.db, [provider_row('P', 'subscription'), provider_row('Q', 'topup')])
+    subscription(ex)
+    ex.options = replace(ex.options, now_ts=100.0)
+    res, wire = asyncio.run(ex.run())
+    quota = allowed and error['code'] != 'client_not_allowed'
+    expected_calls = ['A1', 'B'] if quota else ['A1', 'A2'] if allowed else ['A1']
+    assert (res.status_code, calls(res)) == (200 if allowed else status, expected_calls)
+    assert res.attempts[0].script_action == ('next_leg' if allowed else 'stop')
+    assert quota_until(ex) == (next_reset_ts(1, now=100.0) if quota else 0.0)
+    assert locked_keys(ex) == []
+    assert peek_cred_failures('A1-c0', 'A1') == 0
+    assert b'FAILED_ONLY' not in wire and get_active_stream_count() == 0
+    if allowed:
+        ex.assert_closed()
+    else:
+        assert not wire and not ex.sidecar.writes

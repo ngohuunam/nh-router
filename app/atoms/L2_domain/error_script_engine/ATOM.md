@@ -1,6 +1,6 @@
 # ATOM: L2_domain/error_script_engine
 
-Status: APPROVED
+Status: IMPLEMENTED
 Layer: L2_domain
 Tx: none
 CLI: none
@@ -26,6 +26,7 @@ Chuẩn hóa và hợp lệ hóa Error Script đa định dạng (`standard`, `p
   - `sanitize_error_message(message: str | BaseException | None, *, known_secrets: Iterable[str] = (), max_length: int = 2000) -> str`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- BUG-05: HTTP 403 chỉ giữ `provider_quota_exhausted`, hạn reset và `force_next_leg` khi mã quota có cấu trúc nhất quán. Không suy từ message/trích dẫn; giữ `force_stop`, giới hạn, 401 mơ hồ và các bằng chứng denial mâu thuẫn.
 - Với `failure_kind=openai_low_cache_paused`, giữ quy tắc `429` của leg và custom rule đã khớp. Không thử lại credential vừa bị tạm dừng, không khóa chết key và không ghi cooldown vào SQLite. Caller ghi thời hạn vào `cache_pause` theo generation. Giữ trần lượt gửi và lệnh dừng của script.
 - P06: `guard_stream_failure` giữ nguyên script của leg. Chỉ 401 upstream xác nhận `USER_INACTIVE` được đi theo `key_exhausted`. Dừng khi 401 mơ hồ, từ chối payload/policy, terminal chưa rõ hoặc chạm giới hạn. Tôn trọng 429, quota provider, turn limit, loop và relay đã phân loại. Không cho custom rule phạt key khi bắt buộc đổi leg trong hồ sơ mới.
 - A route loop always skips custom rules, retries, credential mutations and key rotation. The global cap may still force stop.

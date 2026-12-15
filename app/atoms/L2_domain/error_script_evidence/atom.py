@@ -84,6 +84,26 @@ _PAUSE_CODES = (None, CACHE_PAUSE_CODE, 429, '429', 'rate_limit_error', 'rate_li
 _PAUSE_TYPES = (None, 'error', 'response.failed', 'permission_error', 'rate_limit_error', 'rate_limit_exceeded', *_GATEWAY)
 
 
+def confirmed_subscription_quota(body: Any) -> bool:
+    """Confirm explicit quota without treating quoted text or conflicting denial as authorization."""
+    root = _envelope(body)
+    response = _mapping(root.get('response'))
+    parts = (root, _mapping(root.get('error')), _mapping(response.get('error')))
+    codes = ('insufficient_quota', 'insufficient_balance', 'insufficient_funds', 'payment_required')
+    if not any(part.get('code') in codes for part in parts):
+        return False
+    for part in (*parts, response):
+        if part.get('code') not in (None, *codes) or part.get('upstream_code') not in (None, *codes):
+            return False
+        if part.get('type') not in (None, 'error', 'response.failed', 'permission_error', *codes):
+            return False
+        if part.get('status') not in (None, 403, '403', 'failed'):
+            return False
+        if any(part.get(key) not in (None, 403, '403') for key in ('status_code', 'http_status')):
+            return False
+    return True
+
+
 def _confirmed_pause(root: Mapping[str, Any], http_status: int, *, wrapped: bool = False) -> bool:
     """Accept the provider's permission_error only with an exact, unambiguous pause code."""
     if http_status not in (0, 429, 502):

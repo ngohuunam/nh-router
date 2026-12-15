@@ -14,13 +14,17 @@ function event(event_code: string, context: unknown) {
   return { request_id: "r1", category: "recovery", source: "session_continuity", event_code, context };
 }
 
-function show(diagnostics: DiagnosticEventItem[], request_id = "r1") {
+function dialog(diagnostics: DiagnosticEventItem[], request_id = "r1", attempts?: LogRequestItem["attempts"]) {
   const host = document.body.appendChild(document.createElement("div"));
   render(renderDetailDialogBody({
-    detail, diagnostics: { request_id, diagnostics }, allTags: [], onToggleTag: vi.fn(),
+    detail: { ...detail, attempts }, diagnostics: { request_id, diagnostics }, allTags: [], onToggleTag: vi.fn(),
     onQuickFilter: vi.fn(), onOpenLegInStudio: vi.fn(),
   }), host);
-  return host.querySelector(".nh-log-continuity");
+  return host;
+}
+
+function show(diagnostics: DiagnosticEventItem[], request_id = "r1") {
+  return dialog(diagnostics, request_id).querySelector(".nh-log-continuity");
 }
 
 function fields(root: Element) {
@@ -30,6 +34,57 @@ function fields(root: Element) {
 }
 
 afterEach(() => document.body.replaceChildren());
+
+describe("Logs · bỏ qua trước khi gửi", () => {
+  const skip = (leg: unknown, reason: unknown) => event("NH_REQUEST_DEADLINE_PRESSURE", {
+    skipped_leg_id: leg, skipped_candidate_reason: reason, dispatch_count: 0,
+  });
+
+  it("RL 48088 hiện 16 lượt đúng thứ tự bên trên 7 chặng bị chặn, tổng gửi là 0", () => {
+    const gates = ["GRQ-1", "MAL-1", "ZAI-1", "KIO-1", "NOV-1", "ZAI-2", "NOV-2"];
+    const legs = ["XING-8", "KEYRUO-1", "BEA-1", "UNO-1", "AHM-1", "AGN-1", "REQ-1", "BAZ-1",
+      "leg-inferway-qwen4-35b-a3b-uncensored", "leg-inferway-qwen3-8-27b-uncensored",
+      "ZRO-1", "ORC-1", "GEM-1", "THB-1", "td-2", "FAN-5"];
+    const host = dialog([
+      ...legs.map((leg, i) => skip(leg, i < 2 || i >= 14 ? "invalid_history" : "issuer_mismatch")),
+      event("NH_REQUEST_RECOVERY_EXHAUSTED", { recovery_outcome: "no_candidate", dispatch_count: 0 }),
+    ], "r1", gates.map((leg_id, i) => ({ leg_id, attempt_no: i + 1, attempt_kind: "gate_blocked" })));
+    const panel = host.querySelector("details.nh-log-skips[open]")!;
+    expect(panel.querySelector("summary")?.textContent).toMatch(/Bỏ qua trước khi gửi.*16 lượt.*0 lần gửi upstream/s);
+    expect(Array.from(panel.querySelectorAll("dd code"), el => el.textContent)).toEqual(legs);
+    expect(Array.from(panel.querySelectorAll("dt"), el => el.textContent)).toEqual([
+      expect.stringContaining("invalid_history"), expect.stringContaining("issuer_mismatch"), expect.stringContaining("invalid_history"),
+    ]);
+    const list = host.querySelector("nh-attempt-list")!;
+    expect(panel.nextElementSibling).toBe(list);
+    expect(list).toMatchObject({ attempts: gates.map(legId => ({ legId, outcome: "gate_blocked" })) });
+    expect(host.querySelector(".nh-log-continuity summary")?.textContent).toMatch(/XING-8.*invalid_history/s);
+  });
+
+  it("chỉ dùng skipped_leg_id hợp lệ đúng nguồn và request, không đoán từ leg hay provider", () => {
+    const ev = skip("XING-8", "invalid_history");
+    expect(dialog([ev], "r2").querySelector(".nh-log-skips")).toBeNull();
+    const host = dialog([
+      { ...ev, request_id: "r2" }, { ...ev, category: "other" }, { ...ev, source: "other" },
+      { ...ev, event_code: "NH_REQUEST_DEADLINE_STARTED" },
+      { ...skip(undefined, "credential_pause"), leg_id: "old", provider_id: "other" },
+      skip(null, "attempt_timeout"), skip(42, "issuer_mismatch"), skip("  ", "route_loop"),
+      skip("Bearer secret", "invalid_history"), skip("<b>secret</b>", "invalid_history"),
+    ]);
+    expect(host.querySelector(".nh-log-skips")).toBeNull();
+    expect(host.querySelector(".nh-log-continuity")?.textContent).not.toMatch(/secret|XING-8/);
+  });
+
+  it("giữ leg lặp, ẩn mã lạ và không suy tổng số lần gửi từ mốc giữa", () => {
+    const host = dialog([skip("A-1", "dispatch_reserve"), skip("A-1", "dispatch_reserve"), skip("B-1", "secret_raw")]);
+    const panel = host.querySelector(".nh-log-skips")!;
+    expect(panel.textContent).toContain("3 lượt");
+    expect(panel.textContent).toContain("dispatch_reserve");
+    expect(panel.textContent).toContain("Chưa rõ lý do");
+    expect(panel.textContent).not.toMatch(/secret|lần gửi upstream/);
+    expect(Array.from(panel.querySelectorAll("dd code"), el => el.textContent)).toEqual(["A-1", "A-1", "B-1"]);
+  });
+});
 
 describe("Logs · duy trì phiên theo request", () => {
   it("giữ từng mốc và lý do riêng, không gộp số lần gọi giữa các provider", () => {

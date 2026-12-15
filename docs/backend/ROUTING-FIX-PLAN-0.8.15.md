@@ -2,7 +2,8 @@
 
 ## Bàn giao hiện tại
 
-- Mốc audit ngày 15/12/2026 là `main` tại `7668ac0`, phiên bản `0.8.15`. Khi lập kế hoạch có 10 lỗi mở. Bắt đầu từ [BUG-02](#bug-02) để giữ phiên Responses khi key đầu hoạt động trở lại.
+- **Bước tiếp theo là [BUG-02](#bug-02)** để giữ phiên Responses khi key đầu hoạt động trở lại. Khi đối chiếu `main` tại `32b6d49` (`0.8.16`, 15/12/2026), sổ tiến độ ghi nhận **0/10** mã đã xác minh.
+- Kết quả 254 test gốc đạt và 10 ca tái hiện RED thuộc mốc audit `7668ac0` (`0.8.15`). Bản [0.8.16](../../CHANGELOG.md#0816--2026-12-15) sửa riêng [quá tải xác thực HTTP 503](../investigations/cases/INV-20261215-002-dsh-auth-overloaded.md) và cách Wire ghi mã upstream. Chạy lại từng ca trên HEAD trước khi kết luận.
 - [Báo cáo](../BUG-AUDIT-0.8.15.md) lưu bằng chứng trước sửa. [Phụ lục pytest](ROUTING-REPRO-0.8.15.md) lưu 10 ca kiểm thử và lệnh trích xuất. Phiên mới chỉ cần repo và môi trường test của dự án.
 - **[Tiến độ và nhật ký bàn giao](ROUTING-FIX-STATUS-0.8.15.md)** là nguồn trạng thái hiện hành. Tệp kế hoạch này giữ cố định trong suốt lần chạy. Các ô `[ ]` mô tả phạm vi ban đầu. Mọi phiên chỉ cập nhật tiến độ trong sổ riêng.
 
@@ -73,6 +74,16 @@ git status --short
 - [Bảo vệ phiên](SESSION-CONTINUITY.md#L196-L232) giữ snapshot cấu hình từ ingress, ngân sách monotonic xuyên retry, trần gửi thật kể cả RC11. Không tính lượt cho gate bị chặn. Đừng tăng trần để làm test xanh.
 - Duy trì `(leg_id, cred_id)` khi còn hợp lệ. Lỗi 5xx tạm thời với `standard` vẫn ưu tiên retry cùng cặp. Không đổi payload, prefix hay `prompt_cache_key`. Không chuyển ciphertext sang issuer khác. Giữ nguyên điều kiện dựng bản replay độc lập.
 - [Hạn mức](TURN-LIMIT-SPEC.md#L62-L83) được áp dụng đúng scope, không phạt key toàn cục vì hết lượt. [Stream](STREAM-RECOVERY.md#L288-L313) không retry sau khi phát nội dung upstream. Giữ chế độ trả kết quả qua chuyển tuyến, chỉ ghi usage và sidecar của lần thành công. Phân biệt heartbeat với nội dung.
+
+### Hồi quy từ 0.8.16
+
+Khi sửa BUG-01, BUG-05, BUG-06 hoặc BUG-08, kiểm lại [phân loại trước commit](../../app/atoms/L2_domain/error_script_evidence/atom.py#L116-L143). Ngoại lệ `5xx` cho `API_KEY_AUTH_OVERLOADED` yêu cầu HTTP 503, trường `code` khớp chính xác và các trường có cấu trúc nhất quán. Chỉ thấy mã trong `message` hoặc terminal SSE là chưa đủ. Giữ `force_stop` khi có bằng chứng từ chối mâu thuẫn.
+
+[Ca tích hợp](../../tests/integration/test_unified_recovery_bridge.py#L22-L46) dùng script `retry(2)` riêng. Khi cặp vẫn hợp lệ, ba lần gửi `main` phải giống nhau, lần thứ tư sang `backup` ở cả `direct` và `buffered`, với tap và replay. Giữ `retry(1)` của `standard`.
+
+```powershell
+python -B -m pytest -p no:cacheprovider -q tests/atoms/test_L2_error_script_evidence.py tests/integration/test_unified_recovery_bridge.py -k auth_overload
+```
 
 ## BUG-02
 
@@ -191,8 +202,10 @@ python -B -m pytest -q tests/atoms/test_L2_routing_candidate_picker.py tests/ato
 - Nghiệm thu timeout rồi một hoặc nhiều gate trả 504 và giữ trace từng gate. Kiểm tất cả gate bị chặn từ đầu trả 503, timeout sau đó thành công trả 200, timeout rồi upstream lỗi khác giữ lỗi mới. Đối chiếu HTTP, Wire và log cuối.
 
 ```powershell
-python -B -m pytest -q tests/atoms/test_L3_upstream_http_executor.py tests/atoms/test_L3_continuity_route.py tests/integration/test_continuity_deadline.py tests/integration/test_continuity_incident.py
+python -B -m pytest -q tests/atoms/test_L3_upstream_http_executor.py tests/atoms/test_L3_continuity_route.py tests/atoms/test_L3_wire_trace_recorder.py tests/integration/test_continuity_deadline.py tests/integration/test_continuity_incident.py
 ```
+
+Giữ [ca đối chứng Wire từ 0.8.16](../../tests/atoms/test_L3_wire_trace_recorder.py#L182-L195). Khi upstream trả HTTP 503 rồi gate chặn đuôi và router trả 502, Wire ghi `upstream_res.status_code=503`, `client_res.status_code=502` và nhãn `Upstream HTTP 503`. Nếu lần gửi sau trả 502, Wire phải ghi upstream 502. BUG-10 vẫn cần kiểm riêng mã 504 trả cho client khi lần gửi cuối bị timeout.
 
 ## VERIFY
 

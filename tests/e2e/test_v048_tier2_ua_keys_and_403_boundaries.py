@@ -229,6 +229,30 @@ def test_v048_t2_e1_custom_headers_crlf_injection_and_bad_json_rejected(app_clie
     assert_cli_envelope(c_bad_json, p_bad, o_bad, e_bad, expected_ok=False, expected_exit=2)
 
 
+def test_provider_ua_clear_from_form_keeps_override_and_forwards_client(app_client, mock_upstream) -> None:
+    prov = seed_provider_http(
+        app_client, name="ClearUA", prefix="CU", base_url=mock_upstream.base_url,
+        extra={"ua_mode": "override", "user_agent": "Old/1", "extra_headers": {"X-Old": "old"}, "issuer_scope": "keep"},
+    )
+    pid = extract_id(prov, "provider")
+    lid = extract_id(seed_leg_http(app_client, provider_id=pid, model_id="gpt-5"), "leg")
+    seed_key_http(app_client, leg_id=lid, secret="sk-test-clear")
+    commit_routing_ops_http(app_client, ops=[
+        ("create_template", {"id": "tpl-clear", "name": "ClearUA"}),
+        ("add_leg", {"template_id": "tpl-clear", "leg_id": lid}),
+    ])
+    cli = seed_client_http(app_client, name="ClearCli", text_tool_template="tpl-clear")
+    response = app_client.patch(f"/api/providers/{pid}", json={
+        "extra": {"ua_mode": "override", "user_agent": None, "extra_headers": {}},
+    })
+    assert response.status_code == 200, response.text
+    assert _get_provider_extra(app_client, pid) == {"ua_mode": "override", "issuer_scope": "keep"}
+    assert send_chat_proxy_http(app_client, cli["token"], user_agent="Client/1").status_code == 200
+    headers = mock_upstream.last_request("openai").headers_lower
+    assert headers["user-agent"] == "Client/1"
+    assert "x-old" not in headers
+
+
 def test_v048_t2_e1_top_level_ua_patch_preserves_extra_keys_and_updates_live_snapshot(app_client, mock_upstream) -> None:
     prov = seed_provider_http(
         app_client,

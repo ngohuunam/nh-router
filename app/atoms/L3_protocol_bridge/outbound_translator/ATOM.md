@@ -6,7 +6,7 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_outbound_translator.py
-Verified At: 2026-11-25
+Verified At: 2026-12-15
 
 ## 1. Trách Nhiệm Nguyên Tử
 Dịch request theo từng cặp `(leg x credential)` bên trong vòng lặp failover (`RC04`), dựng `issuer_id` (`RC02`: mặc định `f"{leg_id}:{cred_id}"`, hoặc `f"{provider_id}:shared"` khi `provider.extra.issuer_scope == "provider"` kèm `@<X-Mock-Org>` khi `NH_PASSTHROUGH_MOCK_HEADERS=1`), phân loại lỗi dịch giao thức (`OutboundClientError` 400 dừng ngay vs `OutboundLegPolicyError` chuyển leg), giải mã AEAD secret credential và dựng auth headers, dựng URL đích (`RC07` tương thích cả root URL lẫn `/v1` và Gemini `action_suffix`), hợp nhất headers không phân biệt hoa thường (`Anthropic-Version` ghi đè, `anthropic-beta` union không trùng, `X-Mock-Org`/`X-Mock-Scenario` theo `NH_PASSTHROUGH_MOCK_HEADERS`), và hỗ trợ dựng lại wire cho retry `RC11`. Được gọi bởi `L3/upstream_http_executor` (M4.2).
@@ -27,6 +27,7 @@ Dịch request theo từng cặp `(leg x credential)` bên trong vòng lặp fai
   - `rebuild_translation_wire(tx: RequestTranslation, *, base_url: str, target_model: str, base_headers: Mapping[str, str], inbound_headers: Mapping[str, str] | None = None, passthrough_mock_headers: bool | None = None) -> tuple[str, dict[str, str]]`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- 0.8.17 — Codex Responses dùng một `User-Agent` duy nhất ở lần gửi đầu và RC11. Hook `override_ua` hoặc `set_headers` đặt UA được ưu tiên hơn Provider, bất kể cách viết hoa tên header. Override trống giữ UA client. Chỉ dùng UA mặc định Codex khi chưa có UA hiệu lực.
 - `(StatelessGuardError, InvalidProtocolPayloadError)` -> `OutboundClientError` (dừng ngay, HTTP 400, cấm failover).
 - `(CapabilityViolationError, UnsupportedFeatureError)` -> `OutboundLegPolicyError` (thoát vòng credential, failover sang leg khác).
 - `decrypt_credential_secret` thiếu/rỗng hoặc lỗi `CryptoError` -> `OutboundCredentialError` (không lộ ciphertext/secret trong thông báo lỗi hay `repr`).

@@ -1,6 +1,6 @@
 # SKILL.md — Agent CLI `nhctl` & Routing Studio Skill (`v1.0.0`)
 
-> **Phiên bản:** `1.0.0` (Router `v0.7.14`) | **Cập nhật:** `2026-12-11`
+> **Phiên bản:** `1.1.0` (Router `v0.8.23`) | **Cập nhật:** `2026-12-15` (thêm §7 — giới hạn đầu ra/context khi thêm provider/leg)
 > **Mục tiêu:** Quy chuẩn thao tác cấu hình định tuyến, catalog, client và nhật ký của `nh-router` bằng **CLI `nhctl ... --json` (ưu tiên số 1)** hoặc HTTP JSON (`/api/agent/tool`), thay cho thao tác click giao diện.  
 > **Trạng thái triển khai (`2026-11-27`):** Đã triển khai hoàn tất trong `L2_domain` + `L4a_cli` + `L4b_http` (`v0.5.4`, **`126/126` atoms `APPROVED`**, **`22/22` tool parity** đã kiểm chứng bằng `nhctl schema --json` và `nhctl map --json`).
 
@@ -14,6 +14,8 @@
 - **Leg (node):** một cặp `Provider + Model`, kèm credentials của nó. Một leg là thực thể độc lập: có thể nằm trong dây của nhiều template, sửa một chỗ ăn mọi nơi.
 - **Thuộc tính của leg:**
   - Capability Routing Gate (`legs.capabilities_json`): `TEXT`, `TOOL`, `VISION`, `IMAGE`, `VIDEO` (`allow`/`block`), `max_context` / `allow_context_up_to`, `max_output` / `allow_output_up_to`, khung giờ giá `time_windows` (`allow`/`block` + hệ số).
+  - **Giới hạn output/context là hợp đồng, không phải số trang trí:** cổng đọc `allow_output_up_to` (mặc định `8.192` khi bỏ trống) và `allow_context_up_to`, hai cổng **không cộng dồn**; validator buộc `allow <= max`. Khai khống thì cổng qua nhưng upstream lỗi khi output dài; khai thiếu thì chặn oan leg dùng được. Trần thật tra theo [PROVIDER-LIMITS](../../docs/backend/PROVIDER-LIMITS.md) §4, quy trình đầy đủ ở §7 bên dưới.
+  - **Trần client đang chạy:** Hermes (`cli-hermes*`, `tpl-hermes`) giữ `max_tokens = 32768`. Leg có trần thật `< 32768` phải khai đúng số thật và bị loại khỏi template đó — **không** nâng khống lên 32768.
   - Năng lực dịch giao thức `protocol-bridge` (`protocol_capabilities_json` trên Provider & Leg): `origin_protocol`, `supported_protocols`, `thinking_api_style`, `supported_efforts`, `supports_sampling_params`, `native_tools_policy`, v.v. — **tách biệt hoàn toàn** với Capability Routing Gate.
 - **Cổng (AND Gate):** phép `AND` của mọi điều kiện thuộc tính. Trượt cổng → nhảy êm sang leg kế, không tính là lỗi.
 - **Kịch bản xử lý lỗi:** riêng từng leg, chạy khi đã gọi vào leg và thất bại (`5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted`, `turn_limit`) với chuỗi hành động (`retry(n)`, `next_key`, `next_leg`, `stop`). `turn_limit` mặc định `next_leg` và chỉ cho phép `stop` (`return_400`, HTTP `400`) khi leg có ngưỡng `max_requests_per_turn > 0` hiệu lực; lỗi `403 client_not_allowed` failover `force_next_leg=True` mà không đánh `dead` key.
@@ -83,6 +85,8 @@ nhctl provider probe <provider_id> --json
 
 # Leg & Credentials (secret được mã hóa AEAD; status active/disabled; turn_limit_scope)
 nhctl leg list --json
+# Sau khi thêm leg: xác định trần thật (catalog provider / models.dev / docs vendor) rồi khai
+# max_output + allow_output_up_to theo docs/backend/PROVIDER-LIMITS.md §5 (không khai khống; chưa rõ thì giữ nguyên)
 nhctl leg add --id A-1 --provider prov-a --name "GPT Main" --model gpt-5 --turn-limit-scope turn --error-script-preset standard --json
 nhctl leg update A-1 --turn-limit-scope session --error-script-json '{"turn_limit":[{"action":"stop"}]}' --json
 nhctl key add --leg A-1 --type api_key --label "Primary" --secret "<SECRET>" --json
@@ -190,3 +194,24 @@ nhctl draft commit d7 --base-version 42 --summary "Tạo template Tiết kiệm"
 ```
 
 *(Định danh leg/template dùng ID ổn định, không dùng vị trí hiển thị — kéo thả trên UI không làm agent lạc tham chiếu.)*
+
+---
+
+## 7. Giới hạn đầu ra & context — bắt buộc mỗi khi thêm provider/leg
+
+> **Nguồn sự thật:** [`docs/backend/PROVIDER-LIMITS.md`](../../docs/backend/PROVIDER-LIMITS.md) — bảng 6 provider non-free + 20 leg, nguồn catalog từng provider, lịch sử sửa. **Hồ sơ đo thực:** [`INV-20261215-006`](../../docs/investigations/cases/INV-20261215-006-leg-max-output-limits.md).
+>
+> **Luật:** cổng so `requested_max_output` với `allow_output_up_to` (mặc định `8.192` nếu bỏ trống), context so với `allow_context_up_to`, không cộng dồn; validator buộc `allow <= max`. Chưa xác định được trần thật thì **giữ nguyên + ghi "chưa rõ"**, không bịa số.
+
+**Checklist 8 bước (tóm tắt `PROVIDER-LIMITS.md` §5):**
+
+1. Đọc `nhctl provider list --json` / `nhctl leg list --json`; ghi lại `routing_version` + `catalog_revision`.
+2. Tra trần thật: catalog của chính provider → `https://models.dev/api.json` (theo provider key) → docs vendor của model gốc.
+3. Kiểm chứng chéo DB (read-only): đỉnh `output_tokens`/`input_tokens` của đúng leg; mọi request `requested_max_output` lớn hơn trần nghi ngờ mà vẫn `200` là **bằng chứng xung đột** (relay khác vendor) ⇒ kết luận "chưa rõ", không đổi.
+4. Khai `max_output = allow_output_up_to = trần thật`; context khai cùng nguyên tắc.
+5. Trần thật `< 32768` (trần Hermes): giữ số thật, ghi rõ leg không phục vụ được Hermes và đề xuất loại khỏi `tpl-hermes`; **không** nâng khống.
+6. Backup DB (`%LOCALAPPDATA%\NH-Router\backups\<stamp>-<lý do>\nh_router.db`) + `integrity_check`/`foreign_key_check` + SHA-256. Sửa qua `nhctl draft leg attr` (validate → simulate → commit) hoặc `PATCH /api/legs/{id}` gửi **cả hai** khoá `max_output` + `allow_output_up_to`; snapshot publish nóng, không cần restart.
+7. Kiểm chứng: mô phỏng `max_output_tokens = 32768` cho toàn bộ leg non-free → không còn `Max output`; gửi request thật qua template **chỉ chứa leg non-free** (bản sao DB cô lập + `TestClient`) → mọi `attempt.gate_reason` rỗng.
+8. Cập nhật bảng §2/§3 của `PROVIDER-LIMITS.md` + hồ sơ `INV-*` và `INDEX.md` nếu có phát hiện mới.
+
+**Leg free:** provider/model có chữ `free` hoặc leg trong `tpl-free-good`/`tpl-free-text`/`tpl-free-vision` nằm **ngoài phạm vi** audit leg non-free; nếu chưa rõ trạng thái free thì liệt kê riêng và hỏi người dùng, không tự sửa.

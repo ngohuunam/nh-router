@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from dataclasses import replace
 import pytest
 
 from app.atoms.L1_persistence.repo_catalog_clients import DEFAULT_ERROR_SCRIPT
@@ -62,6 +63,37 @@ def test_loop_skips_custom_rule_and_key_mutations():
     cls = FailureClassification('5xx', 'upstream_route_loop', 400, force_next_leg=True)
     dec = step_error_script(ErrorScriptCursor('leg', 'key', 1, ('key',)), cls, script, ['key', 'other'])
     assert dec.directive == 'next_leg' and not dec.mutations and not dec.matched_rule_id
+
+
+@pytest.mark.parametrize('status,body,billing,allowed', [
+    (403, '{"error":{"code":"insufficient_quota","type":"permission_error"}}', 'subscription', True),
+    (403, '{"error":{"code":"insufficient_balance"}}', 'subscription', True),
+    (403, '{"error":{"message":"quoted insufficient_quota"}}', 'subscription', False),
+    (403, '{"error":{"code":"insufficient_quota","type":"content_policy_violation"}}', 'subscription', False),
+    (403, '{"error":{"code":"insufficient_quota","status_code":401}}', 'subscription', False),
+    (403, '{"error":{"code":"insufficient_quota"}}', 'topup', False),
+    (401, '{"error":{"code":"insufficient_quota"}}', 'subscription', False),
+    (403, 'permission denied', 'subscription', False),
+])
+def test_guard_preserves_only_confirmed_403_subscription_quota(status, body, billing, allowed):
+    from app.atoms.L2_domain.error_script_engine import guard_stream_failure
+
+    cls = classify_upstream_failure(status_code=status, body_text=body, billing_mode=billing, now=100)
+    guarded = guard_stream_failure(cls, status=status, body=body, exc=None)
+    if allowed:
+        assert guarded is cls
+        assert guarded.failure_kind == 'provider_quota_exhausted' and guarded.force_next_leg
+    else:
+        assert guarded.force_stop
+    script = {'custom_rules': [{'id': 'deny', 'enabled': True, 'status_codes': [status],
+                               'steps': [{'action': 'mark_key_dead'}, {'action': 'next_key'}]}]}
+    decision = step_error_script(ErrorScriptCursor('leg', 'k1', 1, ('k1',)), guarded, script, ('k1', 'k2'), unified=True)
+    assert decision.directive == ('next_leg' if allowed else 'stop')
+    assert decision.provider_quota_until == (cls.quota_exhausted_until if allowed else None)
+    assert not decision.mutations and not decision.matched_rule_id
+    if allowed:
+        assert guard_stream_failure(replace(cls, force_stop=True), status=status, body=body, exc=None).force_stop
+        assert guard_stream_failure(cls, status=status, body=body, exc=None, limited=True).force_stop
 
 
 def test_presets_and_constants_match_ui_and_repo() -> None:

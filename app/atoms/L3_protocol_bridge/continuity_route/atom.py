@@ -24,7 +24,6 @@ from app.atoms.L3_protocol_bridge.stream_recovery_budget import StreamRecoveryBu
 from app.atoms.L3_protocol_bridge.upstream_attempt_io import check_cand_turn_gate, filter_cand_turn_creds
 from app.atoms.L3_protocol_bridge.upstream_exec_types import AttemptTrace, _cid, _f
 
-
 def _gate(cand, opts, ts, excluded):
     if not cand.gate.allowed:
         return (), cand.gate.reason, bool(classify_turn_limit_gate_reason(cand.gate.reason))
@@ -38,6 +37,8 @@ def _gate(cand, opts, ts, excluded):
 
 
 def has_backup(candidates, provider, opts, ts, excluded, loops, replay=None):
+    # Mirror eligible_candidate's provider pauses without consuming them for the real traversal.
+    paused, quota = (replay.paused.copy(), replay.quota_paused) if replay is not None else (set(), ())
     for cand in candidates:
         if not cand.gate.allowed and is_paused_gate_reason(cand.gate.reason):
             continue
@@ -45,20 +46,25 @@ def has_backup(candidates, provider, opts, ts, excluded, loops, replay=None):
         if turn_limit and is_leg_stop_on_turn_limit(cand.leg):
             return False
         other = str(_f(cand.provider, 'id', ''))
-        if creds and other and other != provider and other not in loops:
-            available = (cred for cred in creds if replay is None or not replay.cooling(cand, cred))
-            first = next(available, None)
-            if first is not None and (replay is None or replay.can_backup(cand, first)):
-                return True
+        if not creds or not other or other == provider or other in loops or other in paused or other in quota:
+            continue
+        if replay is None:
+            return True
+        available = replay.available_credentials(cand, creds)
+        if not available:
+            paused.add(other)
+        elif replay.can_backup(cand, available[0]):
+            return True
     return False
 
 
 def eligible_candidate(cand, opts, ts, excluded, attempts, template):
-    creds, reason, turn_limit = _gate(cand, opts, ts, excluded)
     replay = getattr(_f(opts, 'continuity'), 'replay_route', None)
+    if replay is not None and _f(cand.provider, 'id', '') in replay.quota_paused:
+        return None, None
+    creds, reason, turn_limit = _gate(cand, opts, ts, excluded)
     if creds and replay is not None:
-        creds = tuple(c for c in creds if not replay.cooling(cand, c, record=True))
-        if not creds:
+        if not (creds := replay.available_credentials(cand, creds, record=True)):
             replay.paused.add(_f(cand.provider, 'id'))
             return None, None
     if not creds:
@@ -73,12 +79,22 @@ def eligible_candidate(cand, opts, ts, excluded, attempts, template):
         if turn_limit and is_leg_stop_on_turn_limit(cand.leg):
             return None, build_turn_limit_400_payload(reason, leg_id=lid, template_name=template)
         return None, None
-    if len(creds) < len(cand.credentials):
-        cand = replace(cand, credentials=creds) if is_dataclass(cand) else SimpleNamespace(
-            leg=cand.leg, provider=cand.provider, gate=cand.gate, credentials=creds,
+    if creds != tuple(cand.credentials):
+        cand = replace(cand, credentials=creds, initial_cred=creds[0]) if is_dataclass(cand) else SimpleNamespace(
+            leg=cand.leg, provider=cand.provider, gate=cand.gate, credentials=creds, initial_cred=creds[0],
+            chain_enabled=_f(cand, 'chain_enabled', True), hook_time_locks=_f(cand, 'hook_time_locks', ()),
+            cache_guard=_f(cand, 'cache_guard'),
             hook_ua_mode=_f(cand, 'hook_ua_mode'), hook_user_agent=_f(cand, 'hook_user_agent'),
             hook_headers=_f(cand, 'hook_headers', {}), hook_ids=_f(cand, 'hook_ids', ()))
     return cand, None
+
+
+def record_gate_block(attempts, cand, reason, ts, cred_id=''):
+    ctx, ano = get_log_context(), len(attempts) + 1
+    uid = f'{ctx.request_id}:a{ano}' if ctx is not None and ctx.request_id else ''
+    attempts.append(AttemptTrace(ano, str(_f(cand.leg, 'id', '')), str(_f(cand.provider, 'id', '')),
+        str(_f(cand.leg, 'model_id', '')), cred_id, attempt_kind='gate_blocked', gate_reason=reason,
+        timestamp=ts, attempt_uid=uid, matched_window_id=str(cand.gate.matched_window_id or '')))
 
 
 class RouteGuard:
@@ -121,12 +137,23 @@ class RouteGuard:
         b.event('NH_REQUEST_DEADLINE_PRESSURE', skipped_candidate_reason='dispatch_reserve', skipped_leg_id=lid)
         return True
 
+    def resend_gate(self, cand, opts, ts, cur, excluded, attempts, template):
+        """BUG-01: gate the pair about to be resent on live usage. A blocked gate charges no dispatch."""
+        self.budget.check_dispatch()
+        creds = tuple(c for c in filter_cand_turn_creds(cand, opts, ts) if _cid(c) not in excluded)
+        ok, reason = check_cand_turn_gate(cand, opts, ts)
+        if ok and any(_cid(c) == cur.current_cred_id for c in creds):
+            return True, None
+        lid = str(_f(cand.leg, 'id', ''))
+        why = reason or 'Key hết lượt prompt (upstream chặn)'
+        record_gate_block(attempts, cand, why, ts, cur.current_cred_id)
+        stop = build_turn_limit_400_payload(why, leg_id=lid, template_name=template) if is_leg_stop_on_turn_limit(cand.leg) else None
+        return False, stop
+
     def failure_cursor(self, cur):
         # The script step adds one. Account for nested RC11 sends and ignore pre-dispatch failures in the total.
-        b = self.budget
-        retries = cur.key_retry_count
-        if self.stream:
-            retries = max(retries, b.pair_retries[cur.leg_id, cur.current_cred_id])
+        b, retries = self.budget, cur.key_retry_count
+        retries = max(retries, b.pair_retries[cur.leg_id, cur.current_cred_id]) if self.stream else retries
         return replace(cur, key_retry_count=retries, total_attempts=max(0, b.dispatches - 1))
 
     @asynccontextmanager
@@ -178,6 +205,10 @@ class RouteGuard:
         if cls.failure_kind == CACHE_PAUSE_CODE:
             self.replay.paused.add(self.budget.provider)
             excluded.add(_cid(cred))
+        elif cls.failure_kind == 'provider_quota_exhausted':
+            pid = str(_f(cand.provider, 'id', '') or self.budget.provider)
+            if pid:
+                self.replay.quota_paused.add(pid)
         for mut in dec.mutations:
             if mut.applied and mut.target_status in ('dead', 'cooldown', 'reauth_required', 'disabled'):
                 excluded.add(mut.cred_id)

@@ -88,9 +88,11 @@ class ReplayRoute:
         self.enabled = client in settings.responses_replay_clients
         self.cold_resume = client in settings.responses_cold_resume_clients
         self.resume_issuer = None
+        self.verified_issuer = None
         self.unverified = False
         self.owners = set()
         self.paused = set()
+        self.quota_paused: set[str] = set()
         self.delay = 0
         self.plan = None
         self.previews = {}
@@ -123,6 +125,8 @@ class ReplayRoute:
                     if not self.owners or self.owners == {_digest(issuer).encode()}:
                         self.fence.allow(issuer)
                         self.unverified = missing if self.owners else skipped_disabled
+                        if self.owners and not missing:
+                            self.verified_issuer = issuer
                         if self.cold_resume and self.unverified and skipped_disabled:
                             self.resume_issuer = issuer
                         return
@@ -146,8 +150,18 @@ class ReplayRoute:
             return True
         return False
 
+    def available_credentials(self, cand, creds, *, record=False):
+        """Prefer the known issuer within the admitted keys, preserving fallback order."""
+        available = tuple(c for c in creds if not self.cooling(cand, c, record=record))
+        if self.verified_issuer and len(available) > 1:
+            for index, cred in enumerate(available):
+                if self.issuer(cand, cred) == self.verified_issuer:
+                    return (cred,) + available[:index] + available[index + 1:]
+        return available
+
     def can_backup(self, cand, cred):
-        if self.cooling(cand, cred) or _f(cand.provider, 'id') in self.paused:
+        pid = _f(cand.provider, 'id')
+        if self.cooling(cand, cred) or pid in self.paused or pid in self.quota_paused:
             return False
         if not self.fence.restricted:
             return True

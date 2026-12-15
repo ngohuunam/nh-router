@@ -63,15 +63,13 @@ async def _run_route(
             attempts=tuple(attempts), known_secrets=tuple(secrets), warnings=tuple(warnings),
             error_wire_shape=err_ws, stream_wire_trace=stream_wire_trace)
 
-    ctx = get_log_context()
-    tpl_name = str(_f(selection.template, "name", ""))
+    ctx, tpl_name = get_log_context(), str(_f(selection.template, "name", ""))
     guard = RouteGuard(opts, inbound)
     try:
         guard.replay.bind(selection.candidates, sc)
     except OutboundClientError as exc:
         return _fail(exc.http_status, 'client_4xx', '4xx', str(exc), exc.to_error_dict())
-    opts = replace(opts, continuity=guard.budget)
-    limited = None
+    opts, limited = replace(opts, continuity=guard.budget), None
     for index, cand in enumerate(selection.candidates):
         lid, pid, mid = str(_f(cand.leg, "id", "")), str(_f(cand.provider, "id", "")), str(_f(cand.leg, "model_id", ""))
         wid = str(cand.gate.matched_window_id or "")
@@ -195,7 +193,11 @@ async def _run_route(
                     if last_st == 429 and not guard.budget.dispatches_left and cls.failure_kind != 'turn_limit_reached':
                         return _fail(429, 'final_error', cls.error_class, clean_err, last_body, last_headers, stream_wt)
                     if dec.directive in ("retry", "next_key"):
-                        guard.budget.check_dispatch()
+                        go, gate400 = guard.resend_gate(cand, opts, ts, dec.cursor, excluded_creds, attempts, tpl_name)
+                        if gate400:
+                            return _fail(400, "client_4xx", "turn_limit", *gate400, rh=rh, stream_wire_trace=stream_wt)
+                        if not go:
+                            break
                         if guard.reserve_last(dec.directive, lid, cid, selection.candidates[index+1:], opts, ts, excluded_creds):
                             break
                         await maybe_sleep_retry(dec.retry_delay_ms if dec.directive == "retry" else 0)
@@ -219,8 +221,7 @@ async def _run_route(
                            False, '', '', {}, {}, up_st, '', guard.budget.attempt_budget * 1000, dst_p)
                 if terminal := guard.limited(exc, _fail):
                     return terminal
-                limited = exc
-                had_err = True
+                limited, had_err = exc, True
                 break
     if limited and attempts and attempts[-1].error_message == limited.code:
         return _fail(504, 'final_error', 'timeout', limited.code)

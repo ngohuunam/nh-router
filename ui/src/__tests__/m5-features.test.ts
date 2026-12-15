@@ -150,6 +150,33 @@ describe("M5 Feature Suite (Items 1, 2, 3, 5)", () => {
     });
   });
 
+  it.each(["headers", "extra_headers"])("clears saved Provider UA and %s while keeping override", async (key) => {
+    const provider = {
+      id: "p-clear", name: "ClearUA", prefix: "CU", base_url: "https://provider.invalid",
+      protocol: "openai", auth_mode: "api_key", billing_mode: "subscription", status: "active",
+      extra: { ua_mode: "override", user_agent: "Old/1", [key]: { "X-Old": "old" }, issuer_scope: "keep" },
+    };
+    const patches: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") patches.push(JSON.parse(String(init.body)).extra);
+      return { ok: true, json: async () => url.includes("/api/routing/catalog") ? { providers: [provider], legs: [] } : {} };
+    }));
+    const el = document.createElement("nh-screen-providers") as NhScreenProviders;
+    document.body.appendChild(el);
+    await vi.waitFor(() => expect(el.textContent).toContain(provider.name));
+    el.querySelector<HTMLButtonElement>('nh-button[label="Sửa"] button')!.click();
+    await el.updateComplete;
+    const dialog = el.querySelector("#prov-dlg")!;
+    for (const label of ["User-Agent cấu hình", "Headers tùy chỉnh"]) {
+      const field = dialog.querySelector(`nh-form-field[label^="${label}"]`)!;
+      field.dispatchEvent(new CustomEvent("nh-input", { detail: { value: "  " } }));
+    }
+    await el.updateComplete;
+    dialog.querySelector<HTMLButtonElement>('nh-button[label="Lưu Provider"] button')!.click();
+    await vi.waitFor(() => expect(patches).toHaveLength(1));
+    expect(patches[0]).toEqual({ ua_mode: "override", user_agent: null, extra_headers: {}, issuer_scope: "keep" });
+  });
+
   it("Item 2: Key status badges (active/cooldown/dead/disabled), last_error, Kích hoạt lại button, and _testKey reload", async () => {
     let credsState = [
       { id: "c-act", cred_type: "api_key", label: "Key Active", masked_value: "sk-••1111", status: "active" },

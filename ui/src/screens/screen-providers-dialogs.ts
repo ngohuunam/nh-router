@@ -39,7 +39,7 @@ export const LEG_REASONING_TOOLS_OPTIONS: Array<{ value: TriBoolChoice; label: s
 export const UA_MODE_OPTIONS: Array<{ value: UaMode; label: string }> = [
   { value: "passthrough", label: "Passthrough (giữ UA client)" },
   { value: "fallback", label: "Fallback (thay khi thiếu / SDK thô)" },
-  { value: "override", label: "Override (luôn gửi UA cấu hình)" },
+  { value: "override", label: "Override (ghi đè khi có UA cấu hình)" },
 ];
 
 export const TURN_SCOPE_OPTIONS: Array<{ value: TurnLimitScope; label: string }> = [
@@ -330,7 +330,7 @@ export function renderProviderDialogs(opts: {
             label="User-Agent cấu hình"
             monospace
             placeholder="vd: HermesAgent/1.0"
-            hint="Áp dụng khi chọn Override hoặc Fallback"
+            hint="Để trống để giữ UA client. Hook đặt UA được ưu tiên hơn Provider."
             .value=${pf.user_agent}
             @nh-input=${(e: CustomEvent) => opts.onProvField("user_agent", e.detail.value)}
           ></nh-form-field>

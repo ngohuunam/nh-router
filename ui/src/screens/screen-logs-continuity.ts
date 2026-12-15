@@ -48,8 +48,22 @@ const failures = {
 const skips = {
   route_loop: "Vòng lặp định tuyến",
   provider_reserve: "Giữ thời gian cho provider dự phòng",
+  dispatch_reserve: "Giữ lượt gửi cuối cho tuyến dự phòng",
+  insufficient_backup_dispatch: "Không đủ lượt gửi để giữ dự phòng",
+  paused_provider_in_request: "Provider tạm nghỉ trong request này",
+  credential_pause: "Key đang tạm nghỉ",
   attempt_timeout: "Hết thời gian của lần thử",
   issuer_mismatch: "Khác bên cấp dữ liệu mã hóa",
+  invalid_history: "Lịch sử không hợp lệ để phát lại",
+  invalid_tool_history: "Lịch sử gọi công cụ không hợp lệ",
+  missing_history: "Thiếu lịch sử để phát lại",
+  opaque_history: "Lịch sử có dữ liệu không thể chuyển tuyến",
+  stateful_reference: "Lịch sử tham chiếu trạng thái lưu ở upstream",
+  unsupported_summary: "Không hỗ trợ phát lại bản tóm tắt",
+  replay_gate: "Tuyến không đáp ứng yêu cầu phát lại",
+  replay_translation: "Không chuyển đổi được yêu cầu phát lại",
+  wire_issuer_mismatch: "Bên cấp dữ liệu mã hóa không khớp khi chuẩn bị gửi",
+  opaque_wire: "Yêu cầu gửi đi còn dữ liệu không thể chuyển tuyến",
 };
 const outcomes = {
   ...cancellations, ...failures,
@@ -80,15 +94,64 @@ function field(label: string, value: string) {
   return html`<div><dt>${label}</dt><dd>${value}</dd></div>`;
 }
 
-function renderStep({ event_code, context }: DiagnosticEventItem, expanded: boolean) {
-  const c = context && typeof context === "object" && !Array.isArray(context) ? context as Record<string, unknown> : {};
+interface ContinuityStep {
+  event_code: string;
+  context: Record<string, unknown>;
+  skip?: { leg: string; reason: string };
+}
+
+export function continuitySteps(requestId: string, bundle: LogDiagnosticsResponse | null): ContinuityStep[] {
+  if (!requestId || bundle?.request_id !== requestId) return [];
+  return (bundle.diagnostics ?? [])
+    .filter(e => e.request_id === requestId && isContinuityEvent(e))
+    .map(({ event_code, context }) => {
+      const c = context && typeof context === "object" && !Array.isArray(context) ? context as Record<string, unknown> : {};
+      // leg_id của sự kiện có thể là leg trước đó. Chỉ dùng định danh bỏ qua tường minh.
+      const leg = c.skipped_leg_id;
+      const step: ContinuityStep = { event_code, context: c };
+      if (event_code === "NH_REQUEST_DEADLINE_PRESSURE" && typeof leg === "string" &&
+          /^(?!sk-)[a-z0-9][a-z0-9_.:-]{0,127}$/i.test(leg)) {
+        const reason = describeCode(c.skipped_candidate_reason, skips);
+        step.skip = { leg, reason: reason === "—" ? "Chưa rõ lý do" : reason };
+      }
+      return step;
+    });
+}
+
+export function renderSkippedLegs(events: ContinuityStep[]) {
+  const groups: { reason: string; legs: string[] }[] = [];
+  let total = 0;
+  for (const { skip } of events) {
+    if (!skip) continue;
+    const last = groups.at(-1);
+    if (last?.reason === skip.reason) last.legs.push(skip.leg);
+    else groups.push({ reason: skip.reason, legs: [skip.leg] });
+    total++;
+  }
+  if (!total) return nothing;
+  const last = events.at(-1);
+  const sent = last && Object.hasOwn(endings, last.event_code) ? count(last.context.dispatch_count) : "—";
+  return html`<details class="nh-log-skips" open>
+    <summary>
+      <strong>Bỏ qua trước khi gửi</strong> · ${formatNumber(total)} lượt
+      ${sent !== "—" ? html` · ${sent} lần gửi upstream cho cả request` : nothing}
+    </summary>
+    <dl>${groups.map(({ legs, reason }) => html`<div>
+      <dt>${reason}</dt>
+      <dd>${legs.map(leg => html`<code>${leg}</code>`)}</dd>
+    </div>`)}</dl>
+  </details>`;
+}
+
+function renderStep({ event_code, context: c, skip }: ContinuityStep, expanded: boolean) {
   const terminal = Object.hasOwn(endings, event_code);
   const elapsed = count(c.request_elapsed_ms, " ms");
   const outcome = describeCode(c.recovery_outcome, outcomes);
   return html`<li>
     <details ?open=${expanded}>
       <summary>
-        <strong>${steps[event_code] ?? endings[event_code]}</strong> · ${elapsed}
+        <strong>${skip ? `Bỏ qua ${skip.leg}` : steps[event_code] ?? endings[event_code]}</strong>
+        ${skip ? html` · ${skip.reason}` : nothing} · ${elapsed}
         ${terminal && outcome !== "—" ? html` · ${outcome}` : nothing}
       </summary>
       <code>${event_code}</code>
@@ -114,10 +177,8 @@ function renderStep({ event_code, context }: DiagnosticEventItem, expanded: bool
   </li>`;
 }
 
-export function renderContinuityPanel(requestId: string, bundle: LogDiagnosticsResponse | null) {
-  if (!requestId || bundle?.request_id !== requestId) return nothing;
-  const events = bundle.diagnostics?.filter((e) => e.request_id === requestId && isContinuityEvent(e));
-  if (!events?.length) return nothing;
+export function renderContinuityPanel(events: ContinuityStep[]) {
+  if (!events.length) return nothing;
   return html`<section class="nh-log-continuity">
     <h3>Duy trì phiên</h3>
     <p>“—” là dữ liệu chưa được ghi nhận. Heartbeat chỉ giữ kết nối.</p>

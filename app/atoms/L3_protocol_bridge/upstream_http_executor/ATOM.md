@@ -1,13 +1,13 @@
 # ATOM: L3_protocol_bridge/upstream_http_executor
 
-Status: APPROVED
+Status: IMPLEMENTED
 Layer: L3_protocol_bridge
 Tx: owner
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_upstream_http_executor.py
-Verified At: 2026-12-14 Asia/Saigon
-Passed: `32/32` ngoại tuyến, gồm trần 1/2/3 cho RC11 live và script dừng đúng lượt cuối. Chưa rollout.
+Verified At: 2026-12-15 15:29 Asia/Saigon
+Passed: `32/32` ngoại tuyến, gồm trần 1/2/3 cho RC11 live và script dừng đúng lượt cuối; BUG-01 đạt `5/5` ở [turn_limit_recheck](../../../../tests/integration/test_turn_limit_recheck.py). `atom.py` giữ `250` dòng (B1). Chờ kiểm lại B10 trên cây tích hợp sạch. Chưa rollout.
 
 ## 1. Trách Nhiệm Nguyên Tử
 0.8.12: dùng kế hoạch replay theo request, tách sidecar và giữ Retry-After khi hết ứng viên. Không dispatch sau khi hết hạn hay khi probe đã có chủ.
@@ -32,6 +32,7 @@ Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x crede
   - `async def execute_media_passthrough(endpoint_path: str, payload: Mapping[str, Any], selection: RouteSelection, *, http_client: httpx.AsyncClient | None = None, options: ExecutionOptions | None = None) -> UpstreamExecutionOutcome`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- BUG-01 · Sau backoff, mỗi lần gửi lại phải kiểm tra usage mới của provider, leg và key đích theo `turn` hoặc `session`. Giữ snapshot đầu vào, cursor và issuer. Khi hết lượt, ghi `gate_blocked`, xử lý `turn_limit` của leg và không trừ lượt gửi. Không tự chọn lại key đầu tiên.
 - `0.8.13` truyền số đo gốc của request tới `send_upstream_attempt` qua mọi lần thử, kể cả sau khi dựng lại lịch sử.
 - P08 truyền quyết định Error Script vào ngân sách để phân biệt lệnh dừng với trần tổng. Không đổi hành động, status hay số lần gửi.
 - P05: dùng số lần gửi thật để giới hạn tổng. Giữ bộ đếm riêng cho retry cùng cặp, giữ lượt cho backup hợp lệ và không mở thêm vòng retry sau RC11. Gate và lỗi trước khi gửi không trừ lượt.
@@ -47,7 +48,7 @@ Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x crede
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L3_upstream_http_executor.py tests/atoms/test_arch_guard.py`
-- Passed: `28/28` (`test_L3_upstream_http_executor.py`) PASS (`2026-11-29`), `atom.py` `248` dòng (`<= 250`).
+- Passed: `28/28` (`test_L3_upstream_http_executor.py`) PASS (`2026-11-29`), `atom.py` `250` dòng (`<= 250`) sau bản vá BUG-01 `2026-12-15`.
 - Đã verify: Live TCP `AsyncHTTPTransport` với `mock_lab` External (`39/39`) và `RouterConformanceHarness` (`7/7 + RC11`).
 
 

@@ -13,6 +13,7 @@ import httpx
 import pytest
 
 from app.atoms.L1_persistence.turn_usage_tracker import get_turn_usage
+from app.atoms.L2_domain.cache_pause import clear_pause_state, record_pause
 from tests.atoms.test_L3_upstream_http_executor import _make_snapshot_route
 from tests.atoms.test_L3_vision_request_diagnostics import _payload
 from tests.integration.test_stream_recovery_contract import (
@@ -181,6 +182,37 @@ def test_no_eligible_backup_retains_full_deadline(tmp_path, monkeypatch, blocked
     assert exhausted["cancellation_source"] == "router_deadline"
     assert exhausted["deadline_remaining_ms"] == 0 and not exhausted["semantic_committed"]
     assert not _events(exchange, "NH_PROVIDER_BUDGET_RESERVED")
+
+
+@pytest.mark.parametrize('cap,keys,blocked,third,target', [
+    (1, 1, (), False, 'td-2'),
+    (2, 1, (), False, 'td-2'),
+    (3, 1, (), False, 'td-2'),
+    (3, 2, (), False, 'XING-8'),
+    (3, 1, ('XING-8',), False, 'XING-1'),
+    (3, 1, (), True, 'FAN-5'),
+])
+def test_reserve_only_for_reachable_backup(tmp_path, monkeypatch, cap, keys, blocked, third, target):
+    monkeypatch.setenv('NH_RESPONSES_REPLAY_CLIENTS', 'off')
+    scripts = {'td-2': [(1, None)], 'XING-8': [(1, None)], 'XING-1': [(1, None)]}
+    if third:
+        scripts['FAN-5'] = [(1, None)]
+    profile = {'default': dict(PROFILE['default'], max_dispatches=cap), 'providers': {'td-2': 50}}
+    exchange = Incident(tmp_path, monkeypatch, scripts, profile=profile, key_count=keys, blocked=blocked)
+    clear_pause_state()
+    try:
+        record_pause('relay', 'XING-8-c0', 1, {'retry-after': '120'})
+        response, wire = asyncio.run(exchange.run())
+        assert (response.status_code, exchange.dispatches) == (200, [(target, 0)])
+        exchange.assert_closed()
+        assert target.encode() in wire and exchange.now == 1
+        calls = [a.cred_id for a in response.attempts if a.attempt_kind == 'upstream_call']
+        assert calls == ['XING-8-c1' if keys == 2 else f'{target}-c0']
+        if target == 'td-2':
+            assert not _events(exchange, 'NH_REQUEST_DEADLINE_PRESSURE')
+            assert not _events(exchange, 'NH_PROVIDER_BUDGET_RESERVED')
+    finally:
+        clear_pause_state()
 
 
 def test_loop_excludes_all_siblings_and_stops_after_blocked_backup(tmp_path, monkeypatch):

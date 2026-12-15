@@ -40,6 +40,30 @@ def test_aud02_codex_initial_and_recovery_url(base: str) -> None:
     assert build_upstream_url("https://api.openai.com", "openai_responses", "m") == "https://api.openai.com/v1/responses"
 
 
+@pytest.mark.parametrize("configured,client,hook,expected", [
+    ("Provider/1", "Client/1", {"hook_headers": {"user-agent": "Hook/1"}}, "Hook/1"),
+    ("Provider/1", "Client/1", {"hook_headers": {"UsEr-AgEnT": "Hook/2"}}, "Hook/2"),
+    ("Provider/1", "Client/1", {"hook_ua_mode": "override", "hook_user_agent": "Hook/3"}, "Hook/3"),
+    ("Provider/1", "Client/1", {}, "Provider/1"),
+    ("", "Client/1", {}, "Client/1"),
+    ("", "", {}, "codex_cli_rs/0.167.1"),
+])
+def test_codex_ua_initial_and_recovery(configured: str, client: str, hook: dict, expected: str) -> None:
+    base = "https://chatgpt.com/backend-api/codex"
+    out = translate_for_attempt(
+        original_payload={"messages": [{"role": "user", "content": "hi"}]},
+        src_proto="openai", up_proto="openai_responses", leg=_leg(),
+        provider=_prov(base_url=base, extra={"ua_mode": "override", "user_agent": configured}),
+        cred=_cred(cred_type="oauth"), session_id="s", sidecar=None, aead_key="test-master-key",
+        inbound_headers={"User-Agent": client} if client else {}, **hook,
+    )
+    _, retry = rebuild_translation_wire(out.tx, base_url=base, target_model=out.target_model, base_headers=out.base_headers)
+    for headers in (out.headers, out.base_headers, retry):
+        request = httpx.Request("POST", out.url, headers=headers)
+        assert request.headers.get_list("user-agent") == [expected]
+        assert request.headers["originator"] == "codex_cli_rs"
+
+
 @pytest.mark.parametrize("expires_at,expected_calls,expected_token", [(1.0, 1, "fresh-access"), (9999999999.0, 0, "still-fresh")])
 def test_aud_snapshot_only_codex_refresh_uses_custom_key_without_db(
     expires_at: float, expected_calls: int, expected_token: str, monkeypatch: pytest.MonkeyPatch,

@@ -483,11 +483,12 @@ export class NhScreenProviders extends LitElement {
       delete extra.buffered_stream_max_duration_s;
       extra.ua_mode = pf.ua_mode || "passthrough";
       const uaTrim = pf.user_agent.trim();
-      if (uaTrim) extra.user_agent = uaTrim;
-      else delete extra.user_agent;
+      // PATCH preserves omitted fields. Clear only values present when the form opened.
+      if (uaTrim || "user_agent" in extra) extra.user_agent = uaTrim || null;
+      if (Object.keys(parsedHeaders.headers).length > 0 || "extra_headers" in extra || "headers" in extra) {
+        extra.extra_headers = parsedHeaders.headers;
+      }
       delete extra.headers;
-      if (Object.keys(parsedHeaders.headers).length > 0) extra.extra_headers = parsedHeaders.headers;
-      else delete extra.extra_headers;
       const body: Record<string, unknown> = {
         name: pf.name,
         prefix: pf.prefix,
