@@ -15,7 +15,8 @@ import httpx
 from protocol_bridge import DiagnosticWarning, InvalidProtocolPayloadError, ProtocolBridgeError, RequestTranslation, SidecarStore
 
 from app.atoms.L0_foundation.crypto_aead import redact_secrets
-from app.atoms.L0_foundation.log_correlation import LogCorrelationContext, bind_log_context, get_log_context, record_context_event
+from app.atoms.L0_foundation.log_correlation import (LogCorrelationContext, bind_log_context,
+    get_log_context, record_context_event)
 from app.atoms.L0_foundation.ssrf_net_guard import SsrfBlockedError
 from app.atoms.L1_persistence.turn_usage_tracker import get_turn_usage, mark_turn_exhausted, record_turn_success
 from app.atoms.L2_domain.error_script_engine import FailureClassification, classify_upstream_failure
@@ -216,6 +217,7 @@ def note_turn_success(
 def classify_and_record_turn_failure(
     *, cand: Any, cid: str, st: int, clean_err: str, net_exc: BaseException | None,
     ctype: str, ts: float, opts: ExecutionOptions, sse_terminal: bool = False,
+    terminal_error: Mapping[str, Any] | None = None,
 ) -> FailureClassification:
     if isinstance(net_exc, SsrfBlockedError):
         if net_exc.code == "dns_resolution_failed":
@@ -238,13 +240,11 @@ def classify_and_record_turn_failure(
             entity_id=tl_eid, turn_source=opts.turn_source, limit_scope=tl_limit_scope, now=ts,
         )
         LOGGER.warning(
-            "Upstream turn limit hit leg=%s provider=%s scope=%s entity=%s status=%s",
-            lid, pid, tl_scope, tl_eid, st, extra={"code": "NH_TURN_LIMIT_REACTIVE", "field": tl_scope},
+            "Upstream turn limit hit leg=%s provider=%s scope=%s entity=%s status=%s", lid, pid, tl_scope, tl_eid, st,
+            extra={"code": "NH_TURN_LIMIT_REACTIVE", "field": tl_scope},
         )
-        record_context_event({
-            "severity": "WARNING", "category": "routing_gate", "event_code": "NH_TURN_LIMIT_REACTIVE",
+        record_context_event({"severity": "WARNING", "category": "routing_gate", "event_code": "NH_TURN_LIMIT_REACTIVE",
             "source": "upstream_attempt_io", "leg_id": lid, "provider_id": pid, "field": tl_scope,
             "message_redacted": f"Upstream turn limit hit ({tl_scope}={tl_eid})",
-            "context": {"scope": tl_scope, "entity_id": tl_eid, "limit_scope": tl_limit_scope, "status_code": st},
-        })
+            "context": {"scope": tl_scope, "entity_id": tl_eid, "limit_scope": tl_limit_scope, "status_code": st}})
     return cls

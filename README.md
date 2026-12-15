@@ -4,7 +4,9 @@
 
 # nh-router
 
-**Phiên bản hiện tại `0.8.23` (2026-12-15).** Khi upstream trả HTTP 403 với mã hết quota subscription rõ ràng, chế độ Trực tiếp và Giữ đến khi hoàn tất chuyển sang provider dự phòng, lưu hạn reset và không phạt key. [Ghi chú phát hành](CHANGELOG.md#0823--2026-12-15).
+**Phiên bản hiện tại `0.8.24` (2026-12-15).** SSE Responses trước commit có mã `session_turn_limit_exceeded` giữ đúng phạm vi lượt/phiên và chuyển sang leg dự phòng theo chính sách hiện có; không phạt key. [Ghi chú phát hành](CHANGELOG.md#0824--2026-12-15).
+
+**Bản trước `0.8.23` (2026-12-15).** HTTP 403 với mã hết quota subscription rõ ràng chuyển provider dự phòng, lưu hạn reset và không phạt key. [Ghi chú phát hành](CHANGELOG.md#0823--2026-12-15).
 
 **Bản trước `0.8.22` (2026-12-15).** Provider gói đăng ký hết hạn mức giữa request thì router bỏ qua các leg anh em của chính provider đó, không thử key kế tiếp và không phạt key. [Ghi chú phát hành](CHANGELOG.md#0822--2026-12-15).
 

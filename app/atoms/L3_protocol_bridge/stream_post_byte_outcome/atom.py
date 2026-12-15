@@ -77,12 +77,13 @@ def finalize_post_byte_stream_outcome(
         with suppress(Exception):
             cand = SimpleNamespace(leg=leg, provider=prov, credentials=(cred,) if cred is not None else ())
             classify_and_record_turn_failure(
-                cand=cand, cid=cid, st=sse_st, clean_err=clean_err, net_exc=None, ctype=ctype, ts=now_ts, opts=t_opts, sse_terminal=True)
+                cand=cand, cid=cid, st=sse_st, clean_err=clean_err, net_exc=None, ctype=ctype, ts=now_ts,
+                opts=t_opts, sse_terminal=True, terminal_error=terminal_error)
     script = _f(leg, "error_script") or PRESET_SCRIPTS.get(str(_f(leg, "error_script_preset") or "standard"))
     cls_base = classify_upstream_failure(
         status_code=final_st, body_text=clean_err, is_timeout=(err_cls == "timeout"), is_oauth=(ctype == "oauth"),
         billing_mode=str(_f(prov, "billing_mode", "topup") or "topup"), reset_day=_f(prov, "reset_day", 1),
-        sse_terminal=(terminal_error is not None), now=now_ts)
+        sse_terminal=(terminal_error is not None), terminal_error=terminal_error, now=now_ts)
     matched_cr = match_custom_error_rule(script, status_code=final_st, body_text=clean_err, stream_started=False)
     eff_cls = FailureClassification(
         cls_base.error_class if matched_cr is not None else "stream_error", cls_base.failure_kind or "stream_error", final_st,

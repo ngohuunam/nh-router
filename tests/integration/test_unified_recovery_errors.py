@@ -119,3 +119,80 @@ def test_http_subscription_quota_403_keeps_provider_verdict(tmp_path, monkeypatc
         ex.assert_closed()
     else:
         assert not wire and not ex.sidecar.writes
+
+
+@pytest.mark.parametrize('mode', ['direct', 'buffered'])
+@pytest.mark.parametrize('tap', [False, True])
+@pytest.mark.parametrize('scope', ['session', 'turn', 'stop'])
+def test_structured_terminal_turn_limit_preserves_scope_and_next_leg(tmp_path, monkeypatch, mode, tap, scope, isolated_ram, observed_stream_translators):
+    from tests.sdk.stream_recovery_fixture import TrackedStream
+    from app.atoms.L1_persistence.turn_usage_tracker import get_turn_usage
+
+    monkeypatch.setenv('NH_SESSION_CONTINUITY', json.dumps({'default': {'stream': {'mode': mode}}}))
+    monkeypatch.setenv('NH_RESPONSES_REPLAY_CLIENTS', 'off')
+    from cryptography.fernet import Fernet
+    monkeypatch.setenv('NH_ROUTER_SECRET_KEY', Fernet.generate_key().decode())
+    from app.atoms.L1_persistence.snapshot_ram_cache import reset_snapshot_store
+    reset_snapshot_store()
+    ex = exchange_for(tmp_path, [], buffered=False)
+    ex.snap, ex.cli = _snapshot_route_for_test(ex.key, e_stop=scope == 'stop')
+    terminal = {'code': 'session_turn_limit_exceeded', 'status_code': 400, 'message': 'Reached 105 turns'}
+    frame = ('event: error\ndata: ' + json.dumps(terminal) + '\n\n').encode()
+    ex.payload['tools'] = [{'type': 'function', 'name': 'web_search', 'description': 'offline',
+                            'parameters': {'type': 'object', 'properties': {}}}]
+    ex.scripts = [TrackedStream([frame]), TrackedStream(response_frames(marker='OK', success=True, tools=True))]
+    monkeypatch.setenv('NH_STREAM_SEMAPHORE_LIMIT', '4')
+    res, wire = asyncio.run(ex.run())
+    assert ex.streams and all(stream.closed == 1 for stream in ex.streams)
+    from app.atoms.L3_protocol_bridge.upstream_http_executor import get_active_stream_count
+    assert get_active_stream_count() == 0
+    assert [a.leg_id for a in res.attempts if a.attempt_kind == 'upstream_call'] == (['A'] if scope == 'stop' else ['A', 'B']), (mode, tap, scope, res.attempts, res.status_code)
+    assert res.status_code == (400 if scope == 'stop' else 200)
+    assert res.attempts[0].error_code == 'turn_limit_reached'
+    assert res.ok and b'OK' in wire if scope != 'stop' else not res.ok and not wire
+    if scope != 'stop':
+        assert [a.attempt_kind for a in res.attempts].count('gate_blocked') == 1
+
+
+def _snapshot_route_for_test(key, *, e_stop):
+    from app.atoms.L0_foundation.crypto_aead import encrypt_secret
+    from app.atoms.L1_persistence.snapshot_records import (RoutingSnapshot, SnapshotClient,
+        SnapshotCredential, SnapshotLeg, SnapshotProvider, SnapshotTemplate)
+    legs = {}
+    for pid, lid in (('P', 'A'), ('P', 'A2'), ('Q', 'B')):
+        cid = f'{lid}-c0'
+        credential = SnapshotCredential(cred_id=cid, leg_id=lid, cred_type='api_key', label='k0',
+            secret_ciphertext=encrypt_secret(f'sk-synthetic-{lid}-0', key=key),
+            masked_value='***', key_fingerprint=f'fingerprint-{lid}', key_generation=1,
+            oauth_email='', oauth_refresh_ciphertext='', oauth_expires_at=0.0, status='active',
+            cooldown_until=0.0, sort_order=0)
+        legs[lid] = SnapshotLeg(id=lid, provider_id=pid, name=lid, model_id='gpt-5', enabled=True,
+            entity_revision=1, key_generation=1, capabilities={r: {'supported': True, 'mode': 'allow'}
+                for r in ('TEXT', 'TOOL', 'IMAGE', 'VIDEO')}, catalog_capabilities={},
+            protocol_capabilities={'origin_protocol': 'openai_responses'}, max_context=128000,
+            allow_context_up_to=128000, max_output=1024, allow_output_up_to=1024, time_windows=(),
+            error_script_preset='standard',
+            error_script={'turn_limit': [{'action': 'stop'}]} if e_stop and pid == 'P' else {},
+            pricing={}, credentials=(credential,))
+    providers = {
+        'P': SnapshotProvider(id='P', name='P', prefix='P', base_url='https://93.184.216.34',
+            protocol='openai_responses', auth_mode='api_key', billing_mode='subscription', status='active',
+            balance_api_path='', poll_interval_sec=300, last_balance_vnd=None, quota_unit='tokens',
+            quota_limit=0.0, reset_day=1, quota_exhausted_until=0.0, protocol_capabilities={},
+            extra={'allow_requests_per_turn': 105, 'max_requests_per_turn': 105, 'turn_limit_scope': 'session'},
+            max_requests_per_turn=105, allow_requests_per_turn=105,
+            turn_limit_scope='session' if e_stop else 'turn'),
+        'Q': SnapshotProvider(id='Q', name='Q', prefix='Q', base_url='https://93.184.216.35',
+            protocol='openai_responses', auth_mode='api_key', billing_mode='subscription', status='active',
+            balance_api_path='', poll_interval_sec=300, last_balance_vnd=None, quota_unit='tokens',
+            quota_limit=0.0, reset_day=1, quota_exhausted_until=0.0, protocol_capabilities={}, extra={}),
+    }
+    template = SnapshotTemplate(id='tpl-1', name='Main', sort_order=0, leg_ids=('A', 'A2', 'B'))
+    client = SnapshotClient(id='cli-acceptance', name='TestClient', token_hash='h', token_ciphertext='c',
+        token_masked='m', enabled=True, is_internal=False, assignments={'TEXT_TOOL': 'tpl-1'})
+    return RoutingSnapshot(version=1, catalog_rev=1, built_at=1000.0,
+        providers_by_id=providers, legs_by_id=legs,
+        credentials_by_id={leg.credentials[0].cred_id: leg.credentials[0] for leg in legs.values()},
+        templates=(template,), templates_by_id={'tpl-1': template}, template_legs={'tpl-1': ('A', 'A2', 'B')},
+        clients_by_id={'cli-acceptance': client}, token_hash_map={'h': 'cli-acceptance'},
+        assignments={('cli-acceptance', 'TEXT_TOOL'): 'tpl-1'}), client

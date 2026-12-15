@@ -1,6 +1,8 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Phiên bản hiện hành `0.8.23` (2026-12-15).** [BUG-05](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-05) giữ kết luận quota subscription trên HTTP 403 có mã có cấu trúc nhất quán; 401 mơ hồ và 403 từ chối vẫn dừng.
+**Phiên bản hiện hành `0.8.24` (2026-12-15).** [BUG-06](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-06) nhận mã `session_turn_limit_exceeded` trong SSE Responses trước commit theo phạm vi và Error Script hiện có; mã mâu thuẫn hoặc trích dẫn không kích hoạt. Không phạt key.
+
+**Bản trước `0.8.23` (2026-12-15).** [BUG-05](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-05) giữ kết luận quota subscription trên HTTP 403 có mã có cấu trúc nhất quán; 401 mơ hồ và 403 từ chối vẫn dừng.
 
 **Bản trước `0.8.22` (2026-12-15).** [BUG-04](docs/backend/ROUTING-FIX-STATUS-0.8.15.md) bỏ qua các leg anh em của provider vừa hết hạn mức đăng ký trong cùng request; key không bị phạt.
 

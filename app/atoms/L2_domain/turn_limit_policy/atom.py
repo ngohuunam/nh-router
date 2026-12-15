@@ -12,6 +12,7 @@ from dataclasses import replace
 from typing import Any, Literal
 
 from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot
+from app.atoms.L2_domain.error_script_evidence import confirmed_terminal_turn_limit
 
 DEFAULT_TURN_LIMIT_MARKERS: tuple[str, ...] = (
     "max turns", "max_turns", "turn limit", "turn_limit", "turns limit",
@@ -33,12 +34,21 @@ def is_turn_limit_error(
     body_text: str,
     custom_patterns: Sequence[str] | str | None = (),
     *,
-    sse_terminal: bool = False,
+    sse_terminal: bool = False, terminal_error: Any = None,
 ) -> bool:
     allowed = (None, 0, 400, 403, 429, 502) if sse_terminal else (None, 0, 400, 403, 429)
     if status_code not in allowed:
         return False
     text = str(body_text or "").strip()
+    if sse_terminal:
+        if not text or not confirmed_terminal_turn_limit(terminal_error, status_code=status_code):
+            return False
+        try:
+            if json.loads(text) is not None:
+                return False
+        except (ValueError, RecursionError):
+            pass
+        return True
     if not text:
         return False
     low = text.lower()

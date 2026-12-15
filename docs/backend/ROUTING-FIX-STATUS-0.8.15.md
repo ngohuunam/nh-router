@@ -1,6 +1,6 @@
 # Tiến độ sửa lỗi điều phối 0.8.15
 
-**Đã sửa hoặc xác minh có sẵn 5/10. Bước tiếp theo là [BUG-06](ROUTING-FIX-PLAN-0.8.15.md#bug-06).** [Kế hoạch và tiêu chí](ROUTING-FIX-PLAN-0.8.15.md) · [Audit](../BUG-AUDIT-0.8.15.md) · [Bộ tái hiện](ROUTING-REPRO-0.8.15.md).
+**Đã sửa hoặc xác minh có sẵn 6/10. Bước tiếp theo là [BUG-07](ROUTING-FIX-PLAN-0.8.15.md#bug-07).** [Kế hoạch và tiêu chí](ROUTING-FIX-PLAN-0.8.15.md) · [Audit](../BUG-AUDIT-0.8.15.md) · [Bộ tái hiện](ROUTING-REPRO-0.8.15.md).
 
 Cuối mỗi phiên cập nhật dòng của mã được giao, tổng số đã xác minh, bước kế tiếp và nhật ký. Giữ bằng chứng cũ. Chỉ tính `FIXED_VERIFIED` và `ALREADY_FIXED` có regression tương đương vào tổng 10. Đánh dấu `[x]` khi đủ bằng chứng. Giữ `OPEN` nếu chưa tái hiện được, `IN_PROGRESS` nếu còn việc, `BLOCKED` nếu cần can thiệp. Ghi nguyên nhân cụ thể. Trạng thái của `ATOM.md` và biên nhận `handed_off` được theo dõi riêng.
 
@@ -11,7 +11,7 @@ Cuối mỗi phiên cập nhật dòng của mã được giao, tổng số đã
 | [x] | [BUG-03](ROUTING-FIX-PLAN-0.8.15.md#bug-03) | P1 | `L3/continuity_route` | Chỉ dự phòng cho tuyến đi tới được | FIXED_VERIFIED |
 | [x] | [BUG-04](ROUTING-FIX-PLAN-0.8.15.md#bug-04) | P1 | `L3/continuity_route` | Loại provider vừa hết quota | FIXED_VERIFIED |
 | [x] | [BUG-05](ROUTING-FIX-PLAN-0.8.15.md#bug-05) | P1 | `L2/error_script_engine` | Giữ kết luận quota khi nhận 403 | FIXED_VERIFIED |
-| [ ] | [BUG-06](ROUTING-FIX-PLAN-0.8.15.md#bug-06) | P1 | `L2/error_script_classifier` | Nhận đúng mã hạn mức SSE | OPEN |
+| [x] | [BUG-06](ROUTING-FIX-PLAN-0.8.15.md#bug-06) | P1 | `L2/error_script_classifier` | Nhận đúng mã hạn mức SSE | FIXED_VERIFIED |
 | [ ] | [BUG-07](ROUTING-FIX-PLAN-0.8.15.md#bug-07) | P2 | `L3/upstream_http_executor` | Tính cooldown từ lúc nhận lỗi | OPEN |
 | [ ] | [BUG-08](ROUTING-FIX-PLAN-0.8.15.md#bug-08) | P2 | `L3/upstream_stream_outcome` | Tách độ dài khớp luật khỏi log | OPEN |
 | [ ] | [BUG-09](ROUTING-FIX-PLAN-0.8.15.md#bug-09) | P2 | `L2/routing_candidate_picker` | Giữ ưu tiên model sau alias | OPEN |
@@ -31,6 +31,28 @@ Thêm một hàng khi kết thúc từng phiên. Dẫn tới test chính thức 
 | 2026-12-15 | BUG-04 | `0.8.21` → `0.8.22` trên `32b6d49`, có sẵn thay đổi chưa commit gồm UA, BUG-01..03, tài liệu và bản vá Logs `0.8.21` của phiên song song | `L3/continuity_route` · [Hồi quy và lệnh](#bug-04) | Ca 04 từ hai lần gửi `A1` rồi `A2` sang `A1` rồi `B`. Đạt 18 ca atom, 6 ca tích hợp, 152 ca ba nhóm liên quan và 48 ca đặc tả cùng guard. Build Web đạt. | B10 vẫn lỗi do tệp UI của phiên Logs. Atom ở `IMPLEMENTED` chờ kiểm lại trên cây tích hợp sạch. Chưa kiểm live hoặc triển khai. Mở BUG-05. |
 
 | 2026-12-15 | BUG-05 | `0.8.22` → `0.8.23` trên `32b6d49`, có sẵn thay đổi chưa commit gồm UA, BUG-01..04, tài liệu và bản vá Logs | `L2/error_script_evidence` và `L2/error_script_engine` · [Hồi quy và lệnh](#bug-05) | Ca 05 từ `(403, ['A'])` thành `(200, ['A','B'])`. Regression chính thức từ 21 lỗi thành GREEN. Đạt 150 ca phân loại/tích hợp/guard, 104 ca bổ sung, 5 ca phụ lục 01–05 và 256 ca Vitest. Build Web và badge ngoại tuyến đạt. | B10 vẫn lỗi trước và sau đồng bộ UI. Hai atom ở `IMPLEMENTED` chờ kiểm lại trên cây tích hợp sạch. Chưa kiểm live hoặc triển khai. Mở BUG-06 ở phiên sau. |
+
+| 2026-12-15 | BUG-06 | `0.8.23` → `0.8.24` trên `42de929`, có sẵn kế hoạch thay đổi chưa commit | `L2/error_script_classifier`, `L2/error_script_evidence`, `L2/turn_limit_policy`, `L3/upstream_attempt_io`, `L3/stream_post_byte_outcome` · [Hồi quy và lệnh](#bug-06) | Ca 06 đạt (`1` chọn); regression 12 ca phủ direct/buffered, tap/replay, session/turn/stop. Phụ lục 01–06 đạt `6/6`. Nhóm atom/guard đạt `144` không chọn B10; test theo kế hoạch đạt `77`. Web `256/256`, build và badge tĩnh đạt. | B10 lỗi do đồng bộ ba tệp version UI, chưa chạy trên cây sạch. Chưa full-suite/live/Tray native. Mở BUG-07. |
+
+### BUG-06
+
+- **RED ban đầu.** [Ca 06](ROUTING-REPRO-0.8.15.md#L204-L212) trả 400 thay vì exhausted P và chuyển B. Mệnh đề giới hạn dùng regex trên SSE terminal chỉ chứa message không có từ khóa, dù terminal có `session_turn_limit_exceeded`. Test mới ban đầu có lỗi lấy biến `text` trước khi gán; đã sửa và giữ bằng chứng RED của hai test policy.
+- **GREEN trên `0.8.24`.** [confirmed_terminal_turn_limit](../../app/atoms/L2_domain/error_script_evidence/atom.py) nhận mapping và kiểm mã `session_turn_limit_exceeded` khớp status/error/type/upstream_code, không quét JSON trong message hoặc JSON trùng khóa. [is_turn_limit_error](../../app/atoms/L2_domain/turn_limit_policy/atom.py) áp dụng nhánh SSE với status được phép, vẫn giữ regex có cấu hình cho nhánh HTTP. [classify_upstream_failure](../../app/atoms/L2_domain/error_script_classifier/atom.py) nhận `terminal_error` hoặc trích nó từ exception khi SSE; [stream_post_byte_outcome](../../app/atoms/L3_protocol_bridge/stream_post_byte_outcome/atom.py) và [upstream_attempt_io](../../app/atoms/L3_protocol_bridge/upstream_attempt_io/atom.py) giữ evidence cho phân loại và ghi reactive. Giới hạn scope và stop áp dụng như HTTP; không đổi nhánh sau commit, không cooldown key.
+- **Regression chính thức.** [test_structured_terminal_turn_limit_requires_consistent_status_and_code](../../tests/atoms/test_L2_turn_limit_policy.py#L66) và [test_structured_terminal_turn_limit_rejects_surrounding_conflict](../../tests/atoms/test_L2_turn_limit_policy.py#L73) phủ mã hợp lệ, mã trùng khóa ở root/error/response, trích dẫn và mã/status/type mâu thuẫn. [test_structured_terminal_turn_limit_preserves_scope_and_next_leg](../../tests/integration/test_unified_recovery_errors.py#L127) dùng SSE ngoại tuyến cho 12 tổ hợp direct/buffered × tap tắt/bật × session/turn/stop, kiểm exhaustive gọi A→B, 200/400, một `gate_blocked` khi dừng do giới hạn, đóng stream và không phát payload khi stop.
+- **Hồi quy.** Ca phụ lục 06 đạt `1 passed, 9 deselected`. Các phụ lục 01–06 đạt `6 passed, 4 deselected`. Nhóm classifier/evidence/turn-limit/engine/attempt_io/arch_guard (bỏ kiểm B10) đạt `144 passed, 1 deselected`. Các lệnh đích classifier, policy, stream outcome, SSE boundary, turn limit đạt `77 passed`. Nhóm continuity/executor/budget/telemetry/turn-limit-recheck/design đạt `123 passed`. `git diff --check` đạt. Kiểm chứng dùng SQLite tạm và MockTransport/OfflineExchange; không gọi upstream thật.
+- **Bản phát hành và giới hạn.** Đồng bộ `0.8.24` trong `app/__init__.py`, `pyproject.toml`, `ui/package.json`, `ui/package-lock.json`, Cargo manifest/lock của gói native, tài liệu và skill. `npm --prefix ui run build` đạt (222 modules, 2,94 giây). Vitest đạt `256/256` trên 48 tệp. Payload `ui/dist/assets/main-*.js` có `0.8.24`, chuỗi badge `nh-version-badge` và tiêu đề; chưa chạy Chromium hay Tray. B1–B9 đạt. B10 lỗi trước và sau đồng bộ, gồm **chỉ** `ui/AGENTS.md`, `ui/package-lock.json`, `ui/package.json` trong lần chạy sau sửa. Phần mod UI chỉ là đồng bộ version, không sửa `ui/src/`, chưa chạy trên cây tích hợp sạch. Các atom giữ `APPROVED`; `turn_limit_policy` đã cập nhật hợp đồng và regression. Không sửa kế hoạch, commit, triển khai hoặc thay DB live. Mở BUG-07.
+
+Chạy từ gốc repo sau khi [trích xuất phụ lục](ROUTING-REPRO-0.8.15.md#L11-L27) với `$case = '06'`:
+
+```powershell
+python -B -m pytest -p no:cacheprovider -q --tb=short $repro -k 'test_06_'
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_unified_recovery_errors.py::test_structured_terminal_turn_limit_preserves_scope_and_next_leg
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/atoms/test_L2_error_script_evidence.py tests/atoms/test_L2_turn_limit_policy.py tests/atoms/test_L2_error_script_classifier.py tests/atoms/test_L2_error_script_engine.py tests/atoms/test_L3_upstream_attempt_io.py tests/atoms/test_arch_guard.py -k 'not test_b10_ui_untouched'
+npm --prefix ui run build
+npm --prefix ui test -- --testTimeout=20000
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/atoms/test_arch_guard.py::test_b10_ui_untouched
+git diff --check
+```
 
 ### BUG-05
 

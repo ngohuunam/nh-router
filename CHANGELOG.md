@@ -4,6 +4,11 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [Unreleased]
 
+## [0.8.24] — 2026-12-15
+
+- Sửa [BUG-06](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-06): SSE Responses trước commit có `error.code = session_turn_limit_exceeded` đi theo reactive failover đúng `turn_limit_scope` (Provider/Leg/Credential, turn/session) và Error Script của provider, không bị nhầm thành lỗi client hay phạt key. Giữ nhánh commit và các mã không khớp.
+- Regression ngoại tuyến cho direct/buffered, tap bật/tắt và phạm vi dừng. [Sổ bàn giao](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-06) ghi bằng chứng, guard và build. Chưa kiểm live hoặc triển khai.
+
 ## [0.8.23] — 2026-12-15
 
 - Sửa [BUG-05](docs/BUG-AUDIT-0.8.15.md#bug-05): hồ sơ direct và buffered giữ `provider_quota_exhausted`, hạn reset và `force_next_leg` khi HTTP 403 có mã quota có cấu trúc nhất quán. Trước bản vá, guard ghi đè thành `upstream_denial` rồi trả 403; nay A1 chuyển sang B, bỏ A2 cùng provider nhờ BUG-04 và trả 200.

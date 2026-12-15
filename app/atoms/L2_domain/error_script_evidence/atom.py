@@ -21,6 +21,7 @@ _SERVER = re.compile(
     r'\b(?:server_error|internal_error|overloaded|unavailable|transient|relay|5\d\d)\b|unable to forward upstream stream', re.I)
 _TIMEOUT = re.compile(r'timeout|timed.out|deadline.exceeded', re.I)
 _LOOP = 'request_loop_detected'
+_TURN_LIMIT = 'session_turn_limit_exceeded'
 _RELAY = ('upstream_error', 'upstream_stream_read_error')
 _FIELDS = ('code', 'type', 'status_code', 'status', 'http_status')
 
@@ -68,6 +69,37 @@ def confirmed_inactive(body: Any) -> bool:
             return False
     return True
 
+
+def confirmed_terminal_turn_limit(terminal_error: Any, *, status_code: int | None) -> bool:
+    """Require a code at the event/envelope or error layer, with no conflicting error."""
+    if not isinstance(terminal_error, Mapping) or status_code not in (0, 400, 403, 429, 502):
+        return False
+    root = terminal_error
+    response = _mapping(root.get('response'))
+    error_nodes = (root.get('error'), response.get('error'))
+    if any(part is not None and not isinstance(part, Mapping) for part in error_nodes):
+        return False
+    errors = (_mapping(root.get('error')), _mapping(response.get('error')))
+    parts = (root, *errors) if not response else (root, *errors, response)
+    if not any(part.get('code') == _TURN_LIMIT for part in parts):
+        return False
+    for part in parts:
+        if part.get('code') not in (None, _TURN_LIMIT):
+            return False
+        allowed_types = (None, 'error', 'response.failed', 'invalid_request_error') if part is root else (
+            None, 'error', 'response.failed', 'invalid_request_error')
+        if (part is root or part.get('type') is not None) and part.get('type') not in allowed_types:
+            return False
+        if (part is root or part.get('upstream_code') is not None) and part.get('upstream_code') not in (None, _TURN_LIMIT):
+            return False
+
+    if response and response.get('status') not in (None, 'failed'):
+        return False
+    declared = [int(value) for part in (*parts, _mapping(response.get('error'))) for key in ('status_code', 'status', 'http_status')
+                if type((value := part.get(key))) in (int, str) and re.fullmatch(r'[4-9]\d\d', str(value))]
+    if any(value != status_code for value in declared) if status_code != 0 else len(set(declared)) > 1:
+        return False
+    return True
 
 def _envelope(body: Any) -> Mapping[str, Any]:
     if isinstance(body, (str, bytes)):
@@ -154,6 +186,8 @@ def _confirmed_auth_overload(root: Mapping, response: Mapping, error: Mapping, n
 def classify_evidence(body: Any, *, http_status: int = 0, message: str = '', error_class: str = 'stream_error') -> ErrorEvidence:
     """Only structured error fields can make an HTTP 400 eligible for relay recovery."""
     root = _envelope(body)
+    if http_status == 0 and confirmed_terminal_turn_limit(body, status_code=http_status):
+        return ErrorEvidence(400, _TURN_LIMIT)
     if _confirmed_pause(root, http_status):
         return ErrorEvidence(429, CACHE_PAUSE_CODE)
     response = _mapping(root.get('response'))

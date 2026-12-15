@@ -1,6 +1,11 @@
 """Unit tests for L2_domain/turn_limit_policy (Atom #102)."""
 from __future__ import annotations
 
+import json
+from types import SimpleNamespace
+
+import pytest
+
 from app.atoms.L1_persistence.turn_usage_tracker import TurnUsageSnapshot
 from app.atoms.L2_domain.turn_limit_policy import (
     DEFAULT_TURN_LIMIT_MARKERS,
@@ -31,6 +36,53 @@ def test_is_turn_limit_error_custom_patterns_and_invalid_regex_safe() -> None:
     assert is_turn_limit_error(429, "turn=21/20 exceeded", ["re:turn=\\d+/\\d+\\s+exceeded"])
     # Invalid regex is skipped safely without crashing
     assert not is_turn_limit_error(400, "normal validation error", ["re:[unclosed", "missing"])
+
+
+@pytest.mark.parametrize('status,body,accepted', [
+    (400, {'error': {'code': 'session_turn_limit_exceeded', 'message': 'Cap'}}, True),
+    (400, {'code': 'session_turn_limit_exceeded'}, True),
+    (403, {'error': {'http_status': 403, 'code': 'session_turn_limit_exceeded'}}, True),
+    (429, {'response': {'error': {'status_code': '429', 'code': 'session_turn_limit_exceeded'}}}, True),
+    (502, {'error': {'code': 'session_turn_limit_exceeded'}}, True),
+    (400, {'error': {'type': 'session_turn_limit_exceeded'}}, False),
+    (400, {'error': {'upstream_code': 'session_turn_limit_exceeded'}}, False),
+    (400, {'error': {'code': 'session_turn_limit_exceeded', 'type': 'invalid_request_error'}}, True),
+    (400, {'error': {'code': 'session_turn_limit_exceeded', 'type': 'permission_error'}}, False),
+    (400, {'error': {'code': 'session_turn_limit_exceeded', 'status_code': 429}}, False),
+    (400, {'error': {'code': 'session_turn_limit_exceeded'}, 'response': {'error': {'code': 'insufficient_quota'}}}, False),
+    (400, {'error': {'code': 'session_turn_limit_exceeded'}, 'response': {'error': {'code': 'invalid_request_error'}}}, False),
+    (400, {'error': {'code': 'session_turn_limit_exceeded'}, 'response': {'error': {'code': 'session_turn_limit_exceeded'}}}, True),
+    (401, {'error': {'code': 'session_turn_limit_exceeded'}}, False),
+    (404, {'error': {'code': 'session_turn_limit_exceeded'}}, False),
+    (500, {'error': {'code': 'session_turn_limit_exceeded'}}, False),
+    (400, {'error': {'code': 'session_turn_limit_exceeded', 'upstream_code': 'content_policy_violation'}}, False),
+    (400, {'error': {'code': 'session_turn_limit_exceeded', 'message': 'Other'}, 'message': 'Cap'}, True),
+    (400, {'message': 'ordinary invalid input'}, False),
+    (400, '{"code":"session_turn_limit_exceeded","code":"invalid_request_error"}', False),
+    (400, {"code":"session_turn_limit_exceeded", "code":"invalid_request_error"}, False),
+    (400, True, False),
+    (400, {'response': {'error': {'code': 'session_turn_limit_exceeded'}}}, True),
+])
+def test_structured_terminal_turn_limit_requires_consistent_status_and_code(status, body, accepted) -> None:
+    from app.atoms.L2_domain.error_script_classifier import classify_upstream_failure
+
+    terminal = body if isinstance(body, dict) else None
+    assert is_turn_limit_error(status, body, sse_terminal=True, terminal_error=terminal) is accepted
+
+
+def test_structured_terminal_turn_limit_rejects_surrounding_conflict() -> None:
+    from app.atoms.L2_domain.error_script_classifier import classify_upstream_failure
+
+    terminal = {'status_code':400,'error':{'code':'session_turn_limit_exceeded', 'type':'permission_error'}}
+    assert not is_turn_limit_error(400, 'Reached 105 turns', sse_terminal=True, terminal_error=terminal)
+    assert classify_upstream_failure(status_code=400, body_text='Reached 105 turns', sse_terminal=True,
+                                     exc=SimpleNamespace(sse_terminal=True, terminal_error=terminal)).is_client_4xx
+    quoted = {'response':{'error':{'code':'session_turn_limit_exceeded', 'status_code':400}}}
+    assert not is_turn_limit_error(400, json.dumps(quoted), sse_terminal=True, terminal_error=quoted)
+    assert is_turn_limit_error(400, 'Reached 105 turns', sse_terminal=True,
+                               terminal_error={'error':{'code':'session_turn_limit_exceeded', 'status_code':400}})
+    assert not is_turn_limit_error(401, 'Reached 105 turns', sse_terminal=True,
+                                  terminal_error={'error':{'code':'session_turn_limit_exceeded', 'status_code':401}})
 
 
 def test_evaluate_turn_limit_gate_provider_and_leg_levels() -> None:

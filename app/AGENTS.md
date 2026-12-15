@@ -1,6 +1,8 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.23-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.24-greenfield`)
 
-**Phiên bản hiện hành `0.8.23` (2026-12-15).** [BUG-05](../docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-05) thêm `confirmed_subscription_quota` trong `error_script_evidence`; `error_script_engine` chỉ giữ quota trên HTTP 403 khi bằng chứng nhất quán. Hai atom ở `IMPLEMENTED` chờ B10 trên cây tích hợp sạch.
+**Phiên bản hiện hành `0.8.24` (2026-12-15).** [BUG-06](../docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-06) thêm `confirmed_terminal_turn_limit` trong `error_script_evidence` và cho `is_turn_limit_error` xét mã terminal SSE nhất quán; `error_script_classifier` giữ terminal_error xuyên các nhánh, áp dụng phạm vi cuối, không cooldown key.
+
+**Bản trước `0.8.23` (2026-12-15).** [BUG-05](../docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-05) thêm `confirmed_subscription_quota` trong `error_script_evidence`; `error_script_engine` chỉ giữ quota trên HTTP 403 khi bằng chứng nhất quán.
 
 **Bản trước `0.8.22` (2026-12-15).** [BUG-04](../docs/backend/ROUTING-FIX-STATUS-0.8.15.md) thêm pause hạn mức theo provider cho request hiện tại trong `ReplayRoute`, đọc bởi `has_backup` và `eligible_candidate`. Không đổi cách ghi attempt, đếm lượt gửi và xử lý replay.
 

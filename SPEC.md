@@ -1,8 +1,10 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.8.23` (`v0.8.23-greenfield`)
+**Phiên bản:** `0.8.24` (`v0.8.24-greenfield`)
 
 **Cập nhật bản vá:** `2026-12-15`.
+
+**Bản vá 0.8.24.** [BUG-06](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-06) nhận mã `session_turn_limit_exceeded` trong SSE Responses trước commit, áp phạm vi giới hạn và chuyển sang leg kế tiếp khi phù hợp. Không cooldown key.
 
 **Bản vá 0.8.23.** [BUG-05](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-05) giữ kết luận hạn mức subscription trên HTTP 403 có mã quota nhất quán trong hồ sơ direct và buffered. Router chuyển provider, lưu hạn reset và không phạt key; 401 mơ hồ và 403 từ chối vẫn dừng.
 

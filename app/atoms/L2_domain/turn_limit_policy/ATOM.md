@@ -23,10 +23,10 @@ Verified At: 2026-11-25 19:50
   - `is_leg_stop_on_turn_limit(leg) -> bool`, `is_template_stop_on_turn_limit(template) -> bool`, `build_turn_limit_400_payload(...)`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
-- `is_turn_limit_error` chỉ khớp trên `status_code in (None, 0, 400, 403, 429)` với body khác rỗng; regex bắt đầu bằng `re:` lỗi cú pháp được bỏ qua an toàn.
+- `is_turn_limit_error` chỉ khớp trên `status_code in (None, 0, 400, 403, 429)` với body khác rỗng; regex bắt đầu bằng `re:` lỗi cú pháp được bỏ qua an toàn. Khi `sse_terminal=True`, status 502 được phép; chỉ nhận `session_turn_limit_exceeded` trong mapping terminal nhất quán, không nhận JSON trùng khóa hoặc mã nằm trong văn bản thường. Nhánh SSE không dùng regex custom.
 - Thứ tự suy cấp Reactive: (1) `provider` nếu có `allow_requests_per_turn`, (2) `leg` nếu chỉ Leg có, (3) `credential` trong các trường hợp còn lại.
 - `classify_turn_limit_gate_reason` nhận diện cả `"hết lượt prompt"`, `"hết lượt phiên"`, và `"prompt turn limit"`.
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_turn_limit_policy.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `9/9` (`test_L2_turn_limit_policy.py`) + `9/9` (`test_arch_guard.py`) = `18/18` PASS (`atom.py` `240` lines)
+- Passed: `11/11` (`test_L2_turn_limit_policy.py`) + `11/11` (`test_arch_guard.py`) = `22/22` PASS (2026-12-15, BUG-06); `atom.py` `≤250` dòng. Giữ `APPROVED` cho hợp đồng đã kiểm; regression SSE có thêm các ca đối chứng trong test này.

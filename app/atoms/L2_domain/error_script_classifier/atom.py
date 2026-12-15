@@ -7,9 +7,10 @@ from __future__ import annotations
 
 import calendar
 import time
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from contextlib import suppress
 from datetime import datetime, timezone
+from typing import Any
 
 from app.atoms.L0_foundation.crypto_aead import redact_secrets
 from app.atoms.L1_persistence.repo_catalog_clients import CatalogNotFoundError, update_credential_status, update_provider
@@ -78,17 +79,21 @@ def classify_upstream_failure(
     turn_limit_patterns: Sequence[str] = (),
     turn_limit_force_next_leg: bool = False,
     sse_terminal: bool = False,
-    now: float | None = None,
+    terminal_error: Mapping[str, Any] | None = None, now: float | None = None,
 ) -> FailureClassification:
     code = 0 if status_code is None else int(status_code)
     if stream_started:
         return FailureClassification("stream_error", "stream_error", code, force_stop=True, reason="stream interrupted")
+    terminal = terminal_error if sse_terminal else None
+    if sse_terminal and terminal is None:
+        terminal = getattr(exc, 'terminal_error', None)
     is_to_exc = exc is not None and (
         isinstance(exc, TimeoutError) or any("Timeout" in c.__name__ for c in type(exc).__mro__)
     )
     if (is_timeout or is_to_exc) and not 400 <= code < 500:
         return FailureClassification("timeout", "timeout", code, reason="upstream timeout")
-    if is_turn_limit_error(code, body_text, turn_limit_patterns, sse_terminal=sse_terminal):
+    if is_turn_limit_error(code, body_text, turn_limit_patterns, sse_terminal=sse_terminal,
+                           terminal_error=terminal):
         return FailureClassification(
             "turn_limit", "turn_limit_reached", code,
             force_next_leg=bool(turn_limit_force_next_leg),
@@ -96,11 +101,7 @@ def classify_upstream_failure(
         )
     if code == 403 and "client_not_allowed" in (body_text or "").lower():
         return FailureClassification(
-            "4xx",
-            "client_not_allowed",
-            403,
-            is_client_4xx=False,
-            force_next_leg=True,
+            "4xx", "client_not_allowed", 403, is_client_4xx=False, force_next_leg=True,
             reason="HTTP 403 client_not_allowed (non-credential policy)",
         )
     if code == 402 or code in (401, 403):
@@ -131,7 +132,6 @@ def classify_upstream_failure(
                 reason="subscription quota exhausted",
             )
         return FailureClassification("key_exhausted", "key_exhausted", 429, reason="insufficient quota / 429")
-    terminal = getattr(exc, 'terminal_error', None) if sse_terminal else None
     evidence = classify_evidence(terminal if terminal is not None else body_text, http_status=0 if sse_terminal else code)
     trusted_pause_source = code in (429, 502) if not sse_terminal else terminal is not None and code in (0, 429, 502)
     if evidence.wire_code == CACHE_PAUSE_CODE and trusted_pause_source:
