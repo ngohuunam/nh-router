@@ -1,6 +1,16 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Phiên bản hiện hành `0.8.25` (2026-12-15).** Logs áp dụng payload SSE `request_logged` trực tiếp (bundle đầy đủ có `tags`/`limit_usage`); API chỉ còn resync khi kết nối lại và đối soát định kỳ.
+**Phiên bản hiện hành `0.8.30` (2026-12-16).** Web đồng bộ phiên bản với [bản vá VERIFY BUG-06](../CHANGELOG.md#0830--2026-12-16). Giữ nguyên mã giao diện.
+
+**Bản trước `0.8.29` (2026-12-15).** Web đồng bộ phiên bản với [bản vá BUG-10](../CHANGELOG.md#0829--2026-12-15). Giữ nguyên mã giao diện.
+
+**Bản trước `0.8.28` (2026-12-15).** [BUG-09](../CHANGELOG.md#0828--2026-12-15). Giữ nguyên mã giao diện.
+
+**Bản trước `0.8.27` (2026-12-15).** Web đồng bộ phiên bản với [bản vá BUG-08](../CHANGELOG.md#0827--2026-12-15). Giữ nguyên mã giao diện.
+
+**Bản trước `0.8.26` (2026-12-15).** Web đồng bộ phiên bản với [bản vá BUG-07](../CHANGELOG.md#0826--2026-12-15). Giữ nguyên mã giao diện.
+
+**Bản trước `0.8.25` (2026-12-15).** Logs áp dụng payload SSE `request_logged` trực tiếp (bundle đầy đủ có `tags`/`limit_usage`); API chỉ còn resync khi kết nối lại và đối soát định kỳ.
 
 **Bản trước `0.8.24` (2026-12-15).** Web đồng bộ phiên bản với [bản vá BUG-06](../CHANGELOG.md#0824--2026-12-15). Giữ nguyên mã giao diện.
 

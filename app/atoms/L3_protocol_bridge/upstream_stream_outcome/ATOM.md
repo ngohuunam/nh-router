@@ -5,8 +5,8 @@ Layer: L3_protocol_bridge
 Tx: owner
 CLI: none | Tool: none
 Test File: tests/atoms/test_L3_upstream_stream_outcome.py
-Verified At: 2026-12-14 Asia/Saigon
-Passed: `6/6` (offline only, no rollout)
+Verified At: 2026-12-15 Asia/Saigon
+Passed: `8/8` (offline only, no rollout)
 
 ## 1. Trách Nhiệm Nguyên Tử
 Xử lý kết quả 2xx cho non-stream (`handle_non_stream_success` gom `bs_res.warnings`) và stream (`handle_stream_success` đo tổng thời gian đọc `stream_consumer` vào `prov_t.latency_ms` & `total_ms`, bảo toàn `cres.wire_trace`, gắn `.code` từ `cres.terminal_error` lên `_SseTerminalError` & suy `error_wire_shape` từ `cres.terminal_error`, truyền `warnings` vào `OpenUpstreamStream`), cùng xử lý thất bại (`handle_attempt_failure`) phân loại lỗi (giữ `stream_started=False` cho `RC09` pre-byte failover), tính `error_wire_shape` & giữ `AttemptTrace.error_code` (gồm `"turn_limit_reached"` khi `cls.failure_kind == "turn_limit_reached"` và mã lỗi từ `_SseTerminalError.code`) trước khi sanitize `HTTP >= 400`, tuần tự hóa `AttemptTrace.warnings`, bước `ErrorScriptCursor`, và ghi mutation DB (`Tx: owner`).
@@ -17,6 +17,7 @@ Xử lý kết quả 2xx cho non-stream (`handle_non_stream_success` gom `bs_res
 - `handle_attempt_failure(...) -> tuple[ErrorScriptDecision, FailureClassification, str, int, AttemptTrace]`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- BUG-07 (`0.8.26`): `handle_attempt_failure` nhận `failure_ts` (thời điểm nhận lỗi) từ executor; dùng mốc này cho bước Error Script (`now=`), cache-pause `record_rate_limit(now=…)` và `persist_script_mutations`, để `cooldown_until`/`Retry-After` tính từ lúc lỗi tới. Mốc đầu request `ts` giữ cho `AttemptTrace`, phân loại quota theo ngày và gate; không truyền thì `failure_ts` mặc định theo `ts`.
 - `openai_low_cache_paused` đã xác nhận từ HTTP 429, gateway 502 hoặc terminal SSE giữ status gốc trong attempt và trả 429 cho client. Cập nhật thời gian tạm dừng theo thế hệ key khi nhận lỗi, chuẩn hóa `retry-after` trước khi trả executor. Không tăng streak và không lưu nội dung lỗi riêng của upstream. 429 thường cũng trả 429 và vẫn áp dụng Error Script.
 - P06: khi `unified_stream_errors` bật cho stream, kiểm tra bằng chứng đã khử bí mật trước khi cắt log, dùng một bước Error Script chung cho live trước commit và buffered. Không gọi `failure_policy` cũ, không tăng streak cho lỗi bị buộc dừng hay lỗi riêng của leg. Giữ giới hạn buffer và gate của executor. Quy tắc ghi đè của buffer dưới đây chỉ áp dụng cho đường cũ.
 - Preserve raw HTTP 400 on attempted loop or relay, map exhaustion to 502 and keep typed `request_loop_detected` cause. Loop never increments a credential streak. Classification reads complete bounded error evidence before truncation for logs.

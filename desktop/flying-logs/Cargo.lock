@@ -2664,9 +2664,9 @@ dependencies = [
 
 [[package]]
 name = "nh-flying-logs"
-version = "0.8.25"
+version = "0.8.30"
 dependencies = [
- "chrono",
+  "chrono",
  "raw-window-handle",
  "reqwest",
  "serde",

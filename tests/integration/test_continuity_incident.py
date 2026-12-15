@@ -184,6 +184,36 @@ def test_no_eligible_backup_retains_full_deadline(tmp_path, monkeypatch, blocked
     assert not _events(exchange, "NH_PROVIDER_BUDGET_RESERVED")
 
 
+def test_blocked_tail_preserves_last_sent_timeout(tmp_path, monkeypatch):
+    # BUG-10: attempt-cap timeout ở lần gửi thật cuối phải thắng gate_blocked phía sau.
+    exchange = Incident(tmp_path, monkeypatch, scripts={"XING-8": [(11, None)], "td-2": []},
+                        blocked=("td-2",), profile={"default": {}, "legs": {"XING-8": 10}}, key_count=1)
+    response, wire = _run(exchange)
+    assert exchange.dispatches == [("XING-8", 0)]
+    assert (response.status_code, response.outcome_category) == (504, "final_error")
+    assert not wire and not exchange.sidecar.writes
+    calls = [a for a in response.attempts if a.attempt_kind == "upstream_call"]
+    assert len(calls) == 1 and calls[0].status_code == 504 and calls[0].error_class == "timeout"
+    assert [a.leg_id for a in response.attempts if a.attempt_kind == "gate_blocked"] == ["td-2"]
+
+
+def test_timeout_then_successful_send_uses_new_result(tmp_path, monkeypatch):
+    # BUG-10 đối chứng: lần gửi sau thành công thì kết quả mới thắng timeout cũ.
+    exchange = Incident(tmp_path, monkeypatch, scripts={"XING-8": [(11, None)], "td-2": [(1, None)]},
+                        profile={"default": {}, "legs": {"XING-8": 10}}, key_count=1)
+    response, wire = _run(exchange, failed_status=504)
+    assert exchange.dispatches == [("XING-8", 0), ("td-2", 11)] and response.ok and b"td-2" in wire
+
+
+def test_blocked_tail_without_send_still_gate_blocked_all(tmp_path, monkeypatch):
+    # BUG-10 đối chứng: chưa từng gửi thì mọi gate chặn vẫn trả 503 gate_blocked_all.
+    exchange = Incident(tmp_path, monkeypatch, scripts={"td-2": []}, blocked=("td-2",), key_count=1)
+    response, wire = asyncio.run(exchange.run())
+    assert exchange.streams == [] and not exchange.sidecar.writes
+    assert exchange.dispatches == [] and not wire
+    assert (response.status_code, response.outcome_category) == (503, "gate_blocked_all")
+
+
 @pytest.mark.parametrize('cap,keys,blocked,third,target', [
     (1, 1, (), False, 'td-2'),
     (2, 1, (), False, 'td-2'),

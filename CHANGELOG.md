@@ -4,6 +4,31 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [Unreleased]
 
+## [0.8.30] — 2026-12-16
+
+- Sửa bổ sung [BUG-06](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-06) phát hiện ở bước VERIFY: lỗi SSE giữa stream chứa mã cấu trúc `session_turn_limit_exceeded` giờ ghi đúng lượt reactive. Trước bản vá, `classify_and_record_turn_failure` trong `upstream_attempt_io` nhận `terminal_error` nhưng không truyền xuống `classify_upstream_failure`, và `stream_sse_consumer` không truyền terminal khi chốt trạng thái live SSE; hậu quả là request sau trong cùng turn vẫn gửi upstream thay vì bị chặn chủ động `400`. Nhánh post-byte vẫn giữ nguyên (đã truyền đúng từ trước). Không đổi hợp đồng mã nhất quán, phạm vi lượt hay xử lý Error Script của `0.8.24`.
+- Regression ngoại tuyến: `tests/e2e/test_v048_tier5_adversarial.py::test_t5_v048_b7_sse_reactive_turn_limit_pre_byte_400_vs_mid_stream_200_then_400` nay dùng chunk SSE mang `error.code` có cấu trúc và đạt xanh; `tests/atoms/test_bugfix_0_4_2.py::test_bug38_to_bug51_l2_domain` khóa cả hai phía (có terminal nhất quán → nhận diện, thiếu terminal → không nhận diện). Cụm BUG-06 liên quan đạt `55 passed`. [Sổ bàn giao](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-06) ghi bằng chứng VERIFY. Chưa kiểm live hoặc triển khai.
+
+## [0.8.29] — 2026-12-15
+
+- Sửa [BUG-10](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-10): khi lần gửi upstream thật cuối chạm ngân sách (`504`/timeout, gồm dispatch limit/attempt cap) và phía sau chỉ còn leg bị `gate_blocked`, executor nay giữ kết quả `504 final_error`/timeout thay vì rơi xuống `503 gate_blocked_all`. Trước bản vá, quyết định cuối đối chiếu `attempts[-1].error_message` nên `gate_blocked` ở đuôi che timeout. Nay executor nhớ đúng đối tượng trace timeout do chính handler ghi và đối chiếu bằng `last_dispatched_attempt` (bỏ qua `gate_blocked` ở đuôi); nếu có lần gửi mới sau đó thì kết quả mới thắng, giữ `200` thành công và lỗi upstream mới. Chưa từng gửi lần nào vẫn trả `503 gate_blocked_all`. Không đổi `turn_limit → stop`, `Retry-After` của 429, hay `wire_trace_recorder` `0.8.16` (giữ nguyên upstream `503`/client `502` khi không có timeout ở đuôi).
+- Regression ngoại tuyến tại `tests/integration/test_continuity_incident.py`: `test_blocked_tail_preserves_last_sent_timeout` (timeout rồi `gate_blocked` → `504 final_error`), `test_timeout_then_successful_send_uses_new_result` (gửi mới thành công → `200`), `test_blocked_tail_without_send_still_gate_blocked_all` (chưa gửi → `503`). Cụm executor/continuity/wire/deadline/incident đạt `119 passed`; ca phụ lục 10 đạt. [Sổ bàn giao](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-10) ghi RED/GREEN và guard. Chưa kiểm live hoặc triển khai.
+
+## [0.8.28] — 2026-12-15
+
+- Sửa [BUG-09](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-09): khi `requested_model` khớp alias Antigravity trên một leg, `routing_candidate_picker` nay sắp lại phần còn lại theo `model_id` khớp trước khi ghép sau nhóm alias. Trước bản vá, alias tắt trên dây khiến thứ tự khả dụng thành `[A, C]` (fallback trước leg khớp model) thay vì `[C, A]`; nay thứ tự đúng là alias → model khớp → fallback (`[B, C, A]` khi alias bật, `[C, A, B]` khi alias tắt). Mỗi lần xuất hiện trong dây mở rộng chỉ thuộc đúng một nhóm, thứ tự tương đối trong nhóm giữ nguyên; nhánh `gemini-pro-orchestrator` và simulate (dùng chung đường chọn ứng viên) giữ nguyên.
+- Regression ngoại tuyến tại `tests/atoms/test_L2_routing_candidate_picker.py`: `test_alias_group_then_exact_model_then_fallback` và `test_alias_reorder_keeps_duplicate_occurrences_and_single_grouping`. [Sổ bàn giao](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-09) ghi RED/GREEN và guard. Chưa kiểm live hoặc triển khai.
+
+## [0.8.27] — 2026-12-15
+
+- Sửa [BUG-08](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-08): luật tùy chỉnh trong Error Script nay khớp trên cửa sổ 4096 ký tự đã khử bí mật thay vì chuỗi lỗi đã cắt còn 2000 ký tự để ghi log. Trước bản vá, pattern như `queue is full` nằm ở vị trí 2200/4000 khiến runtime thử lại cùng leg A thay vì chuyển sang B như mô phỏng; nay cả hai đường khớp nhau (`next_leg`), pattern vượt quá 4096 vẫn không khớp. Chuỗi ghi log, trace và mutation giữ nguyên giới hạn 2000 ký tự; không đổi thứ tự khớp first-match, substring/regex, rule tắt hay redaction.
+- Regression ngoại tuyến tại `tests/atoms/test_L3_upstream_stream_outcome.py`: `test_custom_rule_matches_beyond_log_limit_within_4096_window` (offset 1900/2200/4000, biên vắt qua 2000, vượt 4096, regex, rule tắt, bí mật đã che) và `test_live_stream_custom_rule_skips_streak_beyond_log_limit` (đường live không tăng streak). [Sổ bàn giao](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-08) ghi RED/GREEN và guard. Chưa kiểm live hoặc triển khai.
+
+## [0.8.26] — 2026-12-15
+
+- Sửa [BUG-07](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-07): cooldown tôn trọng `Retry-After` cộng từ lúc nhận `429`, không từ đầu request. Trước bản vá, upstream chậm 50 giây rồi trả `Retry-After: 45` ghi `cooldown_until` ở quá khứ (−5 giây); nay `upstream_http_executor` truyền mốc nhận lỗi `failure_ts` và `upstream_stream_outcome` dùng mốc này cho Error Script, cache-pause và lưu mutation. Mốc đầu request vẫn giữ cho attempt trace, cổng lượt và quota.
+- Regression ngoại tuyến `test_cooldown_starts_when_429_arrives_after_delay` kiểm upstream chậm 50 giây: `cooldown_until - clock == 45`. [Sổ bàn giao](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-07) ghi RED/GREEN và guard. Chưa kiểm live hoặc triển khai.
+
 ## [0.8.25] — 2026-12-15
 
 - Logs render trực tiếp từ payload SSE `request_logged` đầy đủ: trang chèn/cập nhật hàng request, lượt và phiên từ chính payload (kèm `tags`, `limit_usage`, đếm lỗi chẩn đoán), chống trùng theo `revision`, mà không gọi lại API sau mỗi sự kiện. API chỉ còn dùng để resync khi SSE kết nối lại và đối soát định kỳ 60 giây; payload phẳng cũ vẫn có nhánh fallback tải lại qua API.

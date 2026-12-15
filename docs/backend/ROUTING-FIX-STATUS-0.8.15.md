@@ -1,6 +1,6 @@
 # Tiến độ sửa lỗi điều phối 0.8.15
 
-**Đã sửa hoặc xác minh có sẵn 6/10. Bước tiếp theo là [BUG-07](ROUTING-FIX-PLAN-0.8.15.md#bug-07).** [Kế hoạch và tiêu chí](ROUTING-FIX-PLAN-0.8.15.md) · [Audit](../BUG-AUDIT-0.8.15.md) · [Bộ tái hiện](ROUTING-REPRO-0.8.15.md).
+**Đã sửa hoặc xác minh có sẵn 10/10; [VERIFY](ROUTING-FIX-PLAN-0.8.15.md#verify) đã nghiệm thu trên `0.8.30` (phụ lục 10/10, full suite chỉ còn B10 do đồng bộ version UI).** [Kế hoạch và tiêu chí](ROUTING-FIX-PLAN-0.8.15.md) · [Audit](../BUG-AUDIT-0.8.15.md) · [Bộ tái hiện](ROUTING-REPRO-0.8.15.md).
 
 Cuối mỗi phiên cập nhật dòng của mã được giao, tổng số đã xác minh, bước kế tiếp và nhật ký. Giữ bằng chứng cũ. Chỉ tính `FIXED_VERIFIED` và `ALREADY_FIXED` có regression tương đương vào tổng 10. Đánh dấu `[x]` khi đủ bằng chứng. Giữ `OPEN` nếu chưa tái hiện được, `IN_PROGRESS` nếu còn việc, `BLOCKED` nếu cần can thiệp. Ghi nguyên nhân cụ thể. Trạng thái của `ATOM.md` và biên nhận `handed_off` được theo dõi riêng.
 
@@ -12,11 +12,11 @@ Cuối mỗi phiên cập nhật dòng của mã được giao, tổng số đã
 | [x] | [BUG-04](ROUTING-FIX-PLAN-0.8.15.md#bug-04) | P1 | `L3/continuity_route` | Loại provider vừa hết quota | FIXED_VERIFIED |
 | [x] | [BUG-05](ROUTING-FIX-PLAN-0.8.15.md#bug-05) | P1 | `L2/error_script_engine` | Giữ kết luận quota khi nhận 403 | FIXED_VERIFIED |
 | [x] | [BUG-06](ROUTING-FIX-PLAN-0.8.15.md#bug-06) | P1 | `L2/error_script_classifier` | Nhận đúng mã hạn mức SSE | FIXED_VERIFIED |
-| [ ] | [BUG-07](ROUTING-FIX-PLAN-0.8.15.md#bug-07) | P2 | `L3/upstream_http_executor` | Tính cooldown từ lúc nhận lỗi | OPEN |
-| [ ] | [BUG-08](ROUTING-FIX-PLAN-0.8.15.md#bug-08) | P2 | `L3/upstream_stream_outcome` | Tách độ dài khớp luật khỏi log | OPEN |
-| [ ] | [BUG-09](ROUTING-FIX-PLAN-0.8.15.md#bug-09) | P2 | `L2/routing_candidate_picker` | Giữ ưu tiên model sau alias | OPEN |
-| [ ] | [BUG-10](ROUTING-FIX-PLAN-0.8.15.md#bug-10) | P2 | `L3/upstream_http_executor` | Giữ timeout khi có gate cuối | OPEN |
-| [ ] | [VERIFY](ROUTING-FIX-PLAN-0.8.15.md#verify) | Tổng hợp | Kiểm tra tích hợp | 10 ca và các nhóm hồi quy liên quan | Chờ 10 mã |
+| [x] | [BUG-07](ROUTING-FIX-PLAN-0.8.15.md#bug-07) | P2 | `L3/upstream_http_executor` | Tính cooldown từ lúc nhận lỗi | FIXED_VERIFIED |
+| [x] | [BUG-08](ROUTING-FIX-PLAN-0.8.15.md#bug-08) | P2 | `L3/upstream_stream_outcome` | Tách độ dài khớp luật khỏi log | FIXED_VERIFIED |
+| [x] | [BUG-09](ROUTING-FIX-PLAN-0.8.15.md#bug-09) | P2 | `L2/routing_candidate_picker` | Giữ ưu tiên model sau alias | FIXED_VERIFIED |
+| [x] | [BUG-10](ROUTING-FIX-PLAN-0.8.15.md#bug-10) | P2 | `L3/upstream_http_executor` | Giữ timeout khi có gate cuối | FIXED_VERIFIED |
+| [x] | [VERIFY](ROUTING-FIX-PLAN-0.8.15.md#verify) | Tổng hợp | Kiểm tra tích hợp | 10 ca và các nhóm hồi quy liên quan | VERIFY trên `0.8.30`: phụ lục `10 passed`; full suite `2777 passed, 1 failed` (chỉ B10); guard B1–B9 và version sync đạt; build Web `222 modules` nhúng `0.8.30`. Phát hiện và sửa lỗi sót truyền `terminal_error` của BUG-06 trong phiên này. |
 
 ## Nhật ký bàn giao
 
@@ -24,6 +24,7 @@ Thêm một hàng khi kết thúc từng phiên. Dẫn tới test chính thức 
 
 | Ngày | Mã | Phiên bản, HEAD và diff | Atom, regression | RED → GREEN và kiểm tra khác | Chưa xác minh, bước tiếp |
 |---|---|---|---|---|---|
+| 2026-12-16 | VERIFY | `0.8.29` → `0.8.30` trên `84269f0`, có sẵn diff BUG-07/08/09/10 chưa commit và tệp `docs/design/sse-request-logged-schema-v1.json` của phiên khác | `L3/upstream_attempt_io`, `L3/stream_sse_consumer` · [VERIFY](#verify) | Phụ lục trích xuất đạt `10 passed`. Full suite `tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/` đạt `2777 passed, 1 failed`: chỉ B10 báo `ui/AGENTS.md`, `ui/package-lock.json`, `ui/package.json`, không diff `ui/src/`. Guard B1–B9 + version sync đạt `10 passed, 1 deselected`; `git diff --check` đạt. Build Web `222 modules`, bundle nhúng `0.8.30` và `nh-version-badge`. | B10 cần chạy lại trên cây tích hợp sạch; chưa live, Tray native, commit hay triển khai. Không còn mã mở trong kế hoạch 10 lỗi. |
 | 2026-12-15 | Audit | `0.8.15`, `7668ac0`, chỉ tài liệu | [10 ca](ROUTING-REPRO-0.8.15.md) | 254 test gốc đạt, 10 ca mới RED tại assertion cuối | Chưa sửa và chưa kiểm live. Mở BUG-02 |
 | 2026-12-15 | BUG-02 | `0.8.17` → `0.8.18` trên `32b6d49`, có sẵn 22 tệp thay đổi chưa commit, gồm bản vá UA và kế hoạch | `L3/replay_route` và `L3/continuity_route` · [Hồi quy và lệnh](#bug-02) | Ca 02 từ `400` thành `200`, chỉ gửi `A-c1` một lần ở lượt sau. Đạt 85 ca theo thẻ, 198 ca liên quan, 15 đặc tả, 3 Tray và 253 Vitest. Build Web đạt. | B10 còn lỗi trước và sau đồng bộ UI. Hai atom ở `IMPLEMENTED` chờ kiểm lại trên cây tích hợp sạch. Chưa kiểm live. Mở BUG-01. |
 | 2026-12-15 | BUG-01 | `0.8.18` → `0.8.19` trên `32b6d49`, có sẵn thay đổi chưa commit gồm bản vá UA, kế hoạch và bản sửa BUG-02 | `L3/continuity_route` và `L3/upstream_http_executor` · [Hồi quy và lệnh](#bug-01) | Ca 01 từ `['A','A']` và `2/1` thành `['A','B']` và `1/1`. Năm ca chính thức `5/5`, `73` ca liên quan đạt, `24` ca đặc tả và guard đạt, Web `253/253` trên `48` tệp, build Web đạt. | B10 còn lỗi trước và sau đồng bộ UI. Hai atom ở `IMPLEMENTED` chờ kiểm lại trên cây tích hợp sạch. Chưa kiểm live, chưa rollout. Mở BUG-03. |
@@ -33,6 +34,108 @@ Thêm một hàng khi kết thúc từng phiên. Dẫn tới test chính thức 
 | 2026-12-15 | BUG-05 | `0.8.22` → `0.8.23` trên `32b6d49`, có sẵn thay đổi chưa commit gồm UA, BUG-01..04, tài liệu và bản vá Logs | `L2/error_script_evidence` và `L2/error_script_engine` · [Hồi quy và lệnh](#bug-05) | Ca 05 từ `(403, ['A'])` thành `(200, ['A','B'])`. Regression chính thức từ 21 lỗi thành GREEN. Đạt 150 ca phân loại/tích hợp/guard, 104 ca bổ sung, 5 ca phụ lục 01–05 và 256 ca Vitest. Build Web và badge ngoại tuyến đạt. | B10 vẫn lỗi trước và sau đồng bộ UI. Hai atom ở `IMPLEMENTED` chờ kiểm lại trên cây tích hợp sạch. Chưa kiểm live hoặc triển khai. Mở BUG-06 ở phiên sau. |
 
 | 2026-12-15 | BUG-06 | `0.8.23` → `0.8.24` trên `42de929`, có sẵn kế hoạch thay đổi chưa commit | `L2/error_script_classifier`, `L2/error_script_evidence`, `L2/turn_limit_policy`, `L3/upstream_attempt_io`, `L3/stream_post_byte_outcome` · [Hồi quy và lệnh](#bug-06) | Ca 06 đạt (`1` chọn); regression 12 ca phủ direct/buffered, tap/replay, session/turn/stop. Phụ lục 01–06 đạt `6/6`. Nhóm atom/guard đạt `144` không chọn B10; test theo kế hoạch đạt `77`. Web `256/256`, build và badge tĩnh đạt. | B10 lỗi do đồng bộ ba tệp version UI, chưa chạy trên cây sạch. Chưa full-suite/live/Tray native. Mở BUG-07. |
+| 2026-12-15 | BUG-07 | `0.8.25` → `0.8.26` trên `84269f0`, có sẵn tệp `docs/design/sse-request-logged-schema-v1.json` chưa commit của phiên khác | `L3/upstream_http_executor`, `L3/upstream_stream_outcome` · [Hồi quy và lệnh](#bug-07) | Ca 07: RED `(cooldown, -5.0)` → GREEN `(cooldown, 45.0)`; cụm 104 ca đạt, guard 9 đạt + 1 deselect. Build Web 222 modules đạt, `test_version_single_source_of_truth_synced` đạt. | B10 lỗi do đồng bộ ba tệp version UI. Chưa full-suite/live/Tray native. Mở BUG-08. |
+| 2026-12-15 | BUG-08 | `0.8.26` → `0.8.27` trên `84269f0`, có sẵn tệp `docs/design/sse-request-logged-schema-v1.json` chưa commit của phiên khác và diff BUG-07 | `L3/upstream_stream_outcome` · [Hồi quy và lệnh](#bug-08) | Ca 08 đạt (`['A', 'B']`); cụm 80 ca đạt, ca phụ lục 08 đạt `1 passed, 9 deselected`, guard 9 đạt + 1 deselect, version sync đạt. Build Web 222 modules đạt. | B10 lỗi do đồng bộ ba tệp version UI. Chưa full-suite/live/Tray native. Mở BUG-09. |
+| 2026-12-15 | BUG-09 | `0.8.27` → `0.8.28` trên `84269f0`, có sẵn diff BUG-07/08 chưa commit và tệp `docs/design/sse-request-logged-schema-v1.json` của phiên khác | `L2/routing_candidate_picker` · [Hồi quy và lệnh](#bug-09) | Ca 09 đạt; cụm picker/chain_expander/routing_selector đạt `76 passed`, ca phụ lục `1 passed, 9 deselected`, guard 9 đạt + 1 deselect, version sync đạt. Build Web 222 modules, nhúng `0.8.28`. | B10 lỗi do đồng bộ ba tệp version UI. Chưa full-suite/live/Tray native. Mở BUG-10. |
+| 2026-12-15 | BUG-10 | `0.8.28` → `0.8.29` trên `84269f0`, có sẵn diff BUG-07/08/09 chưa commit và tệp `docs/design/sse-request-logged-schema-v1.json` của phiên khác | `L3/upstream_http_executor` · [Hồi quy và lệnh](#bug-10) | Ca 10 từ `(503, gate_blocked_all)` thành `(504, final_error)`; 3 regression chính thức GREEN; cụm executor/continuity/wire/deadline/incident đạt `119 passed`; ca phụ lục `1 passed, 9 deselected`; guard B1–B9 `9 passed, 1 deselected`; version sync đạt; build Web `222 modules`, bundle nhúng `0.8.29` và `nh-version-badge`. | B10 lỗi do đồng bộ ba tệp version UI (`ui/AGENTS.md`, `ui/package-lock.json`, `ui/package.json`), chưa chạy trên cây tích hợp sạch. Chưa full-suite/live/Tray native. Mở VERIFY. |
+
+### VERIFY
+
+- **Kết luận.** Trên `0.8.30`, cả 10 ca phụ lục trích xuất từ `docs/backend/ROUTING-REPRO-0.8.15.md` đạt `10 passed`. Lệnh gốc của kế hoạch `python -B -m pytest -q tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/ --tb=short` đạt `2777 passed, 1 failed` trong `999.56s`; lỗi duy nhất `test_b10_ui_untouched` báo đúng ba tệp đồng bộ version `ui/AGENTS.md`, `ui/package-lock.json`, `ui/package.json`. `git diff -- ui/src/` rỗng, nên phiên không sửa mã giao diện. Chạy riêng guard B1–B9 cộng `test_version_single_source_of_truth_synced` đạt `10 passed, 1 deselected`. `npm --prefix ui run build` đạt `222 modules`, bundle `ui/dist/assets/main-*.js` chứa `0.8.30` và `nh-version-badge`. `git diff --check` đạt trên HEAD `84269f0e6e796c77ffa7fdd189fc743916898c83` với diff BUG-07..10 và tệp `docs/design/sse-request-logged-schema-v1.json` của phiên khác chưa commit.
+- **Phát hiện và sửa thêm trong VERIFY (BUG-06).** Hai ca cũ chạy độc lập vẫn đỏ trước sửa: `tests/atoms/test_bugfix_0_4_2.py::test_bug38_to_bug51_l2_domain` (SSE không terminal bị từ chối đúng hợp đồng `0.8.24`) và e2e `test_t5_v048_b7_sse_reactive_turn_limit_pre_byte_400_vs_mid_stream_200_then_400` (request sau vẫn gửi upstream `200` thay vì bị chặn `400`). Nguyên nhân: `classify_and_record_turn_failure` trong `app/atoms/L3_protocol_bridge/upstream_attempt_io/atom.py` nhận `terminal_error` nhưng không truyền xuống `classify_upstream_failure`; `finalize_live_sse_turn_state` trong `app/atoms/L3_protocol_bridge/stream_sse_consumer/atom.py` cũng không truyền terminal. Đã truyền `terminal_error=terminal_error` ở cả hai lớp; nhánh `app/atoms/L3_protocol_bridge/stream_post_byte_outcome/atom.py` đã truyền đúng từ trước. Fixture cũ đổi sang mã cấu trúc `session_turn_limit_exceeded` nhất quán (xem [BUG-06](#bug-06)). Cụm BUG-06 liên quan đạt `55 passed` trước full suite. Atom `upstream_attempt_io` giữ đúng `250` dòng sau khi gộp dòng gọi classifier (B1).
+- **Giới hạn.** Chưa kiểm live/upstream thật, Tray native, Chromium; chưa commit hay triển khai. B10 cần kiểm lại trên cây tích hợp sạch vì cây hiện tại mang diff version UI bắt buộc của các phiên BUG-06..10/VERIFY và diff chưa commit của phiên khác. Không cộng dồn số ca giữa phụ lục và full suite.
+
+```powershell
+python -B -m pytest -p no:cacheprovider -q --tb=short $repro
+python -B -m pytest -p no:cacheprovider -q tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/ --tb=short
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/atoms/test_arch_guard.py -k 'not test_b10_ui_untouched' tests/test_design_spec.py::test_version_single_source_of_truth_synced
+npm --prefix ui run build
+git diff --check
+git status --short
+```
+
+### BUG-10
+
+- **RED trên `0.8.28`.** Ca phụ lục 10: lần gửi upstream thật `XING-8` chạm attempt cap ở giây 11, phía sau leg `td-2` bị `gate_blocked`; kết quả thực `(503, 'gate_blocked_all')` thay vì `(504, 'final_error')`. Nguyên nhân: quyết định cuối của `upstream_http_executor` đối chiếu `attempts[-1].error_message` với `limited.code`, nên attempt `gate_blocked` ở đuôi che trace timeout thật.
+- **GREEN trên `0.8.29`.** Executor giữ đúng đối tượng trace timeout do chính `BudgetLimit` handler ghi (`limited_trace`), rồi chỉ trả `504` khi `last_dispatched_attempt(attempts) is limited_trace`. `last_dispatched_attempt` bỏ qua `gate_blocked` ở đuôi nhưng trả lần gửi thật mới nhất, nên nếu còn lần gửi sau timeout thì kết quả mới thắng (gồm `200` và lỗi upstream mới). Không cần sửa `wire_trace_recorder`; hành vi `0.8.16` (upstream `503` → client `502` khi không có timeout ở đuôi) giữ nguyên.
+- **Regression chính thức.** [test_blocked_tail_preserves_last_sent_timeout](../../tests/integration/test_continuity_incident.py#L187) phủ timeout thật rồi `gate_blocked` vẫn `504 final_error`, đúng một upstream timeout attempt và vẫn ghi `gate_blocked td-2`. [test_timeout_then_successful_send_uses_new_result](../../tests/integration/test_continuity_incident.py#L200) phủ lần gửi mới thành công thắng timeout cũ (`200`). [test_blocked_tail_without_send_still_gate_blocked_all](../../tests/integration/test_continuity_incident.py#L208) phủ chưa gửi lần nào vẫn `503 gate_blocked_all`, không dispatch, không ghi sidecar.
+- **Hồi quy.** Cụm `test_L3_upstream_http_executor`, `test_L3_continuity_route`, `test_L3_wire_trace_recorder`, `test_continuity_deadline`, `test_continuity_incident` đạt `119 passed`. Ca phụ lục 10 đạt `1 passed, 9 deselected`. `atom.py` giữ `250` dòng (B1). Chỉ dùng fixture ngoại tuyến với SQLite tạm và dữ liệu tổng hợp; không gọi upstream thật.
+- **Bản phát hành và giới hạn.** Đồng bộ `0.8.29` trong `app/__init__.py`, `pyproject.toml`, `ui/package.json`, `ui/package-lock.json`, Cargo manifest/lock của gói native, tài liệu và skill; `npm --prefix ui run build` đạt `222 modules`, bundle nhúng `0.8.29` và `nh-version-badge`. Guard B1–B9 đạt `9 passed, 1 deselected`; `test_version_single_source_of_truth_synced` đạt; `git diff --check` đạt. B10 chỉ báo `ui/AGENTS.md`, `ui/package-lock.json`, `ui/package.json` do đồng bộ version; không sửa `ui/src/`, chưa chạy trên cây tích hợp sạch. Chưa full-suite, live, Tray native, commit hay triển khai. Mở VERIFY.
+
+Chạy từ gốc repo sau khi [trích xuất phụ lục](ROUTING-REPRO-0.8.15.md#L11-L27) với `$case = '10'`:
+
+```powershell
+python -B -m pytest -p no:cacheprovider -q --tb=short $repro -k 'test_10_'
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_continuity_incident.py::test_blocked_tail_preserves_last_sent_timeout tests/integration/test_continuity_incident.py::test_timeout_then_successful_send_uses_new_result tests/integration/test_continuity_incident.py::test_blocked_tail_without_send_still_gate_blocked_all
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/atoms/test_L3_upstream_http_executor.py tests/atoms/test_L3_continuity_route.py tests/atoms/test_L3_wire_trace_recorder.py tests/integration/test_continuity_deadline.py tests/integration/test_continuity_incident.py
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/atoms/test_arch_guard.py -k 'not test_b10_ui_untouched'
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/test_design_spec.py::test_version_single_source_of_truth_synced
+npm --prefix ui run build
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/atoms/test_arch_guard.py::test_b10_ui_untouched
+git diff --check
+```
+
+### BUG-09
+
+- **RED trên `0.8.27`.** [Ca 09](ROUTING-REPRO-0.8.15.md#L258): dây `A→B→C`, leg `B` có alias `planner` nhưng tắt trên dây, leg `C` có `model_id=planner`; simulate chọn `C` nhưng đường gửi thật thứ tự khả dụng thành `[A, C]` (fallback trước leg khớp model), `AssertionError: assert ['A', 'C'] == ['C', 'A']`. Nguyên nhân: [_reorder_antigravity_or_model](../../app/atoms/L2_domain/routing_candidate_picker/atom.py#L82-L92) trả sớm ngay khi có lượt khớp alias, phần còn lại không qua [reorder_steps_for_requested_model](../../app/atoms/L2_domain/chain_expander/atom.py#L102-L111).
+- **GREEN trên `0.8.28`.** Nhánh alias loại đúng các `id(step)` đã vào nhóm alias rồi gọi `reorder_steps_for_requested_model(rest, legs, requested_model)` cho phần còn lại, ghép `(*alias_matched, *reordered_rest)`. Thứ tự cuối: alias → `model_id` khớp → fallback; mỗi lần xuất hiện trong dây mở rộng chỉ thuộc đúng một nhóm, thứ tự tương đối trong nhóm giữ nguyên (giữ cả lượt trùng). Nhánh `gemini-pro-orchestrator` giữ nguyên. Simulate dùng chung `select_candidate_legs` nên parity tự có, không cần sửa [simulate](../../app/atoms/L2_domain/routing_selector/atom.py).
+- **Regression chính thức.** [test_alias_group_then_exact_model_then_fallback](../../tests/atoms/test_L2_routing_candidate_picker.py#L272) phủ alias bật `[B, C, A]`, alias tắt `[C, A, B]`, không có `requested_model` và không khớp giữ `[A, B, C]`, simulate chọn `B` khi bật/C khi tắt. [test_alias_reorder_keeps_duplicate_occurrences_and_single_grouping](../../tests/atoms/test_L2_routing_candidate_picker.py#L304) phủ dây mở rộng `A,B,A,C` thành `[B,C,A,A]` (mỗi lượt trùng thuộc đúng một nhóm). Trước sửa RED tại `assert ['B', 'A', 'C'] == ['B', 'C', 'A']`.
+- **Hồi quy.** Ca phụ lục 09 đạt `1 passed, 9 deselected`. Cụm picker/chain_expander/routing_selector đạt `76 passed`. Guard kiến trúc B1–B9 đạt `9 passed, 1 deselected` khi bỏ B10. `test_version_single_source_of_truth_synced` đạt. `git diff --check` đạt. Atom giữ 250 dòng, không dòng nào vượt 140 cột, không dấu `;`. Chỉ dùng dữ liệu tổng hợp, không gọi upstream thật.
+- **Bản phát hành và giới hạn.** Đồng bộ `0.8.28` trong `app/__init__.py`, `pyproject.toml`, `ui/package.json`, `ui/package-lock.json`, Cargo manifest/lock của gói native, tài liệu và skill; `npm --prefix ui run build` đạt 222 modules, bundle nhúng `0.8.28` và `nh-version-badge`. B10 chỉ báo `ui/AGENTS.md`, `ui/package-lock.json`, `ui/package.json` do đồng bộ version; không sửa `ui/src/`, chưa chạy trên cây tích hợp sạch. Chưa full-suite, live, Tray native, commit hay triển khai. Mở BUG-10.
+
+Chạy từ gốc repo sau khi [trích xuất phụ lục](ROUTING-REPRO-0.8.15.md#L11-L27) với `$case = '09'`:
+
+```powershell
+python -B -m pytest -p no:cacheprovider -q --tb=short $repro -k 'test_09_'
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/atoms/test_L2_routing_candidate_picker.py::test_alias_group_then_exact_model_then_fallback tests/atoms/test_L2_routing_candidate_picker.py::test_alias_reorder_keeps_duplicate_occurrences_and_single_grouping
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/atoms/test_L2_routing_candidate_picker.py tests/atoms/test_L2_chain_expander.py tests/atoms/test_L2_routing_selector.py
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/atoms/test_arch_guard.py -k 'not test_b10_ui_untouched'
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/test_design_spec.py::test_version_single_source_of_truth_synced
+npm --prefix ui run build
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/atoms/test_arch_guard.py::test_b10_ui_untouched
+git diff --check
+```
+
+### BUG-08
+
+- **RED trên `0.8.26`.** [Ca 08](ROUTING-REPRO-0.8.15.md#L245-L255): simulate đã chọn B nhưng thực gửi `['A', 'A']` thay vì `['A', 'B']`. Nguyên nhân: [handle_attempt_failure](../../app/atoms/L3_protocol_bridge/upstream_stream_outcome/atom.py#L181-L209) truyền `clean_err` (chuỗi ghi log bị cắt 2000 ký tự) vào `match_custom_error_rule` và `step_error_script`, nên mẫu nằm sau ký tự 2000 không khớp luật tùy chỉnh dù matcher tự giữ cửa sổ tối đa 4096.
+- **GREEN trên `0.8.27`.** `evidence` vẫn là chuỗi đã khử bí mật bằng `sanitize_error_message(..., max_length=0)`; chỉ thay `clean_err` bằng `evidence` ở hai chỗ quyết định định tuyến: phép kiểm `skip_streak` của nhánh client 4xx và `step_error_script(body_text=evidence)`. `clean_err` vẫn tối đa 2000 ký tự cho log, trace và `persist_script_mutations`. Không đổi matcher, simulate hay bất kỳ ngưỡng cắt nào của log.
+- **Regression chính thức.** [test_custom_rule_matches_beyond_log_limit_within_4096_window](../../tests/atoms/test_L3_upstream_stream_outcome.py#L62) phủ offset 1900/2200/4000 đều khớp luật `busy` với `clean` không vượt 2000, offset 4100 ngoài cửa sổ 4096 không khớp, biên 1995 cho `clean` đúng 2000 vẫn khớp, ca có secret trong body vẫn khớp sau khử bí mật, luật regex `re:queue\s+is\s+full` khớp và luật tắt không khớp. [test_live_stream_custom_rule_matches_beyond_log_limit](../../tests/atoms/test_L3_upstream_stream_outcome.py#L100) phủ nhánh live unified (HTTP 400 relay qua `up_st=True`) khớp luật vượt biên 2000. Nhánh relay `5xx` không thuộc nhóm `skip_streak` nên streak vẫn tăng theo cơ chế cache-safe (retry cùng key trước, cooldown chỉ khi lỗi lặp lại); test live không khẳng định streak bằng 0.
+- **Hồi quy.** Cụm `test_L3_upstream_stream_outcome`, `test_L2_error_script_custom_rules`, `test_L2_routing_selector`, `test_unified_recovery_telemetry` đạt `80 passed`. Ca phụ lục 08 đạt `1 passed, 9 deselected` (trước sửa RED tại `assert ['A', 'A'] == ['A', 'B']`). Guard kiến trúc B1–B9 đạt `9 passed, 1 deselected` khi bỏ B10. `test_version_single_source_of_truth_synced` đạt. `git diff --check` đạt. Chỉ dùng `MockTransport`, SQLite tạm và dữ liệu tổng hợp; không gọi upstream thật.
+- **Bản phát hành và giới hạn.** Đồng bộ `0.8.27` trong `app/__init__.py`, `pyproject.toml`, `ui/package.json`, `ui/package-lock.json`, Cargo manifest/lock của gói native, tài liệu và skill; `npm --prefix ui run build` đạt 222 modules. B10 chỉ báo `ui/AGENTS.md`, `ui/package-lock.json`, `ui/package.json` do đồng bộ version; không sửa `ui/src/`, chưa chạy trên cây tích hợp sạch. Chưa full-suite, live, Tray native, commit hay triển khai. Mở BUG-09.
+
+Chạy từ gốc repo sau khi [trích xuất phụ lục](ROUTING-REPRO-0.8.15.md#L11-L27) với `$case = '08'`:
+
+```powershell
+python -B -m pytest -p no:cacheprovider -q --tb=short $repro -k 'test_08_'
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/atoms/test_L3_upstream_stream_outcome.py::test_custom_rule_matches_beyond_log_limit_within_4096_window tests/atoms/test_L3_upstream_stream_outcome.py::test_live_stream_custom_rule_matches_beyond_log_limit
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/atoms/test_L3_upstream_stream_outcome.py tests/atoms/test_L2_error_script_custom_rules.py tests/atoms/test_L2_routing_selector.py tests/integration/test_unified_recovery_telemetry.py
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/atoms/test_arch_guard.py -k 'not test_b10_ui_untouched'
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/test_design_spec.py::test_version_single_source_of_truth_synced
+npm --prefix ui run build
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/atoms/test_arch_guard.py::test_b10_ui_untouched
+git diff --check
+```
+
+### BUG-07
+
+- **RED trên `0.8.25`.** [Ca 07](ROUTING-REPRO-0.8.15.md#L215-L242): upstream cộng đồng hồ 50 giây rồi mới trả 429 kèm `Retry-After: 45`. Executor giữ `ts` đầu request cho mọi mốc; outcome cộng cooldown từ mốc đó nên `cooldown_until` rơi vào quá khứ. Regression chính thức [test_cooldown_starts_when_429_arrives_after_delay](../../tests/atoms/test_L3_upstream_http_executor.py) assert cuối cho `('cooldown', -5.0)` thay vì `('cooldown', 45.0)` (lần RED đầu còn lỗi lấy `headers` thay vì `response_headers`; đã sửa và giữ assertion cuối làm bằng chứng).
+- **GREEN trên `0.8.26`.** [upstream_http_executor](../../app/atoms/L3_protocol_bridge/upstream_http_executor/atom.py) tính `failure_ts` ngay trước khi gọi `handle_attempt_failure` (dùng `opts.now_ts` khi cố định trạng thái, nếu không là thời điểm hiện tại). [upstream_stream_outcome](../../app/atoms/L3_protocol_bridge/upstream_stream_outcome/atom.py) thêm tham số `failure_ts: float | None = None`: `fail_ts` là mốc nhận lỗi khi có, nếu không theo `ts`; dùng `fail_ts` cho bước Error Script (`now=`), cache-pause `record_rate_limit(now=…)` và `persist_script_mutations`. Giữ `ts` đầu request cho `AttemptTrace`, `classify_and_record_turn_failure(ts=ts)` (đặt lại hạn mức theo ngày), resend gate, turn limit và mọi đường thành công. Không đổi [error_script_engine](../../app/atoms/L2_domain/error_script_engine/atom.py), simulate, continuity gate hay post-byte finalize (đã dùng mốc thời điểm finalize). Hai atom giữ đúng 250 dòng, không dòng nào vượt 140 cột.
+- **Hồi quy.** [test_cooldown_starts_when_429_arrives_after_delay](../../tests/atoms/test_L3_upstream_http_executor.py) kiểm 429 nhận sau 50 giây: status 429, header `retry-after: 45` và `cooldown_until - clock == 45`. Cụm `test_L3_upstream_http_executor`, `test_L2_error_script_custom_rules`, `test_L2_cache_pause`, `test_L3_upstream_stream_outcome`, `test_pause_http` đạt `104 passed`. Guard kiến trúc (bỏ B10) đạt `9 passed, 1 deselected`. `test_version_single_source_of_truth_synced` đạt `1 passed`. Build Web `npm --prefix ui run build` đạt 222 modules, nhúng version `0.8.26`. Chỉ dùng `MockTransport`, SQLite tạm và dữ liệu tổng hợp.
+- **Bản phát hành và giới hạn.** Đồng bộ `0.8.26` trong `app/__init__.py`, `pyproject.toml`, `ui/package.json`, `ui/package-lock.json`, Cargo manifest/lock của gói native, tài liệu và skill. B10 chỉ báo `ui/AGENTS.md`, `ui/package-lock.json`, `ui/package.json` do đồng bộ version; không sửa `ui/src/`, chưa chạy trên cây tích hợp sạch. Chưa full-suite, live, Tray native, commit hay triển khai. Mở BUG-08.
+
+Chạy từ gốc repo sau khi [trích xuất phụ lục](ROUTING-REPRO-0.8.15.md#L11-L27) với `$case = '07'`:
+
+```powershell
+python -B -m pytest -p no:cacheprovider -q --tb=short $repro -k 'test_07_'
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/atoms/test_L3_upstream_http_executor.py::test_cooldown_starts_when_429_arrives_after_delay
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/atoms/test_L3_upstream_http_executor.py tests/atoms/test_L2_error_script_custom_rules.py tests/atoms/test_L2_cache_pause.py tests/atoms/test_L3_upstream_stream_outcome.py tests/integration/test_pause_http.py
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/atoms/test_arch_guard.py -k 'not test_b10_ui_untouched'
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/test_design_spec.py::test_version_single_source_of_truth_synced
+npm --prefix ui run build
+python -B -m pytest -p no:cacheprovider -q --tb=short tests/atoms/test_arch_guard.py::test_b10_ui_untouched
+git diff --check
+```
 
 ### BUG-06
 

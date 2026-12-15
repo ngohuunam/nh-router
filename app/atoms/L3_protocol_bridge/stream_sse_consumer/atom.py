@@ -173,5 +173,5 @@ def finalize_live_sse_turn_state(
                 cand=SimpleNamespace(leg=leg, provider=prov, credentials=(cred,) if cred is not None else ()),
                 cid=cid, st=extract_sse_error_status(terminal_error), clean_err=err_msg, net_exc=None,
                 ctype=str(getattr(cred, "cred_type", "api_key") or "api_key"),
-                ts=ts, opts=t_opts, sse_terminal=True,
+                ts=ts, opts=t_opts, sse_terminal=True, terminal_error=terminal_error,
             )

@@ -88,7 +88,8 @@ def _reorder_antigravity_or_model(
         ]
         if alias_matched:
             mids = {id(s) for s in alias_matched}
-            return (*alias_matched, *(s for s in steps if id(s) not in mids))
+            rest = tuple(s for s in steps if id(s) not in mids)
+            return (*alias_matched, *reorder_steps_for_requested_model(rest, legs, requested_model))
     return reorder_steps_for_requested_model(steps, legs, requested_model)
 
 

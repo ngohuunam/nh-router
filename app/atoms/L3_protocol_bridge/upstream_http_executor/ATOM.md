@@ -6,8 +6,8 @@ Tx: owner
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_upstream_http_executor.py
-Verified At: 2026-12-15 15:29 Asia/Saigon
-Passed: `32/32` ngoại tuyến, gồm trần 1/2/3 cho RC11 live và script dừng đúng lượt cuối; BUG-01 đạt `5/5` ở [turn_limit_recheck](../../../../tests/integration/test_turn_limit_recheck.py). `atom.py` giữ `250` dòng (B1). Chờ kiểm lại B10 trên cây tích hợp sạch. Chưa rollout.
+Verified At: 2026-12-15 23:57 Asia/Saigon
+Passed: `32/32` ngoại tuyến, gồm trần 1/2/3 cho RC11 live và script dừng đúng lượt cuối; BUG-01 đạt `5/5` ở [turn_limit_recheck](../../../../tests/integration/test_turn_limit_recheck.py); BUG-10 đạt 3 ca ở [test_continuity_incident](../../../../tests/integration/test_continuity_incident.py#L187) và ca phụ lục 10. `atom.py` giữ `250` dòng (B1). Chờ kiểm lại B10 trên cây tích hợp sạch. Chưa rollout.
 
 ## 1. Trách Nhiệm Nguyên Tử
 0.8.12: dùng kế hoạch replay theo request, tách sidecar và giữ Retry-After khi hết ứng viên. Không dispatch sau khi hết hạn hay khi probe đã có chủ.
@@ -32,6 +32,8 @@ Thực thi HTTP upstream cho `L3_protocol_bridge` theo vòng lặp `(leg x crede
   - `async def execute_media_passthrough(endpoint_path: str, payload: Mapping[str, Any], selection: RouteSelection, *, http_client: httpx.AsyncClient | None = None, options: ExecutionOptions | None = None) -> UpstreamExecutionOutcome`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- BUG-10 · Khi `BudgetLimit` handler ghi trace `504` timeout rồi phía sau chỉ còn `gate_blocked`, executor giữ trace timeout theo đối tượng (`limited_trace`) và chỉ trả `504 final_error` khi `last_dispatched_attempt(attempts) is limited_trace`; lần gửi mới sau đó thay thế kết quả cũ, còn chưa từng gửi vẫn đi `503 gate_blocked_all`. Không so chuỗi `error_message` của phần tử cuối.
+- BUG-07 · Ngay trước khi gọi `handle_attempt_failure`, executor tính `failure_ts` tại thời điểm nhận lỗi (hoặc `opts.now_ts` khi cố định) để cooldown/`Retry-After` tính từ lúc lỗi tới, không cộng từ đầu request; upstream chậm không còn ghi hạn cooldown ở quá khứ. `ts` đầu request giữ cho trace, gate và các đường 2xx.
 - BUG-01 · Sau backoff, mỗi lần gửi lại phải kiểm tra usage mới của provider, leg và key đích theo `turn` hoặc `session`. Giữ snapshot đầu vào, cursor và issuer. Khi hết lượt, ghi `gate_blocked`, xử lý `turn_limit` của leg và không trừ lượt gửi. Không tự chọn lại key đầu tiên.
 - `0.8.13` truyền số đo gốc của request tới `send_upstream_attempt` qua mọi lần thử, kể cả sau khi dựng lại lịch sử.
 - P08 truyền quyết định Error Script vào ngân sách để phân biệt lệnh dừng với trần tổng. Không đổi hành động, status hay số lần gửi.

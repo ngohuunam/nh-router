@@ -236,3 +236,91 @@ def test_select_candidate_legs_antigravity_alias_and_orchestrator() -> None:
     sel_orch = select_client_route(view, "Claude", prof, requested_model="gemini-pro-orchestrator")
     assert sel_orch.status_code == 200
     assert [c.leg["id"] for c in sel_orch.usable_legs] == ["L-2", "L-1"]
+
+
+def _alias_model_view(*, alias_enabled: bool = True) -> dict:
+    view = _view()
+    view["providers_by_id"]["p2"] = {"id": "p2", "status": "active", "billing_mode": "topup"}
+    view["legs_by_id"] = {
+        "A": {
+            "id": "A", "provider_id": "p1", "model_id": "generic-1", "enabled": True,
+            "capabilities": {"TEXT": {"supported": True, "mode": "allow"}},
+            "credentials": [{"id": "ka", "status": "active"}],
+        },
+        "B": {
+            "id": "B", "provider_id": "p1", "model_id": "generic-2", "enabled": True,
+            "capabilities": {"TEXT": {"supported": True, "mode": "allow"}},
+            "credentials": [{"id": "kb", "status": "active"}],
+            "antigravity_config": {
+                "enabled": alias_enabled, "alias": "planner", "roles": ["orchestrator"],
+            },
+        },
+        "C": {
+            "id": "C", "provider_id": "p2", "model_id": "planner", "enabled": True,
+            "capabilities": {"TEXT": {"supported": True, "mode": "allow"}},
+            "credentials": [{"id": "kc", "status": "active"}],
+        },
+    }
+    tpl = {"id": "tpl-abc", "name": "ABC", "leg_ids": ["A", "B", "C"]}
+    view["templates"] = [tpl]
+    view["templates_by_id"] = {"tpl-abc": tpl}
+    view["clients_by_id"]["cli-1"]["assignments"] = {"TEXT_TOOL": "tpl-abc"}
+    view["assignments"][("cli-1", "TEXT_TOOL")] = "tpl-abc"
+    return view
+
+
+def test_alias_group_then_exact_model_then_fallback() -> None:
+    prof = profile_for_request_type("TEXT_TOOL")
+    # Alias on: B (alias) first, then C (exact model_id), then A (fallback).
+    sel_on = select_client_route(_alias_model_view(), "Claude", prof, requested_model="planner")
+    assert sel_on.status_code == 200
+    assert [c.leg["id"] for c in sel_on.usable_legs] == ["B", "C", "A"]
+    assert [c.leg["id"] for c in sel_on.candidates] == ["B", "C", "A"]
+
+    # Alias disabled on leg B: exact-model C must still precede fallback A.
+    sel_off = select_client_route(
+        _alias_model_view(alias_enabled=False), "Claude", prof, requested_model="planner",
+    )
+    assert sel_off.status_code == 200
+    assert [c.leg["id"] for c in sel_off.usable_legs] == ["C", "A", "B"]
+
+    # No requested model: original chain order untouched.
+    sel_none = select_client_route(_alias_model_view(), "Claude", prof)
+    assert [c.leg["id"] for c in sel_none.usable_legs] == ["A", "B", "C"]
+
+    # Unknown model: no alias/exact match, original order untouched.
+    sel_unknown = select_client_route(_alias_model_view(), "Claude", prof, requested_model="unknown-model")
+    assert [c.leg["id"] for c in sel_unknown.usable_legs] == ["A", "B", "C"]
+
+    # Simulate shares the same selection path: first simulated leg is the alias winner.
+    from app.atoms.L2_domain.routing_selector import simulate
+
+    sim = simulate(_alias_model_view(), client_id="cli-1", requested_model="planner")
+    assert sim.final_status == 200 and sim.leg_id == "B"
+    sim_off = simulate(_alias_model_view(alias_enabled=False), client_id="cli-1", requested_model="planner")
+    assert sim_off.final_status == 200 and sim_off.leg_id == "C"
+
+
+def test_alias_reorder_keeps_duplicate_occurrences_and_single_grouping() -> None:
+    prof = profile_for_request_type("TEXT_TOOL")
+    view = _alias_model_view()
+    # B is both alias-matched and exact-model matched (model_id == alias): stays
+    # in the alias group only, appearing exactly once per chain occurrence.
+    view["legs_by_id"]["B"]["model_id"] = "planner"
+    view["templates_by_id"]["tpl-dup"] = {
+        "id": "tpl-dup", "name": "Dup",
+        "items": [
+            {"type": "leg", "leg_id": "A"},
+            {"type": "template", "template_id": "tpl-leaf"},
+            {"type": "leg", "leg_id": "C"},
+        ],
+    }
+    view["templates_by_id"]["tpl-leaf"] = {
+        "id": "tpl-leaf", "name": "Leaf",
+        "items": [{"type": "leg", "leg_id": "B"}, {"type": "leg", "leg_id": "A"}],
+    }
+    # Expanded: A, B, A, C -> alias group [B], remainder model-reordered [C, A, A].
+    sel = select_candidate_legs(view, prof, template_id="tpl-dup", requested_model="planner")
+    assert sel.status_code == 200
+    assert [c.leg["id"] for c in sel.candidates] == ["B", "C", "A", "A"]
+    assert [c.leg["id"] for c in sel.usable_legs] == ["B", "C", "A", "A"]

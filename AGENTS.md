@@ -1,6 +1,16 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Phiên bản hiện hành `0.8.25` (2026-12-15).** [Logs SSE trực tiếp](docs/backend/sse-payload-full-row-guide.md) render hàng từ payload `request_logged` đầy đủ; API chỉ dùng để resync, kết nối lại và đối soát định kỳ 60 giây.
+**Phiên bản hiện hành `0.8.30` (2026-12-16).** [BUG-06 bổ sung](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-06) truyền `terminal_error` qua `classify_and_record_turn_failure`/`stream_sse_consumer` để SSE giữa stream có mã `session_turn_limit_exceeded` ghi đúng lượt reactive.
+
+**Bản trước `0.8.29` (2026-12-15).** [BUG-10](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-10) giữ `504` timeout của lần gửi thật cuối khi đuôi chỉ còn `gate_blocked` trong `upstream_http_executor`; lần gửi mới thắng kết quả mới, chưa gửi vẫn `503 gate_blocked_all`.
+
+**Bản trước `0.8.28` (2026-12-15).** [BUG-09](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-09) sắp lại phần còn lại theo `model_id` khớp sau nhóm alias trong `routing_candidate_picker`; alias → model khớp → fallback, mỗi lần xuất hiện chỉ thuộc một nhóm.
+
+**Bản trước `0.8.27` (2026-12-15).** [BUG-08](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-08) truyền `evidence` đã khử bí mật và không cắt 2000 cho `match_custom_error_rule`/`step_error_script`; matcher tự giữ cửa sổ 4096, log/trace vẫn tối đa 2000.
+
+**Bản trước `0.8.26` (2026-12-15).** [BUG-07](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-07) tính cooldown/`Retry-After` từ lúc nhận `429` thay vì từ đầu request; upstream chậm không còn ghi hạn cooldown ở quá khứ.
+
+**Bản trước `0.8.25` (2026-12-15).** [Logs SSE trực tiếp](docs/backend/sse-payload-full-row-guide.md) render hàng từ payload `request_logged` đầy đủ; API chỉ dùng để resync, kết nối lại và đối soát định kỳ 60 giây.
 
 **Bản trước `0.8.24` (2026-12-15).** [BUG-06](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-06) nhận mã `session_turn_limit_exceeded` trong SSE Responses trước commit theo phạm vi và Error Script hiện có; mã mâu thuẫn hoặc trích dẫn không kích hoạt. Không phạt key.
 

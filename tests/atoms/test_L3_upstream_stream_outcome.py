@@ -59,6 +59,60 @@ def test_unified_stream_preserves_script_and_skips_unrelated_streaks(buffered):
     assert peek_cred_failures(cid, 'l') == 0
 
 
+def test_custom_rule_matches_beyond_log_limit_within_4096_window():
+    from app.atoms.L2_domain.error_script_engine import normalize_error_script
+
+    cand = SimpleNamespace(leg={'id': 'l'}, provider={'id': 'p'}, credentials=({'id': 'k'},), gate=GateResult(True))
+    script = normalize_error_script({'custom_rules': [
+        {'id': 'busy', 'body_pattern': 'queue is full', 'status_codes': [503], 'steps': ['next_leg']}]})
+    secret = 'sk-bug08-canary-secret'
+
+    def decide(offset: int, *, secret_hit: bool = False, use_script=None):
+        body = '.' * offset + secret + ' queue is full'
+        dec, _cls, clean, _status, _trace = handle_attempt_failure(
+            attempt_no=1, cand=cand, cid='k', eff_iid='l:k', kfp='', kmask='', ctype='api_key', gen0=1,
+            cur=ErrorScriptCursor('l', 'k', 1, ('k',)), script=use_script or script, st=503, err_txt=body,
+            net_exc=None, rh={}, e_url='https://example.com', eff_tx=None, e_hdrs={}, pay={}, up_st=False,
+            ms=1, dst_p='openai', ts=1, secrets=[secret] if secret_hit else [], opts=ExecutionOptions(), rc11=False,
+        )
+        return dec, clean
+
+    for offset in (1900, 2200, 4000):
+        dec, clean = decide(offset)
+        assert dec.directive == 'next_leg' and dec.matched_rule_id == 'busy', offset
+        assert len(clean) <= 2000
+    dec, _clean = decide(4100)
+    assert dec.matched_rule_id == '' and dec.directive != 'next_leg'
+    dec, clean = decide(1995)
+    assert dec.matched_rule_id == 'busy' and len(clean) == 2000
+    dec, _clean = decide(2200, secret_hit=True)
+    assert dec.matched_rule_id == 'busy'
+    regex_script = normalize_error_script({'custom_rules': [
+        {'id': 'busy-re', 'body_pattern': 're:queue\\s+is\\s+full', 'status_codes': [503], 'steps': ['next_leg']}]})
+    dec, _clean = decide(2200, use_script=regex_script)
+    assert dec.matched_rule_id == 'busy-re'
+    off_script = normalize_error_script({'custom_rules': [
+        {'id': 'off', 'enabled': False, 'body_pattern': 'queue is full', 'status_codes': [503], 'steps': ['next_leg']}]})
+    dec, _clean = decide(2200, use_script=off_script)
+    assert dec.matched_rule_id == '' and dec.directive != 'next_leg'
+
+
+def test_live_stream_custom_rule_matches_beyond_log_limit():
+    from app.atoms.L2_domain.error_script_engine import normalize_error_script
+    cand = SimpleNamespace(leg={'id': 'l'}, provider={'id': 'p'}, credentials=({'id': 'k'},), gate=GateResult(True))
+    script = normalize_error_script({'custom_rules': [
+        {'id': 'busy', 'body_pattern': 'queue is full', 'status_codes': [400], 'steps': ['next_leg']}]})
+    body = json.dumps({'error': {'code': 'upstream_error', 'message': '.' * 2200 + ' queue is full'}})
+    dec, _cls, clean, _status, _trace = handle_attempt_failure(
+        attempt_no=1, cand=cand, cid='k', eff_iid='l:k', kfp='', kmask='', ctype='api_key', gen0=1,
+        cur=ErrorScriptCursor('l', 'k', 1, ('k',)), script=script, st=400, err_txt=body,
+        net_exc=None, rh={}, e_url='https://example.com', eff_tx=None, e_hdrs={}, pay={}, up_st=True,
+        ms=1, dst_p='openai', ts=1, secrets=[], opts=ExecutionOptions(unified_stream_errors=True), rc11=False,
+    )
+    assert dec.directive == 'next_leg' and dec.matched_rule_id == 'busy'
+    assert len(clean) <= 2000
+
+
 def test_loop_classifies_before_log_truncation_without_streak():
     from app.atoms.L2_domain.error_script_custom_rules import peek_cred_failures
     from app.atoms.L2_domain.stream_recovery_policy import StreamRecoveryPolicy

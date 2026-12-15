@@ -170,10 +170,10 @@ def handle_attempt_failure(
     gen0: int, cur: ErrorScriptCursor, script: Any, st: int, err_txt: str,
     net_exc: BaseException | None, rh: dict[str, str], e_url: str,
     eff_tx: RequestTranslation | None, e_hdrs: dict[str, str], pay: dict[str, Any],
-    up_st: bool, ms: float, dst_p: str, ts: float, secrets: list[str],
-    opts: ExecutionOptions, rc11: bool,
+    up_st: bool, ms: float, dst_p: str, ts: float, secrets: list[str], opts: ExecutionOptions, rc11: bool, failure_ts: float | None = None,
     att_warnings: tuple[DiagnosticWarning, ...] = (), error_wire_shape: Any = None,
 ) -> tuple[ErrorScriptDecision, FailureClassification, str, int, AttemptTrace]:
+    fail_ts = ts if failure_ts is None else float(failure_ts)
     lid, pid, mid = str(_f(cand.leg, "id", "")), str(_f(cand.provider, "id", "")), str(_f(cand.leg, "model_id", ""))
     eff_wire = error_wire_shape
     if eff_wire is None and st >= 400:
@@ -201,20 +201,20 @@ def handle_attempt_failure(
     skip_streak = paused or (
         (unified and (cls.force_stop or cls.force_next_leg)) or cls.error_class in ("ssrf_blocked", "turn_limit")
         or cls.failure_kind in ("client_not_allowed", "provider_quota_exhausted", "dns_resolution_failed", "upstream_route_loop")
-        or (cls.is_client_4xx and match_custom_error_rule(script, status_code=cls.status_code, body_text=clean_err) is None)
+        or (cls.is_client_4xx and match_custom_error_rule(script, status_code=cls.status_code, body_text=evidence) is None)
     )
     streak = 1 if skip_streak else record_cred_failure(cid, lid)
     dec = step_error_script(
         cur, cls, script, available_keys=cand.credentials, current_key_generation=live_gen,
-        now=ts, response_headers=rh, body_text=clean_err, consecutive_failures=streak, unified=unified,
+        now=fail_ts, response_headers=rh, body_text=evidence, consecutive_failures=streak, unified=unified,
     )
     code = 'request_loop_detected' if cls.failure_kind == 'upstream_route_loop' else str(getattr(net_exc, 'code', '') or '')
     if cls.status_code == 429 and cls.failure_kind != 'turn_limit_reached':
-        code = record_rate_limit(pid=pid, lid=lid, cid=cid, gen=gen0, current=live_gen, headers=rh, now=opts.now_ts,
+        code = record_rate_limit(pid=pid, lid=lid, cid=cid, gen=gen0, current=live_gen, headers=rh, now=fail_ts,
                                  original=200 if isinstance(net_exc, _SseTerminalError) else st,
                                  kind=cls.failure_kind, action=dec.directive)
         clean_err = CACHE_PAUSE_CODE if paused else clean_err
-    persist_script_mutations(opts.db_path, dec, pid, clean_err, ts, opts.refresh_snapshot)
+    persist_script_mutations(opts.db_path, dec, pid, clean_err, fail_ts, opts.refresh_snapshot)
     event = {"category": "error_script", "source": "upstream_stream_outcome", "leg_id": lid, "provider_id": pid}
     if dec.matched_rule_id:
         record_context_event({

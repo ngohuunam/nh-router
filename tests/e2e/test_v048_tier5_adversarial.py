@@ -563,14 +563,14 @@ def test_t5_v048_b7_sse_reactive_turn_limit_pre_byte_400_vs_mid_stream_200_then_
     r_pre = send_chat_proxy_http(app_client, cli["token"], session_id="s-b7-pre", turn_id="t-1", stream=True)
     assert r_pre.status_code == 400, r_pre.text
 
-    # 2. Mid-stream SSE error containing turn limit -> 200 stream delivered, next request in same turn blocked proactively with 400
+    # 2. Mid-stream SSE error chứa mã giới hạn có cấu trúc (BUG-06) -> 200 stream delivered, request sau cùng turn bị chặn chủ động bằng 400
     mock_upstream.clear()
     mock_upstream.enqueue(
         "openai",
         {
             "sse_chunks": [
                 b'data: {"id":"c1","object":"chat.completion.chunk","model":"gpt-5","choices":[{"index":0,"delta":{"content":"hi"},"finish_reason":null}]}\n\n',
-                b'event: error\ndata: {"type":"error","error":{"message":"prompt turn limit exceeded"}}\n\n',
+                b'event: error\ndata: {"type":"error","error":{"code":"session_turn_limit_exceeded","message":"prompt turn limit exceeded"}}\n\n',
             ]
         },
     )

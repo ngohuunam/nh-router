@@ -1,6 +1,16 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.25-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.30-greenfield`)
 
-**Phiên bản hiện hành `0.8.25` (2026-12-15).** [repo_logs_live](../atoms/L1_persistence/repo_logs_live/ATOM.md) phát `tags` trong payload SSE cho request/prompt/session (session luôn `[]`) để Logs render trực tiếp, không cần gọi API tags.
+**Phiên bản hiện hành `0.8.30` (2026-12-16).** [BUG-06 bổ sung](../docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-06): `upstream_attempt_io` truyền `terminal_error` xuống classifier và `stream_sse_consumer` truyền terminal khi chốt live SSE; mã `session_turn_limit_exceeded` nhất quán giữa stream nay ghi đúng lượt reactive.
+
+**Bản trước `0.8.29` (2026-12-15).** [BUG-10](../docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-10): `upstream_http_executor` giữ `504` timeout của lần gửi thật cuối khi đuôi chỉ còn `gate_blocked`; đối chiếu bằng `last_dispatched_attempt`, lần gửi mới thắng kết quả mới, chưa gửi vẫn `503 gate_blocked_all`.
+
+**Bản trước `0.8.28` (2026-12-15).** [BUG-09](../docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-09): `routing_candidate_picker` sắp lại phần còn lại theo `model_id` khớp sau nhóm alias; thứ tự alias → model khớp → fallback, mỗi lần xuất hiện thuộc một nhóm.
+
+**Bản trước `0.8.27` (2026-12-15).** [BUG-08](../docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-08): `upstream_stream_outcome` truyền `evidence` đã khử bí mật cho `match_custom_error_rule` và `step_error_script`, giữ `clean_err` tối đa 2000 ký tự cho log/trace/persist.
+
+**Bản trước `0.8.26` (2026-12-15).** [BUG-07](../docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-07): executor truyền `failure_ts` lúc nhận lỗi; `upstream_stream_outcome` dùng mốc này cho Error Script, cache-pause và lưu mutation, giữ mốc đầu request cho trace/gate/quota.
+
+**Bản trước `0.8.25` (2026-12-15).** [repo_logs_live](../atoms/L1_persistence/repo_logs_live/ATOM.md) phát `tags` trong payload SSE cho request/prompt/session (session luôn `[]`) để Logs render trực tiếp, không cần gọi API tags.
 
 **Bản trước `0.8.24` (2026-12-15).** [BUG-06](../docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-06) thêm `confirmed_terminal_turn_limit` trong `error_script_evidence` và cho `is_turn_limit_error` xét mã terminal SSE nhất quán; `error_script_classifier` giữ terminal_error xuyên các nhánh, áp dụng phạm vi cuối, không cooldown key.
 

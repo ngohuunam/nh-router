@@ -1915,6 +1915,69 @@ def test_executor_custom_rule_event_retry_after_delay_and_after_failures_filter(
     clear_all_failure_streaks()
 
 
+def test_cooldown_starts_when_429_arrives_after_delay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """BUG-07: Retry-After delta cộng từ lúc nhận 429, không từ đầu request."""
+    import time as _time
+    from types import SimpleNamespace
+
+    import app.atoms.L3_protocol_bridge.upstream_http_executor.atom as executor
+    from app.atoms.L2_domain.error_script_rules import normalize_error_script, validate_error_script
+
+    key = Fernet.generate_key()
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", key.decode())
+    monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "0")
+    db_path = tmp_path / "bug07.db"
+    init_database(db_path)
+    reset_snapshot_store()
+    script = normalize_error_script({
+        "429": [dict(action="cooldown_key", seconds=15, respect_retry_after=True), {"action": "stop"}],
+    })
+    assert not validate_error_script(script)[0]
+    snap, cli = _make_snapshot_route(
+        aead_key=key,
+        legs_spec=[{
+            "leg_id": "A", "provider_id": "P", "protocol": "openai", "base_url": "https://93.184.216.34",
+            "model_id": "gpt-4o", "error_script": script,
+            "secrets": [dict(secret="synthetic-offline-a", key_generation=2)],
+        }],
+    )
+    with transaction(db_path) as conn:
+        create_provider(conn, {
+            "id": "P", "name": "Provider", "prefix": "PX", "base_url": "https://93.184.216.34",
+            "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+        })
+        create_leg(conn, {"id": "A", "provider_id": "P", "name": "A", "model_id": "gpt-4o"})
+        add_leg_credential(conn, "A", {"id": "A-c0", "cred_type": "api_key", "label": "A", "secret": "synthetic-offline-a"})
+        gen = conn.execute("SELECT key_generation FROM leg_credentials WHERE id='A-c0'").fetchone()[0]
+        assert gen == snap.legs_by_id["A"].credentials[0].key_generation
+    inbound = adapt_inbound_request(
+        endpoint_path="/v1/chat/completions", headers={},
+        payload={"model": "router", "messages": [{"role": "user", "content": "hi"}]},
+        client_id=cli.id, request_id="req-bug07",
+    )
+    sel = select_candidate_legs(snap, inbound.profile, client_id=cli.id)
+    clock = [_time.time()]
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        clock[0] += 50.0
+        return httpx.Response(429, text="busy", headers={"Retry-After": "45"})
+
+    monkeypatch.setattr(executor, "time", SimpleNamespace(time=lambda: clock[0]))
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False) as client:
+            return await execute_upstream_request(
+                inbound, sel, http_client=client, sidecar=InMemoryLRUSidecar(),
+                options=ExecutionOptions(aead_key=key, db_path=db_path, ssrf_resolve_dns=False),
+            )
+
+    res = asyncio.run(_run())
+    assert res.status_code == 429 and res.response_headers["retry-after"] == "45"
+    with sqlite3.connect(db_path) as conn:
+        state, until = conn.execute("SELECT status, cooldown_until FROM leg_credentials WHERE id='A-c0'").fetchone()
+    assert (state, until - clock[0]) == ("cooldown", 45.0)
+
+
 def test_paused_and_chain_disabled_legs_skipped_silently_without_gate_blocked_attempts(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

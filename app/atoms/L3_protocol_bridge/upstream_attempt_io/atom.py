@@ -231,7 +231,7 @@ def classify_and_record_turn_failure(
         billing_mode=str(_f(cand.provider, "billing_mode", "topup")),
         reset_day=_f(cand.provider, "reset_day", 1), is_oauth=(ctype == "oauth"),
         turn_limit_patterns=tl_pats, turn_limit_force_next_leg=(tl_scope != "credential"),
-        sse_terminal=sse_terminal or bool(getattr(net_exc, "sse_terminal", False)), now=ts,
+        sse_terminal=sse_terminal or bool(getattr(net_exc, "sse_terminal", False)), terminal_error=terminal_error, now=ts,
     )
     if cls.failure_kind == "turn_limit_reached":
         lid, pid = str(_f(cand.leg, "id", "")), str(_f(cand.provider, "id", ""))

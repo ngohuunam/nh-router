@@ -34,7 +34,7 @@ from app.atoms.L3_protocol_bridge.stream_recovery_budget import bounded_send
 from app.atoms.L3_protocol_bridge.replay_route import ReplayBlocked
 from app.atoms.L3_protocol_bridge.upstream_stream_outcome import (
     handle_attempt_failure, handle_non_stream_success, handle_stream_success, maybe_sleep_retry)
-
+from app.atoms.L3_protocol_bridge.wire_trace_recorder import last_dispatched_attempt
 
 async def _run_route(
     selection: RouteSelection, *, inbound: InboundContext | None, endpoint_path: str,
@@ -52,8 +52,7 @@ async def _run_route(
     ts = time.time() if opts.now_ts is None else float(opts.now_ts)
     attempts, warnings, secrets = [], [], []
     had_err, last_st, last_err = False, 502, ""
-    last_cls, last_body, last_cap_err = None, None, None
-    last_resp_err_body, last_stream_wt, last_headers = None, None, {}
+    last_cls, last_body, last_cap_err, last_resp_err_body, last_stream_wt, last_headers = None, None, None, None, None, {}
     excluded_creds: set[str] = set()
 
     def _fail(st: int, cat: str, ec: str, em: str, body: dict[str, Any] | None = None,
@@ -69,7 +68,7 @@ async def _run_route(
         guard.replay.bind(selection.candidates, sc)
     except OutboundClientError as exc:
         return _fail(exc.http_status, 'client_4xx', '4xx', str(exc), exc.to_error_dict())
-    opts, limited = replace(opts, continuity=guard.budget), None
+    opts, limited, limited_trace = replace(opts, continuity=guard.budget), None, None
     for index, cand in enumerate(selection.candidates):
         lid, pid, mid = str(_f(cand.leg, "id", "")), str(_f(cand.provider, "id", "")), str(_f(cand.leg, "model_id", ""))
         wid = str(cand.gate.matched_window_id or "")
@@ -178,10 +177,10 @@ async def _run_route(
                             dec, cls, clean_err, last_st, fail_trace = handle_attempt_failure(
                                 attempt_no=len(attempts) + 1, cand=cand, cid=cid, eff_iid=eff_iid, kfp=kfp, kmask=kmask,
                                 ctype=ctype, gen0=cur.attempt_key_generation, cur=guard.failure_cursor(cur), script=script,
-                                st=st, err_txt=err_txt,
-                                net_exc=net_exc, rh=rh, e_url=e_url, eff_tx=eff_tx, e_hdrs=e_hdrs, pay=pay, up_st=up_st,
-                                ms=ms, dst_p=dst_p, ts=ts, secrets=secrets, opts=opts, rc11=rc11, att_warnings=att_w,
-                                error_wire_shape=err_wire)
+                                st=st, err_txt=err_txt, net_exc=net_exc, rh=rh, e_url=e_url, eff_tx=eff_tx,
+                                e_hdrs=e_hdrs, pay=pay, up_st=up_st, ms=ms, dst_p=dst_p, ts=ts, secrets=secrets,
+                                opts=opts, rc11=rc11, att_warnings=att_w, error_wire_shape=err_wire,
+                                failure_ts=(time.time() if opts.now_ts is None else float(opts.now_ts)))
                             if opts.stream_recovery_budget is not None and opts.stream_recovery_budget.limit is not None:
                                 err_body = {'error': {'message': clean_err, 'code': opts.stream_recovery_budget.limit.code}}
                             attempts.append(fail_trace)
@@ -219,11 +218,12 @@ async def _run_route(
                 if guard.budget.dispatches - sent_before > len(attempts) - logs_before:
                     _trace(504, 'timeout', exc.code, 'next_leg' if guard.budget.remaining() else 'stop',
                            False, '', '', {}, {}, up_st, '', guard.budget.attempt_budget * 1000, dst_p)
+                    limited, limited_trace = exc, attempts[-1]
                 if terminal := guard.limited(exc, _fail):
                     return terminal
-                limited, had_err = exc, True
+                had_err = True
                 break
-    if limited and attempts and attempts[-1].error_message == limited.code:
+    if limited_trace is not None and last_dispatched_attempt(attempts) is limited_trace:
         return _fail(504, 'final_error', 'timeout', limited.code)
     if had_err and last_cls is not None:
         eff_body = last_body if last_body is not None else (last_resp_err_body if not last_cls.is_client_4xx else None)

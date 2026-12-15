@@ -1,8 +1,18 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.8.25` (`v0.8.25-greenfield`)
+**Phiên bản:** `0.8.30` (`v0.8.30-greenfield`)
 
-**Cập nhật bản vá:** `2026-12-15`.
+**Cập nhật bản vá:** `2026-12-16`.
+
+**Bản vá 0.8.30.** [BUG-06](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-06) bổ sung ở VERIFY: `classify_and_record_turn_failure` truyền `terminal_error` xuống classifier và `stream_sse_consumer` truyền terminal khi chốt live SSE, nên lỗi SSE giữa stream có mã `session_turn_limit_exceeded` nhất quán ghi đúng lượt reactive. Hợp đồng mã nhất quán và phạm vi lượt của `0.8.24` giữ nguyên.
+
+**Bản trước 0.8.29.** [BUG-10](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-10) giữ kết quả `504`/timeout của lần gửi upstream thật gần nhất khi sau đó chỉ còn `gate_blocked`; executor giữ trace timeout theo đối tượng và dùng `last_dispatched_attempt` để đối chiếu, không so chuỗi phần tử cuối. Lần gửi mới sau đó thắng kết quả mới; chưa gửi lần nào vẫn trả `503 gate_blocked_all`.
+
+**Bản vá 0.8.28.** [BUG-09](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-09) giữ thứ tự alias → `model_id` khớp → fallback khi chọn ứng viên; phần còn lại sau nhóm alias được sắp lại theo model khớp. Mỗi lần xuất hiện trong dây mở rộng chỉ thuộc một nhóm, thứ tự tương đối trong nhóm giữ nguyên.
+
+**Bản vá 0.8.27.** [BUG-08](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-08) dùng cửa sổ đã khử bí mật trước khi bị cắt ghi log để khớp Error Script; log và trace vẫn giữ tối đa 2000 ký tự. Pattern nằm sau ký tự 2000 nhưng trước 4096 nay khớp đúng như mô phỏng.
+
+**Bản trước 0.8.26.** [BUG-07](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-07) tính cooldown/`Retry-After` từ lúc nhận `429` thay vì từ đầu request; upstream chậm rồi mới trả lỗi không còn ghi hạn cooldown ở quá khứ. Giữ mốc đầu request cho attempt trace, cổng lượt và quota.
 
 **Bản vá 0.8.25.** [Logs](docs/design/UI-SPEC.md#14-trang-logs) render trực tiếp từ payload SSE `request_logged` đầy đủ (`request`/`prompt`/`session` kèm `tags` và `limit_usage`); backend `repo_logs_live` bổ sung `tags`, schema v1 khóa chặt các trường này. API chỉ dùng khi kết nối lại hoặc đối soát định kỳ 60 giây.
 

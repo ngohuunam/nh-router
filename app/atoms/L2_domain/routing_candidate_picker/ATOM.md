@@ -6,7 +6,7 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L2_routing_candidate_picker.py
-Verified At: 2026-12-07
+Verified At: 2026-12-15
 
 ## 1. Trách Nhiệm Nguyên Tử
 Chọn chuỗi leg ứng viên (`select_candidate_legs`, `select_client_route`) theo `(client, request_type)` hoặc `template`, ưu tiên ổn định `requested_model`, đánh giá cổng AND theo từng leg (kể cả đồng bộ `_eligible_ignore_turn` với `get_mid_stream_cooldown_until` trong RAM để không phát nhầm `NH_TURN_LIMIT_CRED_SKIPPED` cho key đang burst cooldown), và phát log (`diagnostic_events` + JSONL `LOGGER`) cho cả `NH_GATE_BLOCKED_*`, `NH_TURN_LIMIT_BLOCKED` (`WARNING`) và `NH_TURN_LIMIT_CRED_SKIPPED` (`INFO`).
@@ -19,8 +19,11 @@ Chọn chuỗi leg ứng viên (`select_candidate_legs`, `select_client_route`) 
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `C:\Python314\python.exe -m pytest -v tests/atoms/test_L2_routing_candidate_picker.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `10/10` (`tests/atoms/test_L2_routing_candidate_picker.py`), 2026-12-07.
+- Passed: `12/12` (`tests/atoms/test_L2_routing_candidate_picker.py`), 2026-12-15.
 ## Time-lock gate contract
 - Resolve `cache_hit_guard` per client, root template, leg and hook in the current database namespace before picking credentials.
 - Expanded occurrence locks are evaluated through `chain_hook_policy.evaluate_chain_leg_gate` before credential selection, using the same resolved `at_utc` as other gates. A denial has no credential mutation or cooldown.
 - The decision carries `hook_time_locks` for simulation reevaluation; requested-model promotion preserves the bound occurrence.
+
+## Requested-model ordering contract (BUG-09, 0.8.28)
+- Thứ tự ưu tiên khi có `requested_model`: nhóm alias Antigravity khớp trước, rồi các leg có `model_id` khớp chính xác trong phần còn lại, cuối cùng là fallback; mỗi lần xuất hiện trong dây mở rộng chỉ nằm trong đúng một nhóm và thứ tự tương đối trong từng nhóm được giữ nguyên.

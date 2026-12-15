@@ -242,12 +242,16 @@ def test_bug25_to_bug37_l1_persistence(tmp_path: Path) -> None:
 
 def test_bug38_to_bug51_l2_domain(tmp_path: Path) -> None:
     # BUG-38 & BUG-39: sse_terminal turn limit & sim turn_limit
-    assert is_turn_limit_error(502, "max turns exceeded", None, sse_terminal=True) is True
+    # BUG-06 (0.8.24): nhánh SSE chỉ nhận mã có cấu trúc nhất quán, không khớp marker trên message.
+    tl_terminal = {"error": {"code": "session_turn_limit_exceeded", "status_code": 502}}
+    assert is_turn_limit_error(502, "max turns exceeded", None, sse_terminal=True, terminal_error=tl_terminal) is True
+    assert is_turn_limit_error(502, "max turns exceeded", None, sse_terminal=True) is False
     assert is_turn_limit_error(502, "max turns exceeded", ["re:   "], sse_terminal=False) is False
     tu = with_reactive_exhaust(TurnUsageSnapshot(), "leg", "L1")
     assert tu.is_leg_exhausted("L1")
     assert parse_sim_failure({"error_class": "turn_limit"}) == (429, "turn_limit", "prompt turn limit exceeded")
-    cls = classify_upstream_failure(status_code=502, body_text="max turns reached", sse_terminal=True)
+    cls = classify_upstream_failure(status_code=502, body_text="max turns reached", sse_terminal=True,
+                                    terminal_error=tl_terminal)
     assert cls.failure_kind == "turn_limit_reached"
 
     # BUG-41 & BUG-42: strict retry(int) + cooldown_key reachable retry(1)
