@@ -5,8 +5,8 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_stream_buffered_recovery.py
-Verified At: 2026-12-14 Asia/Saigon
-Passed: `5/5` (P07, ngoại tuyến)
+Verified At: 2026-12-16 Asia/Saigon
+Passed: `7/7` trong file test consumer (tập con cụm119ca). Hai ca mới xác nhận stream công cụ có rawSSE>8MiB hoàn tất, giữ đúng tham số4MiB qua tap/replay, usage và release; không đổi production consumer. Chưa rollout.
 
 ## Contract
 `first_observed_semantic_ms` đo nội dung thấy trong bộ đệm mà không gia hạn deadline và không đánh dấu semantic commit.

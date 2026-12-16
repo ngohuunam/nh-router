@@ -1,6 +1,8 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.35-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.36-greenfield`)
 
-**Phiên bản hiện hành `0.8.35` (2026-12-16).** [SSE HTTP/2 theo Error Script](../docs/investigations/cases/INV-20261216-002-cflai-http2-script-stop.md): shared evidence nhận chính xác `upstream_http2_stream_error`; guard không ép dừng lỗi relay này trước commit. Giữ bảng `5xx`/custom rule, cache identity và các giới hạn hiện hữu.
+**Phiên bản hiện hành `0.8.36` (2026-12-16).** [Trần byte bộ đệm](../docs/investigations/cases/INV-20261216-004-cflai-buffer-byte-limit.md): `L2_domain/stream_recovery_policy` định nghĩa `DEFAULT_BUFFER_MAX_BYTES = 256 * 1024 * 1024`; hồ sơ stream, nhánh legacy và xem trước cùng dùng mặc định 256 MiB. Giá trị cấu hình tường minh và cách cộng byte upstream/đầu ra qua các lần thử giữ nguyên; không đổi Error Script, guard, cache identity hoặc ranh giới commit.
+
+**Bản trước `0.8.35` (2026-12-16).** [SSE HTTP/2 theo Error Script](../docs/investigations/cases/INV-20261216-002-cflai-http2-script-stop.md): shared evidence nhận chính xác `upstream_http2_stream_error`; guard không ép dừng lỗi relay này trước commit. Giữ bảng `5xx`/custom rule, cache identity và các giới hạn hiện hữu.
 
 **Bản trước `0.8.34` (2026-12-16).** [HTTP 404/405 theo Error Script](../docs/investigations/cases/INV-20261216-001-cflai-404-next-leg.md): classifier không ép `next_leg`; guard stream và adapter buffered cũ chuyển quyền quyết định cho nhóm `4xx` hoặc custom rule. Không thêm chính sách định tuyến ẩn ngoài bảng kịch bản. Giữ giới hạn byte/thời gian/lượt gửi và chốt sau commit.
 
@@ -314,6 +316,10 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **v0.5.15 Users** | `L1_persistence` | 129 | `L1_persistence/ui_users_store` | `test_L1_ui_users_store.py` | `APPROVED` (`224L`, `6/6`) |
 | **v0.5.15 Users** | `L4b_http` | 130 | `L4b_http/http_ui_users` | `test_L4b_http_ui_users.py` | `APPROVED` (`90L`, `4/4`) |
 
+
+### Kiểm chứng `0.8.36` (2026-12-16)
+
+Tăng mặc định byte `8 → 256 MiB`: 6 ca mới RED trước sửa; cụm chính/caller 151 ca chức năng PASS. Lần tích hợp có 174 PASS và một lỗi B9 do định dạng biên nhận hai ATOM replay có sẵn; đã chạy lại replay 82 PASS và chuẩn hóa biên nhận. B1–B9/design-version kiểm lại đạt `24 passed, 1 deselected`; B10 loại vì đồng bộ version UI bắt buộc. Stream công cụ rawSSE>8MiB hoàn tất và giữ nguyên tham số ở tap/replay; boundary256MiB và override nhỏ vẫn chặn đúng. Web build222modules, Vitest49files/261tests. Các atom sửa source giữ `IMPLEMENTED` chờ B10 trên cây sạch. [Cơ sở, kết quả và giới hạn](../docs/investigations/cases/INV-20261216-004-cflai-buffer-byte-limit.md#bản-vá-0836--tăng-mặc-định-theo-yêu-cầu-người-dùng). Chưa rollout.
 
 ### Kiểm chứng `0.8.35` (2026-12-16)
 

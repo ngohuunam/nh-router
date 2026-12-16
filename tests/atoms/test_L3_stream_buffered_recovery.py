@@ -61,3 +61,45 @@ async def test_profile_buffer_read_timeout_is_not_a_local_limit():
         client_caps=resolve_client_capabilities('openai_responses'), bridge_to_json=False, recovery=buffer)
     assert result.error_class == 'timeout' and buffer.limit is None
     assert released['n'] == 1 and not result.chunks and buffer.client_bytes == 0
+
+
+@pytest.mark.parametrize('tap', [False, True])
+async def test_default_buffer_completes_tool_stream_beyond_old_eight_mib(tap):
+    import json
+    from dataclasses import replace
+    from app.atoms.L3_protocol_bridge.stream_recovery_budget import StreamBuffer
+
+    frames = []
+
+    def emit(kind, **fields):
+        body = {'type': kind, 'sequence_number': len(frames), **fields}
+        frames.append(('event: ' + kind + '\ndata: ' + json.dumps(body, separators=(',', ':')) + '\n\n').encode())
+
+    item = {'id': 'fc_long', 'type': 'function_call', 'call_id': 'call_long', 'name': 'pb_tool', 'arguments': ''}
+    emit('response.created', response={'id': 'r_long', 'model': 'gpt-5', 'status': 'in_progress'})
+    emit('response.output_item.added', output_index=0, item=item)
+    pieces = ['{"text":"'] + ['x' * 8192] * 512 + ['"}']
+    for piece in pieces:
+        emit('response.function_call_arguments.delta', item_id=item['id'], output_index=0, delta=piece)
+    arguments = ''.join(pieces)
+    emit('response.function_call_arguments.done', item_id=item['id'], output_index=0, arguments=arguments)
+    emit('response.output_item.done', output_index=0, item={**item, 'arguments': arguments})
+    emit('response.completed', response={'id': 'r_long', 'model': 'gpt-5', 'status': 'completed',
+        'usage': {'input_tokens': 100, 'output_tokens': 20, 'total_tokens': 120}})
+    assert sum(map(len, frames)) > 8 * 1024 * 1024
+    stream, released, _ = _make_open_stream(chunks=frames, up_proto='openai_responses', src_proto='openai_responses',
+        payload={'model': 'gpt-5', 'input': 'synthetic', 'stream': True})
+    if not tap:
+        stream.effective_tx = replace(stream.effective_tx, tool_alias_map={'pb_tool': 'tool'})
+    buffer = StreamBuffer()
+    result = await consume_upstream_stream(stream, src_proto='openai_responses', session_id='s', sidecar=None,
+        client_caps=resolve_client_capabilities('openai_responses'), bridge_to_json=False, recovery=buffer)
+    assert result.ok and result.terminal_error is None and buffer.limit is None
+    assert result.usage.input_tokens == 100 and result.usage.output_tokens == 20
+    assert buffer.upstream_bytes + buffer.output_bytes > 8 * 1024 * 1024
+    assert buffer.output_bytes == buffer.client_bytes == sum(map(len, result.chunks)) and released['n'] == 1
+    events = [json.loads(line[6:]) for chunk in result.chunks for line in chunk.decode().splitlines()
+        if line.startswith('data: {')]
+    done = next(event['item'] for event in events if event.get('type') == 'response.output_item.done')
+    assert json.loads(done['arguments']) == {'text': 'x' * (8192 * 512)}
+    assert done['name'] == ('pb_tool' if tap else 'tool')

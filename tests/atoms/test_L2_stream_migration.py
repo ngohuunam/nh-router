@@ -53,3 +53,12 @@ def test_admin_limits_precede_profile_and_toggle():
     limits = view['after']
     assert (limits['source'], limits['first_s'], limits['max_dispatches']) == ('env:operator', 45, 1)
     assert limits['max_bytes'] == 4096 and limits['attempt_cap_s'] == 60
+
+
+def test_profile_and_legacy_preview_share_larger_byte_default():
+    from app.atoms.L2_domain.stream_migration import effective_streams
+    for override in ({'enabled': True}, {'enabled': True, 'stream': {'mode': 'buffered'}}):
+        policy = resolve_policy('{}', 'c', override)[0]
+        view = effective_streams('c', ROUTES, (), policy)
+        assert view[0]['max_bytes'] == 256 * 1024 * 1024
+        assert view[1]['max_bytes'] == (256 * 1024 * 1024 if policy.stream else None)

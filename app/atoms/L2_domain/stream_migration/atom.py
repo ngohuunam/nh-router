@@ -9,7 +9,9 @@ from collections.abc import Iterator
 from math import isfinite
 
 from app.atoms.L2_domain.continuity_policy import ContinuityPolicy, StreamDelivery
-from app.atoms.L2_domain.stream_recovery_policy import StreamRecoveryPolicy, select_stream_recovery_policy
+from app.atoms.L2_domain.stream_recovery_policy import (
+    DEFAULT_BUFFER_MAX_BYTES, StreamRecoveryPolicy, select_stream_recovery_policy,
+)
 
 Route = tuple[str, str | None, int | None]
 Rules = tuple[StreamRecoveryPolicy, ...]
@@ -53,7 +55,7 @@ def _limits(p: ContinuityPolicy, route: Route, rule: StreamRecoveryPolicy | None
     cap = p.cap(pid, lid or '')
     return dict(mode='buffered' if buffered else 'direct', source=source, first_s=first, max_dispatches=dispatches,
                 attempt_cap_s=cap if isfinite(cap) else None, provider_cap_s=p.providers.get(pid), leg_cap_s=p.legs.get(lid or ''),
-                max_bytes=rule.max_bytes if rule else (8 * 1024 * 1024 if buffered else None),
+                max_bytes=rule.max_bytes if rule else (DEFAULT_BUFFER_MAX_BYTES if buffered else None),
                 user_inactive='stop' if rule else 'error_script')
 
 

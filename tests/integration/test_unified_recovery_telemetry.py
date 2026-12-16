@@ -78,7 +78,16 @@ async def test_stream_error_keeps_client_protocol_and_omits_message_in_db(tmp_pa
 
 
 @pytest.mark.parametrize('expected,status', [('router_deadline', 504), ('buffer_byte_limit', 502)])
-async def test_buffer_limit_precedes_script_stop(tmp_path, expected, status):
+async def test_buffer_limit_precedes_script_stop(tmp_path, monkeypatch, expected, status):
+    from app.atoms.L3_protocol_bridge import stream_and_response_bridge
+    original = stream_and_response_bridge.atom.resolve_stream_recovery
+
+    def smaller_buffer(*args, **kwargs):
+        buffer = original(*args, **kwargs)
+        buffer.max_bytes = 8 * 1024 * 1024
+        return buffer
+
+    monkeypatch.setattr(stream_and_response_bridge.atom, 'resolve_stream_recovery', smaller_buffer)
     now = 0
 
     class Limited(TrackedStream):

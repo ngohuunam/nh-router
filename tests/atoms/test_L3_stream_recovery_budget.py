@@ -164,7 +164,7 @@ def test_provider_toggle_strict_boolean_and_first_eligible(monkeypatch, record_t
     assert (budget is not None) is expected
     if budget is not None:
         assert budget.policy.leg_ids == ('eligible',)
-        assert (budget.policy.max_bytes, budget.policy.max_duration_s, budget.policy.max_retries) == (8388608, 240, 1)
+        assert (budget.policy.max_bytes, budget.policy.max_duration_s, budget.policy.max_retries) == (268435456, 240, 1)
     assert resolve_stream_recovery(ExecutionOptions(), 'any-client', selection, False) is None
 
 
@@ -283,6 +283,21 @@ async def test_profile_buffer_counts_http_errors_and_disables_rc11():
 
     await bounded_send(send, buffer, None, 'url', {}, {}, recovery_fn=object())
     assert buffer.upstream_bytes == 101
-    buffer.add_output(8 * 1024 * 1024 - 101)
+    buffer.add_output(buffer.max_bytes - 101)
     result = await bounded_send(send, buffer, None, 'url', {}, {})
     assert result[1] == 502 and result[4].code == 'buffer_byte_limit'
+
+
+@pytest.mark.parametrize('legacy', [False, True])
+def test_default_wire_byte_boundary_without_allocating_large_payloads(legacy):
+    from app.atoms.L3_protocol_bridge.stream_recovery_budget import StreamBuffer
+    buffer = StreamRecoveryBudget(StreamRecoveryPolicy('default', global_default=True)) if legacy else StreamBuffer()
+    assert buffer.max_bytes == 256 * 1024 * 1024
+    buffer.add_upstream(8 * 1024 * 1024)
+    buffer.add_output(1)
+    assert buffer.limit is None
+    buffer.add_output(buffer.max_bytes - buffer.upstream_bytes - buffer.output_bytes)
+    assert buffer.upstream_bytes + buffer.output_bytes == buffer.max_bytes and buffer.limit is None
+    with pytest.raises(StreamRecoveryLimit) as caught:
+        buffer.add_upstream(1)
+    assert caught.value.code == 'buffer_byte_limit'

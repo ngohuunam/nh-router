@@ -5,11 +5,11 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_stream_recovery_budget.py
-Verified At: 2026-12-16 12:31 Asia/Saigon
-Passed: cụm hồi quy `120/120` (ngoại tuyến, gồm test atom; chưa rollout). Shared-clock regression is in `test_L3_continuity_route.py`.
+Verified At: 2026-12-16 Asia/Saigon
+Passed: `119/119` trong cụm 7 file byte-policy/migration/buffered/bridge/telemetry (tập con của 174 ca PASS ở lần chạy tích hợp). Kiểm bằng trần256MiB và vượt1byte không cấp phát payload lớn; cap tường minh tiếp tục có hiệu lực. Chờ B10 trên cây tích hợp sạch sau đồng bộ version UI; chưa rollout. Shared-clock regression is in `test_L3_continuity_route.py`.
 
 ## Contract
-P07 dùng `StreamBuffer` cho hồ sơ mới. Chỉ đếm tổng byte upstream và output qua mọi attempt (tối đa 8 MiB), theo dõi byte công bố và lỗi giới hạn. `RequestBudget` và `RouteGuard` quản lý toàn bộ thời gian và số lần gửi. `StreamRecoveryBudget` kế thừa bộ đếm để giữ tương thích với policy cũ.
+P07 dùng `StreamBuffer` cho hồ sơ mới. Chỉ đếm tổng byte upstream và output qua mọi attempt (mặc định 256 MiB từ 0.8.36), theo dõi byte công bố và lỗi giới hạn. Dùng chung `DEFAULT_BUFFER_MAX_BYTES` với policy/preview; bằng trần vẫn hợp lệ, vượt một byte trả `buffer_byte_limit`. `RequestBudget` và `RouteGuard` quản lý toàn bộ thời gian và số lần gửi. `StreamRecoveryBudget` kế thừa bộ đếm để giữ tương thích với policy cũ.
 
 Request-wide `StreamRecoveryBudget` tracks monotonic deadline, cumulative upstream/translated bytes, dispatched attempts and one sticky retry per `(leg_id, cred_id)`. Typed IO (actual loose callback annotations retained):
 
@@ -29,7 +29,7 @@ StagedSidecar.delete(self, key: str) -> None
 StagedSidecar.apply(self) -> None
 ```
 
-`options` is `ExecutionOptions`, `selection` is `RouteSelection`, and `enabled` is the streaming flag. Selection uses the first static/runtime-gated candidate with provider and usable credential, including a cache guard check. Explicit tuples override environment and profile settings. `()` disables recovery. With `None`, a matching environment policy has precedence, followed by the explicit `stream` profile. Only if both are absent does strict `provider.extra.buffered_stream_recovery is True` select 8 MiB, 240 seconds and one extra dispatch. `extra.buffered_stream_max_duration_s` overrides that duration with an integer from 1 to 3600. Missing or malformed legacy values use 240 seconds. `prepare` is `prepare_attempt_wire` and `send` is `send_upstream_attempt`, with its result tuple preserved. `cls`/`script` are `FailureClassification`/error-script data. `StagedSidecar` wraps a sidecar store or `None`, isolating parser writes until completion, EOF and close all succeed. [Full contract](../../../../docs/backend/STREAM-RECOVERY.md).
+`options` is `ExecutionOptions`, `selection` is `RouteSelection`, and `enabled` is the streaming flag. Selection uses the first static/runtime-gated candidate with provider and usable credential, including a cache guard check. Explicit tuples override environment and profile settings. `()` disables recovery. With `None`, a matching environment policy has precedence, followed by the explicit `stream` profile. Only if both are absent does strict `provider.extra.buffered_stream_recovery is True` select 256 MiB, 240 seconds and one extra dispatch. `extra.buffered_stream_max_duration_s` overrides that duration with an integer from 1 to 3600. Missing or malformed legacy values use 240 seconds. `prepare` is `prepare_attempt_wire` and `send` is `send_upstream_attempt`, with its result tuple preserved. `cls`/`script` are `FailureClassification`/error-script data. `StagedSidecar` wraps a sidecar store or `None`, isolating parser writes until completion, EOF and close all succeed. [Full contract](../../../../docs/backend/STREAM-RECOVERY.md).
 
 When a request continuity budget exists, `resolve_stream_recovery` passes its monotonic clock through to the buffered deadline, so both paths measure the same request timeline.
 

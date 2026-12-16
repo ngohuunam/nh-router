@@ -68,10 +68,19 @@ async def test_only_completion_counts_as_content(tmp_path, elapsed):
 
 
 @pytest.mark.parametrize('over', [0, 1])
-async def test_eight_mib_including_previous_http_failure(tmp_path, over):
+async def test_explicit_byte_boundary_including_previous_http_failure(tmp_path, monkeypatch, over):
+    from app.atoms.L3_protocol_bridge import stream_and_response_bridge
+    original = stream_and_response_bridge.atom.resolve_stream_recovery
+    limit = 8 * 1024 * 1024
+
+    def smaller_buffer(*args, **kwargs):
+        buffer = original(*args, **kwargs)
+        buffer.max_bytes = limit
+        return buffer
+
+    monkeypatch.setattr(stream_and_response_bridge.atom, 'resolve_stream_recovery', smaller_buffer)
     # Tap passes SSE verbatim. The previous HTTP failure contributes upstream bytes only.
     frames = response_frames(marker='OK', success=True, tools=True)
-    limit = 8 * 1024 * 1024
     error = b'{"error":{"message":"server error"}}' + b' ' * over
     padding = limit // 2 - sum(map(len, frames)) - len(error) // 2
     frames.insert(0, b':' + b'x' * (padding - 3) + b'\n\n')

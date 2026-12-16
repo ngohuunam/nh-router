@@ -11,12 +11,15 @@ import re
 from dataclasses import dataclass
 
 
+DEFAULT_BUFFER_MAX_BYTES = 256 * 1024 * 1024
+
+
 @dataclass(frozen=True, slots=True)
 class StreamRecoveryPolicy:
     name: str
     client_ids: tuple[str, ...] = ()
     leg_ids: tuple[str, ...] = ()
-    max_bytes: int = 8 * 1024 * 1024
+    max_bytes: int = DEFAULT_BUFFER_MAX_BYTES
     max_duration_s: float = 120.0
     max_retries: int = 1
     provider_ids: tuple[str, ...] = ()

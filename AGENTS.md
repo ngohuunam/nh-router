@@ -1,6 +1,8 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Phiên bản hiện hành `0.8.35` (2026-12-16).** [SSE HTTP/2 theo Error Script](docs/investigations/cases/INV-20261216-002-cflai-http2-script-stop.md): nhận chính xác `upstream_http2_stream_error` là relay 502 trước commit; bảng `5xx` và custom rule quyết định hành động. Giữ guard unknown, ưu tiên denial, cache identity, ngân sách và chốt sau commit.
+**Phiên bản hiện hành `0.8.36` (2026-12-16).** [Trần byte bộ đệm](docs/investigations/cases/INV-20261216-004-cflai-buffer-byte-limit.md): tăng mặc định từ 8 MiB lên 256 MiB (`268435456` byte), dùng chung `DEFAULT_BUFFER_MAX_BYTES` cho hồ sơ stream, nhánh legacy và xem trước. Giữ giới hạn tường minh, cách cộng byte qua các lần thử, Error Script, guard, cache identity và ranh giới commit.
+
+**Bản trước `0.8.35` (2026-12-16).** [SSE HTTP/2 theo Error Script](docs/investigations/cases/INV-20261216-002-cflai-http2-script-stop.md): nhận chính xác `upstream_http2_stream_error` là relay 502 trước commit; bảng `5xx` và custom rule quyết định hành động. Giữ guard unknown, ưu tiên denial, cache identity, ngân sách và chốt sau commit.
 
 **Bản trước `0.8.34` (2026-12-16).** [HTTP 404/405 theo kịch bản đã lưu](docs/investigations/cases/INV-20261216-001-cflai-404-next-leg.md): xóa classifier ép `next_leg`; nhóm `4xx` và custom rules quyết định hành động trong direct/buffered mới/cũ. Preset `standard` là `stop`; cấu hình retry/next_key được thực thi. Không thêm chính sách định tuyến ẩn ngoài bảng kịch bản. Giữ giới hạn và ranh giới commit hiện hữu.
 

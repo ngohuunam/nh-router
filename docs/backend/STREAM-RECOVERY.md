@@ -1,4 +1,6 @@
-# Terminal SSE và buffered recovery — nh-router 0.8.12
+# Terminal SSE và buffered recovery — nh-router 0.8.36
+
+Từ 0.8.36, mặc định byte của hồ sơ client, policy quản trị thiếu `max_bytes`, cờ provider cũ và preview là **256 MiB (`268435456` byte)**, gấp 32 lần mức 8 MiB trước đó. `DEFAULT_BUFFER_MAX_BYTES` là nguồn chung. Đây là cap tài nguyên nội bộ router, không phải giới hạn của SSE/OpenAI hoặc số đo RAM. Đếm byte upstream + SSE sau dịch qua mọi attempt; cấu hình `max_bytes` tường minh vẫn giữ nguyên. [Cơ sở và giới hạn kiểm chứng](../investigations/cases/INV-20261216-004-cflai-buffer-byte-limit.md#bản-vá-0836--tăng-mặc-định-theo-yêu-cầu-người-dùng).
 
 Từ 0.8.12, `openai_low_cache_paused` trước commit có thể chuyển tuyến theo Error Script trong ngân sách hiện có. Sau heartbeat, lỗi cuối đi qua SSE. Sau khi đã phát nội dung, router không ghép thêm câu trả lời. Luồng live Responses dừng ở ranh giới terminal hợp lệ đầu tiên, giữ nguyên `response.incomplete`. Bộ đệm vẫn xác minh đến EOF khi thành công. `first_observed_semantic_ms` đo nội dung thấy trước khi xả, `downstream_commit_ms` đo lúc bridge công bố dữ liệu. Xem [phân tích và ma trận kiểm thử](../investigations/cases/INV-20261214-004-dsh-replay.md).
 
@@ -23,7 +25,7 @@ Auth/quota/policy/invalid-request được ưu tiên phân loại trước serve
 Cấu hình thuộc router, không thuộc Harness. Ví dụ cho môi trường router mới, không chạy thay đổi này trên process live trong phiên sửa:
 
 ```powershell
-$env:NH_STREAM_RECOVERY_POLICIES = '[{"name":"responses-buffered","client_ids":["client-id-can-bao-ve"],"leg_ids":["leg-id-dich"],"max_bytes":8388608,"max_duration_s":120,"max_retries":1}]'
+$env:NH_STREAM_RECOVERY_POLICIES = '[{"name":"responses-buffered","client_ids":["client-id-can-bao-ve"],"leg_ids":["leg-id-dich"],"max_bytes":268435456,"max_duration_s":120,"max_retries":1}]'
 ```
 
 **Phạm vi lỗi và hạn chế cấu hình (đính chính2026-12-11, cập nhật 0.8.0):** lỗi transient sau content boundary không phụ thuộc client/leg IDs. Cơ chế classifier/buffer/retry dùng chung; scope nhỏ chỉ là công cụ canary/override. Từ 0.8.0 có thêm policy toàn cục: đúng một policy được phép khai báo `"global": true` (không kèm scope nào), dùng làm fallback sau khi đã xét mọi policy khớp scope. Vẫn không nhận `*` và vẫn từ chối khi vừa có scope vừa `global: true`; xem §9.1 cho precedence đầy đủ. Hướng mở rộng cho mọi đường streaming vẫn cần nghiệm thu từng đường IO/client. Xem [INV-20261211-004 §6](../investigations/cases/INV-20261211-004-xing9-transient-failure-harness-interruption.md#6-phán-quyết-đề-xuất-hướng-xử-lý--giải-pháp--hành-động-đã-thực-hiện). Budget240s tính từ một ca27s không đủ cho failure330s; không coi đó là sizing chung.
@@ -35,7 +37,7 @@ $env:NH_STREAM_RECOVERY_POLICIES = '[{"name":"responses-buffered","client_ids":[
 | `name` | bắt buộc | identifier 1–64 ký tự, tên duy nhất |
 | `client_ids`, `leg_ids`, `provider_ids` | `[]` | exact ID, không trùng/trống/wildcard hoặc khoảng trắng đầu/cuối; cần ít nhất một scope **hoặc** `global: true`, không cả hai |
 | `global` | `false` | boolean; đúng một policy toàn cục, là fallback sau khi không policy nào khớp scope |
-| `max_bytes` | 8 MiB | integer 1..256 MiB; cộng bytes upstream và bytes SSE đã dịch, qua mọi attempt |
+| `max_bytes` | 256 MiB | integer 1..256 MiB; cộng bytes upstream và bytes SSE đã dịch, qua mọi attempt |
 | `max_duration_s` | 120 cho policy quản trị | hữu hạn, >0 và ≤3600, tính chung cho prepare/HTTP/consume/retry/fallback. Công tắc provider dùng mặc định 240 giây theo §2.1 |
 | `max_retries` | 1 | integer 0..4; số lượt dispatch thêm tối đa, gồm retry và fallback |
 
@@ -51,7 +53,7 @@ Khi bật, **Thời gian đệm tối đa (giây)** nhận số nguyên 1–3600
 nhctl provider update <provider-id> --extra-json '{"buffered_stream_max_duration_s":240}'
 ```
 
-Router xét provider của candidate streaming đầu tiên đủ điều kiện. Tổng dữ liệu upstream và SSE đã dịch bị giới hạn ở 8 MiB. Thời gian tính chung cho toàn bộ quá trình, gồm tối đa một lần gọi thêm, thường là retry cùng `(leg_id, cred_id)`. Hạn request ngắn hơn vẫn có hiệu lực. Giữ nguyên payload và chế độ buffered qua retry/fallback. Router chờ completion hợp lệ trước khi phát nội dung hoặc tool output. Việc thử lại có thể tăng thời gian chờ và chi phí kể cả khi attempt lỗi không có usage.
+Router xét provider của candidate streaming đầu tiên đủ điều kiện. Tổng dữ liệu upstream và SSE đã dịch mặc định bị giới hạn ở 256 MiB từ 0.8.36 (trước đó 8 MiB). Thời gian tính chung cho toàn bộ quá trình, gồm tối đa một lần gọi thêm, thường là retry cùng `(leg_id, cred_id)`. Hạn request ngắn hơn vẫn có hiệu lực. Giữ nguyên payload và chế độ buffered qua retry/fallback. Router chờ completion hợp lệ trước khi phát nội dung hoặc tool output. Việc thử lại có thể tăng thời gian chờ và chi phí kể cả khi attempt lỗi không có usage.
 
 Precedence (0.8.0): policy khớp chính xác `provider_ids` + `leg_ids` + `client_ids` trước → một policy `global: true` → strict `true` trên `provider.extra.buffered_stream_recovery` → không buffer. `ExecutionOptions.stream_recovery_policies` dạng tuple nội bộ được ưu tiên cao hơn: tuple rỗng tắt recovery, tuple có policy là override; `None` mới xét env rồi provider. Non-stream requests không bật bằng toggle. Hạn chế Codex OAuth, upstream non-stream, disconnect/deadline, không-heartbeat và rollout vẫn theo các mục dưới; không có config/runtime live nào được tự bật bởi UI save ngoài hành vi catalog tiêu thụ snapshot mới.
 
@@ -275,7 +277,7 @@ Route loop: `error.code == "request_loop_detected"` với `http_status` ∈ {0, 
 
 ### 9.3 Ngân sách dùng chung
 
-Buffered nằm dưới `RequestBudget` của request: deadline còn lại là `min(request budget, policy max_duration_s)`. Timeout attempt buffered cũng bị kẹp theo ngân sách chung, nên buffered không thể vượt qua mốc first-content của router. `max_bytes` 8 MiB (upstream + output), `max_retries` 1 (tối đa 2 dispatch) giữ nguyên default; không nới.
+Buffered nằm dưới `RequestBudget` của request: deadline còn lại là `min(request budget, policy max_duration_s)`. Timeout attempt buffered cũng bị kẹp theo ngân sách chung, nên buffered không thể vượt qua mốc first-content của router. `max_bytes` mặc định là 256 MiB từ 0.8.36 (8 MiB ở mốc 0.8.0); `max_retries` 1 (tối đa 2 dispatch) của policy cũ giữ nguyên.
 
 ### 9.4 Không đổi
 
@@ -311,6 +313,6 @@ Trường `stream` trong `NH_SESSION_CONTINUITY` đánh dấu hồ sơ mới. V�
 - Giữ thứ tự chọn hồ sơ `client > env_client > env_default > system`. Override client cũ thay toàn bộ hồ sơ môi trường. P07 chỉ đọc trường mới từ cấu hình runtime hoặc snapshot trong RAM. Lưu và xem trước thuộc P09.
 - Với request stream, tuple `ExecutionOptions.stream_recovery_policies` tường minh vẫn có ưu tiên cao nhất. Khi không truyền tuple, quy tắc `NH_STREAM_RECOVERY_POLICIES` khớp giữ cơ chế tương thích và các trần riêng theo P03. Tiếp theo mới xét `stream`, cuối cùng là công tắc provider. Bridge chốt chế độ một lần sau gate và kiểm tra credential. Chuyển tuyến giữ chế độ đã chọn. JSON giữ nguyên.
 - Hồ sơ mới đang bật dùng nhánh lỗi P06. `RequestBudget` tính thời gian từ ingress và đếm lượt gửi thật. `RouteGuard` áp dụng trần provider/leg và phần dự phòng. Bộ đệm mới không đặt thêm trần thời gian hay lượt. Dữ liệu đang giữ không gia hạn chờ nội dung đầu tiên. RC11 tắt khi giữ kết quả.
-- Tổng byte upstream đã đọc và đầu ra đã dịch của mọi lần thử được phép bằng 8 MiB. Vượt một byte trả `buffer_byte_limit` (502), không phát dở. Sidecar chỉ được ghi sau completion, EOF và đóng thành công trong hạn. Đường chuẩn bị không hỗ trợ SSE hoặc dùng Codex OAuth đồng bộ trả 400 trước khi gửi.
+- Tổng byte upstream đã đọc và đầu ra đã dịch của mọi lần thử được phép bằng 256 MiB từ 0.8.36 (8 MiB tại mốc P07 ban đầu). Vượt một byte trả `buffer_byte_limit` (502), không phát dở. Sidecar chỉ được ghi sau completion, EOF và đóng thành công trong hạn. Đường chuẩn bị không hỗ trợ SSE hoặc dùng Codex OAuth đồng bộ trả 400 trước khi gửi.
 
 Chạy lại bằng `python.exe -m pytest -q tests/integration/test_continuity_incident.py tests/integration/test_unified_recovery_bridge.py`. Các ca dùng đồng hồ giả, SQLite tạm và `MockTransport`. Bài kiểm tra thiếu SSE mô phỏng kết quả chuẩn bị wire không streaming.

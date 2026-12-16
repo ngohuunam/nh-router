@@ -4,6 +4,13 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [Unreleased]
 
+## [0.8.36] — 2026-12-16
+
+- Tăng trần byte bộ đệm mặc định từ 8 MiB lên 256 MiB (`268435456` byte, gấp 32 lần), dùng chung `DEFAULT_BUFFER_MAX_BYTES` trong `L2_domain/stream_recovery_policy` cho hồ sơ stream, nhánh legacy và xem trước ([INV-20261216-004](docs/investigations/cases/INV-20261216-004-cflai-buffer-byte-limit.md)). Giới hạn tường minh vẫn thắng mặc định.
+- 256 MiB là trần vận hành để cân bằng khả năng giữ stream lớn và tài nguyên; bộ đếm cộng byte SSE từ upstream và byte đầu ra qua mọi lần thử, không đo RAM và không phải giới hạn do giao thức quy định. Giữ guard dừng khi chạm trần, Error Script, routing, cache identity, thời hạn/lượt gửi và ranh giới commit.
+- Đồng bộ metadata backend/Web/native `0.8.36`. Cụm chính/caller đạt `151` ca chức năng và `23` ca guard PASS, vướng một lỗi định dạng B9 trong hai ATOM replay có sẵn. Chuẩn hóa biên nhận sau khi chạy lại replay `82 passed`; guard B1–B9/design-version kiểm lại đạt `24 passed, 1 deselected` (B10 loại vì đồng bộ version UI bắt buộc). Web build đạt `222` modules; bundle nhúng `0.8.36`, không còn `0.8.35`. Vitest đạt `49 files / 261 tests`.
+- Chưa có raw stream để chứng minh 256 MiB bảo đảm phục hồi request thực tế trong hồ sơ điều tra. Chưa rollout, kiểm upstream/browser live hoặc build executable native.
+
 ## [0.8.35] — 2026-12-16
 
 - Nhận chính xác `code=upstream_http2_stream_error` là lỗi relay `502/server_error` trong bộ phân loại chung ([INV-20261216-002](docs/investigations/cases/INV-20261216-002-cflai-http2-script-stop.md)). Trước commit, guard cho phép Error Script đã lưu thực thi retry cùng key, đổi key/leg hoặc stop. Giữ ưu tiên auth/quota/policy/invalid, chặn mã unknown, ranh giới commit và ngân sách hiện hữu.

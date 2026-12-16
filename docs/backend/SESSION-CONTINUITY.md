@@ -323,8 +323,9 @@ Chỉ hoạt động khi client tối thiểu có hợp đồng tường minh: h
 
 Giữ nguyên contract 0.7.7–0.7.15 và bổ sung: dùng chung `RequestBudget`, retry transient trước khi phát semantic, huỷ hoàn toàn dữ liệu attempt lỗi, chỉ phát output của attempt hoàn thành hợp lệ, sidecar chỉ commit attempt thành công (`StagedSidecar.apply()`), không replay tool từ attempt lỗi, không nhân usage/billing.
 
-- Hard cap = `min(global budget, policy.max_duration_s)`; `max_bytes` 8 MiB, `max_retries` 1 (dispatch tối đa 2) — giữ default, không nới tuỳ tiện.
+- Hard cap = `min(global budget, policy.max_duration_s)`; byte mặc định **256 MiB từ 0.8.36** (8 MiB trước đó), dùng chung `DEFAULT_BUFFER_MAX_BYTES` cho policy/hồ sơ/preview. Policy có `max_bytes` tường minh giữ nguyên; `max_retries` 1 (dispatch tối đa 2) của policy cũ không đổi.
 - Byte budget tính cả upstream và output; upstream byte lỗi cũng được tính.
+- Đây là cap tài nguyên do router đặt, không thuộc chuẩn giao thức và không đo RAM thực. Không cấp phát trước 256 MiB; RAM chỉ tăng khi dữ liệu đến, gồm cả canonical/sidecar ngoài bộ đếm. Mức mới tạo dư địa cho envelope SSE và retry, chưa chứng minh tải đồng thời cực đại. [Cơ sở](../investigations/cases/INV-20261216-004-cflai-buffer-byte-limit.md#bản-vá-0836--tăng-mặc-định-theo-yêu-cầu-người-dùng).
 - `buffer_time_limit`/`buffer_byte_limit`/`buffer_retry_limit` → terminal có kiểm soát, không silently downgrade sang live sau khi đã buffer một phần.
 - Buffered không dùng RC11 (`recovery_fn = lambda: None`): 400 invalid thật không được sửa payload.
 - Codex OAuth refresh đồng bộ và upstream không hỗ trợ SSE bị từ chối sớm (`buffer_unsupported_credential`, `buffer_requires_upstream_stream`).

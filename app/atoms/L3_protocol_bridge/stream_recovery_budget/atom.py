@@ -16,7 +16,7 @@ from app.atoms.L2_domain.error_script_evidence import classify_evidence
 from app.atoms.L2_domain.cache_pause import pause_remaining
 from app.atoms.L2_domain.session_continuity import RequestBudget
 from app.atoms.L2_domain.stream_recovery_policy import (
-    StreamRecoveryPolicy, parse_stream_recovery_policies, select_stream_recovery_policy,
+    DEFAULT_BUFFER_MAX_BYTES, StreamRecoveryPolicy, parse_stream_recovery_policies, select_stream_recovery_policy,
 )
 from app.config import get_settings
 
@@ -28,7 +28,7 @@ class StreamRecoveryLimit(RuntimeError):
 
 
 class StreamBuffer:
-    def __init__(self, max_bytes: int = 8 * 1024 * 1024) -> None:
+    def __init__(self, max_bytes: int = DEFAULT_BUFFER_MAX_BYTES) -> None:
         self.max_bytes = max_bytes
         self.upstream_bytes = 0
         self.output_bytes = 0

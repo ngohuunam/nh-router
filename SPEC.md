@@ -1,8 +1,10 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.8.35` (`v0.8.35-greenfield`)
+**Phiên bản:** `0.8.36` (`v0.8.36-greenfield`)
 
 **Cập nhật bản vá:** `2026-12-16`.
+
+**Bản vá 0.8.36.** [Trần byte bộ đệm](docs/investigations/cases/INV-20261216-004-cflai-buffer-byte-limit.md): mặc định hiện hành tăng từ 8 MiB lên 256 MiB (`268435456` byte). `DEFAULT_BUFFER_MAX_BYTES` trong `L2_domain/stream_recovery_policy` cấp cùng giá trị cho hồ sơ stream, nhánh legacy và xem trước. Giá trị cấu hình tường minh vẫn thắng mặc định. Bộ đệm tiếp tục cộng cả byte upstream và đầu ra của mọi lần thử; khi chạm trần vẫn dừng theo guard hiện hữu. Giữ Error Script, routing, cache identity, thời hạn, lượt gửi và ranh giới commit. Các mốc 8 MiB trong ghi chú phát hành cũ bên dưới là lịch sử.
 
 **Bản vá 0.8.35.** [SSE HTTP/2 theo Error Script](docs/investigations/cases/INV-20261216-002-cflai-http2-script-stop.md): bộ phân loại dùng chung nhận chính xác `code=upstream_http2_stream_error` là relay `502/server_error`. Trước commit, nhóm `5xx` và custom rule đã lưu quyết định retry, đổi key/leg hoặc dừng. Giữ ưu tiên auth/quota/policy/invalid, guard unknown, giới hạn và ranh giới commit.
 

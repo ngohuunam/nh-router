@@ -16,6 +16,15 @@ def test_default_live_and_selective_and_match():
     assert parse_stream_recovery_policies('[{"name":"test","client_ids":["c1"]}]')[0].name == 'test'
 
 
+def test_wire_byte_default_allows_long_streams_and_preserves_explicit_caps():
+    default, explicit = parse_stream_recovery_policies(json.dumps([
+        {'name': 'default', 'client_ids': ['c1']},
+        {'name': 'explicit', 'client_ids': ['c2'], 'max_bytes': 4096},
+    ]))
+    assert default.max_bytes == 256 * 1024 * 1024
+    assert explicit.max_bytes == 4096
+
+
 @pytest.mark.parametrize('patch', [
     {'name': ''}, {'client_ids': []}, {'client_ids': ['*']}, {'client_ids': 'c1'},
     {'max_bytes': True}, {'max_bytes': 0}, {'max_bytes': 1.2}, {'max_bytes': 268435457},

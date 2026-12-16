@@ -142,7 +142,7 @@ def test_migration_report_preserves_legacy_off_and_inheritance(clients, provider
             assert before['stream_source'] == 'provider_toggle'
             assert (before['first_s'], before['max_dispatches'], before['user_inactive']) == (duration or 240, 2, 'stop')
             assert before['attempt_cap_s'] == after['attempt_cap_s'] == 180
-            assert before['max_bytes'] == after['max_bytes'] == 8 * 1024 * 1024
+            assert before['max_bytes'] == after['max_bytes'] == 256 * 1024 * 1024
     converted = report['custom']['XING']['after']
     assert converted['stream_source'] == 'client_scope'
     assert (converted['first_s'], converted['max_dispatches'], converted['user_inactive']) == (285, 4, 'next_key')

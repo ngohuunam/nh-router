@@ -6,7 +6,7 @@ CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_replay_route.py
 Verified At: 2026-12-16 Asia/Saigon
-Passed: bước 5 đạt `382 passed, 1 deselected`; bước 7 trên `d07b114` (`0.8.34`) đạt `2840 passed, 1 deselected`, gồm test atom và B1–B9; B10 chạy riêng `1 passed`. Bước 8 đối chiếu trên `171d8d9` (`0.8.35`): source/test atom không đổi từ `d07b114`; không chạy lại full suite, chưa kiểm upstream thật.
+Passed: `82/82` trong cụm replay_route/replay_store chạy lại ngày 2026-12-16 (20.97s), chỉ chuẩn hóa định dạng biên nhận cho B9, không sửa code replay. Lịch sử: bước 5 đạt `382 passed, 1 deselected`; bước 7 trên `d07b114` (`0.8.34`) đạt `2840 passed, 1 deselected`, gồm test atom và B1–B9; B10 chạy riêng `1 passed`. Bước 8 đối chiếu trên `171d8d9` (`0.8.35`): source/test atom không đổi từ `d07b114`; không chạy lại full suite, chưa kiểm upstream thật.
 
 Kết quả cũ bước 4: cụm replay/store/ngân sách/issuer/guard đạt `200 passed, 1 deselected`; B10 khi đó loại do đồng bộ version UI. Bước 5–7 đã bổ sung integration và kiểm B10 trên cây tích hợp sạch, là cơ sở chuyển `APPROVED`. Lệnh và giới hạn lưu trong [kế hoạch](../../../../docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md). `atom.py` hiện 218 dòng.
 
