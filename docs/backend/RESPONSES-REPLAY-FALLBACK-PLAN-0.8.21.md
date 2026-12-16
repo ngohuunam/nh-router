@@ -1,10 +1,19 @@
 # Kế hoạch vá — Replay thất bại thì hạ cấp cold-resume
 
-**Trạng thái** `STEP5_VERIFIED` · Bước 5 hoàn tất ngày 2026-12-16: cụm GREEN và integration liên quan đạt; B10 được loại riêng vì ba tệp version/tài liệu trong `ui/` đã dirty trước bước này. Version `0.8.33` vẫn còn trong cây làm việc. Xem [bàn giao bước 5](#bàn-giao-bước-5--2026-12-16). Không chạy full suite, không kiểm chứng live, không commit. · **Ngày lập gốc:** 2026-12-15 · **Refresh:** 2026-12-16 · **Phiên gốc:** điều tra [INV-20261215-004](../investigations/cases/INV-20261215-004-dsh-summary-only-replay.md) / [INV-20261215-005](../investigations/cases/INV-20261215-005-zai-context.md)
-**Phiên bản đích:** `0.8.33` (chưa commit); tên tệp giữ hậu tố `0.8.21` như mốc lịch sử vì `0.8.21` đã dùng cho Logs và `0.8.22` đã dùng cho BUG-04
+**Trạng thái** `STEP7_VERIFIED` · Bước 7 hoàn tất ngày 2026-12-16 trên HEAD `d07b114` (`0.8.34`): full suite **2840 passed, 1 deselected**, B10 chạy riêng **1 passed**. Xem [bàn giao bước 7](#bàn-giao-bước-7--2026-12-16). Tiếp theo là bước 8; chưa kiểm chứng live. Phiên bước 7 chỉ ghi kết quả vào kế hoạch, không commit. · **Ngày lập gốc:** 2026-12-15 · **Refresh:** 2026-12-16 · **Phiên gốc:** điều tra [INV-20261215-004](../investigations/cases/INV-20261215-004-dsh-summary-only-replay.md) / [INV-20261215-005](../investigations/cases/INV-20261215-005-zai-context.md)
+**Phiên bản bản vá:** triển khai `0.8.32`, bổ sung `0.8.33`, đã tích hợp tại HEAD `0.8.34`; tên tệp giữ hậu tố `0.8.21` như mốc lịch sử vì `0.8.21` đã dùng cho Logs và `0.8.22` đã dùng cho BUG-04
 **Chủ sở hữu code dự kiến:** `app/config.py`, `L3_protocol_bridge/responses_replay`, `L3_protocol_bridge/replay_route`, `L2_domain/session_continuity` (chỉ thêm tham số `severity` cho `event()`)
 
 > Tài liệu này là **bản giao việc**, không phải đặc tả đã chốt. Phiên code phải tự kiểm chứng lại từng dòng code trên HEAD trước khi sửa. Số liệu DB dưới đây đo lại trên `data/nh_router.db` ngày 2026-12-16 bằng kết nối `mode=ro`; số liệu ngày 2026-12-15 giữ nguyên kèm nhãn để đối chiếu.
+
+### Bàn giao bước 7 · 2026-12-16
+
+- HEAD `d07b11474c93a709d1c4d4693b72e797c40e9fb0` (`0.8.34`), cây làm việc sạch lúc bắt đầu. Các thay đổi source/version của bước 4–6 đã được tích hợp trước phiên này; không sửa source và không cần nâng version trong phiên chỉ sửa tài liệu.
+- Chạy đúng lệnh §10-P7: `python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/ -k "not test_b10_ui_untouched"` — **2840 passed, 1 deselected** trong **1448.90s (0:24:08)**, exit code **0**. Bao gồm guard B1–B9, hồi quy replay/issuer/quota/pause/turn-limit, integration, 15 test đặc tả/version và E2E.
+- Chạy riêng `python.exe -m pytest -v tests/atoms/test_arch_guard.py::test_b10_ui_untouched` — **1 passed** trong **10.95s**, exit code **0**. `ui/` sạch ở lần kiểm này; lỗi B10 trong bàn giao bước 5 là trạng thái lịch sử. Lệnh P7 vẫn loại đúng một test theo kế hoạch, nên kết quả B10 được ghi riêng.
+- HEAD không đổi sau full suite. Khi chốt kết quả xuất hiện thay đổi ngoài phạm vi tại `docs/investigations/INDEX.md` và tệp mới `docs/investigations/cases/INV-20261216-002-cflai-http2-script-stop.md`; giữ nguyên các thay đổi đó. Phiên này chỉ sửa kế hoạch này, không làm bước 8, không kiểm upstream/live, không đổi cấu hình hay tiến trình phục vụ và không commit.
+- Sau khi cập nhật kế hoạch, `python.exe -m pytest -v tests/test_design_spec.py` đạt **15 passed** (`2.36s`); `git diff --check` sạch.
+- **Tiếp theo là bước 8:** đối chiếu và hoàn thiện tài liệu theo §10-P8 trên HEAD hiện tại; giữ số liệu lịch sử có nhãn, không dùng kết quả ngoại tuyến để khẳng định rollout hoặc chất lượng session dài đã được kiểm chứng.
 
 ### Bàn giao bước 4 · 2026-12-16
 
@@ -344,7 +353,7 @@ Không được `pytest.skip()`; exit 5 = FAIL. RED phải được chứng minh
 4. **[ĐẠT 2026-12-16]** Đối chiếu N2/N3 và `replay_store` với §5.2–5.4; sửa `ReplayRoute.context()` giữ mã lỗi của lần kiểm tra hạ cấp khi vẫn bị từ chối. Ca `missing_and_broken` nay giữ `invalid_tool_history`, 0 lần gửi, không event; cụm tập trung đạt **200 passed, 1 deselected**, atom store riêng đạt **14 ca**. Xem [bàn giao bước 4](#bàn-giao-bước-4--2026-12-16).
 5. **[ĐẠT 2026-12-16]** GREEN §7 + architecture B1–B9 và hồi quy BUG-01..04 liên quan issuer/replay/pause/quota: **382 passed, 1 deselected**. Probe riêng xác nhận gate chặn cold-resume đã hạ cấp và dry-run không dispatch/không phát event. B10 được chạy riêng nhưng không đạt do ba tệp version/tài liệu UI đã dirty trước bước 5; xem [bàn giao bước 5](#bàn-giao-bước-5--2026-12-16). Không chạy full suite bước 7.
 6. **[ĐẠT SỚM 2026-12-16 · kiểm lại sau bước 5 nếu có sửa source]** Bump patch lên `0.8.33` ở mọi nguồn §6 (gồm `desktop/flying-logs/Cargo.toml` và lockfile); build `ui/dist/`; `tests/test_design_spec.py` đạt **15 passed**, gồm kiểm version single source of truth. Đồng bộ sớm để tuân thủ quy tắc version ngay khi đã sửa source.
-7. `python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/ -k "not test_b10_ui_untouched"`; ghi riêng kết quả B10 nếu vướng thay đổi có sẵn của người dùng.
+7. **[ĐẠT 2026-12-16]** `python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/ -k "not test_b10_ui_untouched"` — **2840 passed, 1 deselected** (`1448.90s`), exit **0** trên HEAD `d07b114` (`0.8.34`). B10 chạy riêng **1 passed** (`10.95s`); xem [bàn giao bước 7](#bàn-giao-bước-7--2026-12-16).
 8. Cập nhật `docs/backend/SESSION-CONTINUITY.md` §4/bullet issuer/§14 + `LOGGING-SPEC.md` §3.3 + `ATOM.md` các atom đã chạm + mục phối hợp trong `ROUTING-FIX-PLAN-0.8.15.md` + `CHANGELOG.md` ở version đích.
 9. Viết hồ sơ `INV-YYYYMMDD-NNN` tiếp theo còn trống trong ngày làm việc nếu phát hiện mới trong lúc code (các số `INV-20261215-001..009` đã dùng hết); cập nhật `INDEX.md`.
 10. Không commit khi chưa được lệnh.
@@ -362,15 +371,18 @@ Không được `pytest.skip()`; exit 5 = FAIL. RED phải được chứng minh
 ## 11. Prompt mở phiên mới (copy-paste)
 
 ```
-Tiếp tục bước 7 trong docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md.
-Đọc bàn giao bước 5: cụm hồi quy offline đạt 382 passed, 1 deselected; B10 chạy
-riêng thất bại vì ba tệp version/tài liệu UI đã dirty trước bước 5. Bước 6 đã
-hoàn tất sớm ở version 0.8.33; bước 5 không sửa source, test spec/version đạt
-15 passed. Giữ nguyên mọi thay đổi có sẵn trong cây làm việc.
-Chạy full suite đúng lệnh §10-P7 và ghi kết quả thật, tách riêng giới hạn B10.
-Không làm phần cập nhật tài liệu bước 8 trong phiên một-bước này; chỉ ghi kết quả
-và prompt bàn giao vào kế hoạch. Không kiểm live, không thay đổi cấu hình hoặc
-tiến trình phục vụ, không commit. Nếu phải sửa source, tăng patch và đồng bộ lại.
+Tiếp tục bước 8 trong docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md.
+Đọc bàn giao bước 7: full suite đạt 2840 passed, 1 deselected; B10 chạy riêng
+đạt 1 passed trên HEAD d07b114 (0.8.34). Bản vá 0.8.32/0.8.33 đã được tích hợp.
+Kiểm tra HEAD và working tree mới nhất; giữ nguyên mọi thay đổi có sẵn, gồm
+hồ sơ điều tra/INDEX có thể đang được sửa ở phiên khác.
+Đối chiếu và cập nhật đúng §10-P8: SESSION-CONTINUITY.md, LOGGING-SPEC.md,
+ATOM.md các atom đã chạm, ROUTING-FIX-PLAN-0.8.15.md và CHANGELOG.md.
+Chỉ bổ sung phần còn thiếu hoặc sai trên HEAD hiện tại, không ghi đè lịch sử.
+Chạy tests/test_design_spec.py và git diff --check sau khi sửa tài liệu;
+ghi kết quả và prompt bàn giao vào kế hoạch. Không làm bước 9 trong phiên
+một-bước này, không kiểm live, không đổi cấu hình/tiến trình phục vụ, không commit.
+Nếu phải sửa source, tăng patch và đồng bộ lại theo quy tắc dự án.
 ```
 
 ---

@@ -1,6 +1,8 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Phiên bản hiện hành `0.8.34` (2026-12-16).** Web đồng bộ phiên bản với [bản vá HTTP 404/405 theo Error Script](../CHANGELOG.md#0834--2026-12-16). Chỉ đồng bộ package/lockfile và rebuild `ui/dist/`; giữ nguyên mã giao diện.
+**Phiên bản hiện hành `0.8.35` (2026-12-16).** Web đồng bộ phiên bản với [bản vá SSE HTTP/2](../CHANGELOG.md#0835--2026-12-16). Chỉ đồng bộ package/lockfile và rebuild `ui/dist/`; giữ nguyên mã giao diện.
+
+**Bản trước `0.8.34` (2026-12-16).** Web đồng bộ phiên bản với [bản vá HTTP 404/405 theo Error Script](../CHANGELOG.md#0834--2026-12-16). Chỉ đồng bộ package/lockfile và rebuild `ui/dist/`; giữ nguyên mã giao diện.
 
 **Bản trước `0.8.33` (2026-12-16).** Web đồng bộ phiên bản với [bản vá lỗi từ chối cold-resume](../CHANGELOG.md#0833--2026-12-16). Giữ nguyên mã giao diện; chỉ đồng bộ package/lockfile và rebuild `ui/dist/`.
 

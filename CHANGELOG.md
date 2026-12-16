@@ -4,6 +4,12 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [Unreleased]
 
+## [0.8.35] — 2026-12-16
+
+- Nhận chính xác `code=upstream_http2_stream_error` là lỗi relay `502/server_error` trong bộ phân loại chung ([INV-20261216-002](docs/investigations/cases/INV-20261216-002-cflai-http2-script-stop.md)). Trước commit, guard cho phép Error Script đã lưu thực thi retry cùng key, đổi key/leg hoặc stop. Giữ ưu tiên auth/quota/policy/invalid, chặn mã unknown, ranh giới commit và ngân sách hiện hữu.
+- Bổ sung regression direct/buffered × tap/replay × class/custom rule, retry(2) trên mỗi key rồi đổi leg, bảo toàn URL/header/payload của same-pair retry và loại bỏ nội dung/sidecar của attempt buffered lỗi. Đồng bộ backend/Web/native `0.8.35`; không đổi catalog hoặc tiến trình live.
+- Kiểm chứng: cụm chính/B1–B9/design-version `302 passed, 1 deselected` (B10 loại vì đồng bộ version UI bắt buộc), caller/recovery/commit/telemetry `245 passed`. Web build `222` modules, Vitest `49 files / 261 tests` PASS. Chưa rollout, kiểm upstream/browser live hoặc build executable native.
+
 ## [0.8.34] — 2026-12-16
 
 - Xóa nhánh `404/405 → force_next_leg` nằm ngoài bảng Error Script ([INV-20261216-001](docs/investigations/cases/INV-20261216-001-cflai-404-next-leg.md)). HTTP `404/405` nay thuộc `4xx` thông thường; nhóm `4xx` hoặc custom rule đã khớp quyết định retry, đổi key, đổi leg hay dừng. Preset `standard` giữ `4xx → stop`. Nếu cấu hình `retry(1) → next_key → next_leg`, mỗi key được retry một lần trước khi đi bước kế tiếp.

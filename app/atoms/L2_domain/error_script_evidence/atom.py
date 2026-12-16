@@ -22,7 +22,7 @@ _SERVER = re.compile(
 _TIMEOUT = re.compile(r'timeout|timed.out|deadline.exceeded', re.I)
 _LOOP = 'request_loop_detected'
 _TURN_LIMIT = 'session_turn_limit_exceeded'
-_RELAY = ('upstream_error', 'upstream_stream_read_error')
+_RELAY = ('upstream_error', 'upstream_stream_read_error', 'upstream_http2_stream_error')
 _FIELDS = ('code', 'type', 'status_code', 'status', 'http_status')
 
 

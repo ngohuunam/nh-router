@@ -1,8 +1,10 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.8.34` (`v0.8.34-greenfield`)
+**Phiên bản:** `0.8.35` (`v0.8.35-greenfield`)
 
 **Cập nhật bản vá:** `2026-12-16`.
+
+**Bản vá 0.8.35.** [SSE HTTP/2 theo Error Script](docs/investigations/cases/INV-20261216-002-cflai-http2-script-stop.md): bộ phân loại dùng chung nhận chính xác `code=upstream_http2_stream_error` là relay `502/server_error`. Trước commit, nhóm `5xx` và custom rule đã lưu quyết định retry, đổi key/leg hoặc dừng. Giữ ưu tiên auth/quota/policy/invalid, guard unknown, giới hạn và ranh giới commit.
 
 **Bản vá 0.8.34.** [HTTP 404/405 tuân theo Error Script](docs/investigations/cases/INV-20261216-001-cflai-404-next-leg.md): xóa nhánh classifier ép `next_leg`; hai status thuộc nhóm `4xx` thông thường. Bộ bảo vệ stream và adapter buffered cũ giữ nguyên kịch bản đã lưu, gồm custom rules, thay vì tự dừng hoặc đổi leg. Preset `standard` vẫn dùng `4xx → stop`; cấu hình `retry → next_key → next_leg` thực thi đúng thứ tự. Giữ các giới hạn gửi/thời gian/byte và ranh giới commit.
 

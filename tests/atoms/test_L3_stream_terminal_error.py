@@ -31,6 +31,7 @@ from app.atoms.L3_protocol_bridge.stream_terminal_error import (
     ({'code': 'upstream_stream_read_error', 'message': 'Upstream response stream was interrupted'}, 502, 'server_error'),
     ({'code': 'upstream_stream_read_error', 'message': 'Connection closed by peer'}, 502, 'server_error'),
     ({'code': 'upstream_stream_read_error', 'message': ''}, 502, 'server_error'),
+    ({'code': 'upstream_http2_stream_error', 'message': 'Synthetic transport failure'}, 502, 'server_error'),
     ({'code': 'upstream_stream_read_error', 'message': 'invalid API key; upstream 502'}, 401, 'authentication_error'),
     ({'code': 'upstream_stream_read_error', 'message': 'insufficient quota; upstream 502'}, 429, 'rate_limit_exceeded'),
     ({'code': 'upstream_stream_read_error', 'message': 'content policy denied; upstream 502'}, 400, 'invalid_request_error'),
@@ -47,7 +48,7 @@ def test_classification_requires_positive_transient_evidence(error, status, code
     assert classify_terminal_stream_error(error) == (status, code)
 
 
-@pytest.mark.parametrize('kind', ['upstream_error', 'upstream_stream_read_error'])
+@pytest.mark.parametrize('kind', ['upstream_error', 'upstream_stream_read_error', 'upstream_http2_stream_error'])
 @pytest.mark.parametrize('proto', ['openai_responses', 'openai', 'anthropic', 'gemini_v1beta'])
 def test_native_terminal_has_redacted_cause_and_one_frame(proto, kind):
     raw = format_terminal_sse_error(

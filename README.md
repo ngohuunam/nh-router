@@ -4,7 +4,7 @@
 
 # nh-router
 
-**Phiên bản `0.8.34` (2026-12-16).** Lịch sử thay đổi xem [CHANGELOG.md](CHANGELOG.md) · đặc tả tổng thể ở [SPEC.md](SPEC.md).
+**Phiên bản `0.8.35` (2026-12-16).** Lịch sử thay đổi xem [CHANGELOG.md](CHANGELOG.md) · đặc tả tổng thể ở [SPEC.md](SPEC.md).
 
 **Proxy định tuyến AI đa giao thức 4×4, Agent-First, minh bạch chi phí** cho các coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Gemini CLI, Hermes...).
 

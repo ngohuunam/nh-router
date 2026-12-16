@@ -124,3 +124,43 @@ def test_loop_message_can_include_hostname():
     from app.atoms.L2_domain.error_script_evidence import classify_evidence
     body = {'error': {'code': 'request_loop_detected', 'message': 'loop to https://auth.example.invalid'}}
     assert classify_evidence(body, http_status=400).loop
+
+
+@pytest.mark.parametrize('envelope', ['root', 'error', 'response'])
+def test_http2_stream_error_is_exact_relay_evidence(envelope):
+    from app.atoms.L2_domain.error_script_evidence import classify_evidence
+
+    cause = {'code': 'upstream_http2_stream_error', 'message': 'Synthetic transport failure'}
+    obj = cause if envelope == 'root' else {'error': cause} if envelope == 'error' else {
+        'type': 'response.failed', 'response': {'status': 'failed', 'error': cause}}
+    for body in (obj, json.dumps(obj), json.dumps(obj).encode()):
+        result = classify_evidence(body)
+        assert (result.status, result.wire_code, result.relay, result.loop) == (502, 'server_error', True, False)
+    if envelope == 'error':
+        for status in (400, 502):
+            assert classify_evidence(obj, http_status=status).relay
+
+
+@pytest.mark.parametrize('cause,status', [
+    ({'status_code': 403}, 401), ({'status_code': 429}, 429), ({'status_code': 400}, 400),
+    ({'type': 'authentication_error'}, 401), ({'type': 'insufficient_quota'}, 429),
+    ({'type': 'content_policy_violation'}, 400), ({'type': 'invalid_request_error'}, 400),
+])
+def test_http2_relay_does_not_override_denial(cause, status):
+    from app.atoms.L2_domain.error_script_evidence import classify_evidence
+
+    result = classify_evidence({'error': {'code': 'upstream_http2_stream_error', **cause}})
+    assert result.status == status and not result.relay
+
+
+@pytest.mark.parametrize('body', [
+    {'type': 'upstream_http2_stream_error'}, {'code': 'prefix_upstream_http2_stream_error_suffix'},
+    {'code': 'UPSTREAM_HTTP2_STREAM_ERROR'}, {'message': 'upstream_http2_stream_error'},
+    {'error': {'message': '{"code":"upstream_http2_stream_error"}'}},
+    '{"code":"invalid_api_key","code":"upstream_http2_stream_error"}',
+])
+def test_http2_relay_rejects_quoted_or_ambiguous_code(body):
+    from app.atoms.L2_domain.error_script_evidence import classify_evidence
+
+    result = classify_evidence(body)
+    assert result.status in (0, 401) and not result.relay

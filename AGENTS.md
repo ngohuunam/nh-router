@@ -1,6 +1,8 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Phiên bản hiện hành `0.8.34` (2026-12-16).** [HTTP 404/405 theo kịch bản đã lưu](docs/investigations/cases/INV-20261216-001-cflai-404-next-leg.md): xóa classifier ép `next_leg`; nhóm `4xx` và custom rules quyết định hành động trong direct/buffered mới/cũ. Preset `standard` là `stop`; cấu hình retry/next_key được thực thi. Không thêm chính sách định tuyến ẩn ngoài bảng kịch bản. Giữ giới hạn và ranh giới commit hiện hữu.
+**Phiên bản hiện hành `0.8.35` (2026-12-16).** [SSE HTTP/2 theo Error Script](docs/investigations/cases/INV-20261216-002-cflai-http2-script-stop.md): nhận chính xác `upstream_http2_stream_error` là relay 502 trước commit; bảng `5xx` và custom rule quyết định hành động. Giữ guard unknown, ưu tiên denial, cache identity, ngân sách và chốt sau commit.
+
+**Bản trước `0.8.34` (2026-12-16).** [HTTP 404/405 theo kịch bản đã lưu](docs/investigations/cases/INV-20261216-001-cflai-404-next-leg.md): xóa classifier ép `next_leg`; nhóm `4xx` và custom rules quyết định hành động trong direct/buffered mới/cũ. Preset `standard` là `stop`; cấu hình retry/next_key được thực thi. Không thêm chính sách định tuyến ẩn ngoài bảng kịch bản. Giữ giới hạn và ranh giới commit hiện hữu.
 
 **Bản trước `0.8.33` (2026-12-16).** Hoàn thiện bước 4 [replay fallback](docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md): khi hạ cấp cũng bị từ chối, `ReplayRoute.context()` trả mã lỗi của lần kiểm tra hạ cấp; ca vừa thiếu ciphertext vừa thiếu kết quả công cụ giữ `invalid_tool_history`, vẫn 400 và 0 lần gửi. Thêm test riêng cho `replay_store`. Giữ nguyên mặc định, gate, issuer và telemetry.
 

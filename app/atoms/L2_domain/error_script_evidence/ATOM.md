@@ -5,10 +5,12 @@ Layer: L2_domain
 Tx: none
 CLI: none | Tool: none
 Test File: tests/atoms/test_L2_error_script_evidence.py
-Verified At: 2026-12-15 10:15 Asia/Saigon
-Passed: `34/34` (0.8.16, ngoại tuyến, chưa triển khai)
+Verified At: 2026-12-16 13:53 Asia/Saigon
+Passed: cụm classifier/engine/terminal/budget/tích hợp/B1–B9/design `302 passed, 1 deselected`; caller regression `245 passed` (0.8.35, ngoại tuyến, chưa rollout). Giữ IMPLEMENTED vì B10 bị loại khi đồng bộ version UI bắt buộc.
 
 ## Contract
+`upstream_http2_stream_error` ở `code` chính xác của terminal SSE hoặc HTTP error envelope là lỗi relay `502/server_error`, cùng quy tắc với `upstream_stream_read_error`. Guard auth/quota/policy/invalid vẫn thắng. Không nhận mã gần giống, trích dẫn trong message hay `type` đơn lẻ. Trước commit, Error Script quyết định retry/next_key/next_leg/stop; sau commit và các giới hạn hiện hữu vẫn dừng.
+
 `confirmed_subscription_quota(body)` yêu cầu mã chính xác `insufficient_quota`, `insufficient_balance`, `insufficient_funds` hoặc `payment_required` ở gốc, `error` hoặc `response.error`. Chấp nhận `permission_error` cùng mã quota trên HTTP 403 khi các mã, loại và trạng thái không mâu thuẫn. Không suy từ message, JSON trong message, mã gần giống hoặc JSON trùng khóa. Caller giữ ràng buộc subscription và trạng thái HTTP.
 
 HTTP 503 có `code=API_KEY_AUTH_OVERLOADED` ở gốc, `error` hoặc `response.error` là `503/server_error` khi các trường có cấu trúc nhất quán. Không suy từ văn bản, mã gần giống, `type`, HTTP khác hay terminal SSE. Giữ ưu tiên từ chối nếu có bằng chứng mâu thuẫn. Error Script quyết định retry và chuyển tuyến trước commit.
