@@ -23,6 +23,8 @@ from tests.sdk.stream_recovery_fixture import response_frames
 def reset(monkeypatch):
     clear_pause_state()
     monkeypatch.setenv('NH_RESPONSES_REPLAY_CLIENTS', 'cli-acceptance')
+    monkeypatch.delenv('NH_RESPONSES_COLD_RESUME_CLIENTS', raising=False)
+    monkeypatch.delenv('NH_RESPONSES_REPLAY_FALLBACK_CLIENTS', raising=False)
     monkeypatch.setenv('NH_SESSION_CONTINUITY', '{"default":{"max_dispatches":3}}')
     yield
     clear_pause_state()
@@ -430,3 +432,115 @@ async def test_zcode_no_unsafe_fallback(tmp_path, monkeypatch, case):
     result = await next_turn(ex)
     assert not result.ok and len(ex.requests) == before
     assert result.status_code == (429 if case == 'paused' else 400)
+
+
+def diag_rows(ex, code):
+    with closing(sqlite3.connect(ex.db)) as conn:
+        rows = conn.execute(
+            'select severity, context_json from diagnostic_events where event_code = ? order by id',
+            (code,)).fetchall()
+    return [(sev, json.loads(ctx or '{}')) for sev, ctx in rows]
+
+
+def degraded_exchange(tmp_path, monkeypatch, *, replay='cli-dsh', fallback=True, broken=False):
+    monkeypatch.setenv('NH_RESPONSES_REPLAY_CLIENTS', replay)
+    if fallback:
+        monkeypatch.setenv('NH_RESPONSES_REPLAY_FALLBACK_CLIENTS', 'cli-dsh')
+    ex = exchange(tmp_path, [response_frames(marker='OK', success=True)])
+    ex.cli = replace(ex.cli, id='cli-dsh')
+    ex.snap = replace(ex.snap, clients_by_id={'cli-dsh': ex.cli})
+    set_disabled(ex, 'XING-8')
+    if broken:
+        ex.payload['input'].pop()
+    ex.payload['input'].append({'type': 'reasoning', 'id': 'rs_missing',
+        'summary': [{'type': 'summary_text', 'text': 'SYNTHETIC_SUMMARY'}]})
+    ex.payload['input'].append({'role': 'user', 'content': 'tiep tuc'})
+    return ex
+
+
+def test_replay_degraded_to_cold_resume_when_ciphertext_missing(tmp_path, monkeypatch):
+    ex = degraded_exchange(tmp_path, monkeypatch)
+    original = copy.deepcopy(ex.payload)
+    result, wire = asyncio.run(ex.run())
+    assert result.ok and len(ex.requests) == 1 and '.34/' in ex.requests[0][0]
+    assert result.status_code == 200 and wire.count(b'event: response.completed') == 1
+    assert ex.payload == original
+    sent = ex.requests[0][2]
+    assert b'OPAQUE_A' not in sent and b'SYNTHETIC_SUMMARY' not in sent
+    assert all(x in sent for x in (b'prior', b'result-1', b'result-2', b'tiep tuc'))
+    payload = json.loads(sent)
+    assert payload['prompt_cache_key'] == original['prompt_cache_key']
+    assert [item['call_id'] for item in payload['input'] if 'call_id' in item] == ['c1', 'c2', 'c2', 'c1']
+    assert all(item.get('type') != 'reasoning' and 'encrypted_content' not in item for item in payload['input'])
+    degraded = diag_rows(ex, 'NH_REPLAY_DEGRADED')
+    assert len(degraded) == 1
+    severity, ctx = degraded[0]
+    assert severity == 'WARNING'
+    assert ctx['replay_blocked_reason'] == 'invalid_history' and ctx['degraded_to'] == 'cold_resume'
+    assert 'OPAQUE_A' not in str(ctx) and 'SYNTHETIC_SUMMARY' not in str(ctx)
+    modes = [c.get('replay_mode') for _, c in diag_rows(ex, 'NH_ISSUER_REPLAY')]
+    assert modes and all(m == 'cold_resume' for m in modes)
+
+
+def test_replay_fallback_disabled_keeps_400(tmp_path, monkeypatch):
+    ex = degraded_exchange(tmp_path, monkeypatch, fallback=False)
+    result, wire = asyncio.run(ex.run())
+    assert not result.ok and result.status_code == 400 and len(ex.requests) == 0 and not wire
+    assert result.body['error']['code'] == 'replay_blocked'
+    assert result.body['error']['message'] == 'invalid_history'
+    assert diag_rows(ex, 'NH_REPLAY_DEGRADED') == []
+
+
+def test_replay_still_replays_when_compatible(tmp_path, monkeypatch):
+    monkeypatch.setenv('NH_RESPONSES_REPLAY_CLIENTS', 'cli-dsh')
+    monkeypatch.setenv('NH_RESPONSES_REPLAY_FALLBACK_CLIENTS', 'cli-dsh')
+    ex = exchange(tmp_path, [response_frames(marker='OK', success=True)])
+    ex.cli = replace(ex.cli, id='cli-dsh')
+    ex.snap = replace(ex.snap, clients_by_id={'cli-dsh': ex.cli})
+    set_disabled(ex, 'XING-8')
+    original = copy.deepcopy(ex.payload)
+    result, wire = asyncio.run(ex.run())
+    assert result.ok and len(ex.requests) == 1 and ex.payload == original
+    sent = ex.requests[0][2]
+    assert b'OPAQUE_A' not in sent and b'prior' in sent
+    assert diag_rows(ex, 'NH_REPLAY_DEGRADED') == []
+    modes = [c.get('replay_mode') for _, c in diag_rows(ex, 'NH_ISSUER_REPLAY')]
+    assert modes == ['compatible']
+
+
+@pytest.mark.parametrize('case', ['broken', 'missing_and_broken', 'off'])
+def test_replay_fallback_contrasts(tmp_path, monkeypatch, case):
+    replay = 'off' if case == 'off' else 'cli-dsh'
+    ex = degraded_exchange(tmp_path, monkeypatch, replay=replay, broken=case != 'off')
+    if case == 'broken':
+        # Isolate a missing tool output. The mixed case also needs the second validation pass.
+        ex.payload['input'] = [item for item in ex.payload['input'] if item.get('id') != 'rs_missing']
+    result, wire = asyncio.run(ex.run())
+    assert not result.ok and result.status_code == 400 and len(ex.requests) == 0 and not wire
+    expected = 'issuer_mismatch' if case == 'off' else 'invalid_tool_history'
+    assert result.body['error']['code'] == 'replay_blocked'
+    assert result.body['error']['message'] == expected
+    assert diag_rows(ex, 'NH_REPLAY_DEGRADED') == []
+
+
+@pytest.mark.parametrize('env,replay,cold,fallback', [
+    ({}, ('cli-dsh',), ('cli-zcode',), ()),
+    ({'NH_RESPONSES_REPLAY_CLIENTS': 'cli-dsh,cli-zcode'}, ('cli-dsh', 'cli-zcode'), (), ()),
+    ({'NH_RESPONSES_REPLAY_CLIENTS': 'cli-dsh,cli-zcode',
+      'NH_RESPONSES_COLD_RESUME_CLIENTS': 'cli-zcode'}, ('cli-dsh', 'cli-zcode'), ('cli-zcode',), ()),
+    ({'NH_RESPONSES_REPLAY_CLIENTS': 'off',
+      'NH_RESPONSES_COLD_RESUME_CLIENTS': 'cli-zcode'}, (), ('cli-zcode',), ()),
+    ({'NH_RESPONSES_REPLAY_CLIENTS': ' cli-dsh , cli-zcode ',
+      'NH_RESPONSES_REPLAY_FALLBACK_CLIENTS': 'OFF,*,cli-dsh'}, ('cli-dsh', 'cli-zcode'), (), ('cli-dsh',)),
+])
+def test_cold_resume_env_independent_of_replay_env(monkeypatch, env, replay, cold, fallback):
+    from app.config import Settings
+    for name in ('NH_RESPONSES_REPLAY_CLIENTS', 'NH_RESPONSES_COLD_RESUME_CLIENTS',
+                 'NH_RESPONSES_REPLAY_FALLBACK_CLIENTS'):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    settings = Settings()
+    assert settings.responses_replay_clients == replay
+    assert settings.responses_cold_resume_clients == cold
+    assert settings.responses_replay_fallback_clients == fallback

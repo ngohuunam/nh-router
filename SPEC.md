@@ -1,10 +1,12 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.8.31` (`v0.8.31-greenfield`)
+**Phiên bản:** `0.8.32` (`v0.8.32-greenfield`)
 
 **Cập nhật bản vá:** `2026-12-16`.
 
-**Bản vá 0.8.31.** [BUG-06](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-06) bổ sung ở VERIFY: `classify_and_record_turn_failure` truyền `terminal_error` xuống classifier và `stream_sse_consumer` truyền terminal khi chốt live SSE, nên lỗi SSE giữa stream có mã `session_turn_limit_exceeded` nhất quán ghi đúng lượt reactive. Hợp đồng mã nhất quán và phạm vi lượt của `0.8.24` giữ nguyên.
+**Bản vá 0.8.32.** [Replay thất bại thì hạ cấp cold-resume](docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md): `responses_replay.compatible_payload(..., drop_ciphertext=True)` chỉ nới cửa reasoning thiếu `encrypted_content`; `replay_route` thử lại bản hạ cấp chỉ khi client nằm trong cả `NH_RESPONSES_REPLAY_CLIENTS` lẫn `NH_RESPONSES_REPLAY_FALLBACK_CLIENTS` (mặc định fallback rỗng) và phát đúng một `NH_REPLAY_DEGRADED` severity `WARNING` tại `prepare()`; dò `can_backup()` không phát. Biến `NH_RESPONSES_COLD_RESUME_CLIENTS` tường minh nay độc lập với biến replay, vắng mặt giữ tiền lệ cũ. `session_continuity.event()` nhận thêm `severity` mặc định `INFO`. Tách `AttemptStore` sang atom mới `L3_protocol_bridge/replay_store` để giữ trần B1, `replay_route` re-export.
+
+**Bản trước 0.8.31.** [BUG-06](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-06) bổ sung ở VERIFY: `classify_and_record_turn_failure` truyền `terminal_error` xuống classifier và `stream_sse_consumer` truyền terminal khi chốt live SSE, nên lỗi SSE giữa stream có mã `session_turn_limit_exceeded` nhất quán ghi đúng lượt reactive. Hợp đồng mã nhất quán và phạm vi lượt của `0.8.24` giữ nguyên.
 
 **Bản trước 0.8.29.** [BUG-10](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-10) giữ kết quả `504`/timeout của lần gửi upstream thật gần nhất khi sau đó chỉ còn `gate_blocked`; executor giữ trace timeout theo đối tượng và dùng `last_dispatched_attempt` để đối chiếu, không so chuỗi phần tử cuối. Lần gửi mới sau đó thắng kết quả mới; chưa gửi lần nào vẫn trả `503 gate_blocked_all`.
 

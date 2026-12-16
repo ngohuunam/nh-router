@@ -23,6 +23,8 @@ BUG-03 · `has_backup` duyệt theo thứ tự dây. Nếu một leg còn key sa
 
 BUG-04 · `exclude` ghi provider vào tập `replay.quota_paused` khi `ErrorScriptDecision.failure_kind` là `provider_quota_exhausted`. `has_backup` và `eligible_candidate` đọc cùng tập đó nên bỏ qua mọi leg anh em của provider vừa hết hạn mức trong phần còn lại của request, kể cả leg chỉ có một key. Pause chỉ sống trong request: hạn mức đã lưu ở `providers.quota_exhausted_until` tự chặn request sau, nên không đọc lại thời hạn ở đây. Không phạt key, không đổi `AttemptFailure`, `loop_evidence`, thứ tự leg hay quyền probe.
 
+0.8.32 · Dò dự phòng qua `can_backup()`/`context()` có thể dựng thử bản hạ cấp cold-resume của `replay_route` nhưng không phát `NH_REPLAY_DEGRADED`; sự kiện chỉ phát tại `prepare()` khi bản hạ cấp thật sự được gửi. Pause/quota của provider (BUG-03/04) vẫn loại trừ tuyến dự phòng như cũ, kể cả khi có payload hạ cấp.
+
 P07 chỉ áp trần gửi riêng khi dùng `StreamRecoveryBudget` tương thích. `StreamBuffer` của hồ sơ mới không thay trần `RequestBudget`.
 
 0.8.2 P04: reserve-aware primary cutoff respects the effective first-content and provider/leg cap. A too-short capped window fails before dispatch; no valid backup means no reserve subtraction.

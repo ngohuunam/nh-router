@@ -4,6 +4,14 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [Unreleased]
 
+## [0.8.32] — 2026-12-16
+
+- Triển khai kế hoạch [Replay thất bại thì hạ cấp cold-resume](docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md): khi bản replay độc lập bị từ chối vì reasoning item thiếu `encrypted_content` (`invalid_history`), client nằm đồng thời trong `NH_RESPONSES_REPLAY_CLIENTS` và `NH_RESPONSES_REPLAY_FALLBACK_CLIENTS` được dựng lại bản cold-resume (bỏ đúng các reasoning thiếu ciphertext đó) thay vì chết `400 replay_blocked`. Tham số mới `drop_ciphertext` trong `compatible_payload` chỉ nới cửa thiếu ciphertext; mọi cửa còn lại (`status`, khóa lạ, summary sai hình dạng, cặp công cụ thiếu) giữ nguyên. Mặc định `fallback=()` nên hành vi cũ không đổi cho tới khi vận hành bật tường minh.
+- Cấu hình độc lập ba biến: biến tường minh `NH_RESPONSES_COLD_RESUME_CLIENTS` nay thắng tiền lệ cũ (trước đây bị ép `()` khi replay được đặt tường minh); khi biến vắng mặt vẫn giữ tiền lệ (cold `('cli-zcode',)` chỉ khi replay không được đặt). Thêm biến `NH_RESPONSES_REPLAY_FALLBACK_CLIENTS` (mặc định rỗng) dùng cùng parser với replay (`off`/`*` bị lọc).
+- Telemetry: mỗi lần hạ cấp thật phát đúng một sự kiện `NH_REPLAY_DEGRADED` severity `WARNING` với `replay_blocked_reason` (ví dụ `invalid_history`) và `degraded_to='cold_resume'` tại `prepare()`; lần dò `can_backup()` không phát. `session_continuity.event()` nhận thêm tham số `severity` mặc định `INFO`.
+- Tách `AttemptStore` (+ `digest_id`) sang atom mới `L3_protocol_bridge/replay_store` để giữ trần B1 cho `replay_route`; `replay_route` re-export `AttemptStore` nên caller cũ không đổi import.
+- Kiểm chứng ngoại tuyến: RED trước khi sửa code (`15 failed, 15 passed` đúng dự kiến), GREEN cụm §7 + `session_continuity` đạt `185 passed`; full suite theo §10-P7 đạt `2796 passed, 1 deselected` (B10 bị loại khỏi lệnh như kế hoạch, chạy riêng FAIL đúng thiết kế vì đồng bộ phiên bản chạm `ui/AGENTS.md` + `ui/package.json`, không chạm `ui/src/`), kiểm đồng bộ phiên bản `1 passed`. Chưa kiểm live; biến môi trường chưa bật trên tiến trình đang chạy.
+
 ## [0.8.31] — 2026-12-16
 
 **Chuẩn bị public repo — hardening bảo mật/PII:** quét toàn bộ cây nguồn và lịch sử git; thay đường dẫn tuyệt đối trên máy cá nhân, hostname Tailscale, IP upstream và domain relay cá nhân bằng placeholder trung tính; thu gọn masked-secret suffix và fingerprint đầy đủ trong hồ sơ điều tra; eports/ chuyển sang .gitignore (untrack, giữ nguyên file trên đĩa); test tích hợp protocol-bridge đọc NH_PROTOCOL_BRIDGE_DIR thay đường dẫn cứng. Không đụng dữ liệu runtime trong data/ (đã gitignore từ đầu) và không viết lại lịch sử git.

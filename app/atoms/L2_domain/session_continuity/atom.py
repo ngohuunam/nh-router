@@ -189,13 +189,13 @@ class RequestBudget:
     def deadline_hit(self) -> None:
         self.cancel_source = self.reason = 'router_deadline'
 
-    def event(self, code: str, **fields) -> None:
+    def event(self, code: str, *, severity: str = 'INFO', **fields) -> None:
         data = dict(request_elapsed_ms=_ms(self.clock() - self.started), deadline_remaining_ms=_ms(self.remaining()),
                     provider_reserve_ms=_ms(self.reserve), attempt_budget_ms=_ms(self.attempt_budget),
                     dispatch_count=self.dispatches, same_pair_retry_count=self.pair_retries.total(), route_change_count=self.route_changes,
                     retry_count=max(0, self.dispatches - 1), provider_attempt_count=self.counts[self.provider], **fields)
         record_context_event({'category': 'recovery', 'source': 'session_continuity', 'event_code': code,
-                              'severity': 'INFO', 'provider_id': self.provider, 'leg_id': self.leg,
+                              'severity': severity, 'provider_id': self.provider, 'leg_id': self.leg,
                               'message_redacted': code, 'context': data})
 
     def finish(self, status: int, mode: str) -> None:

@@ -112,3 +112,19 @@ def test_primary_deadline_reserves_backup_after_transport_margin_and_cap(monkeyp
         independent_provider_reserve_s=75, providers={'p': 60}), b.started, lambda: now[0])
     with pytest.raises(BudgetLimit):
         too_short.begin('p', 'l', True)
+
+
+def test_budget_event_severity_defaults_info_and_can_override(monkeypatch):
+    from app.atoms.L0_foundation.log_correlation import RequestEventCollector, bind_log_context
+    _, b = budget(monkeypatch)
+    collector = RequestEventCollector()
+    with bind_log_context(collector=collector):
+        b.begin('p', 'l', False)
+        b.event('NH_REPLAY_DEGRADED', severity='WARNING',
+                replay_blocked_reason='invalid_history', degraded_to='cold_resume')
+        b.event('NH_ISSUER_REPLAY', replay_mode='cold_resume')
+    degraded, issuer = collector.snapshot()
+    assert degraded['severity'] == 'WARNING'
+    assert degraded['context']['replay_blocked_reason'] == 'invalid_history'
+    assert degraded['context']['degraded_to'] == 'cold_resume'
+    assert issuer['severity'] == 'INFO' and issuer['context']['replay_mode'] == 'cold_resume'

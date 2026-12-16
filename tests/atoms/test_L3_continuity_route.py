@@ -195,3 +195,66 @@ def test_profile_buffer_does_not_cap_dispatches():
     for _ in range(3):
         charge_dispatch(opts, 'k')
     assert guard.budget is budget and budget.dispatches_left == 0 and budget.pair_retries['l', 'k'] == 2
+
+
+@pytest.mark.parametrize('state', ['ready', 'paused', 'quota'])
+def test_degraded_backup_probe_emits_no_degraded_event(monkeypatch, state):
+    from cryptography.fernet import Fernet
+    from protocol_bridge import InMemoryLRUSidecar
+
+    from app.atoms.L0_foundation.log_correlation import RequestEventCollector, bind_log_context
+    from app.atoms.L2_domain.cache_pause import clear_pause_state, record_pause
+    from app.atoms.L2_domain.request_classifier import profile_for_request_type
+    from app.atoms.L2_domain.routing_selector import select_candidate_legs
+    from app.atoms.L2_domain.session_continuity import RequestBudget
+    from app.atoms.L3_protocol_bridge.continuity_route import RouteGuard, has_backup
+    from app.atoms.L3_protocol_bridge.inbound_adapter import InboundContext
+    from app.atoms.L3_protocol_bridge.replay_route import AttemptStore
+    from app.atoms.L3_protocol_bridge.upstream_exec_types import ExecutionOptions
+    from tests.atoms.test_L3_upstream_http_executor import _make_snapshot_route
+
+    snap, client = _make_snapshot_route(aead_key=Fernet.generate_key(), legs_spec=[
+        {'leg_id': 'A', 'provider_id': 'P', 'protocol': 'openai_responses', 'base_url': 'https://93.184.216.34'},
+        {'leg_id': 'B', 'provider_id': 'Q', 'protocol': 'openai_responses', 'base_url': 'https://93.184.216.35'},
+        {'leg_id': 'C', 'provider_id': 'Q', 'protocol': 'openai_responses', 'base_url': 'https://93.184.216.35'},
+    ])
+    monkeypatch.setenv('NH_RESPONSES_REPLAY_CLIENTS', client.id)
+    monkeypatch.setenv('NH_RESPONSES_REPLAY_FALLBACK_CLIENTS', client.id)
+    clear_pause_state()
+    try:
+        now = 100.0
+        if state == 'paused':
+            record_pause('Q', 'B-c0', 1, {'retry-after': '120'}, now=now)
+        items = [
+            {'role': 'user', 'content': 'hi'},
+            {'type': 'reasoning', 'id': 'rs_a', 'encrypted_content': 'ENC_A', 'summary': []},
+            {'type': 'reasoning', 'id': 'rs_m', 'summary': [{'type': 'summary_text', 'text': 's'}]},
+            {'role': 'assistant', 'content': 'prior'},
+            {'role': 'user', 'content': 'next'},
+        ]
+        profile = profile_for_request_type('TEXT_TOOL')
+        inbound = InboundContext(
+            request_id='req-probe', client_id=client.id, endpoint_path='/v1/responses',
+            src_proto='openai_responses', route_kind='proxy', model='gpt-5',
+            client_stream=True, route_stream_flag=True,
+            original_payload={'model': 'gpt-5', 'input': items},
+            session_id='test', session_source='probe', prefix_hash='', turn_id='', turn_source='probe',
+            user_prompt='next', profile=profile)
+        opts = ExecutionOptions(continuity=RequestBudget.for_client(client.id), now_ts=now)
+        collector = RequestEventCollector()
+        with bind_log_context(collector=collector):
+            guard = RouteGuard(opts, inbound)
+            replay = guard.replay
+            sel = select_candidate_legs(snap, profile, client_id=client.id)
+            replay.bind(sel.candidates, AttemptStore(InMemoryLRUSidecar(), client.id, 'test'))
+            _, first, sibling = sel.candidates
+            if state == 'quota':
+                guard.exclude(set(), NS(mutations=()), NS(failure_kind='provider_quota_exhausted'), first, first.credentials[0])
+                assert replay.quota_paused == {'Q'}
+            assert has_backup((first, sibling), 'P', opts, now, set(), set(), replay) is (state == 'ready')
+            assert replay.reason == ('cold_resume' if state == 'ready' else '')
+            assert not replay.paused and guard.budget.dispatches == 0
+            codes = [e['event_code'] for e in collector.snapshot()]
+            assert 'NH_REPLAY_DEGRADED' not in codes
+    finally:
+        clear_pause_state()

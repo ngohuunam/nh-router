@@ -1,6 +1,8 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Phiên bản hiện hành `0.8.31` (2026-12-16).** [BUG-06 bổ sung](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-06) truyền `terminal_error` qua `classify_and_record_turn_failure`/`stream_sse_consumer` để SSE giữa stream có mã `session_turn_limit_exceeded` ghi đúng lượt reactive.
+**Phiên bản hiện hành `0.8.32` (2026-12-16).** [Replay thất bại thì hạ cấp cold-resume](docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md) — khi bản replay độc lập bị từ chối vì reasoning thiếu ciphertext, client trong `NH_RESPONSES_REPLAY_FALLBACK_CLIENTS` được dựng lại bản cold-resume (bỏ item reasoning đó) thay vì chết `400 replay_blocked`; mặc định tắt (`fallback=()`), kèm telemetry `NH_REPLAY_DEGRADED` severity `WARNING`. Biến cold-resume `NH_RESPONSES_COLD_RESUME_CLIENTS` nay độc lập với biến replay (giá trị tường minh thắng, vắng mặt giữ tiền lệ cũ). Tách `AttemptStore` sang atom mới `L3_protocol_bridge/replay_store` để giữ trần B1; `replay_route` vẫn re-export.
+
+**Bản trước `0.8.31` (2026-12-16).** [BUG-06 bổ sung](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-06) truyền `terminal_error` qua `classify_and_record_turn_failure`/`stream_sse_consumer` để SSE giữa stream có mã `session_turn_limit_exceeded` ghi đúng lượt reactive.
 
 **Bản trước `0.8.29` (2026-12-15).** [BUG-10](docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-10) giữ `504` timeout của lần gửi thật cuối khi đuôi chỉ còn `gate_blocked` trong `upstream_http_executor`; lần gửi mới thắng kết quả mới, chưa gửi vẫn `503 gate_blocked_all`.
 
@@ -20,7 +22,7 @@
 
 **Bản trước `0.8.21` (2026-12-15).** [Chi tiết request trong Logs](docs/design/UI-SPEC.md#14-trang-logs) tách các lượt bỏ qua trước khi gửi khỏi danh sách lần thử.
 
-**Kế hoạch chưa triển khai (2026-12-15).** [Replay thất bại thì hạ cấp cold-resume](docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md) — mặc định tắt, kèm bằng chứng DB, vị trí code và checklist cho phiên code mới. Khi triển khai, chọn phiên bản sau `0.8.22` vì `0.8.21` và `0.8.22` đã dùng.
+**Kế hoạch đã triển khai ở `0.8.32`.** [Replay thất bại thì hạ cấp cold-resume](docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md) — mặc định tắt, kèm bằng chứng DB, vị trí code và checklist. Tên tệp giữ mốc lịch sử `0.8.21` (`0.8.21`/`0.8.22` đã dùng).
 
 **Bản trước `0.8.20` (2026-12-15).** [BUG-03](docs/backend/ROUTING-FIX-STATUS-0.8.15.md) chỉ giữ lượt dự phòng cho tuyến đi tới được khi provider đứng trước bị tạm nghỉ.
 

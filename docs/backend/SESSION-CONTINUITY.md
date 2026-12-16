@@ -1,5 +1,9 @@
 # Session Continuity và Adaptive Failover — nh-router 0.8.15
 
+## Hạ cấp replay trong 0.8.32
+
+Khi bản replay độc lập của lịch sử Responses bị từ chối chỉ vì item `reasoning` thiếu `encrypted_content`, client nằm trong cả `NH_RESPONSES_REPLAY_CLIENTS` lẫn `NH_RESPONSES_REPLAY_FALLBACK_CLIENTS` được dựng lại bản cold-resume (bỏ các item reasoning đó) thay vì chết `400 replay_blocked`. Fallback mặc định rỗng nên không client nào tự động được hạ cấp. Chỉ điều kiện thiếu ciphertext được nới; mọi kiểm tra còn lại (`stateful_reference`, `invalid_tool_history`, `opaque_history`, thiếu lượt user, cặp công cụ thiếu/trùng, schema summary) giữ nguyên mã lỗi gốc. Khi thật sự chuẩn bị gửi bản hạ cấp, `prepare()` phát đúng một `NH_REPLAY_DEGRADED` severity `WARNING` kèm `replay_blocked_reason` và `degraded_to='cold_resume'`; dò tuyến dự phòng bằng `context()` không phát sự kiện này. Chi tiết và giới hạn: [kế hoạch replay fallback](RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md).
+
 ## Tiếp tục DSH trong 0.8.15
 
 Khi `cli-dsh` bật replay và cần dựng bản sao độc lập, Router có thể bỏ reasoning mã hóa có `summary_text` hợp lệ sau lượt bị ngắt nếu có tin nhắn user tiếp theo hoặc lịch sử còn lại kết thúc bằng kết quả công cụ đã ghép cặp. Giữ các cập nhật ngữ cảnh, tin nhắn và kết quả. Vẫn từ chối summary lạ, tham chiếu trạng thái và công cụ thiếu cặp. Đường cùng issuer giữ nguyên.
@@ -112,6 +116,8 @@ Các trần quản trị `providers` và `legs` từ `NH_SESSION_CONTINUITY` lu�
 2. `env_client` — `clients[client_id]` đè từng trường lên `default` trong môi trường.
 3. `env_default` — `default` tường minh, kể cả `{"default":{}}` vốn bật theo tương thích 0.8.0.
 4. `system` — không có profile, tắt. Bản 0.8.1 sửa lỗi 0.8.0 từng tạo profile bật ngay cả khi toàn bộ JSON là `{}`.
+
+Ba biến môi trường Responses độc lập: `NH_RESPONSES_REPLAY_CLIENTS` (mặc định `cli-dsh`) bật dựng lại lịch sử độc lập; `NH_RESPONSES_COLD_RESUME_CLIENTS` bật cold-resume tường minh — đặt cả khi biến replay cũng có mặt, kể cả replay `off`, sẽ dùng đúng danh sách cold; vắng mặt thì giữ tiền lệ cũ (`cli-zcode` khi biến replay vắng mặt, `()` khi biến replay xuất hiện); `NH_RESPONSES_REPLAY_FALLBACK_CLIENTS` (mặc định rỗng) cho phép hạ cấp replay thất bại xuống cold-resume như mục 0.8.32 ở đầu tài liệu. Đặt replay mà không đặt cold không còn vô tình tắt cold-resume tường minh, nhưng vẫn giữ tương thích ngược khi biến cold vắng mặt.
 
 ### Lưu trữ và đồng bộ
 
@@ -228,7 +234,7 @@ Ràng buộc:
 - Retry cùng `(leg_id, cred_id)` trước (Cache-Safe Priority #1); chỉ cooldown key theo ngưỡng hiện hành.
 - Không mutate snapshot, template, catalog, credential health vì một request.
 - Không đổi model ngoài chain và policy; không bỏ qua capability gate, output/context gate, turn limit, `time_lock`, hook, sub-chain.
-- `IssuerFence` ghim issuer của `encrypted_content`. Chỉ chuyển tuyến khác issuer với bản sao độc lập đã qua kiểm tra, không mang ciphertext, tham chiếu từ xa hoặc tool chưa đủ kết quả. Ngoài danh sách replay vẫn loại nhánh khác issuer trước dispatch.
+- `IssuerFence` ghim issuer của `encrypted_content`. Khi client bật replay, `available_credentials()` (`issuer_lock`) ưu tiên leg thuộc đúng issuer sở hữu ciphertext. Chỉ chuyển tuyến khác issuer với bản sao độc lập đã qua kiểm tra, không mang ciphertext, tham chiếu từ xa hoặc tool chưa đủ kết quả. Ngoài danh sách replay vẫn loại nhánh khác issuer trước dispatch. Riêng client trong danh sách fallback (0.8.32): khi bản replay thường bị từ chối vì reasoning thiếu ciphertext, bản cold-resume đã bỏ các item đó được coi là bản sao độc lập hợp lệ để chuyển issuer; issuer sở hữu không còn leg khả dụng khiến fence chặn vẫn là lỗi hạ tầng của tuyến, không phải lỗi payload của client.
 - Không có provider độc lập hợp lệ → dùng hết ngân sách còn lại theo policy, không bịa đường khác.
 
 ## 6. Shared classifier (P0.3)
@@ -378,7 +384,8 @@ Rollout có kiểm soát:
 - Client đã **đóng kết nối**: router dọn tài nguyên và dừng; không thể cứu lượt đã bị harness bỏ.
 - Tất cả provider hợp lệ cùng hỏng: hết ngân sách → một lỗi hạ tầng; không cam kết thành công.
 - Single-flight chỉ hiệu lực khi client gửi idempotency key tường minh; client không có contract thì vẫn có thể tạo hai request chồng.
-- Replay chỉ cho body text-only JSON đã hoàn thành; tool call/reasoning/stream trả 409 để tránh phát trùng tool.
+- Replay ở mục này (single-flight) chỉ cho body text-only JSON đã hoàn thành; tool call/reasoning/stream trả 409 để tránh phát trùng tool. Khác với replay lịch sử Responses ở đầu tài liệu (0.8.32), vốn dựng lại lịch sử độc lập khi chuyển issuer và có thể hạ cấp bỏ reasoning thiếu ciphertext cho client opt-in.
+- Hạ cấp cold-resume bỏ item `reasoning` khỏi lịch sử gửi upstream nên model mất tín hiệu suy luận của các lượt đó; chỉ bật theo client khi chấp nhận đánh đổi này và theo dõi `NH_REPLAY_DEGRADED`.
 - Reserve dựa trên latency quan sát trong **cùng request**; chưa dùng latency history theo provider/model/request type (đã đánh giá, chưa triển khai).
 - Cảnh báo dự phòng sử dụng các dây đã gán và trạng thái tĩnh. Chỉ tại thời điểm request mới biết đầy đủ gate, issuer và tình trạng credential.
 - Toàn bộ kiểm chứng là **offline** (fake clock, `httpx.MockTransport`, ASGI fixture, SQLite `tmp_path`). Chưa rollout, chưa live verify, chưa có client receipt thật cho RL 39990.

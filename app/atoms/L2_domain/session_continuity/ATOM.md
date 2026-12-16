@@ -20,3 +20,5 @@ P08: `finish` chỉ phát một sự kiện cuối. Với hồ sơ stream hợp 
 0.8.2 P04: injectable monotonic clock is shared with buffered recovery. The primary cutoff is the earliest first-content/admin cap minus reserve only when an eligible independent backup exists; client transport margin has already reduced the first-content deadline during policy resolution.
 
 0.8.3 P05: `RequestBudget` owns the effective dispatch cap and counts each send by provider and `(leg_id, cred_id)`. Keep historical `retry_count` for compatibility and expose dispatch, same-pair retry and route change totals separately. Never log credential IDs in these counters.
+
+0.8.32: `event(code, *, severity='INFO', **fields)` nhận thêm `severity` từ khóa truyền xuống dict sự kiện; mọi caller cũ giữ nguyên `INFO`. Dùng cho `NH_REPLAY_DEGRADED` (`WARNING`) của atom `replay_route`.

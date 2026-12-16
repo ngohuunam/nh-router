@@ -1,6 +1,8 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Phiên bản hiện hành `0.8.31` (2026-12-16).** Web đồng bộ phiên bản với [bản vá VERIFY BUG-06](../CHANGELOG.md#0830--2026-12-16). Giữ nguyên mã giao diện.
+**Phiên bản hiện hành `0.8.32` (2026-12-16).** Web đồng bộ phiên bản với [bản vá replay fallback](../CHANGELOG.md#0832--2026-12-16). Giữ nguyên mã giao diện; chỉ bump `ui/package.json` và rebuild `ui/dist/`.
+
+**Bản trước `0.8.31` (2026-12-16).** Web đồng bộ phiên bản với [bản vá VERIFY BUG-06](../CHANGELOG.md#0830--2026-12-16). Giữ nguyên mã giao diện.
 
 **Bản trước `0.8.29` (2026-12-15).** Web đồng bộ phiên bản với [bản vá BUG-10](../CHANGELOG.md#0829--2026-12-15). Giữ nguyên mã giao diện.
 

@@ -1,0 +1,744 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nh-router.local/sse-request-logged-v1",
+  "$comment": "JSON Schema for the `data` object inside one SSE `request_logged` event. Wire envelope is {\"event\":\"request_logged\",\"data\":<this object>}. The top-level flat fields are the lightweight filter/identity summary; request/prompt/session contain the full committed rows rendered by Logs.",
+  "title": "SSE request_logged data v1",
+  "description": "Committed full-row payload emitted after a request log row is persisted. prompt is null when no turn group exists; session is null when no session group exists.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "integer"
+    },
+    "request_id": {
+      "type": "string"
+    },
+    "trace_id": {
+      "type": "string"
+    },
+    "session_id": {
+      "type": "string"
+    },
+    "turn_id": {
+      "type": "string"
+    },
+    "client_id": {
+      "type": "string"
+    },
+    "provider_id": {
+      "type": "string"
+    },
+    "leg_id": {
+      "type": "string"
+    },
+    "model_id": {
+      "type": "string"
+    },
+    "request_type": {
+      "type": "string"
+    },
+    "src_proto": {
+      "type": "string"
+    },
+    "protocol": {
+      "type": "string"
+    },
+    "outcome_category": {
+      "type": "string"
+    },
+    "status_code": {
+      "type": "integer"
+    },
+    "final_error_class": {
+      "type": "string"
+    },
+    "cost_vnd": {
+      "type": "number"
+    },
+    "latency_ms": {
+      "type": "number"
+    },
+    "warning_count": {
+      "type": "integer"
+    },
+    "drift_count": {
+      "type": "integer"
+    },
+    "config_version": {
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "published_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "request": {
+      "$ref": "#/$defs/request"
+    },
+    "prompt": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/prompt"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "session": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/session"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "request_id",
+    "trace_id",
+    "session_id",
+    "turn_id",
+    "client_id",
+    "provider_id",
+    "leg_id",
+    "model_id",
+    "request_type",
+    "src_proto",
+    "protocol",
+    "outcome_category",
+    "status_code",
+    "final_error_class",
+    "cost_vnd",
+    "latency_ms",
+    "warning_count",
+    "drift_count",
+    "config_version",
+    "schema_version",
+    "published_at",
+    "request",
+    "prompt",
+    "session"
+  ],
+  "$defs": {
+    "limit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "target_id": {
+          "type": "string"
+        },
+        "target_label": {
+          "type": "string"
+        },
+        "used": {
+          "type": "integer"
+        },
+        "allow": {
+          "type": "integer"
+        },
+        "max": {
+          "type": "integer"
+        },
+        "exceeded": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "level",
+        "scope",
+        "target_id",
+        "target_label",
+        "used",
+        "allow",
+        "max",
+        "exceeded"
+      ]
+    },
+    "tag": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tag": {
+          "type": "string"
+        },
+        "color_index": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tag",
+        "color_index"
+      ]
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "turn_id": {
+          "type": "string"
+        },
+        "session_source": {
+          "type": "string"
+        },
+        "turn_source": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "number"
+        },
+        "client_id": {
+          "type": "string"
+        },
+        "client_label": {
+          "type": "string"
+        },
+        "provider_id": {
+          "type": "string"
+        },
+        "leg_id": {
+          "type": "string"
+        },
+        "model_id": {
+          "type": "string"
+        },
+        "request_type": {
+          "type": "string"
+        },
+        "src_proto": {
+          "type": "string"
+        },
+        "protocol": {
+          "type": "string"
+        },
+        "path_summary": {
+          "type": "string"
+        },
+        "config_version": {
+          "type": "integer"
+        },
+        "status_code": {
+          "type": "integer"
+        },
+        "outcome_category": {
+          "type": "string"
+        },
+        "final_error_class": {
+          "type": "string"
+        },
+        "final_error_message": {
+          "type": "string"
+        },
+        "input_tokens": {
+          "type": "integer"
+        },
+        "output_tokens": {
+          "type": "integer"
+        },
+        "cached_tokens": {
+          "type": "integer"
+        },
+        "cache_write_tokens": {
+          "type": "integer"
+        },
+        "reasoning_tokens": {
+          "type": "integer"
+        },
+        "total_tokens": {
+          "type": "integer"
+        },
+        "cache_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "billing_certainty": {
+          "type": "string"
+        },
+        "cost_vnd": {
+          "type": "number"
+        },
+        "official_cost_vnd": {
+          "type": "number"
+        },
+        "saved_vnd": {
+          "type": "number"
+        },
+        "latency_ms": {
+          "type": "number"
+        },
+        "warning_count": {
+          "type": "integer"
+        },
+        "drift_count": {
+          "type": "integer"
+        },
+        "limit_usage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/limit"
+          }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tag"
+          }
+        },
+        "revision": {
+          "type": "integer"
+        },
+        "primary_limit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/limit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "request_id",
+        "trace_id",
+        "session_id",
+        "turn_id",
+        "session_source",
+        "turn_source",
+        "timestamp",
+        "client_id",
+        "client_label",
+        "provider_id",
+        "leg_id",
+        "model_id",
+        "request_type",
+        "src_proto",
+        "protocol",
+        "path_summary",
+        "config_version",
+        "status_code",
+        "outcome_category",
+        "final_error_class",
+        "final_error_message",
+        "input_tokens",
+        "output_tokens",
+        "cached_tokens",
+        "cache_write_tokens",
+        "reasoning_tokens",
+        "total_tokens",
+        "cache_pct",
+        "billing_certainty",
+        "cost_vnd",
+        "official_cost_vnd",
+        "saved_vnd",
+        "latency_ms",
+        "warning_count",
+        "drift_count",
+        "limit_usage",
+        "tags",
+        "revision",
+        "primary_limit"
+      ]
+    },
+    "prompt": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {
+          "type": "string"
+        },
+        "started_at": {
+          "type": "number"
+        },
+        "last_at": {
+          "type": "number"
+        },
+        "client_id": {
+          "type": "string"
+        },
+        "client_label": {
+          "type": "string"
+        },
+        "request_count": {
+          "type": "integer"
+        },
+        "request_types": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "src_proto": {
+          "type": "string"
+        },
+        "protocol": {
+          "type": "string"
+        },
+        "input_tokens": {
+          "type": "integer"
+        },
+        "cached_tokens": {
+          "type": "integer"
+        },
+        "cache_write_tokens": {
+          "type": "integer"
+        },
+        "reasoning_tokens": {
+          "type": "integer"
+        },
+        "output_tokens": {
+          "type": "integer"
+        },
+        "total_tokens": {
+          "type": "integer"
+        },
+        "cost_vnd": {
+          "type": "number"
+        },
+        "latency_ms": {
+          "type": "number"
+        },
+        "warning_count": {
+          "type": "integer"
+        },
+        "drift_count": {
+          "type": "integer"
+        },
+        "error_classes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "recovered_count": {
+          "type": "integer"
+        },
+        "gate_blocked_count": {
+          "type": "integer"
+        },
+        "client_4xx_count": {
+          "type": "integer"
+        },
+        "unassigned_count": {
+          "type": "integer"
+        },
+        "client_disabled_count": {
+          "type": "integer"
+        },
+        "disconnected_count": {
+          "type": "integer"
+        },
+        "cache_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "limit_usage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/limit"
+          }
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "providers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "legs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tag"
+          }
+        },
+        "revision": {
+          "type": "integer"
+        },
+        "primary_limit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/limit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "turn_id": {
+          "type": "string"
+        },
+        "turn_status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "started_at",
+        "last_at",
+        "client_id",
+        "client_label",
+        "request_count",
+        "request_types",
+        "src_proto",
+        "protocol",
+        "input_tokens",
+        "cached_tokens",
+        "cache_write_tokens",
+        "reasoning_tokens",
+        "output_tokens",
+        "total_tokens",
+        "cost_vnd",
+        "latency_ms",
+        "warning_count",
+        "drift_count",
+        "error_classes",
+        "recovered_count",
+        "gate_blocked_count",
+        "client_4xx_count",
+        "unassigned_count",
+        "client_disabled_count",
+        "disconnected_count",
+        "cache_pct",
+        "limit_usage",
+        "models",
+        "providers",
+        "legs",
+        "tags",
+        "revision",
+        "primary_limit",
+        "turn_id",
+        "turn_status"
+      ]
+    },
+    "session": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {
+          "type": "string"
+        },
+        "started_at": {
+          "type": "number"
+        },
+        "last_at": {
+          "type": "number"
+        },
+        "client_id": {
+          "type": "string"
+        },
+        "client_label": {
+          "type": "string"
+        },
+        "request_count": {
+          "type": "integer"
+        },
+        "request_types": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "src_proto": {
+          "type": "string"
+        },
+        "protocol": {
+          "type": "string"
+        },
+        "input_tokens": {
+          "type": "integer"
+        },
+        "cached_tokens": {
+          "type": "integer"
+        },
+        "cache_write_tokens": {
+          "type": "integer"
+        },
+        "reasoning_tokens": {
+          "type": "integer"
+        },
+        "output_tokens": {
+          "type": "integer"
+        },
+        "total_tokens": {
+          "type": "integer"
+        },
+        "cost_vnd": {
+          "type": "number"
+        },
+        "latency_ms": {
+          "type": "number"
+        },
+        "warning_count": {
+          "type": "integer"
+        },
+        "drift_count": {
+          "type": "integer"
+        },
+        "error_classes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "recovered_count": {
+          "type": "integer"
+        },
+        "gate_blocked_count": {
+          "type": "integer"
+        },
+        "client_4xx_count": {
+          "type": "integer"
+        },
+        "unassigned_count": {
+          "type": "integer"
+        },
+        "client_disabled_count": {
+          "type": "integer"
+        },
+        "disconnected_count": {
+          "type": "integer"
+        },
+        "cache_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "limit_usage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/limit"
+          }
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "providers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "legs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tag"
+          }
+        },
+        "revision": {
+          "type": "integer"
+        },
+        "primary_limit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/limit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "turn_count": {
+          "type": "integer"
+        },
+        "ok_request_count": {
+          "type": "integer"
+        },
+        "session_source": {
+          "type": "string"
+        },
+        "session_status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "started_at",
+        "last_at",
+        "client_id",
+        "client_label",
+        "request_count",
+        "request_types",
+        "src_proto",
+        "protocol",
+        "input_tokens",
+        "cached_tokens",
+        "cache_write_tokens",
+        "reasoning_tokens",
+        "output_tokens",
+        "total_tokens",
+        "cost_vnd",
+        "latency_ms",
+        "warning_count",
+        "drift_count",
+        "error_classes",
+        "recovered_count",
+        "gate_blocked_count",
+        "client_4xx_count",
+        "unassigned_count",
+        "client_disabled_count",
+        "disconnected_count",
+        "cache_pct",
+        "limit_usage",
+        "models",
+        "providers",
+        "legs",
+        "tags",
+        "revision",
+        "primary_limit",
+        "turn_count",
+        "ok_request_count",
+        "session_source",
+        "session_status"
+      ]
+    }
+  }
+}

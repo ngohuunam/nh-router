@@ -1,6 +1,8 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.31-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.32-greenfield`)
 
-**Phiên bản hiện hành `0.8.31` (2026-12-16).** [BUG-06 bổ sung](../docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-06): `upstream_attempt_io` truyền `terminal_error` xuống classifier và `stream_sse_consumer` truyền terminal khi chốt live SSE; mã `session_turn_limit_exceeded` nhất quán giữa stream nay ghi đúng lượt reactive.
+**Phiên bản hiện hành `0.8.32` (2026-12-16).** [Replay fallback](../../docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md): `responses_replay.compatible_payload(..., drop_ciphertext=True)` chỉ nới cửa thiếu ciphertext; `replay_route.ReplayRoute.context()` thử lại bản hạ cấp chỉ khi client nằm trong cả replay lẫn fallback, và `prepare()` phát đúng một `NH_REPLAY_DEGRADED` (`WARNING`, `replay_blocked_reason`, `degraded_to='cold_resume'`). `session_continuity.event()` nhận thêm `severity` mặc định `INFO`. Atom `L3_protocol_bridge/replay_store` mới chứa `AttemptStore`/`digest_id` tách từ `replay_route` để giữ trần B1. `app/config.py` tách biến cold-resume độc lập khỏi replay và thêm `NH_RESPONSES_REPLAY_FALLBACK_CLIENTS` (mặc định rỗng).
+
+**Bản trước `0.8.31` (2026-12-16).** [BUG-06 bổ sung](../docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-06): `upstream_attempt_io` truyền `terminal_error` xuống classifier và `stream_sse_consumer` truyền terminal khi chốt live SSE; mã `session_turn_limit_exceeded` nhất quán giữa stream nay ghi đúng lượt reactive.
 
 **Bản trước `0.8.29` (2026-12-15).** [BUG-10](../docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-10): `upstream_http_executor` giữ `504` timeout của lần gửi thật cuối khi đuôi chỉ còn `gate_blocked`; đối chiếu bằng `last_dispatched_attempt`, lần gửi mới thắng kết quả mới, chưa gửi vẫn `503 gate_blocked_all`.
 

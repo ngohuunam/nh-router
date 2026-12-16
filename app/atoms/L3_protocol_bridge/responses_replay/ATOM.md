@@ -6,15 +6,16 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_responses_replay.py
-Verified At: 2026-12-14 23:23 Asia/Saigon
+Verified At: 2026-12-16 Asia/Saigon
 Passed: 57/57
 
 ## Hợp đồng
 
-`compatible_payload(payload: Mapping[str, Any], *, resume_interrupted: bool = False) -> tuple[dict[str, Any] | None, str]` kiểm tra bản gốc trước khi dịch Responses sang Responses cho issuer mới. Hàm thuần, không quyết định chuyển tuyến hay mở khóa. Caller chịu trách nhiệm về opt-in, giao thức, ngân sách, issuer và sidecar.
+`compatible_payload(payload: Mapping[str, Any], *, resume_interrupted: bool = False, drop_ciphertext: bool = False) -> tuple[dict[str, Any] | None, str]` kiểm tra bản gốc trước khi dịch Responses sang Responses cho issuer mới. Hàm thuần, không quyết định chuyển tuyến hay mở khóa. Caller chịu trách nhiệm về opt-in, giao thức, ngân sách, issuer và sidecar.
 
 - Thành công trả bản sao sâu và `compatible`. Bỏ reasoning mã hóa không chứa nội dung hiển thị và `id` của item. Giữ nguyên `call_id`, thứ tự lịch sử, công cụ, tham số, kết quả, hướng dẫn và khóa cache. `include` vẫn có thể yêu cầu mã hóa mới.
 - SDK bỏ reasoning thiếu ciphertext, kể cả `summary`. Với summary hợp lệ và vẫn còn đầy đủ lượt user cùng phản hồi assistant hoặc cặp công cụ, cho phép bỏ item đó và trả `compatible_without_summary`. Không chuyển summary thành nội dung assistant. Không bỏ `compaction`.
+- Bản vá 0.8.32: với `drop_ciphertext=True` (mặc định `False`, giữ nguyên hành vi caller cũ), item `reasoning` thiếu `encrypted_content` không còn trả `invalid_history` mà bị bỏ khỏi history và đặt `omitted_summary = needs_response = True` như đường summary hợp lệ; có ít nhất một item bị bỏ vì thiếu ciphertext thì trả `cold_resume`. Chỉ điều kiện này được nới: `summary` sai dạng, khóa lạ/`content`, `status != completed` và mọi kiểm tra ngoài reasoning giữ nguyên mã lỗi. Caller chỉ gọi chế độ hạ cấp khi client thuộc danh sách fallback tường minh.
 - Từ chối trả `None` và mã cố định. `stateful_reference` cho tham chiếu trạng thái, `opaque_history` cho dạng chưa hỗ trợ, `invalid_history` cho cấu trúc lỗi, `invalid_tool_history` cho quan hệ call/output sai, `missing_history` nếu thiếu đầu vào người dùng và `unsupported_summary` nếu không đủ điều kiện bỏ tóm tắt.
 - Không gọi `build_recovery_request` vì SDK dùng API này cho lỗi HTTP 400 và có thể xóa sidecar. Khi dựng lại request, caller sử dụng bản sao với `sidecar=None` để không nạp lại ciphertext hoặc item ID.
 

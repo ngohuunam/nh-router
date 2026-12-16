@@ -6,10 +6,8 @@ Tx: none | Inputs: inbound, candidate, sidecar -> Outputs: verified wire or skip
 from __future__ import annotations
 
 from dataclasses import replace
-from hashlib import sha256
 
-from protocol_bridge import InvalidProtocolPayloadError, ProtocolBridgeError, translate_request
-from protocol_bridge.sidecar import decode_sidecar_payload
+from protocol_bridge import ProtocolBridgeError, translate_request
 
 from app.atoms.L2_domain.cache_pause import acquire_probe, pause_remaining, probe_success
 from app.atoms.L2_domain.capability_and_gate import is_paused_gate_reason
@@ -18,55 +16,15 @@ from app.atoms.L2_domain.request_classifier import classify_request
 from app.atoms.L3_protocol_bridge.bridge_client_pool import resolve_leg_capabilities
 from app.atoms.L3_protocol_bridge.issuer_fence import IssuerFence
 from app.atoms.L3_protocol_bridge.outbound_wire_headers import OutboundClientError, resolve_issuer_id
+from app.atoms.L3_protocol_bridge.replay_store import AttemptStore, digest_id
 from app.atoms.L3_protocol_bridge.responses_replay import compatible_payload
-from app.atoms.L3_protocol_bridge.stream_recovery_budget import StagedSidecar, prepare_bounded_wire
+from app.atoms.L3_protocol_bridge.stream_recovery_budget import prepare_bounded_wire
 from app.atoms.L3_protocol_bridge.upstream_exec_types import _cid, _f
 from app.config import get_settings
 
 
 class ReplayBlocked(Exception):
     """Local admission failure. No network attempt or credential mutation."""
-
-
-def _digest(value):
-    return sha256(value.encode('utf-8', 'surrogatepass')).hexdigest()
-
-
-class AttemptStore(StagedSidecar):
-    """Stage response writes and isolate SDK invalidation for clients using compatible replay."""
-
-    def __init__(self, store, client, session):
-        super().__init__(store)
-        self.isolated = client in get_settings().responses_replay_clients
-        self.scope = 'nh-owner:' + _digest(client + '\0' + session) + ':'
-
-    def delete(self, key):
-        if self.isolated:
-            super().delete(key)
-        else:
-            # Legacy RC11 callers expect rejected issuer records gone before the next send.
-            self.pending.pop(key, None)
-            self.store.delete(key)
-
-    def owner(self, value):
-        return self.get_bytes(self.scope + _digest(value))
-
-    def commit_response(self):
-        self.apply()
-
-    def set_bytes(self, key, data, ttl_s=3600.0):
-        super().set_bytes(key, data, ttl_s)
-        # Ownership is independent of permission to replay on a different issuer.
-        try:
-            obj = decode_sidecar_payload(data)
-        except InvalidProtocolPayloadError:
-            return
-        issuer = obj.get('issuer_id')
-        if isinstance(issuer, str) and issuer and isinstance(obj.get('reasoning_details'), list):
-            for item in obj['reasoning_details']:
-                value = _f(item, 'data')
-                if _f(item, 'format') == 'openai-responses-v1' and isinstance(value, str) and value:
-                    super().set_bytes(self.scope + _digest(value), _digest(issuer).encode(), ttl_s)
 
 
 def check_probe(opts, cid):
@@ -87,6 +45,9 @@ class ReplayRoute:
         client = _f(inbound, 'client_id') if _f(inbound, 'src_proto') == 'openai_responses' else None
         self.enabled = client in settings.responses_replay_clients
         self.cold_resume = client in settings.responses_cold_resume_clients
+        self.fallback = client in settings.responses_replay_fallback_clients
+        self.degraded_from = ''
+        self.degraded_emitted = False
         self.resume_issuer = None
         self.verified_issuer = None
         self.unverified = False
@@ -122,7 +83,7 @@ class ReplayRoute:
             if cand.provider and creds:
                 for cred in creds:
                     issuer = self.issuer(cand, cred)
-                    if not self.owners or self.owners == {_digest(issuer).encode()}:
+                    if not self.owners or self.owners == {digest_id(issuer).encode()}:
                         self.fence.allow(issuer)
                         self.unverified = missing if self.owners else skipped_disabled
                         if self.owners and not missing:
@@ -193,7 +154,7 @@ class ReplayRoute:
 
     def context(self, cand, rb, issuer):
         same = not self.unverified and self.fence.allow(issuer)
-        if self.owners and self.owners != {_digest(issuer).encode()}:
+        if self.owners and self.owners != {digest_id(issuer).encode()}:
             same = False
         if same:
             return self.inbound
@@ -202,9 +163,15 @@ class ReplayRoute:
         if self.inbound.src_proto != 'openai_responses' or rb.up_proto != 'openai_responses':
             raise ReplayBlocked('issuer_mismatch')
         if not self.reason:
-            payload, self.reason = compatible_payload(
-                self.inbound.original_payload, resume_interrupted=self.enabled and self.inbound.client_id == 'cli-dsh',
-            )
+            resume = self.enabled and self.inbound.client_id == 'cli-dsh'
+            payload, self.reason = compatible_payload(self.inbound.original_payload, resume_interrupted=resume)
+            if payload is None and self.enabled and self.fallback:
+                degraded_from = self.reason
+                payload, degraded_reason = compatible_payload(self.inbound.original_payload,
+                    resume_interrupted=resume, drop_ciphertext=True)
+                if payload is not None:
+                    self.degraded_from = degraded_from
+                    self.reason = degraded_reason
             if payload is not None:
                 profile = classify_request(self.inbound.endpoint_path, payload)
                 self.plan = replace(self.inbound, original_payload=payload, profile=profile)
@@ -235,6 +202,10 @@ class ReplayRoute:
                     raise ReplayBlocked('opaque_wire')
                 self.validate(cand, classify_request(inbound.endpoint_path, wire))
             self.budget.event('NH_ISSUER_REPLAY', replay_mode=self.reason if cross else 'same_issuer')
+            if cross and self.reason == 'cold_resume' and not self.degraded_emitted:
+                self.degraded_emitted = True
+                self.budget.event('NH_REPLAY_DEGRADED', severity='WARNING',
+                                  replay_blocked_reason=self.degraded_from, degraded_to='cold_resume')
         return result
 
     def success(self, cid, sc):

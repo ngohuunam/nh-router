@@ -86,12 +86,13 @@ def _tool_error(item: Mapping[str, Any], seen: set[str], pending: set[str]) -> s
     return ""
 
 
-def _history(items: list[Any], *, resume_interrupted: bool) -> tuple[list[dict[str, Any]], str]:
+def _history(items: list[Any], *, resume_interrupted: bool, drop_ciphertext: bool = False) -> tuple[list[dict[str, Any]], str]:
     history = []
     seen: set[str] = set()
     pending: set[str] = set()
     has_user = False
     omitted_summary = False
+    dropped_ciphertext = False
     needs_response = False
     for item in items:
         if not isinstance(item, Mapping):
@@ -111,8 +112,12 @@ def _history(items: list[Any], *, resume_interrupted: bool) -> tuple[list[dict[s
                 omitted_summary = needs_response = True
             if item.keys() - {"type", "id", "encrypted_content", "summary", "content", "status"} or item.get("content"):
                 return [], "opaque_history"
-            if item.get("status", "completed") != "completed" or not _present(item.get("encrypted_content")):
+            missing_ciphertext = not _present(item.get("encrypted_content"))
+            if item.get("status", "completed") != "completed" or (missing_ciphertext and not drop_ciphertext):
                 return [], "invalid_history"
+            if missing_ciphertext:
+                omitted_summary = needs_response = True
+                dropped_ciphertext = True
             continue
         if kind == "message":
             if pending:
@@ -148,10 +153,13 @@ def _history(items: list[Any], *, resume_interrupted: bool) -> tuple[list[dict[s
         return [], "unsupported_summary"
     if not has_user:
         return [], "missing_history"
+    if dropped_ciphertext:
+        return history, "cold_resume"
     return history, "compatible_without_summary" if omitted_summary else "compatible"
 
 
-def compatible_payload(payload: Mapping[str, Any], *, resume_interrupted: bool = False) -> tuple[dict[str, Any] | None, str]:
+def compatible_payload(payload: Mapping[str, Any], *, resume_interrupted: bool = False,
+                       drop_ciphertext: bool = False) -> tuple[dict[str, Any] | None, str]:
     """Validate the original history before translation can silently omit unsupported items."""
     if any(payload.get(key) is not None for key in ("previous_response_id", "conversation", "prompt")):
         return None, "stateful_reference"
@@ -169,7 +177,7 @@ def compatible_payload(payload: Mapping[str, Any], *, resume_interrupted: bool =
     result.pop("input")
     if "id" in result or _has_reference(result):
         return None, "opaque_history"
-    history, reason = _history(items, resume_interrupted=resume_interrupted)
+    history, reason = _history(items, resume_interrupted=resume_interrupted, drop_ciphertext=drop_ciphertext)
     if not history:
         return None, reason
     result["input"] = history

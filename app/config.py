@@ -54,6 +54,18 @@ def _env_csv(*names: str) -> tuple[str, ...]:
     return tuple(item.strip().lower() for item in val.split(",") if item.strip()) if val else ()
 
 
+def _env_clients(name: str, default: str = "") -> tuple[str, ...]:
+    raw = os.environ.get(name)
+    val = default if raw is None else raw
+    return tuple(item.strip() for item in val.split(",") if item.strip() and item.strip().lower() != "off" and "*" not in item)
+
+
+def _cold_resume_clients() -> tuple[str, ...]:
+    if "NH_RESPONSES_COLD_RESUME_CLIENTS" in os.environ:
+        return _env_clients("NH_RESPONSES_COLD_RESUME_CLIENTS")
+    return () if "NH_RESPONSES_REPLAY_CLIENTS" in os.environ else ("cli-zcode",)
+
+
 def _default_data_dir() -> Path:
     return Path(_env_first("NH_ROUTER_DATA_DIR") or (ROOT_DIR / "data"))
 
@@ -114,12 +126,10 @@ class Settings:
         default_factory=lambda: _env_first('NH_STREAM_RECOVERY_POLICIES', default='[]')
     )
     session_continuity_json: str = field(default_factory=lambda: _env_first('NH_SESSION_CONTINUITY', default='{}'))
-    responses_replay_clients: tuple[str, ...] = field(default_factory=lambda: tuple(
-        cid.strip() for cid in os.getenv('NH_RESPONSES_REPLAY_CLIENTS', 'cli-dsh').split(',')
-        if cid.strip() and cid.strip().lower() != 'off' and '*' not in cid))
-    # An explicit replay policy replaces the default, including this single-route recovery.
-    responses_cold_resume_clients: tuple[str, ...] = field(default_factory=lambda: (
-        () if 'NH_RESPONSES_REPLAY_CLIENTS' in os.environ else ('cli-zcode',)))
+    responses_replay_clients: tuple[str, ...] = field(default_factory=lambda: _env_clients("NH_RESPONSES_REPLAY_CLIENTS", "cli-dsh"))
+    # An absent cold-resume variable keeps the legacy precedence; an explicit value wins.
+    responses_cold_resume_clients: tuple[str, ...] = field(default_factory=_cold_resume_clients)
+    responses_replay_fallback_clients: tuple[str, ...] = field(default_factory=lambda: _env_clients("NH_RESPONSES_REPLAY_FALLBACK_CLIENTS"))
     bridge_log_level: str = field(default_factory=lambda: _env_first("NH_BRIDGE_LOG_LEVEL", default="WARNING").upper())
     max_db_mb: int = field(default_factory=lambda: _env_int("NH_ROUTER_MAX_DB_MB", default=512))
     diag_debug_retention_days: int = field(default_factory=lambda: _env_int("NH_DIAG_DEBUG_RETENTION_DAYS", default=7))

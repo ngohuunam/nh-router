@@ -160,3 +160,37 @@ def test_refuses_when_no_user_context_survives(items):
 @pytest.mark.parametrize("item", [None, [], "", {"role": "user"}, {"role": "user", "content": []}, {"type": "message"}])
 def test_refuses_malformed_history(item):
     assert compatible_payload({"input": [USER, item]}) == (None, "invalid_history")
+
+
+MISSING_CIPHER = {"type": "reasoning", "id": "rs_missing",
+                  "summary": [{"type": "summary_text", "text": "keep"}]}
+
+
+def test_drop_ciphertext_never_invents_reasoning():
+    assistant = {"role": "assistant", "content": "done"}
+    payload = {"input": [USER, REASONING, MISSING_CIPHER, assistant]}
+    assert compatible_payload(payload) == (None, "invalid_history")
+    replay, reason = compatible_payload(payload, drop_ciphertext=True)
+    assert reason == "cold_resume" and replay is not None
+    assert replay["input"] == [USER, assistant]
+    assert "keep" not in repr(replay) and "ENC_OLD" not in repr(replay)
+    bare = {"type": "reasoning", "id": "rs_bare"}
+    replay, reason = compatible_payload({"input": [USER, bare, assistant]}, drop_ciphertext=True)
+    assert reason == "cold_resume" and replay["input"] == [USER, assistant]
+    replay, reason = compatible_payload({"input": [USER, REASONING]}, drop_ciphertext=True)
+    assert reason == "compatible" and replay["input"] == [USER]
+    encrypted_summary = dict(REASONING, summary=MISSING_CIPHER["summary"])
+    replay, reason = compatible_payload({"input": [USER, encrypted_summary, assistant]}, drop_ciphertext=True)
+    assert reason == "compatible_without_summary" and replay["input"] == [USER, assistant]
+
+
+@pytest.mark.parametrize("items,code", [
+    ([USER, dict(MISSING_CIPHER, status="in_progress"), {"role": "assistant", "content": "done"}], "invalid_history"),
+    ([USER, dict(MISSING_CIPHER, extra="x"), {"role": "assistant", "content": "done"}], "opaque_history"),
+    ([USER, dict(MISSING_CIPHER, summary=[{"type": "summary_text", "text": "x", "file_id": "f"}]),
+      {"role": "assistant", "content": "done"}], "unsupported_summary"),
+    ([USER, MISSING_CIPHER, CALL], "invalid_tool_history"),
+    ([USER, MISSING_CIPHER, USER], "unsupported_summary"),
+])
+def test_drop_ciphertext_still_refuses_unsafe_history(items, code):
+    assert compatible_payload({"input": items}, drop_ciphertext=True) == (None, code)
