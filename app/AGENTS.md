@@ -323,6 +323,10 @@ SSE `upstream_http2_stream_error` theo bảng đã lưu: cụm evidence/engine/c
 
 `404/405` tuân theo bảng Error Script: cụm classifier/engine/outcome/budget/tích hợp đạt `120 passed`; caller/recovery/custom-rules/wire và B1–B9 đạt `175 passed, 1 deselected`. Hồ sơ stream runtime direct/buffered mới/cũ cùng tap/replay và guard tài liệu/version đạt `31 passed`. Ba atom production có `238/248/249` dòng; giữ `IMPLEMENTED` vì B10 bị loại khi đồng bộ version UI bắt buộc trên cây dirty. Web build `0.8.34` đạt `222` modules, Vitest `261/261`. [Bằng chứng và giới hạn](../docs/investigations/cases/INV-20261216-001-cflai-404-next-leg.md#bằng-chứng-bản-vá-0834); chưa rollout.
 
+### Replay fallback `0.8.32–0.8.33` · đối chiếu tài liệu bước 8
+
+[Bàn giao bước 5–7](../docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md) ghi cụm hồi quy `382 passed, 1 deselected`; full suite bước 7 trên `d07b114` (`0.8.34`) đạt `2840 passed, 1 deselected` và B10 riêng `1 passed`. Bước 8 trên `171d8d9` (`0.8.35`) xác nhận code/test của `replay_route`, `responses_replay`, `replay_store`, `session_continuity` cùng cấu hình không đổi từ mốc đó. Cập nhật `replay_route/ATOM.md` sang `APPROVED` dựa trên bằng chứng đã lưu; ba atom còn lại giữ `APPROVED`. Đây là phiên chỉ sửa Markdown, không chạy lại full suite, không nâng version và chưa kiểm live/chất lượng session dài. Các trạng thái `IMPLEMENTED` ở các mục BUG cũ bên dưới là lịch sử của chính các mốc đó.
+
 ### Kiểm chứng `0.8.20` (2026-12-15)
 
 | Atom | Số ca đạt ngoại tuyến | Trạng thái |

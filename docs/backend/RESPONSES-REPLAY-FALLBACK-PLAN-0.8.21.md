@@ -1,10 +1,29 @@
 # Kế hoạch vá — Replay thất bại thì hạ cấp cold-resume
 
-**Trạng thái** `STEP7_VERIFIED` · Bước 7 hoàn tất ngày 2026-12-16 trên HEAD `d07b114` (`0.8.34`): full suite **2840 passed, 1 deselected**, B10 chạy riêng **1 passed**. Xem [bàn giao bước 7](#bàn-giao-bước-7--2026-12-16). Tiếp theo là bước 8; chưa kiểm chứng live. Phiên bước 7 chỉ ghi kết quả vào kế hoạch, không commit. · **Ngày lập gốc:** 2026-12-15 · **Refresh:** 2026-12-16 · **Phiên gốc:** điều tra [INV-20261215-004](../investigations/cases/INV-20261215-004-dsh-summary-only-replay.md) / [INV-20261215-005](../investigations/cases/INV-20261215-005-zai-context.md)
-**Phiên bản bản vá:** triển khai `0.8.32`, bổ sung `0.8.33`, đã tích hợp tại HEAD `0.8.34`; tên tệp giữ hậu tố `0.8.21` như mốc lịch sử vì `0.8.21` đã dùng cho Logs và `0.8.22` đã dùng cho BUG-04
+**Trạng thái** `STEP9_VERIFIED` · Bước 9 hoàn tất ngày 2026-12-16 trên HEAD `171d8d9` (`0.8.35`): lập [INV-20261216-003](../investigations/cases/INV-20261216-003-replay-fallback-validation.md), cập nhật chỉ mục; kiểm lại kết luận **17 passed**, đặc tả **15 passed**, `git diff --check` sạch. Bước 1–9 đã đạt; mục 10 giữ ràng buộc không commit khi chưa có lệnh. Xem [bàn giao bước 9](#bàn-giao-bước-9--2026-12-16). Bước 7 đã đạt full suite **2840 passed, 1 deselected**, B10 riêng **1 passed** trên `d07b114` (`0.8.34`); chưa chạy lại full suite trên `0.8.35`, chưa kiểm chứng live. · **Ngày lập gốc:** 2026-12-15 · **Refresh:** 2026-12-16 · **Phiên gốc:** điều tra [INV-20261215-004](../investigations/cases/INV-20261215-004-dsh-summary-only-replay.md) / [INV-20261215-005](../investigations/cases/INV-20261215-005-zai-context.md)
+**Phiên bản bản vá:** triển khai `0.8.32`, bổ sung `0.8.33`, đã tích hợp tại HEAD `0.8.35`; tên tệp giữ hậu tố `0.8.21` như mốc lịch sử vì `0.8.21` đã dùng cho Logs và `0.8.22` đã dùng cho BUG-04
 **Chủ sở hữu code dự kiến:** `app/config.py`, `L3_protocol_bridge/responses_replay`, `L3_protocol_bridge/replay_route`, `L2_domain/session_continuity` (chỉ thêm tham số `severity` cho `event()`)
 
 > Tài liệu này là **bản giao việc**, không phải đặc tả đã chốt. Phiên code phải tự kiểm chứng lại từng dòng code trên HEAD trước khi sửa. Số liệu DB dưới đây đo lại trên `data/nh_router.db` ngày 2026-12-16 bằng kết nối `mode=ro`; số liệu ngày 2026-12-15 giữ nguyên kèm nhãn để đối chiếu.
+
+### Bàn giao bước 9 · 2026-12-16
+
+- HEAD `171d8d99963a3b5c35d3df594cd46faf6bcfa1e7` (`0.8.35`), nhánh `main`; lúc bắt đầu có 10 tệp Markdown dirty từ bước 8. Bảng task không có công việc khác, không quan sát thay đổi trùng phạm vi trước khi sửa; Host báo 3 root đang bật, tra lịch sử phiên bị timeout nên không dùng làm bằng chứng loại trừ mọi phiên khác. Giữ các thay đổi có sẵn; chụp SHA256 cho 9 tệp ngoài phạm vi bước 9 để kiểm bảo toàn cuối phiên.
+- Rà chỉ mục và hồ sơ gốc: có kết luận cần lưu phát sinh trong chuỗi code, chưa có trong kho INV — ca `missing_and_broken` ở bước 2–4 giữ nhầm lỗi lần đầu trong `0.8.32`, bản bổ sung `0.8.33` sửa thành `invalid_tool_history`, vẫn 400/0 lần gửi/không event. Diff lịch sử `44447af..d07b114` xác nhận cơ chế; diff replay source/test `d07b114..171d8d9` rỗng, exit **0**. Không phát hiện bug mới cần mở patch khác.
+- Đã lập [INV-20261216-003](../investigations/cases/INV-20261216-003-replay-fallback-validation.md) đủ 9 mục; cập nhật tóm tắt, bảng hồ sơ và bảng tra ngược trong [INDEX](../investigations/INDEX.md). Hồ sơ lưu cả tiền lệ env độc lập và event ở `prepare()` trước dispatch; dùng lại chuỗi lân cận lịch sử ở INV-004/005, không truy vấn DB live mới hoặc suy diễn rollout từ test mock.
+- Kiểm lại đúng 7 hàm test liên quan kết luận (17 ca tham số hóa): **17 passed** trong **6.53s**, exit **0**. Kiểm tra `tests/test_design_spec.py` sau khi thêm hồ sơ/chỉ mục/kế hoạch: **15 passed** trong **2.01s**, gồm đồng bộ version và kho điều tra; `git diff --check` exit **0**. SHA256 cả 9 tệp dirty ngoài phạm vi bước 9 không đổi, HEAD giữ nguyên; diff đã rà gồm đúng phần hồ sơ/chỉ mục/bàn giao mới, giữ các thay đổi bước 8. Không chạy lại toàn bộ bước 5/7; số liệu full suite/B10 ở bàn giao bước 7 vẫn thuộc `0.8.34`.
+- Phiên chỉ sửa 3 tệp Markdown: hồ sơ mới, chỉ mục và kế hoạch này; giữ version `0.8.35`, không sửa source/build UI, không đổi env/catalog/DB/tiến trình phục vụ hoặc commit. Mục B `issuer_lock`/`NH_ISSUER_UNAVAILABLE` vẫn để patch sau; chưa kiểm live/chất lượng session dài.
+- Bước 1–9 hoàn tất. Mục 10 là ràng buộc không commit khi chưa được lệnh; không còn bước thực thi tự động trong kế hoạch. Không tự mở bước rollout hoặc patch mới qua `/autopilot next`.
+
+### Bàn giao bước 8 · 2026-12-16
+
+- HEAD `171d8d99963a3b5c35d3df594cd46faf6bcfa1e7` (`0.8.35`), nhánh `main`, cây làm việc sạch lúc bắt đầu. Bảng task chia sẻ không có công việc đang thực hiện; không thấy thay đổi trùng phạm vi trước khi sửa. Tra lịch sử phiên bị timeout nên không dùng truy vấn đó làm bằng chứng loại trừ mọi phiên khác. Chỉ mục Graphify trùng HEAD. `git diff --quiet d07b114 HEAD --` cho cấu hình, bốn atom `replay_route`/`responses_replay`/`replay_store`/`session_continuity` và test tương ứng trả exit **0** trước khi sửa Markdown: bằng chứng bước 5–7 vẫn đúng cho cùng source/test replay, không suy ra full suite đã chạy lại trên HEAD mới.
+- Đã cập nhật [SESSION-CONTINUITY](SESSION-CONTINUITY.md) ở phần replay, §4, bullet issuer và §14: bảng ba biến, cold tường minh thắng kể cả replay `off`, fallback cần replay nhưng không cần danh sách cold, chỉ nới điều kiện thiếu ciphertext và giữ mã lỗi lần hạ cấp. Làm rõ cùng issuer giữ nguyên bản gốc; replay độc lập bỏ reasoning, không biến summary thành lời assistant; giữ giới hạn gate/pause/quota/ngân sách/commit và giới hạn chất lượng chưa đo live.
+- Đã đối chiếu [LOGGING-SPEC §3.3](LOGGING-SPEC.md#33-taxonomy-mã-sự-kiện-nội-bộ-nh-router-nh_): giữ hai mã có sẵn, bổ sung `source=session_continuity` và ranh giới `prepare()` sau chốt issuer/wire, trước dispatch. `NH_REPLAY_DEGRADED` tối đa một lần/request, dry-run và fallback bị chặn không phát; `NH_ISSUER_REPLAY` không phải bộ đếm gửi. Không mở rộng taxonomy bằng sự kiện chưa có code.
+- Đã cập nhật `ATOM.md` của cả bốn atom với hợp đồng và bằng chứng theo mốc. `replay_route` chuyển `APPROVED` dựa trên test/guard bước 7 và source/test không đổi; ba atom còn lại giữ `APPROVED`. Đồng bộ ghi chú tại [app/AGENTS](../../app/AGENTS.md). Đã thay mục phối hợp cũ `READY_FOR_RED`/“chưa triển khai” trong [ROUTING-FIX-PLAN](ROUTING-FIX-PLAN-0.8.15.md#phối-hợp-với-kế-hoạch-replay-fallback) bằng trạng thái landed, giữ nguyên bảng BUG/đăng ký Autopilot; [CHANGELOG `0.8.32–0.8.33`](../../CHANGELOG.md#0833--2026-12-16) nêu rõ replay `off` + cold tường minh và các kết quả tích hợp có nhãn lịch sử.
+- **Mục B (§5.5) để patch sau:** `available_credentials()` đã ưu tiên key khớp issuer trong tập đã qua gate của cùng leg (BUG-02), nhưng source chưa có trường `issuer_lock` hay event `NH_ISSUER_UNAVAILABLE`. Không mô tả đề xuất này là tính năng đã triển khai và không mở rộng source ở bước tài liệu. `exhausted()` vẫn ưu tiên pause `429`, rồi `400 replay_blocked` khi bị chặn và chưa gửi.
+- **Kiểm chứng phiên bước 8:** `python.exe -B -m pytest -p no:cacheprovider -v tests/test_design_spec.py` đạt **15 passed** trong **4.25s**, kiểm lại trạng thái cuối **15 passed** trong **1.07s**, đều exit **0**, gồm guard đồng bộ version. Rà diff phát hiện đổi LF/CRLF ngoài ý muốn ở `CHANGELOG.md`; đã giữ lại xuống dòng của các dòng cũ, `git diff --check` cuối trả exit **0**. Diff được rà chỉ gồm 10 tệp Markdown kể cả kế hoạch này; HEAD giữ nguyên. Phiên giữ version `0.8.35`, không build lại UI, không chạy lại full suite hoặc upstream/live, không đổi env/catalog/DB/tiến trình phục vụ và không commit.
+- **Tiếp theo là bước 9:** rà các phát hiện đã ghi trong chuỗi triển khai và chỉ lập hồ sơ `INV-*`/cập nhật `INDEX.md` nếu có kết luận mới cần lưu; ghi rõ nếu điều kiện tạo hồ sơ không phát sinh. Bước 9 chưa thực hiện trong phiên một-bước này. Mục 10 tiếp tục cấm commit khi chưa có lệnh.
 
 ### Bàn giao bước 7 · 2026-12-16
 
@@ -354,8 +373,8 @@ Không được `pytest.skip()`; exit 5 = FAIL. RED phải được chứng minh
 5. **[ĐẠT 2026-12-16]** GREEN §7 + architecture B1–B9 và hồi quy BUG-01..04 liên quan issuer/replay/pause/quota: **382 passed, 1 deselected**. Probe riêng xác nhận gate chặn cold-resume đã hạ cấp và dry-run không dispatch/không phát event. B10 được chạy riêng nhưng không đạt do ba tệp version/tài liệu UI đã dirty trước bước 5; xem [bàn giao bước 5](#bàn-giao-bước-5--2026-12-16). Không chạy full suite bước 7.
 6. **[ĐẠT SỚM 2026-12-16 · kiểm lại sau bước 5 nếu có sửa source]** Bump patch lên `0.8.33` ở mọi nguồn §6 (gồm `desktop/flying-logs/Cargo.toml` và lockfile); build `ui/dist/`; `tests/test_design_spec.py` đạt **15 passed**, gồm kiểm version single source of truth. Đồng bộ sớm để tuân thủ quy tắc version ngay khi đã sửa source.
 7. **[ĐẠT 2026-12-16]** `python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/ -k "not test_b10_ui_untouched"` — **2840 passed, 1 deselected** (`1448.90s`), exit **0** trên HEAD `d07b114` (`0.8.34`). B10 chạy riêng **1 passed** (`10.95s`); xem [bàn giao bước 7](#bàn-giao-bước-7--2026-12-16).
-8. Cập nhật `docs/backend/SESSION-CONTINUITY.md` §4/bullet issuer/§14 + `LOGGING-SPEC.md` §3.3 + `ATOM.md` các atom đã chạm + mục phối hợp trong `ROUTING-FIX-PLAN-0.8.15.md` + `CHANGELOG.md` ở version đích.
-9. Viết hồ sơ `INV-YYYYMMDD-NNN` tiếp theo còn trống trong ngày làm việc nếu phát hiện mới trong lúc code (các số `INV-20261215-001..009` đã dùng hết); cập nhật `INDEX.md`.
+8. **[ĐẠT 2026-12-16]** Đối chiếu và cập nhật `docs/backend/SESSION-CONTINUITY.md` §4/bullet issuer/§14 + `LOGGING-SPEC.md` §3.3 + `ATOM.md` bốn atom đã chạm + ghi chú `app/AGENTS.md` + mục phối hợp trong `ROUTING-FIX-PLAN-0.8.15.md` + `CHANGELOG.md` ở `0.8.32–0.8.33`. Kiểm tra đặc tả đạt **15 passed** (`4.25s`), `git diff --check` sạch trên `171d8d9` (`0.8.35`). Mục B chưa triển khai được ghi tách rõ, không thêm source hay nâng version. Xem [bàn giao bước 8](#bàn-giao-bước-8--2026-12-16).
+9. **[ĐẠT 2026-12-16]** Điều kiện phát hiện mới trong chuỗi code có phát sinh: lập [INV-20261216-003](../investigations/cases/INV-20261216-003-replay-fallback-validation.md) về lỗi giữ sai lý do khi hạ cấp cũng thất bại, tiền lệ env và ranh giới telemetry; cập nhật [INDEX](../investigations/INDEX.md). Kiểm lại kết luận **17 passed**, đặc tả **15 passed**, `git diff --check` sạch; bảo toàn các thay đổi có sẵn. Xem [bàn giao bước 9](#bàn-giao-bước-9--2026-12-16).
 10. Không commit khi chưa được lệnh.
 
 ### Bàn giao đối chiếu bước 1 · 2026-12-16 (thay cho bàn giao 2026-12-15)
@@ -371,23 +390,21 @@ Không được `pytest.skip()`; exit 5 = FAIL. RED phải được chứng minh
 ## 11. Prompt mở phiên mới (copy-paste)
 
 ```
-Tiếp tục bước 8 trong docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md.
-Đọc bàn giao bước 7: full suite đạt 2840 passed, 1 deselected; B10 chạy riêng
-đạt 1 passed trên HEAD d07b114 (0.8.34). Bản vá 0.8.32/0.8.33 đã được tích hợp.
-Kiểm tra HEAD và working tree mới nhất; giữ nguyên mọi thay đổi có sẵn, gồm
-hồ sơ điều tra/INDEX có thể đang được sửa ở phiên khác.
-Đối chiếu và cập nhật đúng §10-P8: SESSION-CONTINUITY.md, LOGGING-SPEC.md,
-ATOM.md các atom đã chạm, ROUTING-FIX-PLAN-0.8.15.md và CHANGELOG.md.
-Chỉ bổ sung phần còn thiếu hoặc sai trên HEAD hiện tại, không ghi đè lịch sử.
-Chạy tests/test_design_spec.py và git diff --check sau khi sửa tài liệu;
-ghi kết quả và prompt bàn giao vào kế hoạch. Không làm bước 9 trong phiên
-một-bước này, không kiểm live, không đổi cấu hình/tiến trình phục vụ, không commit.
-Nếu phải sửa source, tăng patch và đồng bộ lại theo quy tắc dự án.
+Đọc bàn giao bước 9 trong docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md.
+Bước 9 đã lập INV-20261216-003 và cập nhật INDEX: 17 ca kết luận và 15 test
+đặc tả đạt, git diff --check sạch trên 171d8d9 (0.8.35). Giữ mọi thay đổi có sẵn
+và kiểm tra HEAD hiện tại. Bước 1–9 đã đạt, không còn bước triển khai tự động.
+Mục 10 là ràng buộc không commit khi chưa có lệnh, không phải lệnh commit.
+Mục B issuer_lock/NH_ISSUER_UNAVAILABLE và kiểm chứng live/chất lượng session
+dài cần phạm vi được giao riêng. Không tự đổi env/catalog/DB/tiến trình phục vụ,
+rollout, commit hoặc làm patch khác chỉ từ /autopilot next.
 ```
 
 ---
 
 ## 12. Chưa làm / Chưa verify tại thời điểm refresh bước 1
+
+Các bullet sau là ảnh chụp lịch sử trên `0.8.31`. Trạng thái hiện hành nằm ở bàn giao bước 9: bản vá đã triển khai và đã lập hồ sơ bổ sung; mục B hoãn, còn chưa kiểm live và chất lượng session dài.
 
 - **Chưa** sửa code gì cho bản vá này (cả phiên lập gốc và refresh đều chỉ đọc DB `mode=ro`, đọc source, viết docs). Các bản `0.8.22`–`0.8.31` sau đó chạm `replay_route`/`continuity_route` ở BUG-01..04 nhưng không triển khai nhánh fallback.
 - **Chưa** kiểm chứng live: toàn bộ số liệu là SQLite đã log; chưa replay lại request thật, chưa có client receipt.
@@ -422,7 +439,9 @@ setx NH_RESPONSES_REPLAY_FALLBACK_CLIENTS "cli-dsh,cli-zcode"
 
 `setx` ghi vào `HKCU\Environment` (User-level): **chỉ process tạo sau mới thấy** → phải mở cửa sổ PowerShell mới và restart router (`nhctl serve` / tray).
 
-### 13.3 Kiểm chứng runtime (bắt buộc sau khi restart)
+### 13.3 Kiểm chứng cấu hình trong tiến trình Python mới
+
+Lệnh này chỉ đo `Settings` của tiến trình Python được tạo từ shell hiện tại, không đọc môi trường hoặc version của daemon đang phục vụ. Sau khi vận hành khởi động lại daemon, vẫn cần đối chiếu riêng version/cấu hình có hiệu lực của daemon; kết quả dưới đây không phải bằng chứng live hay client receipt.
 
 ```powershell
 python.exe -c "from app.config import get_settings as g; s=g(); print('replay:', s.responses_replay_clients); print('cold:', s.responses_cold_resume_clients); print('fallback:', getattr(s,'responses_replay_fallback_clients','CHUA CO FIELD'))"
@@ -436,7 +455,7 @@ cold: ('cli-zcode', 'cli-dsh')
 fallback: ('cli-dsh', 'cli-zcode')
 ```
 
-Nếu in `CHUA CO FIELD` → router đang chạy bản **chưa vá**; khi đó 3 biến chưa có tác dụng và biến replay vẫn phá cold-resume như §13.1.
+Nếu in `CHUA CO FIELD` → module được tiến trình Python này import là bản **chưa vá**; kiểm tra môi trường/cài đặt của tiến trình đó. Không suy ra trực tiếp daemon đang phục vụ cũng dùng cùng code hoặc cùng biến môi trường.
 
 ### 13.4 Kiểm chứng sau khi vá (offline, không cần mạng)
 

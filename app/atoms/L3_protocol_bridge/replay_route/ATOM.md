@@ -1,12 +1,14 @@
 # ATOM: L3_protocol_bridge/replay_route
-Status: IMPLEMENTED
+Status: APPROVED
 Layer: L3_protocol_bridge
 Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_replay_route.py
 Verified At: 2026-12-16 Asia/Saigon
-Passed: cụm tập trung `test_L3_replay_route.py`, `test_L3_responses_replay.py`, `test_L3_replay_store.py`, `test_L2_session_continuity.py`, `test_L3_continuity_route.py`, `test_L3_issuer_fence.py` và `test_arch_guard.py` đạt `200 passed, 1 deselected` ngoại tuyến. B10 được loại do đồng bộ version chạm `ui/AGENTS.md` và `ui/package.json`; `ui/src/` không đổi. Chưa chạy đủ integration bước 5 hoặc kiểm tra upstream thật.
+Passed: bước 5 đạt `382 passed, 1 deselected`; bước 7 trên `d07b114` (`0.8.34`) đạt `2840 passed, 1 deselected`, gồm test atom và B1–B9; B10 chạy riêng `1 passed`. Bước 8 đối chiếu trên `171d8d9` (`0.8.35`): source/test atom không đổi từ `d07b114`; không chạy lại full suite, chưa kiểm upstream thật.
+
+Kết quả cũ bước 4: cụm replay/store/ngân sách/issuer/guard đạt `200 passed, 1 deselected`; B10 khi đó loại do đồng bộ version UI. Bước 5–7 đã bổ sung integration và kiểm B10 trên cây tích hợp sạch, là cơ sở chuyển `APPROVED`. Lệnh và giới hạn lưu trong [kế hoạch](../../../../docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md). `atom.py` hiện 218 dòng.
 
 Chỉ truyền `resume_interrupted=True` khi `cli-dsh` đã bật replay và cần dựng lại lịch sử độc lập.
 
@@ -28,3 +30,4 @@ Một kế hoạch replay cho mỗi request. Đầu vào là InboundContext bấ
 - `prepare()` phát đúng một `NH_REPLAY_DEGRADED` severity `WARNING` (`replay_blocked_reason=self.degraded_from`, `degraded_to='cold_resume'`) khi bản hạ cấp thật sự qua chốt issuer/wire, có cờ `self.degraded_emitted` chống trùng. Không phát trong `context()` vì `can_backup()` gọi `context()` để dò tuyến. `NH_ISSUER_REPLAY` vẫn phát như cũ với `replay_mode='cold_resume'`.
 - `AttemptStore` và `digest_id` đã tách sang atom mới `L3_protocol_bridge/replay_store` để giữ trần B1; gói `replay_route` re-export `AttemptStore` cho caller hiện tại.
 - `0.8.33`: nếu payload fallback cũng bị từ chối, `context()` nay giữ mã lỗi trả về bởi lần kiểm tra `drop_ciphertext=True`. History vừa thiếu ciphertext vừa thiếu kết quả công cụ vì vậy trả `invalid_tool_history` (0 lần gửi), không giữ nhầm `invalid_history`; không phát telemetry hạ cấp khi chưa có payload.
+- Fallback không yêu cầu client thuộc danh sách cold-resume; danh sách đó chỉ điều khiển đường phục hồi giới hạn khi đầu dây tắt và thiếu dấu nguồn. `available_credentials()` ưu tiên key đúng issuer trong cùng leg sau gate, không phải trường cấu hình `issuer_lock`. Chưa có sự kiện `NH_ISSUER_UNAVAILABLE`; nếu không dựng được bản sao hợp lệ, nhánh kết thúc vẫn có thể trả `400 replay_blocked`.
