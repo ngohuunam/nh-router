@@ -6,8 +6,8 @@ Tx: none
 CLI: none
 Tool: set_error_script
 Test File: tests/atoms/test_L2_error_script_engine.py
-Verified At: 2026-12-14 15:51 Asia/Saigon
-Passed: `25/25` (offline only, no rollout)
+Verified At: 2026-12-16 12:31 Asia/Saigon
+Passed: cụm hồi quy `120/120` (ngoại tuyến, gồm test atom; chưa rollout)
 
 ## 1. Trách Nhiệm Nguyên Tử
 Chuẩn hóa và hợp lệ hóa Error Script đa định dạng (`standard`, `persistent`, `fail_fast`, `custom`; UI dict `NhErrorScriptMap`, CLI list `[{on, action, times?, seconds?, then?}]`, và bước dạng chuỗi `"retry(1)"` / `"cooldown_key(15s)"`), phân loại lỗi upstream có thứ tự (bảo vệ key subscription qua `provider_quota_exhausted`), vận hành máy trạng thái con trỏ `ErrorScriptCursor` với giới hạn `6`/`24` và kiểm tra `key_generation`, đồng thời lọc bí mật khỏi thông điệp lỗi qua `L0/crypto_aead.redact_secrets`. Được gọi bởi `L2/routing_selector`, `L2/draft_ops_engine`, `L2/draft_verify_commit`, và `L3/upstream_http_executor`.
@@ -26,6 +26,7 @@ Chuẩn hóa và hợp lệ hóa Error Script đa định dạng (`standard`, `p
   - `sanitize_error_message(message: str | BaseException | None, *, known_secrets: Iterable[str] = (), max_length: int = 2000) -> str`
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- HTTP `404/405` trước commit phải giữ quyền điều khiển của nhóm `4xx` và custom rules; guard không tự thay bằng `stop` hoặc `next_leg`. Giữ các giới hạn thời gian/lượt gửi và chốt sau commit.
 - BUG-05: HTTP 403 chỉ giữ `provider_quota_exhausted`, hạn reset và `force_next_leg` khi mã quota có cấu trúc nhất quán. Không suy từ message/trích dẫn; giữ `force_stop`, giới hạn, 401 mơ hồ và các bằng chứng denial mâu thuẫn.
 - Với `failure_kind=openai_low_cache_paused`, giữ quy tắc `429` của leg và custom rule đã khớp. Không thử lại credential vừa bị tạm dừng, không khóa chết key và không ghi cooldown vào SQLite. Caller ghi thời hạn vào `cache_pause` theo generation. Giữ trần lượt gửi và lệnh dừng của script.
 - P06: `guard_stream_failure` giữ nguyên script của leg. Chỉ 401 upstream xác nhận `USER_INACTIVE` được đi theo `key_exhausted`. Dừng khi 401 mơ hồ, từ chối payload/policy, terminal chưa rõ hoặc chạm giới hạn. Tôn trọng 429, quota provider, turn limit, loop và relay đã phân loại. Không cho custom rule phạt key khi bắt buộc đổi leg trong hồ sơ mới.
@@ -37,5 +38,6 @@ Chuẩn hóa và hợp lệ hóa Error Script đa định dạng (`standard`, `p
 - `sanitize_error_message`: chuyển đổi an toàn `None`/`BaseException`/giá trị bất kỳ thành `str`, ủy quyền `redact_secrets` xóa toàn bộ token/key, cắt độ dài an toàn nếu `max_length > 0`.
 
 ## 4. Kết Quả Kiểm Chứng
+- `0.8.34`: HTTP `404/405` trước SSE đi tới kịch bản của leg trong guard; test riêng xác nhận nhóm `4xx` và custom rule đều chọn `next_key`. RED → GREEN như [hồ sơ điều tra](../../../../docs/investigations/cases/INV-20261216-001-cflai-404-next-leg.md). Cụm caller và B1–B9 đạt `175 passed, 1 deselected`; B10 loại do đồng bộ version bắt buộc, chưa ghi APPROVED trên cây dirty.
 - Command: `python.exe -m pytest -v tests/atoms/test_L2_error_script_engine.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Historical result before continuity work was `8/8`.

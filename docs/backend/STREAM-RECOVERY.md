@@ -295,6 +295,7 @@ Trước khi phát kết quả, `handle_attempt_failure` dùng `guard_stream_fai
 - `standard` xử lý tài khoản mất hiệu lực theo `key_exhausted`, thử key hợp lệ kế tiếp rồi mới xét leg khác. `fail_fast` có thể dừng. Mọi lần gửi vẫn chịu gate, giới hạn lượt và `IssuerFence`.
 - 401 mơ hồ, payload sai và terminal không rõ dừng trước custom rule, không tăng streak. `403 client_not_allowed` chuyển leg. 429 thông thường theo script của leg. `insufficient_quota` với subscription chuyển leg theo quota provider, kể cả khi message SSE không nêu nguyên nhân.
 - Loop bỏ qua retry và custom rule. Với `standard`, 5xx tạm thời và HTTP 400 relay có bằng chứng cấu trúc được thử lại trên cùng cặp trước khi chuyển leg.
+- Từ `0.8.34`, HTTP `404/405` trước SSE tuân theo nhóm `4xx` hoặc custom rule đã lưu cho leg trên cả direct/buffered mới/cũ. Không còn nhánh classifier ép `next_leg`; guard và adapter cũ cũng không ép `stop`. Preset `standard` vẫn là `4xx → stop`. Retry cùng key, đổi key và đổi leg chỉ chạy khi kịch bản chọn; vẫn chịu gate, `IssuerFence`, ngân sách thời gian/lượt gửi/byte và chốt sau commit. Regression: `tests/integration/test_http_4xx_script.py`.
 
 Kiểm tra ngoại tuyến bằng `python.exe -m pytest -q tests/integration/test_unified_recovery_errors.py`. Các ca dùng MockTransport, SQLite tạm và translator tap/replay thật.
 

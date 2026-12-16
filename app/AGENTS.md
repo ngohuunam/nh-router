@@ -1,6 +1,10 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.32-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.34-greenfield`)
 
-**Phiên bản hiện hành `0.8.32` (2026-12-16).** [Replay fallback](../../docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md): `responses_replay.compatible_payload(..., drop_ciphertext=True)` chỉ nới cửa thiếu ciphertext; `replay_route.ReplayRoute.context()` thử lại bản hạ cấp chỉ khi client nằm trong cả replay lẫn fallback, và `prepare()` phát đúng một `NH_REPLAY_DEGRADED` (`WARNING`, `replay_blocked_reason`, `degraded_to='cold_resume'`). `session_continuity.event()` nhận thêm `severity` mặc định `INFO`. Atom `L3_protocol_bridge/replay_store` mới chứa `AttemptStore`/`digest_id` tách từ `replay_route` để giữ trần B1. `app/config.py` tách biến cold-resume độc lập khỏi replay và thêm `NH_RESPONSES_REPLAY_FALLBACK_CLIENTS` (mặc định rỗng).
+**Phiên bản hiện hành `0.8.34` (2026-12-16).** [HTTP 404/405 theo Error Script](../docs/investigations/cases/INV-20261216-001-cflai-404-next-leg.md): classifier không ép `next_leg`; guard stream và adapter buffered cũ chuyển quyền quyết định cho nhóm `4xx` hoặc custom rule. Không thêm chính sách định tuyến ẩn ngoài bảng kịch bản. Giữ giới hạn byte/thời gian/lượt gửi và chốt sau commit.
+
+**Bản trước `0.8.33` (2026-12-16).** `ReplayRoute.context()` giữ mã lỗi của lần kiểm tra hạ cấp ngay cả khi payload vẫn bị từ chối, đúng hợp đồng bước 4 [replay fallback](../docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md). Ca `missing_and_broken` trả `invalid_tool_history`, không gửi request, không phát event hạ cấp. Bổ sung test riêng cho `replay_store`; không đổi hành vi staging, issuer hay gate.
+
+**Bản trước `0.8.32` (2026-12-16).** [Replay fallback](../../docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md): `responses_replay.compatible_payload(..., drop_ciphertext=True)` chỉ nới cửa thiếu ciphertext; `replay_route.ReplayRoute.context()` thử lại bản hạ cấp chỉ khi client nằm trong cả replay lẫn fallback, và `prepare()` phát đúng một `NH_REPLAY_DEGRADED` (`WARNING`, `replay_blocked_reason`, `degraded_to='cold_resume'`). `session_continuity.event()` nhận thêm `severity` mặc định `INFO`. Atom `L3_protocol_bridge/replay_store` mới chứa `AttemptStore`/`digest_id` tách từ `replay_route` để giữ trần B1. `app/config.py` tách biến cold-resume độc lập khỏi replay và thêm `NH_RESPONSES_REPLAY_FALLBACK_CLIENTS` (mặc định rỗng).
 
 **Bản trước `0.8.31` (2026-12-16).** [BUG-06 bổ sung](../docs/backend/ROUTING-FIX-STATUS-0.8.15.md#bug-06): `upstream_attempt_io` truyền `terminal_error` xuống classifier và `stream_sse_consumer` truyền terminal khi chốt live SSE; mã `session_turn_limit_exceeded` nhất quán giữa stream nay ghi đúng lượt reactive.
 
@@ -308,6 +312,10 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **v0.5.15 Users** | `L1_persistence` | 129 | `L1_persistence/ui_users_store` | `test_L1_ui_users_store.py` | `APPROVED` (`224L`, `6/6`) |
 | **v0.5.15 Users** | `L4b_http` | 130 | `L4b_http/http_ui_users` | `test_L4b_http_ui_users.py` | `APPROVED` (`90L`, `4/4`) |
 
+
+### Kiểm chứng `0.8.34` (2026-12-16)
+
+`404/405` tuân theo bảng Error Script: cụm classifier/engine/outcome/budget/tích hợp đạt `120 passed`; caller/recovery/custom-rules/wire và B1–B9 đạt `175 passed, 1 deselected`. Hồ sơ stream runtime direct/buffered mới/cũ cùng tap/replay và guard tài liệu/version đạt `31 passed`. Ba atom production có `238/248/249` dòng; giữ `IMPLEMENTED` vì B10 bị loại khi đồng bộ version UI bắt buộc trên cây dirty. Web build `0.8.34` đạt `222` modules, Vitest `261/261`. [Bằng chứng và giới hạn](../docs/investigations/cases/INV-20261216-001-cflai-404-next-leg.md#bằng-chứng-bản-vá-0834); chưa rollout.
 
 ### Kiểm chứng `0.8.20` (2026-12-15)
 

@@ -47,7 +47,7 @@ def test_unified_stream_preserves_script_and_skips_unrelated_streaks(buffered):
     assert decide(503, '', PRESET_SCRIPTS['fail_fast']).directive == 'stop'
     assert decide(503, '', {'5xx': [{'action': 'retry', 'delay_ms': 125}]}).retry_delay_ms == 125
     for status, body, action in [(401, 'USER_INACTIVE', 'stop'), (403, 'client_not_allowed', 'next_leg'),
-                                 (400, 'invalid payload', 'stop'), (404, 'not found', 'next_leg'),
+                                 (400, 'invalid payload', 'stop'),
                                  (403, 'content_policy_violation', 'stop'), (422, 'bad request', 'stop')]:
         dec = decide(status, body)
         assert dec.directive == action and not dec.mutations and not dec.matched_rule_id
@@ -57,6 +57,34 @@ def test_unified_stream_preserves_script_and_skips_unrelated_streaks(buffered):
         budget.limit = StreamRecoveryLimit('byte')
         assert decide(502, 'server_error').directive == 'stop'
     assert peek_cred_failures(cid, 'l') == 0
+
+
+@pytest.mark.parametrize('status', [404, 405])
+@pytest.mark.parametrize('unified', [False, True])
+@pytest.mark.parametrize('buffered', [False, True])
+def test_http_404_405_preserves_configured_script(tmp_path, status, unified, buffered):
+    from app.atoms.L1_persistence.schema_ddl import init_database
+    from app.atoms.L2_domain.error_script_custom_rules import peek_cred_failures
+    from app.atoms.L2_domain.stream_recovery_policy import StreamRecoveryPolicy
+    from app.atoms.L3_protocol_bridge.stream_recovery_budget import StreamRecoveryBudget
+
+    budget = StreamRecoveryBudget(StreamRecoveryPolicy('test', global_default=True)) if buffered else None
+    opts = ExecutionOptions(db_path=tmp_path / 'unused.sqlite', stream_recovery_budget=budget,
+                            unified_stream_errors=unified)
+    init_database(opts.db_path)
+    cand = SimpleNamespace(leg={'id': 'missing'}, provider={'id': 'p'},
+                           credentials=({'id': 'missing-key'}, {'id': 'other'}), gate=GateResult(True))
+    script = {'4xx': [{'action': 'next_key'}, {'action': 'next_leg'}]}
+    dec, cls, _, last_status, trace = handle_attempt_failure(
+        attempt_no=1, cand=cand, cid='missing-key', eff_iid='missing:missing-key', kfp='', kmask='',
+        ctype='api_key', gen0=1, cur=ErrorScriptCursor('missing', 'missing-key', 1, ('missing-key',)),
+        script=script, st=status, err_txt='model_not_found', net_exc=None, rh={}, e_url='https://example.com',
+        eff_tx=None, e_hdrs={}, pay={}, up_st=True, ms=1, dst_p='openai', ts=1, secrets=[], opts=opts, rc11=False,
+    )
+    assert dec.directive == 'next_key' and dec.next_cred_id == 'other' and not dec.mutations
+    assert cls.error_class == '4xx' and not cls.force_next_leg and not cls.force_stop
+    assert last_status == trace.status_code == status and trace.script_action == 'next_key'
+    assert peek_cred_failures('missing-key', 'missing') == 0
 
 
 def test_custom_rule_matches_beyond_log_limit_within_4096_window():

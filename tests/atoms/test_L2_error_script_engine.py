@@ -56,6 +56,24 @@ def test_stream_script_guards(status, body, billing, action, mutation):
     assert (dec.provider_quota_until is not None) == (billing == 'subscription')
 
 
+@pytest.mark.parametrize('status', [404, 405])
+@pytest.mark.parametrize('custom', [False, True])
+def test_stream_guard_preserves_4xx_script_control(status, custom):
+    from app.atoms.L2_domain.error_script_engine import FailureClassification, guard_stream_failure
+
+    cls = FailureClassification('4xx', '4xx', status, is_client_4xx=True)
+    guarded = guard_stream_failure(cls, status=status, body='model_not_found', exc=None)
+    assert not guarded.force_next_leg and not guarded.force_stop
+    steps = [{'action': 'next_key'}, {'action': 'stop'}]
+    script = {'4xx': steps}
+    if custom:
+        script = {'4xx': [{'action': 'stop'}], 'custom_rules': [
+            {'id': 'missing-model', 'enabled': True, 'status_codes': [status], 'steps': steps}]}
+    dec = step_error_script(ErrorScriptCursor('leg', 'k1', 1, ('k1',)), guarded, script, ('k1', 'k2'), unified=True)
+    assert dec.directive == 'next_key' and dec.next_cred_id == 'k2' and not dec.mutations
+    assert dec.matched_rule_id == ('missing-model' if custom else '')
+
+
 def test_loop_skips_custom_rule_and_key_mutations():
     from app.atoms.L2_domain.error_script_engine import FailureClassification
     script = {'custom_rules': [{'id': 'any', 'enabled': True, 'status_codes': [400],

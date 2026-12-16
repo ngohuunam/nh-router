@@ -1,12 +1,12 @@
 # stream_recovery_budget
-Status: APPROVED
+Status: IMPLEMENTED
 Layer: L3_protocol_bridge
 Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_stream_recovery_budget.py
-Verified At: 2026-12-14
-Passed: `41/41` (P07, ngoại tuyến). Shared-clock regression is in `test_L3_continuity_route.py`.
+Verified At: 2026-12-16 12:31 Asia/Saigon
+Passed: cụm hồi quy `120/120` (ngoại tuyến, gồm test atom; chưa rollout). Shared-clock regression is in `test_L3_continuity_route.py`.
 
 ## Contract
 P07 dùng `StreamBuffer` cho hồ sơ mới. Chỉ đếm tổng byte upstream và output qua mọi attempt (tối đa 8 MiB), theo dõi byte công bố và lỗi giới hạn. `RequestBudget` và `RouteGuard` quản lý toàn bộ thời gian và số lần gửi. `StreamRecoveryBudget` kế thừa bộ đếm để giữ tương thích với policy cũ.
@@ -34,6 +34,7 @@ StagedSidecar.apply(self) -> None
 When a request continuity budget exists, `resolve_stream_recovery` passes its monotonic clock through to the buffered deadline, so both paths measure the same request timeline.
 
 ## Invariants
+- HTTP `404/405` trước nội dung SSE giữ nguyên nhóm `4xx` và custom rules của leg; policy cũ không ép dừng hoặc thay chuỗi hành động. Vẫn kiểm giới hạn byte/thời gian/lượt gửi và `force_stop` trước đó.
 - 0.8.12: ngoại lệ `openai_low_cache_paused` được chuyển leg trước commit trong trần hiện tại. Không nới trần hoặc đổi chế độ.
 - P05: khi gắn với `RequestBudget`, `attempts` phản ánh số lần gửi chung. Trần cũ `1 + max_retries` chỉ kẹp trần tổng. `bounded_send` không trừ lượt trước khi có HTTP.
 - Use scoped client/leg/provider policy, then explicit global default, then the strict provider toggle. Allow a sticky retry on recognized HTTP 400 relay errors. Exact loop skips sticky retry and uses only remaining fallback budget. Denials and limits always stop.
@@ -46,6 +47,7 @@ StreamRecoveryLimit gives deterministic byte/time/retry error code. Failed/cance
 No real-provider traffic, runtime policy enablement or rollout/drain verified here. The byte limit counts upstream plus translated wire bytes, not total parser/canonical/sidecar RAM. Cooperative synchronous preparation can consume the deadline before dispatch; no hard CPU preemption is promised. Cleanup has at most 1 second grace, never additional dispatch time. Unsupported synchronous credential refresh and forced upstream JSON fail closed as above. This docs pass did not rerun tests; historical results remain below.
 
 ## Verification
+- `0.8.34`: adapter cũ giữ kịch bản `4xx` cho HTTP `404/405` trước SSE. Cụm classifier/engine/outcome/budget/integration `120 passed in 7.13s`; caller và B1–B9 `175 passed, 1 deselected` (B10 loại do đồng bộ version UI bắt buộc). Chưa rollout, chưa ghi APPROVED trên cây dirty.
 Copy-paste PowerShell command (offline):
 
 ```powershell

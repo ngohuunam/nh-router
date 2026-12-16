@@ -6,7 +6,7 @@ CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_replay_route.py
 Verified At: 2026-12-16 Asia/Saigon
-Passed: cụm 0.8.32 gồm `test_L3_replay_route.py`, `test_L3_responses_replay.py`, `test_L3_continuity_route.py`, `test_L3_issuer_fence.py`, `test_L2_session_continuity.py` và `test_arch_guard.py` đạt `185/185` ngoại tuyến (trước đó atom đạt `57/57` gồm 9 ca BUG-02, 12 ca ZCode và 12 ca DSH). B1–B9 đạt, chờ kiểm lại [B10](../../../../docs/backend/ROUTING-FIX-STATUS-0.8.15.md#nhật-ký-bàn-giao) trên cây tích hợp sạch. Chưa thử trên upstream thật.
+Passed: cụm tập trung `test_L3_replay_route.py`, `test_L3_responses_replay.py`, `test_L3_replay_store.py`, `test_L2_session_continuity.py`, `test_L3_continuity_route.py`, `test_L3_issuer_fence.py` và `test_arch_guard.py` đạt `200 passed, 1 deselected` ngoại tuyến. B10 được loại do đồng bộ version chạm `ui/AGENTS.md` và `ui/package.json`; `ui/src/` không đổi. Chưa chạy đủ integration bước 5 hoặc kiểm tra upstream thật.
 
 Chỉ truyền `resume_interrupted=True` khi `cli-dsh` đã bật replay và cần dựng lại lịch sử độc lập.
 
@@ -22,8 +22,9 @@ Một kế hoạch replay cho mỗi request. Đầu vào là InboundContext bấ
 - Khi mất bằng chứng và đầu dây đã tắt, bỏ qua tuyến tắt khi chọn mốc. Chỉ cho phục hồi bằng lịch sử độc lập đã qua `compatible_payload` và kiểm tra wire. ZCode mặc định được phép phục hồi tình huống này trên tuyến đầu còn bật. Tôn trọng cấu hình tắt tường minh. Giữ nguyên deadline và giới hạn gửi.
 - Phân biệt tuyến bị tắt với cooldown, quota và gate tạm thời. Giữ từ chối khi có dữ liệu không thể dựng lại. Không đổi giao thức, DB hay API.
 
-## Bản vá 0.8.32 · Hạ cấp cold-resume khi replay bị từ chối
+## Bản vá 0.8.32–0.8.33 · Hạ cấp cold-resume khi replay bị từ chối
 
 - `context()` giữ nguyên toàn bộ điều kiện cũ; chỉ khi bản thường trả `None`, `self.enabled` và client thuộc `responses_replay_fallback_clients` thì gọi lại `compatible_payload(..., drop_ciphertext=True)` (cùng `resume_interrupted`). Có payload thì đặt `self.reason='cold_resume'`, lưu mã gốc vào `self.degraded_from`. Hạ cấp vẫn `None` thì chặn bằng mã của lần hạ cấp. Fallback không tự bật replay cho client ngoài danh sách replay.
 - `prepare()` phát đúng một `NH_REPLAY_DEGRADED` severity `WARNING` (`replay_blocked_reason=self.degraded_from`, `degraded_to='cold_resume'`) khi bản hạ cấp thật sự qua chốt issuer/wire, có cờ `self.degraded_emitted` chống trùng. Không phát trong `context()` vì `can_backup()` gọi `context()` để dò tuyến. `NH_ISSUER_REPLAY` vẫn phát như cũ với `replay_mode='cold_resume'`.
 - `AttemptStore` và `digest_id` đã tách sang atom mới `L3_protocol_bridge/replay_store` để giữ trần B1; gói `replay_route` re-export `AttemptStore` cho caller hiện tại.
+- `0.8.33`: nếu payload fallback cũng bị từ chối, `context()` nay giữ mã lỗi trả về bởi lần kiểm tra `drop_ciphertext=True`. History vừa thiếu ciphertext vừa thiếu kết quả công cụ vì vậy trả `invalid_tool_history` (0 lần gửi), không giữ nhầm `invalid_history`; không phát telemetry hạ cấp khi chưa có payload.

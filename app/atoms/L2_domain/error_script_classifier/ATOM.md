@@ -1,13 +1,13 @@
 # ATOM: L2_domain/error_script_classifier
 
-Status: APPROVED
+Status: IMPLEMENTED
 Layer: L2_domain
 Tx: owner
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L2_error_script_classifier.py
-Verified At: 2026-12-14 15:51 Asia/Saigon
-Passed: `10/10` (offline only, no rollout)
+Verified At: 2026-12-16 12:31 Asia/Saigon
+Passed: cụm hồi quy `120/120` (ngoại tuyến, gồm test atom; chưa rollout)
 
 ## 1. Trách Nhiệm Nguyên Tử
 Phân loại lỗi upstream thành các lớp (`5xx`, `429`, `turn_limit`, `4xx`, `timeout`, `stream_error`, `key_exhausted`), tách riêng `403 client_not_allowed` thành lỗi chính sách `force_next_leg=True` không giết key, nhận diện hết số dư/subscription quota/turn limit (`turn_limit_reached`), khử bí mật trong thông điệp lỗi (`sanitize_error_message`), đọc `key_generation` hiện hành và lưu đột biến credential/provider xuống SQLite (`Tx: owner`).
@@ -16,6 +16,7 @@ Phân loại lỗi upstream thành các lớp (`5xx`, `429`, `turn_limit`, `4xx`
 - Export trong `__init__.py` (`__all__`): `is_insufficient_funds`, `next_reset_ts`, `classify_upstream_failure`, `sanitize_error_message`, `read_live_key_generation`, `persist_script_mutations`, `persist_credential_success`.
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
+- HTTP `404/405` thuộc lớp `4xx` thông thường, không đặt `force_next_leg`; retry, đổi key, đổi leg hoặc dừng đều do Error Script quyết định.
 - `openai_low_cache_paused` được xác nhận qua HTTP 429, lớp bọc 502 hoặc terminal SSE có cấu trúc. Giữ `error_class=429`, đặt `failure_kind` bằng mã chính xác để Error Script xử lý riêng.
 - `allow_rc11(status_code, body)` guards the ordinary RC11 call. Exact loop after denial guards yields `upstream_route_loop`, raw status, `force_next_leg`. Only a recognized relay failure may retry on HTTP 400. Retain existing live pool mismatch cases.
 - `Tx: owner`: sử dụng `sqlite_tx.transaction(db_path)` và `read_transaction(db_path)`.
@@ -26,5 +27,6 @@ Phân loại lỗi upstream thành các lớp (`5xx`, `429`, `turn_limit`, `4xx`
 - Lỗi relay/pool nhất thời (`is_upstream_relay_pool_error(body_text)`) sau nhánh auth/429/turn_limit được phân loại thành `FailureClassification("5xx", "upstream_relay_error", code or 502, is_client_4xx=False)` trước nhánh client `4xx` để kịch bản `standard` tự retry/next_leg.
 
 ## 4. Kết Quả Kiểm Chứng
+- `0.8.34`: RED `29 failed, 50 deselected` sau khi hoàn thiện fixture; GREEN cụm classifier/engine/outcome/budget/integration `120 passed in 7.13s`. Xóa nhánh ép hành động `404/405`, giữ phân loại `4xx` thường. B1–B9 đạt trong cụm caller; B10 loại vì đồng bộ version chạm package/lockfile/UI docs. Chờ cây tích hợp sạch trước khi ghi APPROVED.
 - Command: `python.exe -m pytest -v tests/atoms/test_L2_error_script_classifier.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Historical result before continuity work was `7/7`.

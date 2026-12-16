@@ -50,6 +50,8 @@ def guard_stream_failure(
         return FailureClassification('4xx', 'upstream_denial', status, is_client_4xx=True, force_stop=True)
     if cls.force_next_leg:
         return cls
+    if status in (404, 405) and cls.error_class == '4xx' and terminal is None:
+        return cls
     if terminal is not None:
         evidence = classify_evidence(terminal)
         if not evidence.status or (evidence.status < 500 and status not in (402, 429)):

@@ -1,5 +1,7 @@
 # Chỉ Mục Hồ Sơ Điều Tra Request & Sự Cố Live (`docs/investigations/`)
 
+> **2026-12-16** · [INV-20261216-001](cases/INV-20261216-001-cflai-404-next-leg.md) · RL 65001: `404/405` bị code ép `next_leg` dù bảng `4xx` đã lưu retry/next_key. Người dùng bác ngoại lệ ẩn; sửa source `0.8.34` để cả direct/buffered mới/cũ tuân theo Error Script, chưa rollout.
+
 > **2026-12-15** · [INV-20261215-009](cases/INV-20261215-009-dsh-grq-only-replay.md) · RL 48721. Chỉ hiện GRQ-1 nhưng không gửi model nào: 23 leg gồm 1 tắt, 1 context gate, 3 invalid_history và 18 issuer_mismatch. Còn gần 599 giây; lỗi replay chặn các tuyến dự phòng.
 
 > **2026-12-15** · [INV-20261215-008](cases/INV-20261215-008-dsh-missing-legs.md) · RL 48088. XING-8 và KEYRUO-1 bị `invalid_history` trước khi gửi. Đủ 23 leg trong trace, chỉ 7 gate context hiện trong path. Tái hiện 200 → 400 sau khi mất một phần thông tin nguồn.
@@ -63,6 +65,7 @@ Select-String -Path ".\docs\investigations\**\*.md",".\SPEC.md" -Pattern "<req_i
 
 | Mã INV | Ngày | Request mẫu / Phạm vi | Mã sự kiện / HTTP | Provider / Leg | Triệu chứng & Root Cause tóm tắt | Phán quyết | Hồ sơ |
 |---|---|---|---|---|---|---|---|
+| **`INV-20261216-001`** | `2026-12-16` | `req-c133101bfad841098ac5b4891bedc10d` (RL 65001; 11 trước cùng session/leg) | `404 model_not_found` → `200 recovered` | `prov-chatflowai` / `CFLAI-1` → `OPENMINHDS-1` | Snapshot 152 có `4xx=retry(1,2s)→next_key→next_leg` nhưng code cũ ép `next_leg`. 12/12 cùng key trả 404; chưa rõ nguyên nhân upstream. Xóa ngoại lệ ở source `0.8.34`, kiểm direct/buffered mới/cũ và tap/replay; chưa rollout | `ROUTER_OR_BRIDGE_BUG` (`FIXED_IN_SOURCE_0834`) | [Chi tiết](cases/INV-20261216-001-cflai-404-next-leg.md) |
 | **`INV-20261215-009`** | `2026-12-15` | `req-bd5b94b9b15746cfa25000191a647247` (RL 48721) | 400 · `invalid_history` · `issuer_mismatch` | GRQ-1, KEYRUO-1, td-2, FAN-5 | Đủ 23 leg, 0 dispatch; path chỉ có một context gate. XING-8 tắt trên r135, 21 leg bị skip replay ở INFO | `ROUTER_OR_BRIDGE_BUG` | [Chi tiết](cases/INV-20261215-009-dsh-grq-only-replay.md) |
 | **`INV-20261215-008`** | `2026-12-15` | `req-6dcab47971db42cfbb92c3dec08f73ef` (RL 48088) | 400 `replay_blocked` · `NH_REQUEST_DEADLINE_PRESSURE` | `XING-8`, `KEYRUO-1`, `td-2`, `FAN-5` | 4 `invalid_history`, 12 `issuer_mismatch`, 7 gate context, 0 lần gửi. Hai mục chỉ có tóm tắt làm hỏng bước dựng lại lịch sử | `ROUTER_OR_BRIDGE_BUG` | [Chi tiết](cases/INV-20261215-008-dsh-missing-legs.md) |
 | **`INV-20261215-007`** | `2026-12-15` | `req-5ee6fe973b7047fe8d7cf6bfd9ec00bc` (RL 47878) · `req-c9e8a58016214734be9f08b8ed8f401d` (RL 47882) | 400 `replay_blocked` · `issuer_mismatch` · `NH_GATE_BLOCKED_LEG` | `prov-groq-free`/`GRQ-1`, `XING-9`, `KEYRUO-2`, `FAN-6` | 512.000 output phủ 20 leg `Max output`; không có output thì 20 leg sau bị `issuer_mismatch` vì `XING-9` 502 nên path chỉ còn `GRQ-1`; `cold_resume` không phủ leg lỗi tạm | `ROUTER_OR_BRIDGE_BUG` + `UPSTREAM_CAPACITY_OR_POLICY_LIMIT` | [Chi tiết](cases/INV-20261215-007-zcode-issuer-502-512k.md) |
@@ -112,6 +115,7 @@ Select-String -Path ".\docs\investigations\**\*.md",".\SPEC.md" -Pattern "<req_i
 
 | Triệu chứng / `event_code` / Trạng thái gặp phải | Ý nghĩa kỹ thuật cần kiểm tra ngay | Hồ sơ / Mã đối chiếu |
 |---|---|---|
+| `404 model_not_found`, `script_action=next_leg` dù nhóm `4xx` có `retry/next_key` | Source trước `0.8.34` có `force_next_leg` ngoài bảng. Bản vá xóa override; đối chiếu runtime version, snapshot và budget khi kiểm lại. Không suy mọi key đều thiếu quyền model từ một fingerprint | [INV-20261216-001](cases/INV-20261216-001-cflai-404-next-leg.md) |
 | Chỉ hiện `GRQ-1 (gate)` sau khi tắt XING-8, 0 lần gửi | Đối soát r135: 1 leg tắt + 1 context gate + 3 invalid_history + 18 issuer_mismatch; HTTP 400 do replay, không phải Groq | [INV-20261215-009](cases/INV-20261215-009-dsh-grq-only-replay.md) |
 | Thiếu leg đầu trong `path_full`, chỉ hiện gate từ GRQ-1 tới NOV-2 | Đọc `skipped_candidate_reason` ở mức INFO. Nếu `invalid_history` sau khởi động lại, so số mục `reasoning` vào và gửi, kiểm tra dấu nguồn bị thiếu một phần | [INV-20261215-008](cases/INV-20261215-008-dsh-missing-legs.md) |
 | `ZAI-2` · `Context 179117 > 131072` · 0 ms | So `estimated_context_tokens` với `allow_context_up_to` của từng leg. Đọc `dispatch_count` và `replay_blocked_reason` để giải thích HTTP 400 cuối | [INV-20261215-005](cases/INV-20261215-005-zai-context.md) |

@@ -1,8 +1,12 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.8.32` (`v0.8.32-greenfield`)
+**Phiên bản:** `0.8.34` (`v0.8.34-greenfield`)
 
 **Cập nhật bản vá:** `2026-12-16`.
+
+**Bản vá 0.8.34.** [HTTP 404/405 tuân theo Error Script](docs/investigations/cases/INV-20261216-001-cflai-404-next-leg.md): xóa nhánh classifier ép `next_leg`; hai status thuộc nhóm `4xx` thông thường. Bộ bảo vệ stream và adapter buffered cũ giữ nguyên kịch bản đã lưu, gồm custom rules, thay vì tự dừng hoặc đổi leg. Preset `standard` vẫn dùng `4xx → stop`; cấu hình `retry → next_key → next_leg` thực thi đúng thứ tự. Giữ các giới hạn gửi/thời gian/byte và ranh giới commit.
+
+**Bản vá 0.8.33.** Hoàn thiện bước 4 [replay fallback](docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md): nếu bản hạ cấp vẫn không hợp lệ, `ReplayRoute.context()` giữ mã lỗi của lần kiểm tra hạ cấp (`invalid_tool_history` khi vừa thiếu ciphertext vừa thiếu kết quả công cụ), không giữ nhầm `invalid_history` ban đầu. Không mở thêm cửa gửi, không đổi mặc định fallback, gate, issuer hay telemetry. Bổ sung kiểm thử riêng cho atom `replay_store`.
 
 **Bản vá 0.8.32.** [Replay thất bại thì hạ cấp cold-resume](docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md): `responses_replay.compatible_payload(..., drop_ciphertext=True)` chỉ nới cửa reasoning thiếu `encrypted_content`; `replay_route` thử lại bản hạ cấp chỉ khi client nằm trong cả `NH_RESPONSES_REPLAY_CLIENTS` lẫn `NH_RESPONSES_REPLAY_FALLBACK_CLIENTS` (mặc định fallback rỗng) và phát đúng một `NH_REPLAY_DEGRADED` severity `WARNING` tại `prepare()`; dò `can_backup()` không phát. Biến `NH_RESPONSES_COLD_RESUME_CLIENTS` tường minh nay độc lập với biến replay, vắng mặt giữ tiền lệ cũ. `session_continuity.event()` nhận thêm `severity` mặc định `INFO`. Tách `AttemptStore` sang atom mới `L3_protocol_bridge/replay_store` để giữ trần B1, `replay_route` re-export.
 

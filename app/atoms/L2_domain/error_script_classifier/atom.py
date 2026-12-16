@@ -146,15 +146,6 @@ def classify_upstream_failure(
         return FailureClassification('5xx', 'upstream_relay_error', code or 502, reason='Upstream relay/pool mismatch error')
     if code >= 500 and (terminal is not None or body_text.lstrip().startswith('{')) and 400 <= evidence.status < 500:
         return FailureClassification('4xx', 'upstream_denial', evidence.status, is_client_4xx=True, force_stop=True)
-    if code in (404, 405):
-        return FailureClassification(
-            "4xx",
-            f"upstream_http_{code}",
-            code,
-            is_client_4xx=False,
-            force_next_leg=True,
-            reason=f"HTTP {code} endpoint/method/model mismatch (leg/provider config)",
-        )
     if 400 <= code <= 499:
         return FailureClassification("4xx", "4xx", code, is_client_4xx=True, reason=f"client error {code}")
     return FailureClassification("5xx", "5xx", code, reason=f"upstream error {code or type(exc).__name__}")

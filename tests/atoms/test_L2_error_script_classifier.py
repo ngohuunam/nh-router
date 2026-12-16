@@ -139,22 +139,31 @@ def test_classify_403_client_not_allowed_fails_over_without_killing_keys() -> No
     assert cls_500.error_class == "5xx"
 
 
-def test_classify_404_and_405_fail_over_without_killing_keys() -> None:
+def test_classify_404_and_405_follow_configured_4xx_script() -> None:
     from app.atoms.L2_domain.error_script_engine import step_error_script
 
     keys = [{"id": "k1", "status": "active", "key_generation": 1}, {"id": "k2", "status": "active", "key_generation": 1}]
     for code in (404, 405):
         cls = classify_upstream_failure(status_code=code, body_text='{"error":"Not Found","success":false}')
         assert cls.error_class == "4xx"
-        assert cls.failure_kind == f"upstream_http_{code}"
+        assert cls.failure_kind == "4xx"
         assert cls.status_code == code
-        assert cls.is_client_4xx is False
-        assert cls.force_next_leg is True
+        assert cls.is_client_4xx is True
+        assert cls.force_next_leg is False
 
         cur = ErrorScriptCursor("CLI-1", "k1", 1, ("k1",))
         dec = step_error_script(cur, cls, None, available_keys=keys, now=100.0)
-        assert dec.directive == "next_leg"
+        assert dec.directive == "stop"
         assert dec.mutations == ()
+
+        script = {"4xx": [{"action": "retry", "times": 1, "delay_ms": 2000},
+                          {"action": "next_key"}, {"action": "next_leg"}]}
+        for expected, cred in (("retry", "k1"), ("next_key", "k2"), ("retry", "k2"), ("next_leg", "k2")):
+            dec = step_error_script(cur, cls, script, available_keys=keys, now=100.0)
+            assert dec.directive == expected and dec.cursor.current_cred_id == cred
+            assert dec.retry_delay_ms == (2000 if expected == "retry" else 0)
+            assert dec.mutations == ()
+            cur = dec.cursor
 
     for payload_4xx in (400, 422):
         cls_bad = classify_upstream_failure(status_code=payload_4xx, body_text="invalid payload")

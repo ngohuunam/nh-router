@@ -167,11 +167,10 @@ class ReplayRoute:
             payload, self.reason = compatible_payload(self.inbound.original_payload, resume_interrupted=resume)
             if payload is None and self.enabled and self.fallback:
                 degraded_from = self.reason
-                payload, degraded_reason = compatible_payload(self.inbound.original_payload,
+                payload, self.reason = compatible_payload(self.inbound.original_payload,
                     resume_interrupted=resume, drop_ciphertext=True)
                 if payload is not None:
                     self.degraded_from = degraded_from
-                    self.reason = degraded_reason
             if payload is not None:
                 profile = classify_request(self.inbound.endpoint_path, payload)
                 self.plan = replace(self.inbound, original_payload=payload, profile=profile)

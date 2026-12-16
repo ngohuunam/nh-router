@@ -1,12 +1,35 @@
 # Kế hoạch vá — Replay thất bại thì hạ cấp cold-resume
 
-**Trạng thái** `RED_VERIFIED` · Đã hoàn tất bước 2 ngày 2026-12-16. Tiếp theo là [bước 3 trong §10](#10-checklist-thực-hiện-thứ-tự-bắt-buộc) trên cây làm việc đã có bản vá `0.8.32` chưa commit. · **Ngày lập gốc:** 2026-12-15 · **Refresh:** 2026-12-16 · **Phiên gốc:** điều tra [INV-20261215-004](../investigations/cases/INV-20261215-004-dsh-summary-only-replay.md) / [INV-20261215-005](../investigations/cases/INV-20261215-005-zai-context.md)
-**Phiên bản đích:** patch tiếp theo sau HEAD tại thời điểm code (là `0.8.32` nếu HEAD vẫn là `0.8.31`); tên tệp giữ hậu tố `0.8.21` như mốc lịch sử vì `0.8.21` đã dùng cho Logs và `0.8.22` đã dùng cho BUG-04
+**Trạng thái** `STEP5_VERIFIED` · Bước 5 hoàn tất ngày 2026-12-16: cụm GREEN và integration liên quan đạt; B10 được loại riêng vì ba tệp version/tài liệu trong `ui/` đã dirty trước bước này. Version `0.8.33` vẫn còn trong cây làm việc. Xem [bàn giao bước 5](#bàn-giao-bước-5--2026-12-16). Không chạy full suite, không kiểm chứng live, không commit. · **Ngày lập gốc:** 2026-12-15 · **Refresh:** 2026-12-16 · **Phiên gốc:** điều tra [INV-20261215-004](../investigations/cases/INV-20261215-004-dsh-summary-only-replay.md) / [INV-20261215-005](../investigations/cases/INV-20261215-005-zai-context.md)
+**Phiên bản đích:** `0.8.33` (chưa commit); tên tệp giữ hậu tố `0.8.21` như mốc lịch sử vì `0.8.21` đã dùng cho Logs và `0.8.22` đã dùng cho BUG-04
 **Chủ sở hữu code dự kiến:** `app/config.py`, `L3_protocol_bridge/responses_replay`, `L3_protocol_bridge/replay_route`, `L2_domain/session_continuity` (chỉ thêm tham số `severity` cho `event()`)
 
 > Tài liệu này là **bản giao việc**, không phải đặc tả đã chốt. Phiên code phải tự kiểm chứng lại từng dòng code trên HEAD trước khi sửa. Số liệu DB dưới đây đo lại trên `data/nh_router.db` ngày 2026-12-16 bằng kết nối `mode=ro`; số liệu ngày 2026-12-15 giữ nguyên kèm nhãn để đối chiếu.
 
-### Bàn giao bước 2 · 2026-12-16
+### Bàn giao bước 4 · 2026-12-16
+
+- Đối chiếu N2/N3 và `replay_store` với §5.2–5.4. N2 chỉ nới điều kiện thiếu ciphertext; N3 chỉ đánh dấu `degraded_from` khi có payload hạ cấp, còn event vẫn phát ở `prepare()` sau chốt issuer/wire. Atom `replay_store` không import ngược `replay_route`, re-export tương thích được giữ; `replay_route/atom.py` vẫn qua B1.
+- Tái hiện đúng ca `test_replay_fallback_contrasts[missing_and_broken]`: trước sửa, fallback cũng bị từ chối nhưng `ReplayRoute.context()` giữ nhầm `invalid_history` từ lần kiểm tra đầu. Sửa để nhận `self.reason` từ lần kiểm tra `drop_ciphertext=True` kể cả khi payload vẫn `None`; ca này giữ `invalid_tool_history`, 400, 0 lần gửi và không phát `NH_REPLAY_DEGRADED`.
+- Kiểm chứng tập trung: `tests/atoms/test_L3_replay_route.py`, `test_L3_responses_replay.py`, `test_L3_replay_store.py`, `test_L2_session_continuity.py`, `test_L3_continuity_route.py`, `test_L3_issuer_fence.py` và `test_arch_guard.py` đạt **200 passed, 1 deselected**. B10 được loại vì đồng bộ version bắt buộc chạm `ui/AGENTS.md` và `ui/package.json`; `ui/src/` không đổi. Kiểm riêng ca trộn history cùng test atom store: **15 passed** (1 regression + 14 ca store).
+- Test version/spec `tests/test_design_spec.py`: **15 passed**. `ui` production build (`tsc && vite build`) thành công với artifact `0.8.33`. Đã đồng bộ version theo quy tắc dự án; `replay_store/ATOM.md` chuyển `APPROVED` dựa trên test riêng và guard B1–B9.
+- Chưa chạy toàn bộ integration BUG-01..04, full suite bước 5, chưa kiểm upstream/live và chưa commit. Đây là các giới hạn còn lại; không đổi mặc định, issuer, gate, ngân sách hoặc vị trí phát telemetry.
+
+### Bàn giao bước 5 · 2026-12-16
+
+- Chạy GREEN và các regression offline liên quan BUG-01..04 bằng `MockTransport`/SQLite tạm: `test_L3_replay_route.py`, `test_L3_responses_replay.py`, `test_L3_replay_store.py`, `test_L2_session_continuity.py`, `test_L3_continuity_route.py`, `test_L3_issuer_fence.py`, `test_arch_guard.py`, `test_turn_limit_recheck.py`, `test_provider_quota_in_request.py`, `test_continuity_incident.py`, `test_continuity_protocol.py`, `test_pause_http.py`, `test_unified_recovery_errors.py` — **382 passed, 1 deselected** (`74.66s`). Bộ này khóa fallback bật/tắt, replay tắt (`issuer_mismatch`), history đủ/hỏng (`invalid_tool_history` giữ 400/0 lần gửi), replay tương thích, issuer/ciphertext, quota/pause và turn-limit.
+- Probe trực tiếp bản cold-resume đã hạ cấp: `can_backup()` chỉ lập kế hoạch `cold_resume`; hai giới hạn gate `allow_context_up_to` và `allow_output_up_to` đều chặn backup bằng `replay_gate`; dry-run có **0 dispatch** và **0 `NH_REPLAY_DEGRADED`**. Không gọi upstream thật.
+- `tests/test_design_spec.py`: **15 passed**; `git diff --check` sạch. B10 chạy riêng **thất bại** như dự kiến vì working tree đã có thay đổi trước bước này tại `ui/AGENTS.md`, `ui/package-lock.json`, `ui/package.json`; không sửa hay hoàn tác các tệp đó. Lần chạy cụm chính loại đúng test này (`1 deselected`).
+- Không chạy full suite bước 7, không làm phần cập nhật tài liệu bước 8, không kiểm chứng live và không commit. Bước 5 hoàn tất ngoại tuyến; các giới hạn này vẫn để nguyên cho bước/phiên được giao tiếp theo.
+
+### Bàn giao bước 3 · 2026-12-16 (lịch sử)
+
+- HEAD `44447afe15ed194fa4bf96614c1a6aca87211af0` (`feat: add Responses replay cold-resume fallback (v0.8.32)`), nhánh `main`, cây làm việc sạch lúc bắt đầu. Bản vá đã được commit trước phiên này; mô tả cây chưa commit trong bàn giao bước 2 là trạng thái lịch sử.
+- Đối chiếu `app/config.py:57-66,129-132` với §5.1: helper `_env_clients()` dùng chung, loại token rỗng/`off` không phân biệt hoa thường/token chứa `*`; cold-resume tường minh thắng kể cả khi replay là `off`; khi thiếu biến cold vẫn giữ tiền lệ cũ; fallback mặc định `()`. Mã có sẵn đáp ứng bước 3, không cần sửa source.
+- Chạy `python.exe -B -m pytest -q -p no:cacheprovider tests/atoms/test_L3_replay_route.py -k test_cold_resume_env_independent_of_replay_env`: **5 passed, 63 deselected** (`1.83s`). Năm tổ hợp §7.4 đều đạt trên HEAD hiện tại.
+- Phiên này chỉ cập nhật tiến độ trong tài liệu, không nâng version, không thay đổi cấu hình hoặc tiến trình live. Kết quả trên là kiểm chứng ngoại tuyến cho bước 3, không xác nhận các bước 4–9.
+- **Tiếp theo là bước 4:** đối chiếu code N2/N3 và `replay_store` đã có với §5.2–5.4; kiểm lại trường hợp `missing_and_broken` được ghi ở bàn giao bước 2 trên HEAD hiện tại. Chưa đánh dấu bước 4 đạt trong phiên này.
+
+### Bàn giao bước 2 · 2026-12-16 (lịch sử)
 
 - Đã kiểm tra 5 ca §7 có sẵn và bổ sung đối chứng. Ca `off` giữ fallback cho `cli-dsh` khi tắt replay. Dò dự phòng kiểm cả hai leg cùng provider khi tạm nghỉ hoặc hết quota, không gửi request và không phát `NH_REPLAY_DEGRADED`. Ca thành công kiểm `prompt_cache_key`, thứ tự `call_id`, nội dung wire và SSE hoàn tất đúng một lần.
 - Tái hiện RED trên worktree tạm từ `b6605c2` (`0.8.31`) với 4 tệp test của cây làm việc. Chạy cụm §7 kèm `tests/atoms/test_L2_session_continuity.py` bằng `python.exe -B -m pytest -q -p no:cacheprovider` được **15 failed, 172 passed**. Trong đó có 2 lỗi ở tuyến replay, 5 lỗi cấu hình, 6 lỗi thiếu `drop_ciphertext`, 1 lỗi dò dự phòng và 1 lỗi severity. Đã dọn worktree tạm.
@@ -317,10 +340,10 @@ Không được `pytest.skip()`; exit 5 = FAIL. RED phải được chứng minh
 
 1. **[ĐẠT 2026-12-16]** `git status`, `git rev-parse HEAD` và đối chiếu 4 tệp backend với HEAD `0.8.31` (`b6605c2`). Xem bàn giao refresh ở đầu tài liệu.
 2. **[ĐẠT 2026-12-16]** Kiểm chứng 5 test §7 và các đối chứng (RED). Xem [bàn giao bước 2](#bàn-giao-bước-2--2026-12-16) ở đầu tài liệu.
-3. Sửa `config.py` (N1) — helper parser + biến cold độc lập + biến fallback; chạy test 4.
-4. Thêm `drop_ciphertext` (N2) trong `responses_replay`; thêm `severity` cho `session_continuity.event()`; thêm nhánh hạ cấp + cờ + event trong `replay_route` (N3). Đo số dòng ngay: nếu `replay_route/atom.py` vượt 250, thực hiện tách `replay_store` theo §5.4 trước khi sang bước 5.
-5. GREEN toàn bộ test §7 + `tests/atoms/test_arch_guard.py`; chạy lại hồi quy BUG-01..04 liên quan issuer/replay/pause/quota (`test_L3_replay_route.py`, `test_L3_continuity_route.py`, integration issuer/quota) và chứng minh fallback bật/tắt, replay tắt, history đủ/hỏng, gate chặn, dry-run không phát event.
-6. Bump patch đích ở mọi nguồn §6 (gồm `desktop/flying-logs/Cargo.toml`); rebuild `ui/dist/` (chỉ đổi version); kiểm `tests/test_design_spec.py::test_version_single_source_of_truth_synced`.
+3. **[ĐẠT 2026-12-16]** Đối chiếu `config.py` (N1) có sẵn trên HEAD `44447af`: helper parser + biến cold độc lập + biến fallback đúng §5.1; test 4 đạt **5 passed, 63 deselected**. Xem [bàn giao bước 3](#bàn-giao-bước-3--2026-12-16).
+4. **[ĐẠT 2026-12-16]** Đối chiếu N2/N3 và `replay_store` với §5.2–5.4; sửa `ReplayRoute.context()` giữ mã lỗi của lần kiểm tra hạ cấp khi vẫn bị từ chối. Ca `missing_and_broken` nay giữ `invalid_tool_history`, 0 lần gửi, không event; cụm tập trung đạt **200 passed, 1 deselected**, atom store riêng đạt **14 ca**. Xem [bàn giao bước 4](#bàn-giao-bước-4--2026-12-16).
+5. **[ĐẠT 2026-12-16]** GREEN §7 + architecture B1–B9 và hồi quy BUG-01..04 liên quan issuer/replay/pause/quota: **382 passed, 1 deselected**. Probe riêng xác nhận gate chặn cold-resume đã hạ cấp và dry-run không dispatch/không phát event. B10 được chạy riêng nhưng không đạt do ba tệp version/tài liệu UI đã dirty trước bước 5; xem [bàn giao bước 5](#bàn-giao-bước-5--2026-12-16). Không chạy full suite bước 7.
+6. **[ĐẠT SỚM 2026-12-16 · kiểm lại sau bước 5 nếu có sửa source]** Bump patch lên `0.8.33` ở mọi nguồn §6 (gồm `desktop/flying-logs/Cargo.toml` và lockfile); build `ui/dist/`; `tests/test_design_spec.py` đạt **15 passed**, gồm kiểm version single source of truth. Đồng bộ sớm để tuân thủ quy tắc version ngay khi đã sửa source.
 7. `python.exe -m pytest -v tests/atoms/ tests/integration/ tests/test_design_spec.py tests/e2e/ -k "not test_b10_ui_untouched"`; ghi riêng kết quả B10 nếu vướng thay đổi có sẵn của người dùng.
 8. Cập nhật `docs/backend/SESSION-CONTINUITY.md` §4/bullet issuer/§14 + `LOGGING-SPEC.md` §3.3 + `ATOM.md` các atom đã chạm + mục phối hợp trong `ROUTING-FIX-PLAN-0.8.15.md` + `CHANGELOG.md` ở version đích.
 9. Viết hồ sơ `INV-YYYYMMDD-NNN` tiếp theo còn trống trong ngày làm việc nếu phát hiện mới trong lúc code (các số `INV-20261215-001..009` đã dùng hết); cập nhật `INDEX.md`.
@@ -339,24 +362,15 @@ Không được `pytest.skip()`; exit 5 = FAIL. RED phải được chứng minh
 ## 11. Prompt mở phiên mới (copy-paste)
 
 ```
-Đọc docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md (bản refresh 2026-12-16
-theo HEAD 0.8.31) và docs/investigations/cases/INV-20261215-004-dsh-summary-only-replay.md
-cùng mục "Phối hợp với kế hoạch replay fallback" trong
-docs/backend/ROUTING-FIX-PLAN-0.8.15.md trước khi làm.
-
-Mục tiêu: bản vá "replay thất bại thì hạ cấp cold-resume" cho patch tiếp theo sau
-HEAD hiện tại, mặc định TẮT (NH_RESPONSES_REPLAY_FALLBACK_CLIENTS rỗng). Làm đúng
-checklist §10 của plan, RED (5 test §7 + đối chứng) → GREEN. Không đổi mặc định của
-bất kỳ test/hiện trường nào đang chạy; không đổi REST/UI; tuân thủ trần B1 250 dòng
-ở replay_route/atom.py (đã duyệt phương án tách replay_store trong §5.4 nếu tràn);
-không commit.
-
-Bắt đầu bằng: đọc lại app/config.py:110-130,
-app/atoms/L3_protocol_bridge/replay_route/atom.py:82-248,
-app/atoms/L3_protocol_bridge/responses_replay/atom.py:89-176,
-app/atoms/L2_domain/session_continuity/atom.py:192-199,
-app/atoms/L3_protocol_bridge/continuity_route/atom.py:219-231,
-tests/atoms/test_L3_replay_route.py:37-90 và báo chênh lệch so với plan.
+Tiếp tục bước 7 trong docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md.
+Đọc bàn giao bước 5: cụm hồi quy offline đạt 382 passed, 1 deselected; B10 chạy
+riêng thất bại vì ba tệp version/tài liệu UI đã dirty trước bước 5. Bước 6 đã
+hoàn tất sớm ở version 0.8.33; bước 5 không sửa source, test spec/version đạt
+15 passed. Giữ nguyên mọi thay đổi có sẵn trong cây làm việc.
+Chạy full suite đúng lệnh §10-P7 và ghi kết quả thật, tách riêng giới hạn B10.
+Không làm phần cập nhật tài liệu bước 8 trong phiên một-bước này; chỉ ghi kết quả
+và prompt bàn giao vào kế hoạch. Không kiểm live, không thay đổi cấu hình hoặc
+tiến trình phục vụ, không commit. Nếu phải sửa source, tăng patch và đồng bộ lại.
 ```
 
 ---

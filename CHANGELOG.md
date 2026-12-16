@@ -4,6 +4,18 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [Unreleased]
 
+## [0.8.34] — 2026-12-16
+
+- Xóa nhánh `404/405 → force_next_leg` nằm ngoài bảng Error Script ([INV-20261216-001](docs/investigations/cases/INV-20261216-001-cflai-404-next-leg.md)). HTTP `404/405` nay thuộc `4xx` thông thường; nhóm `4xx` hoặc custom rule đã khớp quyết định retry, đổi key, đổi leg hay dừng. Preset `standard` giữ `4xx → stop`. Nếu cấu hình `retry(1) → next_key → next_leg`, mỗi key được retry một lần trước khi đi bước kế tiếp.
+- Sửa cả `guard_stream_failure` và adapter `StreamRecoveryBudget.failure_policy` để HTTP `404/405` trước SSE đi tới script đã lưu; tránh xóa cờ đổi leg rồi bị guard ép dừng thay thế. Giữ giới hạn thời gian/lượt gửi/byte, ranh giới commit, các guard auth/quota/policy và turn limit hiện hữu.
+- Regression ngoại tuyến bao gồm class/custom rules, delay 2000 ms, các lần gửi thật qua MockTransport trên hai key rồi chuyển leg, cả tap/replay và bốn đường direct/buffered mới/cũ. Đồng bộ version backend/Web/native `0.8.34`; không thay catalog hoặc tiến trình live.
+- Kiểm chứng: cụm atom/tích hợp ban đầu `120 passed`; caller/recovery/custom-rules/wire/B1–B9 `175 passed, 1 deselected` (B10 loại vì đồng bộ version UI bắt buộc); kiểm lại hồ sơ stream thật cùng đặc tả/version `31 passed`. Web build đạt `222` modules, bundle nhúng `0.8.34`; Vitest `49 files / 261 tests` PASS. Chưa kiểm upstream/live hoặc build executable native.
+
+## [0.8.33] — 2026-12-16
+
+- Hoàn thiện bước 4 của [kế hoạch replay fallback](docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md): `ReplayRoute.context()` giữ lý do từ lần kiểm tra với `drop_ciphertext=True` kể cả khi hạ cấp vẫn bị từ chối. Ca history vừa thiếu ciphertext vừa thiếu kết quả công cụ nay trả `400 replay_blocked` với `invalid_tool_history` thay vì giữ nhầm `invalid_history`; vẫn 0 lần gửi và không có `NH_REPLAY_DEGRADED`. Không đổi điều kiện hạ cấp, mặc định, gate, issuer hay ngân sách.
+- Bổ sung test riêng cho `replay_store`: re-export tương thích, digest, staging/commit, TTL, scope client/session, bỏ ghi chưa commit và SDK invalidation. Đồng bộ version backend/Web/native `0.8.33`; không sửa `ui/src/`, không thay cấu hình hoặc tiến trình live.
+
 ## [0.8.32] — 2026-12-16
 
 - Triển khai kế hoạch [Replay thất bại thì hạ cấp cold-resume](docs/backend/RESPONSES-REPLAY-FALLBACK-PLAN-0.8.21.md): khi bản replay độc lập bị từ chối vì reasoning item thiếu `encrypted_content` (`invalid_history`), client nằm đồng thời trong `NH_RESPONSES_REPLAY_CLIENTS` và `NH_RESPONSES_REPLAY_FALLBACK_CLIENTS` được dựng lại bản cold-resume (bỏ đúng các reasoning thiếu ciphertext đó) thay vì chết `400 replay_blocked`. Tham số mới `drop_ciphertext` trong `compatible_payload` chỉ nới cửa thiếu ciphertext; mọi cửa còn lại (`status`, khóa lạ, summary sai hình dạng, cặp công cụ thiếu) giữ nguyên. Mặc định `fallback=()` nên hành vi cũ không đổi cho tới khi vận hành bật tường minh.

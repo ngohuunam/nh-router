@@ -100,6 +100,8 @@ class StreamRecoveryBudget(StreamBuffer):
         terminal = bool(getattr(exc, 'sse_terminal', False))
         if cls.force_stop or self.limit is not None or cls.error_class in ('ssrf_blocked', 'turn_limit'):
             return replace(cls, force_stop=True), script
+        if st in (404, 405) and cls.error_class == '4xx' and not terminal:
+            return cls, script
         if cls.failure_kind == 'upstream_route_loop':
             return replace(cls, force_next_leg=True), script
         if terminal:
