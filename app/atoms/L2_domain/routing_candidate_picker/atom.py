@@ -22,6 +22,7 @@ from app.atoms.L2_domain.capability_and_gate import (
 from app.atoms.L2_domain.chain_expander import expand_template_chain, reorder_steps_for_requested_model
 from app.atoms.L2_domain.chain_hook_policy import evaluate_chain_leg_gate
 from app.atoms.L2_domain.request_classifier import RequestProfile
+from app.atoms.L2_domain.route_policy import is_policy_alias_match, resolve_policy_template
 from app.atoms.L2_domain.routing_overlay_view import (
     CandidateLegDecision,
     RouteSelection,
@@ -43,7 +44,6 @@ from app.atoms.L2_domain.turn_limit_policy import (
 
 LOGGER = logging.getLogger(__name__)
 
-
 def _eligible_ignore_turn(leg_id: str, cred: Any, now_ts: float, wait_s: float) -> bool:
     st = str(_v(cred, "status", "")).lower()
     cid = str(_v(cred, "cred_id") or _v(cred, "id") or "")
@@ -55,9 +55,9 @@ def _eligible_ignore_turn(leg_id: str, cred: Any, now_ts: float, wait_s: float) 
         return eff_cd <= now_ts or (eff_cd - now_ts) <= wait_s
     return False
 
-
 def _reorder_antigravity_or_model(
     source: RoutingSnapshot | Mapping[str, Any], steps: Any, legs: Mapping[str, Any], requested_model: str | None,
+    keep_order: bool = False,
 ) -> tuple[Any, ...]:
     rm = str(requested_model or "").strip()
     unlock = (
@@ -79,6 +79,8 @@ def _reorder_antigravity_or_model(
                 if (matched := [s for s in steps if s.leg_id == lid]):
                     return (*matched, *(s for s in steps if s.leg_id != lid))
                 break
+    if keep_order:
+        return tuple(steps)
     if rm:
         low_rm = rm.lower()
         alias_matched = [
@@ -91,7 +93,6 @@ def _reorder_antigravity_or_model(
             rest = tuple(s for s in steps if id(s) not in mids)
             return (*alias_matched, *reorder_steps_for_requested_model(rest, legs, requested_model))
     return reorder_steps_for_requested_model(steps, legs, requested_model)
-
 
 def select_candidate_legs(
     source: RoutingSnapshot | Mapping[str, Any],
@@ -110,27 +111,31 @@ def select_candidate_legs(
         raise SelectorValidationError("Either client/client_id or template/template_id is required")
     provs, legs, assigns = _src_maps(source)
     now_dt, now_ts = _ts(at_utc)
-    cli, tpl = None, None
+    cli, tpl, alias_selected = None, None, False
     if c_target:
         if (cli := resolve_client(source, c_target)) is None:
             raise SelectorNotFoundError(f"Client not found: {c_target}")
         if not bool(_v(cli, "enabled", False)):
             return RouteSelection(None, cli, (), 403, "client_disabled", "Client đang bị tắt")
         rt = str(_v(profile, "request_type", "TEXT_TOOL"))
-        tid = assigns.get((str(_v(cli, "id")), rt)) or (_v(cli, "assignments", {}) or {}).get(rt)
+        cid = str(_v(cli, "id"))
+        tid = assigns.get((cid, rt)) or (_v(cli, "assignments", {}) or {}).get(rt)
         if not tid:
             cname = _v(cli, "name", _v(cli, "id"))
             return RouteSelection(None, cli, (), 422, "unassigned_type", f"Loại request {rt} chưa được nối template cho client {cname}")
         if (tpl := resolve_template(source, str(tid))) is None:
             raise SelectorNotFoundError(f"Assigned template not found: {tid}")
+        policy_tid = resolve_policy_template(source, cid, rt, requested_model, now_dt)
+        if policy_tid and (policy_tpl := resolve_template(source, policy_tid)) is not None:
+            tpl = policy_tpl
+            alias_selected = is_policy_alias_match(source, cid, rt, requested_model, policy_tid)
     elif (tpl := resolve_template(source, str(t_target))) is None:
         raise SelectorNotFoundError(f"Template not found: {t_target}")
-
     tmap = source.templates_by_id if isinstance(source, RoutingSnapshot) else source.get("templates_by_id", {})
     if not tmap and tpl is not None:
         tmap = {str(_v(tpl, "id") or ""): tpl}
     exp = expand_template_chain(tpl, tmap)
-    steps = _reorder_antigravity_or_model(source, exp.steps, legs, requested_model)
+    steps = _reorder_antigravity_or_model(source, exp.steps, legs, requested_model, alias_selected)
     cands: list[CandidateLegDecision] = []
     tl_stopped_reason = ""
     for step in steps:
@@ -195,13 +200,9 @@ def select_candidate_legs(
                     "message_redacted": f"Bỏ qua {len(skipped_ids)} key hết lượt prompt trên leg {lid_s}",
                     "context": {"scope": "credential", "phase": "proactive", "skipped_cred_ids": skipped_ids},
                 })
-        creds = (
-            iter_usable_credentials(
-                lg, now_ts=now_ts, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=turn_usage, provider=prov,
-            )
-            if gate.allowed
-            else ()
-        )
+        creds = iter_usable_credentials(
+            lg, now_ts=now_ts, short_cooldown_wait_s=short_cooldown_wait_s, turn_usage=turn_usage, provider=prov,
+        ) if gate.allowed else ()
         cands.append(CandidateLegDecision(
             lg, prov, gate, creds[0] if creds else None, creds, hk.ua_mode, hk.user_agent, hk.headers,
             hk.effective_hook_ids, step.enabled, hk.time_locks, guard,
@@ -238,7 +239,6 @@ def select_candidate_legs(
         tpl, cli, tuple(cands), None if usable else 503,
         "" if usable else "gate_blocked_all", "" if usable else block_reason,
     )
-
 def select_client_route(
     source: RoutingSnapshot | Mapping[str, Any], client_id_or_name: str, profile: RequestProfile | Mapping[str, Any],
     *, requested_model: str | None = None, at_utc: datetime | float | int | None = None,

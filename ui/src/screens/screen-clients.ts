@@ -26,6 +26,7 @@ import {
   getActiveDraft,
   type ActiveDraftSession,
   type ChainItem,
+  type ClientRoutePolicies,
 } from "../lib/draft-store";
 import { icons } from "../lib/icons";
 import { truncateMiddle } from "../lib/format-vi";
@@ -44,6 +45,7 @@ import {
 import { renderClientDialogs, type ClientRow } from "./screen-clients-dialogs";
 import { ContinuityEditor } from "./client-continuity-editor";
 import { summaryLabel } from "./client-continuity-form";
+import { RoutePolicyEditor } from "./client-route-policy-editor";
 
 const REQ_TYPES = ["TEXT_TOOL", "VISION", "IMAGE", "VIDEO"] as const;
 type ReqType = (typeof REQ_TYPES)[number];
@@ -167,6 +169,7 @@ export class NhScreenClients extends LitElement {
   @state() private legs: ClientGateLeg[] = [];
   @state() private providersStatus: Record<string, string> = {};
   @state() private routingVersion = 1;
+  @state() private routePolicies: ClientRoutePolicies = {};
   @state() private draft: ActiveDraftSession | null = getActiveDraft();
   @state() private loading = true;
   @state() private error = "";
@@ -188,6 +191,7 @@ export class NhScreenClients extends LitElement {
 
   private _ready = createReadyLatch();
   private loadSequence = 0;
+  private routePolicy = new RoutePolicyEditor(this);
   private continuity = new ContinuityEditor(this, (id, summary) => {
     // Ignore older list responses, including an SSE refresh racing the save.
     this.loadSequence++;
@@ -216,6 +220,7 @@ export class NhScreenClients extends LitElement {
       legs: ClientGateLeg[];
       providersStatus: Record<string, string>;
       routingVersion: number;
+      routePolicies?: ClientRoutePolicies;
     }>(this, "clients:data");
     if (cached) {
       this.clients = cached.clients;
@@ -223,6 +228,7 @@ export class NhScreenClients extends LitElement {
       this.legs = cached.legs;
       this.providersStatus = cached.providersStatus;
       this.routingVersion = cached.routingVersion;
+      this.routePolicies = cached.routePolicies ?? {};
       if (!this.newTpl && this.templates.length > 0) this.newTpl = this.templates[0].id;
       this.loading = false;
       this._ready.resolve();
@@ -235,6 +241,7 @@ export class NhScreenClients extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     this.continuity.dispose();
+    this.routePolicy.dispose();
     this._ready.resolve();
     window.removeEventListener("nh-draft-updated", this._onDraftSync as EventListener);
     window.removeEventListener("nh-sse-event", this._onSse);
@@ -277,7 +284,7 @@ export class NhScreenClients extends LitElement {
     try {
       const [cRes, sRes, catRes, agyRes] = await Promise.all([
         apiGet<{ clients: ClientRow[] }>("/api/clients"),
-        apiGet<{ version: number; templates: ClientGateTemplate[]; legs?: ClientGateLeg[] }>("/api/routing/state"),
+        apiGet<{ version: number; templates: ClientGateTemplate[]; legs?: ClientGateLeg[]; client_route_policies?: ClientRoutePolicies }>("/api/routing/state"),
         apiGet<{ providers?: Array<{ id: string; status?: string }>; legs?: ClientGateLeg[] }>("/api/routing/catalog")
           .catch(() => ({ providers: [], legs: [] })),
         apiGet<AntigravitySyncStatus>("/api/antigravity/status").catch(() => null),
@@ -294,6 +301,7 @@ export class NhScreenClients extends LitElement {
       this.legs = (catRes.legs && catRes.legs.length > 0 ? catRes.legs : sRes.legs) ?? [];
       this.providersStatus = Object.fromEntries((catRes.providers ?? []).map((p) => [p.id, p.status ?? "active"]));
       this.routingVersion = sRes.version ?? 1;
+      this.routePolicies = sRes.client_route_policies ?? {};
       if (!this.newTpl && this.templates.length > 0) this.newTpl = this.templates[0].id;
       this.cacheClients();
     } catch (err) {
@@ -310,6 +318,7 @@ export class NhScreenClients extends LitElement {
     writeScreenCache(this, "clients:data", {
       clients: this.clients, templates: this.templates, legs: this.legs,
       providersStatus: this.providersStatus, routingVersion: this.routingVersion,
+      routePolicies: this.routePolicies,
     });
   }
 
@@ -335,6 +344,17 @@ export class NhScreenClients extends LitElement {
     const liveVal = c.assignments?.[rt] ?? "";
     const draftVal = this.draft?.state.client_assignments?.[c.id]?.[rt];
     return draftVal !== undefined ? (draftVal ?? "") : liveVal;
+  }
+
+  private _effectiveRoutePolicies(): ClientRoutePolicies {
+    return this.draft?.state.client_route_policies ?? this.routePolicies;
+  }
+
+  private _openRoutePolicy(c: ClientRow): void {
+    void this.routePolicy.open({ id: c.id, name: c.name, version: this.routingVersion,
+      templates: this._effectiveTemplates(), policies: this._effectiveRoutePolicies(),
+      assignments: Object.fromEntries(REQ_TYPES.map(type => [type, this._effectiveSlotTpl(c, type) || null])),
+    });
   }
 
   private async _toggleEnabled(c: ClientRow, nextEnabled: boolean): Promise<void> {
@@ -543,7 +563,7 @@ export class NhScreenClients extends LitElement {
       ${this.draft && this.draft.changes_count > 0
         ? html`<nh-process-bar
             variant="draft"
-            label=${`Có ${this.draft.changes_count} thay đổi gán dây chưa áp dụng`}
+            label=${`Có ${this.draft.changes_count} thay đổi gán dây / điều phối chưa áp dụng`}
             summary=${this.draft.summary_lines.slice(0, 2).join(" · ")}
             .actions=${html`
               <nh-button size="sm" variant="secondary-danger" label="Hủy thay đổi" @nh-click=${() => void discardActiveDraft()}></nh-button>
@@ -608,6 +628,16 @@ export class NhScreenClients extends LitElement {
                   key: "enabled",
                   label: "Bật",
                   render: (c: ClientRow) => html`<nh-form-field kind="switch" label=${c.enabled ? "Bật" : "Tắt"} .checked=${c.enabled} ?disabled=${c.is_internal} @nh-change=${(e: CustomEvent) => void this._toggleEnabled(c, Boolean(e.detail.checked))}></nh-form-field>`,
+                },
+                {
+                  key: "route_policy",
+                  label: "Điều phối",
+                  render: (c: ClientRow) => {
+                    const count = Object.values(this._effectiveRoutePolicies()[c.id] ?? {}).reduce((sum, rules) => sum + rules.length, 0);
+                    return html`<nh-button size="sm" variant="secondary" data-route-policy=${c.id}
+                      .ariaLabel=${`Điều phối cho ${c.name} — ${count} quy tắc`} .label=${`${count} quy tắc`}
+                      @nh-click=${() => this._openRoutePolicy(c)}></nh-button>`;
+                  },
                 },
                 {
                   key: "session_continuity",
@@ -680,6 +710,7 @@ export class NhScreenClients extends LitElement {
 
       <nh-dialog class="nh-continuity" size="wide" heading="Bảo vệ phiên — Session Continuity"
         @nh-dialog-close=${this.continuity.onClose}></nh-dialog>
+      <nh-dialog id="cli-route-policy-dlg" size="wide" heading="Điều phối"></nh-dialog>
       ${renderClientDialogs({
         addOpen: this.addOpen,
         newName: this.newName,
@@ -714,8 +745,8 @@ export class NhScreenClients extends LitElement {
 
   private async _commit(): Promise<void> {
     try {
-      const res = await commitActiveDraft("Clients: cập nhật gán template");
-      pushToast({ variant: "success", title: "Đã áp dụng thay đổi gán dây" });
+      const res = await commitActiveDraft("Clients: cập nhật gán template và điều phối");
+      pushToast({ variant: "success", title: "Đã áp dụng thay đổi gán dây / điều phối" });
       const warns = Array.isArray(res?.warnings) ? (res.warnings as string[]) : [];
       if (warns.length > 0) {
         pushToast({ variant: "warning", title: `Cảnh báo (${warns.length})`, description: warns.join(" · ") });

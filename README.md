@@ -4,7 +4,7 @@
 
 # nh-router
 
-**Phiên bản `0.8.36` (2026-12-16).** Lịch sử thay đổi xem [CHANGELOG.md](CHANGELOG.md) · đặc tả tổng thể ở [SPEC.md](SPEC.md).
+**Phiên bản `0.9.0` (2026-12-17).** Lịch sử thay đổi xem [CHANGELOG.md](CHANGELOG.md) · đặc tả tổng thể ở [SPEC.md](SPEC.md).
 
 **Proxy định tuyến AI đa giao thức 4×4, Agent-First, minh bạch chi phí** cho các coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Gemini CLI, Hermes...).
 
@@ -23,6 +23,7 @@ flowchart LR
 
 - **Dịch giao thức 4×4 (`protocol-bridge 1.0.0`):** nhận OpenAI Chat, Anthropic Messages, OpenAI Responses hoặc Gemini (`v1beta`), chuyển tới bất kỳ upstream nào mà không mất `thinking`, chữ ký hay tool calls giữa các lượt.
 - **Định tuyến theo dây (Chain Routing):** phân loại request ngay đầu vào (`TEXT_TOOL`, `VISION`, `IMAGE`, `VIDEO`), tra dây theo ma trận `Client × loại request → Template`.
+- **Điều phối Client:** vào **Clients → Điều phối** để chọn dây theo khung giờ hằng ngày hoặc cấp model alias cho từng dây. Client giữ nguyên endpoint/token và chọn alias trong ô model để đổi dây. Ưu tiên alias → lịch → dây mặc định; thay đổi qua bản nháp và Áp dụng. [Hướng dẫn và hợp đồng](docs/backend/CLIENT-ROUTE-POLICY.md).
 - **AND Gate + Error Script 7 lớp:** mỗi Leg (`Provider + Model`) có cổng `Allow/Block` (loại request, giới hạn context/output, khung giờ giá), hook (`override_ua`, `set_headers`, `time_lock`, `cache_hit_guard`) và sub-chain lồng nhau; lỗi (`5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted`, `turn_limit`) xử lý theo kịch bản `retry → next_key → next_leg → stop`.
 - **Bảo vệ phiên & phục hồi stream:** ngân sách thời gian/lượt gửi dùng chung cho toàn request, heartbeat, chế độ trực tiếp hoặc giữ-đến-khi-hoàn-tất cấu hình theo từng client (**Clients → Bảo vệ phiên**); retry cùng cặp `(leg, key)` được ưu tiên để giữ prompt cache. Bộ đệm mặc định 256 MiB, cộng cả byte upstream và đầu ra qua các lần thử; giới hạn tường minh vẫn được tôn trọng. Xem [SESSION-CONTINUITY](docs/backend/SESSION-CONTINUITY.md) và [STREAM-RECOVERY](docs/backend/STREAM-RECOVERY.md).
 - **Một state chung:** CLI `nhctl ... --json` (bề mặt chính cho agent) + Web UI + `⌘K`; mọi thay đổi đi qua `draft → validate → simulate → diff → commit` / `undo`, đồng bộ tức thì qua SSE.

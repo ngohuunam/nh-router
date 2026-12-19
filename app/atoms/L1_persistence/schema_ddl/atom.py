@@ -104,13 +104,20 @@ def migrate_schema(conn: sqlite3.Connection) -> tuple[str, ...]:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {definition}")
             cols.add(col)
             applied.append(f"{table}.{col}")
-    if "clients.continuity_revision" in applied:
-        # ALTER TABLE cannot add a random DEFAULT to populated tables. Mirror the fresh-schema default on legacy inserts.
-        conn.execute("UPDATE clients SET continuity_revision = lower(hex(randomblob(16))) WHERE continuity_revision = ''")
+    # ALTER TABLE cannot add a random DEFAULT to populated tables. Mirror the fresh-schema default on legacy inserts.
+    for col in ("continuity_revision", "route_policy_identity"):
+        if col not in cols_cache.get("clients", set()):
+            continue
+        conn.execute(f"UPDATE clients SET {col} = lower(hex(randomblob(16))) WHERE {col} = ''")
         conn.execute(
-            "CREATE TRIGGER IF NOT EXISTS clients_seed_continuity_revision AFTER INSERT ON clients "
-            "WHEN NEW.continuity_revision = '' BEGIN "
-            "UPDATE clients SET continuity_revision = lower(hex(randomblob(16))) WHERE id = NEW.id; END"
+            f"CREATE TRIGGER IF NOT EXISTS clients_seed_{col} AFTER INSERT ON clients "
+            f"WHEN NEW.{col} = '' BEGIN UPDATE clients SET {col} = lower(hex(randomblob(16))) WHERE id = NEW.id; END"
+        )
+    if "route_policy_identity" in cols_cache.get("clients", set()):
+        conn.execute(
+            "CREATE TRIGGER IF NOT EXISTS clients_keep_route_policy_identity BEFORE UPDATE OF route_policy_identity ON clients "
+            "WHEN OLD.route_policy_identity <> '' AND NEW.route_policy_identity IS NOT OLD.route_policy_identity "
+            "BEGIN SELECT RAISE(ABORT, 'route_policy_identity is immutable'); END"
         )
     _rebuild_leg_credentials_for_disabled(conn, applied)
     _migrate_template_items(conn, applied)

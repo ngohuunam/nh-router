@@ -164,3 +164,45 @@ def test_http2_relay_rejects_quoted_or_ambiguous_code(body):
 
     result = classify_evidence(body)
     assert result.status in (0, 401) and not result.relay
+
+
+@pytest.mark.parametrize('envelope', ['root', 'error', 'response'])
+def test_gateway_concurrency_is_exact_relay_evidence(envelope):
+    from app.atoms.L2_domain.error_script_evidence import classify_evidence
+
+    cause = {'code': 'gateway_concurrency_limit', 'message': 'Synthetic gateway busy; not target raw'}
+    obj = cause if envelope == 'root' else {'error': cause} if envelope == 'error' else {
+        'type': 'response.failed', 'response': {'status': 'failed', 'error': cause}}
+    for body in (obj, json.dumps(obj), json.dumps(obj).encode()):
+        result = classify_evidence(body)
+        assert (result.status, result.wire_code, result.relay, result.loop) == (502, 'server_error', True, False)
+    if envelope == 'error':
+        for status in (400, 502):
+            assert classify_evidence(obj, http_status=status).relay
+
+
+@pytest.mark.parametrize('conflict,status', [
+    ({'status_code': 403}, 401), ({'http_status': '429'}, 429), ({'status': 400}, 400),
+    ({'type': 'authentication_error'}, 401), ({'type': 'insufficient_quota'}, 429),
+    ({'type': 'content_policy_violation'}, 400), ({'type': 'invalid_request_error'}, 400),
+    ({'code': 'invalid_api_key'}, 401),
+])
+def test_gateway_concurrency_never_overrides_denial(conflict, status):
+    from app.atoms.L2_domain.error_script_evidence import classify_evidence
+
+    result = classify_evidence({'error': {'code': 'gateway_concurrency_limit'}, **conflict})
+    assert result.status == status and not result.relay
+
+
+@pytest.mark.parametrize('body', [
+    {'type': 'gateway_concurrency_limit'}, {'code': 'prefix_gateway_concurrency_limit_suffix'},
+    {'code': 'GATEWAY_CONCURRENCY_LIMIT'}, {'message': 'gateway_concurrency_limit'},
+    {'error': {'message': '{"code":"gateway_concurrency_limit"}'}},
+    '{"code":"invalid_api_key","code":"gateway_concurrency_limit"}',
+    {'error': {'code': 'unknown_gateway_code', 'message': 'Synthetic gateway busy'}},
+])
+def test_gateway_concurrency_rejects_untrusted_or_unknown_code(body):
+    from app.atoms.L2_domain.error_script_evidence import classify_evidence
+
+    result = classify_evidence(body)
+    assert result.status in (0, 401) and not result.relay

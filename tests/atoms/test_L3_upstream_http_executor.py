@@ -1658,8 +1658,9 @@ def test_executor_per_leg_turn_limit_stop_vs_failover_and_session_scope(
     reset_turn_usage_store()
 
 
-def test_executor_403_client_not_allowed_fails_over_without_killing_keys(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("next_leg", [False, True], ids=["standard-stop", "configured-next-leg"])
+def test_executor_403_client_not_allowed_obeys_script_without_killing_keys(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, next_leg: bool,
 ) -> None:
     monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
     aead_key = Fernet.generate_key().decode()
@@ -1672,7 +1673,10 @@ def test_executor_403_client_not_allowed_fails_over_without_killing_keys(
             "id": "p-xc", "name": "XC", "prefix": "XC", "base_url": "http://127.0.0.1:9199",
             "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
         })
-        create_leg(conn, {"id": "XC-1", "provider_id": "p-xc", "name": "XC1", "model_id": "gpt-5"})
+        leg_data = {"id": "XC-1", "provider_id": "p-xc", "name": "XC1", "model_id": "gpt-5"}
+        if next_leg:
+            leg_data["error_script"] = {**PRESET_SCRIPTS["standard"], "4xx": [{"action": "next_leg"}]}
+        create_leg(conn, leg_data)
         add_leg_credential(conn, "XC-1", {"id": "k-xc-1", "cred_type": "api_key", "label": "k1", "secret": "sk-xc-key-one-1111"})
         add_leg_credential(conn, "XC-1", {"id": "k-xc-2", "cred_type": "api_key", "label": "k2", "secret": "sk-xc-key-two-2222"})
         create_provider(conn, {
@@ -1713,12 +1717,17 @@ def test_executor_403_client_not_allowed_fails_over_without_killing_keys(
             return await execute_upstream_request(inb, sel, http_client=client, sidecar=InMemoryLRUSidecar(), options=ExecutionOptions(db_path=db_path))
 
     out = asyncio.run(_run())
-    assert out.ok is True and out.leg.id == "BK-1"
-    # k-xc-2 was NEVER burned on leg XC-1; moved directly to BK-1
-    assert len(called) == 2 and called[0][0] == 9199 and called[1][0] == 9200
-    assert "1111" in called[0][1] and "3333" in called[1][1]
+    if next_leg:
+        assert out.ok is True and out.leg.id == "BK-1"
+        assert len(called) == 2 and called[0][0] == 9199 and called[1][0] == 9200
+        assert "1111" in called[0][1] and "3333" in called[1][1]
+    else:
+        assert out.ok is False and out.status_code == 403 and out.outcome_category == "client_4xx"
+        assert called == [(9199, "Bearer sk-xc-key-one-1111")]
+        assert len(out.attempts) == 1
     assert out.attempts[0].error_class == "4xx" and out.attempts[0].status_code == 403
-    assert "client_not_allowed" in out.attempts[0].error_message and out.attempts[0].script_action == "next_leg"
+    assert "client_not_allowed" in out.attempts[0].error_message
+    assert out.attempts[0].script_action == ("next_leg" if next_leg else "stop")
     with sqlite3.connect(db_path) as conn:
         rows = conn.execute("SELECT id, status, last_error FROM leg_credentials WHERE id IN ('k-xc-1', 'k-xc-2') ORDER BY id").fetchall()
     assert rows == [("k-xc-1", "active", ""), ("k-xc-2", "active", "")]
@@ -1737,6 +1746,7 @@ def test_diamond_dag_skips_dead_cred_across_branches_but_allows_403_cna_retry(
             {
                 "leg_id": "leg-shared", "base_url": "http://127.0.0.1:9201", "model_id": "gpt-4o",
                 "secrets": ["sk-shared-1111"],
+                "error_script": {**PRESET_SCRIPTS["standard"], "4xx": [{"action": "next_leg"}]},
             },
             {
                 "leg_id": "leg-bak", "base_url": "http://127.0.0.1:9202", "model_id": "gpt-4o",

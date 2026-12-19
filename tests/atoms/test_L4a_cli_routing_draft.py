@@ -344,7 +344,7 @@ def test_rbac_strict_revision_and_schema_map_parity(monkeypatch: pytest.MonkeyPa
     assert c_sch == EXIT_OK
     top_subs = e_sch["data"]["commands"]["subcommands"]
     assert {"state", "draft", "version"} <= set(top_subs.keys())
-    assert {"hook", "subchain"} <= set(top_subs["draft"]["subcommands"].keys())
+    assert {"hook", "subchain", "route-policy"} <= set(top_subs["draft"]["subcommands"].keys())
     assert "create" in top_subs["provider"]["subcommands"]
     assert len(e_sch["data"]["skill_tools_22"]) == 22
 
@@ -367,6 +367,17 @@ def test_draft_simulate_model_flag_and_apply_directory_exit_validation(monkeypat
     c_sim, e_sim = run_cli(["draft", "simulate", did, "--client", "cli-main", "--model", "gpt-5-mini", "--max-output", "0", "--json"], emit=False)
     assert c_sim == EXIT_OK
     assert e_sim["data"]["leg_id"] == "A-2"
+    policy = [{"template_id": "tpl-chuan", "model_aliases": ["gpt-5-mini"]}]
+    code, result = run_cli([
+        "draft", "route-policy", did, "--client", "cli-main", "--type", "TEXT_TOOL",
+        "--policies-json", json.dumps(policy), "--json",
+    ], emit=False)
+    assert code == EXIT_OK, result
+    for model in ("gpt-5-mini", " GpT-5-MiNi ", "\tgpt-5-mini\n"):
+        code, result = run_cli([
+            "draft", "simulate", did, "--client", "cli-main", "--model", model, "--json",
+        ], emit=False)
+        assert code == EXIT_OK and result["data"]["leg_id"] == "A-1", result
 
 
 def test_draft_simulate_turn_requests_flag(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -432,3 +443,44 @@ def test_draft_leg_attr_with_template_toggles_per_chain_enabled(monkeypatch: pyt
     )
     assert c_on == EXIT_OK and e_on["data"]["enabled"] is True
     assert e_on["data"]["items"][0] == {"type": "leg", "leg_id": "A-1"}
+
+
+def test_draft_route_policy_add_clear_validation_and_permissions(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    _seed_env(monkeypatch, tmp_path)
+    reload_calls = _mock_reload(monkeypatch)
+    draft = run_cli(["draft", "create", "--base-version", "2", "--json"], emit=False)[1]["data"]
+    did = draft["draft_id"]
+    args = ["draft", "route-policy", did, "--client", "cli-main", "--type", "TEXT_TOOL", "--json"]
+    for raw in ("{broken", "{}", "null", "[false]"):
+        assert run_cli([*args, "--policies-json", raw], emit=False)[0] == EXIT_VALIDATION
+
+    monkeypatch.setenv("NH_CLI_DEFAULT_PRINCIPAL", "external_agent")
+    assert run_cli([*args, "--policies-json", "[]"], emit=False)[0] == EXIT_AUTH
+    monkeypatch.delenv("NH_CLI_DEFAULT_PRINCIPAL")
+
+    payload = [{"template_id": "tpl-chuan", "model_aliases": ["gpt-4o"]}]
+    code, result = run_cli([*args, "--policies-json", json.dumps(payload)], emit=False)
+    assert code == EXIT_OK, result
+    data = result["data"]
+    assert data["draft_revision"] == draft["draft_revision"] + 1
+    assert data["policies"][0]["model_aliases"] == ["gpt-4o"]
+    assert result["next_suggested_commands"] == [f"nhctl draft validate {did} --json", f"nhctl draft diff {did} --json"]
+    code, result = run_cli([*args, "--policies-json", "[]"], emit=False)
+    assert code == EXIT_OK and result["data"]["policies"] == [], result
+    assert reload_calls == []
+
+
+def test_draft_simulate_at_utc_flag(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    _seed_env(monkeypatch, tmp_path)
+    did = run_cli(["draft", "create", "--base-version", "2", "--json"], emit=False)[1]["data"]["draft_id"]
+    code, result = run_cli([
+        "draft", "hook", "add", did, "--template", "tpl-chuan", "--hook-type", "time_lock", "--pos", "0",
+        "--time-windows-json", '[{"start_hour":0,"end_hour":1,"tz_offset":0}]', "--json",
+    ], emit=False)
+    assert code == EXIT_OK, result
+    args = ["draft", "simulate", did, "--template", "tpl-chuan", "--json", "--at-utc"]
+    for stamp, leg in [("1735689600.5", "A-1"), ("1735693200", "A-2")]:
+        code, result = run_cli([*args, stamp], emit=False)
+        assert code == EXIT_OK and result["data"]["leg_id"] == leg, result
+    for stamp in ("nan", "inf", "1e100", "2025-01-01T00:00:00Z"):
+        assert run_cli([*args, stamp], emit=False)[0] == EXIT_VALIDATION

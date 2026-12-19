@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import secrets
 import sqlite3
+from collections.abc import Mapping
 from typing import Any
 
 from app.atoms.L1_persistence.repo_routing_records import (
@@ -26,8 +27,10 @@ from app.atoms.L1_persistence.repo_routing_snapshot import (
     _apply_client_mutations,
     _apply_leg_overrides,
     _replace_templates_and_assignments,
+    get_route_policy_client_identities,
     get_routing_state_meta,
     get_version,
+    replace_route_policies,
 )
 from app.atoms.L1_persistence.repo_row_codec import CatalogValidationError, validate_entity_id
 
@@ -149,6 +152,20 @@ def invalidate_stale_open_drafts(
     return int(conn.execute(sql, args).rowcount or 0)
 
 
+def filter_stale_route_policies(snapshot: Mapping[str, Any], current_identities: Mapping[str, str]) -> Any:
+    """Keep only policies tied to the current incarnation of each client ID."""
+    policies = snapshot.get("client_route_policies", {})
+    if not isinstance(policies, Mapping):
+        return policies  # Let the caller's validator report malformed input.
+    recorded = snapshot.get("client_route_policy_identities")
+    if not isinstance(recorded, Mapping):
+        return {}
+    return {
+        cid: slots for cid, slots in policies.items()
+        if cid in current_identities and recorded.get(cid) == current_identities[cid]
+    }
+
+
 def apply_routing_snapshot(
     conn: sqlite3.Connection,
     *,
@@ -178,11 +195,19 @@ def apply_routing_snapshot(
         ignore_missing=ignore_missing_leg_overrides,
         ts=ts,
     )
+    raw_policies = snapshot.get("client_route_policies", {})
+    identities = get_route_policy_client_identities(conn) if raw_policies else {}
+    if "client_route_policy_identities" in snapshot:
+        raw_policies = filter_stale_route_policies(snapshot, identities)
+    policies = replace_route_policies(conn, raw_policies, live_cids & identities.keys())
     ver_snap: dict[str, Any] = {
         "templates": snapshot.get("templates") or [],
         "leg_overrides": snapshot.get("leg_overrides") or {},
         "client_assignments": {c: s for c, s in (snapshot.get("client_assignments") or {}).items() if c in live_cids},
+        "client_route_policies": policies,
     }
+    if policies:
+        ver_snap["client_route_policy_identities"] = {cid: identities[cid] for cid in policies}
     for k in ("leg_states", "prev_leg_states"):
         if k in snapshot:
             ver_snap[k] = snapshot[k]

@@ -197,6 +197,7 @@ def get_route_state(
         "version": live.meta.current_version, "catalog_revision": live.meta.catalog_revision,
         "updated_at": live.meta.updated_at, "updated_by": live.meta.updated_by, "summary": live.meta.summary,
         "templates": tpls, "clients": clients, "client_assignments": live.client_assignments, "legs": legs,
+        "client_route_policies": live.client_route_policies,
     }
 
 
@@ -243,5 +244,6 @@ def create_draft(
         )
     return {
         "draft_id": rec.draft_id, "base_version": rec.base_version, "draft_revision": rec.draft_revision,
-        "status": rec.status, "owner_principal": rec.owner_principal, "state": rec.state,
+        "status": rec.status, "owner_principal": rec.owner_principal,
+        "state": {k: v for k, v in rec.state.items() if k != "client_route_policy_identities"},
     }

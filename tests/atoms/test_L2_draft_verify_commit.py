@@ -521,3 +521,85 @@ def test_commit_and_undo_hooks_subchains_and_turn_limit_scope(tmp_path: Path, mo
     snap_u = get_current_snapshot()
     assert snap_u.legs_by_id["A-1"].turn_limit_scope == "turn"
     assert "tpl-root" not in snap_u.templates_by_id
+
+
+def _seed_route_policy_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    db = _setup_db(tmp_path, monkeypatch)
+    admin = _admin()
+    draft = create_draft(db, admin, base_version=1)["draft_id"]
+    create_template(db, admin, draft, id="tpl-main", name="Main")
+    add_leg(db, admin, draft, template_id="tpl-main", leg_id="A-1")
+    commit_draft(db, admin, draft, base_version=1)
+    with transaction(db) as conn:
+        create_client(conn, {"id": "cli-policy", "name": "Policy", "template_id": "tpl-main", "enabled": False}, now=200.0)
+    return db
+
+
+def _stage_route_policies(db: Path, version: int, policies: dict) -> str:
+    from app.atoms.L2_domain.draft_ops_route_policy import set_route_policy
+
+    did = create_draft(db, _admin(), base_version=version)["draft_id"]
+    set_route_policy(db, _admin(), did, client_id="cli-policy", request_type="TEXT_TOOL",
+                     policies=policies.get("cli-policy", {}).get("TEXT_TOOL", []))
+    return did
+
+
+def _test_route_policies() -> dict:
+    return {"cli-policy": {"TEXT_TOOL": [{
+        "template_id": "tpl-main", "model_aliases": ["model-alias"],
+        "time_windows": [], "priority": 10, "enabled": True,
+    }]}}
+
+
+def test_route_policy_commit_undo_and_legacy_snapshot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.atoms.L1_persistence.repo_routing_drafts import get_version
+
+    db = _seed_route_policy_client(tmp_path, monkeypatch)
+    admin = _admin()
+    policies = _test_route_policies()
+    draft = _stage_route_policies(db, 2, policies)
+    assert commit_draft(db, admin, draft, base_version=2).version == 3
+    with transaction(db) as conn:
+        assert get_version(conn, 3).snapshot["client_route_policies"] == policies
+        assert get_live_routing_state(conn).client_route_policies == policies
+        legacy = get_version(conn, 2).snapshot
+        legacy.pop("client_route_policies", None)
+        conn.execute("UPDATE routing_versions SET snapshot_json = ? WHERE version = 2", (json.dumps(legacy),))
+
+    clear = _stage_route_policies(db, 3, {})
+    assert commit_draft(db, admin, clear, base_version=3).version == 4
+    with read_connection(db) as conn:
+        assert get_live_routing_state(conn).client_route_policies == {}
+    assert undo_version(db, admin, target_version=3).version == 5
+    with read_connection(db) as conn:
+        assert get_live_routing_state(conn).client_route_policies == policies
+        assert get_version(conn, 5).snapshot["client_route_policies"] == policies
+    assert undo_version(db, admin, target_version=2).version == 6
+    with read_connection(db) as conn:
+        assert get_live_routing_state(conn).client_route_policies == {}
+        assert get_version(conn, 6).snapshot["client_route_policies"] == {}
+
+
+def test_route_policies_do_not_reappear_after_client_id_reuse(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.atoms.L1_persistence.repo_catalog_clients import delete_client
+    from app.atoms.L1_persistence.repo_routing_drafts import get_version
+
+    db = _seed_route_policy_client(tmp_path, monkeypatch)
+    admin = _admin()
+    policies = _test_route_policies()
+    draft = _stage_route_policies(db, 2, policies)
+    assert commit_draft(db, admin, draft, base_version=2).version == 3
+    stale = create_draft(db, admin, base_version=3)
+    assert stale["state"]["client_route_policies"] == policies
+    with transaction(db) as conn:
+        delete_client(conn, "cli-policy")
+        create_client(conn, {"id": "cli-policy", "name": "New", "template_id": "tpl-main"}, now=200.0)
+        assert get_live_routing_state(conn).client_route_policies == {}
+
+    assert commit_draft(db, admin, stale["draft_id"], base_version=3).version == 4
+    assert undo_version(db, admin, target_version=3).version == 5
+    with read_connection(db) as conn:
+        assert get_version(conn, 3).snapshot["client_route_policies"] == policies
+        assert get_version(conn, 4).snapshot["client_route_policies"] == {}
+        assert get_version(conn, 5).snapshot["client_route_policies"] == {}
+        assert get_live_routing_state(conn).client_route_policies == {}

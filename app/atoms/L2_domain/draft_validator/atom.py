@@ -1,4 +1,4 @@
-"""[ATOM] L2_domain/draft_validator — Draft state validation (8 rules + 3 warnings) and snapshot helpers
+"""[ATOM] L2_domain/draft_validator — Draft state validation and snapshot helpers
 Layer: L2_domain
 CLI: nhctl draft validate | Tool: validate
 Tx: owner | Inputs: DbPath | Connection, draft_id, InvocationContext -> Outputs: ValidationResult
@@ -19,6 +19,7 @@ from app.atoms.L1_persistence.sqlite_tx import DbPath, read_transaction
 from app.atoms.L2_domain.capability_and_gate import CAPABILITY_KEYS, validate_time_windows
 from app.atoms.L2_domain.chain_expander import expand_template_chain, validate_templates_chains
 from app.atoms.L2_domain.draft_ops_read import validate_draft_client_mutations
+from app.atoms.L2_domain.draft_ops_route_policy import validate_draft_route_policies
 from app.atoms.L2_domain.error_script_engine import (
     VALID_PRESETS, ErrorScriptValidationError, normalize_error_script, validate_error_script,
 )
@@ -164,6 +165,7 @@ def _validate_state(
     ))
     deleted = {str(x) for x in (state.get("deleted_client_ids") or ())}
     tpls, tpl_by_id = view["templates"], view["templates_by_id"]
+    errors.extend(validate_draft_route_policies(state, view, clients, deleted))
     tpl_errs, used_legs, expanded_legs = validate_templates_chains(tpls, live_legs)
     errors.extend(tpl_errs)
     for t in tpls:

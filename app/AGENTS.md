@@ -1,6 +1,12 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.8.36-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.9.0-greenfield`)
 
-**Phiên bản hiện hành `0.8.36` (2026-12-16).** [Trần byte bộ đệm](../docs/investigations/cases/INV-20261216-004-cflai-buffer-byte-limit.md): `L2_domain/stream_recovery_policy` định nghĩa `DEFAULT_BUFFER_MAX_BYTES = 256 * 1024 * 1024`; hồ sơ stream, nhánh legacy và xem trước cùng dùng mặc định 256 MiB. Giá trị cấu hình tường minh và cách cộng byte upstream/đầu ra qua các lần thử giữ nguyên; không đổi Error Script, guard, cache identity hoặc ranh giới commit.
+**Hiện hành `0.9.0` (2026-12-17).** [Điều phối Client](../docs/backend/CLIENT-ROUTE-POLICY.md): hai atom mới `L2_domain/route_policy` và `L2_domain/draft_ops_route_policy`; schema/snapshot lưu chính sách theo client × loại request, selector áp alias → lịch → assignment. Generic `/ops` và CLI `draft route-policy` cùng quyền assign. Identity bất biến bảo vệ commit/undo khi ID client được tái sử dụng. Các ghi chú phiên bản bên dưới là lịch sử.
+
+**Phiên bản hiện hành `0.8.38` (2026-12-16).** [HTTP403 client_not_allowed theo Error Script](../docs/investigations/cases/INV-20261216-007-xing8-client-not-allowed.md): classifier giữ `4xx/client_not_allowed`, không ép hành động; guard stream và adapter đệm cũ giữ bảng `4xx`/custom rule cho HTTP403 trước SSE. `standard` dừng403, giữ không tự tăng streak/phạt key, giới hạn và terminal guards.
+
+**Bản trước `0.8.37` (2026-12-16).** [Gateway concurrency theo Error Script](../docs/investigations/cases/INV-20261216-006-dudu-concurrency-script-stop.md): `error_script_evidence` nhận mã chính xác `gateway_concurrency_limit` là relay502; bảng `5xx` hoặc custom rule quyết định retry/next_key/next_leg/stop trước commit. Giữ ưu tiên denial, guard unknown, cache identity, giới hạn và ranh giới commit.
+
+**Bản trước `0.8.36` (2026-12-16).** [Trần byte bộ đệm](../docs/investigations/cases/INV-20261216-004-cflai-buffer-byte-limit.md): `L2_domain/stream_recovery_policy` định nghĩa `DEFAULT_BUFFER_MAX_BYTES = 256 * 1024 * 1024`; hồ sơ stream, nhánh legacy và xem trước cùng dùng mặc định 256 MiB. Giá trị cấu hình tường minh và cách cộng byte upstream/đầu ra qua các lần thử giữ nguyên; không đổi Error Script, guard, cache identity hoặc ranh giới commit.
 
 **Bản trước `0.8.35` (2026-12-16).** [SSE HTTP/2 theo Error Script](../docs/investigations/cases/INV-20261216-002-cflai-http2-script-stop.md): shared evidence nhận chính xác `upstream_http2_stream_error`; guard không ép dừng lỗi relay này trước commit. Giữ bảng `5xx`/custom rule, cache identity và các giới hạn hiện hữu.
 
@@ -316,6 +322,14 @@ Làm đúng **1 atom tiếp theo chưa đạt `APPROVED`** theo thứ tự Pha `
 | **v0.5.15 Users** | `L1_persistence` | 129 | `L1_persistence/ui_users_store` | `test_L1_ui_users_store.py` | `APPROVED` (`224L`, `6/6`) |
 | **v0.5.15 Users** | `L4b_http` | 130 | `L4b_http/http_ui_users` | `test_L4b_http_ui_users.py` | `APPROVED` (`90L`, `4/4`) |
 
+
+### Kiểm chứng `0.8.38` (2026-12-16)
+
+HTTP403 `client_not_allowed` theo bảng4xx/custom: RED9ca unit/contract và21ca tích hợp trước sửa; GREEN cụm chính200PASS (B1–B9/design,1B10deselected),35ca tích hợp mới,409ca caller/stream/quota và59ca kiểm lại tích hợp/guard/design. Classifier/engine/budget238/250/250dòng, giữ `IMPLEMENTED` chờ B10 trên cây sạch sau version-sync bắt buộc. Web build222modules,49files/261testsPASS; GET bundle0.8.38 thành công, backend `/health` lúc19:55vẫn0.8.37. [Biên nhận và giới hạn](../docs/investigations/cases/INV-20261216-007-xing8-client-not-allowed.md#bản-vá0838--đưa-http403-client_not_allowed-về-bảng-đã-lưu); chưa restart hoặc kiểm upstream thật.
+
+### Kiểm chứng `0.8.37` (2026-12-16)
+
+`gateway_concurrency_limit` đi qua bảng Error Script: RED13lỗi trước sửa; cụm chính evidence/classifier/engine/terminal/budget/integration/B1–B9/design đạt `341 passed, 1 deselected`, caller/recovery/telemetry/shield/cache-pause đạt `172 passed`. Web build222modules, Vitest49files/261tests; bundle0.8.37. Giữ `IMPLEMENTED` cho evidence vì B10 loại khi đồng bộ version UI bắt buộc. [Kết quả và giới hạn](../docs/investigations/cases/INV-20261216-006-dudu-concurrency-script-stop.md#10-bản-vá-0837-theo-yêu-cầu-người-dùng); backend live chưa restart.
 
 ### Kiểm chứng `0.8.36` (2026-12-16)
 

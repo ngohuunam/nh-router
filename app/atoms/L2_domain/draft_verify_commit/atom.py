@@ -25,6 +25,7 @@ from app.atoms.L1_persistence.repo_routing_drafts import (
     RoutingRepoError,
     apply_routing_snapshot,
     backfill_v1_leg_states,
+    filter_stale_route_policies,
     get_draft,
     get_live_routing_state,
     get_previous_version,
@@ -34,6 +35,7 @@ from app.atoms.L1_persistence.repo_routing_drafts import (
     opt_int,
     req_int,
 )
+from app.atoms.L1_persistence.repo_routing_snapshot import get_route_policy_client_identities
 from app.atoms.L1_persistence.snapshot_ram_cache import (
     publish_snapshot,
     rebuild_snapshot_from_db,
@@ -136,6 +138,10 @@ def commit_draft(
             raise RoutingConflictError(f"Draft revision mismatch: expected {rev}, got {d.draft_revision}")
         cat, clis, live = list_catalog(tx), list_clients(tx), get_live_routing_state(tx)
         merged = _merge_live_clients(d.state, clis)
+        identities = get_route_policy_client_identities(tx)
+        merged["client_route_policies"] = (
+            filter_stale_route_policies(merged, identities) if "client_route_policies" in merged else live.client_route_policies
+        )
         val, rev_conflict = _validate_state(merged, cat, clis, check_rev=True)
         if rev_conflict:
             raise RoutingConflictError("; ".join(val.errors))
@@ -150,7 +156,7 @@ def commit_draft(
         leg_states, prev_leg_states = _capture_leg_snapshots(merged, cat, clis)
         if prev_leg_states:
             backfill_v1_leg_states(tx, [prev_leg_states])
-        snap = {**merged, "leg_states": leg_states, "prev_leg_states": prev_leg_states}
+        snap = {**merged, "client_route_policy_identities": identities, "leg_states": leg_states, "prev_leg_states": prev_leg_states}
         res = _apply_and_maybe_publish(
             target, tx, snap, meta.current_version + 1, eff_sum, diff_res.summary_lines,
             ctx.actor_id, draft_id=draft_id, warnings=val.warnings, now=now,
@@ -221,7 +227,13 @@ def undo_version(
             tgt = {"max_requests_per_turn": None, "allow_requests_per_turn": None, "turn_limit_scope": "turn", **raw_tgt}
             if _leg_attrs(live_legs[lid]) != tgt:
                 ov_map[lid] = {"fields": tgt}
-        restored = {"templates": tpl_list, "leg_overrides": ov_map, "client_assignments": assigns}
+        identities = get_route_policy_client_identities(tx)
+        # Legacy versions without policy metadata restore no route policies.
+        restored = {
+            "templates": tpl_list, "leg_overrides": ov_map, "client_assignments": assigns,
+            "client_route_policies": filter_stale_route_policies(rec.snapshot, identities),
+            "client_route_policy_identities": identities,
+        }
         val, _ = _validate_state(restored, cat, clis, check_rev=False, allow_empty_baseline=(len(tpl_list) == 0))
         if not val.valid:
             raise DraftValidationError("; ".join(val.errors), errors=val.errors, warnings=val.warnings)

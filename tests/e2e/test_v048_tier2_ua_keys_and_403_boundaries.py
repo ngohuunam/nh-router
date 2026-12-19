@@ -37,7 +37,10 @@ def _get_key_from_catalog(client: Any, leg_id: str, cred_id: str) -> dict[str, A
     return next(c for c in leg["credentials"] if c["id"] == cred_id)
 
 
-def _seed_2leg(app_client: Any, mock_upstream: Any, *, prefix: str, p1_extra: dict[str, Any] | None = None) -> dict[str, Any]:
+def _seed_2leg(
+    app_client: Any, mock_upstream: Any, *, prefix: str,
+    p1_extra: dict[str, Any] | None = None, leg1_error_script: Any = None,
+) -> dict[str, Any]:
     p1 = extract_id(seed_provider_http(app_client, name=f"{prefix}-P1", prefix="A", base_url=mock_upstream.base_url, **(p1_extra or {})), "provider")
     p2 = extract_id(seed_provider_http(app_client, name=f"{prefix}-P2", prefix="B", base_url=mock_upstream.base_url), "provider")
     l1 = extract_id(seed_leg_http(app_client, provider_id=p1, leg_id=f"{prefix}-L1", model_id="gpt-5"), "leg")
@@ -46,10 +49,14 @@ def _seed_2leg(app_client: Any, mock_upstream: Any, *, prefix: str, p1_extra: di
     k1b = extract_id(seed_key_http(app_client, leg_id=l1, secret=f"sk-{prefix.lower()}-k1b", label="K1b", sort_order=2), "credential", "key")
     k2 = extract_id(seed_key_http(app_client, leg_id=l2, secret=f"sk-{prefix.lower()}-k2", label="K2"), "credential", "key")
     tid = f"tpl-{prefix.lower()}"
-    commit_routing_ops_http(
-        app_client,
-        ops=[("create_template", {"id": tid, "name": prefix}), ("add_leg", {"template_id": tid, "leg_id": l1}), ("add_leg", {"template_id": tid, "leg_id": l2})],
-    )
+    ops = [
+        ("create_template", {"id": tid, "name": prefix}),
+        ("add_leg", {"template_id": tid, "leg_id": l1}),
+        ("add_leg", {"template_id": tid, "leg_id": l2}),
+    ]
+    if leg1_error_script is not None:
+        ops.append(("set_error_script", {"leg_id": l1, "preset": "custom", "rules": leg1_error_script}))
+    commit_routing_ops_http(app_client, ops=ops)
     cli = seed_client_http(app_client, name=f"{prefix}Cli", text_tool_template=tid)
     return {"p1": p1, "p2": p2, "l1": l1, "l2": l2, "k1": k1, "k1b": k1b, "k2": k2, "tid": tid, "token": cli["token"]}
 
@@ -288,7 +295,10 @@ def test_v048_t2_e1_top_level_ua_patch_preserves_extra_keys_and_updates_live_sna
 
 
 def test_v048_t2_e2_403_client_not_allowed_plain_text_body_handled(app_client, mock_upstream) -> None:
-    chain = _seed_2leg(app_client, mock_upstream, prefix="E2Plain")
+    chain = _seed_2leg(
+        app_client, mock_upstream, prefix="E2Plain",
+        leg1_error_script={"4xx": [{"action": "next_leg"}]},
+    )
     mock_upstream.script_responses(
         "openai",
         [
@@ -305,7 +315,10 @@ def test_v048_t2_e2_403_client_not_allowed_plain_text_body_handled(app_client, m
 
 
 def test_v048_t2_e2_403_client_not_allowed_sse_stream_pre_byte_failover(app_client, mock_upstream) -> None:
-    chain = _seed_2leg(app_client, mock_upstream, prefix="E2Sse")
+    chain = _seed_2leg(
+        app_client, mock_upstream, prefix="E2Sse",
+        leg1_error_script={"4xx": [{"action": "next_leg"}]},
+    )
     mock_upstream.script_responses(
         "openai",
         [
@@ -360,7 +373,10 @@ def test_v048_t2_e2_403_client_not_allowed_text_on_401_or_500_not_misclassified(
 
 
 def test_v048_t2_e2_403_client_not_allowed_logs_preserve_attempt_error_without_dead_key(app_client, mock_upstream) -> None:
-    chain = _seed_2leg(app_client, mock_upstream, prefix="E2Log")
+    chain = _seed_2leg(
+        app_client, mock_upstream, prefix="E2Log",
+        leg1_error_script={"4xx": [{"action": "next_leg"}]},
+    )
     mock_upstream.script_responses(
         "openai",
         [
@@ -380,7 +396,10 @@ def test_v048_t2_e2_403_client_not_allowed_logs_preserve_attempt_error_without_d
 
 
 def test_v048_t2_e2_403_client_not_allowed_leaves_leg1_ready_after_ua_fix(app_client, mock_upstream) -> None:
-    chain = _seed_2leg(app_client, mock_upstream, prefix="E2Ready", p1_extra={"ua_mode": "passthrough"})
+    chain = _seed_2leg(
+        app_client, mock_upstream, prefix="E2Ready", p1_extra={"ua_mode": "passthrough"},
+        leg1_error_script={"4xx": [{"action": "next_leg"}]},
+    )
     mock_upstream.script_responses(
         "openai",
         [

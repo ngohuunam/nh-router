@@ -31,6 +31,7 @@ from app.atoms.L2_domain.draft_ops_read import (
     get_route_state,
     list_catalog,
 )
+from app.atoms.L2_domain.draft_ops_route_policy import set_route_policy
 from app.atoms.L2_domain.draft_ops_templates import (
     assign_template,
     clone_template,
@@ -71,6 +72,7 @@ __all__ = [
     "reorder_templates",
     "set_attribute",
     "set_error_script",
+    "set_route_policy",
     "set_template_items",
     "stage_client_changes",
     "update_hook",

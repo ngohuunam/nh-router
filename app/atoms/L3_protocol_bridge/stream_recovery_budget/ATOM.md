@@ -5,8 +5,8 @@ Tx: none
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L3_stream_recovery_budget.py
-Verified At: 2026-12-16 Asia/Saigon
-Passed: `119/119` trong cụm 7 file byte-policy/migration/buffered/bridge/telemetry (tập con của 174 ca PASS ở lần chạy tích hợp). Kiểm bằng trần256MiB và vượt1byte không cấp phát payload lớn; cap tường minh tiếp tục có hiệu lực. Chờ B10 trên cây tích hợp sạch sau đồng bộ version UI; chưa rollout. Shared-clock regression is in `test_L3_continuity_route.py`.
+Verified At: 2026-12-16 19:55 Asia/Saigon
+Passed: `200/200` trong cụm classifier/engine/custom-rules/rules/budget/outcome/unified-errors/404-405/B1–B9/design tại0.8.38. B10 loại khi đồng bộ version UI bắt buộc, chờ cây tích hợp sạch; chưa rollout. Shared-clock regression is in `test_L3_continuity_route.py`.
 
 ## Contract
 P07 dùng `StreamBuffer` cho hồ sơ mới. Chỉ đếm tổng byte upstream và output qua mọi attempt (mặc định 256 MiB từ 0.8.36), theo dõi byte công bố và lỗi giới hạn. Dùng chung `DEFAULT_BUFFER_MAX_BYTES` với policy/preview; bằng trần vẫn hợp lệ, vượt một byte trả `buffer_byte_limit`. `RequestBudget` và `RouteGuard` quản lý toàn bộ thời gian và số lần gửi. `StreamRecoveryBudget` kế thừa bộ đếm để giữ tương thích với policy cũ.
@@ -34,6 +34,7 @@ StagedSidecar.apply(self) -> None
 When a request continuity budget exists, `resolve_stream_recovery` passes its monotonic clock through to the buffered deadline, so both paths measure the same request timeline.
 
 ## Invariants
+- HTTP `403 client_not_allowed` trước SSE giữ nguyên script đã lưu, như `404/405`. Adapter cũ không tự dừng/đổi leg/đổi key; `force_stop` và lỗi giới hạn vẫn thắng, không nới terminal SSE.
 - HTTP `404/405` trước nội dung SSE giữ nguyên nhóm `4xx` và custom rules của leg; policy cũ không ép dừng hoặc thay chuỗi hành động. Vẫn kiểm giới hạn byte/thời gian/lượt gửi và `force_stop` trước đó.
 - 0.8.12: ngoại lệ `openai_low_cache_paused` được chuyển leg trước commit trong trần hiện tại. Không nới trần hoặc đổi chế độ.
 - P05: khi gắn với `RequestBudget`, `attempts` phản ánh số lần gửi chung. Trần cũ `1 + max_retries` chỉ kẹp trần tổng. `bounded_send` không trừ lượt trước khi có HTTP.
@@ -47,6 +48,7 @@ StreamRecoveryLimit gives deterministic byte/time/retry error code. Failed/cance
 No real-provider traffic, runtime policy enablement or rollout/drain verified here. The byte limit counts upstream plus translated wire bytes, not total parser/canonical/sidecar RAM. Cooperative synchronous preparation can consume the deadline before dispatch; no hard CPU preemption is promised. Cleanup has at most 1 second grace, never additional dispatch time. Unsupported synchronous credential refresh and forced upstream JSON fail closed as above. This docs pass did not rerun tests; historical results remain below.
 
 ## Verification
+- `0.8.38`: adapter cũ giữ script4xx/custom cho HTTP403 `client_not_allowed` trước SSE, không tự ghi stickyretry. Unit kiểm force_stop/byte-limit/terminal vẫn dừng. Cụm chính `200 passed,1 deselected in38.67s`; [biên nhận và giới hạn](../../../../docs/investigations/cases/INV-20261216-007-xing8-client-not-allowed.md).
 - `0.8.34`: adapter cũ giữ kịch bản `4xx` cho HTTP `404/405` trước SSE. Cụm classifier/engine/outcome/budget/integration `120 passed in 7.13s`; caller và B1–B9 `175 passed, 1 deselected` (B10 loại do đồng bộ version UI bắt buộc). Chưa rollout, chưa ghi APPROVED trên cây dirty.
 Copy-paste PowerShell command (offline):
 

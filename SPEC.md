@@ -1,8 +1,14 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.8.36` (`v0.8.36-greenfield`)
+**Phiên bản:** `0.9.0` (`v0.9.0-greenfield`)
 
-**Cập nhật bản vá:** `2026-12-16`.
+**Cập nhật:** `2026-12-17`.
+
+**Tính năng 0.9.0.** [Điều phối Client](docs/backend/CLIENT-ROUTE-POLICY.md): mỗi client × loại request có nhiều quy tắc chọn dây theo model alias hoặc giờ hằng ngày. Thứ tự alias → lịch → assignment mặc định; ưu tiên lớn trước, hòa giữ thứ tự. Alias chọn toàn dây và giữ thứ tự leg; model upstream lấy từ leg. UI Clients, CLI và generic draft ops dùng chung validate/diff/commit/undo và snapshot bất biến. Xóa client dọn chính sách; identity bất biến ngăn draft/undo cũ áp lại policy lên client tái tạo cùng ID. Các guard cache, issuer và Error Script hiện hữu vẫn áp dụng.
+
+**Bản vá 0.8.38.** [HTTP403 client_not_allowed theo Error Script](docs/investigations/cases/INV-20261216-007-xing8-client-not-allowed.md): giữ loại lỗi chính sách thuộc `4xx`, bỏ `force_next_leg`; bảng `4xx` hoặc custom rule quyết định retry, đổi key/leg hoặc dừng trên direct/buffered mới/cũ. `standard` dừng và giữ HTTP403. Không tự tăng streak/phạt credential; mutation chỉ theo cấu hình tường minh. Giữ guard terminal SSE, 401/403 khác, ngân sách và chốt sau commit.
+
+**Bản vá 0.8.37.** [Gateway concurrency theo Error Script](docs/investigations/cases/INV-20261216-006-dudu-concurrency-script-stop.md): shared classifier nhận chính xác `code=gateway_concurrency_limit` là relay `502/server_error`, kể cả terminal thiếu status/type. Trước commit, bảng `5xx` hoặc custom rule đã lưu quyết định retry, đổi key/leg hoặc dừng. Không thêm hành động định tuyến ngoài bảng; giữ guard unknown, ưu tiên denial, cache identity, ngân sách và chốt sau commit.
 
 **Bản vá 0.8.36.** [Trần byte bộ đệm](docs/investigations/cases/INV-20261216-004-cflai-buffer-byte-limit.md): mặc định hiện hành tăng từ 8 MiB lên 256 MiB (`268435456` byte). `DEFAULT_BUFFER_MAX_BYTES` trong `L2_domain/stream_recovery_policy` cấp cùng giá trị cho hồ sơ stream, nhánh legacy và xem trước. Giá trị cấu hình tường minh vẫn thắng mặc định. Bộ đệm tiếp tục cộng cả byte upstream và đầu ra của mọi lần thử; khi chạm trần vẫn dừng theo guard hiện hữu. Giữ Error Script, routing, cache identity, thời hạn, lượt gửi và ranh giới commit. Các mốc 8 MiB trong ghi chú phát hành cũ bên dưới là lịch sử.
 
@@ -156,7 +162,7 @@
    - `legs.capabilities_json` quản lý cổng Allow/Block của Studio (`TEXT/TOOL/VISION/IMAGE/VIDEO`, `max_context`, `max_output`, `time_windows`).
    - `protocol_capabilities_json` trên `providers` và `legs` giữ nguyên cấu hình N-tầng cho `protocol_bridge.resolve_capabilities()` (với Protocol-Scoped Reset `13` khóa khi đổi `origin_protocol`), tách biệt hoàn toàn để không xung đột schema.
 4. **Kịch bản xử lý lỗi 7 lớp & Phục hồi `RC11`:**
-   - Với live/JSON thông thường, gặp upstream `400` tương thích tiền tố/chữ ký trước byte đầu → thử phục hồi `1` lần qua `build_recovery_request()` (`RC11`) trước khi kích hoạt error script 7 lớp (`5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted`, `turn_limit`: `retry(n)` → `next_key` → `next_leg` → `stop`). Riêng `403 client_not_allowed` được phân loại trước nhánh `401/403` để failover `force_next_leg=True` mà không đánh `dead` key; `turn_limit -> stop` (HTTP `400`) chỉ cho phép khi leg có ngưỡng `max_requests_per_turn > 0` hiệu lực.
+   - Với live/JSON thông thường, gặp upstream `400` tương thích tiền tố/chữ ký trước byte đầu → thử phục hồi `1` lần qua `build_recovery_request()` (`RC11`) trước khi kích hoạt error script 7 lớp (`5xx`, `429`, `4xx`, `timeout`, `stream_error`, `key_exhausted`, `turn_limit`: `retry(n)` → `next_key` → `next_leg` → `stop`). `403 client_not_allowed` thuộc nhóm `4xx` hoặc custom rule trước nhánh `401/403` xác thực; không ép chuyển leg hoặc tự phạt key. `turn_limit -> stop` (HTTP `400`) chỉ cho phép khi leg có ngưỡng `max_requests_per_turn > 0` hiệu lực.
    - Buffered recovery opt-in tắt `RC11` làm đổi payload và thay error script bằng một same-pair retry cho transient đủ điều kiện, rồi fallback qua gate nếu còn budget chung; denial dừng. Live đã commit không retry mạng. Xem [STREAM-RECOVERY](docs/backend/STREAM-RECOVERY.md).
 5. **Dual-Surface Safe Mutation:**
    - CLI `nhctl` (Pha 4A) và Web UI (`ui/dist/`, Pha 5) cùng đi qua `draft → validate → simulate → diff → commit` / `undo_version` và phát SSE **`routing_committed`** tới UI.
@@ -199,6 +205,9 @@
 
 | Mã | Nguồn phát hiện | Vấn đề | Giải pháp / Trạng thái |
 |---|---|---|---|
+| `INV-20261216-009` | [System Tray](docs/investigations/cases/INV-20261216-009-tray-health-flapping.md) | Một health miss400ms đổi child còn sống thành `starting`/cam; HTTP client mới mỗi poll nạp CA tốn702,7–1502,7ms trong đợt đo | Điều tra:1/20 snapshot cam nhưng20/20 đối chứng200;12mẫu tách pha HTTP3,6–126,9ms, PID sống. Cần phân biệt startup/health miss và tái sử dụng client/context; chưa sửa source/live. |
+| `INV-20261216-008` | [UI SSE bổ sung](docs/investigations/cases/INV-20261216-008-frontend-sse-disconnections.md) | Health/ticket/open pending không có deadline; SSE im lặng không error giữLIVE. Khảo sát này do hiểu nhầm đối tượng, không giải thích chấm Tray | Probe120s tái hiện thiếu phục hồi;8health200 vàSSE40s liên tục. Thời gian cũ gồm tạo client + HTTP, chưa chứng minh server chậm. Chưa sửa source/live. |
+| `INV-20261216-007` | [RL72882](docs/investigations/cases/INV-20261216-007-xing8-client-not-allowed.md) | Upstream403 `client_not_allowed/permission_error` trên XING-8 và KEYRUO-1; classifier ép `next_leg` trước nhóm4xx đã lưu retry1/next_key/next_leg | Source `0.8.38` trả quyền quyết định cho `4xx`/custom trên direct/buffered mới/cũ; `standard` dừng403, giữ credential và cache identity. Chưa rollout; tiêu chí nhận diện upstream vẫn thiếu header lịch sử. |
 | `INV-20261215-008` | [RL 48088](docs/investigations/cases/INV-20261215-008-dsh-missing-legs.md) | Hai leg đầu chỉ có trong diagnostics. Khi cần dựng lại lịch sử, hai mục `reasoning` chỉ có tóm tắt gây `invalid_history` | Tái hiện ngoại tuyến trên 0.8.20 khi chỉ xác minh được một phần nguồn sau khi khởi động lại. 0.8.21 hiển thị leg và lý do trong Logs. Chưa thay đổi replay. |
 | `BUG-01` | [Audit 0.8.15](docs/BUG-AUDIT-0.8.15.md#bug-01) | Retry không kiểm lại hạn mức đã đổi trong lúc backoff nên vượt trần `1/1` | 0.8.19 kiểm tra lại provider và key đích trước mỗi lần gửi lại; hết lượt thì ghi `gate_blocked`, chuyển leg hoặc trả `400` khi leg bật `stop`, không trừ lượt gửi. |
 | `BUG-02` | [Audit 0.8.15](docs/BUG-AUDIT-0.8.15.md#bug-02) | Key đầu mở lại khiến lượt Responses tiếp theo bỏ qua key đã tạo lịch sử | 0.8.18 ưu tiên [issuer đã xác minh](app/atoms/L3_protocol_bridge/replay_route/ATOM.md) trong số key qua gate và không bị pause trên cùng leg, cả khi dò dự phòng. |

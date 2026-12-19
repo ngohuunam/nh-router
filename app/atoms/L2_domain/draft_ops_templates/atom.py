@@ -143,6 +143,11 @@ def delete_template(
         eff.update({cid: sl for cid, sl in (st.get("client_assignments") or {}).items() if cid in live_cids})
         if any(tpl["id"] in sl.values() for sl in eff.values()):
             raise RoutingConflictError(f"Template {tpl['id']} is still assigned to a client")
+        for cid, slots in (st.get("client_route_policies") or {}).items():
+            if cid not in live_cids:
+                continue
+            if any(rule.get("template_id") == tpl["id"] for rules in slots.values() for rule in rules):
+                raise RoutingConflictError(f"Template {tpl['id']} is referenced by a client route policy")
         for other in st["templates"]:
             if other["id"] != tpl["id"] and any(
                 it.get("type") == "template" and it.get("template_id") == tpl["id"] for it in ensure_tpl_items(other)

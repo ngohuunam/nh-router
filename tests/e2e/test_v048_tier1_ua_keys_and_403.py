@@ -2,7 +2,7 @@
 
 Covers:
 - E1: Provider UA 3-Mode Policy (`passthrough`, `fallback`, `override`) & Custom Headers (6 tests)
-- E2: `403 client_not_allowed` Non-Credential Failover & Key Preservation (5 tests)
+- E2: `403 client_not_allowed` Script Stop/Failover & Key Preservation (6 tests)
 - E3: Key Reactivation (`dead`/`cooldown` -> `active`, `disabled` status, auto-reactivate on 200 probe) (6 tests)
 """
 from __future__ import annotations
@@ -400,12 +400,35 @@ def test_v048_t1_e1_cli_provider_add_and_update_ua_and_headers_parity(app_client
 
 
 # ===========================================================================
-# E2 — 403 client_not_allowed Non-Credential Failover (5 tests)
+# E2 — 403 client_not_allowed Script Stop/Failover (6 tests)
 # ===========================================================================
 
 
+def test_v048_t1_e2_403_client_not_allowed_standard_stops_without_killing_keys(app_client, mock_upstream) -> None:
+    chain = _seed_multi_leg_chain(
+        app_client, mock_upstream, prefix="E2Stop", leg1_keys=("sk-leg1-k1", "sk-leg1-k2"),
+    )
+    mock_upstream.set_default(
+        "openai", status_code=403,
+        json_body={"error": {"code": "client_not_allowed", "message": "Client is not allowed"}},
+    )
+
+    for _ in range(3):
+        resp = send_chat_proxy_http(app_client, chain["client_token"])
+        assert resp.status_code == 403, resp.text
+        assert "client_not_allowed" in resp.text
+
+    assert [req.org_key for req in mock_upstream.requests] == ["sk-leg1-k1"] * 3
+    for kid in chain["k1_ids"]:
+        assert _get_key_from_catalog(app_client, chain["l1"], kid)["status"] == "active"
+    assert _get_key_from_catalog(app_client, chain["l2"], chain["k2_ids"][0])["status"] == "active"
+
+
 def test_v048_t1_e2_403_client_not_allowed_fails_over_without_killing_key(app_client, mock_upstream) -> None:
-    chain = _seed_multi_leg_chain(app_client, mock_upstream, prefix="E2Fail")
+    chain = _seed_multi_leg_chain(
+        app_client, mock_upstream, prefix="E2Fail",
+        leg1_error_script={"4xx": [{"action": "next_leg"}]},
+    )
     mock_upstream.script_responses(
         "openai",
         [
@@ -431,6 +454,7 @@ def test_v048_t1_e2_403_client_not_allowed_does_not_burn_second_key_on_same_leg(
         mock_upstream,
         prefix="E2NoBurn",
         leg1_keys=("sk-leg1-k1", "sk-leg1-k2"),
+        leg1_error_script={"4xx": [{"action": "next_leg"}]},
     )
     mock_upstream.script_responses(
         "openai",
@@ -451,7 +475,10 @@ def test_v048_t1_e2_403_client_not_allowed_does_not_burn_second_key_on_same_leg(
 
 
 def test_v048_t1_e2_403_client_not_allowed_detected_in_message_field_case_insensitive(app_client, mock_upstream) -> None:
-    chain = _seed_multi_leg_chain(app_client, mock_upstream, prefix="E2MsgCase")
+    chain = _seed_multi_leg_chain(
+        app_client, mock_upstream, prefix="E2MsgCase",
+        leg1_error_script={"4xx": [{"action": "next_leg"}]},
+    )
     mock_upstream.script_responses(
         "openai",
         [
@@ -476,6 +503,7 @@ def test_v048_t1_e2_403_client_not_allowed_on_all_legs_returns_error_preserving_
         prefix="E2AllLegs",
         leg1_keys=("sk-leg1-a", "sk-leg1-b"),
         leg2_keys=("sk-leg2-a",),
+        leg1_error_script={"4xx": [{"action": "next_leg"}]},
     )
     mock_upstream.set_default(
         "openai",

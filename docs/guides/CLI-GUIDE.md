@@ -1,5 +1,24 @@
 # Sổ Tay CLI `nhctl` (CLI Guide)
 
+## Điều phối Client theo alias hoặc lịch (0.9.0)
+
+Client cần có assignment mặc định cho loại request trước khi thêm quy tắc. Thao tác dưới đây thay cả danh sách quy tắc của slot `TEXT_TOOL` trong bản nháp; thay ID client/template bằng ID của cấu hình đích.
+
+```powershell
+$draft = (nhctl draft create --json | ConvertFrom-Json).data
+$rules = '[{"template_id":"tpl-premium","model_aliases":["route-premium"],"time_windows":[],"priority":10,"enabled":true},{"template_id":"tpl-night","model_aliases":[],"time_windows":[{"start_hour":22,"end_hour":6,"tz_offset":7,"mode":"allow"}],"priority":0,"enabled":true}]'
+nhctl draft route-policy $draft.draft_id --client cli-demo --type TEXT_TOOL --policies-json $rules --json
+nhctl draft validate $draft.draft_id --json
+nhctl draft simulate $draft.draft_id --client cli-demo --type TEXT_TOOL --model route-premium --json
+nhctl draft simulate $draft.draft_id --client cli-demo --type TEXT_TOOL --at-utc 1797526800 --json
+$diff = (nhctl draft diff $draft.draft_id --json | ConvertFrom-Json).data
+nhctl draft commit $draft.draft_id --base-version $draft.base_version --revision $diff.draft_revision --json
+```
+
+`--at-utc` là số giây UTC epoch để mô phỏng lịch; bỏ qua thì dùng thời gian hiện tại. Alias được chuẩn hóa hoa/thường và khoảng trắng đầu/cuối của model request. Alias chọn trước lịch và giữ thứ tự toàn dây; model gửi upstream lấy từ leg. Dùng `--policies-json '[]'` để xóa quy tắc của slot, kể cả khi cần dọn slot không còn assignment. Có thể chỉnh policy khi client tắt; request của client đó vẫn bị từ chối.
+
+REST dùng `set_route_policy` trên `/api/routing/drafts/{draft_id}/ops`; xác thực, quyền bản nháp, validate/diff/commit và undo giữ cùng luồng CLI. [Hợp đồng và ví dụ API](../backend/CLIENT-ROUTE-POLICY.md).
+
 ## Session Continuity theo Client (0.8.10)
 
 Đọc revision trước mỗi lần ghi. Ví dụ trong PowerShell 7 với Client có timeout 300 giây.

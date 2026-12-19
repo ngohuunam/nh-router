@@ -32,7 +32,7 @@ from app.atoms.L2_domain.error_script_engine import (
     (401, '{"message":"USER_INACTIVE"}', 'topup', 'stop', None),
     (401, '', 'topup', 'stop', None),
     (403, 'permission denied', 'topup', 'stop', None),
-    (403, 'client_not_allowed', 'topup', 'next_leg', None),
+    (403, 'client_not_allowed', 'topup', 'stop', None),
     (429, 'rate limit', 'topup', 'next_key', 'cooldown'),
     (429, '{"error":{"code":"insufficient_quota"}}', 'subscription', 'next_leg', None),
     (402, 'insufficient_balance', 'subscription', 'next_leg', None),
@@ -72,6 +72,30 @@ def test_stream_guard_preserves_4xx_script_control(status, custom):
     dec = step_error_script(ErrorScriptCursor('leg', 'k1', 1, ('k1',)), guarded, script, ('k1', 'k2'), unified=True)
     assert dec.directive == 'next_key' and dec.next_cred_id == 'k2' and not dec.mutations
     assert dec.matched_rule_id == ('missing-model' if custom else '')
+
+
+@pytest.mark.parametrize('custom', [False, True])
+def test_http_client_policy_guard_preserves_script_and_limits(custom):
+    from types import SimpleNamespace
+    from app.atoms.L2_domain.error_script_engine import guard_stream_failure
+
+    cls = classify_upstream_failure(status_code=403, body_text='client_not_allowed')
+    guarded = guard_stream_failure(cls, status=403, body='client_not_allowed', exc=None)
+    assert guarded == cls and not guarded.force_stop and not guarded.force_next_leg
+    steps = [{'action': 'next_key'}, {'action': 'stop'}]
+    script = {'4xx': steps}
+    if custom:
+        script = {'4xx': [{'action': 'stop'}], 'custom_rules': [
+            {'id': 'client-policy', 'status_codes': [403], 'body_pattern': 'client_not_allowed', 'steps': steps}]}
+    dec = step_error_script(ErrorScriptCursor('leg', 'k1', 1, ('k1',)), guarded, script, ('k1', 'k2'),
+                            body_text='client_not_allowed', unified=True)
+    assert dec.directive == 'next_key' and not dec.mutations
+    assert dec.matched_rule_id == ('client-policy' if custom else '')
+    assert guard_stream_failure(cls, status=403, body='', exc=None, limited=True).force_stop
+    assert guard_stream_failure(replace(cls, force_stop=True), status=403, body='', exc=None).force_stop
+    for terminal in (None, {'code': 'client_not_allowed', 'status_code': 403}):
+        exc = SimpleNamespace(sse_terminal=True, terminal_error=terminal)
+        assert guard_stream_failure(cls, status=403, body='client_not_allowed', exc=exc).force_stop
 
 
 def test_loop_skips_custom_rule_and_key_mutations():

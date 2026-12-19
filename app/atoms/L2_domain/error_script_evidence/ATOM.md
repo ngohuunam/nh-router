@@ -5,10 +5,12 @@ Layer: L2_domain
 Tx: none
 CLI: none | Tool: none
 Test File: tests/atoms/test_L2_error_script_evidence.py
-Verified At: 2026-12-16 13:53 Asia/Saigon
-Passed: cụm classifier/engine/terminal/budget/tích hợp/B1–B9/design `302 passed, 1 deselected`; caller regression `245 passed` (0.8.35, ngoại tuyến, chưa rollout). Giữ IMPLEMENTED vì B10 bị loại khi đồng bộ version UI bắt buộc.
+Verified At: 2026-12-16 18:56 Asia/Saigon
+Passed: cụm classifier/engine/terminal/budget/tích hợp/B1–B9/design `341 passed, 1 deselected` (0.8.37, ngoại tuyến, chưa rollout). Giữ IMPLEMENTED vì B10 bị loại khi đồng bộ version UI bắt buộc.
 
 ## Contract
+`gateway_concurrency_limit` ở `code` chính xác của terminal SSE hoặc HTTP error envelope được nhận diện là relay `502/server_error` trước commit, kể cả khi không có type/status. Guard auth/quota/policy/invalid vẫn thắng; mã gần giống, type đơn lẻ, message trích dẫn và JSON trùng khóa không xác nhận relay. Bảng Error Script đã lưu (nhóm `5xx` hoặc custom rule khớp) quyết định hành động; không thêm retry/đổi key/leg riêng ngoài bảng.
+
 `upstream_http2_stream_error` ở `code` chính xác của terminal SSE hoặc HTTP error envelope là lỗi relay `502/server_error`, cùng quy tắc với `upstream_stream_read_error`. Guard auth/quota/policy/invalid vẫn thắng. Không nhận mã gần giống, trích dẫn trong message hay `type` đơn lẻ. Trước commit, Error Script quyết định retry/next_key/next_leg/stop; sau commit và các giới hạn hiện hữu vẫn dừng.
 
 `confirmed_subscription_quota(body)` yêu cầu mã chính xác `insufficient_quota`, `insufficient_balance`, `insufficient_funds` hoặc `payment_required` ở gốc, `error` hoặc `response.error`. Chấp nhận `permission_error` cùng mã quota trên HTTP 403 khi các mã, loại và trạng thái không mâu thuẫn. Không suy từ message, JSON trong message, mã gần giống hoặc JSON trùng khóa. Caller giữ ràng buộc subscription và trạng thái HTTP.

@@ -13,6 +13,12 @@ import protocol_bridge
 import pytest
 
 from app.atoms.L0_foundation.crypto_aead import encrypt_secret, hash_token, mask_secret
+from app.atoms.L1_persistence.repo_catalog_clients import (
+    CatalogConflictError, create_client, delete_client, rotate_client_token, update_client,
+)
+from app.atoms.L1_persistence.repo_routing_snapshot import (
+    build_initial_draft_state, get_live_routing_state, get_route_policy_client_identities, replace_route_policies,
+)
 from app.atoms.L1_persistence.schema_ddl import ASSISTANT_CLIENT_ID, apply_schema, init_database
 from app.atoms.L1_persistence.snapshot_ram_cache import (
     RoutingSnapshot,
@@ -136,6 +142,113 @@ def test_rebuild_empty_uninitialized_db_and_missing_meta() -> None:
         assert snap2.catalog_rev == 0
     finally:
         empty_conn.close()
+
+
+def test_route_policies_migrate_legacy_meta_and_clients(tmp_path: Path) -> None:
+    db = tmp_path / "legacy-route-policies.db"
+    with transaction(db) as conn:
+        conn.execute(
+            "CREATE TABLE routing_state_meta (id INTEGER PRIMARY KEY, current_version INTEGER NOT NULL, "
+            "catalog_revision INTEGER NOT NULL, updated_at REAL NOT NULL, updated_by TEXT NOT NULL, summary TEXT NOT NULL)"
+        )
+        conn.execute("INSERT INTO routing_state_meta VALUES (1, 4, 7, 10.0, 'test', 'legacy')")
+        conn.execute(
+            "CREATE TABLE clients (id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, token_hash TEXT UNIQUE NOT NULL, "
+            "token_ciphertext TEXT NOT NULL, token_masked TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, "
+            "is_internal INTEGER NOT NULL DEFAULT 0, created_at REAL NOT NULL, updated_at REAL NOT NULL, "
+            "continuity_override_json TEXT, continuity_revision TEXT NOT NULL DEFAULT '')"
+        )
+        conn.execute(
+            "INSERT INTO clients VALUES ('cli-legacy', 'Legacy', 'hash', 'ciphertext', 'masked', 1, 0, 10.0, 10.0, NULL, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')"
+        )
+        apply_schema(conn)
+        assert get_live_routing_state(conn).client_route_policies == {}
+        assert rebuild_snapshot_from_db(conn).route_policies == {}
+
+    assert {"routing_state_meta.route_policies_json", "clients.route_policy_identity"} <= set(init_database(db).applied_migrations)
+    with transaction(db) as conn:
+        row = conn.execute(
+            "SELECT current_version, catalog_revision, updated_at, updated_by, summary, route_policies_json "
+            "FROM routing_state_meta WHERE id = 1"
+        ).fetchone()
+        assert tuple(row) == (4, 7, 10.0, "test", "legacy", "{}")
+        assert rebuild_snapshot_from_db(conn).route_policies == {}
+        identities = get_route_policy_client_identities(conn)
+        assert set(identities) == {"cli-legacy", ASSISTANT_CLIENT_ID}
+        assert len(set(identities.values())) == 2
+        for identity in identities.values():
+            assert len(bytes.fromhex(identity)) == 16
+        with pytest.raises(sqlite3.IntegrityError, match="route_policy_identity is immutable"):
+            conn.execute("UPDATE clients SET route_policy_identity = 'changed' WHERE id = 'cli-legacy'")
+    assert init_database(db).applied_migrations == ()
+    with transaction(db) as conn:
+        assert get_route_policy_client_identities(conn) == identities
+
+
+def test_route_policies_roundtrip_and_deep_immutability(tmp_path: Path) -> None:
+    db = tmp_path / "route-policies.db"
+    init_database(db)
+    with transaction(db) as conn:
+        conn.execute("INSERT INTO templates (id, name, created_at, updated_at) VALUES ('tpl-1', 'Main', 1, 1)")
+        rule = {
+            "template_id": "tpl-1", "model_aliases": ["m1"], "priority": 10, "enabled": True,
+            "time_windows": [{"start_hour": 8, "end_hour": 17, "tz_offset": 7, "mode": "allow"}],
+        }
+        policies = {ASSISTANT_CLIENT_ID: {"TEXT_TOOL": [rule]}}
+        assert replace_route_policies(conn, policies, {ASSISTANT_CLIENT_ID}) == policies
+        live = get_live_routing_state(conn)
+        state = live.to_draft_state()
+        _, initial_draft = build_initial_draft_state(conn)
+        assert initial_draft["client_route_policy_identities"] == get_route_policy_client_identities(conn)
+        assert "client_route_policy_identities" not in state
+        assert "client_route_policy_identities" not in live.to_api_dict()
+        assert live.client_route_policies == state["client_route_policies"] == policies
+        state["client_route_policies"][ASSISTANT_CLIENT_ID]["TEXT_TOOL"][0]["model_aliases"].append("m2")
+        assert live.client_route_policies == policies
+        snap = rebuild_snapshot_from_db(conn)
+
+    slots = snap.route_policies[ASSISTANT_CLIENT_ID]
+    slot = slots["TEXT_TOOL"]
+    assert isinstance(snap.route_policies, MappingProxyType)
+    assert isinstance(slots, MappingProxyType)
+    assert isinstance(slot, tuple)
+    assert slot[0]["model_aliases"] == ("m1",)
+    assert isinstance(slot[0]["time_windows"], tuple)
+    with pytest.raises(TypeError):
+        slot[0]["enabled"] = False  # type: ignore[index]
+    with pytest.raises(TypeError):
+        slot[0]["time_windows"][0]["start_hour"] = 7
+
+
+def test_delete_client_purges_route_policies_before_id_reuse(tmp_path: Path) -> None:
+    db = tmp_path / "client-route-purge.db"
+    init_database(db)
+    with transaction(db) as conn:
+        conn.execute("INSERT INTO templates (id, name, created_at, updated_at) VALUES ('tpl-1', 'Main', 1, 1)")
+        client = {"id": "cli-test", "name": "Test", "text_tool_template": "tpl-1"}
+        assert "route_policy_identity" not in create_client(conn, client, now=10.0)
+        identity = get_route_policy_client_identities(conn)["cli-test"]
+        assert len(bytes.fromhex(identity)) == 16
+        assert "route_policy_identity" not in rotate_client_token(conn, "cli-test")
+        assert get_route_policy_client_identities(conn)["cli-test"] == identity
+        slot = {"TEXT_TOOL": [{
+            "template_id": "tpl-1", "model_aliases": [], "time_windows": [], "priority": 10, "enabled": True,
+        }]}
+        replace_route_policies(conn, {"cli-test": slot, ASSISTANT_CLIENT_ID: slot})
+        with pytest.raises(CatalogConflictError):
+            delete_client(conn, "cli-test")
+        assert get_live_routing_state(conn).client_route_policies == {"cli-test": slot, ASSISTANT_CLIENT_ID: slot}
+
+        update_client(conn, "cli-test", {"enabled": False})
+        assert get_route_policy_client_identities(conn)["cli-test"] == identity
+        delete_client(conn, "cli-test")
+        assert "cli-test" not in get_route_policy_client_identities(conn)
+        create_client(conn, client, now=10.0)
+        assert get_route_policy_client_identities(conn)["cli-test"] != identity
+        assert get_live_routing_state(conn).client_route_policies == {ASSISTANT_CLIENT_ID: slot}
+        snap = rebuild_snapshot_from_db(conn)
+        assert "cli-test" not in snap.route_policies
+        assert snap.assignments[("cli-test", "TEXT_TOOL")] == "tpl-1"
 
 
 def test_rebuild_full_snapshot_fields_and_ordering(

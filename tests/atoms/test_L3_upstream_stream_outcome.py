@@ -46,7 +46,11 @@ def test_unified_stream_preserves_script_and_skips_unrelated_streaks(buffered):
     assert decide(401, inactive, PRESET_SCRIPTS['fail_fast']).directive == 'stop'
     assert decide(503, '', PRESET_SCRIPTS['fail_fast']).directive == 'stop'
     assert decide(503, '', {'5xx': [{'action': 'retry', 'delay_ms': 125}]}).retry_delay_ms == 125
-    for status, body, action in [(401, 'USER_INACTIVE', 'stop'), (403, 'client_not_allowed', 'next_leg'),
+    policy_decision = decide(403, 'client_not_allowed')
+    assert policy_decision.directive == 'next_key' and policy_decision.matched_rule_id == 'rule'
+    assert not policy_decision.mutations and peek_cred_failures(cid, 'l') == 0
+    assert decide(403, 'client_not_allowed', PRESET_SCRIPTS['standard']).directive == 'stop'
+    for status, body, action in [(401, 'USER_INACTIVE', 'stop'),
                                  (400, 'invalid payload', 'stop'),
                                  (403, 'content_policy_violation', 'stop'), (422, 'bad request', 'stop')]:
         dec = decide(status, body)

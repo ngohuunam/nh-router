@@ -140,7 +140,9 @@ def test_v048_t3_403_client_not_allowed_and_per_leg_turn_limit_failover(app_clie
             ("create_template", {"id": "tpl-t32", "name": "T32"}),
             ("add_leg", {"template_id": "tpl-t32", "leg_id": l1}),
             ("add_leg", {"template_id": "tpl-t32", "leg_id": l2}),
-            ("set_error_script", {"leg_id": l1, "preset": "custom", "rules": {"turn_limit": [{"action": "next_leg"}]}}),
+            ("set_error_script", {"leg_id": l1, "preset": "custom", "rules": {
+                "4xx": [{"action": "next_leg"}], "turn_limit": [{"action": "next_leg"}],
+            }}),
             ("set_error_script", {"leg_id": l2, "preset": "custom", "rules": {"turn_limit": [{"action": "stop"}]}}),
         ],
     )

@@ -24,6 +24,7 @@ from app.atoms.L0_foundation.principal_auth import (
     require_permission,
 )
 from app.atoms.L1_persistence.repo_catalog_providers import _ts
+from app.atoms.L1_persistence.repo_routing_snapshot import get_route_policies, replace_route_policies
 from app.atoms.L1_persistence.repo_row_codec import (
     CatalogConflictError,
     CatalogNotFoundError,
@@ -187,5 +188,9 @@ def delete_client(conn: sqlite3.Connection, client_id: str, *, now: float | None
     cur = get_client(conn, client_id)
     if cur["is_internal"] or cur["enabled"]:
         raise CatalogConflictError(f"Cannot delete active or internal client {client_id}")
+    policies = get_route_policies(conn)
+    if client_id in policies:
+        del policies[client_id]
+        replace_route_policies(conn, policies)
     conn.execute("DELETE FROM clients WHERE id = ?", (client_id,))
     bump_catalog_revision(conn, _ts(now))

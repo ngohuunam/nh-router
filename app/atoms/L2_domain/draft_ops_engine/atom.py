@@ -20,6 +20,7 @@ from app.atoms.L2_domain.draft_ops_legs import (
     set_attribute,
     set_error_script,
 )
+from app.atoms.L2_domain.draft_ops_route_policy import set_route_policy
 from app.atoms.L2_domain.draft_ops_templates import (
     assign_template,
     clone_template,
@@ -37,6 +38,7 @@ _DISPATCH = {
     "reorder_templates": reorder_templates,
     "delete_template": delete_template,
     "assign_template": assign_template,
+    "set_route_policy": set_route_policy,
     "stage_client_changes": stage_client_changes,
     "add_leg": add_leg,
     "remove_leg": remove_leg,

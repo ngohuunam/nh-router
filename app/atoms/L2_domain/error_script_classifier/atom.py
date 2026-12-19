@@ -101,7 +101,7 @@ def classify_upstream_failure(
         )
     if code == 403 and "client_not_allowed" in (body_text or "").lower():
         return FailureClassification(
-            "4xx", "client_not_allowed", 403, is_client_4xx=False, force_next_leg=True,
+            "4xx", "client_not_allowed", 403, is_client_4xx=True,
             reason="HTTP 403 client_not_allowed (non-credential policy)",
         )
     if code == 402 or code in (401, 403):

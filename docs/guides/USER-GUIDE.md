@@ -1,5 +1,16 @@
 # Hướng Dẫn Sử Dụng `nh-router` (User Guide)
 
+## Điều phối dây cho Client từ 0.9.0
+
+1. Tạo các dây trong **Studio**, rồi mở **Clients** và gán dây mặc định cho từng loại request cần dùng. Ví dụ `TEXT_TOOL` dùng dây **Chuẩn**.
+2. Bấm **Điều phối** tại hàng client, chọn loại request rồi **Thêm quy tắc**. Chọn dây **Đêm**, thêm khung giờ `22:00` đến `06:00`, độ lệch UTC `7`. Lịch lặp hằng ngày và hỗ trợ qua nửa đêm.
+3. Để chủ động đổi dây ngay trong ứng dụng, thêm quy tắc trỏ tới dây **Cao cấp**, nhập model alias `route-premium`. Giữ nguyên provider, base URL và API key trong ứng dụng; chọn hoặc nhập `route-premium` vào ô model để request dùng dây Cao cấp. `/v1/models` cũng trả aliases đang bật của client đó nếu ứng dụng có chức năng lấy danh sách model.
+4. Bấm **Lưu vào bản nháp**, xem thay đổi và mô phỏng trong Studio, sau đó bấm **Áp dụng** ở Clients. Chưa áp dụng thì Router vẫn dùng cấu hình hiện hành. **Hủy** bỏ phần đang sửa trong hộp thoại.
+
+Router xét alias trước, rồi lịch, cuối cùng dây mặc định. Với ví dụ trên, `route-premium` chọn dây Cao cấp vào mọi giờ; model khác dùng dây Đêm trong `22:00–06:00`, còn lại dùng Chuẩn. Alias và giờ trong cùng một quy tắc là hai cách chọn độc lập. Khi nhiều lịch khớp, số **Độ ưu tiên** lớn được xét trước; cùng số giữ thứ tự quy tắc.
+
+Thay đổi chỉ áp dụng khi nhận request mới. Chuyển dây có thể đổi provider/model và giảm prompt cache; việc tiếp tục lịch sử Responses vẫn phải qua các kiểm tra issuer hiện hữu. Xem [hợp đồng Điều phối Client](../backend/CLIENT-ROUTE-POLICY.md) để biết giới hạn giờ, xóa quy tắc và hoàn tác.
+
 ## Bảo vệ phiên cho từng Client từ 0.8.11
 
 1. Mở **Clients** và bấm trạng thái trong cột **Bảo vệ phiên** bên cạnh đúng ứng dụng. Kiểm tra tên và nguồn cấu hình. Mọi người dùng giao diện cùng quản lý một Client sẽ dùng chung thiết lập này.
@@ -18,7 +29,7 @@
 
 > Từ 0.7.16, nhấp chuột phải vào biểu tượng NH Router ở khay hệ thống và chọn **Mở NH Logs**. Windows chạy bản phát hành tại `%APPDATA%\nh-logs\nh-logs.exe`. NH Logs dùng cấu hình riêng và vẫn chạy khi bạn thoát NH Router.
 
-> **Cập nhật:** `2026-12-14` · **Đối tượng:** Người dùng cuối, kỹ sư dùng coding agents & quản trị viên Web UI.
+> **Cập nhật:** `2026-12-17` · **Đối tượng:** Người dùng cuối, kỹ sư dùng coding agents & quản trị viên Web UI.
 >
 > Từ 0.8.11, trang Providers chỉ hiển thị thông tin đệm cũ và liên kết đến Clients. Xem [hợp đồng stream](../backend/STREAM-RECOVERY.md) để biết thứ tự ưu tiên và giới hạn.
 

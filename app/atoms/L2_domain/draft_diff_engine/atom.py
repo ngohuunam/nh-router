@@ -76,6 +76,17 @@ def _norm_items_cmp(items: Any) -> list[dict[str, Any]]:
     return out
 
 
+def _policy_slots(policies: Any, client_id: str) -> Mapping[str, Any]:
+    slots = policies.get(client_id) if isinstance(policies, Mapping) else None
+    return slots if isinstance(slots, Mapping) else {}
+
+
+def _policy_templates(rules: Any) -> list[str]:
+    if not isinstance(rules, (list, tuple)):
+        return []
+    return [r["template_id"] for r in rules if isinstance(r, Mapping) and isinstance(r.get("template_id"), str)]
+
+
 def _compute_diff(
     draft_id: str,
     base_ver: int,
@@ -160,8 +171,19 @@ def _compute_diff(
             aff_tpls.extend(tid for tid, lset in exp_legs_map.items() if lid in lset)
 
     deleted = {str(x) for x in (state.get("deleted_client_ids") or ())}
+    draft_policies = state.get("client_route_policies", live.client_route_policies)
     for c in live.clients:
         cid = str(c["id"])
+        lpol = _policy_slots(live.client_route_policies, cid)
+        dpol = {} if cid in deleted else _policy_slots(draft_policies, cid)
+        for rt in REQUEST_TYPES:
+            before, after = lpol.get(rt) or [], dpol.get(rt) or []
+            if before != after:
+                old_tids, new_tids = _policy_templates(before), _policy_templates(after)
+                aff_clis.append(cid)
+                aff_tpls.extend(old_tids + new_tids)
+                changes = f"{old_tids} -> {new_tids}" if old_tids != new_tids else f"sửa điều kiện/thứ tự cho {new_tids}"
+                lines.append(f"Sửa chính sách định tuyến {c['name']} ({cid}) [{rt}]: {changes}")
         if cid in deleted:
             destr = True
             aff_clis.append(cid)
@@ -187,7 +209,8 @@ def _compute_diff(
     for c in live.clients:
         cid = str(c["id"])
         slots = (state.get("client_assignments") or {}).get(cid) or live.client_assignments.get(cid) or {}
-        if cid not in deleted and any(tid and str(tid) in aff_set for tid in slots.values()):
+        policy_tids = [tid for rules in _policy_slots(draft_policies, cid).values() for tid in _policy_templates(rules)]
+        if cid not in deleted and (any(tid and str(tid) in aff_set for tid in slots.values()) or aff_set.intersection(policy_tids)):
             aff_clis.append(cid)
     ul = _uniq(lines)
     return DiffResult(draft_id, base_ver, rev, len(ul), ul, destr, _uniq(aff_tpls), _uniq(aff_clis))

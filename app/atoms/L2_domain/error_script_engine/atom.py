@@ -46,7 +46,9 @@ def guard_stream_failure(
     if http_auth or sse_auth:
         return FailureClassification('key_exhausted', 'credential_failure', 401, is_oauth=cls.is_oauth or is_oauth,
                                      reason='USER_INACTIVE')
-    if status in (401, 403) and cls.failure_kind != 'client_not_allowed':
+    if status == 403 and cls.failure_kind == 'client_not_allowed' and not getattr(exc, 'sse_terminal', False):
+        return cls
+    if status in (401, 403):
         return FailureClassification('4xx', 'upstream_denial', status, is_client_4xx=True, force_stop=True)
     if cls.force_next_leg:
         return cls

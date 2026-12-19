@@ -116,7 +116,7 @@ def test_classify_and_step_turn_limit_reactive_no_key_mutation() -> None:
     assert dec_prov.directive == "next_leg" and dec_prov.mutations == ()
 
 
-def test_classify_403_client_not_allowed_fails_over_without_killing_keys() -> None:
+def test_classify_403_client_not_allowed_follows_4xx_script_without_automatic_key_mutation() -> None:
     from app.atoms.L2_domain.error_script_engine import step_error_script
 
     for body in ('{"error":{"code":"client_not_allowed"}}', "Client_Not_Allowed by upstream"):
@@ -124,14 +124,23 @@ def test_classify_403_client_not_allowed_fails_over_without_killing_keys() -> No
         assert cls.error_class == "4xx"
         assert cls.failure_kind == "client_not_allowed"
         assert cls.status_code == 403
-        assert cls.is_client_4xx is False
-        assert cls.force_next_leg is True
+        assert cls.is_client_4xx is True
+        assert not cls.force_next_leg and not cls.force_stop
 
         cur = ErrorScriptCursor("P-1", "k1", 1, ("k1",))
         keys = [{"id": "k1", "status": "active", "key_generation": 1}, {"id": "k2", "status": "active", "key_generation": 1}]
         dec = step_error_script(cur, cls, None, available_keys=keys, now=100.0)
-        assert dec.directive == "next_leg"
+        assert dec.directive == "stop"
         assert dec.mutations == ()
+
+        script = {"4xx": [{"action": "retry", "times": 1, "delay_ms": 2000},
+                          {"action": "next_key"}, {"action": "next_leg"}]}
+        for expected, cred in (("retry", "k1"), ("next_key", "k2"), ("retry", "k2"), ("next_leg", "k2")):
+            dec = step_error_script(cur, cls, script, available_keys=keys, now=100.0)
+            assert dec.directive == expected and dec.cursor.current_cred_id == cred
+            assert dec.retry_delay_ms == (2000 if expected == "retry" else 0)
+            assert dec.mutations == ()
+            cur = dec.cursor
 
     cls_401 = classify_upstream_failure(status_code=401, body_text="client_not_allowed")
     assert cls_401.error_class == "key_exhausted" and cls_401.failure_kind == "credential_failure"

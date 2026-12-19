@@ -6,6 +6,7 @@ Tx: none | Inputs: subparsers, common ArgumentParser -> Outputs: None
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 from typing import Any
 
 from app.atoms.L4a_cli.cli_routing_draft_chains import register_chain_commands
@@ -135,6 +136,15 @@ def _register_template_and_leg_cmds(dr: Any, common: argparse.ArgumentParser, pc
     )
 
 
+def _epoch_seconds(value: str) -> float:
+    try:
+        stamp = float(value)
+        datetime.fromtimestamp(stamp, timezone.utc)
+        return stamp
+    except (OverflowError, OSError, TypeError, ValueError) as exc:
+        raise argparse.ArgumentTypeError("expected finite, representable UTC epoch seconds") from exc
+
+
 def register_commands(subparsers: Any, common: argparse.ArgumentParser) -> None:
     pcls = type(common)
     st = subparsers.add_parser("state", parents=[common], help="Inspect live routing state").add_subparsers(
@@ -177,6 +187,13 @@ def register_commands(subparsers: Any, common: argparse.ArgumentParser) -> None:
         tool="assign_template",
     )
     _add(
+        dr, common, "route-policy", _cmd_draft_op, "draft route-policy",
+        (("--client", "--client-id"), {"dest": "client", "required": True}),
+        (("--type", "--request-type"), {"dest": "request_type", "required": True}),
+        (("--policies-json",), {"dest": "policies", "required": True, "help": "Policy list as JSON; [] clears it"}),
+        tool="set_route_policy",
+    )
+    _add(
         dr, common, "client-stage", _cmd_draft_op, "draft client-stage",
         (("--client", "--client-id"), {"dest": "client", "required": True}),
         (("--name", "--new-name"), {"dest": "name", "default": None}),
@@ -196,6 +213,7 @@ def register_commands(subparsers: Any, common: argparse.ArgumentParser) -> None:
         (("--max-output",), {"type": int, "default": None}),
         (("--turn-requests", "--turn-request-count"), {"dest": "turn_requests", "type": int, "default": 0}),
         (("--turn-limit-scope",), {"dest": "turn_limit_scope", "default": None}),
+        (("--at-utc",), {"type": _epoch_seconds, "help": "Simulate at this UTC epoch time in seconds"}),
         (("--failures-json",), {"default": None}),
     )
     _add(dr, common, "diff", _cmd_draft_diff, "draft diff")

@@ -12,6 +12,16 @@ export interface ChainTimeWindow {
   tz_offset: number;
 }
 
+export interface ClientRoutePolicy {
+  template_id: string;
+  model_aliases: string[];
+  time_windows: Array<ChainTimeWindow & { mode?: "allow" | "block" }>;
+  priority: number;
+  enabled: boolean;
+}
+
+export type ClientRoutePolicies = Record<string, Record<string, ClientRoutePolicy[]>>;
+
 export interface ChainHookItem {
   type: "hook";
   hook_type: "override_ua" | "set_headers" | "time_lock" | "cache_hit_guard";
@@ -114,6 +124,7 @@ export interface DraftStatePayload {
   templates: DraftTemplate[];
   leg_overrides: Record<string, { base_entity_revision: number; fields: Record<string, unknown> }>;
   client_assignments: Record<string, Record<string, string | null>>;
+  client_route_policies?: ClientRoutePolicies;
   client_renames?: Record<string, string>;
   deleted_client_ids?: string[];
 }

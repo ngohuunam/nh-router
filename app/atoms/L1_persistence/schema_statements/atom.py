@@ -125,7 +125,8 @@ DDL_STATEMENTS: tuple[str, ...] = (
     id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, token_hash TEXT UNIQUE NOT NULL,
     token_ciphertext TEXT NOT NULL, token_masked TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1,
     is_internal INTEGER NOT NULL DEFAULT 0, created_at REAL NOT NULL, updated_at REAL NOT NULL,
-    continuity_override_json TEXT, continuity_revision TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))))""",
+    continuity_override_json TEXT, continuity_revision TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
+    route_policy_identity TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))))""",
     """CREATE TABLE IF NOT EXISTS client_assignments (
     client_id TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
     request_type TEXT NOT NULL CHECK (request_type IN ('TEXT_TOOL', 'VISION', 'IMAGE', 'VIDEO')),
@@ -133,7 +134,8 @@ DDL_STATEMENTS: tuple[str, ...] = (
     """CREATE TABLE IF NOT EXISTS routing_state_meta (
     id INTEGER PRIMARY KEY CHECK (id = 1), current_version INTEGER NOT NULL DEFAULT 1,
     catalog_revision INTEGER NOT NULL DEFAULT 1, updated_at REAL NOT NULL,
-    updated_by TEXT NOT NULL DEFAULT 'system', summary TEXT NOT NULL DEFAULT 'Khởi tạo mặc định')""",
+    updated_by TEXT NOT NULL DEFAULT 'system', summary TEXT NOT NULL DEFAULT 'Khởi tạo mặc định',
+    route_policies_json TEXT NOT NULL DEFAULT '{}')""",
     """CREATE TABLE IF NOT EXISTS routing_drafts (
     draft_id TEXT PRIMARY KEY, base_version INTEGER NOT NULL, draft_revision INTEGER NOT NULL DEFAULT 1,
     owner_principal TEXT NOT NULL, state_json TEXT NOT NULL, ops_json TEXT NOT NULL DEFAULT '[]',
@@ -222,10 +224,11 @@ DDL_STATEMENTS: tuple[str, ...] = (
     *LOGGING_DDL_STATEMENTS,
     *ANTIGRAVITY_DDL_STATEMENTS,
 )
-
 _GREENFIELD_COLUMN_MIGRATIONS: tuple[tuple[str, str, str], ...] = (
     ("clients", "continuity_override_json", "TEXT"),
     ("clients", "continuity_revision", "TEXT NOT NULL DEFAULT ''"),
+    ("clients", "route_policy_identity", "TEXT NOT NULL DEFAULT ''"),
+    ("routing_state_meta", "route_policies_json", "TEXT NOT NULL DEFAULT '{}'"),
     ("providers", "protocol_capabilities_json", "TEXT NOT NULL DEFAULT '{}'"),
     ("providers", "max_requests_per_turn", "INTEGER"),
     ("providers", "allow_requests_per_turn", "INTEGER"),
@@ -242,7 +245,6 @@ _GREENFIELD_COLUMN_MIGRATIONS: tuple[tuple[str, str, str], ...] = (
     ("request_attempts", "reasoning_tokens", "INTEGER NOT NULL DEFAULT 0"),
     ("request_logs", "src_proto", "TEXT NOT NULL DEFAULT ''"),
     ("request_logs", "prior_session_turns", "INTEGER NOT NULL DEFAULT 0"),
-    *TURN_LIMIT_SCOPE_MIGRATIONS,
-    *LOGGING_COLUMN_MIGRATIONS,
+    *TURN_LIMIT_SCOPE_MIGRATIONS, *LOGGING_COLUMN_MIGRATIONS,
     *ANTIGRAVITY_COLUMN_MIGRATIONS,
 )

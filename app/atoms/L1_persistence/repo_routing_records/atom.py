@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import copy
 import json
+import sqlite3
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 REQUEST_TYPES: tuple[str, ...] = ("TEXT_TOOL", "VISION", "IMAGE", "VIDEO")
 DRAFT_STATUSES: tuple[str, ...] = ("open", "committed", "discarded", "invalidated")
+ClientRoutePolicies = dict[str, dict[str, list[dict[str, Any]]]]
 _DRAFT_COLS = (
     "draft_id, base_version, draft_revision, owner_principal, "
     "state_json, ops_json, status, created_by, created_at, updated_at"
@@ -112,6 +114,7 @@ class LiveRoutingState:
     templates: tuple[TemplateRecord, ...]
     clients: tuple[dict[str, Any], ...]
     client_assignments: dict[str, dict[str, str | None]]
+    client_route_policies: ClientRoutePolicies = field(default_factory=dict)
 
     def to_api_dict(self) -> dict[str, Any]:
         return {
@@ -125,6 +128,7 @@ class LiveRoutingState:
             "templates": [{**t.to_dict(), "new_leg_ids": []} for t in self.templates],
             "leg_overrides": {},
             "client_assignments": {cid: dict(slots) for cid, slots in self.client_assignments.items()},
+            "client_route_policies": copy.deepcopy(self.client_route_policies),
             "client_renames": {},
             "deleted_client_ids": [],
         }
@@ -194,6 +198,36 @@ def _jloads(raw: str, default: Any) -> Any:
         return json.loads(raw) if raw else default
     except json.JSONDecodeError:
         return default
+
+
+def normalize_route_policies(value: Any, live_cids: set[str] | None = None) -> ClientRoutePolicies:
+    """Copy nonempty policy slots from a persisted or validated snapshot."""
+    result: ClientRoutePolicies = {}
+    if not isinstance(value, dict):
+        return result
+    for cid, slots in value.items():
+        if not isinstance(cid, str) or (live_cids is not None and cid not in live_cids) or not isinstance(slots, dict):
+            continue
+        for rt, policies in slots.items():
+            if rt in REQUEST_TYPES and isinstance(policies, list):
+                rules = [copy.deepcopy(rule) for rule in policies if isinstance(rule, dict)]
+                if rules:
+                    result.setdefault(cid, {})[rt] = rules
+    return result
+
+
+def get_route_policies(conn: sqlite3.Connection) -> ClientRoutePolicies:
+    try:
+        row = conn.execute("SELECT route_policies_json FROM routing_state_meta WHERE id = 1").fetchone()
+    except sqlite3.OperationalError as exc:
+        if str(exc) != "no such column: route_policies_json":
+            raise
+        return {}
+    return normalize_route_policies(_jloads(row[0], {})) if row is not None else {}
+
+
+def get_route_policy_client_identities(conn: sqlite3.Connection) -> dict[str, str]:
+    return dict(conn.execute("SELECT id, route_policy_identity FROM clients WHERE route_policy_identity <> ''"))
 
 
 def _to_draft(r: Any) -> RoutingDraftRecord:

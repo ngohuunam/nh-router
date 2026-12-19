@@ -12,6 +12,7 @@ from pathlib import Path
 from types import MappingProxyType
 
 from app.atoms.L1_persistence.repo_client_continuity import decode_client_continuity
+from app.atoms.L1_persistence.repo_routing_records import get_route_policies
 from app.atoms.L1_persistence.snapshot_records import (
     RoutingSnapshot,
     SnapshotAntigravitySettings,
@@ -151,7 +152,6 @@ def rebuild_snapshot_from_db(conn: sqlite3.Connection) -> RoutingSnapshot:
                 continuity_revision=continuity["revision"],
             )
             token_hash_map[r[2]] = r[0]
-        agy_row = None
         try:
             agy_row = tx_conn.execute(
                 "SELECT enabled, client_id, unlock_orchestrator, model_prefix, cli_settings_path, "
@@ -181,7 +181,7 @@ def rebuild_snapshot_from_db(conn: sqlite3.Connection) -> RoutingSnapshot:
             token_hash_map=MappingProxyType(token_hash_map),
             assignments=MappingProxyType(assignments),
             template_items=MappingProxyType({t.id: t.items for t in templates_list}),
-            antigravity_settings=agy_settings,
+            antigravity_settings=agy_settings, route_policies=get_route_policies(tx_conn),
         )
 
 

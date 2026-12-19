@@ -10,9 +10,9 @@ import sqlite3
 from typing import Any
 
 from app.atoms.L1_persistence.repo_routing_records import (
-    _VER_COLS, REQUEST_TYPES, LiveRoutingState, RoutingConflictError, RoutingNotFoundError,
+    _VER_COLS, REQUEST_TYPES, ClientRoutePolicies, LiveRoutingState, RoutingConflictError, RoutingNotFoundError,
     RoutingRepoError, RoutingStateMeta, RoutingVersionRecord, TemplateRecord, _jloads,
-    _to_version, opt_bool, opt_int, req_str,
+    _to_version, get_route_policies, get_route_policy_client_identities, normalize_route_policies, opt_bool, opt_int, req_str,
 )
 from app.atoms.L1_persistence.repo_row_codec import CatalogValidationError
 from app.atoms.L1_persistence.repo_template_chains import hydrate_template_items, replace_template_chains
@@ -47,12 +47,22 @@ def get_live_routing_state(conn: sqlite3.Connection) -> LiveRoutingState:
     for cid, rt, tid in conn.execute("SELECT client_id, request_type, template_id FROM client_assignments").fetchall():
         if cid in assigns and rt in assigns[cid]:
             assigns[cid][rt] = tid
-    return LiveRoutingState(meta, tpls, clients, assigns)
+    return LiveRoutingState(meta, tpls, clients, assigns, get_route_policies(conn))
+
+
+def replace_route_policies(
+    conn: sqlite3.Connection, value: Any, live_cids: set[str] | None = None,
+) -> ClientRoutePolicies:
+    policies = normalize_route_policies(value, live_cids)
+    conn.execute("UPDATE routing_state_meta SET route_policies_json = ? WHERE id = 1", (json.dumps(policies),))
+    return policies
 
 
 def build_initial_draft_state(conn: sqlite3.Connection) -> tuple[int, dict[str, Any]]:
     live = get_live_routing_state(conn)
-    return live.meta.current_version, live.to_draft_state()
+    state = live.to_draft_state()
+    state["client_route_policy_identities"] = get_route_policy_client_identities(conn)
+    return live.meta.current_version, state
 
 
 def get_version(conn: sqlite3.Connection, version: int) -> RoutingVersionRecord:

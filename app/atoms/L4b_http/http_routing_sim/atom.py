@@ -6,6 +6,7 @@ Tx: none | Inputs: FastAPI Request, InvocationContext, draft_id, body Mapping ->
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import Request
@@ -52,6 +53,14 @@ def run_sim_ro(
     trc = wrap_routing_repo_call(opt_int, raw_trc, "turn_request_count")
     has_tool = wrap_routing_repo_call(opt_bool, body.get("has_tool"), "has_tool", default=False)
     tls = wrap_routing_repo_call(opt_str, body.get("turn_limit_scope"), "turn_limit_scope")
+    at_utc = body.get("at_utc")
+    if at_utc is not None:
+        try:
+            if isinstance(at_utc, bool) or not isinstance(at_utc, (int, float)):
+                raise ValueError("not a number")
+            datetime.fromtimestamp(at_utc, timezone.utc)
+        except (OverflowError, OSError, ValueError) as exc:
+            raise to_http_error(RoutingRepoError("at_utc must be finite, representable UTC epoch seconds")) from exc
     raw_rt = body.get("request_type") if body.get("request_type") is not None else body.get("type")
 
     def _sim(rx: Any) -> dict[str, Any]:
@@ -73,6 +82,7 @@ def run_sim_ro(
             estimated_context_tokens=0 if ec is None else ec,
             requested_max_output=mo,
             simulated_failures=body.get("simulated_failures"),
+            at_utc=at_utc,
             turn_request_count=0 if trc is None else trc,
             turn_limit_scope=tls,
         ).to_dict()

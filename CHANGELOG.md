@@ -4,6 +4,31 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [Unreleased]
 
+- Điều tra [INV-20261216-009](docs/investigations/cases/INV-20261216-009-tray-health-flapping.md): đúng triệu chứng chấm System Tray xanh sang cam. Một health miss400ms làm child còn sống thành `starting`/ngoại tuyến; client mới mỗi poll nạp CA dù HTTP loopback. 1/20 snapshot cam nhưng20/20 đối chứng200;12mẫu tách pha client702,7–1502,7ms, HTTP3,6–126,9ms. Chỉ tài liệu, chưa sửa source/live.
+- Đính chính [khảo sát UI SSE bổ sung](docs/investigations/cases/INV-20261216-008-frontend-sse-disconnections.md): xuất phát từ hiểu nhầm đối tượng, không dùng làm nguyên nhân Tray. Các probe pending120s là phát hiện FE riêng; số đo health/ticket cũ gồm cả tạo client, chưa chứng minh server chậm.
+
+- Điều tra [INV-20261216-007](docs/investigations/cases/INV-20261216-007-xing8-client-not-allowed.md): RL72882 có upstream403 `client_not_allowed/permission_error` ở XING-8 và KEYRUO-1, CFLAI-1 cứu200. Quan sát cùng key XING-8 thành công sau cập nhật Provider; chưa đủ header lịch sử để chốt tiêu chí nhận diện bị chặn. Ngoại lệ router ép next_leg đã được sửa riêng tại0.8.38 bên dưới.
+
+## [0.9.0] — 2026-12-17
+
+- Thêm **Clients → Điều phối** để chọn dây theo model alias hoặc lịch hằng ngày, hỗ trợ nhiều khung giờ, qua nửa đêm, UTC offset, độ ưu tiên và bật/tắt từng quy tắc. Thứ tự chọn là alias → lịch → assignment mặc định; giữ endpoint/token của client. Alias xuất hiện trong `/v1/models` theo client đã xác thực và upstream dùng model thật của leg. [Hợp đồng và cách dùng](docs/backend/CLIENT-ROUTE-POLICY.md).
+- Dùng chung luồng bản nháp, validate, diff, mô phỏng, commit và undo. Bổ sung `nhctl draft route-policy` và tham số thời gian giả lập `--at-utc`/`at_utc`; mô phỏng và runtime dùng chung resolver. Snapshot bất biến, lưu cùng transaction; identity của client chặn policy lịch sử tái sinh sau khi xóa rồi tạo lại cùng ID.
+- Alias giữ thứ tự dây sau mở rộng hook/dây con; lịch và assignment giữ quy tắc ưu tiên model hiện có. Giữ kiểm tra capability/key/giới hạn, Error Script và bảo vệ lịch sử Responses. Đồng bộ backend, Web và metadata native `0.9.0`.
+- Kiểm chứng: cụm persistence/draft/commit/undo/HTTP/tích hợp/design/B1–B9 đạt `184 passed, 1 deselected` (B10 loại vì phiên này sửa UI); cụm resolver/selector/CLI/HTTP đạt `107 passed`, gồm hồi quy model request có khoảng trắng. Web đạt `50 files / 267 tests`, build `223 modules` và nhúng `0.9.0`. Chromium headless với dữ liệu cô lập đạt 4/4 cấu hình desktop `1440px` / mobile `390px`, sáng/tối: mở từ bảng, nhập alias và giờ, đổi slot, lưu/mở lại, Tab/Esc; không lỗi JavaScript hoặc tràn ngang biểu mẫu.
+- Lúc kiểm tra ngày 2026-12-17, HTTP Router đã phục vụ bundle `0.9.0` có `set_route_policy`, nhưng `/health` vẫn báo backend `0.8.38`. Cần khởi động lại backend để dùng API/selector mới; chưa ghi policy vào DB live, restart tiến trình live, thử upstream thật hoặc build executable native.
+
+## [0.8.38] — 2026-12-16
+
+- Đưa HTTP `403 client_not_allowed` về bảng `4xx` hoặc custom rule đã lưu ([INV-20261216-007](docs/investigations/cases/INV-20261216-007-xing8-client-not-allowed.md)). Bỏ classifier ép `next_leg`, guard stream và adapter buffered cũ giữ nguyên quyền quyết định của bảng trước SSE. Preset `standard` dừng với403; chỉ retry/đổi key/leg khi kịch bản chọn.
+- Giữ loại lỗi chính sách để không tự tăng streak hoặc phạt credential. Mutation chỉ áp dụng khi người dùng cấu hình tường minh; giữ cache identity, gate, giới hạn và chốt sau commit. Đồng bộ backend/Web/native `0.8.38`; chưa restart backend live.
+- Kiểm chứng: cụm chính200PASS/1B10deselected,35ca tích hợp mới,409ca caller/stream/quota và96ca executor/E2E cũPASS; root kiểm lại tích hợp/B1–B9/design59PASS. Web build222modules,49files/261testsPASS. Bundle đang phục vụ có0.8.38; backend health lúc19:55vẫn0.8.37. Chưa build executable native hoặc kiểm upstream thật sau vá.
+
+## [0.8.37] — 2026-12-16
+
+- Nhận chính xác `code=gateway_concurrency_limit` là relay `502/server_error` trong shared classifier ([INV-20261216-006](docs/investigations/cases/INV-20261216-006-dudu-concurrency-script-stop.md)). Terminal SSE thiếu type/status nay đi tới nhóm `5xx` hoặc custom rule đã lưu trước commit. Không thêm retry/đổi key/leg ngoài bảng; script `stop` vẫn dừng.
+- Giữ ưu tiên auth/quota/policy/invalid, guard unknown, cache identity, giới hạn thời gian/lượt gửi/byte và chốt sau commit. Bổ sung hồi quy nhận diện chính xác, đầy đủ retry2/next_key/next_leg, custom rule và direct/buffered × tap/replay. Đồng bộ backend/Web/native `0.8.37`; chưa restart tiến trình live.
+- Kiểm chứng: cụm chính `341 passed, 1 deselected` (B10 loại vì đồng bộ version UI bắt buộc); caller/recovery/telemetry/shield/cache-pause `172 passed`. Web build `222` modules, Vitest `49 files / 261 tests` PASS; artifact nhúng `0.8.37`. Backend live kiểm lúc 19:02 +07:00 vẫn `0.8.36`; cần restart để nhận bản vá, chưa kiểm upstream thật sau vá hoặc build executable native.
+
 ## [0.8.36] — 2026-12-16
 
 - Tăng trần byte bộ đệm mặc định từ 8 MiB lên 256 MiB (`268435456` byte, gấp 32 lần), dùng chung `DEFAULT_BUFFER_MAX_BYTES` trong `L2_domain/stream_recovery_policy` cho hồ sơ stream, nhánh legacy và xem trước ([INV-20261216-004](docs/investigations/cases/INV-20261216-004-cflai-buffer-byte-limit.md)). Giới hạn tường minh vẫn thắng mặc định.

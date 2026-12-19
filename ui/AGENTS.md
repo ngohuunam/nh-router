@@ -1,6 +1,16 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Phiên bản hiện hành `0.8.36` (2026-12-16).** Web đồng bộ phiên bản với [mặc định bộ đệm 256 MiB](../CHANGELOG.md#0836--2026-12-16). Chỉ đồng bộ package/lockfile và rebuild `ui/dist/`; giá trị xem trước lấy từ backend dùng chung `DEFAULT_BUFFER_MAX_BYTES`.
+**Hiện hành `0.9.0` (2026-12-17).** [Clients → Điều phối](../docs/backend/CLIENT-ROUTE-POLICY.md) chỉnh quy tắc theo loại request, dây đích, model aliases, ưu tiên, bật/tắt và nhiều khung giờ qua nửa đêm. Chỉ lưu vào bản nháp; Áp dụng để có hiệu lực. Dùng các component hiện hữu, editor giữ nội dung khi danh sách tải lại, cho phép dọn policy của client đã tắt. Các ghi chú phiên bản bên dưới là lịch sử.
+
+### Modern Web Guidance — Điều phối 0.9.0
+
+Đã đối chiếu dialog/form/accessibility/layout và kiểm Chromium production ở desktop/mobile `390px`, sáng/tối, Tab/Esc, mở từ bảng, đổi slot, lưu/mở lại. `50 files / 267 tests` PASS, build `223 modules`; không lỗi JavaScript hoặc tràn ngang trong 4 cấu hình. [Chi tiết và giới hạn kiểm chứng](../docs/backend/CLIENT-ROUTE-POLICY.md#modern-web-guidance). Bundle `0.9.0` đã được phục vụ nhưng backend live còn `0.8.38`, cần restart trước khi dùng API mới.
+
+**Phiên bản hiện hành `0.8.38` (2026-12-16).** Web đồng bộ phiên bản với [HTTP403 client_not_allowed theo Error Script](../CHANGELOG.md#0838--2026-12-16). Chỉ đồng bộ package/lockfile và rebuild `ui/dist/`; giữ nguyên mã giao diện.
+
+**Bản trước `0.8.37` (2026-12-16).** Web đồng bộ phiên bản với [bản vá gateway concurrency theo Error Script](../CHANGELOG.md#0837--2026-12-16). Chỉ đồng bộ package/lockfile và rebuild `ui/dist/`; giữ nguyên mã giao diện.
+
+**Bản trước `0.8.36` (2026-12-16).** Web đồng bộ phiên bản với [mặc định bộ đệm 256 MiB](../CHANGELOG.md#0836--2026-12-16). Chỉ đồng bộ package/lockfile và rebuild `ui/dist/`; giá trị xem trước lấy từ backend dùng chung `DEFAULT_BUFFER_MAX_BYTES`.
 
 **Bản trước `0.8.35` (2026-12-16).** Web đồng bộ phiên bản với [bản vá SSE HTTP/2](../CHANGELOG.md#0835--2026-12-16). Chỉ đồng bộ package/lockfile và rebuild `ui/dist/`; giữ nguyên mã giao diện.
 

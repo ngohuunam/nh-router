@@ -196,6 +196,7 @@ def overlay_draft_state(
             assigns[(scid, rt)] = tid
     tpls = [copy.deepcopy(dict(t)) for t in (draft_state.get("templates") or ())]
     return {
+        "client_route_policies": copy.deepcopy(draft_state.get("client_route_policies") or {}),
         "providers_by_id": provs, "legs_by_id": legs, "templates": tpls,
         "templates_by_id": {str(t["id"]): t for t in tpls}, "clients_by_id": c_by_id, "assignments": assigns,
     }
@@ -243,8 +244,7 @@ def iter_usable_credentials(
 def format_path_summary(
     summary_hops: Sequence[str], full_hops: Sequence[str] | None = None, *, max_hops: int = 3,
 ) -> tuple[str, str]:
-    s_list = [str(h) for h in summary_hops]
+    s_list = list(map(str, summary_hops))
     p_full = " -> ".join(str(h) for h in (full_hops if full_hops is not None else s_list))
-    if len(s_list) <= max_hops:
-        return " -> ".join(s_list), p_full
-    return f"{s_list[0]} -> ... (+{len(s_list) - 2} leg) -> {s_list[-1]}", p_full
+    summary = " -> ".join(s_list) if len(s_list) <= max_hops else f"{s_list[0]} -> ... (+{len(s_list) - 2} leg) -> {s_list[-1]}"
+    return summary, p_full

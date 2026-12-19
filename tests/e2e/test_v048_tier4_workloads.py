@@ -70,6 +70,7 @@ def test_v048_t4_w1_xingchi_multi_key_coding_client_recovery(app_client, isolate
     commit_routing_ops_http(
         app_client,
         ops=[
+            ("set_error_script", {"leg_id": l_xc, "preset": "custom", "rules": {"4xx": [{"action": "next_leg"}]}}),
             ("create_template", {"id": "tpl-bak-sub", "name": "BackupSub"}),
             (
                 "set_attribute",
@@ -406,6 +407,7 @@ def test_v048_t4_w4_incident_recovery_and_maintenance_lifecycle(app_client, isol
     commit_routing_ops_http(
         app_client,
         ops=[
+            ("set_error_script", {"leg_id": l1, "preset": "custom", "rules": {"4xx": [{"action": "next_leg"}]}}),
             ("create_template", {"id": "tpl-w4", "name": "W4Incident"}),
             (
                 "set_attribute",

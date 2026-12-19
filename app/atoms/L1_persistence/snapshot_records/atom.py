@@ -190,6 +190,11 @@ class RoutingSnapshot:
     assignments: Mapping[tuple[str, str], str]
     template_items: Mapping[str, tuple[Mapping[str, Any], ...]] = _EMPTY_MAP
     antigravity_settings: SnapshotAntigravitySettings = _DEFAULT_AGY_SETTINGS
+    route_policies: Mapping[str, Mapping[str, tuple[Mapping[str, Any], ...]]] = _EMPTY_MAP
+
+    def __post_init__(self) -> None:
+        if self.route_policies is not _EMPTY_MAP:
+            object.__setattr__(self, "route_policies", _freeze_value(self.route_policies))
 
     def get_client_by_token_hash(self, token_hash: str) -> SnapshotClient | None:
         cid = self.token_hash_map.get(token_hash)

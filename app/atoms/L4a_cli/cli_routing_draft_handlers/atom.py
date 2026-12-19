@@ -33,6 +33,7 @@ _DRAFT_OP_KEYS: dict[str, tuple[str, ...]] = {
     "reorder_templates": ("order",),
     "delete_template": ("template_id",),
     "assign_template": ("client", "request_type", "template"),
+    "set_route_policy": ("client", "request_type", "policies"),
     "stage_client_changes": ("client", "name", "delete"),
     "add_leg": ("template", "leg", "pos"),
     "remove_leg": ("template", "leg"),
@@ -73,6 +74,10 @@ def _cmd_draft_create(ns: argparse.Namespace, ctx: InvocationContext) -> CliResu
 
 def _cmd_draft_op(ns: argparse.Namespace, ctx: InvocationContext) -> CliResult:
     args = {k: v for k in _DRAFT_OP_KEYS[ns.tool_id] if (v := getattr(ns, k, None)) is not None}
+    if ns.tool_id == "set_route_policy":
+        args["policies"] = _parse_json_arg(ns.policies, "--policies-json")
+        if not isinstance(args["policies"], list):
+            raise CliCommandError(EXIT_VALIDATION, "VALIDATION_ERROR", "--policies-json must be a JSON array")
     with closing(open_cli_db()) as conn:
         data = apply_draft_op(conn, ctx, ns.draft_id, ns.tool_id, args)
     nxt = (
@@ -116,6 +121,7 @@ def _cmd_draft_simulate(ns: argparse.Namespace, ctx: InvocationContext) -> CliRe
                 estimated_context_tokens=ns.context_tokens,
                 requested_max_output=ns.max_output,
                 simulated_failures=failures,
+                at_utc=getattr(ns, "at_utc", None),
                 turn_request_count=int(getattr(ns, "turn_requests", 0) or 0),
                 turn_limit_scope=getattr(ns, "turn_limit_scope", None),
             )

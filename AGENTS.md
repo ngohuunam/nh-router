@@ -1,6 +1,12 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Phiên bản hiện hành `0.8.36` (2026-12-16).** [Trần byte bộ đệm](docs/investigations/cases/INV-20261216-004-cflai-buffer-byte-limit.md): tăng mặc định từ 8 MiB lên 256 MiB (`268435456` byte), dùng chung `DEFAULT_BUFFER_MAX_BYTES` cho hồ sơ stream, nhánh legacy và xem trước. Giữ giới hạn tường minh, cách cộng byte qua các lần thử, Error Script, guard, cache identity và ranh giới commit.
+**Hiện hành `0.9.0` (2026-12-17).** [Điều phối Client](docs/backend/CLIENT-ROUTE-POLICY.md): alias → lịch → assignment mặc định; alias giữ thứ tự dây, upstream dùng model của leg. Dùng draft/validate/diff/commit/undo, snapshot bất biến và identity client để chống tái sinh policy từ client đã xóa. Các ghi chú phiên bản bên dưới là lịch sử.
+
+**Phiên bản hiện hành `0.8.38` (2026-12-16).** [HTTP403 client_not_allowed theo Error Script](docs/investigations/cases/INV-20261216-007-xing8-client-not-allowed.md): bảng `4xx` hoặc custom rule quyết định hành động trước SSE trên direct/buffered mới/cũ; bỏ ép `next_leg` và không tự phạt credential. Preset `standard` dừng với403. Giữ guard terminal, giới hạn và chốt sau commit.
+
+**Bản trước `0.8.37` (2026-12-16).** [Gateway concurrency theo Error Script](docs/investigations/cases/INV-20261216-006-dudu-concurrency-script-stop.md): nhận chính xác `gateway_concurrency_limit` là relay 502 để nhóm `5xx` hoặc custom rule quyết định hành động trước commit. Không thêm retry/chuyển tuyến ẩn; giữ guard unknown, ưu tiên denial, cache identity và giới hạn hiện hữu.
+
+**Bản trước `0.8.36` (2026-12-16).** [Trần byte bộ đệm](docs/investigations/cases/INV-20261216-004-cflai-buffer-byte-limit.md): tăng mặc định từ 8 MiB lên 256 MiB (`268435456` byte), dùng chung `DEFAULT_BUFFER_MAX_BYTES` cho hồ sơ stream, nhánh legacy và xem trước. Giữ giới hạn tường minh, cách cộng byte qua các lần thử, Error Script, guard, cache identity và ranh giới commit.
 
 **Bản trước `0.8.35` (2026-12-16).** [SSE HTTP/2 theo Error Script](docs/investigations/cases/INV-20261216-002-cflai-http2-script-stop.md): nhận chính xác `upstream_http2_stream_error` là relay 502 trước commit; bảng `5xx` và custom rule quyết định hành động. Giữ guard unknown, ưu tiên denial, cache identity, ngân sách và chốt sau commit.
 

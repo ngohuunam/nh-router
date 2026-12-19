@@ -6,7 +6,7 @@ Tx: participant
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_repo_routing_drafts.py
-Verified At: 2026-11-23 09:15
+Verified At: 2026-12-17 08:59
 
 ## 1. Trách Nhiệm Nguyên Tử
 Lưu trữ và cập nhật nguyên tử trạng thái định tuyến (`templates`, `template_legs`, `client_assignments`, `routing_state_meta`), bản nháp (`routing_drafts`), lịch sử phiên bản (`routing_versions`), và ghi đè thuộc tính `legs` khi commit/undo theo ranh giới `Tx: participant` (`conn: sqlite3.Connection`), giữ nguyên token client và credential.
@@ -26,8 +26,9 @@ Lưu trữ và cập nhật nguyên tử trạng thái định tuyến (`templat
 - Thứ tự áp dụng FK-safe trong `apply_routing_snapshot`: (1) kiểm tra `new_version > meta.current_version` và `draft.status == 'open'` nếu truyền `draft_id`; (2) xóa `deleted_client_ids` (chặn nếu `enabled=1` hoặc `is_internal=1`); (3) đổi tên `client_renames`; (4) xóa `client_assignments` -> `template_legs` -> `templates` (giữ `created_at` của template cũ); (5) chèn `templates` và `template_legs` (thiếu `leg_id` -> `RoutingConflictError`); (6) chèn `client_assignments` hợp lệ; (7) áp dụng `leg_overrides` (kiểm tra `base_entity_revision` nếu `check_entity_revisions=True`, merge `capabilities` từng phần vào `legs.capabilities_json` hiện tại, tăng `entity_revision += 1`); (8) ghi `routing_versions` (chỉ chứa snapshot định tuyến, không bí mật); (9) cập nhật `routing_state_meta`; (10) đánh dấu `'invalidated'` các draft `'open'` cũ có `base_version < new_version`.
 - `update_draft` / `discard_draft`: chặn mọi thao tác nếu draft không ở trạng thái `'open'` hoặc `expected_revision` lệch (`RoutingConflictError`).
 - Undo (`apply_routing_snapshot` với `check_entity_revisions=False, ignore_missing_leg_overrides=True`): khôi phục topology phiên bản cũ sang `current_version + 1` mà không hoàn tác `clients.token_*` hay `leg_credentials`.
+- `apply_routing_snapshot` lưu `client_route_policies` vào `routing_state_meta.route_policies_json` và snapshot phiên bản; khi có `client_route_policy_identities`, chỉ giữ policy có identity khớp client hiện tại. `filter_stale_route_policies` được xuất qua package để dùng chung khi commit/undo.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `python.exe -m pytest -v tests/atoms/test_L1_repo_routing_drafts.py tests/atoms/test_arch_guard.py`
-- Passed: 5/5 (`test_L1_repo_routing_drafts.py`) + 10/10 (`test_arch_guard.py`) = 15/15 PASS (`atom.py` 200` dòng)
-- Chưa verify: Tích hợp `L2/draft_ops_engine`, `L2/draft_verify_commit`, và SSE `routing_committed`.
+- Command: `python -m pytest -q tests/atoms/test_L1_repo_routing_drafts.py tests/atoms/test_L2_draft_verify_commit.py`
+- Passed: 5/5 (`test_L1_repo_routing_drafts.py`) + 12/12 (`test_L2_draft_verify_commit.py`) = 17/17 PASS (`atom.py` 225 dòng).
+- Đã verify qua L2: commit/clear/undo policy, snapshot legacy thiếu policy và client bị xóa rồi tạo lại cùng ID. Chưa verify SSE `routing_committed`.

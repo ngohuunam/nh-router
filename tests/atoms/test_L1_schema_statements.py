@@ -41,4 +41,6 @@ def test_greenfield_migrations_and_ddl_clauses_present() -> None:
     assert "'disabled'" in joined
     assert "continuity_override_json" in joined
     assert "continuity_revision" in joined
-    assert len(_GREENFIELD_COLUMN_MIGRATIONS) == 37
+    assert "route_policies_json" in joined
+    assert "route_policy_identity" in joined
+    assert len(_GREENFIELD_COLUMN_MIGRATIONS) == 39

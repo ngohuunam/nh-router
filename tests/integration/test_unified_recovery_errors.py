@@ -91,7 +91,7 @@ def test_terminal_subscription_quota_is_not_key_rate_limit(tmp_path, code, actio
     (403, {'message': 'quoted insufficient_quota'}, False),
     (403, {'code': 'insufficient_quota', 'type': 'content_policy_violation'}, False),
     (401, {'code': 'insufficient_quota'}, False),
-    (403, {'code': 'client_not_allowed'}, True),
+    (403, {'code': 'client_not_allowed'}, False),
 ])
 def test_http_subscription_quota_403_keeps_provider_verdict(tmp_path, monkeypatch, mode, status, error, allowed):
     from app.atoms.L2_domain.error_script_classifier import next_reset_ts

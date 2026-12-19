@@ -105,6 +105,7 @@ _DRAFT_WRITE_TOOLS = (
     "reorder_templates",
     "delete_template",
     "assign_template",
+    "set_route_policy",
     "stage_client_changes",
     "add_leg",
     "remove_leg",

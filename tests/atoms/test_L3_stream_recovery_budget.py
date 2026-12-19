@@ -20,6 +20,27 @@ def test_http_400_relay_and_loop_budget_parity():
     assert denied.force_stop
 
 
+def test_http_client_policy_keeps_configured_script_and_existing_limits():
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from app.atoms.L2_domain.error_script_classifier import classify_upstream_failure
+
+    budget = StreamRecoveryBudget(StreamRecoveryPolicy('test', global_default=True))
+    cls = classify_upstream_failure(status_code=403, body_text='client_not_allowed')
+    script = {'4xx': [{'action': 'retry', 'times': 2}, {'action': 'next_key'}, {'action': 'stop'}]}
+    kwargs = dict(lid='l', cid='k', st=403, message='client_not_allowed', exc=None)
+    guarded, actual = budget.failure_policy(cls, script, **kwargs)
+    assert guarded == cls and not guarded.force_stop and not guarded.force_next_leg
+    assert actual is script and not budget.retried
+    stopped, actual = budget.failure_policy(replace(cls, force_stop=True), script, **kwargs)
+    assert stopped.force_stop and actual is script
+    kwargs['exc'] = SimpleNamespace(sse_terminal=True, terminal_error={'code': 'client_not_allowed', 'status_code': 403})
+    assert budget.failure_policy(cls, script, **kwargs)[0].force_stop
+    budget.limit = StreamRecoveryLimit('byte')
+    kwargs['exc'] = None
+    assert budget.failure_policy(cls, script, **kwargs)[0].force_stop
+
+
 def test_resolver_selects_provider_then_global_for_first_eligible(monkeypatch):
     from types import SimpleNamespace as NS
     from app.atoms.L3_protocol_bridge.stream_recovery_budget import resolve_stream_recovery

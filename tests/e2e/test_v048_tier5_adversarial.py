@@ -103,6 +103,7 @@ def test_t5_v048_a2_diamond_dag_dead_key_skipped_and_403_cna_retried(app_client,
     commit_routing_ops_http(
         app_client,
         ops=[
+            ("set_error_script", {"leg_id": l_shared, "preset": "custom", "rules": {"4xx": [{"action": "next_leg"}]}}),
             ("create_template", {"id": "tpl-a2-leaf", "name": "A2Leaf"}),
             ("add_leg", {"template_id": "tpl-a2-leaf", "leg_id": l_shared}),
             ("create_template", {"id": "tpl-a2-brA", "name": "A2BranchA"}),
@@ -378,6 +379,7 @@ def test_t5_v048_b2_403_client_not_allowed_failover_across_hook_boundaries(app_c
     commit_routing_ops_http(
         app_client,
         ops=[
+            ("set_error_script", {"leg_id": l1, "preset": "custom", "rules": {"4xx": [{"action": "next_leg"}]}}),
             ("create_template", {"id": "tpl-b2", "name": "B2"}),
             (
                 "set_attribute",
