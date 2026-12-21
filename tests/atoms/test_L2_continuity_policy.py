@@ -23,6 +23,12 @@ def test_policy():
     assert p.cap('p', 'l') == 30 and p.cap('p', 'b') == 80
 
 
+def test_dispatch_limit_is_unset_by_default_and_operator_value_has_no_24_cap():
+    from app.atoms.L2_domain.continuity_policy import parse_policy
+    assert parse_policy('{"default":{"enabled":true}}').max_dispatches is None
+    assert parse_policy('{"default":{"enabled":true,"max_dispatches":100}}').max_dispatches == 100
+
+
 def test_no_profile_means_off_but_explicit_profiles_keep_legacy_defaults():
     from app.atoms.L2_domain.continuity_policy import parse_policy
     assert not parse_policy('{}', 'a').enabled

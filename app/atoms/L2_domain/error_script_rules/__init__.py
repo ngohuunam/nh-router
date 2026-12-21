@@ -3,8 +3,6 @@ from __future__ import annotations
 
 from .atom import (
     ERROR_CLASSES,
-    MAX_ATTEMPTS_PER_LEG,
-    MAX_TOTAL_ATTEMPTS,
     PRESET_SCRIPTS,
     STEP_ACTIONS,
     VALID_PRESETS,
@@ -19,8 +17,6 @@ from .atom import (
 )
 
 __all__ = [
-    "MAX_ATTEMPTS_PER_LEG",
-    "MAX_TOTAL_ATTEMPTS",
     "ERROR_CLASSES",
     "STEP_ACTIONS",
     "VALID_PRESETS",

@@ -4,6 +4,8 @@
 **Trạng thái:** `APPROVED` — 2026-11-26 (Vitest + tsc/build + công tắc bật/tắt leg trực tiếp trên dây)
 **Nguồn hình thức:** `docs/design/COMPONENTS.md` §O · `design.svg` (snapshot từ `docs/design/components/leg-card/design.svg`)
 
+**Cập nhật 0.9.2 — 2026-12-20:** chip chữ năng lực (TEXT/TOOL/VISION/IMAGE/VIDEO) và các dòng notice (cooldown, tạm dừng/bị bỏ qua, cổng chặn, lỗi 15 phút) chuyển sang icon + tooltip theo yêu cầu người dùng; `design.svg` và mockup chữ là snapshot cũ, sai lệch chủ ý. Thực thi nằm ở `nh-ui` (`packages/router-ui/src/components/leg-card`), đây là compatibility entry.
+
 ## Mục đích & phạm vi
 
 Hiển thị một leg (Provider + Model) trong dây ngang của Routing Studio (`variant="card"`, `158×64`) hoặc dạng hàng chọn trong ngăn catalog (`variant="catalog"`, cao `56px`). Thống nhất một component cho toàn bộ trạng thái (`active`, `selected`, `cooldown`, `paused`, `draftNew`, `error`, `gate-blocked`, `shared`, `loading`).
@@ -56,3 +58,5 @@ Hiển thị một leg (Provider + Model) trong dây ngang của Routing Studio 
 - `touch-action: none; user-select: none` **chỉ đặt trên tay kéo `.nh-leg-card__handle`** (`⋮⋮`), không khóa cuộn ngang của strip.
 - Công tắc inline `<input type="checkbox" role="switch">` nằm trong `.nh-leg-card__row1`, chặn `click`/`pointerdown`/`change` lan ra thẻ hoặc pointer-drag, phóng vùng chạm `44×44` ở `@media (pointer: coarse)`, tuân thủ `prefers-reduced-motion` và `forced-colors`.
 - Menu `⋮` dùng `<nh-popover mode="menu">` và chặn click lan ra thẻ để không bắn nhầm chọn thẻ hoặc `nh-row-click`.
+- **Icon năng lực (0.9.2):** `capabilities` vẫn là public API (`key`, `allowed`). Mỗi năng lực hiện một icon 12px trong `nh-popover mode="tooltip"` (trigger icon-only `aria-label` = tooltip text): TEXT `type` "Văn bản", TOOL `wrench` "Công cụ", VISION `eye` "Thị giác", IMAGE `image` "Hình ảnh", VIDEO `video` "Video"; hậu tố " · hỗ trợ" / " · không hỗ trợ" theo `allowed`. Icon bị cổng chặn có gạch chéo đỏ; năng lực không có không hiện. Trigger không chứa chữ; vùng chạm 44px ở `pointer: coarse`.
+- **Notice thành tooltip (0.9.2):** ở `variant="card"`, khi trạng thái hiệu lực khác `active`, thông báo cũ (cooldown, `pausedReason`/mặc định tạm dừng hoặc "đã tắt trên dây này — bị bỏ qua", `gateReason`/mặc định cổng chặn, "lỗi 15p: N% · stats") chỉ nằm trong `nh-popover mode="tooltip"` gắn ở cuối hàng icon (class `nh-leg-card__notice--warn|error|muted`). Không render `.nh-leg-card__meta` cho trạng thái không active; leg active giữ `statsText` (mặc định "0 req · 0% lỗi") dạng chữ. Bàn phím Tab tới trigger sẽ mở tooltip; `nh-leg-select` không bị chặn bởi trigger.

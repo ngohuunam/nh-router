@@ -24,7 +24,7 @@ def _valid_field(key: str, value: Any) -> bool:
     if key == "enabled":
         return type(value) is bool
     if key == "max_dispatches":
-        return type(value) is int and 1 <= value <= 24
+        return type(value) is int and value >= 1
     if value is None:
         return key == "client_idle_timeout_s"
     if type(value) not in (int, float):

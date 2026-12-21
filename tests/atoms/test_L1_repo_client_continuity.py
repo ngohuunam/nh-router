@@ -21,7 +21,7 @@ from app.atoms.L1_persistence.sqlite_tx import read_connection, transaction
 
 CLIENT = {"id": "cli-a", "name": "Alpha", "text_tool_template": "tpl-a"}
 CID = CLIENT["id"]
-PROFILE = {"enabled": True, "max_dispatches": 4, "client_idle_timeout_s": None, "heartbeat_s": 6.5}
+PROFILE = {"enabled": True, "max_dispatches": 100, "client_idle_timeout_s": None, "heartbeat_s": 6.5}
 
 
 @pytest.fixture

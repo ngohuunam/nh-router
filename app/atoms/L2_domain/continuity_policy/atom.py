@@ -28,7 +28,7 @@ class ContinuityPolicy:
     independent_provider_reserve_s: float = 0
     transport_margin_s: float = 15
     heartbeat_s: float = 0
-    max_dispatches: int = 24
+    max_dispatches: int | None = None
     providers: Mapping[str, float] = field(default_factory=dict)
     legs: Mapping[str, float] = field(default_factory=dict)
     stream: StreamDelivery | None = None
@@ -76,8 +76,8 @@ def _profile(raw, caps):
         elif key == 'stream':
             values[key] = StreamDelivery.parse(value)
         elif key == 'max_dispatches':
-            if type(value) is not int or not 1 <= value <= 24:
-                raise ValueError('max_dispatches must be 1..24')
+            if type(value) is not int or value < 1:
+                raise ValueError('max_dispatches must be an integer >= 1')
         elif key == 'client_idle_timeout_s' and value is None:
             continue
         elif isinstance(key, str) and key.endswith('_s') and key in ContinuityPolicy.__dataclass_fields__:
@@ -93,7 +93,7 @@ def _profile(raw, caps):
         raise ValueError('Invalid continuity margin, reserve or heartbeat interval')
     values.update(first_content_deadline_s=first, idle_s=min(upper, p.idle_s), header_deadline_s=min(first, p.header_deadline_s))
     if not p.enabled:
-        values.update(heartbeat_s=0, independent_provider_reserve_s=0, max_dispatches=24)
+        values.update(heartbeat_s=0, independent_provider_reserve_s=0)
     return ContinuityPolicy(**values, **caps)
 
 

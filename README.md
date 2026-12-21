@@ -4,7 +4,7 @@
 
 # nh-router
 
-**Phiên bản `0.9.0` (2026-12-17).** Lịch sử thay đổi xem [CHANGELOG.md](CHANGELOG.md) · đặc tả tổng thể ở [SPEC.md](SPEC.md).
+**Phiên bản `0.9.9` (2026-12-21).** Lịch sử thay đổi xem [CHANGELOG.md](CHANGELOG.md) · đặc tả tổng thể ở [SPEC.md](SPEC.md).
 
 **Proxy định tuyến AI đa giao thức 4×4, Agent-First, minh bạch chi phí** cho các coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Gemini CLI, Hermes...).
 
@@ -18,6 +18,8 @@ flowchart LR
   CTRL -->|"RAM Snapshot"| PROXY
   PROXY -->|"protocol-bridge 1.0.0"| UP["Upstream: OpenAI, Anthropic, Gemini, proxy..."]
 ```
+
+Trong trình sửa Error Script: thanh **Chọn kịch bản** chuyển giữa kịch bản có sẵn và bản của bạn; nhập tên rồi **Lưu tên** để dùng lại, **Mặc định** lấy bản đang sửa cho leg mới tạo từ Web UI, và **Xóa kịch bản** gỡ bản đã lưu sau khi xác nhận (bản nháp đang sửa vẫn giữ). Thư viện lưu theo user/trình duyệt, không đổi leg có sẵn hoặc leg nhân bản.
 
 ## Tính năng nổi bật
 

@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{TITLE}} · NH Router</title>
+  <style>
+{{CSS}}
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#inspector">Bỏ qua đến Leg Inspector</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M13.2 2.5 4.8 13.4h6.1l-1 8.1 8.7-12.1h-6.2l.8-6.9Z" fill="currentColor"/></svg>
+      </span>
+      <span>NH Router</span>
+    </div>
+    <nav class="mainnav" aria-label="Điều hướng chính">
+      <button class="navlink" type="button" data-mock-action>Tổng quan</button>
+      <button class="navlink" type="button" aria-current="page">Studio</button>
+      <button class="navlink" type="button" data-mock-action>Providers</button>
+      <button class="navlink" type="button" data-mock-action>Clients</button>
+      <button class="navlink" type="button" data-mock-action>Nhật ký</button>
+    </nav>
+    <div class="topmeta">
+      <span class="version-chip">v0.9.6</span>
+      <span class="live-chip"><i aria-hidden="true"></i>LIVE</span>
+      <button class="avatar" type="button" data-mock-action aria-label="Tài khoản: An">AN</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <header class="page-head">
+      <div>
+        <h1>Routing Studio</h1>
+        <p class="page-sub">
+          <span>Template <strong>dsh — relay</strong></span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span>Bản nháp v240</span>
+        </p>
+      </div>
+      <div class="proto-wrap">
+        <span class="dir-badge"><i class="dot" aria-hidden="true"></i>{{DIRECTION}}</span>
+        <span class="mock-badge">Bản thiết kế · dữ liệu mô phỏng</span>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="template-rail" aria-label="Template">
+        <p class="rail-title">Template</p>
+        <nav aria-label="Danh sách template">
+          <button class="template-link is-active" type="button" aria-current="true" data-mock-action>
+            <span>dsh — relay</span>
+            <small>4 leg · 3 bật</small>
+          </button>
+          <button class="template-link" type="button" data-mock-action>
+            <span>free-good</span>
+            <small>23 leg · 1 tắt</small>
+          </button>
+          <button class="template-link" type="button" data-mock-action>
+            <span>hermes</span>
+            <small>4 leg · 1 dây con</small>
+          </button>
+          <button class="template-link" type="button" data-mock-action>
+            <span>dịch-truyền-trung</span>
+            <small>16 leg · 3 tắt</small>
+          </button>
+        </nav>
+        <p class="rail-foot">Bản nháp lưu cục bộ trên trình duyệt. Thay đổi chỉ có hiệu lực sau khi commit.</p>
+      </aside>
+
+      <section class="canvas" aria-labelledby="canvasTitle">
+        <div class="canvas-head">
+          <div>
+            <h2 id="canvasTitle">Dây chính</h2>
+            <p>Fallback từ trên xuống</p>
+          </div>
+          <span class="count-pill">4 leg</span>
+        </div>
+        <ol class="legchain" aria-label="Thứ tự fallback">
+          <li>
+            <button class="legcard" type="button" aria-pressed="false" data-mock-action data-mock-message="Bản thiết kế chỉ mô phỏng leg OPR-2. Leg GEM-1 không đổi.">
+              <span class="leg-index" aria-hidden="true">1</span>
+              <span class="legcard__main">
+                <span class="legcard__name">Gemini 3.1 Flash-Lite free</span>
+                <span class="legcard__meta">GEM-1 · Gemini AI Studio Free</span>
+              </span>
+              <span class="legcard__side"><span class="legcard__dot" aria-hidden="true"></span><span>Bật</span></span>
+            </button>
+          </li>
+          <li>
+            <button class="legcard" type="button" aria-pressed="false" data-mock-action data-mock-message="Bản thiết kế chỉ mô phỏng leg OPR-2. Leg GEM-2 không đổi.">
+              <span class="leg-index" aria-hidden="true">2</span>
+              <span class="legcard__main">
+                <span class="legcard__name">Gemini Helium free</span>
+                <span class="legcard__meta">GEM-2 · Gemini AI Studio Free</span>
+              </span>
+              <span class="legcard__side"><span class="legcard__dot" aria-hidden="true"></span><span>Bật</span></span>
+            </button>
+          </li>
+          <li>
+            <button class="legcard" type="button" aria-pressed="true" data-mock-action data-mock-message="Leg OPR-2 đang được chọn. Hãy dùng vùng Model trong Inspector.">
+              <span class="leg-index" aria-hidden="true">3</span>
+              <span class="legcard__main">
+                <span class="legcard__name">OpenRouter GLM 5.3 free</span>
+                <span class="legcard__meta">OPR-2 · OpenRouter Free · <code id="cardModelId">z-ai/glm-5.3:free</code></span>
+              </span>
+              <span class="legcard__side"><span class="selected-tag">Đang chọn</span><span class="legcard__dot" aria-hidden="true"></span><span>Bật</span></span>
+            </button>
+          </li>
+          <li>
+            <button class="legcard is-off" type="button" aria-pressed="false" data-mock-action data-mock-message="Bản thiết kế chỉ mô phỏng leg OPR-2. Leg XKI-1 đang tắt.">
+              <span class="leg-index" aria-hidden="true">4</span>
+              <span class="legcard__main">
+                <span class="legcard__name">XKI-1</span>
+                <span class="legcard__meta">xKiro free · qwen/qwen3.8-max:free</span>
+              </span>
+              <span class="legcard__side"><span class="legcard__dot" aria-hidden="true"></span><span>Tắt</span></span>
+            </button>
+          </li>
+        </ol>
+        <div class="canvas-actions">
+          <button class="btn" type="button" data-mock-action>+ Thêm leg</button>
+          <button class="btn" type="button" data-mock-action>+ Hook</button>
+          <button class="btn" type="button" data-mock-action>+ Dây con</button>
+        </div>
+        <p class="canvas-footnote">Đổi model chỉ cập nhật <code>model_id</code> của leg đang chọn. Tên leg, khoá, cổng năng lực và giới hạn khác giữ nguyên.</p>
+      </section>
+
+      <aside class="inspector" id="inspector" aria-labelledby="legName">
+        <header class="leg-head">
+          <div class="leg-meta-line">
+            <span class="leg-kicker">Leg Inspector</span>
+            <span class="leg-id">OPR-2</span>
+            <span class="leg-status"><i aria-hidden="true"></i>Đang bật</span>
+          </div>
+          <h2 id="legName">OpenRouter GLM 5.3 free</h2>
+          <p class="leg-provider">OpenRouter Free <span class="sep" aria-hidden="true">·</span> 1 khoá</p>
+        </header>
+
+{{PICKER}}
+
+        <div class="draft-notice" id="draftNotice" role="status" hidden>
+          <span><i aria-hidden="true"></i>Đã đổi model · bản nháp mô phỏng, chưa ghi dữ liệu</span>
+          <button type="button" id="undoBtn">Hoàn tác</button>
+        </div>
+
+        <div class="scope-grid" aria-label="Phạm vi bật leg">
+          <button class="scope-toggle is-on" type="button" role="switch" aria-checked="true" data-scope="global">
+            <span>Toàn hệ thống</span>
+            <span class="switch-ui" aria-hidden="true"><i></i></span>
+          </button>
+          <button class="scope-toggle is-on" type="button" role="switch" aria-checked="true" data-scope="chain">
+            <span>Trên dây này</span>
+            <span class="switch-ui" aria-hidden="true"><i></i></span>
+          </button>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Thông tin leg">
+          <button class="tab" type="button" role="tab" id="tab-gates" aria-controls="panel-gates" aria-selected="true" data-tab="gates">Cổng</button>
+          <button class="tab" type="button" role="tab" id="tab-limits" aria-controls="panel-limits" aria-selected="false" tabindex="-1" data-tab="limits">Giới hạn</button>
+          <button class="tab" type="button" role="tab" id="tab-diagnostics" aria-controls="panel-diagnostics" aria-selected="false" tabindex="-1" data-tab="diagnostics">Chẩn đoán</button>
+        </div>
+
+        <section class="tab-panel" id="panel-gates" role="tabpanel" aria-labelledby="tab-gates" data-panel="gates">
+          <div class="panel-heading">
+            <h3>Năng lực</h3>
+            <span>3 cho phép · 2 khoá</span>
+          </div>
+          <ul class="cap-list">
+            <li><span class="cap-code">TEXT</span><span class="cap-desc">Văn bản</span><span class="cap-state is-on">Cho phép</span></li>
+            <li><span class="cap-code">TOOL</span><span class="cap-desc">Gọi công cụ</span><span class="cap-state is-on">Cho phép</span></li>
+            <li><span class="cap-code">VISION</span><span class="cap-desc">Ảnh đầu vào</span><span class="cap-state is-on">Cho phép</span></li>
+            <li><span class="cap-code">IMAGE</span><span class="cap-desc">Sinh ảnh</span><span class="cap-state is-off">Khoá</span></li>
+            <li><span class="cap-code">VIDEO</span><span class="cap-desc">Sinh video</span><span class="cap-state is-off">Khoá</span></li>
+          </ul>
+          <p class="panel-note">Đổi model chỉ thay <code>model_id</code>. Cổng năng lực giữ nguyên — kiểm tra lại ở Chẩn đoán nếu model mới khác năng lực.</p>
+        </section>
+
+        <section class="tab-panel" id="panel-limits" role="tabpanel" aria-labelledby="tab-limits" data-panel="limits" hidden>
+          <div class="limit-grid">
+            <div class="limit-tile"><span>Context</span><strong>256K</strong></div>
+            <div class="limit-tile"><span>Output tối đa</span><strong>32K</strong></div>
+          </div>
+          <ul class="kv-list">
+            <li><span>Yêu cầu mỗi lượt</span><span>Không đặt</span></li>
+            <li><span>Phạm vi lượt</span><span>Theo phiên</span></li>
+            <li><span>Kiểm tra trước khi gửi</span><span>Bật</span></li>
+          </ul>
+          <p class="panel-note">Giá trị minh hoạ cho bản thiết kế; không đọc từ catalog live.</p>
+        </section>
+
+        <section class="tab-panel" id="panel-diagnostics" role="tabpanel" aria-labelledby="tab-diagnostics" data-panel="diagnostics" hidden>
+          <div class="diag-row">
+            <span class="legcard__dot" aria-hidden="true"></span>
+            <div>
+              <strong>Chưa kiểm tra trong phiên này</strong>
+              <p id="diagModel">Model hiện tại: z-ai/glm-5.3:free</p>
+            </div>
+          </div>
+          <button class="btn btn-block" type="button" data-mock-action data-mock-message="Kiểm tra model cần gọi provider thật. Bản thiết kế không gửi request.">Kiểm tra model</button>
+          <p class="panel-note">Trong ứng dụng, kiểm tra model gọi provider thật. Bản thiết kế này không gửi request.</p>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <div class="toast-region" aria-live="polite" aria-atomic="true">
+    <div class="toast" id="toast" role="status" hidden></div>
+  </div>
+
+{{DIALOG}}
+  <script>
+{{JS}}
+  </script>
+</body>
+</html>

@@ -17,7 +17,7 @@ from protocol_bridge import (CapabilityViolationError, InvalidProtocolPayloadErr
 
 from app.atoms.L2_domain.session_continuity import BudgetLimit
 from app.atoms.L3_protocol_bridge.continuity_route import RouteGuard, eligible_candidate
-from app.atoms.L2_domain.error_script_engine import MAX_TOTAL_ATTEMPTS, PRESET_SCRIPTS, ErrorScriptCursor, sanitize_error_message
+from app.atoms.L2_domain.error_script_engine import PRESET_SCRIPTS, ErrorScriptCursor, sanitize_error_message
 from app.atoms.L2_domain.routing_selector import RouteSelection
 from app.atoms.L2_domain.turn_limit_policy import build_turn_limit_400_payload, is_leg_stop_on_turn_limit
 from app.atoms.L3_protocol_bridge.bridge_client_pool import (ResolvedLegBridge, get_async_http_client,
@@ -87,7 +87,7 @@ async def _run_route(
         c0_id, gen0 = _cid(c0), int(_f(c0, "key_generation") or _f(cand.leg, "key_generation") or 1)
         cur = ErrorScriptCursor(lid, c0_id, gen0, (c0_id,), total_attempts=guard.budget.dispatches)
         script = _f(cand.leg, "error_script") or PRESET_SCRIPTS.get(str(_f(cand.leg, "error_script_preset") or "standard"))
-        while guard.budget.dispatches < MAX_TOTAL_ATTEMPTS:
+        while True:
             cred = next((c for c in cand.credentials if _cid(c) == cur.current_cred_id), c0)
             cid, kfp = _cid(cred), str(_f(cred, "key_fingerprint", ""))
             kmask, ctype = str(_f(cred, "masked_value", "")), str(_f(cred, "cred_type", "api_key"))

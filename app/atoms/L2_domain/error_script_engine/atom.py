@@ -18,8 +18,6 @@ from app.atoms.L2_domain.error_script_custom_rules import (
 )
 from app.atoms.L2_domain.error_script_evidence import classify_evidence, confirmed_inactive, confirmed_subscription_quota
 from app.atoms.L2_domain.error_script_rules import (
-    MAX_ATTEMPTS_PER_LEG,
-    MAX_TOTAL_ATTEMPTS,
     PRESET_SCRIPTS,
     ErrorScriptCursor,
     ErrorScriptDecision,
@@ -128,12 +126,10 @@ def step_error_script(
     r_id = str(custom_rule.get("id") or "") if custom_rule else ""
     r_name = str(custom_rule.get("name") or "") if custom_rule else ""
     if custom_rule is None and classification.force_next_leg and classification.error_class != "turn_limit":
-        cap = "max_total_attempts" if new_tot >= MAX_TOTAL_ATTEMPTS else None
         return ErrorScriptDecision(
-            "stop" if cap else "next_leg",
+            "next_leg",
             base_cur,
             provider_quota_until=classification.quota_exhausted_until,
-            cap_reached=cap,
             script_action="next_leg",
         )
     oauth_fail = custom_rule is None and classification.failure_kind == "credential_failure" and classification.is_oauth
@@ -181,16 +177,6 @@ def step_error_script(
                 )
         elif act == "retry" and not key_dead and cursor.key_retry_count < int(step.get("times", 1)):
             delay_ms = compute_retry_delay_ms(step, cursor.key_retry_count)
-            if new_tot >= MAX_TOTAL_ATTEMPTS:
-                return ErrorScriptDecision(
-                    "stop", base_cur, mutations=tuple(muts), cap_reached="max_total_attempts",
-                    script_action="retry", matched_rule_id=r_id, matched_rule_name=r_name,
-                )
-            if new_leg >= MAX_ATTEMPTS_PER_LEG:
-                return ErrorScriptDecision(
-                    "next_leg", base_cur, mutations=tuple(muts), cap_reached="max_attempts_per_leg",
-                    script_action="retry", matched_rule_id=r_id, matched_rule_name=r_name,
-                )
             next_cur = replace(base_cur, key_retry_count=cursor.key_retry_count + 1)
             return ErrorScriptDecision(
                 "retry", next_cur, mutations=tuple(muts), script_action="retry",
@@ -201,16 +187,6 @@ def step_error_script(
                 available_keys, set(cursor.tried_key_ids), cursor.current_cred_id, ts, cursor.attempt_key_generation,
             )
             if picked is not None:
-                if new_tot >= MAX_TOTAL_ATTEMPTS:
-                    return ErrorScriptDecision(
-                        "stop", base_cur, mutations=tuple(muts), cap_reached="max_total_attempts",
-                        script_action="next_key", matched_rule_id=r_id, matched_rule_name=r_name,
-                    )
-                if new_leg >= MAX_ATTEMPTS_PER_LEG:
-                    return ErrorScriptDecision(
-                        "next_leg", base_cur, mutations=tuple(muts), cap_reached="max_attempts_per_leg",
-                        script_action="next_key", matched_rule_id=r_id, matched_rule_name=r_name,
-                    )
                 nid, ngen = picked
                 next_cur = ErrorScriptCursor(
                     cursor.leg_id, nid, ngen, (*cursor.tried_key_ids, nid), 0, new_leg, new_tot
@@ -220,30 +196,18 @@ def step_error_script(
                     script_action="next_key", matched_rule_id=r_id, matched_rule_name=r_name,
                 )
         elif act in ("next_leg", "stop"):
-            cap = (
-                "max_total_attempts"
-                if new_tot >= MAX_TOTAL_ATTEMPTS
-                else ("max_attempts_per_leg" if new_leg >= MAX_ATTEMPTS_PER_LEG else None)
-            )
             return ErrorScriptDecision(
-                "stop" if (act == "stop" or cap == "max_total_attempts") else "next_leg",
+                str(act),
                 base_cur,
                 mutations=tuple(muts),
-                cap_reached=cap,
                 script_action=str(act),
                 matched_rule_id=r_id,
                 matched_rule_name=r_name,
             )
-    cap = (
-        "max_total_attempts"
-        if new_tot >= MAX_TOTAL_ATTEMPTS
-        else ("max_attempts_per_leg" if new_leg >= MAX_ATTEMPTS_PER_LEG else None)
-    )
     return ErrorScriptDecision(
-        "stop" if cap == "max_total_attempts" else "next_leg",
+        "next_leg",
         base_cur,
         mutations=tuple(muts),
-        cap_reached=cap,
         script_action="next_leg",
         matched_rule_id=r_id,
         matched_rule_name=r_name,

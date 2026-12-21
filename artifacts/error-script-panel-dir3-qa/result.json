@@ -1,0 +1,90 @@
+[
+  {
+    "width": 1440,
+    "height": 1100,
+    "theme": "light",
+    "layout": {
+      "scrollWidth": 1118,
+      "clientWidth": 1118,
+      "scrollHeight": 1066,
+      "clientHeight": 1066
+    },
+    "document": {
+      "innerWidth": 1440,
+      "scrollWidth": 1430
+    },
+    "mainDisplay": "grid",
+    "controlCount": 31,
+    "minTargetHeight": 23.1875,
+    "consoleErrors": [],
+    "httpErrors": [],
+    "writes": [],
+    "libraryAfterDelete": "{\"entries\":[],\"defaultScript\":{\"preset\":\"fail_fast\",\"script\":{\"429\":[{\"action\":\"stop\"}],\"5xx\":[{\"action\":\"stop\"}],\"timeout\":[{\"action\":\"stop\"}],\"stream_error\":[{\"action\":\"stop\"}],\"key_exhausted\":[{\"action\":\"stop\"}],\"4xx\":[{\"action\":\"stop\"}],\"turn_limit\":[{\"action\":\"next_leg\"}]}}}"
+  },
+  {
+    "width": 1440,
+    "height": 1100,
+    "theme": "dark",
+    "layout": {
+      "scrollWidth": 1118,
+      "clientWidth": 1118,
+      "scrollHeight": 1066,
+      "clientHeight": 1066
+    },
+    "document": {
+      "innerWidth": 1440,
+      "scrollWidth": 1430
+    },
+    "mainDisplay": "grid",
+    "controlCount": 31,
+    "minTargetHeight": 23.1875,
+    "consoleErrors": [],
+    "httpErrors": [],
+    "writes": [],
+    "libraryAfterDelete": "{\"entries\":[],\"defaultScript\":{\"preset\":\"fail_fast\",\"script\":{\"429\":[{\"action\":\"stop\"}],\"5xx\":[{\"action\":\"stop\"}],\"timeout\":[{\"action\":\"stop\"}],\"stream_error\":[{\"action\":\"stop\"}],\"key_exhausted\":[{\"action\":\"stop\"}],\"4xx\":[{\"action\":\"stop\"}],\"turn_limit\":[{\"action\":\"next_leg\"}]}}}"
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "theme": "light",
+    "layout": {
+      "scrollWidth": 356,
+      "clientWidth": 356,
+      "scrollHeight": 826,
+      "clientHeight": 826
+    },
+    "document": {
+      "innerWidth": 390,
+      "scrollWidth": 390
+    },
+    "mainDisplay": "flex",
+    "controlCount": 31,
+    "minTargetHeight": 44,
+    "consoleErrors": [],
+    "httpErrors": [],
+    "writes": [],
+    "libraryAfterDelete": "{\"entries\":[],\"defaultScript\":{\"preset\":\"fail_fast\",\"script\":{\"429\":[{\"action\":\"stop\"}],\"5xx\":[{\"action\":\"stop\"}],\"timeout\":[{\"action\":\"stop\"}],\"stream_error\":[{\"action\":\"stop\"}],\"key_exhausted\":[{\"action\":\"stop\"}],\"4xx\":[{\"action\":\"stop\"}],\"turn_limit\":[{\"action\":\"next_leg\"}]}}}"
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "theme": "dark",
+    "layout": {
+      "scrollWidth": 356,
+      "clientWidth": 356,
+      "scrollHeight": 826,
+      "clientHeight": 826
+    },
+    "document": {
+      "innerWidth": 390,
+      "scrollWidth": 390
+    },
+    "mainDisplay": "flex",
+    "controlCount": 31,
+    "minTargetHeight": 44,
+    "consoleErrors": [],
+    "httpErrors": [],
+    "writes": [],
+    "libraryAfterDelete": "{\"entries\":[],\"defaultScript\":{\"preset\":\"fail_fast\",\"script\":{\"429\":[{\"action\":\"stop\"}],\"5xx\":[{\"action\":\"stop\"}],\"timeout\":[{\"action\":\"stop\"}],\"stream_error\":[{\"action\":\"stop\"}],\"key_exhausted\":[{\"action\":\"stop\"}],\"4xx\":[{\"action\":\"stop\"}],\"turn_limit\":[{\"action\":\"next_leg\"}]}}}"
+  }
+]

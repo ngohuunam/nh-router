@@ -32,6 +32,9 @@ export interface LocalUserUiState {
     legId?: string;
     tplId?: string;
     chainNode?: { tplId: string; index: number } | null;
+      favoriteTplIds?: string[];
+      openTplId?: string;
+      recentModelsByProvider?: Record<string, string[]>;
   };
 }
 

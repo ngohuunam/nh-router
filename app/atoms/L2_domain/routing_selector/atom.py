@@ -17,7 +17,7 @@ from app.atoms.L2_domain.capability_and_gate import DEFAULT_SHORT_COOLDOWN_WAIT_
 from app.atoms.L2_domain.chain_expander import format_cand_hook_steps
 from app.atoms.L2_domain.chain_hook_policy import evaluate_chain_leg_gate
 from app.atoms.L2_domain.error_script_engine import (
-    MAX_TOTAL_ATTEMPTS, PRESET_SCRIPTS, ErrorScriptCursor, classify_upstream_failure, step_error_script,
+    PRESET_SCRIPTS, ErrorScriptCursor, classify_upstream_failure, step_error_script,
 )
 from app.atoms.L2_domain.request_classifier import RequestProfile, profile_for_request_type
 from app.atoms.L2_domain.routing_candidate_picker import select_candidate_legs
@@ -86,10 +86,6 @@ def _simulate_leg_loop(
     cur = ErrorScriptCursor(lid, c0_id, gen0, (c0_id,), 0, 0, total_attempts)
     has_err, last_cls, eff_tu, streaks = False, None, turn_usage, {}
     while True:
-        if cur.total_attempts >= MAX_TOTAL_ATTEMPTS:
-            ps, pf = format_path_summary(s_hops, f_hops)
-            r_max = SimResult(502, "final_error", ps, pf, steps, lid, "", False, "MAX_TOTAL_ATTEMPTS reached", tid, cid, rt)
-            return r_max, cur.total_attempts, last_cls, has_err, eff_tu
         if (fail := _pop_failure(queue, lid, cur.current_cred_id)) is None:
             ok_msg = f"OK (x{gate.price_modifier:g})" if gate.price_modifier != 1.0 else "OK"
             steps.append({"leg_id": lid, "result": "200", "reason": ok_msg})

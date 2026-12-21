@@ -177,6 +177,27 @@ def test_set_attribute_and_commit_turn_limit_pair(tmp_path: Path) -> None:
     assert (leg["max_requests_per_turn"], leg["allow_requests_per_turn"]) == (20, 18)
 
 
+def test_set_attribute_model_id_commits_to_leg_catalog(tmp_path: Path) -> None:
+    from app.atoms.L1_persistence.repo_catalog_legs import get_leg
+    from app.atoms.L2_domain.draft_verify_commit import commit_draft
+
+    db = tmp_path / "dops_model_id.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(conn, {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"})
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "old-model"})
+    ctx = InvocationContext("ui_admin", "ui:local", csrf_verified=True)
+    draft = create_draft(db, ctx)
+    changed = set_attribute(db, ctx, draft["draft_id"], leg_id="P-1", attr="model_id", value="  new-model  ")
+    with transaction(db) as conn:
+        assert get_leg(conn, "P-1")["model_id"] == "old-model"
+    commit_draft(db, ctx, draft["draft_id"], base_version=1, draft_revision=changed["draft_revision"])
+    with transaction(db) as conn:
+        assert get_leg(conn, "P-1")["model_id"] == "new-model"
+    with pytest.raises(RoutingRepoError):
+        set_attribute(db, ctx, create_draft(db, ctx)["draft_id"], leg_id="P-1", attr="model_id", value=" ")
+
+
 def test_set_attribute_template_stop_on_turn_limit_clone_commit_and_undo(tmp_path: Path) -> None:
     from app.atoms.L1_persistence.repo_routing_drafts import get_live_routing_state
     from app.atoms.L1_persistence.snapshot_ram_cache import rebuild_snapshot_from_db
@@ -308,4 +329,3 @@ def test_set_attribute_per_chain_leg_enabled_isolated_and_preserved_across_move(
     r_on = set_attribute(db, ctx, did, template_id=t1, leg_id="P-1", attr="enabled", value=True)
     assert r_on["enabled"] is True
     assert r_on["items"] == [{"type": "leg", "leg_id": "P-2"}, {"type": "leg", "leg_id": "P-1"}]
-

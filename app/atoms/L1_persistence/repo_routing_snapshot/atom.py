@@ -173,8 +173,8 @@ def _apply_leg_overrides(
                 raise RoutingConflictError(
                     f"Stale entity_revision for leg {lid}: expected {ov['base_entity_revision']}, live {row[0]}"
                 )
-        sets: list[str] = []
-        args: list[Any] = []
+        sets: list[str] = ["model_id = ?"] if "model_id" in fields else []
+        args: list[Any] = [req_str(fields["model_id"], "model_id")] if "model_id" in fields else []
         if "enabled" in fields:
             sets.append("enabled = ?")
             args.append(1 if opt_bool(fields["enabled"], "enabled") else 0)

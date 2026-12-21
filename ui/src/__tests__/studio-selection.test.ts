@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "../screens/screen-studio";
 import type { NhScreenStudio } from "../screens/screen-studio";
-import { setActiveDraft } from "../lib/draft-store";
+import { getActiveDraft, setActiveDraft } from "../lib/draft-store";
 import { ACTIVE_USER_STORAGE_KEY, patchUserUiState, readUserUiState, resetWorkspaceConfigForTests, setActiveUserId, UI_STATE_PREFIX } from "../lib/ui-state";
 
 const templates = [
@@ -20,7 +20,7 @@ function mockData(pending = false) {
     return { ok: true, json: async () => url.includes("/state")
       ? { version: 2, templates: structuredClone(templates), clients: [] }
       : { providers: [{ id: "p1", name: "Provider", status: "active" }], legs: ["ANT-1", "L2"].map((id) => ({
-          id, name: id, provider_id: "p1", model_id: "model", enabled: true,
+          id, name: id, provider_id: "p1", model_id: id === "L2" ? "model-two" : "model-one", enabled: true,
           capabilities: {}, error_script: {}, credentials: [{ status: "active" }],
         })) } };
   }));
@@ -79,6 +79,51 @@ describe("Studio Inspector selection", () => {
     expect(restored.querySelector('nh-leg-card[leg-id="L2"][selected]')).not.toBeNull();
     expect(restored.querySelector('[data-tpl-header="last"]')).not.toBeNull();
     expect(readUserUiState().logs).toEqual({ since: "1h" });
+  });
+
+  it("lists configured models for the provider, filters and keeps per-user recents", async () => {
+    mockData();
+    patchUserUiState({ studio: { recentModelsByProvider: { p1: ["model-one"] } } });
+    const el = await mount(document.body, "L2");
+    const picker = el.querySelector(".nh-studio-model-picker")!;
+    expect(picker.textContent).toContain("model-two");
+    expect(picker.querySelector(".nh-studio-model-chip")?.textContent).toBe("model-one");
+    picker.querySelector<HTMLButtonElement>(".nh-studio-model-toggle")!.click();
+    await el.updateComplete;
+    const search = el.querySelector<HTMLInputElement>(".nh-studio-model-list input")!;
+    search.value = "one";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    await el.updateComplete;
+    expect(el.querySelectorAll(".nh-studio-model-list li > button")).toHaveLength(1);
+    expect(el.querySelector(".nh-studio-model-list li > button")?.textContent).toContain("model-one");
+    expect(el.querySelector(".nh-studio-model-list p")?.textContent).toContain("chỉ áp dụng sau khi bấm Áp dụng");
+    expect(readUserUiState().studio?.recentModelsByProvider?.p1).toEqual(["model-one"]);
+    await select(el, "ANT-1");
+    expect(el.querySelector(".nh-studio-model-list")).toBeNull();
+    el.querySelector<HTMLButtonElement>(".nh-studio-model-toggle")!.click();
+    await el.updateComplete;
+    expect(el.querySelector<HTMLInputElement>(".nh-studio-model-list input")?.value).toBe("");
+  });
+
+  it("changes a leg model in the draft and records it as the latest user recent", async () => {
+    mockData();
+    const el = await mount(document.body, "L2");
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      const data = url.endsWith("/drafts")
+        ? { draft_id: "d1", base_version: 2, draft_revision: 0, state: { templates: structuredClone(templates), leg_overrides: {}, client_assignments: {} } }
+        : url.endsWith("/ops")
+          ? { draft_revision: 1 }
+          : { draft_revision: 1, changes_count: 1, summary_lines: ["Đổi model"], is_destructive: false };
+      return { ok: true, json: async () => data };
+    }));
+    el.querySelector<HTMLButtonElement>(".nh-studio-model-toggle")!.click();
+    await el.updateComplete;
+    el.querySelector<HTMLButtonElement>('.nh-studio-model-list li > button[aria-current="false"]')!.click();
+    await vi.waitFor(() => expect(getActiveDraft()?.state.leg_overrides.L2?.fields.model_id).toBe("model-one"));
+    await el.updateComplete;
+    expect(el.querySelector(".nh-studio-model-picker > .nh-kpi-sub")?.textContent).toContain("model-one");
+    expect(readUserUiState().studio?.recentModelsByProvider?.p1).toEqual(["model-one"]);
   });
 
   it.each([[1, "hook"], [2, "subchain"]] as const)("restores node %i (%s) after remount", async (index, kind) => {

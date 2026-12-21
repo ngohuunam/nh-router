@@ -1,6 +1,8 @@
-# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.9.0-greenfield`)
+# AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.9.5-greenfield`)
 
-**Hiện hành `0.9.0` (2026-12-17).** [Điều phối Client](../docs/backend/CLIENT-ROUTE-POLICY.md): hai atom mới `L2_domain/route_policy` và `L2_domain/draft_ops_route_policy`; schema/snapshot lưu chính sách theo client × loại request, selector áp alias → lịch → assignment. Generic `/ops` và CLI `draft route-policy` cùng quyền assign. Identity bất biến bảo vệ commit/undo khi ID client được tái sử dụng. Các ghi chú phiên bản bên dưới là lịch sử.
+**Hiện hành `0.9.9` (2026-12-21).** UI bỏ hai dòng gợi ý dưới switch phạm vi trong Inspector; backend, draft và API định tuyến không đổi.
+
+**Bản trước `0.9.2` (2026-12-20).** Phiên bản đồng bộ với UI thẻ leg dùng icon + tooltip; backend/CLI và API định tuyến không đổi. Nền tảng Routing Studio `0.9.1` bên dưới giữ nguyên.
 
 **Phiên bản hiện hành `0.8.38` (2026-12-16).** [HTTP403 client_not_allowed theo Error Script](../docs/investigations/cases/INV-20261216-007-xing8-client-not-allowed.md): classifier giữ `4xx/client_not_allowed`, không ép hành động; guard stream và adapter đệm cũ giữ bảng `4xx`/custom rule cho HTTP403 trước SSE. `standard` dừng403, giữ không tự tăng streak/phạt key, giới hạn và terminal guards.
 

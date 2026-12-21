@@ -15,7 +15,7 @@ describe("<nh-error-script-dialog> (§P)", () => {
     document.body.innerHTML = "";
   });
 
-  it("renders native <nh-dialog>, 7 error classes, preset segmented, and step chips in Light DOM", async () => {
+  it("renders native <nh-dialog>, 7 error classes, preset chooser, always-visible tester, and step chips in Light DOM", async () => {
     const el = document.createElement("nh-error-script-dialog") as NhErrorScriptDialog;
     el.setAttribute("leg-id", "A-1");
     el.open = true;
@@ -30,6 +30,12 @@ describe("<nh-error-script-dialog> (§P)", () => {
     expect(el.querySelectorAll("[data-error-class]").length).toBe(7);
     expect(el.querySelector('[data-error-class="turn_limit"]')).not.toBeNull();
     expect(el.querySelector(".nh-esd__chip--stop")).not.toBeNull();
+    const chooser = el.querySelector<HTMLSelectElement>(".nh-esd__library select")!;
+    expect(Array.from(chooser.options).map((o) => o.value)).toEqual([
+      "builtin:standard", "builtin:persistent", "builtin:fail_fast",
+    ]);
+    expect(chooser.value).toBe("builtin:standard");
+    expect(el.querySelector("[data-rule-tester]")).not.toBeNull();
   });
 
   it("validates terminal steps, blocks saving invalid chains, and emits save-script when valid", async () => {
@@ -79,28 +85,33 @@ describe("<nh-error-script-dialog> (§P)", () => {
     addPopover.dispatchEvent(new CustomEvent("nh-popover-select", { detail: { id: "stop" }, bubbles: true }));
     await settleDialog(el);
 
-    const seg = el.querySelector("nh-segmented")!;
-    expect(seg.querySelector(".nh-segmented__hint")?.textContent?.trim()).toBe("Đang tùy chỉnh thủ công");
-    let radios = Array.from(seg.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
-    expect(radios.every((r) => r.getAttribute("aria-checked") === "false")).toBe(true);
+    const chooser = el.querySelector<HTMLSelectElement>(".nh-esd__library select")!;
+    const choose = async (value: string) => {
+      chooser.value = value;
+      chooser.dispatchEvent(new Event("change", { bubbles: true }));
+      await settleDialog(el);
+    };
+    expect(chooser.value).toBe("draft");
+    expect(el.querySelector(".nh-esd__library-state")?.textContent?.trim()).toBe("Đang chỉnh sửa");
 
-    // Click "Chuẩn" -> confirmation banner appears
-    radios[0]!.click();
+    // Chọn "Chuẩn" khi đang sửa dở -> hiện xác nhận, chưa đổi lựa chọn.
+    await choose("builtin:standard");
     await settleDialog(el);
     expect(el.querySelector(".nh-esd__confirm-preset")).not.toBeNull();
+    expect(chooser.value).toBe("draft");
 
-    // Click "Giữ lại" -> banner closes, custom stays unselected
+    // Giữ lại -> đóng xác nhận, bản nháp tùy chỉnh còn nguyên.
     const keepBtn = Array.from(el.querySelectorAll<HTMLElement>(".nh-esd__confirm-preset nh-button")).find(
       (b) => b.getAttribute("label") === "Giữ lại",
     )!;
     keepBtn.querySelector("button")!.click();
     await settleDialog(el);
     expect(el.querySelector(".nh-esd__confirm-preset")).toBeNull();
-    radios = Array.from(seg.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
-    expect(radios.every((r) => r.getAttribute("aria-checked") === "false")).toBe(true);
+    expect(chooser.value).toBe("draft");
+    expect((el as any)._dirty).toBe(true);
 
-    // Click "Chuẩn" again -> banner MUST appear again, then click "Áp dụng preset"
-    radios[0]!.click();
+    // Chọn lại "Chuẩn" -> vẫn phải xác nhận, rồi "Áp dụng preset" mới thay bản nháp.
+    await choose("builtin:standard");
     await settleDialog(el);
     expect(el.querySelector(".nh-esd__confirm-preset")).not.toBeNull();
     const applyBtn = Array.from(el.querySelectorAll<HTMLElement>(".nh-esd__confirm-preset nh-button")).find(
@@ -110,9 +121,12 @@ describe("<nh-error-script-dialog> (§P)", () => {
     await settleDialog(el);
 
     expect(el.querySelector(".nh-esd__confirm-preset")).toBeNull();
-    radios = Array.from(seg.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
-    expect(radios[0]!.getAttribute("aria-checked")).toBe("true");
-    expect(seg.querySelector(".nh-segmented__hint")).toBeNull();
+    expect(chooser.value).toBe("builtin:standard");
+    expect(el.querySelector(".nh-esd__library-state")?.textContent?.trim()).toBe("Đang dùng: Chuẩn");
+    expect((el as any)._dirty).toBe(false);
+    expect((el as any)._draftScript["5xx"]).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ action: "stop" })]),
+    );
   });
 
   it("immediately switches non-dirty custom dialog to Chuẩn without confirm banner and emits preset='standard'", async () => {
@@ -131,14 +145,15 @@ describe("<nh-error-script-dialog> (§P)", () => {
     document.body.appendChild(el);
     await settleDialog(el);
 
-    const radios = Array.from(el.querySelectorAll<HTMLButtonElement>('nh-segmented [role="radio"]'));
-    expect(radios.every((r) => r.getAttribute("aria-checked") === "false")).toBe(true);
-
-    radios[0]!.click();
+    const chooser = el.querySelector<HTMLSelectElement>(".nh-esd__library select")!;
+    expect(chooser.value).toBe("draft");
+    chooser.value = "builtin:standard";
+    chooser.dispatchEvent(new Event("change", { bubbles: true }));
     await settleDialog(el);
 
     expect(el.querySelector(".nh-esd__confirm-preset")).toBeNull();
-    expect(radios[0]!.getAttribute("aria-checked")).toBe("true");
+    expect(chooser.value).toBe("builtin:standard");
+    expect(el.querySelector(".nh-esd__library-state")?.textContent?.trim()).toBe("Đang dùng: Chuẩn");
 
     const saved = vi.fn();
     el.addEventListener("save-script", (e) => saved((e as CustomEvent).detail));
@@ -249,18 +264,12 @@ describe("<nh-error-script-dialog> (§P)", () => {
     expect(row429.textContent).toContain("RA");
     expect(row429.textContent).toContain("≥3");
 
-    // 3. Open Rule Tester (Thử nhanh) and test HTTP 403 + "cloudflare" -> matches custom rule #1
-    const testerBtn = Array.from(el.querySelectorAll<HTMLButtonElement>(".nh-esd__tool-btn")).find((b) =>
-      b.textContent?.includes("Thử nhanh"),
-    )!;
-    testerBtn.click();
-    await settleDialog(el);
-
+    // 3. Rule Tester (Thử nhanh) luôn hiển thị cạnh các lớp lỗi; thử HTTP 403 + "cloudflare" -> khớp custom rule #1.
     const tester = el.querySelector("[data-rule-tester]")!;
     const statusInput = tester.querySelector<HTMLInputElement>('input[aria-label="Mã HTTP thử nghiệm"]')!;
     statusInput.value = "403";
     statusInput.dispatchEvent(new Event("input"));
-    const bodyInput = tester.querySelector<HTMLInputElement>('input[aria-label="Nội dung response thử nghiệm"]')!;
+    const bodyInput = tester.querySelector<HTMLTextAreaElement>('textarea[aria-label="Nội dung response thử nghiệm"]')!;
     bodyInput.value = "Blocked by Cloudflare WAF";
     bodyInput.dispatchEvent(new Event("input"));
     await settleDialog(el);

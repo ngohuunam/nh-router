@@ -13,7 +13,7 @@ Passed: 33/33 (P09, ngoại tuyến)
 
 P09 dùng chung `StreamDelivery` từ L0 với SQLite, giữ đường import cũ và hỗ trợ xuất object JSON qua `as_dict()`.
 
-Parse strict NH_SESSION_CONTINUITY JSON into immutable client settings. Validate identifiers, finite positive deadlines, reserve, transport margin and dispatch limits. Provider and leg attempt caps only tighten a request. Reject invalid data before IO.
+Parse strict NH_SESSION_CONTINUITY JSON into immutable client settings. Validate identifiers, finite positive deadlines, reserve, transport margin and optional explicit dispatch limits. No implicit dispatch ceiling is applied. Reject invalid data before IO.
 
 0.8.1 contract: no matching environment profile defaults to disabled. `client_idle_timeout_s` may be null. A stored profile replaces client defaults without changing operator caps. `load_continuity_object` rejects non-object, duplicate keys and non-finite JSON without echoing input.
 

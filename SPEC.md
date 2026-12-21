@@ -1,8 +1,26 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.9.0` (`v0.9.0-greenfield`)
+**Phiên bản:** `0.9.9` (`v0.9.9-greenfield`)
 
-**Cập nhật:** `2026-12-17`.
+**Cập nhật:** `2026-12-21`.
+
+**Bản vá 0.9.9.** Gỡ hai dòng gợi ý dưới switch **Trên dây này** và **Toàn hệ thống** trong Inspector để giao diện gọn hơn; giữ nhãn và thao tác switch.
+
+**Bản vá 0.9.8.** Routing Studio Inspector được thu gọn theo tab Cổng / Giới hạn / Chẩn đoán: hai switch phạm vi nằm cạnh nhau, cảnh báo key thu vào disclosure, mỗi tab chỉ hiện nhóm thông tin cần thiết và bố cục mobile giữ các thao tác gọn.
+
+**Bản vá 0.9.7.** Routing Studio Inspector cho phép chọn model từ những model đã cấu hình cho cùng provider, tìm kiếm trong danh sách và truy cập tối đa ba model gần đây lưu theo user. Chọn model cập nhật draft và chỉ có hiệu lực sau khi Áp dụng; không gọi model thật để dò và không thêm endpoint/API.
+
+**Bản vá 0.9.6.** Bỏ cap ngầm 6 lần thử mỗi leg / 24 dispatch mỗi request khỏi Error Script và mô phỏng. `max_dispatches` mặc định không đặt giới hạn; giá trị dương do operator cấu hình vẫn được lưu và áp dụng. Hạn thời gian request, disconnect và ranh giới commit vẫn có hiệu lực. Panel Kịch bản xử lý lỗi dùng bố cục hai cột `dir-3`, Thử nhanh luôn hiển thị và bổ sung **Xóa kịch bản** cho thư viện đã lưu (xác nhận trong panel, giữ bản nháp đang sửa); không đổi API định tuyến hay mặc định backend.
+
+**Bản vá 0.9.5.** Thư viện Error Script tên riêng và mặc định tạo leg mới lưu local theo user/trình duyệt; không đổi leg hiện hữu/nhân bản hoặc mặc định CLI/backend.
+
+**Bản vá 0.9.4.** Form tạo/sửa leg hiển thị bảng kịch bản Error Script theo đủ 7 lớp lỗi và preset; dialog dùng chung cho phép sửa chi tiết rồi lưu preset cùng script vào catalog.
+
+**Bản vá 0.9.3.** Inspector của leg trong [Routing Studio](docs/design/UI-SPEC.md#10-trang-routing-studio) có nút **Kiểm tra model**: gửi một lượt gọi thật tối thiểu tới model của leg đang chọn qua endpoint mới `POST /api/legs/{leg_id}/check-model` (quyền `CATALOG_MUTATE`, body `{cred_id?, timeout?}`), hiển thị phản hồi, thời gian, protocol và key đã dùng. Hỗ trợ OpenAI Chat, OpenAI Responses, Anthropic, Gemini v1beta và Codex OAuth SSE; lỗi được khử secret. Không ghi DB, không đổi trạng thái/cooldown/last_ping của credential, không đổi thứ hạng định tuyến. Atom mới: `L3_protocol_bridge/upstream_model_probe`, `L4b_http/http_catalog_model_check`.
+
+**Bản vá 0.9.2.** [Thẻ leg](docs/design/UI-SPEC.md#10-trang-routing-studio) thay chip chữ năng lực (TEXT/TOOL/VISION/IMAGE/VIDEO) bằng icon nhỏ trong `nh-popover` tooltip; trạng thái cooldown, tạm dừng, cổng chặn, lỗi chuyển thành icon + tooltip, giữ số liệu 24h dạng chữ cho leg active. Chỉ sửa UI/vendor `nh-ui`, không đổi backend, CLI hay API định tuyến.
+
+**Bản vá 0.9.1.** Routing Studio có tìm kiếm theo dây/leg/provider/model, lane đóng/mở độc quyền, ghim lane theo người dùng, sắp xếp lane và lưới fallback compact qua bản nháp hiện hữu. Không đổi API định tuyến.
 
 **Tính năng 0.9.0.** [Điều phối Client](docs/backend/CLIENT-ROUTE-POLICY.md): mỗi client × loại request có nhiều quy tắc chọn dây theo model alias hoặc giờ hằng ngày. Thứ tự alias → lịch → assignment mặc định; ưu tiên lớn trước, hòa giữ thứ tự. Alias chọn toàn dây và giữ thứ tự leg; model upstream lấy từ leg. UI Clients, CLI và generic draft ops dùng chung validate/diff/commit/undo và snapshot bất biến. Xóa client dọn chính sách; identity bất biến ngăn draft/undo cũ áp lại policy lên client tái tạo cùng ID. Các guard cache, issuer và Error Script hiện hữu vẫn áp dụng.
 

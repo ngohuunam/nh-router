@@ -163,6 +163,10 @@ def set_attribute(
         try:
             if anorm == "enabled":
                 fields["enabled"] = _parse_bool(val)
+            elif anorm == "model_id":
+                if not isinstance(val, str) or not val.strip():
+                    raise RoutingRepoError("model_id must be a non-empty string")
+                fields[anorm] = val.strip()
             elif anorm in CAPABILITY_KEYS:
                 cval = json.loads(val) if isinstance(val, str) and val.strip().startswith("{") else val
                 cmode = str(cval.get("mode") if isinstance(cval, Mapping) else cval).strip().lower()

@@ -374,7 +374,7 @@ def test_tier5_gate_nan_time_window_and_falsy_supported_zero_blocked(app_client,
     assert val["valid"] is False and val["errors"]
 
 
-def test_tier5_error_script_caps_24_total_and_oauth_reauth_required(app_client, mock_upstream) -> None:
+def test_tier5_error_script_beyond_24_dispatches_and_oauth_reauth_required(app_client, mock_upstream) -> None:
     prov = seed_provider_http(app_client, name="ErrCapProv", prefix="EC", base_url=mock_upstream.base_url)
     pid = extract_id(prov, "provider")
     leg_ids: list[str] = []
@@ -405,17 +405,17 @@ def test_tier5_error_script_caps_24_total_and_oauth_reauth_required(app_client, 
             },
         )
 
-    # (a) 5 legs x 6 per-leg cap hits MAX_TOTAL_ATTEMPTS=24 and terminates cleanly at 502
+    # (a) Each leg follows its 10 retries and next_leg action; no implicit attempt cap truncates the chain.
     sim = app_client.post(
         f"/api/routing/drafts/{did}/simulate",
         json={
             "template_id": tid,
-            "simulated_failures": [{"leg_id": lid, "error_class": "5xx", "repeat": 10} for lid in leg_ids],
+            "simulated_failures": [{"leg_id": lid, "error_class": "5xx", "repeat": 11} for lid in leg_ids],
         },
     )
     assert sim.status_code == 200
     assert sim.json()["final_status"] == 502
-    assert len(sim.json()["steps"]) == 24
+    assert len(sim.json()["steps"]) == 55
 
     # (b) Commit 2-leg subset (OAuth L0 -> API key L1), return 401 on L0 -> reauth_required + failover to L1
     commit_routing_ops_http(

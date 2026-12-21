@@ -4,6 +4,69 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [Unreleased]
 
+## [0.9.9] — 2026-12-21
+
+- Bỏ hai dòng gợi ý dưới switch **Trên dây này** và **Toàn hệ thống** trong Routing Studio Inspector để gọn giao diện; giữ nguyên nhãn và hành vi.
+- Không đổi API định tuyến hoặc hành vi draft/backend.
+
+## [0.9.8] — 2026-12-21
+
+- Thu gọn Routing Studio Inspector theo hướng B: hai switch phạm vi cạnh nhau, nhóm key lỗi dùng disclosure và nội dung chia tab Cổng / Giới hạn / Chẩn đoán.
+- Giữ thao tác hiện có trong tab Chẩn đoán; bố cục tab và nút điều khiển đáp ứng màn hình hẹp, vùng chạm touch đạt 44px.
+- Không đổi API định tuyến hoặc hành vi draft/backend.
+- Kiểm chứng: Router UI `54 files / 291 tests` PASS; `npm run build` PASS (`227 modules`); `tests/test_design_spec.py` `15 passed`. Chưa kiểm tra trực quan bằng Chromium trên bundle production.
+
+## [0.9.7] — 2026-12-21
+
+- Routing Studio Inspector cho phép đổi model của leg từ danh sách model đã khai báo ở các leg cùng provider; tìm kiếm trong danh sách và có tối đa ba model dùng gần đây theo từng user.
+- Việc chọn model chỉ cập nhật bản nháp; cấu hình định tuyến chỉ thay đổi sau khi bấm Áp dụng. Không gọi upstream để dò model và không thêm endpoint/API.
+- Thêm hồi quy UI cho danh sách, lọc và model gần đây; backend kiểm chứng `model_id` được xác thực, giữ trong draft và ghi catalog khi commit.
+
+## [0.9.6] — 2026-12-20
+
+- Bỏ cap ngầm 6 lần thử/leg và 24 dispatch/request. Error Script quyết định retry/failover/stop; mặc định tiếp tục tới khi script dừng hoặc cạn leg/credential khả dụng. `max_dispatches` tường minh, deadline, disconnect và commit guards vẫn có hiệu lực.
+- Đồng bộ lưu/đọc override continuity để chấp nhận `max_dispatches` lớn hơn 24; kiểm thử mô phỏng và MockTransport vượt 24 lượt.
+- Routing Studio Inspector chuyển sang bố cục tab **Cổng / Giới hạn / Chẩn đoán**. Phần nhận diện leg, trạng thái và hai công tắc phạm vi luôn hiển thị; các thao tác hiện có vẫn giữ nguyên.
+- Tab dùng nút native, `role="tablist"` / `role="tab"` / `role="tabpanel"`, `aria-selected`, điều hướng mũi tên trái/phải và bố cục mobile xếp dọc.
+- Thiết kế lại panel **Kịch bản xử lý lỗi** theo phương án `dir-3`: thanh thư viện gom chọn kịch bản có sẵn/của tôi, đặt tên, mặc định và xóa; desktop chia hai cột danh sách 7 lớp lỗi + **Thử nhanh** luôn hiển thị, mobile xếp dọc, chân dialog dính hiển thị trạng thái hợp lệ và nút lưu. Đổi kịch bản khi đang sửa dở hỏi xác nhận; thông báo lỗi cũ được xóa khi đổi hoặc sửa tiếp, không dính sang bản mới.
+- Thêm **Xóa kịch bản** trong thư viện local: nút chỉ bật khi đang dùng một kịch bản đã lưu và host cung cấp `remove`; xác nhận ngay trong panel, `Giữ lại` không đổi gì, `Xóa khỏi thư viện` gỡ tên khỏi danh sách nhưng giữ bản nháp/script đang sửa và không đóng dialog. Mặc định cho leg mới là bản chụp độc lập, không bị xóa theo tên; không xóa kịch bản có sẵn, không ghi catalog hay draft Studio.
+- Cập nhật vendor `@nh/router-ui`, compatibility test theo control native thay segmented và cây thử nhanh luôn hiển thị. Không đổi API định tuyến, catalog, schema hay mặc định backend/CLI.
+- Kiểm chứng: `nh-ui` `35 files / 160 tests` PASS; Router UI `54 files / 289 tests` PASS (lượt full đầu lỗi một ca timing có sẵn ở `client-route-policy.test.ts:65`, chạy riêng `6/6` PASS; chạy lại toàn bộ PASS `54 files / 289 tests`; test hồi quy dialog mới `7/7` PASS); `npm run build` PASS (`227 modules`), `tests/test_design_spec.py` `15 passed`. Playwright Chromium trên bundle production kiểm 4/4 cấu hình `1440×1100`/`390×844` × sáng/tối: chọn/lưu/mặc định/trùng tên, sửa dở rồi Giữ lại/Mở kịch bản, xóa khi Giữ lại/Xóa khỏi thư viện; không lỗi JavaScript, không tràn ngang, không ghi API, mobile control tương tác cao `44px`. Ảnh, log và script: `artifacts/error-script-panel-dir3-qa/`. Giữ `TESTED` cho nhà cung cấp editor vì nợ trần dòng kế thừa; chưa kiểm screen reader thật/forced-colors.
+- Không đổi API định tuyến, draft, hành vi Error Script hoặc kiểm tra model.
+
+## [0.9.5] — 2026-12-20
+
+- Editor Error Script tại Studio và form Leg có **Lưu thành tên riêng**, danh sách nạp kịch bản đã lưu và **Đặt làm mặc định** cho leg mới.
+- Thư viện và mặc định lưu theo user trong trình duyệt. Không thay đổi leg hiện có, script của leg nhân bản hoặc mặc định backend/CLI; không đóng editor hay tự lưu draft leg khi lưu thư viện.
+- Chặn script sai, tên trống/trùng và báo lỗi storage. Modern Web Guidance: native controls có label/status, flex-wrap và mục tiêu chạm 44px trên pointer coarse.
+- Kiểm chứng: thư viện `35 files / 159 tests`, typecheck/build/catalog/fixtures/pack và artifact/boundary/index guards PASS; Router `54 files / 288 tests`, build `227 modules`, đặc tả/version `15 passed`. Playwright Chromium trên bundle production đạt 4/4 cấu hình `1440px`/`390px` × sáng/tối: lưu/nạp tên, trùng tên, đặt mặc định, đóng editor không lưu leg, mở `+ Leg` mới nhận kịch bản và giữ sau reload; không lỗi JavaScript/tràn ngang, control mobile `44px`. Ghi nhận và chặn request ghi catalog/draft. Chưa kiểm screen reader thật/forced-colors; live backend vẫn `0.9.4` cho tới restart, refresh Web nhận bundle `0.9.5`.
+
+## [0.9.4] — 2026-12-20
+
+- Form tạo/sửa leg hiển thị bảng tóm tắt Error Script theo 7 lớp lỗi và chuỗi hành động của preset đang chọn. Có thể đổi preset, mở trình sửa dùng chung để tùy chỉnh từng lớp, rồi lưu cả `error_script_preset` và `error_script` vào catalog; leg sao chép giữ lại script nguồn.
+- Cập nhật UI-SPEC; không đổi API định tuyến hay mặc định của backend.
+- Kiểm chứng: Vitest `53 files / 287 tests` PASS; `npm run build` PASS (`225 modules`, bundle `0.9.4`); `python -m pytest -q tests/test_design_spec.py` `15 passed`. Chưa kiểm tra trực quan trên browser live.
+
+## [0.9.3] — 2026-12-20
+
+- Inspector của leg trong Routing Studio có nút **Kiểm tra model**: gửi một lượt gọi thật tối thiểu tới model của leg đang chọn và hiển thị phản hồi, thời gian, protocol, key đã dùng hoặc lỗi đã khử secret. Hỗ trợ OpenAI Chat, OpenAI Responses, Anthropic, Gemini v1beta và Codex OAuth SSE; nút khoá khi đang chạy, kết quả xoá khi chọn leg khác, vùng kết quả `role="status" aria-live="polite"`. Có thể tốn token; không ghi DB, không đổi trạng thái/cooldown/last_ping của credential hay thứ hạng định tuyến.
+- Thêm `POST /api/legs/{leg_id}/check-model` (body `{cred_id?, timeout?}`, quyền `CATALOG_MUTATE`): chọn credential `cred_id` chỉ định hoặc key active hạng cao nhất; timeout mặc định 30 giây, tối đa 300 giây; phản hồi giới hạn 5 MiB, không follow redirect, lỗi upstream trả HTTP 200 với `ok:false`.
+- Atom mới: `L3_protocol_bridge/upstream_model_probe` (`197` dòng, `Tx: none`) và `L4b_http/http_catalog_model_check` (`89` dòng, `Tx: none`); `http_catalog` include router mới. Không đổi DDL, không đổi API định tuyến.
+- Kiểm chứng: `python -m pytest -q tests/atoms/test_L3_upstream_model_probe.py tests/atoms/test_L4b_http_catalog_model_check.py` `9 passed`; `tests/test_design_spec.py` + 2 test atom `24 passed`; `tests/atoms/test_arch_guard.py` B1–B9 PASS, `test_b10_ui_untouched` FAIL vì cây `ui/` đã dirty (có sửa UI trong phiên); Vitest `53 files / 286 tests` PASS; `npm run build` PASS (`225 modules`, bundle `0.9.3`). Chưa gọi upstream thật và chưa kiểm trình duyệt thật; backend đang chạy cần restart để nhận endpoint mới.
+
+## [0.9.2] — 2026-12-20
+
+- Thẻ leg trong Routing Studio: chip năng lực TEXT/TOOL/VISION/IMAGE/VIDEO đổi từ nhãn chữ sang icon 12px (lucide `type`, `wrench`, `eye`, `image`, `video`); năng lực bị cổng chặn thêm gạch chéo đỏ thay cho chữ "✕ TOOL". Di chuột hoặc focus trigger mở `nh-popover` tooltip nêu tên năng lực và trạng thái hỗ trợ; `aria-label` giữ đầy đủ cho trình đọc màn hình.
+- Các notice cooldown, tạm dừng/bị bỏ qua, cổng chặn và lỗi 15 phút chuyển thành icon + tooltip thay cho dòng chữ dưới thẻ; chỉ còn số liệu 24h dạng chữ ở thẻ active. Thay đổi nằm trong `nh-ui` (`@nh/router-ui`), router chỉ cập nhật vendor tgz, compatibility entry, test và tài liệu. Không đổi backend, CLI hay API định tuyến.
+- Kiểm chứng: `npx vitest run` `52 files / 282 tests` PASS (lần chạy đầu có 1 flake thời gian ở `client-route-policy.test.ts:65`, chạy lại file đó 6/6 PASS và full suite lần 2 xanh); `npm run build` PASS (`225 modules`, bundle nhúng `0.9.2`); `python -m pytest -q tests/test_design_spec.py` `15 passed`; Playwright Chromium trên `ui/dist` production: Studio thật có `111` thẻ leg, hover/focus trigger mở tooltip, `aria-label` đủ 5 năng lực, mobile `390px` vùng chạm `44×44`, `scrollWidth = 390`, không lỗi console. Ảnh và log: `artifacts/leg-card-icon-qa/`. Backend live vẫn `0.9.1` (badge `BE v0.9.1 ≠ UI v0.9.2`) cho tới khi restart; chưa kiểm screen reader thật/forced-colors.
+
+## [0.9.1] — 2026-12-19
+
+- Thiết kế lại Routing Studio theo hướng A: chỉ mở một lane để giảm chiều cao, tìm nhanh tên/ID leg, provider, model hoặc dây, ghim lane thường dùng và sắp xếp lane trong nhóm ghim/chưa ghim.
+- Thu gọn thẻ fallback thành lưới tự xuống dòng, đánh số thứ tự rõ ràng; kéo từ tay nắm trên desktop, có nút lên/xuống cho bàn phím và màn hình cảm ứng. Mọi thay đổi thứ tự đi qua draft hiện hữu; cần Áp dụng để có hiệu lực.
+- Lưu lane ghim và lane đang mở theo user trong UI state cục bộ. API định tuyến không đổi.
+- Kiểm chứng: Vitest `52 files / 281 tests` PASS; `npm run build` PASS (`224 modules`, bundle `0.9.1`); `tests/test_design_spec.py` `15 passed`; `git diff --check` sạch. Chromium headless kiểm tra Studio live ở desktop `1440px` và mobile `390px`: tìm kiếm, mở/chọn đúng lane/leg; ghim lane và kéo leg cập nhật đúng thứ tự trong draft; đổi vị trí lane ghim tạo draft rồi Hủy để khôi phục cấu hình; mobile không tràn ngang, ẩn tay nắm kéo cảm ứng; không có lỗi JavaScript. Backend live `/health` vẫn `0.9.0`, còn bundle Web đang phục vụ `0.9.1`.
+
 - Điều tra [INV-20261216-009](docs/investigations/cases/INV-20261216-009-tray-health-flapping.md): đúng triệu chứng chấm System Tray xanh sang cam. Một health miss400ms làm child còn sống thành `starting`/ngoại tuyến; client mới mỗi poll nạp CA dù HTTP loopback. 1/20 snapshot cam nhưng20/20 đối chứng200;12mẫu tách pha client702,7–1502,7ms, HTTP3,6–126,9ms. Chỉ tài liệu, chưa sửa source/live.
 - Đính chính [khảo sát UI SSE bổ sung](docs/investigations/cases/INV-20261216-008-frontend-sse-disconnections.md): xuất phát từ hiểu nhầm đối tượng, không dùng làm nguyên nhân Tray. Các probe pending120s là phát hiện FE riêng; số đo health/ticket cũ gồm cả tạo client, chưa chứng minh server chậm.
 

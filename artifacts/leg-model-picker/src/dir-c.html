@@ -1,0 +1,41 @@
+        <div class="model-block model-block--c">
+          <div class="field-label-row">
+            <span class="field-label">Model hiện tại</span>
+            <span class="field-hint">Của OpenRouter Free</span>
+          </div>
+          <div class="model-summary model-summary--c">
+            <span class="model-mark" id="currentMark" aria-hidden="true">Z</span>
+            <span class="model-summary__text">
+              <strong id="currentModelName">GLM 5.3</strong>
+              <span class="model-id" id="currentModelId">z-ai/glm-5.3:free</span>
+            </span>
+            <span class="in-use-tag">Đang dùng</span>
+          </div>
+
+          <div class="recent-head">
+            <h3>Gần đây</h3>
+            <button class="text-btn" type="button" id="toggleAllModels" aria-expanded="false" aria-controls="allModelsPanel">
+              <span id="toggleAllLabel">Xem tất cả 12</span>
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+          <div class="quick-models" id="quickModels" role="group" aria-label="Model dùng gần đây"></div>
+
+          <div class="all-models-panel" id="allModelsPanel" hidden>
+            <div class="c-panel-head">
+              <strong>Tất cả model</strong>
+              <button class="icon-btn" type="button" id="closeAllModels" aria-label="Đóng danh sách model">
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+            <div class="c-search">
+              <label for="cSearch">Tìm trong tất cả model</label>
+              <div class="search-field">
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.2" stroke="currentColor" stroke-width="1.5"/><path d="m10.3 10.3 2.8 2.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                <input id="cSearch" type="search" placeholder="Tên model, model ID hoặc hãng" autocomplete="off" autocapitalize="none" spellcheck="false" aria-controls="cList">
+              </div>
+            </div>
+            <div class="c-count" id="cCount" role="status">12 model · dữ liệu mẫu</div>
+            <ul class="c-list" id="cList" role="listbox" aria-label="Tất cả model của OpenRouter Free"></ul>
+          </div>
+        </div>

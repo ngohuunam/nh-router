@@ -1,5 +1,8 @@
+import { errorScriptLibrary } from "../lib/error-script-library";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
+import "./screen-studio.css";
 import { ApiError, apiGet, apiPatch, apiPost } from "../api/client";
 import "../components/common/badge";
 import "../components/common/button";
@@ -51,7 +54,7 @@ import {
 } from "./screen-studio-chain";
 import { renderStudioDialogs } from "./screen-studio-dialogs";
 import { defaultTimeWindows, timeWindowsToWire, validateTimeWindows } from "./screen-studio-time-lock";
-import { handleChainItemPointerDown } from "./screen-studio-drag";
+import { handleChainItemPointerDown, handleLanePointerDown } from "./screen-studio-drag";
 
 interface StudioLeg {
   id: string;
@@ -100,6 +103,18 @@ interface StudioCacheData {
   providersTurnMap: Record<string, { max?: number | null; allow?: number | null; scope?: TurnLimitScope }>;
 }
 
+interface ModelCheckView {
+  legId: string;
+  phase: "running" | "ok" | "error";
+  reply?: string;
+  error?: string;
+  latencyMs?: number;
+  credLabel?: string;
+  protocol?: string;
+}
+
+type InspectorTab = "gates" | "limits" | "diagnostics";
+
 const CAP_KEYS: Array<NhLegCapChip["key"]> = ["TEXT", "TOOL", "VISION", "IMAGE", "VIDEO"];
 
 @customElement("nh-screen-studio")
@@ -122,6 +137,10 @@ export class NhScreenStudio extends LitElement {
   @state() private loading = true;
   @state() private error = "";
   @state() private busy = false;
+  @state() private modelCheck: ModelCheckView | null = null;
+  @state() private modelListOpen = false;
+  @state() private modelSearch = "";
+  @state() private inspectorTab: InspectorTab = "gates";
   @state() private scriptDlgOpen = false;
   @state() private createName = "";
   @state() private cloneSourceId = "";
@@ -137,6 +156,12 @@ export class NhScreenStudio extends LitElement {
   @state() private simTurnRequests = "";
   @state() private simTurnLimitScope: TurnLimitScope = "turn";
   @state() private simResult: Record<string, unknown> | null = null;
+  @state() private searchQuery = "";
+  @state() private favoriteTplIds: string[] = [];
+  @state() private openTplId = "";
+  @state() private orderMessage = "";
+  @state() private reordering = false;
+  private _openRestored = false;
 
   private _dragCleanup: (() => void) | null = null;
   private _ready = createReadyLatch();
@@ -178,12 +203,22 @@ export class NhScreenStudio extends LitElement {
   }
 
   protected willUpdate(changed: PropertyValues) {
+    if (changed.has("selectedLegId")) {
+      this.modelListOpen = false;
+      this.modelSearch = "";
+    }
     if (this.focusLegId && (changed.has("focusLegId") || !this._hasData)) {
       this.selectedLegId = this.focusLegId;
       this.selectedTplId = "";
       this.selectedChainNode = null;
       this.hookDraft = null;
       if (this._hasData) this._validateSelection();
+      const owner = this._templates().find((t) => getChainItems(t).some((it) => it.type === "leg" && it.leg_id === this.focusLegId));
+      if (owner) this.openTplId = owner.id;
+    }
+    if ((changed.has("selectedLegId") || changed.has("focusLegId"))
+      && this.modelCheck && this.modelCheck.legId !== this.selectedLegId) {
+      this.modelCheck = null;
     }
   }
 
@@ -204,7 +239,14 @@ export class NhScreenStudio extends LitElement {
     this.selectedChainNode = node && typeof node.tplId === "string"
       && typeof node.index === "number" && Number.isInteger(node.index) && node.index >= 0
       ? { tplId: node.tplId, index: node.index } : null;
+    this.modelListOpen = false;
+    this.modelSearch = "";
     this.hookDraft = null;
+    this.favoriteTplIds = Array.isArray(saved?.favoriteTplIds)
+      ? saved.favoriteTplIds.filter((id): id is string => typeof id === "string") : [];
+    this.openTplId = typeof saved?.openTplId === "string" ? saved.openTplId : "";
+    this._openRestored = typeof saved?.openTplId === "string";
+    this.searchQuery = "";
   }
 
   private _saveSelection(): void {
@@ -213,7 +255,38 @@ export class NhScreenStudio extends LitElement {
       legId: this.selectedLegId,
       tplId: this.selectedTplId,
       chainNode: this.selectedChainNode,
+      ...(this.favoriteTplIds.length ? { favoriteTplIds: this.favoriteTplIds } : {}),
+      ...(this._openRestored ? { openTplId: this.openTplId } : {}),
+      ...(readUserUiState(this._selectionUserId).studio?.recentModelsByProvider
+        ? { recentModelsByProvider: readUserUiState(this._selectionUserId).studio?.recentModelsByProvider }
+        : {}),
     } }, this._selectionUserId);
+  }
+
+  private _modelsForProvider(leg: StudioLeg): string[] {
+    return [...new Set(this.legs
+      .filter((item) => item.provider_id === leg.provider_id)
+      .map((item) => this._effectiveLeg(item.id)?.model_id || item.model_id)
+      .filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  }
+
+  private _recentModels(providerId: string): string[] {
+    const leg = this.legs.find((item) => item.provider_id === providerId);
+    if (!leg) return [];
+    const saved = readUserUiState(this._selectionUserId).studio?.recentModelsByProvider?.[providerId] ?? [];
+    const configured = new Set(this._modelsForProvider(leg));
+    return saved.filter((modelId) => configured.has(modelId)).slice(0, 3);
+  }
+
+  private async _chooseLegModel(leg: StudioLeg, modelId: string): Promise<void> {
+    this.modelListOpen = false;
+    this.modelSearch = "";
+    if (modelId === (this._effectiveLeg(leg.id)?.model_id || leg.model_id)) return;
+    const appliedToDraft = await this._setLegAttr(leg.id, "model_id", modelId);
+    if (!appliedToDraft) return;
+    const previous = this._recentModels(leg.provider_id).filter((id) => id !== modelId);
+    const recentModelsByProvider = { ...(readUserUiState(this._selectionUserId).studio?.recentModelsByProvider ?? {}), [leg.provider_id]: [modelId, ...previous].slice(0, 3) };
+    patchUserUiState({ studio: { ...readUserUiState(this._selectionUserId).studio, recentModelsByProvider } }, this._selectionUserId);
   }
 
   private _onUserChanged = (): void => {
@@ -221,6 +294,14 @@ export class NhScreenStudio extends LitElement {
     this.scriptDlgOpen = false;
     if (this._hasData) this._validateSelection();
   };
+
+  private _modelSearchId(legId: string): string {
+    return `nh-studio-model-search-${encodeURIComponent(legId)}`;
+  }
+
+  private _selectInspectorTab(tab: InspectorTab): void {
+    this.inspectorTab = tab;
+  }
 
   private _onDraftSync = (e: CustomEvent<ActiveDraftSession | null>) => {
     const prev = this.draft;
@@ -263,6 +344,11 @@ export class NhScreenStudio extends LitElement {
     if (!this.legs.some((l) => l.id === this.selectedLegId)) this.selectedLegId = "";
     const curTpls = this._templates();
     if (!curTpls.some((t) => t.id === this.selectedTplId)) this.selectedTplId = "";
+    if (!this._openRestored || (this.openTplId && !curTpls.some((t) => t.id === this.openTplId))) {
+      this.openTplId = this.selectedChainNode?.tplId || this.selectedTplId
+        || curTpls.find((t) => getChainItems(t).some((it) => it.type === "leg" && it.leg_id === this.selectedLegId))?.id
+        || curTpls[0]?.id || "";
+    }
     if (this.selectedChainNode) {
       const nodeTpl = curTpls.find((t) => t.id === this.selectedChainNode!.tplId);
       const nodeItem = nodeTpl ? getChainItems(nodeTpl)[this.selectedChainNode.index] : undefined;
@@ -312,6 +398,109 @@ export class NhScreenStudio extends LitElement {
   }
 
   private _templates(): DraftTemplate[] { return this.draft?.state.templates ?? this.liveTemplates; }
+
+  private _displayTemplates(): DraftTemplate[] {
+    const tpls = this._templates();
+    return [...tpls.filter((t) => this.favoriteTplIds.includes(t.id)), ...tpls.filter((t) => !this.favoriteTplIds.includes(t.id))];
+  }
+
+  private _openLane(tplId: string): void {
+    this.openTplId = tplId;
+    this._openRestored = true;
+    this._saveSelection();
+  }
+
+  private async _toggleFavorite(tplId: string): Promise<void> {
+    this.favoriteTplIds = this.favoriteTplIds.includes(tplId)
+      ? this.favoriteTplIds.filter((id) => id !== tplId) : [...this.favoriteTplIds, tplId];
+    patchUserUiState({ studio: { ...readUserUiState().studio, favoriteTplIds: this.favoriteTplIds } });
+    await this.updateComplete;
+    [...this.querySelectorAll<HTMLButtonElement>("[data-favorite]")]
+      .find((button) => button.dataset.favorite === tplId)?.focus({ preventScroll: true });
+  }
+
+  private async _moveLane(tplId: string, toIndex: number): Promise<void> {
+    if (this.reordering) return;
+    const shown = this._displayTemplates();
+    const from = shown.findIndex((t) => t.id === tplId);
+    const target = shown[toIndex];
+    if (from < 0 || !target || from === toIndex
+      || this.favoriteTplIds.includes(tplId) !== this.favoriteTplIds.includes(target.id)) return;
+    const slots = shown.filter((t) => this.favoriteTplIds.includes(t.id) === this.favoriteTplIds.includes(tplId));
+    const fromSlot = slots.findIndex((t) => t.id === tplId);
+    const targetSlot = slots.findIndex((t) => t.id === target.id);
+    const moved = [...slots];
+    const [moving] = moved.splice(fromSlot, 1);
+    moved.splice(targetSlot, 0, moving);
+    let index = 0;
+    const order = this._templates().map((t) => slots.some((x) => x.id === t.id) ? moved[index++].id : t.id);
+    this.reordering = true;
+    try {
+      await applyDraftOpWithState("reorder_templates", { template_ids: order }, (prev) => {
+        const byId = new Map(prev.templates.map((t) => [t.id, t]));
+        prev.templates = order.map((id, sort_order) => ({ ...byId.get(id)!, sort_order }));
+        return prev;
+      }, this.version);
+      this.orderMessage = `Dây ${shown[from].name}: vị trí ${toIndex + 1}/${shown.length} · đã lưu vào bản nháp`;
+      await this.updateComplete;
+      [...this.querySelectorAll<HTMLElement>("[data-tpl-id]")]
+        .find((lane) => lane.dataset.tplId === tplId)?.querySelector<HTMLButtonElement>(".nh-studio-lane__handle")?.focus({ preventScroll: true });
+    } catch (err) {
+      pushToast({ variant: "error", title: "Không đổi được thứ tự dây", description: err instanceof Error ? err.message : String(err) });
+    } finally { this.reordering = false; }
+  }
+
+  private _searchResults() {
+    const q = this.searchQuery.trim().toLocaleLowerCase("vi");
+    if (!q) return [];
+    return this._displayTemplates().flatMap((tpl) => {
+      const ids = [...new Set(expandTemplateLegIds(tpl.id, this._templates()))];
+      return ids.flatMap((id) => {
+        const leg = this._effectiveLeg(id);
+        if (!leg) return [];
+        const haystack = [tpl.name, tpl.id, leg.id, leg.name, leg.model_id, this.providersMap[leg.provider_id], leg.provider_id].join(" ").toLocaleLowerCase("vi");
+        if (!q.split(/\s+/).every((word) => haystack.includes(word))) return [];
+        const owner = this._templates().find((t) => t.id === tpl.id && getChainItems(t).some((it) => it.type === "leg" && it.leg_id === id))
+          ?? this._templates().find((t) => getChainItems(t).some((it) => it.type === "leg" && it.leg_id === id));
+        return owner ? [{ tpl, owner, leg }] : [];
+      });
+    });
+  }
+
+  private async _chooseSearchResult(tplId: string, legId: string): Promise<void> {
+    this.selectedTplId = tplId; this.selectedLegId = legId;
+    this.selectedChainNode = null; this.hookDraft = null;
+    this.searchQuery = ""; this._openLane(tplId);
+    await this.updateComplete;
+    const laneWrap = [...this.querySelectorAll<HTMLElement>("[data-tpl-id]")].find((node) => node.dataset.tplId === tplId);
+    const lane = laneWrap?.querySelector("nh-collapsible");
+    await (lane as LitElement | null)?.updateComplete;
+    const card = [...(lane?.querySelectorAll<HTMLElement>("nh-leg-card") ?? [])]
+      .find((node) => node.getAttribute("leg-id") === legId);
+    (card?.querySelector(".nh-leg-card__select-btn") as HTMLElement | null)?.focus();
+  }
+
+  private _renderSearch() {
+    const results = this._searchResults();
+    return html`<search class="nh-studio-search" aria-label="Tìm trong Studio">
+      <label for="studio-search">Tìm leg hoặc dây</label>
+      <div class="nh-studio-search__input"><input id="studio-search" data-studio-search type="search"
+        placeholder="Tên leg, ID, provider, model hoặc tên dây…" autocomplete="off" spellcheck="false"
+        .value=${this.searchQuery} @input=${(e: Event) => { this.searchQuery = (e.target as HTMLInputElement).value; }}
+        @keydown=${(e: KeyboardEvent) => { if (e.key === "Escape") this.searchQuery = ""; }}>
+        <button type="button" data-clear-search @click=${() => { this.searchQuery = ""; this.querySelector<HTMLInputElement>("[data-studio-search]")?.focus(); }}>Xóa tìm</button>
+      </div>
+      <p class="nh-kpi-sub">${this.searchQuery.trim() ? `${results.length} kết quả · chọn để mở đúng dây` : `${this._templates().length} dây · ★ ghim dây thường sửa · kéo tay nắm để đổi thứ tự`}</p>
+      ${this.searchQuery.trim() ? html`<div class="nh-studio-search__results">
+        ${results.length ? html`<ul>${results.map(({ tpl, owner, leg }) => html`<li><button type="button" data-search-leg=${leg.id}
+          @click=${() => void this._chooseSearchResult(owner.id, leg.id)}>
+          <strong>${leg.name || leg.id} <small>${leg.id}</small></strong>
+          <span>${this.providersMap[leg.provider_id] || leg.provider_id} · ${leg.model_id}</span>
+          <small>${tpl.name}${owner.id !== tpl.id ? ` → ${owner.name}` : ""}</small>
+        </button></li>`)}</ul>` : html`<p>Không tìm thấy leg hoặc dây phù hợp.</p>`}
+      </div>` : nothing}
+    </search>`;
+  }
 
   private _effectiveLeg(legId: string): StudioLeg | undefined {
     const base = this.legs.find((l) => l.id === legId);
@@ -415,6 +604,7 @@ export class NhScreenStudio extends LitElement {
     const ok = await this._commitChainItems(tplId, items, "Không di chuyển được mục trong dây");
     if (!ok) return;
     this._remapSelectionAfterMove(tplId, fromIdx, clampedTo);
+    this.orderMessage = `Đã chuyển bước ${fromIdx + 1} tới vị trí ${clampedTo + 1}/${items.length} trong bản nháp`;
   }
 
   private async _addLeg(tplId: string, legId: string): Promise<void> {
@@ -600,7 +790,7 @@ export class NhScreenStudio extends LitElement {
     }
   }
 
-  private async _setLegAttr(legId: string, attr: string, value: unknown): Promise<void> {
+  private async _setLegAttr(legId: string, attr: string, value: unknown): Promise<boolean> {
     try {
       await applyDraftOpWithState(
         "set_attribute",
@@ -619,8 +809,10 @@ export class NhScreenStudio extends LitElement {
         },
         this.version,
       );
+      return true;
     } catch (err) {
       pushToast({ variant: "error", title: "Cập nhật leg thất bại", description: err instanceof Error ? err.message : String(err) });
+      return false;
     }
   }
 
@@ -663,6 +855,64 @@ export class NhScreenStudio extends LitElement {
     } catch (err) {
       pushToast({ variant: "error", title: "Hoàn tác thất bại", description: err instanceof Error ? err.message : String(err) });
     }
+  }
+
+  private async _checkModel(leg: StudioLeg): Promise<void> {
+    if (this.modelCheck?.legId === leg.id && this.modelCheck.phase === "running") return;
+    this.modelCheck = { legId: leg.id, phase: "running" };
+    try {
+      const res = await apiPost<{
+        ok: boolean;
+        reply?: string;
+        error?: string;
+        latency_ms?: number;
+        cred_label?: string;
+        protocol?: string;
+      }>(`/api/legs/${encodeURIComponent(leg.id)}/check-model`, {});
+      if (res.ok) {
+        this.modelCheck = {
+          legId: leg.id,
+          phase: "ok",
+          reply: res.reply || "",
+          latencyMs: res.latency_ms,
+          credLabel: res.cred_label,
+          protocol: res.protocol,
+        };
+        pushToast({ variant: "success", title: "Model hoạt động", description: `${leg.model_id} phản hồi trong ${Math.round(res.latency_ms ?? 0)} ms` });
+      } else {
+        this.modelCheck = {
+          legId: leg.id,
+          phase: "error",
+          error: res.error || "Không rõ lỗi",
+          latencyMs: res.latency_ms,
+          credLabel: res.cred_label,
+          protocol: res.protocol,
+        };
+        pushToast({ variant: "error", title: "Model không hoạt động", description: res.error || "Không rõ lỗi" });
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.modelCheck = { legId: leg.id, phase: "error", error: msg };
+      pushToast({ variant: "error", title: "Không kiểm tra được model", description: msg });
+    }
+  }
+
+  private _renderModelCheckResult(leg: StudioLeg) {
+    const mc = this.modelCheck && this.modelCheck.legId === leg.id ? this.modelCheck : null;
+    if (!mc) return "";
+    const meta = [
+      mc.latencyMs !== undefined ? `${Math.round(mc.latencyMs)} ms` : "",
+      mc.protocol || "",
+      mc.credLabel ? `key: ${mc.credLabel}` : "",
+    ].filter(Boolean).join(" · ");
+    const suffix = meta ? ` — ${meta}` : "";
+    if (mc.phase === "running") {
+      return html`<nh-note-box variant="info" heading="Đang kiểm tra model…" message="Đang gửi một lượt gọi thật tới model, vui lòng chờ."></nh-note-box>`;
+    }
+    if (mc.phase === "ok") {
+      return html`<nh-note-box variant="info" heading="Model hoạt động" message=${`Phản hồi: "${mc.reply || ""}"${suffix}`}></nh-note-box>`;
+    }
+    return html`<nh-note-box variant="error" heading="Model không hoạt động" message=${`${mc.error || "Không rõ lỗi"}${suffix}`}></nh-note-box>`;
   }
 
   private async _reactivateCred(credId: string): Promise<void> {
@@ -799,6 +1049,10 @@ export class NhScreenStudio extends LitElement {
       : undefined;
     const chainLegEnabled = tplLegItem ? tplLegItem.enabled !== false : true;
     const effLegEnabled = leg.enabled && chainLegEnabled;
+    const providerModels = this._modelsForProvider(leg);
+    const currentModelId = this._effectiveLeg(leg.id)?.model_id || leg.model_id;
+    const recentModels = this._recentModels(leg.provider_id).filter((id) => providerModels.includes(id) && id !== currentModelId).slice(0, 3);
+    const filteredModels = providerModels.filter((id) => id.toLocaleLowerCase().includes(this.modelSearch.trim().toLocaleLowerCase()));
     const inspStatusLabel = !leg.enabled ? "Tắt toàn hệ thống" : !chainLegEnabled ? "Tắt trên dây này" : "Đang bật";
     return html`<div class="nh-stack">
       ${tplHeader}
@@ -808,7 +1062,22 @@ export class NhScreenStudio extends LitElement {
             <strong>${leg.name || leg.id}</strong>
             <nh-badge size="xs" variant="neutral" label=${leg.id}></nh-badge>
           </div>
-          <div class="nh-kpi-sub">${this.providersMap[leg.provider_id] || leg.provider_id} · ${leg.model_id}</div>
+          <div class="nh-studio-model-picker" role="group" aria-label="Model của leg">
+            <span class="nh-kpi-sub">${this.providersMap[leg.provider_id] || leg.provider_id} · <strong>${currentModelId}</strong></span>
+            <div class="nh-studio-model-recents" role="group" aria-label="Model gần đây">
+              ${recentModels.map((modelId) => html`<button type="button" class="nh-studio-model-chip" @click=${() => void this._chooseLegModel(leg, modelId)}>${modelId}</button>`)}
+              <button type="button" class="nh-studio-model-toggle" aria-expanded=${String(this.modelListOpen)} aria-controls=${this._modelSearchId(leg.id)} @click=${() => { this.modelListOpen = !this.modelListOpen; this.modelSearch = ""; }}>${this.modelListOpen ? "Đóng danh sách" : `Xem tất cả ${providerModels.length}`}</button>
+            </div>
+            ${this.modelListOpen ? html`<div class="nh-studio-model-list">
+              <label for=${this._modelSearchId(leg.id)}>Tìm model đã cấu hình cho provider này</label>
+              <input id=${this._modelSearchId(leg.id)} type="search" .value=${this.modelSearch} @input=${(e: Event) => { this.modelSearch = (e.currentTarget as HTMLInputElement).value; }} @keydown=${(e: KeyboardEvent) => { if (e.key === "Escape") { this.modelListOpen = false; this.modelSearch = ""; } }}>
+              <ul aria-label="Model đã cấu hình cùng provider">
+                ${filteredModels.map((modelId) => html`<li><button type="button" aria-current=${modelId === currentModelId ? "true" : "false"} @click=${() => void this._chooseLegModel(leg, modelId)}><span>${modelId}</span>${modelId === currentModelId ? html`<small>Đang dùng</small>` : nothing}</button></li>`)}
+                ${filteredModels.length ? nothing : html`<li class="nh-studio-model-empty">Không tìm thấy model phù hợp.</li>`}
+              </ul>
+              <p role="status">${providerModels.length} model đã cấu hình · chỉ áp dụng sau khi bấm Áp dụng</p>
+            </div>` : nothing}
+          </div>
         </div>
         <nh-badge size="sm" variant=${effLegEnabled ? "success" : "neutral"} dot label=${inspStatusLabel}></nh-badge>
       </div>
@@ -827,9 +1096,9 @@ export class NhScreenStudio extends LitElement {
           return true;
         });
         if (blockedCreds.length === 0) return nothing;
-        return html`<div class="nh-inspector-bounds" data-inspector-blocked-keys=${leg.id}>
-          <div class="nh-stack" style="gap:0.375rem;">
-            <span class="nh-kpi-sub" style="font-weight:600;color:var(--error-strong);">Key đang bị khóa / tạm ngưng (${blockedCreds.length})</span>
+        return html`<details class="nh-inspector-key-details" data-inspector-blocked-keys=${leg.id}>
+          <summary>Key cần chú ý <nh-badge size="xs" variant="warning" label=${String(blockedCreds.length)}></nh-badge></summary>
+          <div class="nh-stack nh-inspector-key-list">
             ${blockedCreds.map((c) => {
               const st = (c.status || "dead").toLowerCase();
               const stLabel = st === "dead" ? "Dead" : st === "cooldown" ? "Cooldown" : st === "disabled" ? "Đã tắt" : st === "reauth_required" ? "Cần đăng nhập lại" : (c.status || st);
@@ -847,58 +1116,98 @@ export class NhScreenStudio extends LitElement {
               </div>`;
             })}
           </div>
-        </div>`;
+        </details>`;
       })()}
-      ${clientGaps.length > 0
-        ? html`<nh-note-box variant="info" heading="Mở ở Leg nhưng chưa nối ở Clients" message=${`${clientGaps.join(" · ")} — request loại này sẽ bị trả 422 tới khi nối ở tab Clients.`}></nh-note-box>`
-        : nothing}
+      <div class="nh-inspector-scopes" aria-label="Phạm vi bật leg">
       ${tpl && tplLegItem
         ? html`<nh-form-field
             kind="switch"
-            label=${`Bật leg trên dây "${tpl.name}"`}
-            hint=${!leg.enabled ? "Leg đang tắt toàn hệ thống — bật công tắc bên dưới trước." : "Tắt để tạm bỏ qua leg trên dây này mà không cần gỡ ra."}
+            label="Trên dây này"
             .checked=${effLegEnabled}
             ?disabled=${!leg.enabled}
             @nh-change=${(e: CustomEvent) => void this._setChainLegEnabled(tpl.id, leg.id, Boolean(e.detail.checked))}
           ></nh-form-field>`
         : nothing}
-      <nh-form-field kind="switch" label="Cho phép tham gia định tuyến" hint="Áp dụng toàn hệ thống cho mọi dây dùng leg này." .checked=${leg.enabled} @nh-change=${(e: CustomEvent) => void this._setLegAttr(leg.id, "enabled", e.detail.checked)}></nh-form-field>
-      <div class="nh-stack">
-        <span class="nh-kpi-sub" style="font-weight:600;">Cổng năng lực (AND Gate)</span>
-        ${CAP_KEYS.map((k) => {
-          const meta = LEG_CAP_META[k];
-          const catSup = leg.catalog_capabilities?.[k]?.supported !== false;
-          const legSup = leg.capabilities?.[k]?.supported !== false;
-          const unsupported = !catSup || !legSup;
-          const allowed = !unsupported && leg.capabilities?.[k]?.mode !== "block";
-          return html`<div class="nh-cap-gate-row nh-cap-gate-row--compact">
-            <div class="nh-cap-gate-row__info nh-cap-gate-row__info--inline">
-              <span class="nh-cap-gate-row__name">${meta.name}</span>
-              <span class="nh-cap-gate-row__desc">${meta.desc}</span>
-            </div>
-            <nh-segmented
-              size="sm"
-              variant="allow-block"
-              label=${`Cổng ${meta.name} (${meta.desc})`}
-              hint=${unsupported ? "catalog không hỗ trợ" : ""}
-              .value=${allowed ? "allow" : "block"}
-              ?disabled=${unsupported}
-              @nh-change=${(e: CustomEvent) => void this._setLegAttr(leg.id, k, e.detail.value)}
-            ></nh-segmented>
-          </div>`;
-        })}
+      <nh-form-field kind="switch" label="Toàn hệ thống" .checked=${leg.enabled} @nh-change=${(e: CustomEvent) => void this._setLegAttr(leg.id, "enabled", e.detail.checked)}></nh-form-field>
       </div>
-      <div class="nh-inspector-bounds">
-        <div class="nh-between">
-          <span class="nh-kpi-sub">Context ≤ <strong>${formatTokens(allowCtx)}</strong>/${formatTokens(maxCtx)} · Output ≤ <strong>${formatTokens(allowOut)}</strong>/${formatTokens(maxOut)} · Giới hạn: <strong>${legTurnTxt}</strong></span>
+      <div class="nh-inspector-tabs" role="tablist" aria-label="Nhóm thông tin Inspector">
+        ${([
+          ["gates", "Cổng"],
+          ["limits", "Giới hạn"],
+          ["diagnostics", "Chẩn đoán"],
+        ] as Array<[InspectorTab, string]>).map(([tab, label]) => html`
+          <button
+            type="button"
+            id=${`nh-inspector-tab-${tab}`}
+            role="tab"
+            aria-selected=${this.inspectorTab === tab ? "true" : "false"}
+            tabindex=${this.inspectorTab === tab ? "0" : "-1"}
+            @click=${() => this._selectInspectorTab(tab)}
+            @keydown=${(e: KeyboardEvent) => {
+              if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+              e.preventDefault();
+              const tabs: InspectorTab[] = ["gates", "limits", "diagnostics"];
+              const next = tabs[(tabs.indexOf(tab) + (e.key === "ArrowRight" ? 1 : 2)) % tabs.length];
+              this._selectInspectorTab(next);
+              this.updateComplete.then(() => this.querySelector<HTMLElement>(`#nh-inspector-tab-${next}`)?.focus());
+            }}
+          >${label}</button>
+        `)}
+      </div>
+      <section id="nh-inspector-panel-gates" role="tabpanel" aria-labelledby="nh-inspector-tab-gates" ?hidden=${this.inspectorTab !== "gates"}>
+        <div class="nh-stack">
+          <span class="nh-kpi-sub" style="font-weight:600;">Cổng năng lực (AND Gate)</span>
+          ${CAP_KEYS.map((k) => {
+            const meta = LEG_CAP_META[k];
+            const catSup = leg.catalog_capabilities?.[k]?.supported !== false;
+            const legSup = leg.capabilities?.[k]?.supported !== false;
+            const unsupported = !catSup || !legSup;
+            const allowed = !unsupported && leg.capabilities?.[k]?.mode !== "block";
+            return html`<div class="nh-cap-gate-row nh-cap-gate-row--compact">
+              <div class="nh-cap-gate-row__info nh-cap-gate-row__info--inline">
+                <span class="nh-cap-gate-row__name">${meta.name}</span>
+                <span class="nh-cap-gate-row__desc">${meta.desc}</span>
+              </div>
+              <nh-segmented
+                size="sm"
+                variant="allow-block"
+                label=${`Cổng ${meta.name} (${meta.desc})`}
+                hint=${unsupported ? "catalog không hỗ trợ" : ""}
+                .value=${allowed ? "allow" : "block"}
+                ?disabled=${unsupported}
+                @nh-change=${(e: CustomEvent) => void this._setLegAttr(leg.id, k, e.detail.value)}
+              ></nh-segmented>
+            </div>`;
+          })}
+        </div>
+        ${clientGaps.length > 0
+          ? html`<nh-note-box variant="info" heading="Mở ở Leg nhưng chưa nối ở Clients" message=${`${clientGaps.join(" · ")} — request loại này sẽ bị trả 422 tới khi nối ở tab Clients.`}></nh-note-box>`
+          : nothing}
+      </section>
+      <section id="nh-inspector-panel-limits" role="tabpanel" aria-labelledby="nh-inspector-tab-limits" ?hidden=${this.inspectorTab !== "limits"}>
+        <div class="nh-inspector-bounds nh-inspector-limits">
+          <div class="nh-inspector-limit-grid">
+            <div><span>Context</span><strong>≤ ${formatTokens(allowCtx)}</strong><small>/${formatTokens(maxCtx)}</small></div>
+            <div><span>Output</span><strong>≤ ${formatTokens(allowOut)}</strong><small>/${formatTokens(maxOut)}</small></div>
+            <div><span>Lượt gọi</span><strong>${legTurnTxt}</strong></div>
+          </div>
+          <span class="sr-only">Context ≤ ${formatTokens(allowCtx)}/${formatTokens(maxCtx)} · Output ≤ ${formatTokens(allowOut)}/${formatTokens(maxOut)}</span>
           <button type="button" class="nh-link-btn" @click=${() => navigateTo({ tab: "providers" })}>Sửa ở Providers →</button>
         </div>
-      </div>
-      <div class="nh-row-wrap" style="gap:0.5rem;">
-        <nh-button size="sm" variant="secondary" label="Cấu hình kịch bản lỗi 7 lớp…" .icon=${icons.sliders(13)} @nh-click=${() => { this.scriptDlgOpen = true; }}></nh-button>
-        <nh-button size="sm" variant="ghost" label="Xem Logs leg này →" @nh-click=${() => navigateTo({ tab: "logs", legId: leg.id, logFilter: { leg_id: leg.id } })}></nh-button>
-      </div>
+      </section>
+      <section id="nh-inspector-panel-diagnostics" role="tabpanel" aria-labelledby="nh-inspector-tab-diagnostics" ?hidden=${this.inspectorTab !== "diagnostics"}>
+        <div class="nh-row-wrap nh-inspector-actions">
+          <nh-button size="sm" variant="primary" label=${this.modelCheck?.legId === leg.id && this.modelCheck.phase === "running" ? "Đang kiểm tra…" : "Kiểm tra model"} .icon=${icons.play(13)} ?loading=${this.modelCheck?.legId === leg.id && this.modelCheck.phase === "running"} ?disabled=${this.modelCheck?.legId === leg.id && this.modelCheck.phase === "running"} @nh-click=${() => void this._checkModel(leg)}></nh-button>
+          <nh-button size="sm" variant="secondary" label="Cấu hình kịch bản lỗi 7 lớp…" .icon=${icons.sliders(13)} @nh-click=${() => { this.scriptDlgOpen = true; }}></nh-button>
+          <nh-button size="sm" variant="ghost" label="Xem Logs leg này →" @nh-click=${() => navigateTo({ tab: "logs", legId: leg.id, logFilter: { leg_id: leg.id } })}></nh-button>
+        </div>
+        <div data-model-check=${leg.id} role="status" aria-live="polite" class="nh-stack nh-inspector-model-result">
+          ${this._renderModelCheckResult(leg)}
+        </div>
+        <p class="nh-kpi-sub nh-inspector-diagnostic-hint">Kiểm tra model gửi một lượt gọi thật tới model của leg (có thể tốn token).</p>
+      </section>
     </div>`;
+    return false;
   }
 
   private _isLegTurnLimitEligible(leg: StudioLeg | undefined): boolean {
@@ -956,11 +1265,20 @@ export class NhScreenStudio extends LitElement {
 
       ${this.error ? html`<nh-loading variant="error" error-message=${this.error} @nh-retry=${() => void this._load(true)}></nh-loading>` : nothing}
 
-      <div class="nh-grid-main-side">
-        <div class="nh-stack">
+      ${this._renderSearch()}
+      <p class="sr-only" role="status">${this.orderMessage}</p>
+      <div class="nh-grid-main-side nh-studio-layout">
+        <div class="nh-stack nh-studio-lanes" @pointerdown=${(e: PointerEvent) => {
+          if (this.reordering) return;
+          this._dragCleanup?.();
+          this._dragCleanup = handleLanePointerDown(e, e.currentTarget as HTMLElement, (from, to) => {
+            const tpl = this._displayTemplates()[from];
+            if (tpl) void this._moveLane(tpl.id, to);
+          });
+        }}>
           ${this.loading && tpls.length === 0
             ? html`<nh-loading variant="skeleton" preset="table-row" rows="3"></nh-loading>`
-            : tpls.map((tpl) => {
+            : repeat(this._displayTemplates(), (tpl) => tpl.id, (tpl, laneIndex) => {
             const chainItems = getChainItems(tpl);
             const directLegItems = chainItems.filter((it): it is Extract<ChainItem, { type: "leg" }> => it.type === "leg");
             const directLegIds = new Set(directLegItems.map((it) => it.leg_id));
@@ -973,10 +1291,25 @@ export class NhScreenStudio extends LitElement {
             if (hookCount > 0) metaParts.push(`${hookCount} hook`);
             if (subCount > 0) metaParts.push(`${subCount} dây con`);
 
-            return html`<nh-collapsible
+            const displayed = this._displayTemplates();
+            const sameGroup = (index: number) => displayed[index]
+              && this.favoriteTplIds.includes(displayed[index].id) === this.favoriteTplIds.includes(tpl.id);
+            return html`<div class="nh-studio-lane" data-tpl-id=${tpl.id}>
+              <div class="nh-studio-lane__tools">
+                <button type="button" class="nh-studio-lane__handle" aria-label=${`Kéo sắp xếp dây ${tpl.name}`} ?disabled=${this.reordering}>${icons.gripVertical(14)}</button>
+                <button type="button" data-favorite=${tpl.id} aria-label=${`Yêu thích: ${tpl.name}`}
+                  aria-pressed=${this.favoriteTplIds.includes(tpl.id) ? "true" : "false"}
+                  @click=${() => void this._toggleFavorite(tpl.id)}>★</button>
+                <button type="button" data-lane-prev=${tpl.id} aria-label=${`Đưa dây ${tpl.name} lên`}
+                  ?disabled=${!sameGroup(laneIndex - 1) || this.reordering} @click=${() => void this._moveLane(tpl.id, laneIndex - 1)}>↑</button>
+                <button type="button" data-lane-next=${tpl.id} aria-label=${`Đưa dây ${tpl.name} xuống`}
+                  ?disabled=${!sameGroup(laneIndex + 1) || this.reordering} @click=${() => void this._moveLane(tpl.id, laneIndex + 1)}>↓</button>
+              </div>
+              <nh-collapsible
               variant="lane"
-              open
-              heading=${`Template: ${tpl.name}`}
+              .open=${this.openTplId === tpl.id}
+              @nh-toggle=${(e: CustomEvent<{ open: boolean }>) => { this._openLane(e.detail.open ? tpl.id : ""); }}
+              heading=${tpl.name}
               summary-meta=${metaParts.join(" · ")}
               .actions=${html`
                 <nh-popover mode="dropdown" trigger-label="+ Thêm leg" trigger-size="sm" searchable .items=${availLegs.map((l) => ({ id: l.id, label: l.name ? `${l.name} (${l.id})` : l.id, description: `${this.providersMap[l.provider_id] || ""} · ${l.model_id}` }))} @nh-popover-select=${(e: CustomEvent<{ id: string }>) => void this._addLeg(tpl.id, e.detail.id)}></nh-popover>
@@ -986,21 +1319,24 @@ export class NhScreenStudio extends LitElement {
                 <nh-button size="sm" variant="ghost" label="Đổi tên" @nh-click=${() => { this.renameTplId = tpl.id; this.renameName = tpl.name; this._showDlg("studio-rename-tpl-dlg"); }}></nh-button>
                 <nh-button size="sm" variant="ghost" label="Xóa" ?disabled=${tpls.length <= 1} @nh-click=${() => { this.deleteTplId = tpl.id; this.deleteTplName = tpl.name; this._showDlg("studio-del-tpl-dlg"); }}></nh-button>
               `}
-              .body=${html`<div
+               .body=${html`<div class="nh-studio-lane__hint">Đọc trái → phải, trên → dưới · Thứ tự fallback #1–${chainItems.length}</div><div
                 class="nh-studio-chain"
+                role="list" aria-label=${`Thứ tự fallback dây ${tpl.name}`}
                 @click=${() => { this.selectedTplId = tpl.id; }}
-                @pointerdown=${(e: PointerEvent) => {
-                  this._dragCleanup?.();
-                  this._dragCleanup = handleChainItemPointerDown(e, e.currentTarget as HTMLElement, (fromIdx, toIdx) => void this._moveChainItem(tpl.id, fromIdx, toIdx));
-                }}
+                @dragstart=${(e: DragEvent) => e.preventDefault()}
+                 @pointerdown=${(e: PointerEvent) => {
+                   this._dragCleanup?.();
+                   this._dragCleanup = handleChainItemPointerDown(e, e.currentTarget as HTMLElement, (fromIdx, toIdx) => void this._moveChainItem(tpl.id, fromIdx, toIdx));
+                   e.stopPropagation();
+                 }}
               >
                 ${chainItems.length === 0
                   ? html`<nh-empty-state heading="Dây rỗng" description="Thêm ít nhất 1 leg, hook hoặc dây con để phục vụ route."></nh-empty-state>`
-                  : chainItems.map((item, idx) => {
-                      const arrow = idx > 0 ? html`<span class="nh-studio-arrow" aria-hidden="true">${icons.arrowRight(15)}</span>` : nothing;
+                  : repeat(chainItems, (item) => item.type === "leg" ? `leg:${item.leg_id}` : item.type === "hook" ? item.id : `template:${item.template_id}`, (item, idx) => {
+                      const arrow = html`<span class="nh-studio-step" aria-hidden="true">#${idx + 1}</span>`;
                       const isNodeSelected = this.selectedChainNode?.tplId === tpl.id && this.selectedChainNode.index === idx;
                       if (item.type === "hook") {
-                        return html`<div class="nh-studio-chain-item">
+                        return html`<div class="nh-studio-chain-item" role="listitem">
                           ${arrow}
                           ${renderHookChainNode({
                             item,
@@ -1018,7 +1354,7 @@ export class NhScreenStudio extends LitElement {
                         </div>`;
                       }
                       if (item.type === "template") {
-                        return html`<div class="nh-studio-chain-item">
+                        return html`<div class="nh-studio-chain-item" role="listitem">
                           ${arrow}
                           ${renderSubchainNode({
                             item,
@@ -1050,13 +1386,14 @@ export class NhScreenStudio extends LitElement {
                         && this.selectedLegId === leg.id
                         && (!this.selectedTplId || this.selectedTplId === tpl.id
                           || !tpls.some((t2) => t2.id === this.selectedTplId && getChainItems(t2).some((x) => x.type === "leg" && x.leg_id === leg.id)));
-                      return html`<div class="nh-studio-chain-item">
+                      return html`<div class="nh-studio-chain-item" role="listitem">
                         ${arrow}
                         <nh-leg-card
                           leg-id=${leg.id}
                           name=${leg.name}
                           provider-name=${this.providersMap[leg.provider_id] || leg.provider_id}
                           model-id=${leg.model_id}
+                          stats-text=${leg.model_id}
                           key-count=${leg.credentials?.length ?? 0}
                           .capabilities=${caps}
                           status=${cardSt.status}
@@ -1078,10 +1415,10 @@ export class NhScreenStudio extends LitElement {
                       </div>`;
                     })}
               </div>`}
-            ></nh-collapsible>`;
+            ></nh-collapsible></div>`;
           })}
           ${!this.loading || tpls.length > 0
-            ? html`<div class="nh-studio-add-lane">
+            ? html`<div class="nh-studio-new-lane">
                 <nh-button variant="primary" size="sm" label="Template mới" .icon=${icons.plus(14)} @nh-click=${() => {
                   this.cloneSourceId = "";
                   this.createName = "";
@@ -1105,6 +1442,7 @@ export class NhScreenStudio extends LitElement {
         model-id=${selLeg?.model_id || ""}
         key-count=${selLeg?.credentials?.length ?? 0}
         ?turn-limit-eligible=${turnLimitEligible}
+        .presetLibrary=${errorScriptLibrary}
         .preset=${selLeg?.error_script_preset || "standard"}
         .script=${selLeg?.error_script || {}}
         .otherLegs=${otherLegs}

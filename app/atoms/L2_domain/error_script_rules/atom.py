@@ -17,8 +17,6 @@ from app.atoms.L2_domain.error_script_custom_rules import (
     validate_error_script_meta, validate_step_chain_rules,
 )
 
-MAX_ATTEMPTS_PER_LEG = 6
-MAX_TOTAL_ATTEMPTS = 24
 ERROR_CLASSES: tuple[str, ...] = ("5xx", "429", "4xx", "timeout", "stream_error", "key_exhausted", "turn_limit")
 STEP_ACTIONS: tuple[str, ...] = ("retry", "cooldown_key", "mark_key_dead", "next_key", "next_leg", "stop")
 VALID_PRESETS: tuple[str, ...] = ("standard", "persistent", "fail_fast", "custom")

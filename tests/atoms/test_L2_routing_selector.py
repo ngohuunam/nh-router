@@ -496,9 +496,9 @@ def test_simulate_429_key_rotation_seeded_cursor_and_no_revisit() -> None:
     assert len(a1_steps) == 2
 
 
-def test_simulate_attempt_caps_6_per_leg_and_24_total() -> None:
+def test_simulate_obeys_error_script_without_implicit_attempt_caps() -> None:
     cat = _base_catalog()
-    # Custom script with many retries to hit MAX_ATTEMPTS_PER_LEG = 6
+    # Custom script retries beyond the historical per-leg threshold.
     cat["legs"][0]["error_script"] = {
         "5xx": [{"action": "retry", "times": 10}, {"action": "next_leg"}],
         "429": [{"action": "next_leg"}],
@@ -512,13 +512,13 @@ def test_simulate_attempt_caps_6_per_leg_and_24_total() -> None:
     res_cap6 = simulate(
         view,
         template_id="tpl-chuan",
-        simulated_failures=[{"leg_id": "A-1", "error_class": "5xx", "repeat": 10}],
+        simulated_failures=[{"leg_id": "A-1", "error_class": "5xx", "repeat": 11}],
     )
     assert res_cap6.final_status == 200
     assert res_cap6.leg_id == "A-2"
-    assert len([s for s in res_cap6.steps if s["leg_id"] == "A-1"]) == 6
+    assert len([s for s in res_cap6.steps if s["leg_id"] == "A-1"]) == 11
 
-    # 5 legs each failing 6 times -> hits MAX_TOTAL_ATTEMPTS = 24 on leg 4
+    # Five legs each exhaust their script; the old global threshold no longer truncates simulation.
     cat_many = {"providers": cat["providers"], "legs": []}
     leg_ids = []
     for i in range(1, 6):
@@ -539,11 +539,11 @@ def test_simulate_attempt_caps_6_per_leg_and_24_total() -> None:
         draft_state=draft_many,
         catalog=cat_many,
         template_id="tpl-many",
-        simulated_failures=[{"leg_id": lid, "error_class": "5xx", "repeat": 10} for lid in leg_ids],
+        simulated_failures=[{"leg_id": lid, "error_class": "5xx", "repeat": 11} for lid in leg_ids],
     )
     assert res_cap24.final_status == 502
     assert res_cap24.outcome_category == "final_error"
-    assert len(res_cap24.steps) == 24
+    assert len(res_cap24.steps) == 55
 
 
 def test_simulate_subscription_quota_blocks_sibling_leg_and_error_outcomes() -> None:

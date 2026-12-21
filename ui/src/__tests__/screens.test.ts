@@ -139,7 +139,7 @@ describe("Production Screens (§10–§17)", () => {
     vi.stubGlobal("fetch", mockScreenFetch());
     const el = document.createElement("nh-screen-dashboard") as NhScreenDashboard;
     document.body.appendChild(el);
-    await vi.waitFor(() => {
+    await vi.waitFor(async () => {
       expect(el.textContent).toContain("CACHE HIT 24H");
       expect(el.textContent).toContain("48%");
       expect(el.textContent).toContain("Hoạt động trực tiếp");
@@ -205,6 +205,71 @@ describe("Production Screens (§10–§17)", () => {
     ms?.dispatchEvent(new CustomEvent("nh-secret-copy-request", { bubbles: true }));
     await vi.waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith("/api/keys/k1/reveal", expect.anything());
+    });
+  });
+
+  it("edits the default error scenario table and saves it with a new leg", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/api/routing/catalog") && (!init?.method || init.method === "GET")) {
+        return {
+          ok: true,
+          json: async () => ({
+            providers: [{ id: "p1", name: "Provider One", prefix: "P", base_url: "https://example.test", protocol: "openai", auth_mode: "api_key", billing_mode: "topup", status: "active" }],
+            legs: [],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const el = document.createElement("nh-screen-providers") as NhScreenProviders;
+    document.body.appendChild(el);
+    await vi.waitFor(() => expect(el.textContent).toContain("Provider One"));
+
+    const addLeg = Array.from(el.querySelectorAll("nh-button")).find((button) => button.getAttribute("label") === "+ Leg");
+    addLeg!.querySelector("button")?.click();
+    await el.updateComplete;
+
+    const legDlg = el.querySelector("#leg-dlg")!;
+    expect(legDlg.querySelectorAll("tbody tr")).toHaveLength(7);
+    expect(legDlg.textContent).toContain("Chuẩn");
+    const preset = legDlg.querySelector('nh-select[label="Preset mặc định"]')!;
+    preset.dispatchEvent(new CustomEvent("nh-change", { bubbles: true, detail: { value: "fail_fast" } }));
+    await el.updateComplete;
+    expect(legDlg.textContent).toContain("Dừng ngay");
+    expect(legDlg.textContent).toContain("Dừng");
+
+    const editor = el.querySelector("nh-error-script-dialog")!;
+    const editScript = Array.from(legDlg.querySelectorAll("nh-button")).find((button) => button.getAttribute("label") === "Sửa chi tiết từng lớp lỗi…");
+    editScript!.querySelector("button")?.click();
+    await el.updateComplete;
+    expect(editor.hasAttribute("open")).toBe(true);
+    editor.dispatchEvent(new CustomEvent("nh-save-script", {
+      bubbles: true,
+      detail: {
+        legId: "",
+        preset: "custom",
+        script: {
+          "5xx": [{ action: "stop" }], "429": [{ action: "stop" }], timeout: [{ action: "stop" }],
+          stream_error: [{ action: "stop" }], key_exhausted: [{ action: "stop" }],
+          "4xx": [{ action: "next_leg" }], turn_limit: [{ action: "next_leg" }],
+        },
+      },
+    }));
+    await el.updateComplete;
+
+    const modelField = Array.from(legDlg.querySelectorAll("nh-form-field")).find((field) => field.getAttribute("label") === "Model ID")!;
+    modelField.dispatchEvent(new CustomEvent("nh-input", { bubbles: true, detail: { value: "model-new" } }));
+    await el.updateComplete;
+    const saveLegButton = Array.from(legDlg.querySelectorAll("nh-button")).find((button) => button.getAttribute("label") === "Tạo Leg")!;
+    saveLegButton.dispatchEvent(new CustomEvent("nh-click", { bubbles: true }));
+    await vi.waitFor(() => {
+      const call = fetchMock.mock.calls.find(([url, request]) => String(url) === "/api/legs" && request?.method === "POST");
+      expect(call).toBeDefined();
+      const body = JSON.parse(String(call![1]!.body));
+      expect(body.error_script_preset).toBe("custom");
+      expect(body.error_script["4xx"]).toEqual([{ action: "next_leg" }]);
     });
   });
 
@@ -336,7 +401,7 @@ describe("Production Screens (§10–§17)", () => {
     });
     el.querySelector("nh-leg-card")!.dispatchEvent(new CustomEvent("nh-leg-select"));
     await el.updateComplete;
-    await vi.waitFor(() => {
+    await vi.waitFor(async () => {
       const insp = el.querySelector(".nh-studio-inspector");
       expect(insp).not.toBeNull();
       const gateNames = Array.from(insp!.querySelectorAll(".nh-cap-gate-row__name")).map((n) => n.textContent?.trim());
@@ -347,6 +412,15 @@ describe("Production Screens (§10–§17)", () => {
       expect(insp!.textContent).toContain("Mở ở Leg nhưng chưa nối ở Clients");
       const segs = Array.from(insp!.querySelectorAll("nh-segmented"));
       expect((segs[4] as HTMLElement & { disabled?: boolean }).disabled).toBe(true);
+      expect(insp!.querySelectorAll(".nh-inspector-scopes nh-form-field")).toHaveLength(2);
+      const gatesPanel = insp!.querySelector<HTMLElement>("#nh-inspector-panel-gates")!;
+      const limitsPanel = insp!.querySelector<HTMLElement>("#nh-inspector-panel-limits")!;
+      expect(gatesPanel.hidden).toBe(false);
+      expect(limitsPanel.hidden).toBe(true);
+      insp!.querySelector<HTMLElement>('[role="tab"][id="nh-inspector-tab-limits"]')!.click();
+      await el.updateComplete;
+      expect(gatesPanel.hidden).toBe(true);
+      expect(limitsPanel.hidden).toBe(false);
     });
   });
 

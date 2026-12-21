@@ -43,7 +43,7 @@ class RequestBudget:
         self.disconnect_time = None
         self.reason = self.cancel_source = self.provider = self.leg = ''
         self.dispatches = self.beats = 0
-        self.dispatch_cap = policy.max_dispatches
+        self.dispatch_cap = policy.max_dispatches if policy.max_dispatches is not None else inf
         self.dispatch_limit_code = 'dispatch_limit'
         self.sent_pair: tuple[str, str] | None = None
         self.pair_retries: Counter[tuple[str, str]] = Counter()
@@ -118,7 +118,7 @@ class RequestBudget:
             raise BudgetLimit()
 
     @property
-    def dispatches_left(self) -> int:
+    def dispatches_left(self) -> int | float:
         return self.dispatch_cap - self.dispatches
 
     def cap_dispatches(self, cap: int, code: str) -> None:
@@ -147,11 +147,8 @@ class RequestBudget:
     def failed(self, kind: str, decision: ErrorScriptDecision | None = None) -> None:
         self.reason = kind
         if decision is not None and decision.directive == 'stop':
-            # An explicit stop can coincide with the last permitted send.
             if decision.script_action == 'stop':
                 self.outcome = 'script_stop'
-            elif decision.cap_reached == 'max_total_attempts':
-                self.outcome = 'dispatch_limit'
         if kind == 'upstream_route_loop':
             self.loops.add(self.provider)
             self.event('NH_UPSTREAM_ROUTE_LOOP', failure_scope='provider', upstream_code='request_loop_detected')

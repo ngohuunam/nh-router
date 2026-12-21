@@ -1,6 +1,10 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Hiện hành `0.9.0` (2026-12-17).** [Điều phối Client](docs/backend/CLIENT-ROUTE-POLICY.md): alias → lịch → assignment mặc định; alias giữ thứ tự dây, upstream dùng model của leg. Dùng draft/validate/diff/commit/undo, snapshot bất biến và identity client để chống tái sinh policy từ client đã xóa. Các ghi chú phiên bản bên dưới là lịch sử.
+**Hiện hành `0.9.9` (2026-12-21).** Bỏ hai dòng gợi ý dưới switch phạm vi trong Routing Studio Inspector; giữ bố cục tab, key disclosure và hành vi hiện có của `0.9.8`.
+
+**Bản trước `0.9.2` (2026-12-20).** [Thẻ leg trong Studio](docs/design/UI-SPEC.md#10-trang-routing-studio) hiển thị năng lực (TEXT/TOOL/VISION/IMAGE/VIDEO) bằng icon nhỏ kèm tooltip; các notice cooldown, tạm dừng, cổng chặn, lỗi cũng gom vào icon + tooltip, chỉ còn số liệu 24h dạng chữ. Không đổi API định tuyến.
+
+**Bản trước `0.9.1` (2026-12-19).** [Routing Studio](docs/design/UI-SPEC.md#10-trang-routing-studio) dùng lane gập, tìm kiếm leg, ghim lane, lưới compact và sắp xếp qua thao tác bản nháp hiện hữu; không đổi API định tuyến. Nền tảng điều phối Client `0.9.0` bên dưới vẫn là hiện hành.
 
 **Phiên bản hiện hành `0.8.38` (2026-12-16).** [HTTP403 client_not_allowed theo Error Script](docs/investigations/cases/INV-20261216-007-xing8-client-not-allowed.md): bảng `4xx` hoặc custom rule quyết định hành động trước SSE trên direct/buffered mới/cũ; bỏ ép `next_leg` và không tự phạt credential. Preset `standard` dừng với403. Giữ guard terminal, giới hạn và chốt sau commit.
 

@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hướng A · Xếp lớp — Routing Studio</title>
+<style>
+:root{--bg:#f4f6fa;--panel:#fff;--ink:#101828;--muted:#667085;--line:#e4e7ec;--line-soft:#f0f2f5;--accent:#3558d6;--accent-soft:#eef2ff;--ok:#12805c;--ok-soft:#e7f6ef;--warn:#b54708;--warn-soft:#fff4e5;--shadow:0 1px 2px rgba(16,24,40,.05);--font:"Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+.topbar{height:60px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:26px;padding:0 28px;position:sticky;top:0;z-index:30}
+.brand{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:700;letter-spacing:-.2px}.brand-mark{width:24px;height:24px;color:var(--accent)}
+.mainnav{display:flex;gap:4px;align-items:center}.mainnav a{text-decoration:none;color:#475467;padding:8px 14px;border-radius:8px;font-weight:600;font-size:13.5px}.mainnav a.on{color:var(--accent);background:var(--accent-soft)}
+.top-right{margin-left:auto;display:flex;align-items:center;gap:10px;min-width:0}.ver{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:4px 9px;color:#475467;white-space:nowrap}.live{font-size:11px;font-weight:700;color:var(--ok);background:var(--ok-soft);border-radius:20px;padding:3px 9px;letter-spacing:.04em}.user-box{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:7px;padding:5px 8px;white-space:nowrap;font-size:12px}.cmdk{border:1px solid var(--line);border-radius:7px;padding:6px 10px;display:flex;gap:8px;align-items:center;font-size:12px;color:#475467;background:#fff;white-space:nowrap}.theme{display:flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:7px;font-size:11.5px}.theme span{padding:3px 7px;border-radius:5px}.theme .sel{background:var(--accent);color:white}
+.page{max-width:1480px;margin:0 auto;padding:22px 26px 36px}
+.pagehead{display:flex;align-items:flex-start;gap:16px;margin-bottom:16px}.page-title{margin:0;font-size:24px;line-height:1.2;font-weight:700;letter-spacing:-.4px}.page-sub{margin:5px 0 0;color:var(--muted);font-size:12.5px}.page-actions{margin-left:auto;display:flex;gap:8px;flex-shrink:0}.btn{border:1px solid var(--line);background:white;border-radius:8px;padding:7px 13px;font-size:12.5px;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}.btn:hover{border-color:#c5cbda}.btn.ghost{background:transparent;border-color:transparent}.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) 312px;gap:16px;align-items:start}
+.board{min-width:0}
+.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.search{flex:1;min-width:230px;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:0 10px 0 12px;height:40px;box-shadow:var(--shadow)}.search:focus-within{border-color:#97a8ee;box-shadow:0 0 0 3px rgba(53,88,214,.12)}.search svg{flex:none;color:#98a2b3}.search input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:13px}.search input::placeholder{color:#98a2b3}.search kbd{font:600 10.5px/1 var(--font);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:4px 6px;color:#667085;background:#fafbfc}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;color:#475467;white-space:nowrap}.chip.on{background:#101828;color:white;border-color:#101828}.chip b{font-weight:700;opacity:.65;font-size:11px}
+.count{font-size:12px;color:var(--muted);margin-left:auto;white-space:nowrap}.count b{color:var(--ink)}
+.lanes{display:flex;flex-direction:column;gap:8px}
+.lane{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;transition:border-color .15s,opacity .15s}.lane.is-open{border-color:#c7d1f1}.lane.is-dragging{opacity:.45}.lane.is-drop-target{border-color:var(--accent);box-shadow:0 0 0 2px rgba(53,88,214,.18)}
+.lane-top{display:flex;align-items:center;gap:6px;padding:0 10px 0 6px;min-height:46px}
+.lane-handle,.lane-favorite{flex:none;display:grid;place-items:center;border:1px solid var(--line);background:#fff;border-radius:6px;color:#667085;width:28px;height:28px;padding:0}.lane-handle{cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}.lane-handle:hover,.lane-handle:focus-visible{color:var(--accent);border-color:#aebbe6;background:var(--accent-soft);outline:0}.lane-handle:active{cursor:grabbing}.lane-handle svg{width:11px;height:17px}.lane-favorite{cursor:pointer;font-size:17px;line-height:1}.lane-favorite:hover,.lane-favorite:focus-visible{color:#b7791f;border-color:#edc879;background:#fffbeb;outline:0}.lane-favorite[aria-pressed="true"]{color:#b7791f;background:#fff7d6;border-color:#edc879}.lane-favorite svg{width:17px;height:17px}
+.lane-toggle{display:flex;align-items:center;gap:8px;border:0;background:none;padding:10px 6px;flex:1;min-width:0;text-align:left;border-radius:8px}.lane-toggle:hover .lane-name{color:var(--accent)}
+.chev{display:inline-block;color:#98a2b3;font-size:14px;transition:transform .15s;width:12px;text-align:center}.lane.is-open .chev{transform:rotate(90deg);color:var(--accent)}
+.lane-no{font-size:11px;color:#98a2b3;font-variant-numeric:tabular-nums;font-weight:600;width:20px;flex:none}
+.lane-name{font-size:14px;font-weight:700;letter-spacing:-.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lane-stats{font-size:11.5px;color:var(--muted);white-space:nowrap;margin-left:4px}.lane-stats b{color:var(--warn);font-weight:600}
+.dots{display:flex;gap:2px;margin-left:6px;flex-shrink:0}.dot{inline-size:5px;height:5px;border-radius:50%;background:#c4d3f7}.dot.off{background:#f0b46b}
+.lane-actions{display:flex;align-items:center;gap:2px;flex-shrink:0}.act{border:0;background:none;border-radius:7px;padding:6px 8px;font-size:12px;font-weight:600;color:var(--accent);white-space:nowrap}.act:hover{background:var(--accent-soft)}.act.more{color:#667085;font-size:15px;padding:5px 7px}.act.plus{background:var(--accent-soft)}.act.plus:hover{background:#e2e8ff}
+.lane-body{border-top:1px solid var(--line-soft);padding:10px 12px 11px;background:linear-gradient(#fcfcff,#fbfcff)}
+.route{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,148px),1fr));gap:8px;padding:2px}
+.leg{position:relative;min-width:0;min-block-size:74px;border:1px solid #e1e5ee;border-radius:10px;background:#fff;box-shadow:0 1px 1px rgba(16,24,40,.03);display:flex;gap:7px;padding:8px;transition:border-color .12s,box-shadow .12s,background-color .12s;color:inherit}.leg:hover{border-color:#aebbe6}.leg.is-sel{border-color:var(--accent);box-shadow:0 0 0 2px rgba(53,88,214,.16),0 3px 8px rgba(53,88,214,.10);background:#fff}.leg.is-dragging{opacity:.45}.leg.is-drop-target{border-color:var(--accent);background:var(--accent-soft)}
+.leg.is-off{background:#f8f9fb}.leg.is-off .leg-name,.leg.is-off .leg-meta{color:#8792a4}.leg.is-off .leg-name{text-decoration:line-through;text-decoration-color:#c1c9d5}
+.drag-handle{flex:none;width:19px;min-height:34px;display:grid;place-items:center;border:1px solid #e1e5ee;border-radius:5px;padding:0;background:#f8fafc;color:#667085;cursor:grab;touch-action:none}.drag-handle:hover,.drag-handle:focus-visible{color:var(--accent);border-color:#aebbe6;background:var(--accent-soft);outline:0}.drag-handle:active{cursor:grabbing}.drag-handle svg{width:10px;height:18px}
+.leg-no{flex:none;font-size:10px;font-weight:700;letter-spacing:.02em;color:#98a2b3;padding-top:2px;width:17px;font-variant-numeric:tabular-nums}.leg.is-sel .leg-no{color:var(--accent)}
+.leg-main{min-width:0;flex:1}
+.leg-pick{all:unset;display:block;cursor:pointer;min-width:0;width:100%}.leg-pick:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}.leg-name-row{padding-right:31px}
+.leg-name-row{display:flex;align-items:center;gap:5px;min-width:0}.led{inline-size:7px;height:7px;border-radius:50%;background:#12a36f;flex:none}.leg.is-off .led{background:#98a2b3}
+.leg-name{font-size:12.5px;font-weight:700;letter-spacing:-.05px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.35}
+.leg-meta{font-size:10.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px;display:block}
+.leg-foot{display:flex;align-items:center;gap:5px;margin-top:4px;min-width:0}.keys{font-size:10px;color:#667085;background:#f2f4f7;border-radius:4px;padding:1px 5px;white-space:nowrap;font-weight:600}.capset{display:flex;gap:2px;overflow:hidden}.cap{font-size:9px;font-weight:700;letter-spacing:.02em;background:#e8f6ef;color:#0c7554;border-radius:3px;padding:1px 3px;line-height:1.5}.cap.blocked{background:transparent;color:#c26a5a;text-decoration:line-through;opacity:.85}
+.leg>.switch{position:absolute;right:8px;top:8px}.switch{flex:none;display:inline-flex;inline-size:28px;block-size:16px;border-radius:99px;background:#12a36f;padding:2px;border:0;align-self:flex-start;margin-top:1px;position:relative}.switch::after{content:"";inline-size:12px;block-size:12px;border-radius:50%;background:#fff;margin-left:auto;box-shadow:0 1px 2px rgba(0,0,0,.2)}.switch[aria-checked="false"]{background:#d0d5dd}.switch[aria-checked="false"]::after{margin-left:0}
+.order{display:none;gap:2px;margin-left:auto;flex:none}.order button{width:21px;height:20px;padding:0;border:1px solid var(--line);background:#fff;border-radius:5px;color:#475467;font-size:11px;line-height:1}.order button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}.order button:disabled{opacity:.35;cursor:default}.leg.is-sel .order,.leg:hover .order,.leg:focus-within .order{display:flex}.leg.is-sel .capset,.leg:hover .capset,.leg:focus-within .capset,.leg.is-sel .keys,.leg:hover .keys,.leg:focus-within .keys{display:none}
+.lane-order{display:flex;gap:2px;flex:none}.lane-order button{width:27px;height:27px;padding:0;border:1px solid var(--line);background:#fff;border-radius:6px;color:#667085;font-size:12px}.lane-order button:hover:not(:disabled){border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}.lane-order button:disabled{opacity:.35;cursor:default}
+.subnode{min-width:0;min-block-size:70px;border-radius:10px;border:1px dashed #a8b6ef;background:var(--accent-soft);display:flex;flex-direction:column;justify-content:center;padding:8px 10px;gap:2px}.subnode .sub-k{font-size:9.5px;font-weight:700;letter-spacing:.06em;color:var(--accent);text-transform:uppercase}.subnode b{font-size:12px;line-height:1.3}.subnode small{font-size:10.5px;color:#667085}
+.inspector{position:sticky;top:80px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;min-height:360px}
+.insp-head{padding:14px 16px 12px;border-bottom:1px solid var(--line-soft);display:flex;align-items:center;justify-content:space-between}.eyebrow{font-size:10px;font-weight:700;letter-spacing:.1em;color:#667085;text-transform:uppercase}.insp-pos{font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:2px 7px}
+.insp-body{padding:14px 16px 16px}.insp-name{margin:0;font-size:17px;line-height:1.28;letter-spacing:-.2px;font-weight:700}.insp-sub{margin:4px 0 14px;color:var(--muted);font-size:12px}.insp-sub b{color:#344054;font-weight:600}
+.field{padding:9px 0;border-top:1px solid var(--line-soft)}.field label{display:block;font-size:10.5px;font-weight:700;letter-spacing:.03em;color:#8892a3;text-transform:uppercase;margin-bottom:3px}.field .val{font-size:12.5px;color:#283244;word-break:break-word}.field .val.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11.5px;color:#475467}
+.switches{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line-soft);padding:10px 0;font-size:12.5px;font-weight:600}.switches .hint{display:block;font-size:10.5px;color:var(--muted);font-weight:400;margin-top:1px}
+.caps{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.cappill{font-size:10px;font-weight:700;letter-spacing:.03em;border-radius:5px;padding:2px 6px;background:var(--ok-soft);color:#0c7554}.cappill.no{background:#f9ece9;color:#bd5e4e;text-decoration:line-through}
+.insp-actions{display:flex;gap:6px;margin-top:14px}.insp-actions .btn{flex:1;justify-content:center;font-size:12px;padding:7px 8px}
+.empty-insp{padding:26px 20px 24px;text-align:center}.empty-ico{width:50px;height:50px;border-radius:14px;margin:0 auto 12px;background:var(--accent-soft);display:grid;place-items:center;color:var(--accent)}.empty-insp h3{margin:0 0 5px;font-size:14px}.empty-insp p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}.legend{margin-top:20px;border-top:1px solid var(--line-soft);padding-top:12px;display:flex;flex-direction:column;gap:7px;text-align:left}.legend span{display:flex;gap:8px;align-items:center;font-size:11.5px;color:#667085}.legend kbd{font:600 10px var(--font);border:1px solid var(--line);border-radius:4px;padding:2px 5px;background:#f9fafb;color:#475467;min-width:22px;text-align:center}
+.empty-lane{background:#fff;border:1px dashed #cdd4e0;border-radius:12px;padding:36px 20px;text-align:center;color:var(--muted)}.empty-lane b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}.empty-lane button{margin-top:12px}
+.hint-row{display:flex;gap:12px;align-items:center;font-size:11.5px;color:#8892a3;margin:9px 2px 0}.hint-row b{color:#667085;font-weight:600}
+@media(max-width:1120px){.workspace{grid-template-columns:minmax(0,1fr) 288px}.top-right .cmdk,.theme{display:none}.lane-stats{display:none}}
+ @media(max-width:960px){.workspace{grid-template-columns:1fr}.inspector{position:static;order:2;min-height:0}.mainnav{display:none}.page{padding:16px 12px 30px}.topbar{padding:0 14px;gap:10px}.pagehead{flex-wrap:wrap}.page-actions{margin-left:0}.toolbar{gap:7px}.count{width:100%;margin-left:0;order:5}.lane-actions .act:not(.plus),.lane-actions .act.plus:nth-of-type(n+2){display:none}.lane-actions .plus{font-size:0;padding:7px 9px}.lane-actions .plus::after{content:"+";font-size:16px;line-height:1}.dots{display:none}.order{display:flex}}
+ @media(max-width:480px){.page-title{font-size:21px}.page-sub{font-size:12px}.ver,.cmdk{display:none}.route{grid-template-columns:repeat(auto-fill,minmax(min(100%,148px),1fr));gap:6px}.chip.opt{display:none}.search{height:42px}.act{font-size:11.5px}.lane-top{padding-right:5px}.lane-name{font-size:13px}.lane-order{gap:1px}.lane-order button{width:25px;height:28px}.insp-body{padding:12px 14px 14px}.capset,.keys{display:none}.leg-foot{min-height:20px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg> NH Router</div>
+  <nav class="mainnav" aria-label="Điều hướng chính"><a href="#">Tổng quan</a><a class="on" href="#">Studio</a><a href="#">Providers</a><a href="#">Clients</a><a href="#">Nhật ký</a></nav>
+  <div class="top-right"><span class="ver">v0.9.0 · r240</span><span class="live">● LIVE</span><span class="user-box">Tất cả <span style="color:#98a2b3">▾</span></span><span class="cmdk">⌕ Hộp lệnh (Ctrl+K)</span><span class="theme"><span>Sáng</span><span class="sel">Tự động</span><span>Tối</span></span></div>
+</header>
+<div class="page">
+  <div class="pagehead">
+    <div><h1 class="page-title">Routing Studio</h1><p class="page-sub">Phiên bản r240 · Các leg tự xuống hàng · kéo tay nắm ⋮⋮ để sắp xếp leg và dây · ☆ ghim dây yêu thích lên đầu.</p></div>
+    <div class="page-actions"><span class="ver">10 dây · 109 leg</span></div>
+  </div>
+  <div class="workspace">
+    <main class="board">
+      <div class="toolbar">
+        <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><input id="search" type="search" autocomplete="off" placeholder="Tìm dây, leg, provider hoặc model…" aria-label="Tìm leg trong Studio"><kbd>/</kbd></label>
+        <span class="chip on" id="filter-all">Tất cả <b>109</b></span>
+        <span class="chip opt">Đang tắt <b>3</b></span>
+        <button class="btn ghost" id="collapse-all" type="button">Thu gọn</button>
+        <span class="count" id="count" role="status" aria-live="polite"></span>
+      </div>
+      <div class="lanes" id="lanes"></div>
+      <div class="hint-row"><b>Mẹo</b> Gõ <kbd style="font:600 10px var(--font);border:1px solid var(--line);border-radius:4px;padding:1px 5px;background:#fff">/</kbd> để tìm nhanh · kéo tay nắm ⋮⋮ để đổi thứ tự leg hoặc dây · ☆ ghim dây yêu thích lên đầu, nút ↑ ↓ dùng để chỉnh chính xác.</div>
+    </main>
+    <aside class="inspector" id="inspector" aria-label="Inspector"></aside>
+  </div>
+</div>
+<script src="fixture.js"></script>
+<script>
+(function(){
+  const D = window.STUDIO_DATA;
+  const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const pad = n => String(n).padStart(2,'0');
+  const S = { q:'', open:new Set([D.templates[0].id]), sel:{tpl:D.templates[0].id, idx:3}, favorites:new Set(), favoriteOrigins:new Map() };
+  const $ = id => document.getElementById(id);
+  const allLegCount = D.templates.reduce((n,t)=>n+t.items.filter(i=>i.type==='leg').length,0);
+
+  function matchInfo(t, qn){
+    if(!qn) return {hit:true, templateHit:false, items:t.items};
+    const templateHit = norm(t.name).includes(qn);
+    const items = templateHit ? t.items : t.items.filter(it => it.type==='leg' && [it.name,it.provider,it.model,it.id].some(v=>norm(v).includes(qn)));
+    return {hit:templateHit || items.length>0, templateHit, items};
+  }
+  function legHTML(it, t, idx, sel){
+    const enabled = it.enabled;
+    const caps = (it.caps||[]);
+    const capHtml = caps.map(c=>`<span class="cap">${c}</span>`).join('');
+    return `<div class="leg ${sel?'is-sel':''} ${enabled?'':'is-off'}" data-tpl="${esc(t.id)}" data-idx="${idx}">
+      <button class="drag-handle" type="button" draggable="true" data-drag="${esc(t.id)}|${idx}" aria-label="Kéo để đổi thứ tự ${esc(it.name)}" title="Giữ và kéo để đổi thứ tự"><svg viewBox="0 0 10 18" aria-hidden="true"><circle cx="3" cy="3" r="1.65" fill="currentColor"/><circle cx="7" cy="3" r="1.65" fill="currentColor"/><circle cx="3" cy="9" r="1.65" fill="currentColor"/><circle cx="7" cy="9" r="1.65" fill="currentColor"/><circle cx="3" cy="15" r="1.65" fill="currentColor"/><circle cx="7" cy="15" r="1.65" fill="currentColor"/></svg></button>
+      <span class="leg-no">${pad(idx+1)}</span>
+      <div class="leg-main">
+        <button class="leg-pick" type="button" data-pick="${esc(t.id)}|${idx}" aria-label="Chọn ${esc(it.name)} để xem chi tiết" title="${esc(it.name)} · ${esc(it.provider)}">
+          <span class="leg-name-row"><span class="led"></span><span class="leg-name">${esc(it.name)}</span></span>
+          <span class="leg-meta">${esc(it.provider)} · ${esc(it.model)}</span>
+        </button>
+        <div class="leg-foot"><span class="keys">${it.keys} khóa</span><span class="capset">${capHtml}</span>
+          <span class="order">
+            <button type="button" data-move="-1" data-tpl="${esc(t.id)}" data-idx="${idx}" aria-label="Đưa ${esc(it.name)} lên trước" ${idx===0?'disabled':''}>↑</button>
+            <button type="button" data-move="1" data-tpl="${esc(t.id)}" data-idx="${idx}" aria-label="Đưa ${esc(it.name)} xuống sau" ${idx===t.items.length-1?'disabled':''}>↓</button>
+          </span>
+        </div>
+      </div>
+      <button class="switch" type="button" role="switch" aria-checked="${enabled}" aria-label="Bật hoặc tắt ${esc(it.name)}" data-switch="${esc(t.id)}|${idx}"></button>
+    </div>`;
+  }
+  function inspectHTML(t, idx){
+    const it = t.items[idx];
+    if(!it) return '';
+    if(it.type === 'template') return `<div class="insp-head"><span class="eyebrow">Inspector</span><span class="insp-pos">Dây con</span></div><div class="insp-body"><h2 class="insp-name">${esc(it.name)}</h2><p class="insp-sub">Dây con · ${it.count} bước</p><p style="font-size:12.5px;color:#667085">Mở dây con này trong danh sách dây để điều chỉnh các leg bên trong.</p></div>`;
+    const allCaps = ['TEXT','TOOL','VISION','IMAGE','VIDEO'];
+    const capPills = allCaps.map(c => `<span class="cappill ${it.caps.includes(c)?'':'no'}">${c}</span>`).join('');
+    return `<div class="insp-head"><span class="eyebrow">Leg đang chọn</span><span class="insp-pos">Vị trí ${pad(idx+1)} / ${pad(t.items.length)}</span></div>
+    <div class="insp-body">
+      <h2 class="insp-name">${esc(it.name)}</h2><p class="insp-sub">trong <b>${esc(t.name)}</b> · ${esc(it.provider)}</p>
+      <div class="field"><label>Model</label><div class="val mono">${esc(it.model)}</div></div>
+      <div class="switches"><div>Bật leg trong dây<span class="hint">${it.live?'Provider đang hoạt động':'Provider đang tạm dừng'}</span></div><button class="switch" type="button" role="switch" aria-checked="${it.enabled}" data-switch="${esc(t.id)}|${idx}" aria-label="Bật hoặc tắt leg"></button></div>
+      <div class="switches"><div>Kích hoạt leg<span class="hint">Bật/tắt trong catalog</span></div><button class="switch" type="button" role="switch" aria-checked="${it.live}" data-switch-live="${esc(t.id)}|${idx}" aria-label="Bật kích hoạt leg"></button></div>
+      <div class="field"><label>Năng lực</label><div class="caps">${capPills}</div></div>
+      <div class="field"><label>Khóa &amp; ngữ cảnh</label><div class="val">${it.keys} khóa · ${Number(it.ctx||0).toLocaleString('vi-VN')} token</div></div>
+      <div class="field"><label>Error Script</label><div class="val">${it.preset==='standard'?'Standard · retry → next_leg':esc(it.preset||'standard')}</div></div>
+      <div class="insp-actions"><button class="btn" data-act="clone" type="button">Nhân bản</button><button class="btn" data-act="delete" type="button">Xóa leg</button></div>
+    </div>`;
+  }
+  function emptyInsp(){
+    return `<div class="insp-head"><span class="eyebrow">Inspector</span><span style="font-size:11px;color:#98a2b3">Chưa chọn</span></div>
+    <div class="empty-insp"><div class="empty-ico"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h10M4 12h16M4 17h7"/><circle cx="18" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg></div><h3>Chọn một leg để chỉnh</h3><p>Bấm vào thẻ leg trên dây, hoặc tìm bằng tên leg, provider hay model.</p>
+    <div class="legend"><span><kbd>/</kbd> Tìm leg ở thanh phía trên</span><span><kbd>←</kbd><kbd>→</kbd> Đổi thứ tự fallback</span><span><kbd>Tab</kbd> Đi qua các nút trong lane</span></div></div>`;
+  }
+  function reorderLane(fromId, toId, after){
+    if(fromId===toId) return false;
+    const fromIndex=D.templates.findIndex(t=>t.id===fromId), toIndex=D.templates.findIndex(t=>t.id===toId);
+    const from=D.templates[fromIndex], to=D.templates[toIndex];
+    if(!from || !to || S.favorites.has(fromId)!==S.favorites.has(toId)) return false;
+    const target=toIndex+(after?1:0);
+    D.templates.splice(fromIndex,1);
+    const insertAt=fromIndex<target?target-1:target;
+    D.templates.splice(Math.max(0,Math.min(insertAt,D.templates.length)),0,from);
+    return true;
+  }
+  function moveLaneBy(id, direction){
+    const lane=D.templates.find(x=>x.id===id);
+    if(!lane) return false;
+    const pinned=S.favorites.has(id);
+    const group=D.templates.filter(t=>S.favorites.has(t.id)===pinned);
+    const from=group.findIndex(t=>t.id===id), to=from+direction;
+    if(to<0 || to>=group.length) return false;
+    const a=D.templates.indexOf(group[from]), b=D.templates.indexOf(group[to]);
+    [D.templates[a],D.templates[b]]=[D.templates[b],D.templates[a]];
+    return true;
+  }
+  function applyFavoriteOrder(){
+    const pinned=D.templates.filter(t=>S.favorites.has(t.id));
+    const regular=D.templates.filter(t=>!S.favorites.has(t.id));
+    D.templates.splice(0,D.templates.length,...pinned,...regular);
+  }
+  function announceLanePosition(id){
+    const pos=[...document.querySelectorAll('.lane')].findIndex(x=>x.dataset.lane===id)+1;
+    $('count').textContent=`Đã chuyển dây đến vị trí ${pos}.`;
+  }
+  function render(){
+    applyFavoriteOrder();
+    const orderedTemplates=D.templates;
+    const q = S.q.trim(); const qn = norm(q);
+    let hits = 0, hitLanes = 0; let html = '';
+    orderedTemplates.forEach((t,ti)=>{
+      const m = matchInfo(t, qn);
+      if(qn && !m.hit) return;
+      if(qn) hitLanes++;
+      const legCount = t.items.filter(i=>i.type==='leg').length;
+      const offCount = t.items.filter(i=>i.type==='leg' && !i.enabled).length;
+      const pinned = S.favorites.has(t.id);
+      const laneGroup = orderedTemplates.filter(x=>S.favorites.has(x.id)===pinned);
+      const laneGroupIndex = laneGroup.findIndex(x=>x.id===t.id);
+      if(qn) hits += (m.templateHit ? legCount : m.items.filter(i=>i.type==='leg').length);
+      const open = qn ? true : S.open.has(t.id);
+      const dots = t.items.filter(i=>i.type==='leg').slice(0,12).map(i=>`<span class="dot ${i.enabled?'':'off'}"></span>`).join('');
+      let route = '';
+      for(const it of m.items){
+        const idx = t.items.indexOf(it);
+        if(it.type === 'template'){
+          route += `<div class="subnode"><span class="sub-k">↳ Dây con</span><b>${esc(it.name)}</b><small>${it.count} bước · bấm để mở</small></div>`;
+        } else {
+          const sel = S.sel && S.sel.tpl === t.id && S.sel.idx === idx;
+          route += legHTML(it,t,idx,sel);
+        }
+      }
+      if(qn && m.templateHit) route = route; // whole lane on a template-name match
+      html += `<section class="lane ${open?'is-open':''} ${S.favorites.has(t.id)?'is-pinned':''}" data-lane="${esc(t.id)}" aria-label="Dây ${esc(t.name)}">
+        <div class="lane-top">
+          <button class="lane-handle" type="button" data-lane-drag="${esc(t.id)}" aria-label="Kéo để sắp xếp dây ${esc(t.name)}" title="Giữ và kéo để đổi thứ tự"><svg viewBox="0 0 10 18" aria-hidden="true"><circle cx="3" cy="3" r="1.65" fill="currentColor"/><circle cx="7" cy="3" r="1.65" fill="currentColor"/><circle cx="3" cy="9" r="1.65" fill="currentColor"/><circle cx="7" cy="9" r="1.65" fill="currentColor"/><circle cx="3" cy="15" r="1.65" fill="currentColor"/><circle cx="7" cy="15" r="1.65" fill="currentColor"/></svg></button>
+          <button class="lane-toggle" type="button" data-toggle="${esc(t.id)}" aria-expanded="${open}" ${qn?'title="Xóa tìm kiếm để thu gọn dây"':''}><span class="chev">›</span><span class="lane-no">${pad(ti+1)}</span><span class="lane-name">${esc(t.name)}</span><span class="lane-stats">${legCount} leg${offCount?` · <b>${offCount} tắt</b>`:''}</span><span class="dots" aria-hidden="true">${dots}</span></button>
+          <button class="lane-favorite" type="button" data-favorite="${esc(t.id)}" aria-pressed="${S.favorites.has(t.id)}" aria-label="Yêu thích: ${esc(t.name)}" title="${S.favorites.has(t.id)?'Bỏ yêu thích':'Ghim dây này lên đầu danh sách'}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="${S.favorites.has(t.id)?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.75 5.57 6.15.9-4.45 4.34 1.05 6.13L12 17.05l-5.5 2.89 1.05-6.13L3.1 9.47l6.15-.9L12 3Z"/></svg></button>
+          <div class="lane-order" aria-label="Sắp xếp dây"><button type="button" data-lane-move="-1" data-tpl="${esc(t.id)}" aria-label="Đưa dây ${esc(t.name)} lên trên" ${laneGroupIndex===0?'disabled':''}>↑</button><button type="button" data-lane-move="1" data-tpl="${esc(t.id)}" aria-label="Đưa dây ${esc(t.name)} xuống dưới" ${laneGroupIndex===laneGroup.length-1?'disabled':''}>↓</button></div>
+          <div class="lane-actions"><button class="act plus" type="button" data-noop>+ Thêm leg</button><button class="act" type="button" data-noop>+ Hook</button><button class="act" type="button" data-noop>+ Dây con</button><button class="act more" type="button" aria-label="Thao tác khác cho dây ${esc(t.name)}" data-noop>⋯</button></div>
+        </div>
+        ${open?`<div class="lane-body"><div class="route">${route}</div></div>`:''}
+      </section>`;
+    });
+    if(!html) html = `<div class="empty-lane"><b>Không tìm thấy leg nào</b>Không có dây hoặc leg khớp “${esc(q)}”.<br><button class="btn" type="button" id="clear-empty">Xóa tìm kiếm</button></div>`;
+    $('lanes').innerHTML = html;
+    $('count').innerHTML = qn ? `<b>${hitLanes}</b> dây khớp · <b>${hits}</b> leg` : `<b>${D.templates.length}</b> dây · <b>${allLegCount}</b> leg · <span style="color:#12a36f">mở ${S.open.size} dây</span>`;
+    const inspector = $('inspector');
+    if(S.sel && S.q.trim()){ // keep selection only if still visible; fall back to first match
+      const t = D.templates.find(x=>x.id===S.sel.tpl);
+      const m = t ? matchInfo(t,qn) : {hit:false, items:[]};
+      if(!t || !m.hit || !m.items.includes(t.items[S.sel.idx])) S.sel = null;
+    }
+    if(!S.sel){
+      const firstT = D.templates.find(t=>matchInfo(t,qn).hit);
+      if(firstT && qn){
+        const m = matchInfo(firstT,qn); const it = m.templateHit ? firstT.items.find(x=>x.type==='leg') : m.items.find(x=>x.type==='leg');
+        if(it) S.sel = {tpl:firstT.id, idx:firstT.items.indexOf(it)};
+      }
+      if(!S.sel) S.sel = {tpl:D.templates[0].id, idx:3};
+    }
+    const st = D.templates.find(x=>x.id===S.sel.tpl);
+    inspector.innerHTML = inspectHTML(st, S.sel.idx) || emptyInsp();
+  }
+
+  $('search').addEventListener('input', e => { S.q = e.target.value; if(S.q.trim()){ S.sel = null; } render(); });
+  document.addEventListener('click', e => {
+    const move = e.target.closest('[data-move]');
+    if(move && !move.disabled){
+      const t = D.templates.find(x=>x.id===move.dataset.tpl); const idx = +move.dataset.idx; const dir = +move.dataset.move; const j = idx + dir;
+      if(t && j>=0 && j<t.items.length){ const [x] = t.items.splice(idx,1); t.items.splice(j,0,x); if(S.sel && S.sel.tpl===t.id){ if(S.sel.idx===idx) S.sel.idx=j; else if(S.sel.idx===j) S.sel.idx=idx; } render(); $('count').textContent = `Đã chuyển leg đến vị trí ${j+1}.`; }
+      return;
+    }
+    const laneMove = e.target.closest('[data-lane-move]');
+    if(laneMove && !laneMove.disabled){ const id=laneMove.dataset.tpl; const direction=+laneMove.dataset.laneMove; if(moveLaneBy(id,direction)){ render(); const pos=[...document.querySelectorAll('.lane')].findIndex(x=>x.dataset.lane===id)+1; $('count').textContent=`Đã chuyển dây đến vị trí ${pos}.`; } return; }
+    const favorite=e.target.closest('[data-favorite]');
+    if(favorite){ const id=favorite.dataset.favorite; const wasPinned=S.favorites.has(id); if(wasPinned){ S.favorites.delete(id); const lane=D.templates.find(t=>t.id===id); const regular=D.templates.filter(t=>!S.favorites.has(t.id) && t.id!==id); const index=Math.max(0,Math.min(S.favoriteOrigins.get(id)??regular.length,regular.length)); regular.splice(index,0,lane); const pinned=D.templates.filter(t=>S.favorites.has(t.id)); D.templates.splice(0,D.templates.length,...pinned,...regular); S.favoriteOrigins.delete(id); } else { const regularIndex=D.templates.slice(0,D.templates.indexOf(D.templates.find(t=>t.id===id))).filter(t=>!S.favorites.has(t.id)).length; S.favoriteOrigins.set(id,regularIndex); S.favorites.add(id); } render(); const button=document.querySelector(`[data-favorite="${CSS.escape(id)}"]`); button?.focus({preventScroll:true}); $('count').textContent=wasPinned?'Đã bỏ yêu thích dây.':'Đã ghim dây yêu thích lên đầu danh sách.'; return; }
+    const pick = e.target.closest('[data-pick]'); if(pick){ const [tpl,idx] = pick.dataset.pick.split('|'); S.sel={tpl,idx:+idx}; render(); return; }
+    const sw = e.target.closest('[data-switch]'); if(sw){ const [tpl,idx]=sw.dataset.switch.split('|'); const it=D.templates.find(x=>x.id===tpl).items[+idx]; it.enabled=!it.enabled; render(); return; }
+    const swLive = e.target.closest('[data-switch-live]'); if(swLive){ const [tpl,idx]=swLive.dataset.switchLive.split('|'); const it=D.templates.find(x=>x.id===tpl).items[+idx]; it.live=!it.live; render(); return; }
+    const toggle = e.target.closest('[data-toggle]');
+    if(toggle && !S.q.trim()){ const id=toggle.dataset.toggle; if(S.open.has(id)) S.open.clear(); else { S.open.clear(); S.open.add(id); const t=D.templates.find(x=>x.id===id); if(!S.sel || S.sel.tpl!==id){ const first=t.items.findIndex(x=>x.type==='leg'); S.sel={tpl:id, idx:Math.max(0,first)}; } } render(); return; }
+    if(e.target.closest('#clear-empty')){ $('search').value=''; S.q=''; render(); $('search').focus(); return; }
+    if(e.target.closest('#collapse-all')){ S.open.clear(); render(); return; }
+   });
+    let drag = null;
+    let lanePointer = null;
+    const clearLanePointer = () => {
+      if(!lanePointer) return;
+      lanePointer.handle.classList.remove('is-dragging');
+      lanePointer.source.classList.remove('is-dragging');
+      document.querySelectorAll('.lane.is-drop-target').forEach(x=>x.classList.remove('is-drop-target'));
+      lanePointer = null;
+    };
+    document.addEventListener('pointerdown', e=>{
+      const handle=e.target.closest('[data-lane-drag]');
+      if(!handle || e.button!==0) return;
+      const source=handle.closest('.lane');
+      lanePointer={id:handle.dataset.laneDrag,pointerId:e.pointerId,handle,source,startY:e.clientY,target:null,active:false};
+      handle.setPointerCapture(e.pointerId);
+    });
+    document.addEventListener('pointermove', e=>{
+      if(!lanePointer || e.pointerId!==lanePointer.pointerId) return;
+      if(!lanePointer.active && Math.abs(e.clientY-lanePointer.startY)<5) return;
+      lanePointer.active=true;
+      lanePointer.handle.classList.add('is-dragging');
+      lanePointer.source.classList.add('is-dragging');
+      const lanes=[...document.querySelectorAll('.lane')].filter(x=>S.favorites.has(x.dataset.lane)===S.favorites.has(lanePointer.id));
+      const target=lanes.find(x=>e.clientY<x.getBoundingClientRect().top+x.getBoundingClientRect().height/2) || lanes.at(-1);
+      document.querySelectorAll('.lane.is-drop-target').forEach(x=>x.classList.remove('is-drop-target'));
+      if(target && target!==lanePointer.source){ target.classList.add('is-drop-target'); lanePointer.target=target; }
+      else lanePointer.target=null;
+      e.preventDefault();
+    });
+    document.addEventListener('pointerup', e=>{
+      if(!lanePointer || e.pointerId!==lanePointer.pointerId) return;
+      const current=lanePointer;
+      if(current.active && current.target){
+        const bounds=current.target.getBoundingClientRect();
+        const after=e.clientY>bounds.top+bounds.height/2;
+        if(reorderLane(current.id,current.target.dataset.lane,after)){ render(); announceLanePosition(current.id); }
+      }
+      clearLanePointer();
+    });
+    document.addEventListener('pointercancel', e=>{if(lanePointer?.pointerId===e.pointerId) clearLanePointer();});
+    document.addEventListener('lostpointercapture', e=>{if(lanePointer?.pointerId===e.pointerId) clearLanePointer();});
+    document.addEventListener('dragstart', e=>{
+      const laneHandle=e.target.closest('[data-lane-drag]');
+      const legHandle=e.target.closest('[data-drag]');
+      if(laneHandle){ e.preventDefault(); return; }
+      else if(legHandle){ drag={kind:'leg',key:legHandle.dataset.drag}; legHandle.closest('.leg').classList.add('is-dragging'); }
+      else { e.preventDefault(); return; }
+      e.dataTransfer.effectAllowed='move';
+      e.dataTransfer.setData('text/plain',drag.kind==='lane'?`lane:${drag.id}`:`leg:${drag.key}`);
+    });
+    document.addEventListener('dragover', e=>{
+      if(!drag) return;
+      const leg=e.target.closest('.leg');
+      if(drag.kind==='leg' && leg){
+        e.preventDefault();
+        document.querySelectorAll('.leg.is-drop-target').forEach(x=>x.classList.remove('is-drop-target'));
+        leg.classList.add('is-drop-target');
+      }
+      e.dataTransfer.dropEffect='move';
+    });
+    document.addEventListener('drop', e=>{
+      if(!drag) return;
+      if(drag.kind==='leg'){
+        const card=e.target.closest('.leg');
+        if(card){
+          e.preventDefault();
+          const [fromTpl,fromRaw]=drag.key.split('|'); const from=+fromRaw;
+          const toTpl=card.dataset.tpl; const to=+card.dataset.idx;
+          if(fromTpl===toTpl && from!==to){
+            const t=D.templates.find(x=>x.id===fromTpl); const [item]=t.items.splice(from,1); t.items.splice(to,0,item);
+            if(S.sel && S.sel.tpl===fromTpl){ if(S.sel.idx===from) S.sel.idx=to; else if(from<to && S.sel.idx>from && S.sel.idx<=to) S.sel.idx--; else if(from>to && S.sel.idx>=to && S.sel.idx<from) S.sel.idx++; }
+            render(); $('count').textContent=`Đã chuyển leg đến vị trí ${to+1}.`;
+          }
+        }
+      }
+      drag=null;
+    });
+    document.addEventListener('dragend', ()=>{drag=null;document.querySelectorAll('.leg.is-dragging,.leg.is-drop-target').forEach(x=>x.classList.remove('is-dragging','is-drop-target'));});
+  document.addEventListener('keydown', e => {
+    if(e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)){ e.preventDefault(); $('search').focus(); }
+    if(e.key === 'Escape' && document.activeElement === $('search')){ $('search').value=''; S.q=''; render(); }
+    if((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)===false && S.sel){ const dir=e.key==='ArrowLeft'?-1:1; const t=D.templates.find(x=>x.id===S.sel.tpl); const j=S.sel.idx+dir; if(t && j>=0 && j<t.items.length){ const [x]=t.items.splice(S.sel.idx,1); t.items.splice(j,0,x); S.sel.idx=j; render(); } }
+  });
+  render();
+})();
+</script>
+</body>
+</html>

@@ -53,17 +53,13 @@ def test_disconnect(monkeypatch):
         b.dispatch()
 
 
-@pytest.mark.parametrize('action,cap,expected', [
-    ('stop', None, 'script_stop'), ('stop', 'max_total_attempts', 'script_stop'),
-    ('next_leg', 'max_total_attempts', 'dispatch_limit'),
-])
-def test_terminal_decision_is_recorded_once(monkeypatch, action, cap, expected):
+def test_script_stop_is_recorded_once(monkeypatch):
     from app.atoms.L0_foundation.log_correlation import RequestEventCollector, bind_log_context
     from app.atoms.L2_domain.error_script_engine import ErrorScriptCursor, ErrorScriptDecision
     _, b = budget(monkeypatch)
     collector = RequestEventCollector()
     decision = ErrorScriptDecision('stop', ErrorScriptCursor('l', 'private-key-id', 1, ('private-key-id',)),
-                                   script_action=action, cap_reached=cap, matched_rule_name='private-rule')
+                                   script_action='stop', matched_rule_name='private-rule')
     with bind_log_context(collector=collector):
         b.begin('p', 'l', False)
         b.dispatch('private-key-id')
@@ -72,7 +68,7 @@ def test_terminal_decision_is_recorded_once(monkeypatch, action, cap, expected):
         b.finish(499, 'buffered')
     event, = collector.snapshot()
     assert event['event_code'] == 'NH_REQUEST_RECOVERY_EXHAUSTED'
-    assert event['context']['recovery_outcome'] == expected
+    assert event['context']['recovery_outcome'] == 'script_stop'
     assert event['context']['last_failure'] == '5xx'
     assert 'private-' not in str(event)
 
@@ -88,6 +84,16 @@ def test_dispatch_distinguishes_sticky_retry_key_change_and_leg_change():
         b.dispatch('j')
     assert b.dispatches == 4 and b.counts == {'p': 3, 'q': 1}
     assert b.pair_retries == {('a', 'k'): 1} and b.route_changes == 2
+
+
+def test_default_dispatch_budget_does_not_stop_after_24_attempts():
+    from app.atoms.L2_domain.continuity_policy import ContinuityPolicy
+    from app.atoms.L2_domain.session_continuity import RequestBudget
+    b = RequestBudget(ContinuityPolicy(), 0, lambda: 0)
+    for _ in range(30):
+        b.begin('p', 'l', False)
+        b.dispatch('k')
+    assert b.dispatches == 30 and b.dispatches_left == float('inf')
 
 
 def test_ingress_can_consume_primary_window(monkeypatch):

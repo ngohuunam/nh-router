@@ -1,0 +1,61 @@
+        <div class="model-block model-block--a">
+          <div class="field-label-row">
+            <span class="field-label" id="modelFieldLabel">Model</span>
+            <span class="field-hint">Của OpenRouter Free</span>
+          </div>
+          <button
+            class="model-trigger"
+            type="button"
+            id="modelTrigger"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            aria-controls="modelPicker"
+            aria-labelledby="modelFieldLabel modelTrigger"
+          >
+            <span class="model-mark" id="currentMark" aria-hidden="true">Z</span>
+            <span class="model-trigger__text">
+              <strong id="currentModelName">GLM 5.3</strong>
+              <span class="model-id" id="currentModelId">z-ai/glm-5.3:free</span>
+            </span>
+            <span class="model-trigger__action" aria-hidden="true">
+              <svg viewBox="0 0 16 16" fill="none"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+          </button>
+
+          <div class="picker-popover" id="modelPicker" hidden>
+            <div class="picker-head">
+              <div>
+                <strong class="picker-title">Chọn model</strong>
+                <span class="picker-sub">OpenRouter Free · 12 model mẫu</span>
+              </div>
+              <button class="icon-btn" type="button" id="pickerClose" aria-label="Đóng danh sách model">
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+            <div class="picker-search">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.2" stroke="currentColor" stroke-width="1.5"/><path d="m10.3 10.3 2.8 2.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              <label class="sr-only" for="modelSearch">Tìm model</label>
+              <input
+                id="modelSearch"
+                type="search"
+                placeholder="Tìm theo tên hoặc model ID"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+                role="combobox"
+                aria-expanded="true"
+                aria-controls="modelListbox"
+                aria-autocomplete="list"
+                aria-describedby="pickerCount"
+              >
+              <kbd aria-hidden="true">/</kbd>
+            </div>
+            <div class="picker-count" id="pickerCount" role="status">12 model · dữ liệu mẫu</div>
+            <ul class="picker-list" id="modelListbox" role="listbox" aria-label="Model của OpenRouter Free"></ul>
+            <div class="picker-foot" aria-hidden="true">
+              <span><kbd>↑</kbd><kbd>↓</kbd> di chuyển</span>
+              <span><kbd>Enter</kbd> chọn</span>
+              <span><kbd>Esc</kbd> đóng</span>
+            </div>
+          </div>
+        </div>

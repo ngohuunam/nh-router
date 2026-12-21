@@ -1572,8 +1572,8 @@ describe("M5 Feature Suite (Items 1, 2, 3, 5)", () => {
     // Inspector renders both switches (per-chain + global)
     const inspSwitches = Array.from(studio.querySelectorAll<HTMLElement>('.nh-studio-inspector nh-form-field[kind="switch"]'));
     expect(inspSwitches.map((s) => s.getAttribute("label"))).toEqual([
-      'Bật leg trên dây "Dây A"',
-      "Cho phép tham gia định tuyến",
+      "Trên dây này",
+      "Toàn hệ thống",
     ]);
 
     // Move disabled L1 right -> preserves enabled: false on Dây A

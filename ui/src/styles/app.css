@@ -594,6 +594,44 @@ nh-screen-logs {
   padding: 0.375rem 0.625rem;
 }
 
+.nh-error-script-summary__scroll {
+  max-inline-size: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  scrollbar-width: thin;
+}
+
+.nh-error-script-summary__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.nh-error-script-summary__table th,
+.nh-error-script-summary__table td {
+  padding: 0.375rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.nh-error-script-summary__table th {
+  color: var(--text-secondary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.nh-error-script-summary__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.nh-error-script-summary__table tr:last-child > * {
+  border-bottom: 0;
+}
+
 .nh-logs-table .nh-table__th,
 .nh-logs-table .nh-table__td {
   padding-block: 0.28125rem;

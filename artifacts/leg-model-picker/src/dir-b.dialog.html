@@ -1,0 +1,71 @@
+  <dialog id="modelDialog" class="model-dialog" aria-labelledby="dialogTitle">
+    <header class="dialog-head">
+      <div>
+        <h2 id="dialogTitle">Đổi model</h2>
+        <p>Leg OPR-2 · OpenRouter GLM 5.3 free <span aria-hidden="true">·</span> OpenRouter Free</p>
+      </div>
+      <button class="icon-btn" type="button" id="dialogClose" aria-label="Đóng hộp thoại">
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+
+    <div class="dialog-body">
+      <section class="dialog-list-pane" aria-label="Danh sách model">
+        <div class="dialog-search">
+          <label for="dialogSearch">Tìm model</label>
+          <div class="search-field">
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.2" stroke="currentColor" stroke-width="1.5"/><path d="m10.3 10.3 2.8 2.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <input id="dialogSearch" type="search" placeholder="Tên model, model ID hoặc hãng" autocomplete="off" autocapitalize="none" spellcheck="false" aria-controls="dialogList">
+          </div>
+        </div>
+        <div class="dialog-results-bar">
+          <span id="dialogCount" role="status">12 model</span>
+          <span>Dữ liệu mẫu</span>
+        </div>
+        <div class="dialog-list" id="dialogList" role="radiogroup" aria-label="Model của OpenRouter Free"></div>
+      </section>
+
+      <section class="dialog-detail" aria-label="Chi tiết model đã chọn" aria-live="polite">
+        <div class="detail-top">
+          <span class="model-mark model-mark--lg" id="detailMark" aria-hidden="true">Z</span>
+          <div>
+            <span class="detail-kicker">Lựa chọn của bạn</span>
+            <h3 id="detailName">GLM 5.3</h3>
+            <p class="detail-family" id="detailFamily">Z.AI</p>
+          </div>
+        </div>
+        <dl class="detail-facts">
+          <div>
+            <dt>Model ID</dt>
+            <dd><code id="detailId">z-ai/glm-5.3:free</code></dd>
+          </div>
+          <div>
+            <dt>Provider</dt>
+            <dd>OpenRouter Free</dd>
+          </div>
+          <div>
+            <dt>Trạng thái</dt>
+            <dd id="detailState">Đang dùng cho leg này</dd>
+          </div>
+        </dl>
+        <div class="detail-change">
+          <span class="detail-label">Thay đổi khi áp dụng</span>
+          <p>
+            <span class="detail-change__label">Model ID hiện tại</span>
+            <code id="detailOldId">z-ai/glm-5.3:free</code>
+            <span class="detail-change__label">Model ID sau khi đổi</span>
+            <code id="detailNewId">z-ai/glm-5.3:free</code>
+          </p>
+        </div>
+        <p class="detail-note">Chỉ đổi <code>model_id</code>. Khoá, cổng năng lực và giới hạn của leg giữ nguyên.</p>
+      </section>
+    </div>
+
+    <footer class="dialog-foot">
+      <span class="dialog-hint" id="dialogHint">Chọn một model khác để xem thay đổi.</span>
+      <div class="dialog-actions">
+        <button class="btn" type="button" id="dialogCancel">Hủy</button>
+        <button class="btn btn-primary" type="button" id="dialogApply" disabled>Dùng model này</button>
+      </div>
+    </footer>
+  </dialog>

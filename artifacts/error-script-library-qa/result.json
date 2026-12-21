@@ -1,0 +1,130 @@
+[
+  {
+    "width": 1440,
+    "theme": "light",
+    "controls": [
+      {
+        "tag": "SELECT",
+        "width": 852,
+        "height": 32
+      },
+      {
+        "tag": "INPUT",
+        "width": 852,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "width": 116.6875,
+        "height": 28
+      },
+      {
+        "tag": "BUTTON",
+        "width": 106.09375,
+        "height": 28
+      }
+    ],
+    "overflow": {
+      "scroll": 926,
+      "width": 926
+    },
+    "errors": [],
+    "writes": []
+  },
+  {
+    "width": 1440,
+    "theme": "dark",
+    "controls": [
+      {
+        "tag": "SELECT",
+        "width": 852,
+        "height": 32
+      },
+      {
+        "tag": "INPUT",
+        "width": 852,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "width": 116.6875,
+        "height": 28
+      },
+      {
+        "tag": "BUTTON",
+        "width": 106.09375,
+        "height": 28
+      }
+    ],
+    "overflow": {
+      "scroll": 926,
+      "width": 926
+    },
+    "errors": [],
+    "writes": []
+  },
+  {
+    "width": 390,
+    "theme": "light",
+    "controls": [
+      {
+        "tag": "SELECT",
+        "width": 282,
+        "height": 44
+      },
+      {
+        "tag": "INPUT",
+        "width": 282,
+        "height": 44
+      },
+      {
+        "tag": "BUTTON",
+        "width": 116.6875,
+        "height": 44
+      },
+      {
+        "tag": "BUTTON",
+        "width": 106.09375,
+        "height": 44
+      }
+    ],
+    "overflow": {
+      "scroll": 356,
+      "width": 356
+    },
+    "errors": [],
+    "writes": []
+  },
+  {
+    "width": 390,
+    "theme": "dark",
+    "controls": [
+      {
+        "tag": "SELECT",
+        "width": 282,
+        "height": 44
+      },
+      {
+        "tag": "INPUT",
+        "width": 282,
+        "height": 44
+      },
+      {
+        "tag": "BUTTON",
+        "width": 116.6875,
+        "height": 44
+      },
+      {
+        "tag": "BUTTON",
+        "width": 106.09375,
+        "height": 44
+      }
+    ],
+    "overflow": {
+      "scroll": 356,
+      "width": 356
+    },
+    "errors": [],
+    "writes": []
+  }
+]

@@ -73,7 +73,7 @@ Atom cũ được sửa: `upstream_http_executor`, `upstream_http_probe`, `upstr
 | `independent_provider_reserve_s` | `0` | Thời gian giữ riêng cho provider độc lập |
 | `transport_margin_s` | `15` | Trừ vào idle timeout client để bù mạng/parse |
 | `heartbeat_s` | `0` | Chu kỳ `: keepalive`; `0` = tắt, phải opt-in theo client |
-| `max_dispatches` | `24` | Trần số lần dispatch upstream trong một request |
+| `max_dispatches` | `null` | Không đặt trần lượt dispatch mặc định; có thể cấu hình số nguyên dương để operator đặt ngân sách |
 | `stream` | Vắng mặt để tương thích | Đặt trong `NH_SESSION_CONTINUITY` hoặc `configured_policy` qua CLI và REST. Object tường minh chọn `direct` mặc định hoặc `buffered` theo [hợp đồng P07](STREAM-RECOVERY.md#11-hồ-sơ-stream-p07-087). |
 | `providers` / `legs` | `{}` | Trần riêng theo provider/leg, `cap() = min(...)` |
 | `clients` | `{}` | Profile ghi đè theo client id |
@@ -204,7 +204,7 @@ Khi không có override nội bộ, thứ tự ưu tiên là quy tắc quản tr
 - Chỉ 4 khoá nhóm: `default`, `clients`, `providers`, `legs`; khoá khác → `Unknown continuity setting`.
 - ID phải chính xác: non-empty, không khoảng trắng đầu/cuối, không `*`, `<= 256` ký tự.
 - `*_s`: số thực 0..86400; chỉ `transport_margin_s`, `heartbeat_s`, `independent_provider_reserve_s` được bằng 0.
-- `max_dispatches`: 1..24.
+- `max_dispatches`: nếu được đặt, phải là số nguyên dương; mặc định `null` (không giới hạn theo số lượt gửi).
 - `independent_provider_reserve_s < first` và `heartbeat_s < min(first, header_deadline_s)`.
 - `heartbeat_s` bị **cấm** trong nhóm `default` (`heartbeat_s requires explicit client opt-in`). SSE comment chỉ an toàn khi client đã được xác nhận chịu được frame rỗng.
 - Không biết timeout client → `client_idle_timeout_s=null`, trần là `hard_deadline_s`. Muốn bảo vệ client phải khai báo theo client.

@@ -69,7 +69,7 @@ def test_modes_restart_snapshot_and_client_isolation(setup):
 
 @pytest.mark.parametrize('bad', [None, [], {'enabled': True}, {'heartbeat_s': False}, {'max_dispatches': 1.0},
     {'transport_margin_s': -1}, {'header_deadline_s': 0}, {'independent_provider_reserve_s': 600},
-    {'idle_s': float('nan')}, {'idle_s': float('inf')}, {'client_idle_timeout_s': 12}, {'max_dispatches': 25},
+    {'idle_s': float('nan')}, {'idle_s': float('inf')}, {'client_idle_timeout_s': 12}, {'max_dispatches': 0},
     {'idle_s': '3'}, {'heartbeat_s': 3, 'header_deadline_s': 3}, {'providers': {}}, {'token': 'secret'}, {'hard_deadline_s': None}])
 def test_invalid_replacement_is_atomic(setup, bad):
     api, db, store, get = setup

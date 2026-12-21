@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A · Kịch bản xử lý lỗi — Bảng điều khiển gọn</title>
+<style>
+[hidden]{display:none!important} .dialog{max-height:calc(100dvh - 28px)} .library{margin-inline:0} .body{font-size:14px} .row-title{font-size:14px} .row-desc{font-size:12px} .tag{font-size:12px} button,input,select{min-height:28px} @media(pointer:coarse){button,input,select{min-height:44px!important;min-width:44px} .icon-btn{width:44px!important;height:44px!important}}
+[hidden]{display:none!important} .dialog{max-height:calc(100dvh - 28px)} .library{margin-inline:0} .body{font-size:14px} .row-title{font-size:14px} .row-desc{font-size:12px} .tag{font-size:12px} button,input,select{min-height:28px} @media(pointer:coarse){button,input,select{min-height:44px!important;min-width:44px} .icon-btn{width:44px!important;height:44px!important}}
+[hidden]{display:none!important} .dialog{max-height:calc(100dvh - 28px)} .library{margin-inline:0} .body{font-size:14px} .row-title{font-size:14px} .row-desc{font-size:12px} .tag{font-size:12px} button,input,select{min-height:28px} @media(pointer:coarse){button,input,select{min-height:44px!important;min-width:44px} .icon-btn{width:44px!important;height:44px!important}}
+[hidden]{display:none!important} .dialog{max-height:calc(100dvh - 28px)} .library{margin-inline:0} .body{font-size:14px} .row-title{font-size:14px} .row-desc{font-size:12px} .tag{font-size:12px} button,input,select{min-height:28px} @media(pointer:coarse){button,input,select{min-height:44px!important;min-width:44px} .icon-btn{width:44px!important;height:44px!important}}
+  :root{
+    color-scheme:dark;
+    --bg:#080e1b; --surface:#101827; --surface-2:#151f32; --surface-3:#1b2940;
+    --border:#24334b; --border-strong:#38506f;
+    --text:#e9effa; --secondary:#bac8dc; --muted:#8ea1bb; --faint:#7d90ab;
+    --accent:#6aa7ff; --accent-strong:#3b82f6; --accent-soft:#142744;
+    --success:#4ade80; --warning:#fbbf24; --warning-bg:#2b2210; --warning-border:#6b531c;
+    --danger:#fb8585; --danger-bg:#2b161b; --danger-border:#6b2c36;
+    --radius:16px; --font:'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --mono:'Cascadia Mono','Cascadia Code',Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0; min-height:100%}
+  body{
+    min-height:100vh; display:grid; place-items:center; padding:20px;
+    font-family:var(--font); color:var(--text); font-size:14px; line-height:1.45;
+    background:
+      radial-gradient(900px 480px at 12% -8%, #152a4e 0%, transparent 60%),
+      radial-gradient(800px 400px at 96% 110%, #102243 0%, transparent 55%), var(--bg);
+  }
+  button,input,select{font:inherit; color:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+  .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap}
+
+  .dialog{
+    width:min(940px, 100%); max-height:calc(100vh - 28px); display:flex; flex-direction:column;
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    box-shadow:0 30px 70px rgba(0,0,0,.55), 0 1px 0 rgba(255,255,255,.04) inset; overflow:hidden;
+  }
+  /* ---------- Header ---------- */
+  .head{padding:20px 24px 0}
+  .head-top{display:flex; align-items:flex-start; justify-content:space-between; gap:16px}
+  h1{margin:0; font-size:20px; font-weight:650; letter-spacing:-.01em; display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .leg-meta{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:6px; color:var(--muted); font-size:13px}
+  .leg-meta strong{color:var(--secondary); font-weight:600}
+  .dot-sep{width:3px; height:3px; border-radius:50%; background:var(--faint)}
+  .icon-btn{
+    display:inline-grid; place-items:center; width:32px; height:32px; border-radius:9px;
+    background:transparent; border:1px solid transparent; color:var(--muted); flex:none;
+  }
+  .icon-btn:hover{background:var(--surface-3); color:var(--text); border-color:var(--border)}
+  .icon-btn svg{width:16px; height:16px}
+
+  .toolbar{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:16px}
+  .presets{display:inline-flex; padding:3px; gap:2px; background:var(--bg); border:1px solid var(--border); border-radius:11px}
+  .presets button{
+    border:0; background:transparent; color:var(--muted); font-size:13px; font-weight:550;
+    padding:6px 14px; border-radius:8px; white-space:nowrap;
+  }
+  .presets button:hover{color:var(--text)}
+  .presets button[aria-checked="true"]{background:var(--surface-3); color:var(--text); box-shadow:0 1px 0 rgba(255,255,255,.06) inset, 0 1px 2px rgba(0,0,0,.25)}
+  .preset-state{font-size:12px; color:var(--muted); margin-left:10px; white-space:nowrap}
+  .toolbar-actions{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:34px; padding:0 12px;
+    border-radius:9px; border:1px solid var(--border); background:var(--surface-2); color:var(--secondary);
+    font-size:13px; font-weight:550; white-space:nowrap;
+  }
+  .btn svg{width:14px; height:14px; flex:none}
+  .btn:hover{background:var(--surface-3); color:var(--text); border-color:var(--border-strong)}
+  .btn--ghost{background:transparent; border-color:transparent}
+  .btn--ghost:hover{background:var(--surface-2); border-color:var(--border)}
+  .btn--primary{background:var(--accent-strong); border-color:#4b8ffb; color:#fff; font-weight:650; box-shadow:0 1px 0 rgba(255,255,255,.18) inset}
+  .btn--primary:hover{background:#2f74e6; color:#fff}
+  .btn--danger-ghost{background:transparent; border-color:transparent; color:var(--danger)}
+  .btn--danger-ghost:hover{background:var(--danger-bg); border-color:var(--danger-border); color:var(--danger)}
+  .btn[disabled]{opacity:.45; cursor:not-allowed}
+  .btn--sm{min-height:29px; padding:0 9px; font-size:12px; border-radius:7px}
+  .btn--dashed{border-style:dashed; background:transparent; color:var(--muted)}
+  .btn--dashed:hover{color:var(--accent); border-color:var(--accent); background:var(--accent-soft)}
+
+  /* ---------- Library strip ---------- */
+  .library{
+    margin:14px 24px 0; display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+    padding:8px 10px 8px 12px; border:1px solid var(--border); border-radius:11px; background:var(--surface-2);
+  }
+  .library-label{display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:var(--secondary); white-space:nowrap}
+  .library-label svg{width:14px; height:14px; color:var(--muted)}
+  select,input[type=text],input[type=number],textarea{
+    background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:6px 9px;
+    font-size:13px; color:var(--text); min-height:32px;
+  }
+  select:hover,input:hover,textarea:hover{border-color:var(--border-strong)}
+  select:focus-visible,input:focus-visible,textarea:focus-visible{border-color:var(--accent)}
+  .library select{flex:1 1 160px; min-width:130px; max-width:240px}
+  .library input{flex:1 1 150px; min-width:120px; max-width:210px}
+  .library .lib-note{flex:1 1 160px; min-width:0; font-size:12px; color:var(--muted); margin-left:2px}
+  .library .btn{min-height:32px}
+
+  /* ---------- Body ---------- */
+  .body{padding:16px 24px 14px; overflow:auto; flex:1; scrollbar-gutter:stable}
+  .section-head{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:8px}
+  .section-head h2{margin:0; font-size:13px; font-weight:650; letter-spacing:.01em; display:flex; align-items:center; gap:8px}
+  .count{display:inline-grid; place-items:center; min-width:20px; height:20px; padding:0 6px; border-radius:6px; background:var(--surface-3); color:var(--muted); font-size:11px; font-weight:650}
+  .section-head .hint{font-size:12px; color:var(--muted); font-weight:400}
+  .section-actions{display:flex; gap:6px}
+  .custom-rule{
+    border:1px solid var(--border); border-radius:11px; background:var(--surface-2); overflow:hidden;
+  }
+  .rule-row{display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:9px 10px 9px 12px; min-height:48px}
+  .rule-row input[type=checkbox]{width:16px; height:16px; margin:0; accent-color:var(--accent-strong); flex:none}
+  .rule-index{font-family:var(--mono); font-size:12px; color:var(--muted)}
+  .rule-name{font-weight:600; font-size:13.5px; color:var(--text)}
+  .tag{display:inline-flex; align-items:center; height:21px; padding:0 7px; border-radius:6px; font-size:11.5px; font-weight:600; white-space:nowrap}
+  .tag--http{font-family:var(--mono); background:var(--accent-soft); color:#9cc4ff; letter-spacing:.01em}
+  .tag--pattern{font-family:var(--mono); background:var(--warning-bg); color:var(--warning); max-width:230px; overflow:hidden; text-overflow:ellipsis}
+  .tag--soft{background:var(--surface-3); color:var(--secondary)}
+  .rule-preview{display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-left:auto; font-size:12px; color:var(--muted)}
+  .rule-preview b{font-weight:550; color:var(--secondary)}
+  .rule-tools{display:flex; align-items:center; gap:1px}
+  .rule-tools .icon-btn{width:28px; height:28px}
+  .rule-tools .icon-btn svg{width:14px; height:14px}
+  .rule-editor{border-top:1px dashed var(--border); padding:12px; display:grid; gap:10px; background:rgba(8,14,27,.35)}
+  .field-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .field{display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); font-weight:550}
+  .field input{width:100%}
+  .rule-editor .rule-chain{display:flex; align-items:center; flex-wrap:wrap; gap:6px}
+
+  .fallback{margin-top:18px}
+  .list{border:1px solid var(--border); border-radius:12px; overflow:hidden; background:var(--surface)}
+  .row{border-top:1px solid var(--border)}
+  .row:first-child{border-top:0}
+  .row-main{display:grid; grid-template-columns:minmax(190px, 228px) minmax(0,1fr); gap:14px; align-items:center; padding:11px 14px; min-height:54px}
+  .row-main:hover{background:rgba(255,255,255,.015)}
+  .row.selected{background:rgba(59,130,246,.055); box-shadow:3px 0 0 var(--accent) inset}
+  .row-label{display:flex; align-items:flex-start; gap:9px; min-width:0}
+  .sev{flex:none; margin-top:3px; display:inline-flex; align-items:center; height:20px; padding:0 6px; border-radius:5px; font-family:var(--mono); font-size:11px; font-weight:650; letter-spacing:.01em}
+  .sev--danger{background:var(--danger-bg); color:var(--danger)}
+  .sev--warn{background:var(--warning-bg); color:var(--warning)}
+  .sev--neutral{background:var(--surface-3); color:var(--secondary)}
+  .row-text{min-width:0}
+  .row-title{font-size:13.5px; font-weight:600; color:var(--text); line-height:1.35}
+  .row-desc{font-size:12px; color:var(--muted); margin-top:1px; line-height:1.4}
+  .row-note{font-size:11.5px; color:var(--warning); margin-top:2px}
+  .chain{display:flex; align-items:center; flex-wrap:wrap; gap:5px 6px; min-width:0}
+  .arrow{color:var(--faint); display:inline-grid; place-items:center; flex:none}
+  .arrow svg{width:13px; height:13px}
+  .pill{
+    display:inline-flex; align-items:center; gap:5px; min-height:32px; padding:0 9px 0 10px; border-radius:8px;
+    border:1px solid var(--border-strong); background:var(--surface-2); color:var(--text);
+    font-size:12.5px; font-weight:600; white-space:nowrap; line-height:1;
+  }
+  .pill:hover{border-color:var(--accent); background:var(--accent-soft)}
+  .pill[aria-expanded="true"]{border-color:var(--accent); background:var(--accent-soft); box-shadow:0 0 0 1px var(--accent-soft)}
+  .pill small{font-size:11.5px; color:var(--muted); font-weight:500}
+  .pill .num{font-family:var(--mono); background:var(--bg); border:1px solid var(--border); border-radius:5px; padding:2px 5px; font-size:11.5px; font-weight:600; color:var(--text)}
+  .pill--stop{background:var(--text); border-color:var(--text); color:var(--surface)}
+  .pill--stop:hover{background:#fff; border-color:#fff; color:#0b1220}
+  .pill--muted{color:var(--secondary); border-color:var(--border); background:transparent}
+  .pill-add{
+    min-height:32px; padding:0 10px; border-radius:8px; border:1px dashed var(--border-strong); background:transparent;
+    color:var(--muted); font-size:12.5px; font-weight:600; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;
+  }
+  .pill-add:hover{color:var(--accent); border-color:var(--accent); background:var(--accent-soft)}
+  .turn-btns{display:flex; gap:6px; flex-wrap:wrap}
+  .turn-btns .pill{min-height:34px}
+  .turn-btns .pill[aria-pressed="true"]{border-color:var(--accent); background:var(--accent-soft); color:var(--text)}
+  .lock-note{font-size:12px; color:var(--muted); margin-top:4px}
+
+  /* ---------- Inspector ---------- */
+  .inspector{
+    margin:0 14px 12px 14px; padding:10px 12px; border:1px solid #2c4a75; border-radius:10px;
+    background:linear-gradient(180deg, #13233c, #111d30); display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  }
+  .inspector-label{font-size:12px; font-weight:650; color:#a9c9ff; display:flex; align-items:center; gap:6px; margin-right:2px}
+  .inspector-label svg{width:13px; height:13px}
+  .inspector .field-inline{display:inline-flex; align-items:center; gap:6px; font-size:12.5px; color:var(--secondary)}
+  .inspector input[type=number]{width:78px; min-height:30px; padding:4px 8px; background:#0a1322}
+  .inspector select{min-height:30px; padding:4px 8px; background:#0a1322}
+  .inspector-spacer{flex:1}
+  .inspector .icon-btn{width:30px; height:30px; border-radius:7px}
+  .inspector .icon-btn:hover{background:#1e3352}
+
+  /* ---------- Add-step menu ---------- */
+  .add-menu{
+    position:absolute; z-index:20; width:250px; background:var(--surface-3); border:1px solid var(--border-strong);
+    border-radius:11px; box-shadow:0 18px 40px rgba(0,0,0,.5); padding:5px;
+  }
+  .add-menu button{display:flex; flex-direction:column; align-items:flex-start; gap:1px; width:100%; text-align:left; border:0; background:transparent; padding:7px 9px; border-radius:7px; font-size:13px; color:var(--text)}
+  .add-menu button:hover,.add-menu button:focus-visible{background:var(--accent-soft)}
+  .add-menu small{font-size:11.5px; color:var(--muted)}
+
+  /* ---------- Tester ---------- */
+  .tester{margin-top:14px; border:1px solid var(--border); border-radius:11px; background:var(--surface-2); padding:12px 14px}
+  .tester-head{display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px}
+  .tester-head strong{font-size:12.5px; font-weight:650; color:var(--secondary); display:inline-flex; align-items:center; gap:6px}
+  .tester-grid{display:grid; grid-template-columns:110px 120px 1fr; gap:8px}
+  .tester-result{margin-top:10px; display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:12.5px; color:var(--muted)}
+  .tester-result strong{color:var(--text); font-weight:600}
+  .tester-result .ok{color:var(--success)}
+
+  /* ---------- Footer ---------- */
+  .foot{
+    display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+    padding:12px 24px; border-top:1px solid var(--border); background:var(--surface-2);
+  }
+  .foot-left{display:flex; align-items:center; gap:14px; flex-wrap:wrap; min-width:0}
+  .validation{display:inline-flex; align-items:center; gap:6px; font-size:12.5px; color:var(--success); min-height:24px}
+  .validation svg{width:14px; height:14px; flex:none}
+  .validation.err{color:var(--danger)}
+  .foot-note{font-size:12px; color:var(--muted)}
+  .autolock{display:inline-flex; align-items:center; gap:7px; font-size:12.5px; color:var(--secondary); cursor:pointer; min-height:30px}
+  .autolock input{width:15px; height:15px; accent-color:var(--accent-strong); margin:0}
+  .foot-actions{display:flex; align-items:center; gap:8px}
+  .toast{
+    position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(12px); opacity:0; pointer-events:none;
+    background:#1e2c44; border:1px solid #3b5b8a; color:#e6f0ff; padding:9px 16px; border-radius:10px;
+    box-shadow:0 12px 30px rgba(0,0,0,.5); font-size:13px; transition:opacity .18s ease, transform .18s ease; z-index:50;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+  @media (max-width:760px){
+    body{padding:0; display:block}
+    .dialog{width:100%; min-height:100dvh; max-height:none; border-radius:0; border:0}
+    .head{padding:16px 16px 0} .library{margin:12px 16px 0} .body{padding:14px 16px} .foot{padding:12px 16px}
+    .row-main{grid-template-columns:1fr; gap:8px; padding:12px 14px}
+    .rule-preview{margin-left:0; flex-basis:100%}
+    .tester-grid{grid-template-columns:1fr 1fr} .tester-grid .field:last-child{grid-column:1/-1}
+    .field-grid{grid-template-columns:1fr}
+    .toolbar-actions{width:100%}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none !important}}
+  @media (forced-colors:active){.pill,.btn{border:1px solid ButtonText} .pill--stop{background:ButtonFace; color:ButtonText}}
+.dialog{max-height:calc(100dvh - 40px)}.head,.foot{flex-shrink:0}.body{min-height:0}.foot{align-items:flex-end}.foot-actions{flex-wrap:wrap;justify-content:flex-end}.foot-note{font-size:12px;max-width:260px}.library input{max-width:180px}@media(max-width:760px){.dialog{max-height:none}.body{overflow:visible}.library input{max-width:none}.foot-actions{justify-content:flex-start}.foot-note{max-width:none;flex-basis:100%}} .dialog{max-height:calc(100dvh - 40px)}.head,.foot{flex-shrink:0}.body{min-height:0}.foot{align-items:flex-end}.foot-actions{flex-wrap:wrap;justify-content:flex-end}.foot-note{font-size:12px;max-width:260px}.library input{max-width:180px}@media(max-width:760px){.dialog{max-height:none}.body{overflow:visible}.library input{max-width:none}.foot-actions{justify-content:flex-start}.foot-note{max-width:none;flex-basis:100%}} .dialog{max-height:calc(100dvh - 40px)}.head,.foot{flex-shrink:0}.body{min-height:0}.foot{align-items:flex-end}.foot-actions{flex-wrap:wrap;justify-content:flex-end}.foot-note{font-size:12px;max-width:260px}.library input{max-width:180px}@media(max-width:760px){.dialog{max-height:none}.body{overflow:visible}.library input{max-width:none}.foot-actions{justify-content:flex-start}.foot-note{max-width:none;flex-basis:100%}} .dialog{max-height:calc(100dvh - 40px)}.head,.foot{flex-shrink:0}.body{min-height:0}.foot{align-items:flex-end}.foot-actions{flex-wrap:wrap;justify-content:flex-end}.foot-note{font-size:12px;max-width:260px}.library input{max-width:180px}@media(max-width:760px){.dialog{max-height:none}.body{overflow:visible}.library input{max-width:none}.foot-actions{justify-content:flex-start}.foot-note{max-width:none;flex-basis:100%}} .dialog{max-height:calc(100dvh - 40px)}.head,.foot{flex-shrink:0}.body{min-height:0}.foot{align-items:flex-end}.foot-actions{flex-wrap:wrap;justify-content:flex-end}.foot-note{font-size:12px;max-width:260px}.library input{max-width:180px}@media(max-width:760px){.dialog{max-height:none}.body{overflow:visible}.library input{max-width:none}.foot-actions{justify-content:flex-start}.foot-note{max-width:none;flex-basis:100%}} </style>
+</head>
+<body>
+<div class="dialog" aria-labelledby="dlg-title">
+  <header class="head">
+    <div class="head-top">
+      <div>
+        <h1 id="dlg-title">Kịch bản xử lý lỗi <span class="tag tag--http" style="font-size:12px; height:24px">XING-8</span></h1>
+        <div class="leg-meta"><span>Leg <strong>XING-8</strong></span><span class="dot-sep"></span><span>Xingchi Api</span><span class="dot-sep"></span><span>gpt-6.1-sol</span><span class="dot-sep"></span><span>Bản mẫu tương tác · dữ liệu minh họa</span></div>
+      </div>
+      <button class="icon-btn" aria-label="Đóng" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="toolbar">
+      <div class="toolbar-actions">
+        <button class="btn btn--ghost" id="btn-tester" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Thử nhanh</button>
+        <button class="btn btn--ghost" data-toast="Chọn leg nguồn để sao chép kịch bản"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h8"/></svg>Sao chép leg khác</button>
+        <button class="btn btn--ghost" data-toast="Chọn thêm leg để áp dụng kịch bản này"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="11" height="11" rx="2"/><path d="M8 20h10a2 2 0 002-2V9"/></svg>Áp dụng nhiều leg</button>
+      </div>
+    </div>
+    <div class="library" aria-label="Chọn kịch bản">
+      <label class="library-label" for="script-select"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6a2 2 0 012-2h4l2 2h6a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2V6z"/></svg>Chọn kịch bản</label>
+      <select id="script-select" aria-describedby="preset-state">
+        <optgroup label="Kịch bản có sẵn">
+          <option value="standard" selected>Chuẩn</option>
+          <option value="persistent">Kiên trì</option>
+          <option value="fail_fast">Dừng ngay</option>
+        </optgroup>
+        <optgroup label="Kịch bản của tôi" id="saved-options">
+          <option value="custom">Bản đang chỉnh sửa</option>
+        </optgroup>
+      </select>
+      <span class="lib-note" id="preset-state">Đang dùng: Chuẩn</span>
+      <label class="sr" for="lib-name">Tên kịch bản để lưu</label>
+      <input id="lib-name" type="text" placeholder="Tên để lưu bản này…" maxlength="80">
+      <button class="btn btn--sm" id="lib-save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg>Lưu tên</button>
+      <button class="btn btn--sm" id="lib-default"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z"/></svg>Mặc định</button>
+      <span class="lib-note" title="Chỉ dùng khi tạo leg mới trong trình duyệt này, theo user đang chọn. Không đổi leg hiện có.">Mặc định cho leg mới · không đổi leg này</span>
+    </div>
+  </header>
+
+  <div class="body" id="body">
+    <section aria-labelledby="sec-custom-title">
+      <div class="section-head">
+        <h2 id="sec-custom-title">Kịch bản tùy chỉnh <span class="count" id="custom-count">1</span><span class="hint">· ưu tiên khớp từ trên xuống</span></h2>
+        <div class="section-actions">
+          <button class="btn btn--sm btn--ghost" data-toast="Mở danh sách mẫu nhanh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>Mẫu nhanh</button>
+          <button class="btn btn--sm" id="add-rule"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg>Thêm kịch bản</button>
+        </div>
+      </div>
+      <div id="custom-list"></div>
+    </section>
+
+    <section class="fallback" aria-labelledby="sec-default-title">
+      <div class="section-head">
+        <h2 id="sec-default-title">Quy tắc mặc định <span class="count">7 lớp</span><span class="hint">· áp dụng khi không khớp kịch bản tùy chỉnh</span></h2>
+      </div>
+      <div class="list" id="fallback-list"></div>
+    </section>
+
+    <section class="tester" id="tester" hidden aria-label="Thử nhanh kịch bản">
+      <div class="tester-head">
+        <strong><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Thử nhanh · không gửi request thật</strong>
+        <button class="icon-btn" id="close-tester" aria-label="Đóng phần thử nhanh" style="width:26px;height:26px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="tester-grid">
+        <label class="field">Mã HTTP<input id="test-status" type="number" value="502" min="100" max="599"></label>
+        <label class="field">Retry-After (giây)<input id="test-ra" type="number" placeholder="Tuỳ chọn"></label>
+        <label class="field">Nội dung response<textarea id="test-body" rows="1" style="resize:vertical">{"error":"Upstream request failed"}</textarea></label>
+      </div>
+      <div class="tester-result" role="status" id="test-result"></div>
+    </section>
+  </div>
+
+  <footer class="foot">
+    <div class="foot-left">
+      <span class="validation" id="validation" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>7 lớp hợp lệ</span></span>
+      <label class="autolock"><input type="checkbox" id="autolock" checked>Tự động khóa key</label>
+    </div>
+    <div class="foot-actions">
+      <span class="foot-note" id="foot-note">Lưu vào bản nháp · hiệu lực sau khi Áp dụng ở Studio</span>
+      <button class="btn btn--ghost" data-close>Hủy bỏ</button>
+      <button class="btn btn--primary" id="save-btn">Lưu kịch bản</button>
+    </div>
+  </footer>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<div class="add-menu" id="add-menu" role="menu" hidden></div>
+
+<script>
+(() => {
+  const $ = (s, r=document) => r.querySelector(s);
+  const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+  const icons = {
+    arrow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    sliders:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>',
+    up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+    down:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M6 13l6 6 6-6"/></svg>',
+    trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+    pencil:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20h4L20 8l-4-4L4 16v4z"/></svg>',
+    lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>',
+    warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4l9 16H3L12 4zM12 10v4M12 17v.3"/></svg>'
+  };
+
+  const classes = [
+    {key:'5xx', tone:'danger', label:'5xx', title:'Lỗi máy chủ upstream (500–599)', desc:'Server nhà cung cấp trả mã 5xx.'},
+    {key:'429', tone:'warn', label:'429', title:'Vượt giới hạn tốc độ', desc:'Rate limit — nhà cung cấp yêu cầu chờ trước khi gọi lại.'},
+    {key:'timeout', tone:'warn', label:'Timeout', title:'Quá thời gian chờ phản hồi', desc:'Upstream không trả lời trong thời hạn đã đặt.'},
+    {key:'stream_error', tone:'danger', label:'Stream', title:'Ngắt kết nối giữa chừng khi đang stream', desc:'Giữ kết nối hiện tại thay vì đổi key.', note:'Không nên đặt Thử lại ở bước đầu — có thể trả trùng nội dung.'},
+    {key:'key_exhausted', tone:'danger', label:'Key hết hạn', title:'Hết tiền / hạn mức hoặc key bị vô hiệu', desc:'HTTP 401/402/403 hoặc quota hết.'},
+    {key:'4xx', tone:'neutral', label:'4xx', title:'Lỗi 4xx khác từ client', desc:'400/404/413/422 — thường do nội dung request.'},
+    {key:'turn_limit', tone:'warn', label:'Hết lượt', title:'Chạm giới hạn lượt của leg', desc:'max_requests_per_turn đã hết trong lượt prompt này.'}
+  ];
+  const presets = {
+    standard:{
+      '5xx':[{action:'retry',times:1},{action:'next_key'},{action:'next_leg'}],
+      '429':[{action:'cooldown_key',seconds:15},{action:'next_key'},{action:'retry',times:1},{action:'next_leg'}],
+      timeout:[{action:'retry',times:1},{action:'next_key'},{action:'next_leg'}],
+      stream_error:[{action:'next_key'},{action:'next_leg'}],
+      key_exhausted:[{action:'mark_key_dead'},{action:'next_key'},{action:'next_leg'}],
+      '4xx':[{action:'next_leg'}],
+      turn_limit:[{action:'next_leg'}]
+    },
+    persistent:{
+      '5xx':[{action:'retry',times:2},{action:'next_key'},{action:'next_leg'}],
+      '429':[{action:'cooldown_key',seconds:30},{action:'retry',times:2},{action:'next_key'},{action:'next_leg'}],
+      timeout:[{action:'retry',times:2},{action:'next_key'},{action:'next_leg'}],
+      stream_error:[{action:'next_key'},{action:'next_leg'}],
+      key_exhausted:[{action:'mark_key_dead'},{action:'next_key'},{action:'next_leg'}],
+      '4xx':[{action:'next_key'},{action:'next_leg'}],
+      turn_limit:[{action:'next_leg'}]
+    },
+    fail_fast:{
+      '5xx':[{action:'next_leg'}],
+      '429':[{action:'cooldown_key',seconds:15},{action:'next_leg'}],
+      timeout:[{action:'next_leg'}],
+      stream_error:[{action:'next_leg'}],
+      key_exhausted:[{action:'mark_key_dead'},{action:'next_leg'}],
+      '4xx':[{action:'stop'}],
+      turn_limit:[{action:'next_leg'}]
+    }
+  };
+  const savedScripts = new Map();
+  const presetNames = {standard:'Chuẩn', persistent:'Kiên trì', fail_fast:'Dừng ngay'};
+  const state = {
+    preset:'standard', dirty:false, autolock:true,
+    rules: structuredClone(presets.standard),
+    custom:[{id:'r1', enabled:true, name:'502 · Upstream request failed', status:'502', pattern:'Upstream request failed', steps:[{action:'retry',times:1},{action:'next_key'},{action:'next_leg'}], expanded:false}],
+    selectedStep:null, menuFor:null, testerOpen:false, libSaved:false
+  };
+  const ACTION_LABELS = {retry:'Thử lại', cooldown_key:'Cooldown', next_key:'Key kế', next_leg:'Leg kế', stop:'Dừng', mark_key_dead:'Đánh dấu key chết'};
+  const ACTION_DESC = {retry:'Gọi lại trên cùng key. Tránh đổi key làm mất prompt cache.', cooldown_key:'Tạm nghỉ key này một khoảng trước khi dùng lại.', next_key:'Chuyển sang key còn khả dụng của cùng leg.', next_leg:'Chuyển sang leg kế tiếp trong dây.', stop:'Kết thúc thử lại, trả lỗi cuối về client.', mark_key_dead:'Đánh dấu key chết hẳn cho đến khi sửa cấu hình.'};
+  const TERMINAL = ['next_leg','stop'];
+
+  function esc(s){return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+  function stepPill(step, idx, listKey, arr){
+    let text = '';
+    if(step.action === 'retry') text = `Thử lại <span class="num">×${step.times ?? 1}</span>${step.delay_ms ? `<small>${step.delay_ms}ms</small>` : ''}`;
+    else if(step.action === 'cooldown_key') text = `Cooldown <span class="num">${step.seconds ?? 15}s</span>${step.respect_retry_after ? '<small>RA</small>' : ''}`;
+    else text = ACTION_LABELS[step.action] || step.action;
+    const cls = 'pill' + (step.action === 'stop' ? ' pill--stop' : '');
+    return `<button type="button" class="${cls}" data-step="${listKey}:${idx}" aria-expanded="${state.selectedStep===listKey+':'+idx}" title="Chỉnh sửa bước này">${text}</button>`;
+  }
+  function chainHTML(steps, listKey){
+    return steps.map((s,i)=>`${i?'<span class="arrow" aria-hidden="true">'+icons.arrow+'</span>':''}${stepPill(s,i,listKey,steps)}`).join('')
+      + `<span class="arrow" aria-hidden="true">${icons.arrow}</span><button type="button" class="pill-add" data-add="${listKey}">+ Bước</button>`;
+  }
+  function getSteps(key){
+    if(key.startsWith('custom:')) return state.custom.find(r=>'custom:'+r.id===key)?.steps || [];
+    return state.rules[key] || [];
+  }
+  function setSteps(key, steps){
+    if(key.startsWith('custom:')) { const r=state.custom.find(r=>'custom:'+r.id===key); if(r) r.steps=steps; }
+    else state.rules[key]=steps;
+    state.dirty = true; state.preset = 'custom';
+    render();
+  }
+  function inspectorHTML(listKey, idx){
+    const steps = getSteps(listKey); const s = steps[idx]; if(!s) return '';
+    let param = '';
+    if(s.action==='retry') param = `<label class="field-inline">Số lần<input type="number" min="1" max="5" value="${s.times ?? 1}" data-param="times" data-key="${listKey}:${idx}" aria-label="Số lần thử lại"></label>
+      <label class="field-inline">Trễ mỗi lần (ms)<input type="number" min="0" max="30000" step="250" value="${s.delay_ms ?? 0}" data-param="delay_ms" data-key="${listKey}:${idx}" aria-label="Độ trễ giữa các lần thử lại (ms)"></label>
+      <label class="field-inline">Kiểu<select data-param="backoff" data-key="${listKey}:${idx}" aria-label="Kiểu backoff"><option value="fixed" ${s.backoff!=='exponential'?'selected':''}>Cố định</option><option value="exponential" ${s.backoff==='exponential'?'selected':''}>Tăng dần ×2</option></select></label>`;
+    else if(s.action==='cooldown_key') param = `<label class="field-inline">Thời gian (giây)<input type="number" min="1" max="3600" value="${s.seconds ?? 15}" data-param="seconds" data-key="${listKey}:${idx}" aria-label="Số giây cooldown"></label>
+      <label class="field-inline">Khóa sau<input type="number" min="1" max="20" value="${s.after_failures ?? 1}" data-param="after_failures" data-key="${listKey}:${idx}" aria-label="Số lần lỗi liên tiếp trước khi khóa"></label>
+      <label class="field-inline"><input type="checkbox" ${s.respect_retry_after?'checked':''} data-param="respect_retry_after" data-key="${listKey}:${idx}"> Ưu tiên Retry-After</label>`;
+    else if(s.action==='mark_key_dead') param = `<label class="field-inline">Khóa sau<input type="number" min="1" max="20" value="${s.after_failures ?? 1}" data-param="after_failures" data-key="${listKey}:${idx}" aria-label="Số lần lỗi liên tiếp trước khi đánh dấu chết"></label>`;
+    else param = `<span style="font-size:12.5px;color:var(--muted)">${esc(ACTION_DESC[s.action] || '')}</span>`;
+    return `<div class="inspector" data-inspector="${listKey}:${idx}">
+      <span class="inspector-label">${icons.sliders}${esc(ACTION_LABELS[s.action])}</span>${param}
+      <span class="inspector-spacer"></span>
+      <button type="button" class="icon-btn" data-move="-1" data-key="${listKey}:${idx}" aria-label="Đưa bước sang trái" title="Đưa sang trái" ${idx===0?'disabled':''}>${icons.up}</button>
+      <button type="button" class="icon-btn" data-move="1" data-key="${listKey}:${idx}" aria-label="Đưa bước sang phải" title="Đưa sang phải" ${idx===steps.length-1?'disabled':''}>${icons.down}</button>
+      <button type="button" class="icon-btn" data-remove-step="${listKey}:${idx}" aria-label="Gỡ bước" title="Gỡ bước">${icons.trash}</button>
+      <button type="button" class="icon-btn" data-close-inspector aria-label="Đóng chỉnh sửa" title="Đóng">${icons.arrow}</button>
+    </div>`;
+  }
+
+  function render(){
+    // A single chooser contains built-in scenarios and the user's saved scripts.
+    $('#script-select').value = state.preset;
+    const selectedLabel = presetNames[state.preset] || (state.preset.startsWith('saved:') ? state.preset.slice(6) : 'Bản đang chỉnh sửa');
+    $('#preset-state').textContent = state.dirty ? 'Đang chỉnh sửa · '+selectedLabel : 'Đang dùng: '+selectedLabel;
+
+    // custom
+    $('#custom-count').textContent = state.custom.length;
+    $('#custom-list').innerHTML = state.custom.map((r,i)=>{
+      const preview = r.steps.map(s=> s.action==='retry' ? `Thử lại ×${s.times ?? 1}` : s.action==='cooldown_key' ? `Cooldown ${s.seconds ?? 15}s` : ACTION_LABELS[s.action]).join(' → ');
+      return `<div class="custom-rule">
+        <div class="rule-row">
+          <input type="checkbox" ${r.enabled?'checked':''} data-toggle-rule="${r.id}" aria-label="Bật kịch bản ${esc(r.name)}">
+          <span class="rule-index">#${i+1}</span>
+          <span class="rule-name">${esc(r.name)}</span>
+          ${r.status?`<span class="tag tag--http">HTTP ${esc(r.status)}</span>`:''}
+          ${r.pattern?`<span class="tag tag--pattern" title="${esc(r.pattern)}">~ ${esc(r.pattern)}</span>`:''}
+          <span class="rule-preview">${preview ? `${esc(preview)}` : '<span style="color:var(--muted)">Chưa có bước</span>'}</span>
+          <div class="rule-tools">
+            <button class="icon-btn" data-toast="Đã đưa kịch bản lên" aria-label="Đưa kịch bản lên" ${i===0?'disabled':''}>${icons.up}</button>
+            <button class="icon-btn" data-toast="Đã đưa kịch bản xuống" aria-label="Đưa kịch bản xuống" ${i===state.custom.length-1?'disabled':''}>${icons.down}</button>
+            <button class="icon-btn" data-edit-rule="${r.id}" aria-label="${r.expanded?'Thu gọn':'Sửa'} kịch bản" aria-expanded="${r.expanded}">${icons.pencil}</button>
+            <button class="icon-btn" data-remove-rule="${r.id}" aria-label="Xóa kịch bản">${icons.trash}</button>
+          </div>
+        </div>
+        ${r.expanded?`<div class="rule-editor">
+          <div class="field-grid">
+            <label class="field">Tên kịch bản<input type="text" value="${esc(r.name)}" data-rule-field="name" data-rule="${r.id}"></label>
+            <label class="field">Mã HTTP khớp (cách nhau dấu phẩy)<input type="text" value="${esc(r.status)}" data-rule-field="status" data-rule="${r.id}"></label>
+            <label class="field" style="grid-column:1/-1">Nội dung response (chuỗi chứa hoặc re:regex)<input type="text" value="${esc(r.pattern)}" data-rule-field="pattern" data-rule="${r.id}"></label>
+          </div>
+          <div class="rule-chain">${chainHTML(r.steps,'custom:'+r.id)}</div>
+          ${state.selectedStep?.startsWith('custom:'+r.id+':') ? inspectorHTML('custom:'+r.id, Number(state.selectedStep.split(':').pop())) : ''}
+        </div>`:''}
+      </div>`;
+    }).join('') || `<div class="empty" style="padding:18px;border:1px dashed var(--border);border-radius:11px;color:var(--muted);font-size:13px">Chưa có kịch bản tùy chỉnh. Thêm kịch bản để xử lý riêng một mã HTTP hoặc nội dung lỗi.</div>`;
+
+    // fallback rows
+    $('#fallback-list').innerHTML = classes.map(cl=>{
+      if(cl.key==='turn_limit'){
+        const cur = state.rules.turn_limit?.[0]?.action === 'stop' ? 'stop' : 'next_leg';
+        return `<div class="row ${state.selectedStep?.startsWith('turn_limit:')?'selected':''}" data-class="${cl.key}">
+          <div class="row-main">
+            <div class="row-label"><span class="sev sev--${cl.tone}">Hết lượt</span><div class="row-text"><div class="row-title">Chạm giới hạn lượt</div><div class="row-desc">${cl.desc}</div></div></div>
+            <div><div class="turn-btns" role="group" aria-label="Hành động khi chạm giới hạn lượt">
+              <button type="button" class="pill" aria-pressed="${cur==='next_leg'}" data-turn="next_leg">Leg kế <small>Failover</small></button>
+              <button type="button" class="pill" aria-pressed="${cur==='stop'}" data-turn="stop">Dừng <small>HTTP 400</small></button>
+            </div></div>
+          </div>
+        </div>`;
+      }
+      const steps = state.rules[cl.key] || [];
+      const selected = state.selectedStep?.startsWith(cl.key+':');
+      return `<div class="row ${selected?'selected':''}" data-class="${cl.key}">
+        <div class="row-main">
+          <div class="row-label"><span class="sev sev--${cl.tone}">${cl.label}</span><div class="row-text"><div class="row-title">${cl.title}</div><div class="row-desc">${cl.desc}</div>${cl.note?`<div class="row-note">${cl.note}</div>`:''}</div></div>
+          <div class="chain" role="group" aria-label="Chuỗi bước cho ${cl.title}">${chainHTML(steps, cl.key)}</div>
+        </div>
+        ${selected?inspectorHTML(cl.key, Number(state.selectedStep.split(':')[1])):''}
+      </div>`;
+    }).join('');
+
+    // validation
+    const bad = [];
+    classes.forEach(cl=>{
+      if(cl.key==='turn_limit') return;
+      const steps = state.rules[cl.key] || [];
+      if(!steps.length || !TERMINAL.includes(steps[steps.length-1].action)) bad.push(cl.label);
+    });
+    state.custom.forEach(r=>{ if(r.enabled && (!r.steps.length || !TERMINAL.includes(r.steps[r.steps.length-1].action))) bad.push(r.name); });
+    const v = $('#validation');
+    v.classList.toggle('err', bad.length>0);
+    v.innerHTML = bad.length ? `${icons.warn}<span>Chưa hợp lệ: ${esc(bad.join(', '))} phải kết thúc bằng Leg kế hoặc Dừng</span>` : `${icons.warn.replace('M12 4l9 16H3L12 4zM12 10v4M12 17v.3','M20 6L9 17l-5-5')}<span>${classes.length} lớp hợp lệ · kết thúc bằng Leg kế hoặc Dừng</span>`;
+    $('#save-btn').disabled = bad.length>0;
+    if(state.testerOpen) renderTester();
+  }
+
+  function renderTester(){
+    const status = Number($('#test-status').value || 0);
+    const body = $('#test-body').value || '';
+    let matched = 'Không khớp kịch bản nào · Dừng';
+    let steps = [];
+    const custom = state.custom.find(r=>r.enabled && r.status.split(',').map(s=>s.trim()).includes(String(status)) && (!r.pattern || body.includes(r.pattern)));
+    if(custom){ matched = `Kịch bản tùy chỉnh #${state.custom.indexOf(custom)+1} · ${custom.name}`; steps = custom.steps; }
+    else if(status>=500 && status<=599){ matched='Lớp mặc định · 5xx'; steps=state.rules['5xx']; }
+    else if(status===429){ matched='Lớp mặc định · 429'; steps=state.rules['429']; }
+    else if(status>=400 && status<=499){ matched='Lớp mặc định · 4xx'; steps=state.rules['4xx']; }
+    $('#test-result').innerHTML = `<span class="ok">Khớp</span> <strong>${esc(matched)}</strong> <span style="flex-basis:100%;height:0"></span>${steps.map(s=>`<span class="tag tag--soft">${esc(s.action==='retry'?`Thử lại ×${s.times ?? 1}`:s.action==='cooldown_key'?`Cooldown ${s.seconds ?? 15}s`:ACTION_LABELS[s.action]||s.action)}</span>`).join('<span class="arrow">'+icons.arrow+'</span>')}`;
+  }
+
+  // ---- events ----
+  $('#fallback-list').addEventListener('click', e=>{
+    const add = e.target.closest('[data-add]'); if(add) { openAddMenu(add); return; }
+    const pill = e.target.closest('[data-step]'); if(pill){
+      state.selectedStep = state.selectedStep===pill.dataset.step ? null : pill.dataset.step; closeAddMenu(); render(); focusSelected(); return;
+    }
+    const turn = e.target.closest('[data-turn]'); if(turn){ state.rules.turn_limit=[{action:turn.dataset.turn}]; state.dirty=true; state.preset='custom'; render(); return; }
+    const mv = e.target.closest('[data-move]'); if(mv){ moveStep(mv.dataset.key, Number(mv.dataset.move)); return; }
+    const rm = e.target.closest('[data-remove-step]'); if(rm){ removeStep(rm.dataset.removeStep); return; }
+    if(e.target.closest('[data-close-inspector]')){ state.selectedStep=null; render(); return; }
+  });
+  $('#custom-list').addEventListener('click', e=>{
+    const edit = e.target.closest('[data-edit-rule]'); if(edit){ const r=state.custom.find(x=>x.id===edit.dataset.editRule); r.expanded=!r.expanded; if(!r.expanded) state.selectedStep=null; render(); return; }
+    const rmR = e.target.closest('[data-remove-rule]'); if(rmR){ state.custom=state.custom.filter(x=>x.id!==rmR.dataset.removeRule); state.selectedStep=null; render(); return; }
+    const add = e.target.closest('[data-add]'); if(add){ openAddMenu(add); return; }
+    const pill = e.target.closest('[data-step]'); if(pill){ state.selectedStep=state.selectedStep===pill.dataset.step?null:pill.dataset.step; closeAddMenu(); render(); focusSelected(); return; }
+    const mv = e.target.closest('[data-move]'); if(mv){ moveStep(mv.dataset.key, Number(mv.dataset.move)); return; }
+    const rm = e.target.closest('[data-remove-step]'); if(rm){ removeStep(rm.dataset.removeStep); return; }
+    if(e.target.closest('[data-close-inspector]')){ state.selectedStep=null; render(); return; }
+  });
+  document.addEventListener('change', e=>{
+    const t=e.target;
+    if(t.matches('[data-toggle-rule]')){ const r=state.custom.find(x=>x.id===t.dataset.toggleRule); if(r) r.enabled=t.checked; render(); }
+    if(t.matches('[data-rule-field]')){ const r=state.custom.find(x=>x.id===t.dataset.rule); if(r){ const f=t.dataset.ruleField; if(f==='name') r.name=t.value; if(f==='status') r.status=t.value; if(f==='pattern') r.pattern=t.value; state.dirty=true; render(); } }
+    if(t.matches('[data-param]')){ applyParam(t); }
+    if(t.id==='test-status'||t.id==='test-ra'||t.id==='test-body') renderTester();
+    if(t.id==='autolock') state.autolock=t.checked;
+  });
+  document.addEventListener('input', e=>{ if(e.target.id==='test-body'||e.target.id==='test-status') renderTester(); });
+
+  function applyParam(t){
+    const parts=t.dataset.key.split(':'); const idxStr=parts.pop(); const listKey=parts.join(':'); const idx=Number(idxStr); const s=getSteps(listKey)[idx]; if(!s) return;
+    const p=t.dataset.param;
+    if(t.type==='checkbox') s[p]=t.checked;
+    else if(p==='backoff') s[p]=t.value;
+    else { const n=Number(t.value); if(Number.isFinite(n)) s[p]=n; }
+    if(p==='delay_ms' && s.action==='retry' && s.delay_ms===500 && s.backoff!=='exponential') s.backoff='exponential';
+    state.dirty=true; state.preset='custom'; render(); focusSelected();
+  }
+  function moveStep(key, delta){
+    const parts=key.split(':'); const idxStr=parts.pop(); const listKey=parts.join(':'); const idx=Number(idxStr)+delta; const steps=getSteps(listKey); const arr=[...steps];
+    const target=Number(key.split(':').pop()); if(idx<0||idx>=arr.length) return;
+    [arr[target],arr[idx]]=[arr[idx],arr[target]]; state.selectedStep=listKey+':'+idx; setSteps(listKey,arr); focusSelected();
+  }
+  function removeStep(key){
+    const parts=key.split(':'); const idx=Number(parts.pop()); const listKey=parts.join(':'); const arr=[...getSteps(listKey)]; arr.splice(idx,1); state.selectedStep=null; setSteps(listKey,arr);
+  }
+  function focusSelected(){ requestAnimationFrame(()=>{ const el=document.querySelector(`[aria-expanded="true"][data-step]`); if(el) el.focus(); }); }
+
+  // add-step menu
+  const addMenu = $('#add-menu');
+  function openAddMenu(anchor){
+    state.menuFor = anchor.dataset.add;
+    const opts = ['retry','cooldown_key','next_key','next_leg','stop','mark_key_dead'];
+    addMenu.innerHTML = opts.map(a=>`<button type="button" role="menuitem" data-action="${a}"><span>${ACTION_LABELS[a]}</span><small>${ACTION_DESC[a]}</small></button>`).join('');
+    addMenu.hidden=false;
+    const r=anchor.getBoundingClientRect();
+    const top = Math.max(12, Math.min(window.innerHeight-340, r.bottom+6));
+    const left = Math.max(12, Math.min(window.innerWidth-262, r.left-150));
+    addMenu.style.top=top+'px'; addMenu.style.left=left+'px';
+    addMenu.querySelector('button')?.focus();
+  }
+  function closeAddMenu(){ addMenu.hidden=true; state.menuFor=null; }
+  addMenu.addEventListener('click', e=>{
+    const b=e.target.closest('[data-action]'); if(!b||!state.menuFor) return;
+    const a=b.dataset.action; const steps=[...getSteps(state.menuFor)];
+    let s={action:a}; if(a==='retry') s.times=1; if(a==='cooldown_key') s.seconds=15;
+    steps.push(s); const key=state.menuFor; closeAddMenu(); state.selectedStep=key+':'+(steps.length-1); setSteps(key,steps);
+  });
+  document.addEventListener('click', e=>{ if(!e.target.closest('#add-menu') && !e.target.closest('[data-add]')) closeAddMenu(); });
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape'&&!addMenu.hidden){ closeAddMenu(); const add=document.querySelector('[data-add]'); add?.focus(); } });
+
+  // All three built-in presets and saved scripts share one chooser.
+  $('#script-select').addEventListener('change', e=>{
+    const key=e.target.value;
+    if(presets[key]) { state.preset=key; state.rules=structuredClone(presets[key]); }
+    else if(savedScripts.has(key)) { state.preset=key; state.rules=structuredClone(savedScripts.get(key)); }
+    else { state.preset='custom'; }
+    state.dirty=false; state.selectedStep=null; render();
+    toast('Đã chọn kịch bản: '+(presetNames[key] || key.replace(/^saved:/,'')));
+  });
+  $('#lib-save').addEventListener('click', ()=>{
+    const name=$('#lib-name').value.trim() || 'Bản của tôi · 20/12';
+    const key='saved:'+name; const group=$('#saved-options');
+    let opt=[...group.children].find(o=>o.tagName==='OPTION'&&o.value===key);
+    if(!opt){ opt=new Option(name,key); group.append(opt); }
+    savedScripts.set(key,structuredClone(state.rules)); state.preset=key; state.dirty=false;
+    $('#script-select').value=key; $('#lib-name').value='';
+    toast('Đã lưu “'+name+'” trong danh sách kịch bản'); render();
+  });
+  $('#lib-default').addEventListener('click', ()=>toast('Bản mẫu: xem trước thao tác đặt mặc định cho leg mới'));
+  $('#add-rule').addEventListener('click', ()=>{
+    const id='r'+(Date.now()%100000); state.custom.push({id,enabled:true,name:'Kịch bản mới',status:'',pattern:'',steps:[{action:'next_leg'}],expanded:true}); render();
+    document.querySelector(`[data-rule-field="name"][data-rule="${id}"]`)?.focus();
+  });
+  $('#btn-tester').addEventListener('click', ()=>{
+    state.testerOpen=!state.testerOpen; $('#tester').hidden=!state.testerOpen; $('#btn-tester').setAttribute('aria-expanded', String(state.testerOpen));
+    render(); if(state.testerOpen) $('#tester').scrollIntoView({block:'nearest', behavior:'smooth'});
+  });
+  $('#close-tester').addEventListener('click', ()=>{ state.testerOpen=false; $('#tester').hidden=true; $('#btn-tester').setAttribute('aria-expanded','false'); $('#btn-tester').focus(); });
+  $('#save-btn').addEventListener('click', ()=>toast('Bản mẫu: không ghi bản nháp hoặc catalog thật'));
+
+  let toastTimer;
+  function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),2600); }
+  document.addEventListener('click', e=>{ const t=e.target.closest('[data-toast]'); if(t) toast(t.dataset.toast); if(e.target.closest('[data-close]')) toast('Đóng bản mẫu — chưa lưu thay đổi'); });
+  render();
+})();
+</script>
+</body>
+</html>

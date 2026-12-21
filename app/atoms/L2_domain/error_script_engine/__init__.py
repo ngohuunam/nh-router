@@ -12,8 +12,6 @@ from app.atoms.L2_domain.error_script_classifier import (
 )
 from app.atoms.L2_domain.error_script_rules import (
     ERROR_CLASSES,
-    MAX_ATTEMPTS_PER_LEG,
-    MAX_TOTAL_ATTEMPTS,
     PRESET_SCRIPTS,
     STEP_ACTIONS,
     VALID_PRESETS,
@@ -30,8 +28,6 @@ from .atom import guard_stream_failure, step_error_script
 
 __all__ = [
     "ERROR_CLASSES",
-    "MAX_ATTEMPTS_PER_LEG",
-    "MAX_TOTAL_ATTEMPTS",
     "PRESET_SCRIPTS",
     "STEP_ACTIONS",
     "VALID_PRESETS",

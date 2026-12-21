@@ -9,8 +9,6 @@ from app.atoms.L1_persistence.repo_catalog_clients import DEFAULT_ERROR_SCRIPT
 from app.atoms.L1_persistence.snapshot_ram_cache import SnapshotCredential
 from app.atoms.L2_domain.error_script_engine import (
     ERROR_CLASSES,
-    MAX_ATTEMPTS_PER_LEG,
-    MAX_TOTAL_ATTEMPTS,
     PRESET_SCRIPTS,
     STEP_ACTIONS,
     VALID_PRESETS,
@@ -139,8 +137,6 @@ def test_guard_preserves_only_confirmed_403_subscription_quota(status, body, bil
 
 
 def test_presets_and_constants_match_ui_and_repo() -> None:
-    assert MAX_ATTEMPTS_PER_LEG == 6
-    assert MAX_TOTAL_ATTEMPTS == 24
     assert ERROR_CLASSES == ("5xx", "429", "4xx", "timeout", "stream_error", "key_exhausted", "turn_limit")
     assert STEP_ACTIONS == ("retry", "cooldown_key", "mark_key_dead", "next_key", "next_leg", "stop")
     assert VALID_PRESETS == ("standard", "persistent", "fail_fast", "custom")
@@ -265,7 +261,7 @@ def _cred(cid: str, *, gen: int = 1, status: str = "active", cd: float = 0.0) ->
     return SnapshotCredential(cid, "leg-1", "api_key", cid, "enc", "sk-••••••••1234", "fp", gen, "", "", 0.0, status, cd, 0)
 
 
-def test_step_error_script_cursor_caps_and_key_generation() -> None:
+def test_step_error_script_cursor_has_no_implicit_attempt_caps_and_checks_key_generation() -> None:
     std = PRESET_SCRIPTS["standard"]
     keys = [_cred("k1", gen=1), _cred("k2", gen=1), _cred("k3", gen=1)]
 
@@ -307,16 +303,21 @@ def test_step_error_script_cursor_caps_and_key_generation() -> None:
     assert d_oa.mutations[0].target_status == "reauth_required"
     assert d_oa.directive == "next_key"
 
-    # MAX_ATTEMPTS_PER_LEG = 6 cap forces next_leg; MAX_TOTAL_ATTEMPTS = 24 forces stop
-    cur_leg_cap = ErrorScriptCursor("leg-1", "k1", 1, ("k1",), key_retry_count=0, leg_attempts=5, total_attempts=5)
-    d_leg_cap = step_error_script(cur_leg_cap, c500, PRESET_SCRIPTS["persistent"], keys, current_key_generation=1, now=100.0)
-    assert d_leg_cap.directive == "next_leg"
-    assert d_leg_cap.cap_reached == "max_attempts_per_leg"
+    # Both counters may exceed the historical thresholds; the script remains authoritative.
+    cur_retry = ErrorScriptCursor("leg-1", "k1", 1, ("k1",), key_retry_count=6, leg_attempts=6, total_attempts=24)
+    many_retries = {"5xx": [{"action": "retry", "times": 10}, {"action": "next_leg"}]}
+    d_retry = step_error_script(cur_retry, c500, many_retries, keys, current_key_generation=1, now=100.0)
+    assert d_retry.directive == "retry"
+    assert d_retry.cursor.total_attempts == 25
 
-    cur_tot_cap = ErrorScriptCursor("leg-1", "k1", 1, ("k1",), key_retry_count=0, leg_attempts=0, total_attempts=23)
-    d_tot_cap = step_error_script(cur_tot_cap, c500, PRESET_SCRIPTS["persistent"], keys, current_key_generation=1, now=100.0)
-    assert d_tot_cap.directive == "stop"
-    assert d_tot_cap.cap_reached == "max_total_attempts"
+    cur_key = ErrorScriptCursor("leg-1", "k1", 1, ("k1",), key_retry_count=0, leg_attempts=6, total_attempts=24)
+    d_key = step_error_script(cur_key, classify_upstream_failure(status_code=429), std, keys,
+                              current_key_generation=1, now=100.0)
+    assert d_key.directive == "next_key" and d_key.next_cred_id == "k2"
+
+    cur_next = ErrorScriptCursor("leg-1", "k1", 1, ("k1",), key_retry_count=1, leg_attempts=5, total_attempts=23)
+    d_next = step_error_script(cur_next, c500, std, keys, current_key_generation=1, now=100.0)
+    assert d_next.directive == "next_leg" and d_next.cap_reached is None
 
 
 def test_sanitize_error_message_redacts_secrets() -> None:
@@ -330,12 +331,12 @@ def test_sanitize_error_message_redacts_secrets() -> None:
     assert len(sanitize_error_message("x" * 100, max_length=20)) == 20
 
 
-def test_step_error_script_records_cap_reached_on_final_next_leg_step() -> None:
+def test_step_error_script_preserves_next_leg_after_many_attempts() -> None:
     keys = [_cred("k1", gen=1)]
     cur = ErrorScriptCursor("leg-1", "k1", 1, ("k1",), key_retry_count=1, leg_attempts=5, total_attempts=5)
     dec = step_error_script(cur, classify_upstream_failure(status_code=500), PRESET_SCRIPTS["standard"], keys)
     assert dec.directive == "next_leg"
-    assert dec.cap_reached == "max_attempts_per_leg"
+    assert dec.cap_reached is None
 
 
 def test_step_error_script_turn_limit_force_next_leg_respects_stop_and_safe_fallback() -> None:

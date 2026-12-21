@@ -1,0 +1,33 @@
+
+const fs=require('fs'), path=require('path');
+const d=__dirname;
+let a=fs.readFileSync(path.join(d,'dir-1.html'),'utf8');
+a=a.replace('7 lớp mặc định</span>','7 lớp mặc định</span>');
+a=a.replace('<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title">','<div class="dialog" aria-labelledby="dlg-title">');
+a=a.replace('Chỉ áp dụng cho leg này</span>','Bản mẫu tương tác · dữ liệu minh họa</span>');
+a=a.replace('<style>','<style>\n[hidden]{display:none!important} .dialog{max-height:calc(100dvh - 28px)} .library{margin-inline:0} .body{font-size:14px} .row-title{font-size:14px} .row-desc{font-size:12px} .tag{font-size:12px} button,input,select{min-height:28px} @media(pointer:coarse){button,input,select{min-height:44px!important;min-width:44px} .icon-btn{width:44px!important;height:44px!important}}');
+a=a.replace("const [listKey, idxStr] = t.dataset.key.split(':');", "const parts=t.dataset.key.split(':'); const idxStr=parts.pop(); const listKey=parts.join(':');");
+a=a.replace("const [listKey, idxStr]=key.split(':');", "const parts=key.split(':'); const idxStr=parts.pop(); const listKey=parts.join(':');");
+a=a.replace("const parts=key.split(':'); const arr=[...getSteps(parts[0])]; arr.splice(Number(parts.pop()),1); state.selectedStep=null; setSteps(parts[0],arr);","const parts=key.split(':'); const idx=Number(parts.pop()); const listKey=parts.join(':'); const arr=[...getSteps(listKey)]; arr.splice(idx,1); state.selectedStep=null; setSteps(listKey,arr);");
+a=a.replace("toast('Đã lưu kịch bản vào bản nháp Studio')","toast('Bản mẫu: không ghi bản nháp hoặc catalog thật')");
+a=a.replace("toast('Đã đặt làm mặc định cho leg mới — không đổi leg hiện tại')","toast('Bản mẫu: xem trước thao tác đặt mặc định cho leg mới')");
+a=a.replace("textContent = state.preset", "textContent = state.preset");
+fs.writeFileSync(path.join(d,'dir-1.html'),a);
+const light=`
+:root{color-scheme:light;--bg:#e9edf1;--surface:#fff;--surface-2:#f6f8fa;--surface-3:#e8eef4;--border:#dce3ea;--border-strong:#a6b6c7;--text:#182b40;--secondary:#344b63;--muted:#50667d;--faint:#667c91;--accent:#2164bb;--accent-strong:#2164bb;--accent-soft:#eaf2fc;--success:#12633c;--warning:#825606;--warning-bg:#fff5d9;--warning-border:#b99650;--danger:#ac303b;--danger-bg:#fff0f2;--danger-border:#ca7881}
+body{background:#e9edf1}.dialog{box-shadow:0 20px 60px #20364b22}.tag--http{color:#255d9f}.inspector{background:#eef5ff}.inspector-label{color:#255d9f}.inspector input,.inspector select{background:#fff!important}.presets button[aria-checked=true]{box-shadow:none}
+`;
+const bstyle=`
+.dialog{width:min(1000px,100%)} .library{margin-bottom:0}.body{display:grid;grid-template-columns:210px minmax(0,1fr);gap:20px;min-height:480px}.body>section{grid-column:2}.body>.class-nav{grid-column:1;grid-row:1/4;border-right:1px solid var(--border);padding-right:16px}.class-nav h2{font-size:13px;margin:0 0 10px}.class-nav button{display:block;width:100%;text-align:left;padding:11px 12px;margin:4px 0;border:0;border-radius:8px;background:transparent;font-weight:600;color:var(--muted)}.class-nav button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}.class-nav small{display:block;font-weight:400;font-size:12px;margin-top:3px}.fallback{margin-top:0}.list{border:0}.row{border:0}.row-main{display:flex;align-items:start;flex-direction:column;padding:16px 0;gap:22px;min-height:180px}.row.selected{box-shadow:none;background:transparent}.row-label{gap:12px}.row-title{font-size:18px}.row-desc{font-size:14px;margin-top:8px}.chain{gap:8px}.pill,.pill-add{min-height:38px}.foot-note{max-width:230px}.inspector{margin-inline:0;background:var(--accent-soft)}@media(max-width:760px){.body{display:block}.class-nav{display:flex;overflow:auto;border:0!important;gap:4px;margin-bottom:16px;padding:0!important}.class-nav h2,.class-nav small{display:none}.class-nav button{width:auto;white-space:nowrap}.row-main{min-height:0}.row-title{font-size:16px}}
+`;
+const bscript=`
+(()=>{const body=document.querySelector('.body'), nav=document.createElement('nav');nav.className='class-nav';nav.setAttribute('aria-label','Chọn lớp lỗi');nav.innerHTML='<h2>Chọn lớp lỗi</h2>';let selected='5xx';const names={'5xx':['Lỗi máy chủ','500–599'],'429':['Giới hạn tốc độ','Rate limit'],timeout:['Quá thời gian','Timeout'],stream_error:['Ngắt stream','Stream error'],key_exhausted:['Key hết hạn mức','Credential'], '4xx':['Lỗi request','400–499'],turn_limit:['Hết lượt','Turn limit']};for(const [key,v] of Object.entries(names)){let b=document.createElement('button');b.textContent=v[0];let s=document.createElement('small');s.textContent=v[1];b.append(s);b.onclick=()=>{selected=key;sync()};b.dataset.key=key;nav.append(b)}body.prepend(nav);function sync(){document.querySelectorAll('[data-class]').forEach(r=>r.hidden=r.dataset.class!==selected);nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.key===selected)))}new MutationObserver(sync).observe(document.querySelector('#fallback-list'),{childList:true});sync()})();
+`;
+let b=a.replace('<title>A ·','<title>B ·').replace('Bảng điều khiển gọn','Chọn lớp lỗi và sửa tập trung').replace('</style>',light+bstyle+'</style>').replace('</body>','<script>'+bscript+'</script></body>');
+fs.writeFileSync(path.join(d,'dir-2.html'),b);
+const cstyle=`
+.dialog{width:min(1080px,100%)}.body{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px;align-items:start}.body>section{grid-column:1}.body>.tester{grid-column:2;grid-row:1/4;margin-top:0;position:sticky;top:0;padding:16px}.tester-grid{display:flex;flex-direction:column;gap:12px}.tester-result{border-top:1px solid var(--border);padding-top:14px;line-height:1.7}.tester-result .tag{height:auto;min-height:28px}.tester-head strong{font-size:15px;display:block}.row-main{grid-template-columns:1fr;gap:9px}.fallback{margin-top:0}.library{background:transparent;border:0;padding-inline:0}.rule-preview{margin-left:0}.foot-note{max-width:240px}.tag--pattern{max-width:190px}.row-title{font-size:14px} .row-desc{display:none} .row-note{max-width:480px}.tester textarea{min-height:125px}#close-tester,#btn-tester{display:none}@media(max-width:850px){.body{display:block}.body>.tester{position:static;margin-top:16px}.tester-grid{display:grid;grid-template-columns:1fr 1fr}.tester-grid .field:last-child{grid-column:1/-1}}
+`;
+const cscript="document.querySelector('#btn-tester').click();";
+let c=a.replace('<title>A ·','<title>C ·').replace('Bảng điều khiển gọn','Cấu hình cạnh kiểm thử').replace('</style>',cstyle+'</style>').replace('</body>','<script>'+cscript+'</script></body>');
+fs.writeFileSync(path.join(d,'dir-3.html'),c);

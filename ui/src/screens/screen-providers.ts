@@ -21,6 +21,8 @@ import { getProtocolDisplayInfo, previewProviderUrls } from "../lib/provider-pro
 import { createReadyLatch, readScreenCache, writeScreenCache } from "../lib/screen-cache";
 import { navigateTo, pushToast } from "../lib/toast-bus";
 import { patchUserUiState, readUserUiState } from "../lib/ui-state";
+import { getNewLegErrorScript } from "../lib/error-script-library";
+import { PRESET_SCRIPTS, cloneErrorScript, type ErrorPresetKey, type NhErrorScriptMap } from "../components/studio/error-script-dialog";
 import {
   LEG_CAP_KEYS,
   formatExtraHeadersText,
@@ -99,6 +101,8 @@ interface LegItem {
   protocol_capabilities?: Record<string, unknown>;
   antigravity_config?: Record<string, unknown>;
   credentials?: CredItem[];
+  error_script_preset?: ErrorPresetKey;
+  error_script?: NhErrorScriptMap;
 }
 
 function readReasoningWithToolsChoice(raw?: Record<string, unknown>): TriBoolChoice {
@@ -175,6 +179,8 @@ const EMPTY_LEG: LegFormState = {
   capabilities: defaultLegCaps(),
   supports_chat_tools_with_reasoning: "",
   raw_protocol_capabilities: {},
+  error_script_preset: "standard",
+  error_script: cloneErrorScript(PRESET_SCRIPTS.standard),
   antigravity_enabled: false,
   antigravity_alias: "",
   antigravity_display_name: "",
@@ -200,6 +206,7 @@ export class NhScreenProviders extends LitElement {
   @state() private provIsEdit = false;
   @state() private legForm: LegFormState = { ...EMPTY_LEG, capabilities: defaultLegCaps() };
   @state() private legIsEdit = false;
+  @state() private legScriptDlgOpen = false;
   @state() private legCopyCredIds: string[] = [];
   @state() private probedModels: string[] = [];
   @state() private keyTargetLegId = "";
@@ -563,6 +570,8 @@ export class NhScreenProviders extends LitElement {
       capabilities: defaultLegCaps(l.capabilities, l.catalog_capabilities),
       supports_chat_tools_with_reasoning: readReasoningWithToolsChoice(l.protocol_capabilities),
       raw_protocol_capabilities: l.protocol_capabilities && typeof l.protocol_capabilities === "object" ? { ...l.protocol_capabilities } : {},
+      error_script_preset: l.error_script_preset || "standard",
+      error_script: cloneErrorScript(l.error_script && typeof l.error_script === "object" ? l.error_script : PRESET_SCRIPTS.standard),
       antigravity_enabled: !cloneMode && Boolean(l.antigravity_config?.enabled),
       antigravity_alias: cloneMode ? "" : String(l.antigravity_config?.alias || ""),
       antigravity_display_name: String(l.antigravity_config?.display_name || ""),
@@ -592,6 +601,8 @@ export class NhScreenProviders extends LitElement {
         capabilities: lf.capabilities,
         catalog_capabilities: lf.capabilities,
         protocol_capabilities: buildProtocolCaps(lf.raw_protocol_capabilities, lf.supports_chat_tools_with_reasoning),
+        error_script_preset: lf.error_script_preset,
+        error_script: lf.error_script,
         turn_limit_scope: lf.turn_limit_scope === "session" ? "session" : "turn",
         ...this._turnLimitBody(lf.max_requests_per_turn, lf.allow_requests_per_turn),
       };
@@ -777,8 +788,9 @@ export class NhScreenProviders extends LitElement {
                   <nh-button size="sm" variant="secondary" label="+ Leg" @nh-click=${() => {
                     const pCreds = this._uniqueProviderCreds(p.id);
                     this.legCopyCredIds = pCreds.map((c) => c.id);
-                    this.legForm = { ...EMPTY_LEG, provider_id: p.id, capabilities: defaultLegCaps(), copy_keys_from_leg_id: "", copy_provider_keys: this.legCopyCredIds.length > 0 };
+                    this.legForm = { ...EMPTY_LEG, ...getNewLegErrorScript(), provider_id: p.id, capabilities: defaultLegCaps(), copy_keys_from_leg_id: "", copy_provider_keys: this.legCopyCredIds.length > 0 };
                     this.legIsEdit = false;
+                    this.legScriptDlgOpen = false;
                     this.probedModels = [];
                     this._showDlg("leg-dlg");
                   }}></nh-button>
@@ -869,6 +881,7 @@ export class NhScreenProviders extends LitElement {
                       this.legCopyCredIds = (l.credentials ?? []).map((c) => c.id);
                       this.legForm = this._buildLegFormFromItem(l, true);
                       this.legIsEdit = false;
+                      this.legScriptDlgOpen = false;
                       this.probedModels = [];
                       this._showDlg("leg-dlg");
                     }}></nh-button>
@@ -876,6 +889,7 @@ export class NhScreenProviders extends LitElement {
                       this.legCopyCredIds = [];
                       this.legForm = this._buildLegFormFromItem(l, false);
                       this.legIsEdit = true;
+                      this.legScriptDlgOpen = false;
                       this._showDlg("leg-dlg");
                     }}></nh-button>
                   `}
@@ -998,6 +1012,28 @@ export class NhScreenProviders extends LitElement {
         onLegCopyKeysToggle: (checked: boolean) => {
           this.legForm = { ...this.legForm, copy_provider_keys: checked };
         },
+        onLegErrorPresetChange: (preset: ErrorPresetKey) => {
+          this.legForm = {
+            ...this.legForm,
+            error_script_preset: preset,
+            error_script: preset === "custom"
+              ? this.legForm.error_script
+              : cloneErrorScript(PRESET_SCRIPTS[preset]),
+          };
+        },
+        scriptDlgOpen: this.legScriptDlgOpen,
+        turnLimitEligible: Number(this.legForm.max_requests_per_turn) > 0
+          || Number(this.legForm.allow_requests_per_turn) > 0
+          || Number(this.providers.find((p) => p.id === this.legForm.provider_id)?.max_requests_per_turn) > 0,
+        legKeyCount: this.legIsEdit
+          ? (this.legs.find((l) => l.id === this.legForm.id)?.credentials?.length ?? 0)
+          : (this.legForm.copy_provider_keys ? this.legCopyCredIds.length : 0),
+        onOpenErrorScript: () => { this.legScriptDlgOpen = true; },
+        onSaveErrorScript: (preset: ErrorPresetKey, script: NhErrorScriptMap) => {
+          this.legForm = { ...this.legForm, error_script_preset: preset, error_script: cloneErrorScript(script) };
+          this.legScriptDlgOpen = false;
+        },
+        onCloseErrorScript: () => { this.legScriptDlgOpen = false; },
         onLegSave: () => void this._saveLeg(),
         onLegDelete: () => {
           if (this.busy) return;

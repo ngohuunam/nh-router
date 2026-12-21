@@ -1,0 +1,5 @@
+NAV [{"tag": "BUTTON", "t": "Tổng quan", "href": null}, {"tag": "BUTTON", "t": "Studio", "href": null}, {"tag": "BUTTON", "t": "Providers", "href": null}, {"tag": "BUTTON", "t": "Clients", "href": null}, {"tag": "BUTTON", "t": "Nhật ký", "href": null}, {"tag": "BUTTON", "t": "Tổng quan", "href": null}, {"tag": "BUTTON", "t": "Studio", "href": null}, {"tag": "BUTTON", "t": "Providers", "href": null}, {"tag": "BUTTON", "t": "Clients", "href": null}, {"tag": "BUTTON", "t": "Nhật ký", "href": null}]
+URL http://127.0.0.1:8000/
+STATE {"cards": 111, "lanes": 10}
+TIP [{"text": "Văn bản · hỗ trợ", "x": 0, "y": 444, "w": 90, "h": 45, "inView": true}]
+ERRORS []

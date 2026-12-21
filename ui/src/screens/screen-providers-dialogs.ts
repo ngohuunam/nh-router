@@ -1,4 +1,6 @@
+import { errorScriptLibrary } from "../lib/error-script-library";
 import { html, nothing } from "lit";
+import "../components/common/badge";
 import "../components/common/button";
 import "../components/common/dialog";
 import "../components/common/form-field";
@@ -7,6 +9,8 @@ import "../components/common/segmented";
 import "../components/common/select";
 import "../components/providers/danger-zone";
 import "../components/providers/masked-secret";
+import "../components/studio/error-script-dialog";
+import type { ErrorClassKey, ErrorPresetKey, ErrorScriptStep, NhErrorScriptMap } from "../components/studio/error-script-dialog";
 import { getProtocolDisplayInfo, getProtocolSelectOptions, previewProviderUrls } from "../lib/provider-protocol";
 
 export type LegCapKey = "TEXT" | "TOOL" | "VISION" | "IMAGE" | "VIDEO";
@@ -140,6 +144,8 @@ export interface LegFormState {
   capabilities: LegCapsMap;
   supports_chat_tools_with_reasoning: TriBoolChoice;
   raw_protocol_capabilities: Record<string, unknown>;
+  error_script_preset: ErrorPresetKey;
+  error_script: NhErrorScriptMap;
   antigravity_enabled: boolean;
   antigravity_alias: string;
   antigravity_display_name: string;
@@ -224,6 +230,13 @@ export function renderProviderDialogs(opts: {
   onLegAntigravityToggle: (checked: boolean) => void;
   onLegCapChange: (k: LegCapKey, mode: "allow" | "block") => void;
   onLegCopyKeysToggle: (checked: boolean) => void;
+  onLegErrorPresetChange: (preset: ErrorPresetKey) => void;
+  scriptDlgOpen: boolean;
+  turnLimitEligible: boolean;
+  legKeyCount: number;
+  onOpenErrorScript: () => void;
+  onSaveErrorScript: (preset: ErrorPresetKey, script: NhErrorScriptMap) => void;
+  onCloseErrorScript: () => void;
   onLegSave: () => void;
   onLegDelete: () => void;
   onLegClose: () => void;
@@ -270,6 +283,11 @@ export function renderProviderDialogs(opts: {
   const protocolOptions = getProtocolSelectOptions(pf.protocol);
   const protoInfo = getProtocolDisplayInfo(pf.protocol);
   const urlPreview = previewProviderUrls(pf.base_url, pf.protocol, pf.auth_mode);
+  const errorRows: Array<{ key: ErrorClassKey; label: string }> = [
+    { key: "5xx", label: "5xx" }, { key: "429", label: "429" }, { key: "timeout", label: "Timeout" },
+    { key: "stream_error", label: "Stream đứt" }, { key: "key_exhausted", label: "Key hết hạn mức" },
+    { key: "4xx", label: "4xx" }, { key: "turn_limit", label: "Hết lượt" },
+  ];
 
   return html`
     <nh-dialog
@@ -471,6 +489,43 @@ export function renderProviderDialogs(opts: {
           .value=${lf.supports_chat_tools_with_reasoning}
           @nh-change=${(e: CustomEvent<{ value: string }>) => opts.onLegField("supports_chat_tools_with_reasoning", e.detail.value)}
         ></nh-select>
+        <fieldset class="nh-turn-limit-box">
+          <legend>Kịch bản lỗi</legend>
+          <nh-select
+            label="Preset mặc định"
+            .options=${[
+              { value: "standard", label: "Chuẩn" },
+              { value: "persistent", label: "Kiên trì" },
+              { value: "fail_fast", label: "Dừng ngay" },
+              { value: "custom", label: "Tùy chỉnh" },
+            ]}
+            .value=${lf.error_script_preset}
+            @nh-change=${(e: CustomEvent<{ value: ErrorPresetKey }>) => opts.onLegErrorPresetChange(e.detail.value)}
+          ></nh-select>
+          <div class="nh-error-script-summary__scroll" role="region" tabindex="0" aria-label="Các lớp lỗi và hành động mặc định">
+            <table class="nh-error-script-summary__table">
+              <caption class="sr-only">Kịch bản xử lý mặc định theo lớp lỗi</caption>
+              <thead><tr><th scope="col">Lớp lỗi</th><th scope="col">Chuỗi hành động</th></tr></thead>
+              <tbody>${errorRows.map((row) => html`<tr>
+                <th scope="row">${row.label}</th>
+                <td><div class="nh-error-script-summary__actions">${((lf.error_script[row.key] || []) as ErrorScriptStep[]).map((step) => {
+                  const action = step.action === "retry" ? `Thử lại ×${step.times ?? 1}`
+                    : step.action === "cooldown_key" ? `Cooldown key ${step.seconds ?? 15}s`
+                      : step.action === "mark_key_dead" ? "Đánh dấu key chết"
+                        : step.action === "next_key" ? "Key kế"
+                          : step.action === "next_leg" ? "Leg kế" : step.action === "stop" ? "Dừng" : step.action;
+                  return html`<nh-badge size="xs" variant="neutral">${action}</nh-badge>`;
+                })}</div></td>
+              </tr>`)}</tbody>
+            </table>
+          </div>
+          <p class="nh-kpi-sub" style="margin:0;">Bảng thể hiện cấu hình hiện tại. Dùng trình sửa để đổi thứ tự, tham số và quy tắc chi tiết.</p>
+          <nh-button
+            variant="secondary"
+            label="Sửa chi tiết từng lớp lỗi…"
+            @nh-click=${opts.onOpenErrorScript}
+          ></nh-button>
+        </fieldset>
         <details ?open=${lf.antigravity_enabled}>
           <summary class="nh-kpi-sub" style="cursor:pointer;font-weight:600;">Google Antigravity (BYOM)</summary>
           <div class="nh-stack" style="margin-top:0.5rem;">
@@ -506,6 +561,21 @@ export function renderProviderDialogs(opts: {
       `}
       @nh-dialog-close=${opts.onLegClose}
     ></nh-dialog>
+
+    <nh-error-script-dialog
+      ?open=${opts.scriptDlgOpen}
+      leg-id=${lf.id || "Leg mới"}
+      provider-id=${lf.provider_id}
+      provider-label=${opts.provForm.name}
+      model-id=${lf.model_id}
+      key-count=${opts.legKeyCount}
+      ?turn-limit-eligible=${opts.turnLimitEligible}
+      .presetLibrary=${errorScriptLibrary}
+      .preset=${lf.error_script_preset}
+      .script=${lf.error_script}
+      @nh-close=${opts.onCloseErrorScript}
+      @nh-save-script=${(e: CustomEvent<{ preset: ErrorPresetKey; script: NhErrorScriptMap }>) => opts.onSaveErrorScript(e.detail.preset, e.detail.script)}
+    ></nh-error-script-dialog>
 
     <nh-dialog
       id="key-dlg"

@@ -1,6 +1,26 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Hiện hành `0.9.0` (2026-12-17).** [Clients → Điều phối](../docs/backend/CLIENT-ROUTE-POLICY.md) chỉnh quy tắc theo loại request, dây đích, model aliases, ưu tiên, bật/tắt và nhiều khung giờ qua nửa đêm. Chỉ lưu vào bản nháp; Áp dụng để có hiệu lực. Dùng các component hiện hữu, editor giữ nội dung khi danh sách tải lại, cho phép dọn policy của client đã tắt. Các ghi chú phiên bản bên dưới là lịch sử.
+**Hiện hành `0.9.9` (2026-12-21).** Routing Studio Inspector bỏ hai dòng gợi ý dưới switch phạm vi để gọn giao diện; giữ nguyên nhãn và hành vi. Kế thừa bố cục tab Cổng / Giới hạn / Chẩn đoán của `0.9.8`.
+
+### Modern Web Guidance — Error Script dir-3 và xóa kịch bản 0.9.6
+
+Đã đối chiếu biểu mẫu, vùng chạm pointer coarse và kiểm soát trạng thái: native select/input/button có nhãn; xóa chỉ bật cho bản đã lưu khi host có `remove`; xác nhận `role="group"` ngay trong panel, `Giữ lại` không đổi dữ liệu, xác nhận gỡ tên khỏi thư viện nhưng giữ draft và không đóng dialog. Đổi preset/bản lưu khi có sửa dở phải xác nhận, lỗi cũ không dính sang bản mới. Nguồn ở `nh-ui` (`error-script-dialog`: `ScriptLibraryPanel` tách file riêng, API `presetLibrary.remove?`); Router chỉ cập nhật vendor/compatibility test/state. Kiểm chứng 2026-12-20: `nh-ui` `35 files / 160 tests` PASS, pack + cài lại vendor, Router build `227 modules`; Router UI `54 files / 289 tests` PASS (một ca timing `client-route-policy.test.ts:65` flake ở lượt full đầu, chạy riêng `6/6` PASS; chạy lại toàn bộ PASS `54 files / 289 tests`), design/version `15 passed`; Playwright Chromium production 4/4 cấu hình desktop `1440×1100` / mobile `390×844` × sáng/tối: lưu/mặc định/trùng tên, Giữ lại/Mở kịch bản khi draft bẩn, xóa Giữ lại/Xóa khỏi thư viện; không lỗi JavaScript/tràn ngang, không request ghi API, mobile control đo được `44px`. Ảnh/log/script: `artifacts/error-script-panel-dir3-qa/`. Chưa kiểm screen reader thật/forced-colors; editor cũ còn nợ trần dòng nên giữ `TESTED`.
+
+**Bản trước `0.9.2` (2026-12-20).** [Thẻ leg](../docs/design/UI-SPEC.md#10-trang-routing-studio): chip năng lực (TEXT/TOOL/VISION/IMAGE/VIDEO) đổi từ chữ sang icon `nh-popover` tooltip; notice cooldown/tạm dừng/cổng chặn/lỗi cũng thành icon + tooltip, giữ `aria-label` đầy đủ; số liệu 24h của leg active vẫn là chữ. Nguồn nằm ở `nh-ui` (`packages/router-ui/src/components/leg-card`), router chỉ giữ compatibility entry và vendor tgz.
+
+**Bản trước `0.9.1` (2026-12-19).** [Routing Studio](../docs/design/UI-SPEC.md#10-trang-routing-studio) tìm kiếm leg/dây/provider/model, chỉ mở lane được chọn, ghim và sắp xếp lane; dây fallback dùng lưới compact và mọi chỉnh sửa thứ tự dùng draft hiện có.
+
+### Modern Web Guidance — Thư viện Error Script 0.9.5
+
+Native input/select/button có label và role=status; flex-wrap, mobile pointer coarse cao 44px. Router `54 files / 288 tests`, build `227 modules`, design/version `15 passed`; thư viện `35 files / 159 tests` PASS. Chromium production kiểm 4/4 cấu hình desktop/mobile 390px × sáng/tối: lưu/nạp tên, báo trùng, mặc định cho + Leg, giữ sau reload, Tab và Hủy; không tràn ngang/lỗi JavaScript, không ghi catalog/draft. Ảnh và biên nhận tại `artifacts/error-script-library-qa/`. Chưa kiểm screen reader/forced-colors; editor cũ còn nợ trần dòng nên phần mở rộng giữ TESTED.
+
+### Modern Web Guidance — Thẻ leg 0.9.2
+
+Đã đối chiếu button icon-only + tooltip: `nh-popover` giữ `aria-label` mô tả đầy đủ, trigger là `<button>` thật trong Light DOM, chip/notice không thêm vào thứ tự tab ngoài cần thiết của `nh-popover`. Kiểm chứng 2026-12-20: Vitest `nh-leg-card` 4 ca và toàn bộ router UI `52 files / 282 tests` PASS; `npm run build` `225 modules`; Playwright Chromium trên bundle production (Studio thật `111` thẻ leg + dựng thêm thẻ cooldown/cổng chặn): hover/focus mở tooltip, mobile `390px` vùng chạm `44×44`, không tràn ngang, không lỗi console. Ảnh/log ở `artifacts/leg-card-icon-qa/`. Chưa kiểm screen reader thật và `forced-colors`.
+
+### Modern Web Guidance — Routing Studio 0.9.1
+
+Kiểm thử tự động và Chromium: đang hoàn tất. Đặc tả đã cập nhật theo hướng A đã được người dùng chọn; không đổi API định tuyến.
 
 ### Modern Web Guidance — Điều phối 0.9.0
 

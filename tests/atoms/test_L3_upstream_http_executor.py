@@ -35,7 +35,7 @@ from app.atoms.L1_persistence.sqlite_tx import transaction
 from app.atoms.L2_domain.draft_ops_engine import add_leg, assign_template, create_draft, create_template
 from app.atoms.L2_domain.draft_verify_commit import commit_draft
 from app.atoms.L2_domain.capability_and_gate import GateResult
-from app.atoms.L2_domain.error_script_engine import MAX_ATTEMPTS_PER_LEG, MAX_TOTAL_ATTEMPTS, PRESET_SCRIPTS
+from app.atoms.L2_domain.error_script_engine import PRESET_SCRIPTS
 from app.atoms.L2_domain.routing_selector import CandidateLegDecision, RouteSelection, select_candidate_legs
 from app.atoms.L3_protocol_bridge.bridge_client_pool import init_bridge_pool, reset_bridge_pool
 from app.atoms.L3_protocol_bridge.inbound_adapter import adapt_inbound_request
@@ -572,7 +572,7 @@ def test_error_script_key_rotation_db_persistence_quota_and_key_gen_drift(tmp_pa
     assert get_current_snapshot().providers_by_id["p-sub"].quota_exhausted_until > 0.0
 
 
-def test_error_script_caps_max_attempts_per_leg_and_max_total(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_error_script_allows_more_than_24_dispatches_and_6_per_leg(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("NH_ALLOW_LOOPBACK_UPSTREAM", "1")
     key = Fernet.generate_key()
     many_retry_script = {
@@ -583,7 +583,7 @@ def test_error_script_caps_max_attempts_per_leg_and_max_total(monkeypatch: pytes
         "key_exhausted": [{"action": "next_leg"}],
         "4xx": [{"action": "stop"}],
     }
-    legs_spec = [{"leg_id": f"leg-{i}", "base_url": f"http://127.0.0.1:{9200 + i}", "error_script": many_retry_script} for i in range(6)]
+    legs_spec = [{"leg_id": f"leg-{i}", "base_url": f"http://127.0.0.1:{9200 + i}", "error_script": many_retry_script} for i in range(3)]
     snap, cli = _make_snapshot_route(aead_key=key, legs_spec=legs_spec)
     inbound = adapt_inbound_request(
         endpoint_path="/v1/chat/completions", headers={}, payload={"model": "router", "messages": [{"role": "user", "content": "hi"}]}, client_id=cli.id, request_id="req-cap-1"
@@ -602,8 +602,8 @@ def test_error_script_caps_max_attempts_per_leg_and_max_total(monkeypatch: pytes
     per_leg = {}
     for a in res.attempts:
         per_leg[a.leg_id] = per_leg.get(a.leg_id, 0) + 1
-    assert max(per_leg.values()) <= MAX_ATTEMPTS_PER_LEG
-    assert len(res.attempts) == MAX_TOTAL_ATTEMPTS
+    assert set(per_leg.values()) == {21}
+    assert len(res.attempts) == 63
 
 
 async def test_explicit_script_stop_on_last_allowed_send():
@@ -1329,7 +1329,7 @@ def test_rem09_buffered_stream_timeout_includes_stream_duration_in_attempt_laten
     assert out.stream_wire_trace is not None
 
 
-def test_rem13_rc11_retry_followed_by_cap_reached_preserves_attempt_no(
+def test_rem13_rc11_retry_followed_by_script_stop_preserves_attempt_no(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from app.atoms.L0_foundation.log_correlation import LogCorrelationContext, RequestEventCollector, bind_log_context
@@ -1397,17 +1397,17 @@ def test_rem13_rc11_retry_followed_by_cap_reached_preserves_attempt_no(
 
     out = asyncio.run(_run())
     assert out.ok is False and out.status_code == 502
-    assert len(out.attempts) == 7
+    assert len(out.attempts) == 12
     assert out.attempts[0].attempt_no == 1 and out.attempts[0].script_action == "rc11_retry"
     assert out.attempts[1].attempt_no == 2 and out.attempts[1].recovered is True
-    assert out.attempts[-1].attempt_no == 7 and out.attempts[-1].cap_reached is True
+    assert out.attempts[-1].attempt_no == 12 and out.attempts[-1].cap_reached is False
+    assert out.attempts[-1].script_action == "stop"
     evs = col.snapshot()
     rc11_ev = next(e for e in evs if e["event_code"] == "NH_RC11_RECOVERY_APPLIED")
     inv_ev = next(e for e in evs if e["event_code"] == "NH_UPSTREAM_INVALID_PAYLOAD")
-    cap_ev = next(e for e in evs if e["event_code"] == "NH_ES_CAP_REACHED")
     assert rc11_ev["attempt_no"] == 1 and rc11_ev["attempt_uid"] == "req-rem13-rc11:a1"
     assert inv_ev["attempt_no"] == 2 and inv_ev["attempt_uid"] == "req-rem13-rc11:a2"
-    assert cap_ev["attempt_no"] == 7 and cap_ev["attempt_uid"] == "req-rem13-rc11:a7"
+    assert all(e["event_code"] != "NH_ES_CAP_REACHED" for e in evs)
 
 
 def test_turn_limit_reactive_provider_skip_and_no_cooldown(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
