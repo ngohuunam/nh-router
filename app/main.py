@@ -21,6 +21,7 @@ from app.atoms.L0_foundation.principal_auth import SseTicketStore
 from app.atoms.L1_persistence.repo_catalog_clients import clean_expired_cooldowns
 from app.atoms.L1_persistence.repo_logs_diagnostics import get_db_file_sizes, purge_diagnostic_and_system_logs
 from app.atoms.L1_persistence.repo_logs_metrics import purge_expired_logs, purge_oldest_logs_for_size_cap
+from app.atoms.L1_persistence.backup_journal import JournalError, read_journal
 from app.atoms.L1_persistence.schema_ddl import init_database
 from app.atoms.L1_persistence.snapshot_ram_cache import get_default_store
 from app.atoms.L1_persistence.sqlite_log_writer import (
@@ -30,6 +31,7 @@ from app.atoms.L1_persistence.sqlite_log_writer import (
 )
 from app.atoms.L1_persistence.sqlite_lock_registry import get_db_lock
 from app.atoms.L1_persistence.sqlite_tx import DbPath, resolve_db_path, transaction
+from app.atoms.L2_domain.backup_coordination import CoordinationError, RestoreCoordinator
 from app.atoms.L3_protocol_bridge.bridge_client_pool import (
     BridgePoolConfig,
     audit_snapshot_capabilities,
@@ -88,6 +90,26 @@ class _SecurityHeadersMiddleware:
             await send(message)
 
         await self.app(scope, receive, _send)
+
+
+class _BackupAdmissionMiddleware:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        coordinator = getattr(getattr(scope.get("app"), "state", None), "backup_coordinator", None)
+        if coordinator is None:
+            await self.app(scope, receive, send)
+            return
+        with coordinator.admit() as allowed:
+            if not allowed:
+                response = JSONResponse({"detail": "Restore is quiescing requests"}, status_code=409)
+                await response(scope, receive, send)
+                return
+            await self.app(scope, receive, send)
 
 
 class _SpaStaticFiles(StaticFiles):
@@ -151,6 +173,15 @@ def _startup_db_and_cooldowns(db_path: DbPath) -> None:
     init_database(resolved)
     with transaction(resolved) as conn:
         clean_expired_cooldowns(conn)
+
+
+def _assert_backup_recovery_ready(journal_path: Path) -> None:
+    try:
+        journal = read_journal(journal_path)
+    except JournalError as exc:
+        raise RuntimeError("Backup restore journal is invalid; traffic remains closed") from exc
+    if journal is not None and journal["state"] in {"prepared", "applying", "recovery_required"}:
+        raise RuntimeError("Backup restore recovery is required before serving traffic")
 
 
 def _db_space_metrics(conn: sqlite3.Connection, db_path: DbPath) -> tuple[int, int, int]:
@@ -263,7 +294,15 @@ def create_app(
         handlers_attached = False
         obs_configured = False
         pool_inited = False
+        coordinator = RestoreCoordinator(eff_db)
+        process_lock_held = False
+        journal_path = live_settings.data_dir / "backup_restore_journal.json"
         try:
+            coordinator.acquire_process_lock()
+            process_lock_held = True
+            _assert_backup_recovery_ready(journal_path)
+            fastapi_app.state.backup_coordinator = coordinator
+            fastapi_app.state.backup_journal_path = journal_path
             _startup_db_and_cooldowns(eff_db)
             store = get_default_store()
             store.refresh_snapshot_from_db(eff_db, force=True)
@@ -389,9 +428,13 @@ def create_app(
             if handlers_attached:
                 with suppress(Exception):
                     detach_runtime_file_handlers()
+            if process_lock_held:
+                with suppress(Exception):
+                    coordinator.release_process_lock()
 
     fastapi_app = FastAPI(title=settings.app_name, version=settings.version, lifespan=lifespan)
     fastapi_app.add_middleware(_SecurityHeadersMiddleware)
+    fastapi_app.add_middleware(_BackupAdmissionMiddleware)
     fastapi_app.add_middleware(AdaptiveProxyPathMiddleware)
 
     for r in (
