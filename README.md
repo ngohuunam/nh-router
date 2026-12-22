@@ -4,7 +4,7 @@
 
 # nh-router
 
-**Phiên bản `0.9.9` (2026-12-21).** Lịch sử thay đổi xem [CHANGELOG.md](CHANGELOG.md) · đặc tả tổng thể ở [SPEC.md](SPEC.md).
+**Phiên bản `0.9.13` (2026-12-22).** Lịch sử thay đổi xem [CHANGELOG.md](CHANGELOG.md) · đặc tả tổng thể ở [SPEC.md](SPEC.md).
 
 **Proxy định tuyến AI đa giao thức 4×4, Agent-First, minh bạch chi phí** cho các coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Gemini CLI, Hermes...).
 
@@ -76,7 +76,7 @@ nh-router-tray             # hoặc: nhctl tray --open-browser
 
 Tray tự giữ khóa tại `data/.secret_key`, ghi log ra `data/logs/nh-router.log`, và có menu mở Web UI, start/stop/restart server, reload snapshot, Doctor, cấu hình host/port, tự khởi động cùng Windows.
 
-Cửa sổ log nổi (chỉ đọc): `nhctl flying-logs` hoặc menu tray — bản native Rust/Slint tại [`desktop/flying-logs/`](desktop/flying-logs/README.md), mở trực tiếp `%APPDATA%\nh-logs\nh-logs.exe`; đặc tả ở [FLYING-LOGS-SPEC](docs/design/FLYING-LOGS-SPEC.md).
+NH Logs được cài riêng. Chọn **Mở NH Logs** trong menu Tray hoặc chạy `nhctl flying-logs`; cả hai mở `%APPDATA%\nh-logs\nh-logs.exe`. NH Logs tự quản lý cấu hình và vòng đời, tiếp tục chạy khi thoát Router. Router không còn đóng gói cửa sổ flying-logs Rust/Slint riêng.
 
 ## Tài liệu
 

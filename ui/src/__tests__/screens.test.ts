@@ -208,6 +208,39 @@ describe("Production Screens (§10–§17)", () => {
     });
   });
 
+  it("loads the model picker from the selected provider API whenever it opens", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/api/routing/catalog") && (!init?.method || init.method === "GET")) {
+        return {
+          ok: true,
+          json: async () => ({
+            providers: [{ id: "p1", name: "Provider One", prefix: "P", base_url: "https://example.test", protocol: "openai", auth_mode: "api_key", billing_mode: "topup", status: "active" }],
+            legs: [],
+          }),
+        };
+      }
+      if (url === "/api/providers/p1/probe") {
+        return { ok: true, json: async () => ({ ok: true, models: ["provider-model-live"] }) };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const el = document.createElement("nh-screen-providers") as NhScreenProviders;
+    document.body.appendChild(el);
+    await vi.waitFor(() => expect(el.textContent).toContain("Provider One"));
+    const addLeg = Array.from(el.querySelectorAll("nh-button")).find((button) => button.getAttribute("label") === "+ Leg");
+    addLeg!.querySelector("button")?.click();
+    await el.updateComplete;
+
+    const picker = el.querySelector("#leg-dlg nh-popover")!;
+    picker.dispatchEvent(new CustomEvent("nh-popover-toggle", { bubbles: true, detail: { open: true } }));
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith("/api/providers/p1/probe", expect.anything());
+      expect((picker as unknown as { items: Array<{ id: string }> }).items.map((item) => item.id)).toContain("provider-model-live");
+    });
+  });
+
   it("edits the default error scenario table and saves it with a new leg", async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url.includes("/api/routing/catalog") && (!init?.method || init.method === "GET")) {

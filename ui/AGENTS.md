@@ -1,6 +1,18 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Hiện hành `0.9.9` (2026-12-21).** Routing Studio Inspector bỏ hai dòng gợi ý dưới switch phạm vi để gọn giao diện; giữ nguyên nhãn và hành vi. Kế thừa bố cục tab Cổng / Giới hạn / Chẩn đoán của `0.9.8`.
+**Hiện hành `0.9.13` (2026-12-22).** Routing Studio trên mobile (≤639px) dùng thanh dock Inspector nổi trên thanh điều hướng; mở thành drawer với bộ chọn nhanh Dây/Leg, backdrop, vùng cuộn riêng, đóng bằng ×/Escape/chạm nền và trả focus về dock. Sửa select Dây giãn đầy bề ngang và nút kịch bản lỗi rút gọn, không tràn. Desktop giữ cột Inspector 312px; không đổi API định tuyến.
+
+### Modern Web Guidance — Inspector mobile 0.9.13
+
+Đã đối chiếu layout co giãn, select/button có nhãn, vùng chạm tối thiểu 44px, focus khi mở/đóng, giữ Tab trong drawer và reduced-motion. `npx vitest run`: **55 files / 300 tests PASS**; `npm run build`: **227 modules PASS**, bundle `0.9.13`; `python -m pytest tests/test_design_spec.py -q`: **15 passed**. Chromium production **6/6 cấu hình PASS**: mobile 390px sáng/tối, 360px tối, 320px sáng; desktop 1440px sáng/tối. Kiểm đổi Dây/Leg trong drawer, cuộn riêng/khóa nền, ×/Escape/backdrop, trả focus, nút Chẩn đoán và select Dây không tràn, desktop giữ panel 312px; không lỗi JavaScript/tràn ngang hoặc request ghi API. Regression bổ sung xác nhận leg dùng chung vẫn hiện đúng dây đang chọn và select Leg đồng bộ khi đổi dây liên tiếp. Script, ảnh và số đo tại `artifacts/inspector-mobile-dock-qa/`. Backend live vẫn `0.9.11`, UI hiển thị cảnh báo lệch với `0.9.13`; không restart backend. Chưa kiểm thiết bị cảm ứng thật, screen reader thật hoặc forced-colors; chưa đánh dấu nghiệm thu accessibility đầy đủ.
+
+**Bản trước `0.9.12` (2026-12-21).** Model picker trong form Leg và Routing Studio Inspector nạp mới danh sách từ provider API mỗi lần mở, không lấy từ cấu hình model của người dùng.
+
+**Bản trước `0.9.11` (2026-12-21).** Model picker trong form Leg nạp mới danh sách từ provider API mỗi lần mở, không lấy từ cấu hình model của người dùng.
+
+**Bản trước `0.9.10` (2026-12-21).** Đồng bộ version Web với thay đổi launcher `nhctl flying-logs`; không đổi mã giao diện.
+
+**Bản trước `0.9.9` (2026-12-21).** Routing Studio Inspector bỏ hai dòng gợi ý dưới switch phạm vi để gọn giao diện; giữ nguyên nhãn và hành vi. Kế thừa bố cục tab Cổng / Giới hạn / Chẩn đoán của `0.9.8`.
 
 ### Modern Web Guidance — Error Script dir-3 và xóa kịch bản 0.9.6
 

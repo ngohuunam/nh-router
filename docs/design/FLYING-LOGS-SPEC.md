@@ -2,6 +2,8 @@
 
 Ngày: 2026-12-03. Phạm vi: desktop native, tích hợp System Tray/CLI; không thay đổi logic routing hoặc nội dung request.
 
+> **ĐÃ RETIRED từ `0.9.10`.** Đây là hồ sơ lịch sử của tính năng flying-logs đã bị gỡ khỏi `nh-router`. Router không còn đóng gói cửa sổ Tk/Rust/Slint, launcher riêng, các atom Tk hoặc benchmark/verification script. NH Logs được cài riêng và được mở tại `%APPDATA%\nh-logs\nh-logs.exe` bởi `nhctl flying-logs` hoặc menu Tray.
+
 > **Baseline đã triển khai 0.7.0 (Tkinter/SQLite).** Hướng phát triển kế tiếp đã chốt: [Log nổi live — Rust + Slint và SSE đủ dữ liệu](FLYING-LOGS-LIVE-RUST-SPEC.md), trạng thái `SPECIFIED`, chưa triển khai. Bản mới dùng cửa sổ không thanh tiêu đề, SSE sau commit và bộ đếm req/sess hoặc req/prompt; tài liệu này giữ nguyên bằng chứng baseline.
 
 ## Hợp đồng người dùng

@@ -225,6 +225,7 @@ export class NhScreenProviders extends LitElement {
   @state() private pendingDeleteCred: CredItem | null = null;
 
   private _loadSeq = 0;
+  private _probeSeq = 0;
   private _ready = createReadyLatch();
 
   get whenReady(): Promise<void> {
@@ -449,9 +450,11 @@ export class NhScreenProviders extends LitElement {
   }
 
   private async _probeProvider(pid: string): Promise<void> {
+    const seq = ++this._probeSeq;
+    this.probedModels = [];
     try {
       const res = await apiPost<{ ok?: boolean; models?: string[]; error?: string }>(`/api/providers/${encodeURIComponent(pid)}/probe`, {});
-      if (Array.isArray(res.models)) this.probedModels = res.models;
+      if (seq === this._probeSeq) this.probedModels = Array.isArray(res.models) ? res.models : [];
       pushToast({ variant: res.ok ? "success" : "warning", title: res.ok ? `Đã đồng bộ (${res.models?.length ?? 0} model)` : `Probe: ${res.error || "thất bại"}` });
       await this._load(false);
     } catch (err) {

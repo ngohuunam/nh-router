@@ -4,6 +4,30 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [Unreleased]
 
+## [0.9.13] — 2026-12-22
+
+- Routing Studio trên mobile (≤639px) thay Inspector cuối trang bằng thanh dock nổi luôn hiện tên leg/dây và nút **Mở**; panel mở thành drawer nổi phía trên thanh điều hướng, có backdrop, vùng cuộn riêng, đóng bằng nút ×/Escape/chạm nền và trả focus về dock.
+- Drawer có bộ chọn nhanh **Dây** và **Leg** ngay đầu panel; đổi leg hoặc dây không đóng drawer và không cần cuộn lên đầu trang. Panel desktop 312px giữ vai trò cột phải, không phải dialog và không khóa cuộn nền.
+- Sửa chọn **Dây** trong Inspector giãn hết bề ngang còn lại; nút **Kịch bản lỗi 7 lớp…** rút gọn nhãn, cho xuống dòng vừa ô, nút **Xem Logs leg này →** chiếm trọn hàng trên mobile.
+- Thêm regression Vitest cho dock/drawer, focus, Escape, chuyển leg/dây và nhãn nút chẩn đoán; rebuild `ui/dist/` và đồng bộ version `0.9.13`.
+- Kiểm chứng: UI **55 files / 300 tests PASS**, production build **227 modules**, design/version **15 passed**; Chromium production **6/6 cấu hình** (mobile 320/360/390px, desktop 1440px, sáng/tối) không tràn ngang/lỗi JavaScript/request ghi API. Bằng chứng: `artifacts/inspector-mobile-dock-qa/`. Backend live `0.9.11` vẫn giữ nguyên, badge cảnh báo UI `0.9.13`; chưa kiểm thiết bị thật/screen reader/forced-colors.
+
+## [0.9.12] — 2026-12-21
+
+- Routing Studio Inspector gọi API probe của provider khi mở danh sách model, hiển thị model provider trả về và có trạng thái tải/lỗi/rỗng.
+- Cập nhật regression test để xác nhận Inspector không dùng model local làm nguồn danh sách.
+
+## [0.9.11] — 2026-12-21
+
+- Form Leg gọi API probe của provider mỗi lần mở **Lấy từ API**, thay vì dựa vào danh sách local/cache; xóa model cũ khi bắt đầu probe hoặc probe trả lỗi.
+- Bổ sung regression test xác nhận model trả về từ provider xuất hiện trong picker.
+
+## [0.9.10] — 2026-12-21
+
+- Gỡ ứng dụng flying-logs Rust/Slint nhúng trong repo cùng launcher, benchmark và entrypoint GUI riêng.
+- `nhctl flying-logs` mở ứng dụng NH Logs đã cài tại `%APPDATA%\nh-logs\nh-logs.exe`, cùng đích với menu System Tray; báo lỗi gọn nếu thiếu file hoặc Windows không mở được.
+- Giữ các tài liệu kiểm chứng 0.7.x làm hồ sơ lịch sử; bỏ ràng buộc build Cargo khỏi kiểm tra version hiện hành.
+
 ## [0.9.9] — 2026-12-21
 
 - Bỏ hai dòng gợi ý dưới switch **Trên dây này** và **Toàn hệ thống** trong Routing Studio Inspector để gọn giao diện; giữ nguyên nhãn và hành vi.

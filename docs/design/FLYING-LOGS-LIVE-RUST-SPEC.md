@@ -2,6 +2,8 @@
 
 Ngày chốt: 2026-12-03. Trạng thái: **IMPLEMENTED — đã triển khai trong `0.7.1`** (backend contract + executable Rust/Slint + CLI/tray + benchmark). Bằng chứng đo và phần chưa verify: [FLYING-LOGS-LIVE-RUST-VERIFICATION](FLYING-LOGS-LIVE-RUST-VERIFICATION.md).
 
+> **ĐÃ RETIRED từ `0.9.10`.** Tài liệu này giữ thiết kế và bằng chứng lịch sử của flying-logs native đã bị gỡ khỏi repo. Không dùng các đường dẫn, launcher hoặc lệnh build trong tài liệu này cho cài đặt hiện hành; dùng NH Logs cài riêng qua `nhctl flying-logs` hoặc menu Tray.
+
 Đây là đặc tả bàn giao cho session phát triển mới. Baseline đang có là NH Router 0.7.0 với cửa sổ Tkinter đọc SQLite định kỳ. Tài liệu này thay thế hướng đọc DB/Tkinter cho bản log nổi kế tiếp; không tuyên bố tính năng đã hoàn thành và không nâng version phần mềm trong phiên chỉ viết tài liệu.
 
 > **Điều chỉnh sau khi thấy cửa sổ thật (`0.7.1`, yêu cầu người dùng):** chiều ngang rút còn **1/3 workarea** (kẹp `460–720` logical px), chế độ thu gọn còn **4 dòng** thay vì 5, mỗi record **một dòng `22` logical px**, chữ nhỏ hơn (`10–11px`). Mọi chỗ còn ghi “5/15” hoặc “dòng 30–34 px” bên dưới là thông số thiết kế ban đầu đã bị điều chỉnh bởi quyết định này; bản chạy thật dùng 4/15 và 22 px.

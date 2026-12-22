@@ -428,7 +428,7 @@ export function renderProviderDialogs(opts: {
             trigger-label="Lấy từ API ▾"
             searchable
             .items=${opts.probedModels.map((m) => ({ id: m, label: m }))}
-            @nh-popover-toggle=${(e: CustomEvent<{ open: boolean }>) => { if (e.detail.open && opts.probedModels.length === 0) opts.onProbeModels(); }}
+            @nh-popover-toggle=${(e: CustomEvent<{ open: boolean }>) => { if (e.detail.open) opts.onProbeModels(); }}
             @nh-popover-select=${(e: CustomEvent<{ id: string }>) => opts.onLegField("model_id", e.detail.id)}
           ></nh-popover>
         </div>

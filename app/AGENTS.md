@@ -1,6 +1,14 @@
 # AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.9.5-greenfield`)
 
-**Hiện hành `0.9.9` (2026-12-21).** UI bỏ hai dòng gợi ý dưới switch phạm vi trong Inspector; backend, draft và API định tuyến không đổi.
+**Hiện hành `0.9.13` (2026-12-22).** Đồng bộ version với bản vá UI Routing Studio: Inspector trên mobile dùng dock + drawer, bộ chọn nhanh Dây/Leg và vùng cuộn riêng. Không thay đổi mã backend/API.
+
+**Bản trước `0.9.12` (2026-12-21).** Form Leg và Routing Studio Inspector gọi provider API để lấy model khi mở picker; không dùng danh sách model local làm nguồn.
+
+**Bản trước `0.9.11` (2026-12-21).** Form Leg gọi provider API để lấy model khi mở picker; không dùng danh sách model local làm nguồn.
+
+**Bản trước `0.9.10` (2026-12-21).** CLI `nhctl flying-logs` mở NH Logs đã cài tại `%APPDATA%\nh-logs\nh-logs.exe`; bỏ launcher native Rust/Slint riêng trong repo.
+
+**Bản trước `0.9.9` (2026-12-21).** UI bỏ hai dòng gợi ý dưới switch phạm vi trong Inspector; backend, draft và API định tuyến không đổi.
 
 **Bản trước `0.9.2` (2026-12-20).** Phiên bản đồng bộ với UI thẻ leg dùng icon + tooltip; backend/CLI và API định tuyến không đổi. Nền tảng Routing Studio `0.9.1` bên dưới giữ nguyên.
 

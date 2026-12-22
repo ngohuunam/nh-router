@@ -27,7 +27,7 @@ Thay đổi chỉ áp dụng khi nhận request mới. Chuyển dây có thể �
 - Hồ sơ đang dùng **Cấu hình cũ** vẫn giữ cờ đệm khi bạn chỉ sửa thời gian. Nếu có nút **Xem trước chuyển đổi**, bấm để xem đề xuất giữ kết quả cho đúng các Provider đã bật cờ. Mở **Giới hạn từng tuyến** để so sánh thời hạn, lượt gửi, trần từng lần thử và cách xử lý `USER_INACTIVE`. Khi giới hạn chỉ có 2 lượt, thử lại cùng cặp có thể dùng hết lượt dự phòng. Chỉ bấm **Lưu** sau khi đối chiếu.
 - Để hoàn tác, mở lại đúng client trong cùng thẻ trình duyệt, chọn **Hoàn tác lần lưu trước**, kiểm tra dự kiến rồi bấm **Lưu**. Biên nhận chỉ dùng được khi phiên bản cấu hình còn khớp. Nếu trình duyệt chặn lưu trữ, biên nhận mất khi tải lại trang. Hoàn tác khôi phục hồ sơ client theo danh mục hiện tại.
 
-> Từ 0.7.16, nhấp chuột phải vào biểu tượng NH Router ở khay hệ thống và chọn **Mở NH Logs**. Windows chạy bản phát hành tại `%APPDATA%\nh-logs\nh-logs.exe`. NH Logs dùng cấu hình riêng và vẫn chạy khi bạn thoát NH Router.
+> Mở **Mở NH Logs** từ menu Tray hoặc chạy `nhctl flying-logs`. Cả hai mở bản NH Logs cài riêng tại `%APPDATA%\nh-logs\nh-logs.exe`. NH Logs dùng cấu hình riêng và vẫn chạy khi bạn thoát NH Router.
 
 > **Cập nhật:** `2026-12-17` · **Đối tượng:** Người dùng cuối, kỹ sư dùng coding agents & quản trị viên Web UI.
 >

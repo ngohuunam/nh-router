@@ -1,8 +1,14 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.9.9` (`v0.9.9-greenfield`)
+**Phiên bản:** `0.9.13` (`v0.9.13-greenfield`)
 
-**Cập nhật:** `2026-12-21`.
+**Cập nhật:** `2026-12-22`.
+
+**Bản vá 0.9.13.** Routing Studio trên mobile thay Inspector cuối trang bằng thanh dock nổi trên thanh điều hướng; mở thành drawer có bộ chọn nhanh Dây/Leg ở đầu panel, vùng cuộn riêng, đóng bằng ×/Escape/chạm nền và trả focus. Sửa select Dây giãn đầy bề ngang và nút kịch bản lỗi rút gọn, không tràn khung. Desktop giữ cột Inspector 312px. Không đổi API định tuyến.
+
+**Bản vá 0.9.12.** Model picker trong form Leg và Routing Studio Inspector đều lấy danh sách model mới từ API của provider khi mở; danh sách không lấy từ các model leg đã khai báo và không giữ kết quả cũ khi probe thất bại.
+
+**Bản vá 0.9.10.** Gỡ ứng dụng flying-logs Rust/Slint khỏi repo. `nhctl flying-logs` và menu Tray cùng mở ứng dụng NH Logs cài riêng tại `%APPDATA%\nh-logs\nh-logs.exe`.
 
 **Bản vá 0.9.9.** Gỡ hai dòng gợi ý dưới switch **Trên dây này** và **Toàn hệ thống** trong Inspector để giao diện gọn hơn; giữ nhãn và thao tác switch.
 
@@ -96,7 +102,7 @@
 
 **Bản trước 0.8.0.** Session continuity và adaptive failover dùng chung một ngân sách thời gian tính từ khi nhận request. Router theo dõi riêng thời gian chờ headers, nội dung đầu tiên, khoảng im lặng sau đó và tổng thời gian xử lý. Heartbeat không gia hạn deadline. Trước khi phát nội dung, router dành thời gian dự phòng cho provider độc lập còn đủ điều kiện. [Hợp đồng, kiểm chứng và rollout](docs/backend/SESSION-CONTINUITY.md), [ghi chú phát hành](CHANGELOG.md#080--2026-12-13).
 
-**Bản vá 0.7.16.** Menu Tray **Mở NH Logs** mở trực tiếp `%APPDATA%\nh-logs\nh-logs.exe` qua Windows, không truyền tham số. NH Logs tự quản lý cấu hình và vòng đời. CLI `nhctl flying-logs` giữ nguyên.
+**Bản vá 0.7.16 (lịch sử).** Menu Tray **Mở NH Logs** mở trực tiếp `%APPDATA%\nh-logs\nh-logs.exe` qua Windows, không truyền tham số. NH Logs tự quản lý cấu hình và vòng đời. Từ `0.9.10`, CLI `nhctl flying-logs` cũng mở cùng ứng dụng.
 
 **Bản vá 0.7.15:** Provider có opt-in `extra.buffered_stream_recovery` mặc định tắt; chọn buffered recovery theo provider của candidate đầu tiên đủ điều kiện cho stream requests, với fallback budgets 8 MiB/120 giây/1 additional dispatch. Policy môi trường khớp có ưu tiên; tuple nội bộ tường minh có thể override/tắt. UI, CLI, HTTP và catalog cùng lưu boolean trong `extra`, không đổi DDL. [Hợp đồng](docs/backend/STREAM-RECOVERY.md), [UI-SPEC §13.1](docs/design/UI-SPEC.md), [kiểm chứng](CHANGELOG.md#0715--2026-12-11).
 

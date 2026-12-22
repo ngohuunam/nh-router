@@ -1,6 +1,14 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Hiện hành `0.9.9` (2026-12-21).** Bỏ hai dòng gợi ý dưới switch phạm vi trong Routing Studio Inspector; giữ bố cục tab, key disclosure và hành vi hiện có của `0.9.8`.
+**Hiện hành `0.9.13` (2026-12-22).** Routing Studio trên mobile dùng thanh dock Inspector nổi trên thanh điều hướng; mở thành drawer có bộ chọn nhanh Dây/Leg, vùng cuộn riêng và đóng bằng ×/Escape/chạm nền. Desktop giữ cột Inspector 312px; không đổi API.
+
+**Bản trước `0.9.12` (2026-12-21).** Model picker của form Leg và Routing Studio Inspector lấy danh sách từ provider API mỗi khi mở; không dựa vào model đã cấu hình local.
+
+**Bản trước `0.9.11` (2026-12-21).** Model picker của form Leg lấy danh sách từ provider API mỗi khi mở; không dựa vào model đã cấu hình local.
+
+**Bản trước `0.9.10` (2026-12-21).** Xóa ứng dụng Rust/Slint trong `desktop/flying-logs`; CLI `nhctl flying-logs` mở NH Logs đã cài ở `%APPDATA%\nh-logs\nh-logs.exe`, cùng đích với Tray.
+
+**Bản trước `0.9.9` (2026-12-21).** Bỏ hai dòng gợi ý dưới switch phạm vi trong Routing Studio Inspector; giữ bố cục tab, key disclosure và hành vi hiện có của `0.9.8`.
 
 **Bản trước `0.9.2` (2026-12-20).** [Thẻ leg trong Studio](docs/design/UI-SPEC.md#10-trang-routing-studio) hiển thị năng lực (TEXT/TOOL/VISION/IMAGE/VIDEO) bằng icon nhỏ kèm tooltip; các notice cooldown, tạm dừng, cổng chặn, lỗi cũng gom vào icon + tooltip, chỉ còn số liệu 24h dạng chữ. Không đổi API định tuyến.
 

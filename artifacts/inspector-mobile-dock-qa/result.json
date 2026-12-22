@@ -1,0 +1,314 @@
+[
+  {
+    "width": 390,
+    "height": 844,
+    "theme": "light",
+    "mobile": true,
+    "bundleVersion": "NH Router BE v0.9.11 ≠ UI v0.9.13",
+    "badge": "BE v0.9.11 ≠ UI v0.9.13",
+    "dockStrong": "dsh-0",
+    "dockMeta": "keyruo.com · gpt-6.1-sol · dsh - relay",
+    "legChangedInDrawer": {
+      "from": "KEYRUO-1",
+      "to": "JARVIS-1",
+      "dockName": ""
+    },
+    "templateChangedInDrawer": {
+      "to": "free-good",
+      "firstLeg": "GEM-1"
+    },
+    "actions": [
+      {
+        "text": "Kiểm tra model",
+        "w": 166,
+        "h": 44,
+        "cw": 164,
+        "ch": 42,
+        "sw": 164,
+        "sh": 42,
+        "whiteSpace": "normal"
+      },
+      {
+        "text": "Kịch bản lỗi 7 lớp…",
+        "w": 166,
+        "h": 44,
+        "cw": 164,
+        "ch": 42,
+        "sw": 164,
+        "sh": 42,
+        "whiteSpace": "normal"
+      },
+      {
+        "text": "Xem Logs leg này →",
+        "w": 340,
+        "h": 44,
+        "cw": 338,
+        "ch": 42,
+        "sw": 338,
+        "sh": 42,
+        "whiteSpace": "normal"
+      }
+    ],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "httpErrors": [],
+    "writes": []
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "theme": "dark",
+    "mobile": true,
+    "bundleVersion": "NH Router BE v0.9.11 ≠ UI v0.9.13",
+    "badge": "BE v0.9.11 ≠ UI v0.9.13",
+    "dockStrong": "dsh-0",
+    "dockMeta": "keyruo.com · gpt-6.1-sol · dsh - relay",
+    "legChangedInDrawer": {
+      "from": "KEYRUO-1",
+      "to": "JARVIS-1",
+      "dockName": ""
+    },
+    "templateChangedInDrawer": {
+      "to": "free-good",
+      "firstLeg": "GEM-1"
+    },
+    "actions": [
+      {
+        "text": "Kiểm tra model",
+        "w": 166,
+        "h": 44,
+        "cw": 164,
+        "ch": 42,
+        "sw": 164,
+        "sh": 42,
+        "whiteSpace": "normal"
+      },
+      {
+        "text": "Kịch bản lỗi 7 lớp…",
+        "w": 166,
+        "h": 44,
+        "cw": 164,
+        "ch": 42,
+        "sw": 164,
+        "sh": 42,
+        "whiteSpace": "normal"
+      },
+      {
+        "text": "Xem Logs leg này →",
+        "w": 340,
+        "h": 44,
+        "cw": 338,
+        "ch": 42,
+        "sw": 338,
+        "sh": 42,
+        "whiteSpace": "normal"
+      }
+    ],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "httpErrors": [],
+    "writes": []
+  },
+  {
+    "width": 360,
+    "height": 800,
+    "theme": "dark",
+    "mobile": true,
+    "bundleVersion": "NH Router BE v0.9.11 ≠ UI v0.9.13",
+    "badge": "BE v0.9.11 ≠ UI v0.9.13",
+    "dockStrong": "dsh-0",
+    "dockMeta": "keyruo.com · gpt-6.1-sol · dsh - relay",
+    "legChangedInDrawer": {
+      "from": "KEYRUO-1",
+      "to": "JARVIS-1",
+      "dockName": ""
+    },
+    "templateChangedInDrawer": {
+      "to": "free-good",
+      "firstLeg": "GEM-1"
+    },
+    "actions": [
+      {
+        "text": "Kiểm tra model",
+        "w": 151,
+        "h": 44,
+        "cw": 149,
+        "ch": 42,
+        "sw": 149,
+        "sh": 42,
+        "whiteSpace": "normal"
+      },
+      {
+        "text": "Kịch bản lỗi 7 lớp…",
+        "w": 151,
+        "h": 44,
+        "cw": 149,
+        "ch": 42,
+        "sw": 149,
+        "sh": 42,
+        "whiteSpace": "normal"
+      },
+      {
+        "text": "Xem Logs leg này →",
+        "w": 310,
+        "h": 44,
+        "cw": 308,
+        "ch": 42,
+        "sw": 308,
+        "sh": 42,
+        "whiteSpace": "normal"
+      }
+    ],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "httpErrors": [],
+    "writes": []
+  },
+  {
+    "width": 320,
+    "height": 640,
+    "theme": "light",
+    "mobile": true,
+    "bundleVersion": "NH Router BE v0.9.11 ≠ UI v0.9.13",
+    "badge": "BE v0.9.11 ≠ UI v0.9.13",
+    "dockStrong": "dsh-0",
+    "dockMeta": "keyruo.com · gpt-6.1-sol · dsh - relay",
+    "legChangedInDrawer": {
+      "from": "KEYRUO-1",
+      "to": "JARVIS-1",
+      "dockName": ""
+    },
+    "templateChangedInDrawer": {
+      "to": "free-good",
+      "firstLeg": "GEM-1"
+    },
+    "actions": [
+      {
+        "text": "Kiểm tra model",
+        "w": 131,
+        "h": 44,
+        "cw": 129,
+        "ch": 42,
+        "sw": 129,
+        "sh": 42,
+        "whiteSpace": "normal"
+      },
+      {
+        "text": "Kịch bản lỗi 7 lớp…",
+        "w": 131,
+        "h": 44,
+        "cw": 129,
+        "ch": 42,
+        "sw": 129,
+        "sh": 42,
+        "whiteSpace": "normal"
+      },
+      {
+        "text": "Xem Logs leg này →",
+        "w": 270,
+        "h": 44,
+        "cw": 268,
+        "ch": 42,
+        "sw": 268,
+        "sh": 42,
+        "whiteSpace": "normal"
+      }
+    ],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "httpErrors": [],
+    "writes": []
+  },
+  {
+    "width": 1440,
+    "height": 1100,
+    "theme": "light",
+    "mobile": false,
+    "bundleVersion": "NH Router BE v0.9.11 ≠ UI v0.9.13",
+    "badge": "BE v0.9.11 ≠ UI v0.9.13",
+    "actions": [
+      {
+        "text": "Kiểm tra model",
+        "w": 278,
+        "h": 30,
+        "cw": 276,
+        "ch": 28,
+        "sw": 276,
+        "sh": 28,
+        "whiteSpace": "normal"
+      },
+      {
+        "text": "Kịch bản lỗi 7 lớp…",
+        "w": 278,
+        "h": 30,
+        "cw": 276,
+        "ch": 28,
+        "sw": 276,
+        "sh": 28,
+        "whiteSpace": "normal"
+      },
+      {
+        "text": "Xem Logs leg này →",
+        "w": 278,
+        "h": 29,
+        "cw": 276,
+        "ch": 27,
+        "sw": 276,
+        "sh": 27,
+        "whiteSpace": "normal"
+      }
+    ],
+    "tplSelectWidth": 227.015625,
+    "panelWidth": 312,
+    "pageErrors": [],
+    "consoleErrors": [],
+    "httpErrors": [],
+    "writes": []
+  },
+  {
+    "width": 1440,
+    "height": 1100,
+    "theme": "dark",
+    "mobile": false,
+    "bundleVersion": "NH Router BE v0.9.11 ≠ UI v0.9.13",
+    "badge": "BE v0.9.11 ≠ UI v0.9.13",
+    "actions": [
+      {
+        "text": "Kiểm tra model",
+        "w": 278,
+        "h": 30,
+        "cw": 276,
+        "ch": 28,
+        "sw": 276,
+        "sh": 28,
+        "whiteSpace": "normal"
+      },
+      {
+        "text": "Kịch bản lỗi 7 lớp…",
+        "w": 278,
+        "h": 30,
+        "cw": 276,
+        "ch": 28,
+        "sw": 276,
+        "sh": 28,
+        "whiteSpace": "normal"
+      },
+      {
+        "text": "Xem Logs leg này →",
+        "w": 278,
+        "h": 29,
+        "cw": 276,
+        "ch": 27,
+        "sw": 276,
+        "sh": 27,
+        "whiteSpace": "normal"
+      }
+    ],
+    "tplSelectWidth": 227.015625,
+    "panelWidth": 312,
+    "pageErrors": [],
+    "consoleErrors": [],
+    "httpErrors": [],
+    "writes": []
+  }
+]
