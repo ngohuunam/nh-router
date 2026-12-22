@@ -206,8 +206,13 @@ def plan_model_check(
             if step.leg_id not in legs:
                 errors.append(f"missing leg: {step.leg_id}")
                 continue
-            occurrences.append((step.leg_id, (f"template:{target_id}", f"expanded:{index}"),
+            occurrences.append((step.leg_id, step.occurrence_path or
+                                (f"template:{target_id}", f"expanded:{index}"),
                                 step.source_template_id, step.hook_context, step.enabled))
+        if len(occurrences) > 200:
+            errors.append("chain exceeds 200 model-check occurrences")
+            return ModelCheckPlan(scope, target_id, source, revision, draft_id,
+                                  include_disabled, (), True, tuple(errors))
     if errors:
         return ModelCheckPlan(scope, target_id, source, revision, draft_id, include_disabled, (), True, tuple(errors))
     targets = tuple(

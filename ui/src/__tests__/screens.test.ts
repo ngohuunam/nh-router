@@ -1112,6 +1112,36 @@ describe("Production Screens (§10–§17)", () => {
       await vi.waitFor(() => expect((el as unknown as { busy: boolean }).busy).toBe(false));
     });
 
+    it("hydrates prompt replacement rules, sends edits and clears them with an empty field", async () => {
+      const rules = [{ id: "nag", find: "Always use emoji.", replace: "", scope: "system", enabled: true }];
+      const { el, fetchMock } = await mountProvider({ prompt_replacements: rules, custom: "kept" });
+      clickButton(el, "Sửa");
+      const dialog = await streamNotice(el);
+      const field = dialog.querySelector('nh-form-field[label="Thay câu prompt (JSON)"]') as HTMLElement & { value: string };
+      expect(JSON.parse(field.value)).toEqual(rules);
+      const patches = () => fetchMock.mock.calls.filter(([url, init]) => url.endsWith("/api/providers/p-buffer") && init?.method === "PATCH");
+      const edit = async (value: string) => {
+        field.dispatchEvent(new CustomEvent("nh-input", { detail: { value }, bubbles: true }));
+        await el.updateComplete;
+        await (dialog as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+      };
+      await edit("[{");
+      expect(field.getAttribute("error") || (field as unknown as { error: string }).error).toContain("JSON");
+      await edit('[{"find": "Be terse.", "replace": "Be clear."}]');
+      clickButton(el.querySelector("#prov-dlg")!, "Lưu Provider");
+      await vi.waitFor(() => expect(patches()).toHaveLength(1));
+      expect(JSON.parse(String(patches()[0][1]!.body)).extra.prompt_replacements).toEqual([{ find: "Be terse.", replace: "Be clear." }]);
+      await vi.waitFor(() => expect((el as unknown as { busy: boolean }).busy).toBe(false));
+      (el as unknown as { provForm: { prompt_rules_text: string } }).provForm = {
+        ...(el as unknown as { provForm: Record<string, unknown> }).provForm, prompt_rules_text: "",
+      } as never;
+      await el.updateComplete;
+      clickButton(el.querySelector("#prov-dlg")!, "Lưu Provider");
+      await vi.waitFor(() => expect(patches()).toHaveLength(2));
+      expect(JSON.parse(String(patches()[1][1]!.body)).extra).toEqual({ ua_mode: "passthrough", custom: "kept", prompt_replacements: [] });
+      await vi.waitFor(() => expect((el as unknown as { busy: boolean }).busy).toBe(false));
+    });
+
     it("resets recovery and unrelated extra when opening a fresh provider form", async () => {
       const { el } = await mountProvider({ buffered_stream_recovery: true, custom: "existing-provider" });
       clickButton(el, "Sửa");

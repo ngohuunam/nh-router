@@ -4,7 +4,7 @@
 
 # nh-router
 
-**Phiên bản `0.9.13` (2026-12-22).** Lịch sử thay đổi xem [CHANGELOG.md](CHANGELOG.md) · đặc tả tổng thể ở [SPEC.md](SPEC.md).
+**Phiên bản `0.9.23` (2026-12-22).** Model health check hỗ trợ preview/run/poll/cancel inline trong Routing Studio và CLI, kiểm tra mọi model provider của leg hoặc model hiệu lực theo từng occurrence trong dây; job có ownership, stale checks và deadline. Lịch sử thay đổi xem [CHANGELOG.md](CHANGELOG.md) · đặc tả tổng thể ở [SPEC.md](SPEC.md).
 
 **Proxy định tuyến AI đa giao thức 4×4, Agent-First, minh bạch chi phí** cho các coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Gemini CLI, Hermes...).
 

@@ -1,15 +1,32 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../screens/screen-studio";
 import type { NhScreenStudio } from "../screens/screen-studio";
 import { setActiveDraft } from "../lib/draft-store";
 import { resetWorkspaceConfigForTests } from "../lib/ui-state";
 
 const templates = [{ id: "t1", name: "T", sort_order: 0, leg_ids: ["L1", "L2"] }];
+const toast = vi.fn();
 
-function mockStudio(checkResult?: unknown, pending?: Promise<void>) {
+beforeEach(() => {
+  toast.mockClear();
+  window.addEventListener("nh-toast-push", toast);
+});
+
+function mockStudio(checkResult?: unknown, pending?: Promise<void>, jobStatus = "completed") {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
+  const job = { id: "job-1", status: jobStatus, revision: 1, total: 2, completed_count: jobStatus === "completed" ? 2 : 1, passed: 1, failed: 0, skipped: 0, unsupported: 0, items: [
+    { order: 1, leg_id: "L1", model_id: "model-a", status: "passed", latency_ms: 80 },
+    { order: 2, leg_id: "L1", model_id: "model-b", status: "failed", safe_message: "HTTP 400" },
+  ] };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     calls.push({ url, init });
+    if (url.endsWith("/api/model-checks/preview")) {
+      const body = JSON.parse(String(init?.body));
+      return { ok: true, json: async () => ({ preview_id: "preview-1", source: body.source, revision: body.expected_revision ?? body.expected_version, request_count: 2, items: job.items }) };
+    }
+    if (url === "/api/model-checks" && init?.method === "POST") return { ok: true, status: 202, json: async () => ({ ...job, status: jobStatus === "completed" ? "running" : jobStatus }) };
+    if (url === "/api/model-checks/job-1/cancel") return { ok: true, json: async () => ({ ...job, status: "cancelled" }) };
+    if (url === "/api/model-checks/job-1") return { ok: true, json: async () => ({ ...job, status: jobStatus, completed_count: jobStatus === "completed" ? 2 : 1 }) };
     if (url.includes("/check-model")) {
       if (pending) await pending;
       return { ok: true, json: async () => checkResult ?? { ok: true, reply: "pong", latency_ms: 123, cred_label: "Key 1", protocol: "openai" } };
@@ -18,7 +35,7 @@ function mockStudio(checkResult?: unknown, pending?: Promise<void>) {
       ? { version: 2, templates: structuredClone(templates), clients: [] }
       : { providers: [{ id: "p1", name: "Provider", status: "active" }], legs: ["L1", "L2"].map((id) => ({
           id, name: id, provider_id: "p1", model_id: "model", enabled: true,
-          capabilities: {}, error_script: {}, credentials: [{ status: "active" }],
+          capabilities: {}, error_script: {}, credentials: [{ id: "cred-1", label: "Key A", status: "active" }],
         })) } };
   }));
   return calls;
@@ -44,6 +61,7 @@ async function clickButton(el: Element, label: string) {
 }
 
 afterEach(() => {
+  window.removeEventListener("nh-toast-push", toast);
   document.body.replaceChildren();
   setActiveDraft(null);
   localStorage.clear();
@@ -51,6 +69,7 @@ afterEach(() => {
   resetWorkspaceConfigForTests();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  expect(toast).not.toHaveBeenCalled();
 });
 
 describe("Studio Inspector — kiểm tra model hoạt động thật", () => {
@@ -83,6 +102,24 @@ describe("Studio Inspector — kiểm tra model hoạt động thật", () => {
     expect(box.getAttribute("variant")).toBe("error");
     expect(box.textContent).toContain("HTTP 401: invalid api key");
     expect(box.textContent).toContain("42 ms");
+  });
+
+  it.each(["HTTP", "network"])("hiển thị lỗi %s inline mà không phát toast", async (kind) => {
+    mockStudio();
+    const el = await mount();
+    await selectLeg(el, "L1");
+    const fetchMock = vi.mocked(fetch);
+    if (kind === "HTTP") {
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ detail: "Không kiểm tra được model" }), { status: 503 }));
+    } else {
+      fetchMock.mockRejectedValueOnce(new Error("Không kiểm tra được model"));
+    }
+    await clickButton(el, "Kiểm tra model");
+    await vi.waitFor(() => {
+      const box = el.querySelector('[data-model-check="L1"] nh-note-box');
+      expect(box?.getAttribute("variant")).toBe("error");
+      expect(box?.textContent).toContain("Không kiểm tra được model");
+    });
   });
 
   it("khoá nút khi đang kiểm tra và không gửi trùng", async () => {
@@ -118,5 +155,69 @@ describe("Studio Inspector — kiểm tra model hoạt động thật", () => {
     expect(el.querySelector('[data-model-check="L2"] nh-note-box')).toBeNull();
     await selectLeg(el, "L1");
     expect(el.querySelector('[data-model-check="L1"] nh-note-box')).toBeNull();
+  });
+
+  it("preview rồi chạy kiểm tra tất cả model, hiển thị nguồn, revision và kết quả inline", async () => {
+    const calls = mockStudio();
+    const el = await mount();
+    await selectLeg(el, "L1");
+    await clickButton(el, "Kiểm tra tất cả model…");
+    await vi.waitFor(() => expect(el.querySelector('nh-button[label="Xem trước tất cả model"]')).not.toBeNull());
+    await clickButton(el, "Xem trước tất cả model");
+    await vi.waitFor(() => expect(el.querySelector(".nh-studio-batch-check")?.textContent).toContain("Sẽ gửi tối đa 2"));
+    expect(el.querySelector(".nh-studio-batch-check")?.textContent).toContain("revision 2");
+    const preview = calls.find((c) => c.url.endsWith("/api/model-checks/preview"));
+    expect(JSON.parse(String(preview?.init?.body))).toMatchObject({ scope: "leg_models", leg_id: "L1", source: "live", expected_version: 2 });
+    await clickButton(el, "Bắt đầu kiểm tra 2 mục");
+    await vi.waitFor(() => expect(el.querySelector(".nh-studio-batch-check")?.textContent).toContain("model-b"));
+    await vi.waitFor(() => expect(calls.some((c) => c.url === "/api/model-checks/job-1")).toBe(true));
+    await vi.waitFor(() => expect(el.querySelector(".nh-studio-batch-check")?.textContent).toContain("Đã xong 2/2"));
+    expect(el.querySelector(".nh-studio-batch-check")?.textContent).toContain("model-b");
+    expect(calls.some((c) => c.url === "/api/model-checks/job-1")).toBe(true);
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it("kiểm tra dây gửi scope chain và có thao tác hủy job", async () => {
+    const calls = mockStudio(undefined, undefined, "running");
+    const el = await mount();
+    const run = el.querySelector('.nh-studio-lane[data-tpl-id="t1"]')!;
+    await clickButton(run, "Kiểm tra dây…");
+    await vi.waitFor(() => expect(run.querySelector(".nh-studio-batch-check")?.textContent).toContain("revision 2"));
+    const preview = calls.find((c) => c.url.endsWith("/api/model-checks/preview"));
+    expect(JSON.parse(String(preview?.init?.body))).toMatchObject({ scope: "chain", template_id: "t1", source: "live", expected_version: 2 });
+    await clickButton(run, "Bắt đầu kiểm tra 2 mục");
+    await vi.waitFor(() => expect(run.querySelector('nh-button[label="Dừng kiểm tra"]')).not.toBeNull());
+    await clickButton(run, "Dừng kiểm tra");
+    await vi.waitFor(() => expect(calls.some((c) => c.url === "/api/model-checks/job-1/cancel")).toBe(true));
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it("phục hồi active chain job và hiển thị chi tiết an toàn, đánh dấu stale", async () => {
+    mockStudio();
+    const el = await mount();
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      calls.push(url);
+      if (url === "/api/model-checks?active=true") return { ok: true, json: async () => [{
+        id: "resume-job", scope: "chain", template_id: "t1", source: "live", source_revision: 1,
+        status: "running", revision: 2, total: 1, completed_count: 1, passed: 1, failed: 0, skipped: 0, unsupported: 0,
+        items: [{ order: 1, leg_id: "L1", model_id: "model-a", status: "passed", protocol: "openai", http_status: 200, safe_reply: "OK" }],
+      }] };
+      if (url === "/api/model-checks/resume-job") return { ok: true, json: async () => ({
+        id: "resume-job", status: "completed", revision: 3, total: 1, completed_count: 1, passed: 1,
+        items: [{ order: 1, leg_id: "L1", model_id: "model-a", status: "passed", protocol: "openai", http_status: 200, safe_reply: "OK" }],
+      }) };
+      return { ok: true, json: async () => ({}) };
+    }));
+    await (el as unknown as { _resumeBatchChecks: () => Promise<void> })._resumeBatchChecks();
+    await vi.waitFor(() => expect(calls).toContain("/api/model-checks/resume-job"));
+    await vi.waitFor(() => expect(el.querySelector('.nh-studio-lane[data-tpl-id="t1"] .nh-studio-batch-check')?.textContent).toContain("model-a"));
+    const details = el.querySelector('.nh-studio-lane[data-tpl-id="t1"] .nh-studio-batch-check details') as HTMLDetailsElement;
+    expect(details).not.toBeNull();
+    details.open = true;
+    await el.updateComplete;
+    expect(details.textContent).toContain("openai");
+    expect(details.textContent).toContain("HTTP: 200");
+    expect(el.querySelector('.nh-studio-lane[data-tpl-id="t1"] .nh-studio-batch-check')?.textContent).toContain("Cấu hình đã thay đổi");
   });
 });

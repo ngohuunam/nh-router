@@ -1,6 +1,6 @@
 # ATOM: L2_domain/draft_diff_engine
 
-Status: APPROVED
+Status: IMPLEMENTED
 Layer: L2_domain
 Tx: owner
 CLI: nhctl draft diff
@@ -22,3 +22,8 @@ Tính toán sai khác ngữ nghĩa (`DiffResult`: danh sách dòng tóm tắt ti
 - Command: `python.exe -m pytest -v tests/atoms/test_L2_draft_diff_engine.py`
 - Passed: `5/5` (`test_L2_draft_diff_engine.py`) (`atom.py` `209` lines)
 - Chưa verify: Chạy kèm `test_arch_guard.py` sau khi M2/M3/M4 hoàn tất.
+
+## Bản vá model draft 0.9.15 (2026-12-22)
+- Diff nhận thay đổi `model_id`, tóm tắt model cũ → mới và xác định template/client bị ảnh hưởng.
+- Regression: `tests/integration/test_studio_model_change.py` kiểm diff/preview và payload fake upstream trước/sau commit.
+- Cụm integration + draft ops/diff/overlay/validator/commit + design/version và B1–B9: 76 passed, 1 deselected (2026-12-22). B10 loại vì đồng bộ UI/version theo yêu cầu; giữ IMPLEMENTED chờ B10 trên cây sạch.

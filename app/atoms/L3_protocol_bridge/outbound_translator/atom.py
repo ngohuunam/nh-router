@@ -24,21 +24,13 @@ from protocol_bridge import (
 
 from app.atoms.L0_foundation.crypto_aead import CryptoError, decrypt_secret, redact_secrets
 from app.atoms.L0_foundation.log_correlation import record_context_event
+from app.atoms.L0_foundation.prompt_text_replace import apply_prompt_replacements
 from app.atoms.L3_protocol_bridge.codex_token_refresh import (
-    adapt_codex_responses_wire,
-    ensure_fresh_codex_token,
-    load_and_refresh_codex_cred,
-    is_codex_upstream,
+    adapt_codex_responses_wire, ensure_fresh_codex_token, is_codex_upstream, load_and_refresh_codex_cred,
 )
-
 from app.atoms.L3_protocol_bridge.outbound_probe_and_pin import (
-    PinnedOutboundTarget,
-    build_pinned_request_args,
-    build_probe_request,
-    extract_balance_vnd,
-    extract_probe_models,
-    prepare_pinned_target,
-    resolve_balance_probe_target,
+    PinnedOutboundTarget, build_pinned_request_args, build_probe_request, extract_balance_vnd,
+    extract_probe_models, prepare_pinned_target, resolve_balance_probe_target,
 )
 from app.atoms.L3_protocol_bridge.outbound_ua_policy import build_attempt_base_headers
 from app.atoms.L3_protocol_bridge.outbound_wire_headers import (
@@ -81,6 +73,18 @@ def _payload_with_effort(payload: Mapping[str, Any], src_proto: str, effort: str
     new_tc = {**(dict(tc) if isinstance(tc, Mapping) else {}), "thinkingLevel": effort}
     new_gen = {**(dict(gen) if isinstance(gen, Mapping) else {}), "thinkingConfig": new_tc}
     return {**dict(payload), "generationConfig": new_gen}
+
+
+def _apply_provider_prompt_rules(tx: RequestTranslation, rules: Any) -> RequestTranslation:
+    # Rules are normalized on save; zero-content telemetry records only rule ids and hit counts.
+    payload, hits = apply_prompt_replacements(tx.payload, tx.dst_proto, rules)
+    if not hits:
+        return tx
+    record_context_event({
+        "severity": "INFO", "category": "prompt_rewrite", "event_code": "NH_PROMPT_REPLACED",
+        "source": "outbound_translator", "context": {"dst_proto": tx.dst_proto, "rule_hits": hits},
+    })
+    return replace(tx, payload=payload)
 
 
 def translate_for_attempt(
@@ -134,6 +138,8 @@ def translate_for_attempt(
             }
         )
         raise OutboundLegPolicyError(err) from err
+    if isinstance(prov_extra, Mapping) and (rules := prov_extra.get("prompt_replacements")):
+        tx = _apply_provider_prompt_rules(tx, rules)
     auth_opt = isinstance(prov_extra, Mapping) and bool(prov_extra.get("auth_optional"))
     sec_ct = _val(cred, "secret_ciphertext", "")
     oauth_meta = _val(cred, "oauth_meta", {})

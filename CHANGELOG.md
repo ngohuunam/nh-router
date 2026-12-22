@@ -4,6 +4,105 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [Unreleased]
 
+### Docs
+- Điều tra `req-c4b2699f761541ef8d0d2653f083882b` (`INV-20261222-003`): xác nhận `400 replay_blocked` do `responses_replay._content_error()` từ chối assistant `output_text` chỉ có whitespace ở `input[250]`; không có upstream dispatch. Ghi đề xuất giữ nguyên item/payload nhưng cho qua replay validation và thêm regression. **Chưa sửa source hoặc xác minh runtime live**; không coi là bug đã vá.
+
+## [0.9.23] — 2026-12-22
+
+### Added
+- Hoàn thiện kiểm tra model theo leg/dây: preview nguồn/revision, listing model có giới hạn, job RAM sở hữu/idempotent, giới hạn quota, cancellation, deadline và kết quả an toàn.
+- Thêm HTTP và CLI preview/start/list/status/cancel; Routing Studio hiển thị inline, resume active jobs, chi tiết item và stale revision.
+- Shared limiter giới hạn 2 upstream checks đồng thời và 1/provider cho listing/probe.
+
+### Tests
+- Backend model-check focused suite: `55 passed`; architecture + design/version: `24 passed, 1 deselected` (B10 UI-untouched được loại vì phiên này chủ động sửa UI).
+- Studio model-check focused tests: `9 passed`; UI build: `227 modules`.
+
+## [0.9.22] — 2026-12-22
+
+### Added
+- Routing Studio thêm các luồng inline preview → start → poll/cancel cho kiểm tra tất cả model theo leg và model hiệu lực từng occurrence trong dây. Hiển thị credential, source/revision, số lượt gọi, tiến độ và kết quả; không phát toast trùng. Giữ nguyên kiểm tra một model hiện tại.
+- Bump đồng bộ version UI/backend metadata và build artifact lên `0.9.22`.
+
+## [0.9.21] — 2026-12-22
+
+- Implemented model health check preview, owned RAM jobs, safe coordinator, upstream model catalog and authenticated HTTP/CLI surfaces.
+
+## [0.9.20] — 2026-12-22
+
+### Fixed
+- Model Inspector probe retry đúng một lần với `stream:true` sau HTTP 400 có mã `stream_required` hoặc message rõ ràng yêu cầu streaming, chỉ với OpenAI Chat/Responses. Probe bình thường vẫn giữ request non-streaming.
+- Đọc `choices[0].delta.content` từ OpenAI Chat SSE để trả kết quả kiểm tra thay vì báo rỗng.
+
+### Tests
+- Thêm regression với MockTransport: lần đầu 400 `stream_required`, lần hai SSE `stream:true` trả `OK`.
+
+## [0.9.19] — 2026-12-22
+
+### Added
+- Thêm `L1_persistence/model_check_job_store`: RAM-only preview/job storage với owner check, expiry, immutable copies, monotonically increasing revision, quota, atomic/idempotent start và cancellation/terminal transitions.
+- Secret-bearing fields bị từ chối; active jobs và terminal records còn TTL không bị evict. Restart vẫn làm mất state RAM.
+
+### Tests
+- `tests/atoms/test_L1_model_check_job_store.py`: fake clock, concurrent duplicate start, stale/expired/cross-owner, quota/TTL, immutable copy và secret guard.
+- Store + architecture guard trong phạm vi: `15 passed, 2 deselected`; guard B9 có lỗi sẵn ở P02 và B10 bị chặn bởi dirty UI bên ngoài phase scope.
+
+## [0.9.18] — 2026-12-22
+
+### Added
+- Thêm pure planner `L2_domain/model_check_plan` cho model-check live/draft và từng occurrence dây; snapshot target giữ model hiệu lực, revision, credential eligibility và hook context bất biến.
+- Chain lỗi cycle, missing template/leg, hoặc item malformed chặn toàn bộ plan; không listing/generation, network, DB hoặc mutation.
+
+### Tests
+- `tests/atoms/test_L2_model_check_plan.py`: unit planner; `tests/integration/test_studio_model_change.py`: draft model được đóng băng đúng mà live state không đổi.
+- Chưa gọi upstream thật; probe/listing/generation thuộc pha sau.
+
+## [0.9.17] — 2026-12-22
+
+> Agent: **ZCode** · Session Ref: `sess_2158c457-9ffa-595a-8e52-15997e8f2aa4`
+
+### Added
+- `providers.extra.prompt_replacements`: Provider-level literal find/replace on translated upstream prompt payloads. Default scope targets system/developer text; `scope=all` also targets user text. Supports OpenAI Chat, Responses, Anthropic, and Gemini. Maximum 32 rules; regex is not supported.
+- Added `L0_foundation/prompt_text_replace`, applied rules in `L3/outbound_translator`, and emitted zero-content `NH_PROMPT_REPLACED` telemetry with per-rule hit counts only.
+- Added Provider form JSON editor. CLI/REST accept the same rules through `extra.prompt_replacements` / `extra_json` and share catalog validation.
+
+### Tests
+- Related backend tests: **154 passed**. Provider UI tests: **50 passed**. Production UI build: **227 modules**, PASS, bundle version `0.9.17`.
+- No live upstream verification. Rewriting system text can cause a prompt-cache miss. Empty system text acceptance by upstreams is unverified.
+
+### Docs
+- Updated Provider form and CLI/configuration guidance, atom contracts, and version references to `0.9.17`.
+
+## [0.9.16] — 2026-12-22
+
+> Agent: **ZCode** · Session Ref: `sess_2158c457-9ffa-595a-8e52-15997e8f2aa4`
+
+### Fixed
+- `app/atoms/L3_protocol_bridge/upstream_model_probe/atom.py`: nút **Kiểm tra model** trong Leg Inspector gửi system prompt `MODEL_CHECK_INSTRUCTIONS = "You are ZCode, an interactive agent."` (Responses `instructions`, Chat `system`, Anthropic `system`, Gemini `systemInstruction`). Trước đó probe không có system prompt nên `XING-9` (`claude-opus-5-5`, Xingchi) trả `403 client_not_allowed` dù request ZCode thật vẫn 200.
+- Không đổi header, routing, Error Script hay payload request proxy.
+
+### Tests
+- `tests/atoms/test_L3_upstream_model_probe.py`: assert system prompt ZCode ở cả bốn protocol. cùng arch guard và design/version: **30 passed, 1 deselected** (B10 loại vì có đồng bộ version UI). `npm run build` PASS, `ui/dist` nhúng `0.9.16`.
+- Probe thật (2026-12-22 12:01–12:05 +07): `XING-9` key `zcode-0` trả `OK`; `TKROUTER-1`, `THB-1`, `UNO-1` (`openai`) trả `OK`. Gemini (`GEM-2`) hết quota nên chưa kiểm được; không có leg `anthropic` đang bật.
+
+### Docs
+- Hồ sơ [INV-20261222-001](docs/investigations/cases/INV-20261222-001-xing9-zcode-fingerprint.md), `docs/investigations/INDEX.md`, `ATOM.md` của atom, SPEC/README/AGENTS (3 file) đồng bộ `0.9.16`. `docs/design/UI-SPEC.md` không đổi vì UI không đổi hành vi.
+
+## [0.9.15] — 2026-12-22
+
+- Sửa đường đi của `model_id` trong Routing Studio: model được chọn là draft override, hiện trong diff và mô phỏng, được commit vào routing snapshot và dùng cho request upstream; undo phục hồi model trước đó.
+- Giữ hành vi chọn model trong draft, chỉ áp dụng sau khi người dùng bấm **Áp dụng**; không đổi API định tuyến.
+- Bổ sung integration test cho diff/preview, request fake-upstream qua bốn giao thức inbound ở non-stream/stream và undo.
+- Modern Web Guidance: giữ lựa chọn trong draft, không tự commit routing live khi chọn.
+- Kiểm chứng: **76 passed, 1 deselected** cho integration, draft ops/diff/overlay/validator/commit, guard B1–B9 và design/version; **55 files / 302 tests PASS** Vitest; production build **227 modules PASS**, version **0.9.15**. B10 loại vì phiên này có đồng bộ UI/version; ba atom backend giữ `IMPLEMENTED`. Không gọi provider thật, không sửa catalog/DB live, không restart backend; chưa kiểm luồng đổi model trên process live.
+
+## [0.9.14] — 2026-12-22
+
+- Kiểm tra model trong Leg Inspector chỉ hiển thị trạng thái đang chạy, thành công hoặc lỗi ngay trong panel; bỏ toast trùng lặp cho tính năng này.
+- Giữ nguyên các toast của thao tác Studio khác và không đổi API định tuyến.
+- Bổ sung regression xác nhận kiểm tra model không phát `nh-toast-push` khi đang chạy, thành công, model báo lỗi hoặc gặp lỗi HTTP/mạng.
+- Kiểm chứng: Vitest **55 files / 302 tests PASS**, build **227 modules PASS**, design/version **15 passed**; Chromium production **4/4 cấu hình** desktop 1440px/mobile 390px × sáng/tối, **16/16 kết quả inline**, **0 toast**, không lỗi JavaScript/tràn ngang hoặc request ghi ngoài dự kiến. Model check được mock, không gọi upstream thật; script/ảnh/biên nhận tại `artifacts/model-check-inline-qa/`. Không restart backend; chưa kiểm screen reader/thiết bị cảm ứng thật.
+
 ## [0.9.13] — 2026-12-22
 
 - Routing Studio trên mobile (≤639px) thay Inspector cuối trang bằng thanh dock nổi luôn hiện tên leg/dây và nút **Mở**; panel mở thành drawer nổi phía trên thanh điều hướng, có backdrop, vùng cuộn riêng, đóng bằng nút ×/Escape/chạm nền và trả focus về dock.
@@ -152,7 +251,8 @@ Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nh
 
 ## [0.8.31] — 2026-12-16
 
-**Chuẩn bị public repo — hardening bảo mật/PII:** quét toàn bộ cây nguồn và lịch sử git; thay đường dẫn tuyệt đối trên máy cá nhân, hostname Tailscale, IP upstream và domain relay cá nhân bằng placeholder trung tính; thu gọn masked-secret suffix và fingerprint đầy đủ trong hồ sơ điều tra; eports/ chuyển sang .gitignore (untrack, giữ nguyên file trên đĩa); test tích hợp protocol-bridge đọc NH_PROTOCOL_BRIDGE_DIR thay đường dẫn cứng. Không đụng dữ liệu runtime trong data/ (đã gitignore từ đầu) và không viết lại lịch sử git.
+**Chuẩn bị public repo — hardening bảo mật/PII:** quét toàn bộ cây nguồn và lịch sử git; thay đường dẫn tuyệt đối trên máy cá nhân, hostname Tailscale, IP upstream và domain relay cá nhân bằng placeholder trung tính; thu gọn masked-secret suffix và fingerprint đầy đủ trong hồ sơ điều tra;
+eports/ chuyển sang .gitignore (untrack, giữ nguyên file trên đĩa); test tích hợp protocol-bridge đọc NH_PROTOCOL_BRIDGE_DIR thay đường dẫn cứng. Không đụng dữ liệu runtime trong data/ (đã gitignore từ đầu) và không viết lại lịch sử git.
 
 ## [0.8.30] — 2026-12-16
 

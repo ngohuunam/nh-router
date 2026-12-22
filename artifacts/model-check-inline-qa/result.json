@@ -1,0 +1,118 @@
+[
+  {
+    "width": 1440,
+    "theme": "light",
+    "title": "NH Router BE v0.9.13 ≠ UI v0.9.14",
+    "checks": [
+      {
+        "kind": "ok",
+        "result": "Model hoạt động\n\nPhản hồi: \"QA pong\" — 123 ms · openai · key: QA Key",
+        "toastCount": 0
+      },
+      {
+        "kind": "model",
+        "result": "Model không hoạt động\n\nQA model unavailable — 42 ms",
+        "toastCount": 0
+      },
+      {
+        "kind": "http",
+        "result": "Model không hoạt động\n\nQA HTTP unavailable",
+        "toastCount": 0
+      },
+      {
+        "kind": "network",
+        "result": "Model không hoạt động\n\nFailed to fetch",
+        "toastCount": 0
+      }
+    ],
+    "pageErrors": [],
+    "unexpectedWrites": []
+  },
+  {
+    "width": 1440,
+    "theme": "dark",
+    "title": "NH Router BE v0.9.13 ≠ UI v0.9.14",
+    "checks": [
+      {
+        "kind": "ok",
+        "result": "Model hoạt động\n\nPhản hồi: \"QA pong\" — 123 ms · openai · key: QA Key",
+        "toastCount": 0
+      },
+      {
+        "kind": "model",
+        "result": "Model không hoạt động\n\nQA model unavailable — 42 ms",
+        "toastCount": 0
+      },
+      {
+        "kind": "http",
+        "result": "Model không hoạt động\n\nQA HTTP unavailable",
+        "toastCount": 0
+      },
+      {
+        "kind": "network",
+        "result": "Model không hoạt động\n\nFailed to fetch",
+        "toastCount": 0
+      }
+    ],
+    "pageErrors": [],
+    "unexpectedWrites": []
+  },
+  {
+    "width": 390,
+    "theme": "light",
+    "title": "NH Router BE v0.9.13 ≠ UI v0.9.14",
+    "checks": [
+      {
+        "kind": "ok",
+        "result": "Model hoạt động\n\nPhản hồi: \"QA pong\" — 123 ms · openai · key: QA Key",
+        "toastCount": 0
+      },
+      {
+        "kind": "model",
+        "result": "Model không hoạt động\n\nQA model unavailable — 42 ms",
+        "toastCount": 0
+      },
+      {
+        "kind": "http",
+        "result": "Model không hoạt động\n\nQA HTTP unavailable",
+        "toastCount": 0
+      },
+      {
+        "kind": "network",
+        "result": "Model không hoạt động\n\nFailed to fetch",
+        "toastCount": 0
+      }
+    ],
+    "pageErrors": [],
+    "unexpectedWrites": []
+  },
+  {
+    "width": 390,
+    "theme": "dark",
+    "title": "NH Router BE v0.9.13 ≠ UI v0.9.14",
+    "checks": [
+      {
+        "kind": "ok",
+        "result": "Model hoạt động\n\nPhản hồi: \"QA pong\" — 123 ms · openai · key: QA Key",
+        "toastCount": 0
+      },
+      {
+        "kind": "model",
+        "result": "Model không hoạt động\n\nQA model unavailable — 42 ms",
+        "toastCount": 0
+      },
+      {
+        "kind": "http",
+        "result": "Model không hoạt động\n\nQA HTTP unavailable",
+        "toastCount": 0
+      },
+      {
+        "kind": "network",
+        "result": "Model không hoạt động\n\nFailed to fetch",
+        "toastCount": 0
+      }
+    ],
+    "pageErrors": [],
+    "unexpectedWrites": []
+  }
+]

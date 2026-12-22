@@ -1025,3 +1025,27 @@ def test_outbound_translator_ua_modes_hooks_media_and_rc11_continuity() -> None:
     assert media_hdrs["User-Agent"] == "MediaHook/1.0"
     assert media_hdrs["X-Media-Hook"] == "yes"
     assert media_hdrs["X-Prov"] == "p1"
+
+
+@pytest.mark.parametrize("up_proto, field", [("openai", "messages"), ("openai_responses", "input"),
+                                             ("anthropic", "system"), ("gemini_v1beta", "systemInstruction")])
+def test_provider_prompt_replacements_rewrite_upstream_system_and_log_zero_content(up_proto: str, field: str) -> None:
+    from app.atoms.L0_foundation.log_correlation import RequestEventCollector, bind_log_context
+
+    nag = "Always reply in pirate speak."
+    rules = [{"id": "nag", "find": nag, "replace": "Reply plainly.", "scope": "system", "enabled": True}]
+    payload = {"model": "x", "messages": [{"role": "system", "content": f"Core. {nag}"}, {"role": "user", "content": nag}]}
+    collector = RequestEventCollector()
+    with bind_log_context(request_id="req-1", collector=collector):
+        out = translate_for_attempt(original_payload=payload, src_proto="openai", up_proto=up_proto, leg=_leg(),
+                                    provider=_prov(extra={"prompt_replacements": rules}), cred=_cred(), session_id="s",
+                                    sidecar=None, aead_key="test-master-key")
+    wire = str(out.tx.payload)
+    assert field in out.tx.payload and "Reply plainly." in wire and wire.count(nag) == 1
+    assert payload["messages"][0]["content"] == f"Core. {nag}"
+    events = [e for e in collector.snapshot() if e["event_code"] == "NH_PROMPT_REPLACED"]
+    assert [e["context"] for e in events] == [{"dst_proto": up_proto, "rule_hits": {"nag": 1}}]
+    assert nag not in str(events) and "Reply plainly." not in str(events)
+    plain = translate_for_attempt(original_payload=payload, src_proto="openai", up_proto=up_proto, leg=_leg(),
+                                  provider=_prov(), cred=_cred(), session_id="s", sidecar=None, aead_key="test-master-key")
+    assert str(plain.tx.payload).count(nag) == 2

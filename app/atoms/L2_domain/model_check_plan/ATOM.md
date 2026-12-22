@@ -27,6 +27,6 @@ Dựng snapshot target bất biến, không chứa secret, cho kiểm tra model 
 - Input scope/ID/source sai ném `ValueError`; target không thấy ném `LookupError`.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `python.exe -m pytest -q tests/atoms/test_L2_model_check_plan.py tests/atoms/test_L2_chain_expander.py tests/atoms/test_L2_draft_validator.py tests/atoms/test_arch_guard.py tests/integration/test_studio_model_change.py -k "not test_b10_ui_untouched"`
-- Passed: `53 passed, 1 deselected` (2026-12-22).
+- Command: `python -m pytest -q tests/atoms/test_L2_model_check_plan.py`
+- Passed: `12/12` (2026-12-22).
 - Chưa verify: upstream listing/generation và actual send; thuộc pha sau.

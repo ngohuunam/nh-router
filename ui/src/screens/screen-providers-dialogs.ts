@@ -59,6 +59,29 @@ export function formatExtraHeadersText(rawObj: unknown): string {
     .join("\n");
 }
 
+export function formatPromptRulesText(raw: unknown): string {
+  return Array.isArray(raw) && raw.length > 0 ? JSON.stringify(raw, null, 2) : "";
+}
+
+/** Shape check only; the backend owns full validation of `extra.prompt_replacements`. */
+export function parsePromptRulesText(raw: string): { rules: Array<Record<string, unknown>>; error: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { rules: [], error: "" };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return { rules: [], error: "JSON không hợp lệ." };
+  }
+  if (!Array.isArray(parsed)) return { rules: [], error: "Phải là mảng JSON [{\"find\": \"...\", \"replace\": \"...\"}]." };
+  for (const [i, item] of parsed.entries()) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return { rules: [], error: `Rule #${i + 1} phải là object.` };
+    const find = (item as Record<string, unknown>).find;
+    if (typeof find !== "string" || !find.trim()) return { rules: [], error: `Rule #${i + 1} thiếu "find".` };
+  }
+  return { rules: parsed as Array<Record<string, unknown>>, error: "" };
+}
+
 export function parseExtraHeadersText(raw: string): { headers: Record<string, string>; error: string } {
   const trimmed = raw.trim();
   if (!trimmed) return { headers: {}, error: "" };
@@ -121,6 +144,7 @@ export interface ProviderFormState {
   ua_mode: UaMode;
   user_agent: string;
   extra_headers_text: string;
+  prompt_rules_text: string;
   supports_chat_tools_with_reasoning: TriBoolChoice;
   raw_extra: Record<string, unknown>;
   raw_protocol_capabilities: Record<string, unknown>;
@@ -274,7 +298,9 @@ export function renderProviderDialogs(opts: {
   const legTurnErr = validateTurnLimitPair(lf.max_requests_per_turn, lf.allow_requests_per_turn);
   const keyTurnErr = validateTurnLimitPair(keyMax, keyAllow);
   const headersParsed = parseExtraHeadersText(pf.extra_headers_text);
-  const provInvalid = !pf.name.trim() || !pf.base_url.trim() || Boolean(provTurnErr.maxErr || provTurnErr.allowErr || headersParsed.error);
+  const promptRulesErr = parsePromptRulesText(pf.prompt_rules_text).error;
+  const provInvalid = !pf.name.trim() || !pf.base_url.trim()
+    || Boolean(provTurnErr.maxErr || provTurnErr.allowErr || headersParsed.error || promptRulesErr);
   const legInvalid = !lf.model_id.trim() || Boolean(mcErr || acErr || moErr || aoErr || legTurnErr.maxErr || legTurnErr.allowErr);
   const keyInvalid = Boolean(keyTurnErr.maxErr || keyTurnErr.allowErr) || (!keyEditId && !opts.keyCopyFromId && !opts.keySecret.trim());
   const copySwitchLabel = lf.copy_keys_from_leg_id
@@ -362,6 +388,16 @@ export function renderProviderDialogs(opts: {
           error=${headersParsed.error}
           .value=${pf.extra_headers_text}
           @nh-input=${(e: CustomEvent) => opts.onProvField("extra_headers_text", e.detail.value)}
+        ></nh-form-field>
+        <nh-form-field
+          kind="textarea"
+          monospace
+          label="Thay câu prompt (JSON)"
+          placeholder='[{"find": "câu client tự chèn", "replace": "", "scope": "system"}]'
+          hint="Tìm chuỗi literal (phân biệt hoa thường) trong prompt gửi tới provider này và thay bằng replace (rỗng = xóa). scope system: chỉ system/developer; all: thêm tin nhắn user. Không sửa assistant, tool, reasoning. Đổi rule làm mất prompt cache một lần."
+          error=${promptRulesErr}
+          .value=${pf.prompt_rules_text}
+          @nh-input=${(e: CustomEvent) => opts.onProvField("prompt_rules_text", e.detail.value)}
         ></nh-form-field>
         <div class="nh-url-preview" aria-live="polite">
           <div class="nh-url-preview__head">

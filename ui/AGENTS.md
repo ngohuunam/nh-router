@@ -1,6 +1,18 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Hiện hành `0.9.13` (2026-12-22).** Routing Studio trên mobile (≤639px) dùng thanh dock Inspector nổi trên thanh điều hướng; mở thành drawer với bộ chọn nhanh Dây/Leg, backdrop, vùng cuộn riêng, đóng bằng ×/Escape/chạm nền và trả focus về dock. Sửa select Dây giãn đầy bề ngang và nút kịch bản lỗi rút gọn, không tràn. Desktop giữ cột Inspector 312px; không đổi API định tuyến.
+**Hiện hành `0.9.23` (2026-12-22).** Leg Inspector và lane Studio có inline batch check preview/start/poll/cancel, resume active job, chi tiết từng item và stale revision; giữ kiểm tra một model hiện tại.
+
+**Bản trước `0.9.15` (2026-12-22).** Model chọn trong Inspector đi vào draft, diff và mô phỏng; chỉ **Áp dụng** mới đổi model upstream. Kiểm tra model vẫn inline, không toast trùng lặp; mobile giữ dock/drawer và desktop giữ cột Inspector 312px.
+
+**Bản trước `0.9.14` (2026-12-22).** Kiểm tra model trong Leg Inspector hiển thị kết quả ngay trong panel, không phát toast trùng lặp; Routing Studio mobile giữ dock/drawer Inspector với bộ chọn nhanh Dây/Leg, backdrop, vùng cuộn riêng, đóng bằng ×/Escape/chạm nền và trả focus về dock. Desktop giữ cột Inspector 312px; không đổi API định tuyến.
+
+### Modern Web Guidance — Chọn model và draft Routing Studio 0.9.15
+
+Giữ lựa chọn model trong draft cho tới khi người dùng bấm **Áp dụng**; cập nhật nội dung đang chọn và mô phỏng nhất quán, không tự commit routing live khi chọn. Forms guidance: thay đổi lựa chọn chỉ ghi draft, không tự áp dụng routing live; state kết quả cần thông báo ngữ nghĩa và validation ở backend. Kiểm chứng: backend/integration/B1–B9/design-version **76 passed, 1 deselected**, Vitest **55 files / 302 tests PASS**, build **227 modules PASS**, version **0.9.15**. Regression kiểm tra diff/preview, HTTP payload trước/sau commit và undo catalog/snapshot; model fake, không gọi provider thật. Không restart backend; chưa kiểm luồng đổi model trên process live.
+
+### Modern Web Guidance — Kiểm tra model inline 0.9.14
+
+Giữ phản hồi tại nơi thao tác, không dùng toast bổ sung cho kết quả đã hiện trong Inspector; giữ live region `aria-live="polite"`, trạng thái đang chạy và khóa nút chống gửi trùng. Vitest **55 files / 302 tests PASS**, build **227 modules PASS**, design/version **15 passed**. Chromium production **4/4 cấu hình** desktop 1440px/mobile 390px × sáng/tối: thành công, lỗi model, HTTP và mạng đều hiện inline, **16/16 kết quả, 0 toast**, không lỗi JavaScript/tràn ngang hoặc request ghi ngoài dự kiến. Kiểm tra model được mock, không gọi upstream thật. Bằng chứng: `artifacts/model-check-inline-qa/`. Không restart backend; chưa kiểm screen reader/thiết bị cảm ứng thật.
 
 ### Modern Web Guidance — Inspector mobile 0.9.13
 

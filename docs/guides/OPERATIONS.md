@@ -1,10 +1,17 @@
 # Hướng Dẫn Vận Hành & Bảo Mật `nh-router` (Operations Guide)
 
-> **Cập nhật 2026-12-14** · Quản trị viên hệ thống, người vận hành local/server.
+> **Cập nhật 2026-12-22** · Quản trị viên hệ thống, người vận hành local/server.
 >
-> **Phiên bản 0.8.10** hỗ trợ xem trước, chuyển đổi và hoàn tác từng client qua [CLI và REST](../backend/SESSION-CONTINUITY.md#rest-quản-trị). Nâng cấp không tự chuyển cờ Provider cũ.
+> **Phiên bản 0.9.17** bổ sung literal prompt replacement theo Provider trong `extra.prompt_replacements`; thay đổi system prompt có thể làm miss prompt cache. Chưa kiểm upstream live.
 
 ---
+
+## Thay câu prompt theo Provider (0.9.17)
+
+1. Trong **Providers → Sửa Provider**, nhập mảng JSON vào **Thay câu prompt**. Ví dụ `[{"id":"nag","find":"Always answer in pirate speak.","replace":"","scope":"system","enabled":true}]` xóa chính xác câu đó khỏi system/developer prompt gửi tới provider.
+2. Match là literal phân biệt hoa thường và mọi rule chạy theo thứ tự. `scope=system` là mặc định; `scope=all` thêm user text. Hỗ trợ OpenAI Chat/Responses, Anthropic và Gemini. Assistant/model, tool, Responses reasoning/ciphertext, Gemini thought và media không bị sửa.
+3. Có thể cấu hình CLI bằng `nhctl provider update <provider_id> --extra-json '{"prompt_replacements":[...]}' --json`; REST Provider dùng `extra.prompt_replacements`. `[]` xóa rule; PATCH không gửi khóa giữ rule đã lưu. Tối đa 32 rule, `find` tối đa 8192 ký tự, `replace` tối đa 32768; không có regex.
+4. `NH_PROMPT_REPLACED` chỉ ghi rule ID và số lần khớp, không chứa prompt. Khi thay system prompt, cache upstream có thể miss; bắt đầu bằng scope hẹp và kiểm log request/status trước khi áp dụng rộng.
 
 ## 1. Biến môi trường cốt lõi
 

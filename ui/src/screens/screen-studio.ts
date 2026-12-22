@@ -113,6 +113,48 @@ interface ModelCheckView {
   protocol?: string;
 }
 
+interface BatchCheckItem {
+  item_id?: string;
+  order?: number;
+  occurrence_path?: string[];
+  leg_id?: string;
+  cred_id?: string;
+  cred_label?: string;
+  model_id?: string;
+  status?: string;
+  latency_ms?: number;
+  safe_message?: string;
+  safe_reply?: string;
+  error_code?: string;
+  skip_reason?: string;
+  protocol?: string;
+  http_status?: number;
+  started_at?: string;
+  finished_at?: string;
+}
+
+interface BatchCheckView {
+  scope: "leg_models" | "chain";
+  targetId: string;
+  source: "live" | "draft";
+  revision: number | string;
+  previewId?: string;
+  jobId?: string;
+  jobRevision?: number;
+  status: string;
+  items: BatchCheckItem[];
+  requestCount: number;
+  error?: string;
+  completed_count?: number;
+  total?: number;
+  passed?: number;
+  failed?: number;
+  skipped?: number;
+  unsupported?: number;
+  listingComplete?: string;
+  warnings?: string[];
+}
+
 type InspectorTab = "gates" | "limits" | "diagnostics";
 
 const CAP_KEYS: Array<NhLegCapChip["key"]> = ["TEXT", "TOOL", "VISION", "IMAGE", "VIDEO"];
@@ -138,6 +180,13 @@ export class NhScreenStudio extends LitElement {
   @state() private error = "";
   @state() private busy = false;
   @state() private modelCheck: ModelCheckView | null = null;
+  @state() private batchCheck: BatchCheckView | null = null;
+  @state() private batchChecksByScope: Record<string, BatchCheckView> = {};
+  @state() private expandedBatchItems: Record<string, boolean> = {};
+  @state() private checkSourceChoice: "displayed" | "live" = "displayed";
+  @state() private checkCredentialId = "";
+  @state() private batchSetupLegId = "";
+  @state() private checkIncludeDisabled = false;
   @state() private modelListOpen = false;
   @state() private modelSearch = "";
   @state() private providerModelsById: Record<string, string[]> = {};
@@ -193,6 +242,7 @@ export class NhScreenStudio extends LitElement {
     window.addEventListener("nh-user-changed", this._onUserChanged);
     window.addEventListener("nh-draft-updated", this._onDraftSync as EventListener);
     window.addEventListener("nh-sse-event", this._onSse);
+    void this._resumeBatchChecks();
     const cached = readScreenCache<StudioCacheData>(this, "studio:data");
     if (cached) {
       this._applyLoadedData(cached);
@@ -346,6 +396,11 @@ export class NhScreenStudio extends LitElement {
   }
 
   private _onUserChanged = (): void => {
+    this.batchCheck = null;
+    this.batchChecksByScope = {};
+    this.expandedBatchItems = {};
+    this.checkCredentialId = "";
+    this.checkSourceChoice = "displayed";
     this._restoreSelection();
     this.inspectorOpen = false;
     this._setBackgroundScrollLock(false);
@@ -1004,7 +1059,6 @@ export class NhScreenStudio extends LitElement {
           credLabel: res.cred_label,
           protocol: res.protocol,
         };
-        pushToast({ variant: "success", title: "Model hoạt động", description: `${leg.model_id} phản hồi trong ${Math.round(res.latency_ms ?? 0)} ms` });
       } else {
         this.modelCheck = {
           legId: leg.id,
@@ -1014,13 +1068,145 @@ export class NhScreenStudio extends LitElement {
           credLabel: res.cred_label,
           protocol: res.protocol,
         };
-        pushToast({ variant: "error", title: "Model không hoạt động", description: res.error || "Không rõ lỗi" });
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       this.modelCheck = { legId: leg.id, phase: "error", error: msg };
-      pushToast({ variant: "error", title: "Không kiểm tra được model", description: msg });
     }
+  }
+
+  private _checkSource(): "live" | "draft" {
+    return this.checkSourceChoice === "live" || !this.draft ? "live" : "draft";
+  }
+
+  private _checkRevision(source: "live" | "draft"): number {
+    return source === "draft" ? Number(this.draft?.draft_revision ?? 0) : Number(this.version);
+  }
+
+  private _batchKey(scope: "leg_models" | "chain", targetId: string): string { return `${scope}:${targetId}`; }
+
+  private _setBatch(check: BatchCheckView): void {
+    this.batchChecksByScope = { ...this.batchChecksByScope, [this._batchKey(check.scope, check.targetId)]: check };
+    this.batchCheck = check;
+  }
+
+  private async _resumeBatchChecks(): Promise<void> {
+    try {
+      const jobs = await apiGet<Array<{ id: string; scope: "leg_models" | "chain"; owner_scope?: string; source: "live" | "draft"; source_revision: number | string; status: string; revision: number; items?: BatchCheckItem[]; total?: number; completed_count?: number; passed?: number; failed?: number; skipped?: number; unsupported?: number; leg_id?: string; template_id?: string }>>("/api/model-checks?active=true");
+      for (const job of jobs) {
+        if (this._isBatchTerminal(job.status)) continue;
+        const targetId = job.scope === "chain" ? job.template_id : job.leg_id;
+        if (!targetId || !this.isConnected) continue;
+        const check: BatchCheckView = { scope: job.scope, targetId, source: job.source, revision: job.source_revision, jobId: job.id, jobRevision: job.revision, status: job.status, items: job.items || [], requestCount: job.total || job.items?.length || 0, total: job.total, completed_count: job.completed_count, passed: job.passed, failed: job.failed, skipped: job.skipped, unsupported: job.unsupported };
+        this._setBatch(check);
+        void this._pollBatch(job.id, `resume:${job.id}`, this._batchKey(job.scope, targetId));
+      }
+    } catch { /* active-job recovery is best effort; keep existing screen state */ }
+  }
+
+  private async _previewBatch(scope: "leg_models" | "chain", targetId: string, source = this._checkSource(), credId = this.checkCredentialId): Promise<void> {
+    const key = this._batchKey(scope, targetId);
+    const existing = this.batchChecksByScope[key];
+    if (existing && ["running", "queued", "cancelling"].includes(existing.status)) return;
+    const revision = this._checkRevision(source);
+    this._setBatch({ scope, targetId, source, revision, status: "previewing", items: [], requestCount: 0 });
+    try {
+      const body = scope === "leg_models"
+        ? { scope, leg_id: targetId, source, ...(credId ? { cred_id: credId } : {}), ...(source === "draft" ? { draft_id: this.draft?.draft_id, expected_revision: revision } : { expected_version: revision }) }
+        : { scope, template_id: targetId, source, include_disabled: this.checkIncludeDisabled, ...(source === "draft" ? { draft_id: this.draft?.draft_id, expected_revision: revision } : { expected_version: revision }) };
+      const preview = await apiPost<{ preview_id: string; source: "live" | "draft"; revision: number | string; items: BatchCheckItem[]; request_count: number; listing_complete?: string; errors?: string[]; warnings?: string[] }>("/api/model-checks/preview", body);
+      if (this.batchChecksByScope[key]?.status !== "previewing") return;
+      this._setBatch({ scope, targetId, source: preview.source || source, revision: preview.revision ?? revision, previewId: preview.preview_id, status: "preview", items: preview.items || [], requestCount: Number(preview.request_count ?? preview.items?.length ?? 0), error: preview.errors?.join("; "), listingComplete: preview.listing_complete, warnings: preview.warnings });
+    } catch (err) {
+      if (this.batchChecksByScope[key]?.status === "previewing") this._setBatch({ scope, targetId, source, revision, status: "error", items: [], requestCount: 0, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  private async _startBatch(scope?: "leg_models" | "chain", targetId?: string): Promise<void> {
+    const current = scope && targetId ? this.batchChecksByScope[this._batchKey(scope, targetId)] : this.batchCheck;
+    if (!current?.previewId || current.status !== "preview") return;
+    this._setBatch({ ...current, status: "starting" });
+    try {
+      const job = await apiPost<{ id: string; status: string; revision: number; items?: BatchCheckItem[]; total?: number; completed_count?: number; passed?: number; failed?: number; skipped?: number; unsupported?: number }>("/api/model-checks", {
+        preview_id: current.previewId,
+        client_run_id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      });
+      const key = this._batchKey(current.scope, current.targetId);
+      if (this.batchChecksByScope[key]?.previewId !== current.previewId) return;
+      const next = { ...current, jobId: job.id, jobRevision: job.revision, status: job.status, items: job.items || current.items, total: job.total, completed_count: job.completed_count, passed: job.passed, failed: job.failed, skipped: job.skipped, unsupported: job.unsupported };
+      this._setBatch(next);
+      if (!this._isBatchTerminal(job.status)) void this._pollBatch(job.id, current.previewId!, key);
+    } catch (err) {
+      const key = this._batchKey(current.scope, current.targetId);
+      if (this.batchChecksByScope[key]?.previewId === current.previewId) this._setBatch({ ...current, status: "error", error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  private _isBatchTerminal(status: string): boolean {
+    return ["completed", "cancelled", "timed_out", "error"].includes(status);
+  }
+
+  private async _pollBatch(jobId: string, previewId: string, key = this.batchCheck ? this._batchKey(this.batchCheck.scope, this.batchCheck.targetId) : ""): Promise<void> {
+    while (this.batchChecksByScope[key]?.jobId === jobId && (previewId.startsWith("resume:") || this.batchChecksByScope[key]?.previewId === previewId) && !this._isBatchTerminal(this.batchChecksByScope[key]?.status || "")) {
+      try {
+        const job = await apiGet<{ id: string; status: string; revision: number; items?: BatchCheckItem[]; total?: number; completed_count?: number; passed?: number; failed?: number; skipped?: number; unsupported?: number }>(`/api/model-checks/${encodeURIComponent(jobId)}`);
+        const current = this.batchChecksByScope[key];
+        if (current?.jobId !== jobId || (!previewId.startsWith("resume:") && current.previewId !== previewId)) return;
+        if (job.revision < (current.jobRevision ?? -1)) continue;
+        this._setBatch({ ...current, jobRevision: job.revision, status: job.status, total: job.total, completed_count: job.completed_count, passed: job.passed, failed: job.failed, skipped: job.skipped, unsupported: job.unsupported, items: job.items || current.items });
+        if (this._isBatchTerminal(job.status)) return;
+      } catch (err) {
+        const current = this.batchChecksByScope[key];
+        if (current?.jobId === jobId) this._setBatch({ ...current, error: err instanceof Error ? err.message : String(err) });
+        return;
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 1000));
+    }
+  }
+
+  private async _cancelBatch(scope?: "leg_models" | "chain", targetId?: string): Promise<void> {
+    const current = scope && targetId ? this.batchChecksByScope[this._batchKey(scope, targetId)] : this.batchCheck;
+    const jobId = current?.jobId;
+    if (!jobId || !current || this._isBatchTerminal(current.status)) return;
+    const key = this._batchKey(current.scope, current.targetId);
+    this._setBatch({ ...current, status: "cancelling" });
+    try {
+      const job = await apiPost<{ status: string; revision?: number; items?: BatchCheckItem[]; completed_count?: number; total?: number; passed?: number; failed?: number; skipped?: number; unsupported?: number }>(`/api/model-checks/${encodeURIComponent(jobId)}/cancel`, {});
+      const latest = this.batchChecksByScope[key];
+      if (latest?.jobId === jobId) this._setBatch({ ...latest, jobRevision: job.revision ?? latest.jobRevision, status: job.status, total: job.total, completed_count: job.completed_count, passed: job.passed, failed: job.failed, skipped: job.skipped, unsupported: job.unsupported, items: job.items || latest.items });
+    } catch (err) {
+      const latest = this.batchChecksByScope[key];
+      if (latest?.jobId === jobId) this._setBatch({ ...latest, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  private _renderBatchCheck(scope: "leg_models" | "chain", targetId: string, leg?: StudioLeg) {
+    const check = this.batchChecksByScope[`${scope}:${targetId}`] ?? (this.batchCheck?.scope === scope && this.batchCheck.targetId === targetId ? this.batchCheck : null);
+    if (!check && scope === "leg_models" && leg && this.batchSetupLegId === targetId) return html`<div class="nh-studio-batch-check" role="region" aria-label="Kiểm tra tất cả model">
+      <p>Chọn credential active và nguồn cấu hình trước khi xem trước.</p>
+      <label class="nh-studio-check-field"><span>Credential</span><select .value=${this.checkCredentialId} @change=${(e: Event) => { this.checkCredentialId = (e.currentTarget as HTMLSelectElement).value; }}>
+        ${(leg.credentials || []).filter((cred) => cred.id && cred.status === "active").map((cred) => html`<option value=${cred.id}>${cred.label || cred.id} · ${cred.id}</option>`)}
+      </select></label>
+      <label class="nh-studio-check-field"><span>Nguồn</span><select .value=${this.checkSourceChoice} @change=${(e: Event) => { this.checkSourceChoice = (e.currentTarget as HTMLSelectElement).value as "displayed" | "live"; }}>
+        <option value="displayed">${this.draft ? "Bản nháp đang hiển thị" : "Live đang hiển thị"}</option><option value="live">Live</option>
+      </select></label>
+      ${!(leg.credentials || []).some((cred) => cred.id && cred.status === "active") ? html`<p role="status">Không có credential active cho leg này. Hãy thêm hoặc kích hoạt credential ở Providers.</p>` : html`<nh-button size="sm" variant="secondary" label="Xem trước tất cả model" @nh-click=${() => void this._previewBatch("leg_models", targetId, this._checkSource(), this.checkCredentialId)}></nh-button>`}
+    </div>`;
+    if (!check) return nothing;
+    const done = Number(check.completed_count ?? check.items.filter((item) => ["passed", "failed", "skipped", "unsupported", "cancelled"].includes(item.status || "")).length);
+    const total = Number(check.total ?? check.requestCount);
+    const busy = ["previewing", "starting", "queued", "running", "cancelling"].includes(check.status);
+    return html`<div class="nh-studio-batch-check" role="region" aria-label=${scope === "chain" ? "Kết quả kiểm tra dây" : "Kết quả kiểm tra tất cả model"}>
+      <p class="nh-kpi-sub" role="status" aria-live="polite">Nguồn ${check.source === "draft" ? "bản nháp" : "live"} · revision ${check.revision} · ${check.status === "previewing" ? "Đang tạo xem trước…" : check.status === "preview" ? `Sẽ gửi tối đa ${check.requestCount} lượt gọi sinh văn bản, có thể tính phí.` : `Đã xong ${done}/${total} · Đạt ${check.passed ?? 0} · Lỗi ${check.failed ?? 0} · Bỏ qua ${check.skipped ?? 0}${check.unsupported ? ` · Không hỗ trợ ${check.unsupported}` : ""}`}</p>
+      ${check.listingComplete ? html`<p>Danh sách provider: ${check.listingComplete}.</p>` : nothing}
+      ${check.warnings?.map((warning) => html`<p role="note">${warning}</p>`) ?? nothing}
+      ${busy && check.jobId ? html`<progress aria-label="Tiến độ kiểm tra" max=${Math.max(1, total)} value=${done}></progress>` : nothing}
+      ${check.error ? html`<nh-note-box variant="error" heading="Không hoàn tất kiểm tra" message=${check.error}></nh-note-box>` : nothing}
+       ${check.status === "preview" ? html`<div class="nh-row-wrap"><nh-button size="sm" variant="primary" label=${`Bắt đầu kiểm tra ${check.requestCount} mục`} @nh-click=${() => void this._startBatch(scope, targetId)}></nh-button><nh-button size="sm" variant="ghost" label="Làm mới xem trước" @nh-click=${() => void this._previewBatch(scope, targetId, check.source, this.checkCredentialId)}></nh-button></div>` : nothing}
+       ${check.jobId && busy ? html`<nh-button size="sm" variant="secondary-danger" label="Dừng kiểm tra" ?disabled=${check.status === "cancelling"} @nh-click=${() => void this._cancelBatch(scope, targetId)}></nh-button>` : nothing}
+       ${check.revision !== this._checkRevision(check.source) ? html`<p role="status">Cấu hình đã thay đổi kể từ lần kiểm tra này; kết quả chỉ mô tả revision ${check.revision}.</p>` : nothing}
+       ${check.items.length ? html`<ol>${check.items.map((item, index) => html`<li><details><summary><strong>${item.order ?? index + 1}. ${item.model_id || item.leg_id || "Mục"}</strong> — ${item.status || "queued"}${item.occurrence_path?.length ? html` · occurrence ${item.occurrence_path.join(" → ")}` : nothing}${item.latency_ms !== undefined ? ` · ${item.latency_ms} ms` : ""}</summary><p>Protocol: ${item.protocol || "—"} · Credential: ${item.cred_label || item.cred_id || "—"} · HTTP: ${item.http_status ?? "—"} · Lỗi: ${item.error_code || "—"}</p>${item.safe_message ? html`<p>${item.safe_message}</p>` : nothing}${item.safe_reply ? html`<p>Phản hồi: ${item.safe_reply}</p>` : nothing}</details></li>`)}</ol>` : nothing}
+    </div>`;
   }
 
   private _renderModelCheckResult(leg: StudioLeg) {
@@ -1419,12 +1605,14 @@ export class NhScreenStudio extends LitElement {
       <section id="nh-inspector-panel-diagnostics" role="tabpanel" aria-labelledby="nh-inspector-tab-diagnostics" ?hidden=${this.inspectorTab !== "diagnostics"}>
         <div class="nh-row-wrap nh-inspector-actions">
           <nh-button size="sm" variant="primary" label=${this.modelCheck?.legId === leg.id && this.modelCheck.phase === "running" ? "Đang kiểm tra…" : "Kiểm tra model"} .icon=${icons.play(13)} ?loading=${this.modelCheck?.legId === leg.id && this.modelCheck.phase === "running"} ?disabled=${this.modelCheck?.legId === leg.id && this.modelCheck.phase === "running"} @nh-click=${() => void this._checkModel(leg)}></nh-button>
+          <nh-button size="sm" variant="secondary" label="Kiểm tra tất cả model…" ?disabled=${Boolean(this.batchCheck && ["previewing", "starting", "queued", "running", "cancelling"].includes(this.batchCheck.status))} @nh-click=${() => { this.batchSetupLegId = leg.id; this.checkCredentialId = (leg.credentials || []).find((cred) => cred.id && cred.status === "active")?.id || ""; this.batchCheck = null; }}></nh-button>
           <nh-button size="sm" variant="secondary" label="Kịch bản lỗi 7 lớp…" .icon=${icons.sliders(13)} @nh-click=${() => { this.scriptDlgOpen = true; }}></nh-button>
           <nh-button size="sm" variant="ghost" class="nh-inspector-actions__logs" label="Xem Logs leg này →" @nh-click=${() => navigateTo({ tab: "logs", legId: leg.id, logFilter: { leg_id: leg.id } })}></nh-button>
         </div>
         <div data-model-check=${leg.id} role="status" aria-live="polite" class="nh-stack nh-inspector-model-result">
           ${this._renderModelCheckResult(leg)}
         </div>
+        ${this._renderBatchCheck("leg_models", leg.id, leg)}
         <p class="nh-kpi-sub nh-inspector-diagnostic-hint">Kiểm tra model gửi một lượt gọi thật tới model của leg (có thể tốn token).</p>
       </section>
     </div>`;
@@ -1541,8 +1729,12 @@ export class NhScreenStudio extends LitElement {
                 <nh-button size="sm" variant="ghost" label="Đổi tên" @nh-click=${() => { this.renameTplId = tpl.id; this.renameName = tpl.name; this._showDlg("studio-rename-tpl-dlg"); }}></nh-button>
                 <nh-button size="sm" variant="ghost" label="Xóa" ?disabled=${tpls.length <= 1} @nh-click=${() => { this.deleteTplId = tpl.id; this.deleteTplName = tpl.name; this._showDlg("studio-del-tpl-dlg"); }}></nh-button>
               `}
-               .body=${html`<div class="nh-studio-lane__hint">Đọc trái → phải, trên → dưới · Thứ tự fallback #1–${chainItems.length}</div><div
-                class="nh-studio-chain"
+                .body=${html`<div class="nh-studio-lane__hint">Đọc trái → phải, trên → dưới · Thứ tự fallback #1–${chainItems.length}</div>
+                 <div class="nh-studio-chain-check-actions"><nh-button size="sm" variant="secondary" label="Kiểm tra dây…" ?disabled=${Boolean(this.batchCheck && ["previewing", "starting", "queued", "running", "cancelling"].includes(this.batchCheck.status))} @nh-click=${() => void this._previewBatch("chain", tpl.id)}></nh-button></div>
+                 <label class="nh-studio-check-field"><span>Nguồn kiểm tra dây</span><select .value=${this.checkSourceChoice} @change=${(e: Event) => { this.checkSourceChoice = (e.currentTarget as HTMLSelectElement).value as "displayed" | "live"; }}><option value="displayed">${this.draft ? "Bản nháp đang hiển thị" : "Live đang hiển thị"}</option><option value="live">Live</option></select></label>
+                 <label class="nh-studio-check-disabled"><input type="checkbox" .checked=${this.checkIncludeDisabled} @change=${(e: Event) => { this.checkIncludeDisabled = (e.currentTarget as HTMLInputElement).checked; }}> Gọi thử cả leg/provider đang tắt</label>
+                 ${this._renderBatchCheck("chain", tpl.id)}<div
+                 class="nh-studio-chain"
                 role="list" aria-label=${`Thứ tự fallback dây ${tpl.name}`}
                 @click=${() => { this.selectedTplId = tpl.id; }}
                 @dragstart=${(e: DragEvent) => e.preventDefault()}

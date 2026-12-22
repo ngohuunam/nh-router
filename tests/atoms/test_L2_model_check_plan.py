@@ -53,7 +53,21 @@ def test_chain_keeps_duplicate_occurrences_order_hooks_and_never_lists_models():
     assert plan.targets[1].hook_context.hook_ids == ("h1", "h2")
     assert plan.targets[2].hook_context.hook_ids == ("h1", "h2")
     assert len({item.occurrence_path for item in plan.targets}) == 3
+    assert plan.targets[0].occurrence_path == ("root", "item:1")
+    assert plan.targets[1].occurrence_path == ("root", "item:2", "template:sub", "item:1")
+    assert plan.targets[2].occurrence_path == ("root", "item:3")
     assert not plan.blocked and not plan.errors
+
+
+def test_chain_over_200_occurrences_is_blocked_without_truncation():
+    snapshot = _snapshot()
+    snapshot["templates_by_id"]["root"] = {
+        "id": "root", "items": [{"type": "leg", "leg_id": "A"}] * 201,
+    }
+    plan = plan_model_check(snapshot, scope="chain", target_id="root", source="live",
+                            revision=31, now_ts=100)
+    assert plan.blocked and plan.targets == ()
+    assert "200" in plan.errors[0]
 
 
 @pytest.mark.parametrize("bad_items", [

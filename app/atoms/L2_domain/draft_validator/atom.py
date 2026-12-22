@@ -28,7 +28,7 @@ from app.atoms.L2_domain.turn_limit_validator import validate_leg_turn_limit_scr
 
 _SLOT_CAP = {"TEXT_TOOL": "TEXT", "VISION": "VISION", "IMAGE": "IMAGE", "VIDEO": "VIDEO"}
 _LEG_ATTR_KEYS = (
-    "enabled", "capabilities", "allow_context_up_to", "allow_output_up_to",
+    "model_id", "enabled", "capabilities", "allow_context_up_to", "allow_output_up_to",
     "max_requests_per_turn", "allow_requests_per_turn", "turn_limit_scope",
     "time_windows", "error_script_preset", "error_script",
 )
@@ -114,6 +114,9 @@ def _validate_state(
             errors.append(f"leg_overrides[{lid}] không hợp lệ")
             can_overlay = False
             continue
+        if "model_id" in fields and (not isinstance(fields["model_id"], str) or not fields["model_id"].strip()):
+            errors.append(f"{lid}.model_id phải là chuỗi không rỗng")
+            can_overlay = False
         if check_rev and fields and isinstance(ov, Mapping) and ov.get("base_entity_revision") is not None:
             if int(live_legs[str(lid)]["entity_revision"]) != int(ov["base_entity_revision"]):
                 has_rev_conflict = True

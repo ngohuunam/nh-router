@@ -26,7 +26,9 @@ import { PRESET_SCRIPTS, cloneErrorScript, type ErrorPresetKey, type NhErrorScri
 import {
   LEG_CAP_KEYS,
   formatExtraHeadersText,
+  formatPromptRulesText,
   parseExtraHeadersText,
+  parsePromptRulesText,
   renderProviderDialogs,
   syncTurnLimitPair,
   type LegCapKey,
@@ -159,6 +161,7 @@ const EMPTY_PROV: ProviderFormState = {
   ua_mode: "passthrough",
   user_agent: "",
   extra_headers_text: "",
+  prompt_rules_text: "",
   supports_chat_tools_with_reasoning: "",
   raw_extra: {},
   raw_protocol_capabilities: {},
@@ -499,6 +502,10 @@ export class NhScreenProviders extends LitElement {
         extra.extra_headers = parsedHeaders.headers;
       }
       delete extra.headers;
+      const promptRules = parsePromptRulesText(pf.prompt_rules_text);
+      if (promptRules.error) throw new Error(promptRules.error);
+      // An empty list clears stored rules; omit the key when none existed.
+      if (promptRules.rules.length > 0 || "prompt_replacements" in extra) extra.prompt_replacements = promptRules.rules;
       const body: Record<string, unknown> = {
         name: pf.name,
         prefix: pf.prefix,
@@ -813,6 +820,7 @@ export class NhScreenProviders extends LitElement {
                       ua_mode: uaMode,
                       user_agent: typeof ex.user_agent === "string" ? ex.user_agent : "",
                       extra_headers_text: formatExtraHeadersText(ex.extra_headers ?? ex.headers),
+                      prompt_rules_text: formatPromptRulesText(ex.prompt_replacements),
                       supports_chat_tools_with_reasoning: readReasoningWithToolsChoice(p.protocol_capabilities),
                       raw_extra: { ...ex },
                       raw_protocol_capabilities: p.protocol_capabilities && typeof p.protocol_capabilities === "object" ? { ...p.protocol_capabilities } : {},

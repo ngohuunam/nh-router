@@ -9,6 +9,7 @@ import pytest
 
 from app.atoms.L3_protocol_bridge.bridge_client_pool import BridgePoolConfig, init_bridge_pool, reset_bridge_pool
 from app.atoms.L3_protocol_bridge.upstream_model_probe import (
+    MODEL_CHECK_INSTRUCTIONS,
     build_model_check_payload,
     check_model_http,
     extract_model_reply,
@@ -47,13 +48,17 @@ def loopback_env(monkeypatch: pytest.MonkeyPatch):
 def test_payload_builders_cover_protocols() -> None:
     chat = build_model_check_payload("openai", "gpt-5")
     assert chat["model"] == "gpt-5" and chat["stream"] is False
-    assert chat["messages"][0]["role"] == "user" and "max_tokens" not in chat
+    assert chat["messages"][0] == {"role": "system", "content": MODEL_CHECK_INSTRUCTIONS}
+    assert chat["messages"][1]["role"] == "user" and chat["max_tokens"] == 16
     resp = build_model_check_payload("openai_responses", "gpt-5")
     assert resp["input"] == "Reply with the single word: OK" and resp["stream"] is False
+    assert resp["instructions"] == MODEL_CHECK_INSTRUCTIONS
     anth = build_model_check_payload("anthropic", "claude-sonnet-4")
     assert anth["max_tokens"] == 16 and anth["messages"][0]["role"] == "user"
+    assert anth["system"] == MODEL_CHECK_INSTRUCTIONS
     gem = build_model_check_payload("gemini_v1beta", "gemini-2.5-flash")
     assert gem["contents"][0]["parts"][0]["text"]
+    assert gem["systemInstruction"]["parts"][0]["text"] == MODEL_CHECK_INSTRUCTIONS
     with pytest.raises(ValueError):
         build_model_check_payload("unknown", "m")
 
@@ -100,7 +105,60 @@ async def test_check_model_http_openai_posts_minimal_chat(
     assert seen["method"] == "POST" and seen["url"].endswith("/v1/chat/completions")
     assert seen["auth"] == "Bearer sk-secret-123"
     assert seen["body"]["model"] == "gpt-5" and seen["body"]["stream"] is False
-    assert "max_tokens" not in seen["body"]
+    assert seen["body"]["max_tokens"] == 16
+
+
+async def test_check_model_http_retries_stream_required_as_sse(
+    loopback_env: Any,
+) -> None:
+    bodies: list[dict[str, Any]] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(req.content))
+        if len(bodies) == 1:
+            return httpx.Response(
+                400,
+                json={"error": {"code": "stream_required", "message": "stream must be true"}},
+            )
+        body = 'data: {"choices":[{"delta":{"content":"OK"}}]}\n\ndata: [DONE]\n\n'
+        return httpx.Response(200, text=body, headers={"content-type": "text/event-stream"})
+
+    init_bridge_pool(BridgePoolConfig(), transport=httpx.MockTransport(handler), reset_sidecar=True)
+    res = await check_model_http(_provider(), _leg(), _cred(), "sk-secret-123", 5.0)
+    assert res["ok"] is True and res["reply"] == "OK"
+    assert [body["stream"] for body in bodies] == [False, True]
+
+
+async def test_batch_codex_rejects_when_wire_adapter_removes_output_cap(
+    loopback_env: Any,
+) -> None:
+    calls = 0
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(200, text='data: {"type":"response.output_text.delta","delta":"OK"}\n')
+
+    init_bridge_pool(BridgePoolConfig(), transport=httpx.MockTransport(handler), reset_sidecar=True)
+    prov = _provider("openai_responses", "https://chatgpt.com/backend-api/codex")
+    cred = _cred(cred_type="oauth", oauth_meta={"provider": "chatgpt_codex", "account_id": "acct-1"})
+    res = await check_model_http(prov, _leg("gpt-5-codex"), cred, "tok-abc", 5.0, batch_safe=True)
+    assert res["ok"] is False and res["error"].startswith("unsupported_probe:")
+    assert calls == 0
+
+
+async def test_http_200_json_error_envelope_with_text_does_not_pass(
+    loopback_env: Any,
+) -> None:
+    init_bridge_pool(
+        BridgePoolConfig(),
+        transport=httpx.MockTransport(lambda req: httpx.Response(
+            200, json={"error": {"message": "model failed"}, "choices": [{"message": {"content": "OK"}}]}
+        )),
+        reset_sidecar=True,
+    )
+    res = await check_model_http(_provider(), _leg(), _cred(), "sk-secret-123", 5.0)
+    assert res["ok"] is False and res["reply"] == ""
 
 
 async def test_check_model_http_anthropic_posts_messages(

@@ -1,6 +1,12 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Hiện hành `0.9.13` (2026-12-22).** Routing Studio trên mobile dùng thanh dock Inspector nổi trên thanh điều hướng; mở thành drawer có bộ chọn nhanh Dây/Leg, vùng cuộn riêng và đóng bằng ×/Escape/chạm nền. Desktop giữ cột Inspector 312px; không đổi API.
+**Hiện hành `0.9.23` (2026-12-22).** Hoàn thiện kiểm tra sức khỏe model qua preview/run/poll/cancel inline ở Routing Studio và CLI; probe/listing dùng limiter chung, hợp đồng preview/job có ownership, quota và stale checks. Giữ thao tác kiểm tra một model hiện tại.
+
+**Bản trước `0.9.19` (2026-12-22).** `L1_persistence/model_check_job_store` lưu preview/job RAM có ownership, revision, TTL, quota, idempotency và bản sao bất biến; không lưu secret hoặc dùng DB. [Hợp đồng](app/atoms/L1_persistence/model_check_job_store/ATOM.md). P02 planner live/draft và occurrence chain giữ nguyên.
+
+**Bản trước `0.9.15` (2026-12-22).** Model đã chọn trong Routing Studio là draft override thật: diff và mô phỏng nhận model mới; **Áp dụng** cập nhật snapshot và model gửi upstream; undo khôi phục model cũ.
+
+**Bản trước `0.9.14` (2026-12-22).** Kiểm tra model trong Leg Inspector hiển thị kết quả ngay trong panel, không phát toast trùng lặp; Routing Studio mobile giữ dock/drawer Inspector và desktop giữ cột 312px.
 
 **Bản trước `0.9.12` (2026-12-21).** Model picker của form Leg và Routing Studio Inspector lấy danh sách từ provider API mỗi khi mở; không dựa vào model đã cấu hình local.
 

@@ -1,6 +1,12 @@
 # AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.9.5-greenfield`)
 
-**Hiện hành `0.9.13` (2026-12-22).** Đồng bộ version với bản vá UI Routing Studio: Inspector trên mobile dùng dock + drawer, bộ chọn nhanh Dây/Leg và vùng cuộn riêng. Không thay đổi mã backend/API.
+**Hiện hành `0.9.23` (2026-12-22).** Model-check có planner live/draft theo từng occurrence, job RAM có ownership/TTL/quota/idempotency, coordinator tuần tự có deadline/cancel, HTTP/CLI parity; limiter 2 process-wide và 1/provider dùng chung listing/probe.
+
+**Bản trước `0.9.19` (2026-12-22).** `L1/model_check_job_store` giữ preview/job RAM có owner `(principal, actor_id)`, TTL, revision, admission quota và idempotent start; không DB/secret. Hợp đồng: `app/atoms/L1_persistence/model_check_job_store/ATOM.md`. P02 planner live/draft giữ nguyên.
+
+**Bản trước `0.9.15` (2026-12-22).** Draft model override được xác thực, đưa vào diff/mô phỏng và snapshot commit; undo khôi phục `model_id`, để upstream dùng đúng model đã chọn trong Routing Studio.
+
+**Bản trước `0.9.14` (2026-12-22).** Đồng bộ version với bản vá UI Routing Studio: kết quả kiểm tra model hiển thị inline trong Inspector, không phát toast trùng lặp; Inspector mobile giữ dock + drawer, bộ chọn nhanh Dây/Leg và vùng cuộn riêng. Không thay đổi mã backend/API.
 
 **Bản trước `0.9.12` (2026-12-21).** Form Leg và Routing Studio Inspector gọi provider API để lấy model khi mở picker; không dùng danh sách model local làm nguồn.
 

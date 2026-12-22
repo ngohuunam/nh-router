@@ -185,3 +185,18 @@ def test_error_script_wants_stop_is_case_insensitive() -> None:
     assert _error_script_wants_stop({"turn_limit": [{"action": " Return_400 "}]}) is True
     assert _error_script_wants_stop({"turn_limit": ["STOP"]}) is True
     assert _error_script_wants_stop({"turn_limit": [{"action": "NEXT_LEG"}]}) is False
+
+
+@pytest.mark.parametrize("field", ["extra", "extra_json"])
+def test_prompt_replacements_normalized_kept_on_partial_and_cleared_by_empty(field: str) -> None:
+    rule = {"find": "Always reply in pirate speak."}
+    merged, _ = merge_provider_extra({"tag": "x"}, {field: {"prompt_replacements": [rule]}}, is_update=True)
+    assert merged == {"tag": "x", "prompt_replacements": [
+        {"id": "r1", "find": rule["find"], "replace": "", "scope": "system", "enabled": True},
+    ]}
+    assert merge_provider_extra(merged, {field: {"tag": "y"}}, is_update=True)[0]["prompt_replacements"] == merged["prompt_replacements"]
+    for empty in ([], None):
+        cleared, _ = merge_provider_extra(merged, {field: {"prompt_replacements": empty}}, is_update=True)
+        assert "prompt_replacements" not in cleared and cleared["tag"] == "x"
+    with pytest.raises(CatalogValidationError, match=r"extra\.prompt_replacements\[0\]\.scope"):
+        merge_provider_extra({}, {field: {"prompt_replacements": [{"find": "a", "scope": "assistant"}]}}, is_update=False)

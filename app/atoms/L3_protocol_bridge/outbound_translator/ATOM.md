@@ -33,9 +33,15 @@ Dịch request theo từng cặp `(leg x credential)` bên trong vòng lặp fai
 - `decrypt_credential_secret` thiếu/rỗng hoặc lỗi `CryptoError` -> `OutboundCredentialError` (không lộ ciphertext/secret trong thông báo lỗi hay `repr`).
 - `merge_upstream_headers` duyệt `inbound_headers.multi_items()` khi có (hoặc `.items()`) để giữ nguyên toàn bộ `Anthropic-Beta` / `anthropic-version` lặp lại từ `httpx.Headers` / Starlette `Headers`, chỉ cho phép allowlist (`anthropic-version`, `anthropic-beta` khi `include_anthropic_inbound=True`; `X-Mock-Org`, `X-Mock-Scenario` khi `allow_mock=True`); lọc bỏ header xác thực cạnh tranh (`authorization`, `x-api-key`, `x-goog-api-key`) từ `provider.extra` trước khi áp `auth_hdrs`, và chặn rò rỉ `Host`, `Content-Length`, `X-Admin-Token`.
 - `issuer_scope="provider"` chỉ hợp lệ khi toàn bộ leg/credential của provider dùng chung 1 ranh giới org/issuer upstream (như `mock_lab`); mặc định luôn dùng `f"{leg_id}:{cred_id}"`. Khi `allow_mock=True`, `_resolve_mock_headers` chỉ strip khoảng trắng ngang `" \t"` (`str(rv).strip(" \t")`) rồi chuẩn hóa đồng nhất `X-Mock-Org`/`X-Mock-Scenario` cho cả `issuer_id` và `headers`, từ chối ký tự điều khiển ASCII (`ord(c) < 32` hoặc `127`, kể cả `\r`/`\n`/`\x1f` ở đầu/cuối hoặc đứng một mình) và header lặp khác giá trị bằng `OutboundClientError` (`400`); khi `NH_PASSTHROUGH_MOCK_HEADERS=0` (`allow_mock=False`), `X-Mock-Org` và `X-Mock-Scenario` bị bỏ qua/tước hoàn toàn khỏi cả `issuer_id` và `headers`.
+- Prompt replacement lấy từ `provider.extra.prompt_replacements`, áp dụng sau dịch protocol và trước gửi; literal phân biệt hoa thường, tuần tự. Mặc định chỉ sửa system/developer; `scope=all` thêm user turn. Không sửa assistant/model, tool, Responses reasoning/ciphertext, Gemini thought hoặc media part.
+- `NH_PROMPT_REPLACED` chỉ ghi protocol đích và map rule ID → số lần khớp; không lưu find/replace hay prompt. Không match giữ nguyên translation.
 
 ## 4. Kết Quả Kiểm Chứng
-- Command: `python.exe -m pytest -v tests/atoms/test_L3_outbound_translator.py tests/atoms/test_arch_guard.py`
+- `python.exe -m pytest -q tests/atoms/test_L3_outbound_translator.py`: **38 passed**, 2026-12-22.
+- Các atom gọi tới liên quan: **154 passed** (prompt replacer, policy/catalog Provider, translator, attempt IO, HTTP executor, CLI/HTTP catalog).
+- Chưa verify provider thật hoặc DB/runtime live.
+
+## Audit regression contract (2026-12-02)
 - Command: `python.exe -m pytest -q tests/atoms/test_L3_outbound_translator.py`
 - Passed: `28/28` (includes the expired/fresh snapshot-only Codex refresh regression), verified 2026-12-02.
 - Guard command: `python.exe -m pytest -q tests/atoms/test_L3_outbound_translator.py tests/atoms/test_L3_codex_token_refresh.py tests/atoms/test_arch_guard.py -k "not test_b8_no_monkeypatch_empty_tests_or_skip_abuse and not test_b10_ui_untouched"`

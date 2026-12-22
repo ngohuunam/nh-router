@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from app.atoms.L0_foundation.principal_auth import InvocationContext
 from app.atoms.L1_persistence.repo_catalog_legs import create_leg
 from app.atoms.L1_persistence.repo_catalog_providers import create_provider
@@ -225,3 +227,13 @@ def test_validate_state_warns_when_all_chain_legs_disabled_but_remains_valid(tmp
     assert val.valid is True
     assert any("đang tắt toàn bộ leg" in w for w in val.warnings)
     assert any("đang tắt 100% leg" in w for w in val.warnings)
+
+
+@pytest.mark.parametrize("model_id", [None, "", "   ", 12, False])
+def test_validate_state_rejects_invalid_model_override(model_id) -> None:
+    state = {"leg_overrides": {"L1": {"fields": {"model_id": model_id}}}}
+    catalog = {"legs": [{"id": "L1", "entity_revision": 1}]}
+    result, conflict = _validate_state(state, catalog, [], check_rev=False)
+    assert not result.valid
+    assert not conflict
+    assert result.errors == ("L1.model_id phải là chuỗi không rỗng",)

@@ -18,6 +18,7 @@ from app.atoms.L1_persistence.repo_catalog_clients import CatalogValidationError
 from app.atoms.L1_persistence.repo_routing_drafts import (
     RoutingNotFoundError, RoutingRepoError, get_draft, get_live_routing_state, opt_bool, opt_int,
 )
+from app.atoms.L1_persistence.repo_routing_records import req_str
 from app.atoms.L1_persistence.snapshot_ram_cache import RoutingSnapshot
 from app.atoms.L1_persistence.turn_usage_tracker import (
     TurnUsageSnapshot, normalize_turn_limit_pair, normalize_turn_limit_scope,
@@ -27,7 +28,6 @@ from app.atoms.L2_domain.capability_and_gate import DEFAULT_SHORT_COOLDOWN_WAIT_
 from app.atoms.L2_domain.error_script_engine import ErrorScriptValidationError, normalize_error_script
 from app.atoms.L2_domain.stream_health_guard import get_mid_stream_cooldown_until
 from app.atoms.L2_domain.turn_limit_policy import is_credential_turn_usable
-
 class RoutingSelectorError(ValueError):
     http_status, cli_exit_code, code = 400, 2, "ROUTING_SELECTOR_ERROR"
 class SelectorValidationError(RoutingSelectorError):
@@ -86,7 +86,6 @@ class SimResult:
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
-
 def _v(obj: Any, key: str, default: Any = None) -> Any:
     return obj.get(key, default) if isinstance(obj, Mapping) else getattr(obj, key, default)
 
@@ -95,7 +94,6 @@ def _cid(cred: Any) -> str:
     if isinstance(cred, Mapping):
         return str(cred.get("id") or cred.get("cred_id") or "")
     return str(getattr(cred, "cred_id", "") or getattr(cred, "id", ""))
-
 
 def _ts(at_utc: datetime | float | int | None) -> tuple[datetime, float]:
     if at_utc is None:
@@ -140,6 +138,8 @@ def overlay_draft_state(
             continue
         lg = legs[lid]
         try:
+            if "model_id" in fields:
+                lg["model_id"] = req_str(fields["model_id"], "model_id")
             if "enabled" in fields:
                 lg["enabled"] = opt_bool(fields["enabled"], "enabled")
             if isinstance(fields.get("capabilities"), Mapping):

@@ -145,6 +145,8 @@ def _compute_diff(
         if not isinstance(f, Mapping) or not f:
             continue
         lg, ch = llegs[lid], []
+        if "model_id" in f and str(f["model_id"]).strip() != str(lg.get("model_id") or ""):
+            ch.append(f"model_id: {lg.get('model_id', '')} -> {str(f['model_id']).strip()}")
         if "enabled" in f and bool(f["enabled"]) != bool(lg["enabled"]):
             ch.append(f"enabled={bool(f['enabled'])}")
             destr = destr or (bool(lg["enabled"]) and not bool(f["enabled"]))

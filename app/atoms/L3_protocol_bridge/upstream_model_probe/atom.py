@@ -5,11 +5,14 @@ Tx: none | Inputs: Mapping provider/leg/cred + secret -> Outputs: dict kết qu�
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from collections.abc import Mapping
+from contextlib import asynccontextmanager
 from functools import partial
 from typing import Any
+from weakref import WeakKeyDictionary
 
 import anyio
 import httpx
@@ -28,102 +31,28 @@ from app.atoms.L3_protocol_bridge.outbound_probe_and_pin import (
 )
 from app.atoms.L3_protocol_bridge.outbound_wire_headers import OutboundClientError, build_upstream_url
 from app.atoms.L3_protocol_bridge.upstream_http_probe import read_bounded_bytes
-
-MODEL_CHECK_PROMPT = "Reply with the single word: OK"
-
-
-def build_model_check_payload(proto: str, model: str, prompt: str = MODEL_CHECK_PROMPT) -> dict[str, Any]:
-    if proto == "openai":
-        return {"model": model, "messages": [{"role": "user", "content": prompt}], "stream": False}
-    if proto == "openai_responses":
-        return {"model": model, "input": prompt, "stream": False}
-    if proto == "anthropic":
-        return {"model": model, "max_tokens": 16, "messages": [{"role": "user", "content": prompt}]}
-    if proto == "gemini_v1beta":
-        return {"contents": [{"role": "user", "parts": [{"text": prompt}]}]}
-    raise ValueError(f"Protocol {proto!r} không hỗ trợ kiểm tra model")
+from app.atoms.L3_protocol_bridge.model_check_wire import (
+    MODEL_CHECK_INSTRUCTIONS,
+    MODEL_CHECK_PROMPT,
+    build_model_check_payload,
+    extract_model_reply,
+    extract_model_sse_text,
+    requires_stream,
+)
+_LOOP_LIMITS: WeakKeyDictionary[Any, tuple[asyncio.Semaphore, dict[str, asyncio.Lock]]] = WeakKeyDictionary()
 
 
-def _text_from_content(content: Any) -> str:
-    if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        parts = []
-        for item in content:
-            if isinstance(item, Mapping) and isinstance(item.get("text"), str):
-                parts.append(item["text"])
-        return "".join(parts)
-    return ""
-
-
-def _responses_text(body: Mapping[str, Any]) -> str:
-    direct = body.get("output_text")
-    if isinstance(direct, str) and direct.strip():
-        return direct
-    output = body.get("output")
-    parts: list[str] = []
-    if isinstance(output, list):
-        for item in output:
-            if isinstance(item, Mapping):
-                parts.append(_text_from_content(item.get("content")))
-    return "".join(parts)
-
-
-def extract_model_reply(body: Any, proto: str) -> str:
-    if not isinstance(body, Mapping):
-        return ""
-    if proto == "openai":
-        choices = body.get("choices")
-        if isinstance(choices, list) and choices and isinstance(choices[0], Mapping):
-            first = choices[0]
-            msg = first.get("message")
-            text = _text_from_content(msg.get("content")) if isinstance(msg, Mapping) else ""
-            if not text and isinstance(first.get("text"), str):
-                text = first["text"]
-            return text
-        return ""
-    if proto == "openai_responses":
-        return _responses_text(body)
-    if proto == "anthropic":
-        content = body.get("content")
-        if isinstance(content, list):
-            return "".join(
-                item.get("text", "")
-                for item in content
-                if isinstance(item, Mapping) and isinstance(item.get("text"), str)
-            )
-        return ""
-    if proto == "gemini_v1beta":
-        cands = body.get("candidates")
-        if isinstance(cands, list) and cands and isinstance(cands[0], Mapping):
-            content = cands[0].get("content")
-            if isinstance(content, Mapping):
-                return _text_from_content(content.get("parts"))
-        return ""
-    return ""
-
-
-def extract_model_sse_text(raw: str) -> str:
-    parts: list[str] = []
-    completed = ""
-    for line in raw.splitlines():
-        if not line.startswith("data:"):
-            continue
-        data = line[5:].strip()
-        if not data or data == "[DONE]":
-            continue
-        try:
-            obj = json.loads(data)
-        except ValueError:
-            continue
-        if not isinstance(obj, Mapping):
-            continue
-        if obj.get("type") == "response.output_text.delta" and isinstance(obj.get("delta"), str):
-            parts.append(obj["delta"])
-        resp = obj.get("response")
-        if isinstance(resp, Mapping):
-            completed = _responses_text(resp) or completed
-    return "".join(parts) or completed
+@asynccontextmanager
+async def _probe_slot(provider_id: str):
+    loop = asyncio.get_running_loop()
+    limits = _LOOP_LIMITS.get(loop)
+    if limits is None:
+        limits = (asyncio.Semaphore(2), {})
+        _LOOP_LIMITS[loop] = limits
+    global_limit, providers = limits
+    provider_limit = providers.setdefault(provider_id, asyncio.Lock())
+    async with global_limit, provider_limit:
+        yield
 
 
 def _fail(proto: str, model: str, ms: float, error: str) -> dict[str, Any]:
@@ -136,6 +65,8 @@ async def check_model_http(
     cred: Mapping[str, Any],
     secret: str,
     timeout_s: float = 30.0,
+    *,
+    batch_safe: bool = False,
 ) -> dict[str, Any]:
     t0 = time.perf_counter()
     proto = ""
@@ -163,21 +94,42 @@ async def check_model_http(
                 access_token=secret,
             )
             hdrs.update(extra_hdrs)
-        pinned = await anyio.to_thread.run_sync(
-            partial(prepare_pinned_target, url, resolve_dns=True), abandon_on_cancel=True
-        )
+            cap = payload.get("max_output_tokens", payload.get("max_completion_tokens"))
+            if batch_safe and (isinstance(cap, bool) or not isinstance(cap, int) or not 1 <= cap <= 64):
+                return _fail(proto, model, round((time.perf_counter() - t0) * 1000.0, 2),
+                             "unsupported_probe: Codex wire has no verified finite output cap")
+        with anyio.fail_after(eff_t):
+            pinned = await anyio.to_thread.run_sync(
+                partial(prepare_pinned_target, url, resolve_dns=True), abandon_on_cancel=True
+            )
         client = get_async_http_client()
         s_url, s_hdrs, ext = build_pinned_request_args(pinned, hdrs, http_client=client)
-        async with client.stream(
-            "POST", s_url, headers=s_hdrs, json=payload, timeout=eff_t, extensions=ext,
-            follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS,
-        ) as resp:
-            raw_b = await read_bounded_bytes(resp, max_bytes=MAX_PROBE_BYTES + 1)
-            status = resp.status_code
+        with anyio.fail_after(eff_t):
+            async with _probe_slot(str(prov.get("id") or "")):
+                async with client.stream(
+                    "POST", s_url, headers=s_hdrs, json=payload, timeout=eff_t, extensions=ext,
+                    follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS,
+                ) as resp:
+                    raw_b = await read_bounded_bytes(resp, max_bytes=MAX_PROBE_BYTES + 1)
+                    status = resp.status_code
+        raw = raw_b.decode("utf-8", errors="replace")
+        if status == 400 and proto in ("openai", "openai_responses") and requires_stream(raw):
+            if batch_safe:
+                ms = round((time.perf_counter() - t0) * 1000.0, 2)
+                return _fail(proto, model, ms, "unsupported_probe: upstream requires stream=true")
+            payload["stream"] = True
+            with anyio.fail_after(max(0.001, eff_t - (time.perf_counter() - t0))):
+                async with _probe_slot(str(prov.get("id") or "")):
+                    async with client.stream(
+                        "POST", s_url, headers=s_hdrs, json=payload, timeout=eff_t, extensions=ext,
+                        follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS,
+                    ) as resp:
+                        raw_b = await read_bounded_bytes(resp, max_bytes=MAX_PROBE_BYTES + 1)
+                        status = resp.status_code
+            raw = raw_b.decode("utf-8", errors="replace")
         ms = round((time.perf_counter() - t0) * 1000.0, 2)
         if len(raw_b) > MAX_PROBE_BYTES:
             raise ValueError(f"Phản hồi vượt giới hạn {MAX_PROBE_BYTES} byte")
-        raw = raw_b.decode("utf-8", errors="replace")
         if status >= 300:
             scrubbed = redact_secrets(raw, known_secrets=secrets)
             return _fail(proto, model, ms, f"HTTP {status}: {scrubbed[:300]}")
@@ -191,7 +143,11 @@ async def check_model_http(
             reply = extract_model_reply(body, proto)
         if not reply.strip():
             return _fail(proto, model, ms, "Upstream trả về không có nội dung văn bản cho model này")
-        return {"ok": True, "protocol": proto, "model": model, "latency_ms": ms, "reply": reply.strip()[:200]}
+        safe_reply = redact_secrets(reply.strip(), known_secrets=secrets)
+        return {"ok": True, "protocol": proto, "model": model, "latency_ms": ms, "reply": safe_reply[:200]}
+    except TimeoutError:
+        ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        return _fail(proto, model, ms, "upstream request timed out")
     except (httpx.HTTPError, SsrfBlockedError, OutboundClientError, ValueError, KeyError) as exc:
         ms = round((time.perf_counter() - t0) * 1000.0, 2)
         return _fail(proto, model, ms, redact_secrets(str(exc), known_secrets=secrets))

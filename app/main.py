@@ -56,6 +56,8 @@ from app.atoms.L4b_http.http_clients import router as clients_router
 from app.atoms.L4b_http.http_cloudcode_proxy import router as cloudcode_proxy_router
 from app.atoms.L4b_http.http_health_sse import SseHub, router as health_sse_router
 from app.atoms.L4b_http.http_local_llm import router as local_llm_router
+from app.atoms.L4b_http.http_model_checks import router as model_checks_router
+from app.atoms.L4b_http.http_model_check_start.atom import cancel_tasks as cancel_model_check_tasks
 from app.atoms.L4b_http.http_logs_dashboard import router as logs_dashboard_router
 from app.atoms.L4b_http.http_oauth_chatgpt import router as oauth_chatgpt_router
 from app.atoms.L4b_http.http_proxy import router as proxy_router
@@ -319,6 +321,9 @@ def create_app(
             else:
                 fastapi_app.state.ui_users_path = live_settings.ui_users_path
             fastapi_app.state.snapshot_cache = store
+            from app.atoms.L1_persistence.model_check_job_store import ModelCheckJobStore
+            fastapi_app.state.model_check_store = ModelCheckJobStore()
+            fastapi_app.state.model_check_tasks = {}
             fastapi_app.state.sse_hub = sse_hub
             fastapi_app.state.sse_tickets = SseTicketStore()
             fastapi_app.state.log_writer = log_writer
@@ -344,6 +349,8 @@ def create_app(
             fastapi_app.state.retention_task = retention_task
             yield
         finally:
+            with suppress(Exception):
+                await cancel_model_check_tasks(fastapi_app)
             if sse_hub is not None:
                 with suppress(Exception):
                     sse_hub.close()
@@ -398,6 +405,7 @@ def create_app(
         local_llm_router,
         routing_router,
         logs_dashboard_router,
+        model_checks_router,
         cloudcode_proxy_router,
         proxy_router,
     ):

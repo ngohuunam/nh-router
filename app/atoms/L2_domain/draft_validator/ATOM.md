@@ -1,6 +1,6 @@
 # ATOM: L2_domain/draft_validator
 
-Status: APPROVED
+Status: IMPLEMENTED
 Layer: L2_domain
 Tx: owner
 CLI: nhctl draft validate
@@ -22,3 +22,8 @@ Verified At: 2026-11-26 23:45
 ## 4. Kết Quả Kiểm Chứng
 - Command: `python.exe -m pytest -v tests/atoms/test_L2_draft_validator.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
 - Passed: `6/6` (`test_L2_draft_validator.py`) (`atom.py` `245` lines)
+
+## Bản vá model draft 0.9.15 (2026-12-22)
+- Chụp `model_id` trong leg snapshot để commit/undo phục hồi chính xác; từ chối model rỗng hoặc không phải string.
+- Integration xác nhận commit cập nhật model thật gửi upstream và undo khôi phục catalog/snapshot RAM.
+- Bổ sung 5 ca model không hợp lệ; cụm integration + draft ops/diff/overlay/validator/commit + design/version và B1–B9: 76 passed, 1 deselected (2026-12-22). B10 loại vì đồng bộ UI/version theo yêu cầu; giữ IMPLEMENTED chờ B10 trên cây sạch.

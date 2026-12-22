@@ -88,6 +88,16 @@
 .nh-inspector-actions .nh-button__icon { flex: none; }
 .nh-inspector-actions .nh-button__label { min-inline-size: 0; }
 .nh-inspector-model-result { margin-block-start: 0.625rem; }
+.nh-studio-batch-check { display: grid; gap: 0.5rem; min-inline-size: 0; padding: 0.625rem; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); }
+.nh-studio-batch-check p { margin: 0; }
+.nh-studio-batch-check progress { inline-size: 100%; accent-color: var(--accent); }
+.nh-studio-batch-check ol { display: grid; gap: 0.375rem; max-block-size: 16rem; overflow: auto; margin: 0; padding-inline-start: 1.5rem; }
+.nh-studio-batch-check li { min-inline-size: 0; overflow-wrap: anywhere; font-size: 0.75rem; }
+.nh-studio-batch-check li small { display: block; color: var(--muted); }
+.nh-studio-chain-check-actions { display: flex; justify-content: flex-end; padding: 0.25rem; }
+.nh-studio-check-field { display: grid; gap: 0.25rem; min-inline-size: 0; font-size: 0.75rem; }
+.nh-studio-check-field select { min-block-size: 2.75rem; max-inline-size: 100%; }
+.nh-studio-check-disabled { display: flex; align-items: center; gap: 0.375rem; min-block-size: 2.75rem; font-size: 0.75rem; }
 .nh-studio-model-picker { display: grid; gap: 0.375rem; min-inline-size: 0; }
 .nh-studio-model-picker > .nh-kpi-sub { overflow-wrap: anywhere; }
 .nh-studio-model-recents { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }

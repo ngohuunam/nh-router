@@ -10,6 +10,7 @@ import sqlite3
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from app.atoms.L0_foundation.prompt_text_replace import normalize_prompt_replacements
 from app.atoms.L1_persistence.repo_row_codec import CatalogValidationError, jdec_field, pick_json_field
 
 _ENUMS: dict[str, tuple[str, ...]] = {
@@ -26,14 +27,12 @@ _ENUMS: dict[str, tuple[str, ...]] = {
 }
 
 _HDR_TOKEN_RE = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
-_STRIP_PROV_HDRS = frozenset(
-    {
-        "authorization", "x-api-key", "x-goog-api-key",
-        "host", "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
-        "te", "trailers", "transfer-encoding", "upgrade", "content-length",
-        "x-auth-token", "anthropic-api-key", "openai-api-key",
-    }
-)
+_STRIP_PROV_HDRS = frozenset({
+    "authorization", "x-api-key", "x-goog-api-key",
+    "host", "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
+    "te", "trailers", "transfer-encoding", "upgrade", "content-length",
+    "x-auth-token", "anthropic-api-key", "openai-api-key",
+})
 
 
 def _enum(v: Any, k: str, ek: str | None = None) -> str:
@@ -45,7 +44,6 @@ def _enum(v: Any, k: str, ek: str | None = None) -> str:
 
 def _is_clean_ascii(val: str) -> bool:
     return not any(ord(c) < 32 or ord(c) >= 127 for c in val)
-
 
 def _norm_ua_mode(raw: Any) -> str | None:
     if raw is None:
@@ -152,6 +150,14 @@ def merge_provider_extra(
         for k, v in sub.items():
             if k not in {"ua_mode", "user_agent", "extra_headers", "headers"}:
                 merged[k] = v
+        if "prompt_replacements" in sub:
+            try:
+                rules = normalize_prompt_replacements(sub["prompt_replacements"])
+            except ValueError as exc:
+                raise CatalogValidationError(f"extra.{exc}") from exc
+            merged["prompt_replacements"] = rules
+            if not rules:
+                del merged["prompt_replacements"]
         _apply_ua_header_fields(merged, sub)
     if has_top_keys:
         _apply_ua_header_fields(merged, payload)
@@ -159,10 +165,7 @@ def merge_provider_extra(
 
 
 def has_active_turn_limit_ceiling(
-    conn: sqlite3.Connection,
-    leg_id: str | None,
-    leg_max: int | None,
-    provider: Mapping[str, Any],
+    conn: sqlite3.Connection, leg_id: str | None, leg_max: int | None, provider: Mapping[str, Any],
 ) -> bool:
     if leg_max is not None and int(leg_max) > 0:
         return True
@@ -190,11 +193,8 @@ def _error_script_wants_stop(error_script: Any) -> bool:
 
 
 def validate_leg_error_script_turn_limit(
-    conn: sqlite3.Connection,
-    leg_id: str | None,
-    leg_max: int | None,
-    provider: Mapping[str, Any],
-    error_script: Mapping[str, Any],
+    conn: sqlite3.Connection, leg_id: str | None, leg_max: int | None,
+    provider: Mapping[str, Any], error_script: Mapping[str, Any],
 ) -> None:
     if _error_script_wants_stop(error_script) and not has_active_turn_limit_ceiling(conn, leg_id, leg_max, provider):
         raise CatalogValidationError(

@@ -20,6 +20,7 @@ class ExpandedChainStep:
     hook_context: ChainHookContext
     source_template_id: str = ""
     enabled: bool = True
+    occurrence_path: tuple[str, ...] = ()
 
 @dataclass(frozen=True, slots=True)
 class ExpandedChain:
@@ -70,7 +71,7 @@ def expand_template_chain(template: Any, templates_by_id: Mapping[str, Any], *, 
     def _walk(
         cur_tpl: Any, cur_tid: str, ctx: ChainHookContext, active: frozenset[str], path: tuple[str, ...], depth: int,
     ) -> ChainHookContext:
-        for it in template_items_of(cur_tpl):
+        for index, it in enumerate(template_items_of(cur_tpl)):
             if not isinstance(it, Mapping):
                 continue
             itype = str(it.get("type") or "")
@@ -78,7 +79,10 @@ def expand_template_chain(template: Any, templates_by_id: Mapping[str, Any], *, 
                 ctx = apply_hook_to_context(ctx, it)
             elif itype == "leg":
                 if lid := str(it.get("leg_id") or "").strip():
-                    steps.append(ExpandedChainStep(lid, ctx, cur_tid, enabled=(it.get("enabled") is not False)))
+                    steps.append(ExpandedChainStep(
+                        lid, ctx, cur_tid, enabled=(it.get("enabled") is not False),
+                        occurrence_path=(*path, f"item:{index}"),
+                    ))
                     ctx = consume_leg_hooks(ctx)
             elif itype == "template":
                 sub_id = str(it.get("template_id") or it.get("sub_template_id") or "").strip()
@@ -91,7 +95,10 @@ def expand_template_chain(template: Any, templates_by_id: Mapping[str, Any], *, 
                     if sub_id not in missing:
                         missing.append(sub_id)
                     continue
-                ctx = _walk(sub_tpl, sub_id, ctx, active | {sub_id}, (*path, sub_id), depth + 1)
+                ctx = _walk(
+                    sub_tpl, sub_id, ctx, active | {sub_id},
+                    (*path, f"item:{index}", f"template:{sub_id}"), depth + 1,
+                )
         return ctx
 
     root_set = frozenset({root_id}) if root_id else frozenset()

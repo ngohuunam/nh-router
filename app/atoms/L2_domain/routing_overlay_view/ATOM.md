@@ -1,6 +1,6 @@
 # ATOM: L2_domain/routing_overlay_view
 
-Status: APPROVED
+Status: IMPLEMENTED
 Layer: L2_domain
 Tx: none
 CLI: none
@@ -26,3 +26,8 @@ Cung cấp các kiểu kết quả định tuyến (`CandidateLegDecision`, `Rou
 ## Time-lock candidate metadata
 - `CandidateLegDecision.cache_guard` retains the immutable guard key for a single occurrence across selection and dispatch.
 - `CandidateLegDecision.hook_time_locks: tuple[Mapping[str, Any], ...] = ()` appends optional runtime metadata without changing previous positional arguments. It retains occurrence-specific locks for simulation reevaluation; it never modifies leg/provider/payload data.
+
+## Bản vá model draft 0.9.15 (2026-12-22)
+- Áp dụng `model_id` vào view nháp bằng `req_str`, không ghi catalog/live khi preview.
+- Cụm integration + draft ops/diff/overlay: 29 passed; atom giữ 250 dòng, không packing.
+- Cụm integration + draft ops/diff/overlay/validator/commit + design/version và B1–B9: 76 passed, 1 deselected (2026-12-22). B10 loại vì đồng bộ UI/version theo yêu cầu; giữ IMPLEMENTED chờ B10 trên cây sạch.

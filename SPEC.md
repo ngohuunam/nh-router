@@ -1,8 +1,22 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.9.13` (`v0.9.13-greenfield`)
+**Phiên bản:** `0.9.23` (`v0.9.23-greenfield`)
 
 **Cập nhật:** `2026-12-22`.
+
+**Bản vá 0.9.23.** Hoàn thiện model health check: planner đóng băng live/draft và occurrence chain; preview listing có giới hạn; job RAM có ownership/idempotency/quota; coordinator có limiter, deadline và cancellation; HTTP/CLI expose preview/start/status/cancel; Studio inline resume, progress, details và stale warning. Không ghi secret hoặc cập nhật routing health.
+
+**Bản vá 0.9.20.** Model Inspector gặp HTTP 400 có `error.code=stream_required` hoặc message rõ ràng yêu cầu stream thì thử lại một lần với `stream:true` cho OpenAI Chat/Responses; trích xuất delta SSE của OpenAI Chat. Request probe mặc định và các lỗi khác không đổi.
+
+**Bản vá 0.9.18.** Thêm planner thuần `L2_domain/model_check_plan` để đóng băng target model từ live/draft snapshot và từng occurrence chain, giữ thứ tự/subchain/hook, chọn credential eligibility không refresh OAuth; cycle, missing reference và cấu trúc sai chặn toàn plan. Planner không listing/generation, DB, network hoặc mutation. Chưa xác minh upstream probe.
+
+**Bản vá 0.9.17.** Provider có `extra.prompt_replacements`: rule literal được áp dụng sau protocol translation trên wire gửi tới provider đã cấu hình; mặc định chỉ system/developer, `scope=all` thêm user text. Rule hỗ trợ OpenAI Chat, Responses, Anthropic, Gemini; max 32; không regex. Không sửa assistant/model/tool/reasoning ciphertext/Gemini thought/media. `NH_PROMPT_REPLACED` chỉ ghi protocol + rule ID/hit count, không ghi prompt/rule text. Form Provider và `nhctl provider update --extra-json` dùng cùng validation. Thay system prefix có thể miss prompt cache; chưa verify provider live.
+
+**Bản vá 0.9.16.** Kiểm tra model (`POST /api/legs/{leg_id}/check-model`) gửi kèm system prompt `You are ZCode, an interactive agent.` ở cả bốn protocol (`instructions`, Chat `system`, Anthropic `system`, Gemini `systemInstruction`). Relay Claude của Xingchi chỉ nhận harness có system prompt bắt đầu bằng `You are ZCode` (phân biệt hoa thường); header không đổi kết quả. Không đổi routing hay request proxy. Bằng chứng: [INV-20261222-001](docs/investigations/cases/INV-20261222-001-xing9-zcode-fingerprint.md).
+
+**Bản vá 0.9.15.** Model picker trong Routing Studio ghi `model_id` vào draft override; diff, preview và validation dùng model mới. Commit lưu model vào snapshot để request upstream sử dụng; undo phục hồi model trước đó. Chọn model không tự áp dụng routing live.
+
+**Bản vá 0.9.14.** Kiểm tra model trong Leg Inspector chỉ hiển thị trạng thái đang chạy, thành công hoặc lỗi ngay trong panel; không phát toast bổ sung cho cùng một kết quả. Các toast của thao tác Studio khác không đổi.
 
 **Bản vá 0.9.13.** Routing Studio trên mobile thay Inspector cuối trang bằng thanh dock nổi trên thanh điều hướng; mở thành drawer có bộ chọn nhanh Dây/Leg ở đầu panel, vùng cuộn riêng, đóng bằng ×/Escape/chạm nền và trả focus. Sửa select Dây giãn đầy bề ngang và nút kịch bản lỗi rút gọn, không tràn khung. Desktop giữ cột Inspector 312px. Không đổi API định tuyến.
 
@@ -229,6 +243,7 @@
 
 | Mã | Nguồn phát hiện | Vấn đề | Giải pháp / Trạng thái |
 |---|---|---|---|
+| `INV-20261222-003` | [req-c4b2699f761541ef8d0d2653f083882b](docs/investigations/cases/INV-20261222-003-zcode-replay-blocked-history.md) | Responses replay từ chối assistant `output_text` chỉ có whitespace tại `input[250]` bằng `invalid_history`, khiến failover cross-issuer bị chặn trước khi gửi upstream; harness tiếp tục tạo request nhưng router trả 400 | **BUG ĐÃ XÁC NHẬN / CHƯA VÁ**: bằng chứng harness body + chạy `compatible_payload()` cho thấy whitespace-only item là trigger; reasoning/ciphertext và tool pairing hợp lệ. Đề xuất cho assistant whitespace text đi qua replay validation mà giữ nguyên item, thêm regression; chưa sửa source hoặc verify live |
 | `INV-20261216-009` | [System Tray](docs/investigations/cases/INV-20261216-009-tray-health-flapping.md) | Một health miss400ms đổi child còn sống thành `starting`/cam; HTTP client mới mỗi poll nạp CA tốn702,7–1502,7ms trong đợt đo | Điều tra:1/20 snapshot cam nhưng20/20 đối chứng200;12mẫu tách pha HTTP3,6–126,9ms, PID sống. Cần phân biệt startup/health miss và tái sử dụng client/context; chưa sửa source/live. |
 | `INV-20261216-008` | [UI SSE bổ sung](docs/investigations/cases/INV-20261216-008-frontend-sse-disconnections.md) | Health/ticket/open pending không có deadline; SSE im lặng không error giữLIVE. Khảo sát này do hiểu nhầm đối tượng, không giải thích chấm Tray | Probe120s tái hiện thiếu phục hồi;8health200 vàSSE40s liên tục. Thời gian cũ gồm tạo client + HTTP, chưa chứng minh server chậm. Chưa sửa source/live. |
 | `INV-20261216-007` | [RL72882](docs/investigations/cases/INV-20261216-007-xing8-client-not-allowed.md) | Upstream403 `client_not_allowed/permission_error` trên XING-8 và KEYRUO-1; classifier ép `next_leg` trước nhóm4xx đã lưu retry1/next_key/next_leg | Source `0.8.38` trả quyền quyết định cho `4xx`/custom trên direct/buffered mới/cũ; `standard` dừng403, giữ credential và cache identity. Chưa rollout; tiêu chí nhận diện upstream vẫn thiếu header lịch sử. |
