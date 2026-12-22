@@ -1,0 +1,76 @@
+# DATA-BACKUP-STATUS
+
+> **P01 — `APPROVED / DECISION COMPLETE`**
+> **Ngày:** 2026-12-23
+> **HEAD khảo sát:** `54db57c940cca55a19e27b1dfd417b5a9764066a`
+> **Version source hiện tại:** `0.9.23`
+> **Phạm vi ghi:** chỉ `docs/backend/DATA-BACKUP-SPEC.md` và file này
+
+## 1. Kết luận pha
+
+P01 đã đóng inventory durable storage và chốt contract để P02 bắt đầu. Không còn `DRAFT` chặn triển khai trong archive format, key, logs, config/sidecar, compatibility, crash/lock, coverage hoặc version policy.
+
+Đã xác minh source hiện tại có **21 SQLite tables**: **13 managed tables** được backup và **8 log/audit/schema tables** bị loại. Con số 16 bảng trong `docs/backend/ATOM-DEV-GUIDE.md` là lịch sử. `ui_users.json` và `tray_config.json` là sidecar managed; `.secret_key`, `daemon.json`, runtime cache/locks/PID, file log và artifact TokenRouter không portable.
+
+## 2. Inventory quyết định
+
+| Nhóm | Quyết định |
+|---|---|
+| SQLite managed | `providers`, `legs`, `leg_credentials`, `wallet_snapshots`, `templates`, `template_legs`, `template_items`, `clients`, `client_assignments`, `routing_state_meta`, `routing_drafts`, `routing_versions`, `antigravity_settings` |
+| SQLite excluded | `sessions`, `request_logs`, `request_attempts`, `log_tags`, `diagnostic_events`, `system_events`, `key_reveal_logs`, `schema_migrations` |
+| Ciphertext | Giữ `leg_credentials.secret_ciphertext`, `oauth_refresh_ciphertext`, `clients.token_ciphertext`; cùng master key bắt buộc; không export key/plaintext |
+| DB source | WAL read snapshot/logical JSON; không raw DB/WAL/SHM, không DELETE log |
+| Sidecars | `ui_users.json` strict + hash/revision; `tray_config.json` validated fields; missing/corrupt không được fallback thành empty khi backup |
+| Ephemeral | `daemon.json`, RAM snapshot, bridge/model-check/SSE state, lock/socket/PID, retention runtime bị loại |
+| Files | `data/logs/**`, rotations, `.secret_key`, TokenRouter read-only artifacts, build/dependency/external Antigravity paths bị loại |
+| Browser allowlist | active user, per-user UI state, theme, collapse, error-script library/default, Logs presets; mọi sessionStorage/auth/unknown key bị loại |
+| Restore | replace managed state, giữ nguyên log đích, không merge/rotate ID, server apply trước browser apply |
+| Concurrency | coordinator admission + drain + OS/process lock + target recheck; không chứng minh được thì `offline_required` |
+| Crash | journal `prepared → applying → committed` hoặc `recovery_required`; startup recovery trước traffic |
+| Compatibility | ZIP JSON v1, checksum integrity only, finite adapter registry, future format/schema reject |
+
+## 3. Hợp đồng artifact đã bàn giao
+
+`docs/backend/DATA-BACKUP-SPEC.md` là contract chi tiết: manifest/entry layout, bounded limits, exact table/file/browser keys, restore order, API signatures, errors, compatibility, security và fixture matrix. Payload dự kiến `manifest.json`, `db/<table>.json`, `sidecars/ui_users.json`, `sidecars/tray_config.json` và tùy chọn `browser/state.json`; không có raw database/log.
+
+DTO/receipt giữ `archive_sha256`, `target_revision`, principal/TTL, coverage/diff/warnings, `log_preserved`, `persisted`, `runtime_synced`, `recovery_required`, `browser_pending`, `browser_failed`.
+
+## 4. Atom/API handoff
+
+| Pha | Atom/file dự kiến | Public responsibility | Fixture trọng tâm |
+|---|---|---|---|
+| P02 | `L0_foundation/backup_archive` (tách codec nếu B1 cần) | `ArchiveLimits`, manifest/JSON codec, bounded ZIP reader/writer, checksum/path/ratio guards | round-trip, Unicode, empty, duplicate key/path, symlink, truncation, hash mismatch, zip bomb, future version |
+| P03 | `L1_persistence/backup_snapshot` | `export_backup`, read snapshot allowlist, sidecar consistency, coverage | WAL/concurrent writer, đủ 13 bảng, excluded-log sentinel, corrupt/missing sidecar |
+| P04 | `L1_persistence/backup_staging` + `L2_domain/backup_preflight` | staging, PK/FK/check/reference/key/revision/hash/TTL validation, diff | wrong key, dangling FK/JSON reference, stale target, no mutation |
+| P05 | `L1_persistence/backup_journal` + `L2_domain/backup_coordination` | journal, OS/process lock, admission/quiesce/drain, recovery | 2 processes, request in flight, timeout/cancel, dead owner, restart recovery |
+| P06 | `L1_persistence/backup_restore` + `L2_domain/backup_restore_flow` | ordered DB replace, sidecar journal, refresh, idempotent receipt | DB/file/journal failures, disk/permission, crash, notify failure, log preservation |
+| P07 | `L4a_cli/cli_backup` | export/inspect/import dry-run/apply, envelope/exit mapping | in-process CLI, overwrite, confirmation, stale/idempotency/offline, redaction |
+| P08 | `L4b_http/http_backup` | bounded upload/download/preflight/apply/status, auth/CSRF/no-store | ASGI parity, origin/auth, body limit, filename/path, replay, cleanup |
+| P09 | UI storage/API adapter | exact browser key codec, server-first apply, local rollback | valid/unknown/corrupt/quota/user mismatch/session exclusion |
+| P10 | one backup UI component | export/inspect/preview/confirm/apply/result states | Vitest/build/Chromium desktop-mobile light-dark keyboard/focus |
+
+Atom names are implementation proposals; preserve responsibility/DAG and amend phase status if B1 requires a split. P01 adds no atom code.
+
+## 5. Failure points
+
+1. Archive checksum/format/path/ratio/entry bounds precede parse; no `extractall` or filesystem escape.
+2. DB snapshot and sidecar hashes are consistent; concurrent mutation yields conflict.
+3. Preflight mutates neither source state nor runtime and makes no network/OAuth calls.
+4. Lock covers admission and all writers; otherwise `offline_required`.
+5. DB commit and sidecar replace are not falsely described as atomic; journal recovers each crash boundary.
+6. Post-commit refresh/notify errors preserve `persisted=true` and separate runtime/browser status.
+7. Excluded log sentinels are absent from archive and unchanged at restore target.
+
+## 6. Version/coverage handoff
+
+P01 only changes Markdown, so no version bump. Later code changes follow `AGENTS.md` version/build/guard rules; P09/P10 follow `modern-web-guidance` and UI build rules. `complete` applies only to captured coverage; CLI/server-only reports browser `absent` or `not_available`.
+
+## 7. Kiểm chứng P01
+
+Đã đọc kế hoạch nguồn, `app/config.py`, schema DDL, `sqlite_tx`, `ui_users_store`, Tray config/key, UI storage writers, lifecycle và Operations guide. Đã phân loại trực tiếp 21 bảng, sidecar/runtime/log files và browser keys; không đọc/giải mã secret thật. Không sửa product code, UI, schema, DB live, key hoặc kế hoạch nguồn.
+
+Cần chạy docs-only checks trước bàn giao: `python.exe -m pytest -v tests/test_design_spec.py` và `git diff --check`, rồi review diff hai file. P01 không yêu cầu test backup chưa tồn tại; P02 tạo fixture codec.
+
+## 8. Chưa verify / không tuyên bố
+
+Chưa có archive codec/exporter/restore implementation, atom tests, CLI/HTTP route, browser adapter, UI component, crash injection, process lock thực tế, Chromium QA, cross-machine round-trip, key transfer, restart/rollout hay upstream/live verification. Đây là giới hạn của P01, không phải blocker contract; không tuyên bố backup/restore đã triển khai.
