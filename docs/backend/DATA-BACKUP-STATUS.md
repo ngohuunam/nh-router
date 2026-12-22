@@ -1,14 +1,14 @@
 # DATA-BACKUP-STATUS
 
-> **P02 — `APPROVED / CODEC COMPLETE`**
+> **P03 — `APPROVED / SNAPSHOT EXPORT COMPLETE`**
 > **Ngày:** 2026-12-23
 > **HEAD khảo sát:** `54db57c940cca55a19e27b1dfd417b5a9764066a`
-> **Version source hiện tại:** `0.9.24`
-> **Phạm vi ghi:** archive codec/fixtures/tests và tài liệu trạng thái/version đồng bộ
+> **Version source hiện tại:** `0.9.25`
+> **Phạm vi ghi:** exporter persistence, tests và tài liệu trạng thái/version đồng bộ
 
 ## 1. Kết luận pha
 
-P02 đã hoàn tất codec/container ZIP JSON v1 và validator bounded theo contract P01. Codec không truy cập DB, không thực thi SQL và không đưa raw DB/log vào archive. Không còn blocker trong phạm vi codec; P03 tiếp tục exporter read snapshot.
+P03 đã hoàn tất exporter logical snapshot trên codec P02. `collect_backup_snapshot` đọc đúng 13 bảng managed trong `read_transaction` và strict-parse hai sidecar; `export_backup` gọi ZIP codec chỉ sau khi read transaction đóng. Ciphertext được giữ nguyên. Missing/corrupt sidecar và schema có cột ngoài contract bị từ chối. P03 không ghi DB/file, không đọc bảng log, không export raw DB/WAL/SHM hoặc key.
 
 Đã xác minh source hiện tại có **21 SQLite tables**: **13 managed tables** được backup và **8 log/audit/schema tables** bị loại. Con số 16 bảng trong `docs/backend/ATOM-DEV-GUIDE.md` là lịch sử. `ui_users.json` và `tray_config.json` là sidecar managed; `.secret_key`, `daemon.json`, runtime cache/locks/PID, file log và artifact TokenRouter không portable.
 
@@ -80,3 +80,15 @@ Các kiểm tra bổ sung trước bàn giao: `npm run build` tại `ui/` đạt
 ## 8. Chưa verify / không tuyên bố
 
 P02 chưa triển khai exporter/persistence snapshot, staging/preflight, journal/coordination/restore, CLI/HTTP route, browser adapter, crash injection, process lock thực tế, Chromium QA, cross-machine round-trip, key transfer, restart/rollout hay upstream/live verification. Đây là phạm vi các pha P03+; codec bounded và fixture/test của P02 đã hoàn tất.
+
+## 7c. Kiểm chứng P03
+
+- `python -m pytest -q tests/atoms/test_L1_backup_snapshot.py tests/integration/test_backup_export.py` → `5 passed`.
+- `python -m pytest -q tests/atoms/test_L1_backup_snapshot.py tests/integration/test_backup_export.py tests/atoms/test_arch_guard.py tests/test_design_spec.py -k "not test_b10_ui_untouched"` → `29 passed, 1 deselected` (B10 loại vì version bump bắt buộc sửa tracked UI metadata).
+- Integration WAL: test mở và neo read snapshot trước khi writer commit; archive có row pre-write, DB nguồn có đủ row trước/sau, journal mode vẫn `wal`.
+- Bao phủ 13 entry DB, sidecar UI/Tray, ciphertext nguyên vẹn, marker log vắng trong payload bytes và toàn archive; log nguồn không đổi; sidecar thiếu/hỏng và cột managed lạ fail closed.
+- Atom `backup_snapshot/atom.py`: 231 dòng, trong B1 ≤250; archive encoding chạy sau khi transaction đóng. `npm run build` đạt `227 modules`, version `0.9.25` được nhúng trong artifact.
+
+## 8b. Chưa verify / không tuyên bố P03
+
+Chưa triển khai/verify staging, preflight, journal, restore, lock/admission/quiesce, CLI/HTTP, browser backup, crash recovery, process lock thật, cross-machine key transfer, live export hoặc rollout. Sidecar pair được phát hiện thay đổi qua hash đọc trước/sau; filesystem không cung cấp transaction chung với SQLite. Các bảo đảm online đồng bộ DB+sidecar vẫn phụ thuộc coordinator ở P05+.
