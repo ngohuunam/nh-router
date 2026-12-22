@@ -1,14 +1,14 @@
 # DATA-BACKUP-STATUS
 
-> **P01 — `APPROVED / DECISION COMPLETE`**
+> **P02 — `APPROVED / CODEC COMPLETE`**
 > **Ngày:** 2026-12-23
 > **HEAD khảo sát:** `54db57c940cca55a19e27b1dfd417b5a9764066a`
-> **Version source hiện tại:** `0.9.23`
-> **Phạm vi ghi:** chỉ `docs/backend/DATA-BACKUP-SPEC.md` và file này
+> **Version source hiện tại:** `0.9.24`
+> **Phạm vi ghi:** archive codec/fixtures/tests và tài liệu trạng thái/version đồng bộ
 
 ## 1. Kết luận pha
 
-P01 đã đóng inventory durable storage và chốt contract để P02 bắt đầu. Không còn `DRAFT` chặn triển khai trong archive format, key, logs, config/sidecar, compatibility, crash/lock, coverage hoặc version policy.
+P02 đã hoàn tất codec/container ZIP JSON v1 và validator bounded theo contract P01. Codec không truy cập DB, không thực thi SQL và không đưa raw DB/log vào archive. Không còn blocker trong phạm vi codec; P03 tiếp tục exporter read snapshot.
 
 Đã xác minh source hiện tại có **21 SQLite tables**: **13 managed tables** được backup và **8 log/audit/schema tables** bị loại. Con số 16 bảng trong `docs/backend/ATOM-DEV-GUIDE.md` là lịch sử. `ui_users.json` và `tray_config.json` là sidecar managed; `.secret_key`, `daemon.json`, runtime cache/locks/PID, file log và artifact TokenRouter không portable.
 
@@ -69,8 +69,14 @@ P01 only changes Markdown, so no version bump. Later code changes follow `AGENTS
 
 Đã đọc kế hoạch nguồn, `app/config.py`, schema DDL, `sqlite_tx`, `ui_users_store`, Tray config/key, UI storage writers, lifecycle và Operations guide. Đã phân loại trực tiếp 21 bảng, sidecar/runtime/log files và browser keys; không đọc/giải mã secret thật. Không sửa product code, UI, schema, DB live, key hoặc kế hoạch nguồn.
 
-Cần chạy docs-only checks trước bàn giao: `python.exe -m pytest -v tests/test_design_spec.py` và `git diff --check`, rồi review diff hai file. P01 không yêu cầu test backup chưa tồn tại; P02 tạo fixture codec.
+## 7b. Kiểm chứng P02
+
+- `python -m pytest -q tests/atoms/test_L0_backup_archive.py tests/atoms/test_arch_guard.py tests/test_design_spec.py -k "not test_b10_ui_untouched"` → `34 passed, 1 deselected` (B10 is intentionally excluded because the mandatory `0.9.24` version bump changes tracked `ui/` files).
+- Coverage: round-trip Unicode/empty, checksum/truncation, duplicate/path traversal/Windows alias/symlink, duplicate JSON/non-finite/future format, entry/ratio/nesting bounds; fixtures giả tại `tests/fixtures/backup/`.
+- Codec public API: `ArchiveLimits`, `BackupInspection`, `ArchiveError`, `encode_archive`, `inspect_archive`; reader không gọi `extractall`, không mở DB/network và chỉ nhận allowlist payload.
+
+Các kiểm tra bổ sung trước bàn giao: `npm run build` tại `ui/` đạt `227 modules`; `git diff --check` không có lỗi whitespace. `test_b10_ui_untouched` không dùng trong P02 vì package/version bump của phiên này là bắt buộc.
 
 ## 8. Chưa verify / không tuyên bố
 
-Chưa có archive codec/exporter/restore implementation, atom tests, CLI/HTTP route, browser adapter, UI component, crash injection, process lock thực tế, Chromium QA, cross-machine round-trip, key transfer, restart/rollout hay upstream/live verification. Đây là giới hạn của P01, không phải blocker contract; không tuyên bố backup/restore đã triển khai.
+P02 chưa triển khai exporter/persistence snapshot, staging/preflight, journal/coordination/restore, CLI/HTTP route, browser adapter, crash injection, process lock thực tế, Chromium QA, cross-machine round-trip, key transfer, restart/rollout hay upstream/live verification. Đây là phạm vi các pha P03+; codec bounded và fixture/test của P02 đã hoàn tất.
