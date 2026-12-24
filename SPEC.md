@@ -1,8 +1,30 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.9.23` (`v0.9.23-greenfield`)
+**Phiên bản:** `0.9.40` (`v0.9.29-greenfield`)
 
-**Cập nhật:** `2026-12-22`.
+**Cập nhật:** `2026-12-23`.
+
+**Bản vá 0.9.40.** P12 portable backup dùng POST same-origin để xuất ZIP không mật khẩu chứa API key/token đầy đủ, không chứa mật khẩu đăng nhập hoặc master key; UI hiển thị cảnh báo plaintext credentials. Bản legacy ciphertext vẫn yêu cầu cùng master key.
+
+**Bản vá 0.9.39.** Tách nút đóng thiết lập khỏi hàng câu hướng dẫn trong panel Kiểm tra tất cả model để nút không thể ép chữ sang cùng hàng ở màn hình hẹp; giữ Credential và các select nằm trong cùng một luồng dọc, không đổi preview/job.
+
+**Bản vá 0.9.38.** Panel Kiểm tra tất cả model trong Leg Inspector có nút đóng riêng; câu hướng dẫn giữ toàn bề ngang, native select/option dùng cỡ chữ đồng nhất với dropdown Dây. Tăng khoảng cách giữa đường viền và nội dung Chẩn đoán. Giữ luồng preview/job; tiếp tục giữ bố cục dọc và select co theo panel từ `0.9.37`.
+
+**Bản vá 0.9.35.** Nút **Kiểm tra dây** nằm trong header, chạy tự động cho toàn bộ leg kể cả leg tắt; trạng thái tổng hợp và indicator từng leg hiển thị ngay trên lane. P10 Sao lưu tiếp tục giữ nguyên.
+
+**Bản vá 0.9.31.** P09 thêm browser-storage allowlist cho full Web backup: payload schema/checksum, origin hash, per-key coverage và validator cho user state/theme/collapse/scripts/Logs presets. Browser state đi trong `browser/state.json`; server apply hoàn tất trước local restore, lỗi quota/corrupt được tách trạng thái và rollback key đã chạm.
+
+**Bản vá 0.9.30.** P08 thêm REST quản trị `/api/backup/export`, `/api/backup/preflight` và `/api/backup/apply`: UI admin cùng guard CSRF/origin, upload tối đa 256 MiB, token preflight gắn chính xác principal/actor/bytes/digest/target revision, restore qua core và process coordinator. Download dùng filename cố định/no-store; browser coverage `absent`, log đích được giữ nguyên.
+
+**Bản vá 0.9.29.** P07 thêm `nhctl backup export|inspect|import --dry-run|--apply` trên core backup dùng chung; export atomic/no-overwrite, apply bind digest + target revision và cần process lock. CLI báo browser coverage `absent`, giữ log và không in key/archive.
+
+**Bản vá 0.9.28.** P06 áp dụng restore 13 bảng managed và hai sidecar bằng recovery archive/journal, startup phục hồi rollback trước DB init; receipt tách persist/runtime refresh/recovery. Log/audit đích không bị thay thế.
+
+**Bản vá 0.9.27.** P05 thêm process lock theo DB, HTTP admission/drain, journal versioned bounded ghi atomic/fsync và startup fail closed với journal `prepared`/`applying`/`recovery_required`. Writer CLI/Tray/OAuth cũ chưa được chứng minh cùng tham gia; P06 phải chặn hoặc điều phối chúng.
+
+**Bản vá 0.9.26.** P04 thêm staging/preflight backup: validate key/schema/FK/JSON ownership references, target revision và entity diff qua SQLite tạm tin cậy; không sửa target hoặc gọi upstream.
+
+**Bản vá 0.9.24.** P02 thêm codec/container archive ZIP JSON v1 bounded với checksum, allowlist path/payload, giới hạn nén/giải nén, duplicate/symlink/future-format guards; không đọc raw DB hoặc thực thi SQL.
 
 **Bản vá 0.9.23.** Hoàn thiện model health check: planner đóng băng live/draft và occurrence chain; preview listing có giới hạn; job RAM có ownership/idempotency/quota; coordinator có limiter, deadline và cancellation; HTTP/CLI expose preview/start/status/cancel; Studio inline resume, progress, details và stale warning. Không ghi secret hoặc cập nhật routing health.
 

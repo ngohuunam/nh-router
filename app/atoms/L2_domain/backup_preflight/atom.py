@@ -38,6 +38,7 @@ class BackupPreflight:
     warnings: tuple[str, ...]
     log_preserved: bool
     rows: dict[str, tuple[dict[str, Any], ...]]
+    requires_same_key: bool = True
 
 
 def _revision(payloads: dict[str, bytes]) -> str:
@@ -126,9 +127,11 @@ def preflight_restore(source: Path | bytes, *, target_db: DbPath, data_dir: Path
             diff = {table: _table_diff(staged.rows[table], target_rows[table], keys[table])
                     for table in MANAGED_TABLES}
             coverage = dict(staged.manifest.get("coverage", {}))
+            portable = staged.manifest.get("requires_same_key") is False
+            warnings = (("plaintext_credentials", "destination_logs_preserved") if portable
+                        else ("requires_same_key", "destination_logs_preserved"))
             return BackupPreflight(staged.archive_sha256, revision, principal, time.time() + ttl_s,
-                                   coverage, diff, ("requires_same_key", "destination_logs_preserved"),
-                                   True, dict(staged.rows))
+                                   coverage, diff, warnings, True, dict(staged.rows), not portable)
     except ArchiveError as exc:
         raise PreflightError(exc.code, str(exc)) from exc
     except StagingError as exc:

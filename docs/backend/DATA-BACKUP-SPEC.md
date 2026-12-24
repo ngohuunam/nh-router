@@ -3,7 +3,7 @@
 > **Trạng thái:** `APPROVED / P01 DECISION COMPLETE`
 > **Ngày:** 2026-12-23
 > **HEAD khảo sát:** `54db57c940cca55a19e27b1dfd417b5a9764066a`
-> **nh-router:** `0.9.23`
+> **nh-router:** `0.9.40`
 > **Phạm vi:** hợp đồng export/import dữ liệu lâu bền, không chứa log
 
 Tài liệu này là nguồn hợp đồng cho các pha P02–P11 của
@@ -19,10 +19,10 @@ phải chữ ký hay bằng chứng archive đáng tin.
 | Định dạng | ZIP `deflate` chứa JSON UTF-8 versioned; không chứa raw `.db`, WAL, SHM, free pages, SQL, pickle, `eval` hay executable. Entry path là POSIX relative, `/` duy nhất. |
 | Archive version | `format_version: 1`; reader phải reject future major/unknown format, chỉ dùng adapter hữu hạn được đăng ký trong code. Không chạy DDL/SQL lấy từ archive. |
 | Phạm vi DB | Include 13 bảng allowlist ở §2. Exclude 8 bảng ở §3. Thiếu một bảng include, cột chưa phân loại hoặc entry bắt buộc là lỗi rõ ràng, không bỏ qua âm thầm. |
-| Secrets | Giữ ciphertext nguyên vẹn (`secret_ciphertext`, `oauth_refresh_ciphertext`, `token_ciphertext`) để phục hồi cùng master key. Không kèm `.secret_key`, env key, plaintext, key reveal log. Không re-encrypt/rotate key trong milestone này. |
+| Secrets | Mặc định giữ ciphertext nguyên vẹn để phục hồi cùng master key. Chế độ portable explicit (`POST`/`--portable`, `KEY_REVEAL`) thêm `secrets/credentials.json` với API key/OAuth refresh/client token plaintext theo allowlist, không kèm `.secret_key`, env key, master key hoặc mật khẩu đăng nhập; ZIP không có passphrase và phải cảnh báo người giữ tệp. |
 | Restore semantics | `replace` toàn bộ managed state trong archive, không merge và không tự sinh ID. Log/audit đích giữ nguyên. Archive rỗng hợp lệ và có nghĩa là xóa managed state sau khi preview/xác nhận rõ. |
 | Tính nhất quán | DB export đọc từ một read transaction/WAL snapshot. Sidecar phải có hash/revision trước-sau; concurrent mutation trả conflict/retry hữu hạn. Không hứa atomic giữa SQLite và nhiều file JSON. |
-| Quyền | Export/inspect/preflight/apply là control-plane admin/local CLI; client bearer và assistant không được gọi. Browser không được truyền server filesystem path. |
+| Quyền | Export legacy dùng catalog-read; portable export cần `Permission.KEY_REVEAL` + POST same-origin/CSRF/origin. Inspect/preflight/apply là control-plane admin/local CLI; client bearer và assistant không được gọi. Browser không được truyền server filesystem path. |
 | Online restore | Chỉ apply khi coordinator chứng minh được admission block + drain + lock liên tiến trình. Nếu không, trả `offline_required`/`conflict`; không tự kill/restart daemon. |
 | Logs | Không export/replace/xóa request, diagnostic, system, key-reveal hoặc file log. Audit event mới của thao tác quản trị được phép phát sinh sau commit nhưng không vào archive. |
 | Browser | Server archive không tự đọc browser. Web UI ghép payload allowlist của đúng origin/profile hiện tại; apply server trước, browser sau, có receipt partial riêng. |
@@ -84,7 +84,10 @@ chưa được phân loại.
 ### 2.3. Cột nhạy cảm
 
 `leg_credentials.secret_ciphertext`, `leg_credentials.oauth_refresh_ciphertext`
-và `clients.token_ciphertext` nằm trong payload DB dưới dạng ciphertext gốc.
+và `clients.token_ciphertext` nằm trong payload DB dưới dạng ciphertext gốc. Chỉ
+portable export explicit mới thêm `secrets/credentials.json` với mapping chính xác
+`{table,id,column,value}` cho các cột này; value chỉ tồn tại trong RAM/staging và
+được mã hóa lại bằng key đích trước khi tạo SQLite tạm.
 `token_hash`, `masked_value`, `key_fingerprint`, `oauth_email` chỉ là metadata
 theo schema và phải qua redaction/inspect policy; inspect/preview không trả giá
 trị secret hoặc ciphertext. Không đưa `request_logs.user_prompt`, error body,
@@ -298,7 +301,7 @@ adapter gọi core này, không có logic restore riêng.
 
 ### CLI/HTTP mapping
 
-* CLI: `nhctl backup export|inspect|import --dry-run|import --apply --json`;
+* CLI: `nhctl backup export|inspect|import --dry-run|import --apply --json`; `export --portable` yêu cầu `KEY_REVEAL` và chỉ dành cho kênh lưu trữ offline tin cậy;
   output theo envelope `ok/command/data/error/next_suggested_commands`, exit
   `0` OK, `2` validation, `3` not found, `4` conflict/lock/stale, `5` forbidden,
   `7` internal/recovery. Không truyền key qua argv/stdout.
@@ -314,7 +317,7 @@ adapter gọi core này, không có logic restore riêng.
 |---|---|---|
 | empty managed state | round-trip hợp lệ, row_count 0, không seed ngầm | P02/P03/P06 |
 | full logical DB | đủ 13 bảng, Unicode/null/int/finite float/order giữ nguyên | P03/P11 |
-| encrypted API/OAuth/client token | cùng key phục hồi ciphertext dùng được; wrong key bị chặn; không leak | P03/P04/P11 |
+| encrypted API/OAuth/client token | legacy cùng key phục hồi ciphertext dùng được; portable export re-key sang đích và đọc đúng plaintext giả; wrong key/thiếu mapping bị chặn; không leak | P03/P04/P11/P12 |
 | WAL + concurrent read/write | export từ snapshot đủ, source không mutate; concurrent sidecar trả conflict | P03 |
 | malformed JSON/duplicate key/nonfinite | reject, không thay bằng empty | P02/P03/P04 |
 | missing/corrupt `ui_users.json` | phân biệt missing/corrupt, không fallback rỗng khi export | P03/P04 |
@@ -351,5 +354,7 @@ config cần restart và offline requirement.
 Không upload tự động, không gọi upstream, không probe credential, không tự
 restart/kill daemon, không khôi phục registry/autostart/external Antigravity,
 không merge hai archive, không rotate key/passphrase, không xóa log để làm IDs
-“khớp”, không gửi secret trong stdout/SSE/HTTP/log/test artifact. Archive là
-backup portability có cùng-key, không phải encrypted export hay trusted package.
+“khớp”, không gửi secret trong stdout/SSE/log/test artifact (ngoại lệ có chủ đích là
+bytes ZIP portable được tải xuống sau `KEY_REVEAL`). Archive legacy là backup
+cùng-key; portable archive không mã hóa và không phải trusted package, nên phải
+coi như bản plaintext chứa credential và xóa/giữ kín sau khi chuyển.

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 340" role="img" aria-labelledby="title">
+  <title id="title">Bố cục Sao lưu: hai thẻ thao tác, xem trước và xác nhận tách biệt</title>
+  <rect x="1" y="1" width="758" height="338" rx="14" fill="#f1f5f9" stroke="#64748b"/>
+  <g fill="#fff" stroke="#64748b">
+    <rect x="20" y="74" width="350" height="84" rx="14"/>
+    <rect x="390" y="74" width="350" height="84" rx="14"/>
+    <rect x="20" y="178" width="720" height="142" rx="14"/>
+    <rect x="390" y="208" width="330" height="92" rx="14"/>
+  </g>
+  <g font-family="system-ui, sans-serif" font-size="16" fill="#0f172a">
+    <text x="20" y="32" font-size="22">Sao lưu và khôi phục</text>
+    <text x="20" y="57">Trạng thái thao tác</text>
+    <text x="38" y="105">Tạo bản sao lưu</text><text x="38" y="132">Phạm vi / Tải ZIP</text>
+    <text x="408" y="105">Kiểm tra archive</text><text x="408" y="132">Chọn ZIP để xem trước</text>
+    <text x="38" y="207">Xem trước</text><text x="38" y="236">Phạm vi / Thay đổi / Cảnh báo</text>
+    <text x="408" y="243">Dialog xác nhận thay dữ liệu</text>
+    <text x="408" y="274">Hủy · Xác nhận</text>
+  </g>
+</svg>

@@ -1,0 +1,782 @@
+[
+  {
+    "name": "1440-light-live",
+    "geometry": {
+      "box": {
+        "x": 1115,
+        "y": 702,
+        "right": 1393,
+        "bottom": 924,
+        "width": 278,
+        "height": 222
+      },
+      "children": [
+        {
+          "x": 1126,
+          "y": 713,
+          "right": 1382,
+          "bottom": 761,
+          "width": 256,
+          "height": 48
+        },
+        {
+          "x": 1126,
+          "y": 769,
+          "right": 1382,
+          "bottom": 835,
+          "width": 256,
+          "height": 66
+        },
+        {
+          "x": 1126,
+          "y": 843,
+          "right": 1382,
+          "bottom": 861,
+          "width": 256,
+          "height": 18
+        },
+        {
+          "x": 1126,
+          "y": 869,
+          "right": 1382,
+          "bottom": 913,
+          "width": 256,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 1126,
+        "y": 769,
+        "right": 1382,
+        "bottom": 835,
+        "width": 256,
+        "height": 66
+      },
+      "select": {
+        "x": 1126,
+        "y": 791,
+        "right": 1382,
+        "bottom": 835,
+        "width": 256,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "faults": []
+  },
+  {
+    "name": "1440-light-draft",
+    "geometry": {
+      "box": {
+        "x": 1115,
+        "y": 730,
+        "right": 1393,
+        "bottom": 1000,
+        "width": 278,
+        "height": 270
+      },
+      "children": [
+        {
+          "x": 1126,
+          "y": 741,
+          "right": 1382,
+          "bottom": 789,
+          "width": 256,
+          "height": 48
+        },
+        {
+          "x": 1126,
+          "y": 797,
+          "right": 1382,
+          "bottom": 863,
+          "width": 256,
+          "height": 66
+        },
+        {
+          "x": 1126,
+          "y": 871,
+          "right": 1382,
+          "bottom": 937,
+          "width": 256,
+          "height": 66
+        },
+        {
+          "x": 1126,
+          "y": 945,
+          "right": 1382,
+          "bottom": 989,
+          "width": 256,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 1126,
+        "y": 797,
+        "right": 1382,
+        "bottom": 863,
+        "width": 256,
+        "height": 66
+      },
+      "select": {
+        "x": 1126,
+        "y": 819,
+        "right": 1382,
+        "bottom": 863,
+        "width": 256,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "faults": []
+  },
+  {
+    "name": "1440-dark-live",
+    "geometry": {
+      "box": {
+        "x": 1115,
+        "y": 702,
+        "right": 1393,
+        "bottom": 924,
+        "width": 278,
+        "height": 222
+      },
+      "children": [
+        {
+          "x": 1126,
+          "y": 713,
+          "right": 1382,
+          "bottom": 761,
+          "width": 256,
+          "height": 48
+        },
+        {
+          "x": 1126,
+          "y": 769,
+          "right": 1382,
+          "bottom": 835,
+          "width": 256,
+          "height": 66
+        },
+        {
+          "x": 1126,
+          "y": 843,
+          "right": 1382,
+          "bottom": 861,
+          "width": 256,
+          "height": 18
+        },
+        {
+          "x": 1126,
+          "y": 869,
+          "right": 1382,
+          "bottom": 913,
+          "width": 256,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 1126,
+        "y": 769,
+        "right": 1382,
+        "bottom": 835,
+        "width": 256,
+        "height": 66
+      },
+      "select": {
+        "x": 1126,
+        "y": 791,
+        "right": 1382,
+        "bottom": 835,
+        "width": 256,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "faults": []
+  },
+  {
+    "name": "1440-dark-draft",
+    "geometry": {
+      "box": {
+        "x": 1115,
+        "y": 730,
+        "right": 1393,
+        "bottom": 1000,
+        "width": 278,
+        "height": 270
+      },
+      "children": [
+        {
+          "x": 1126,
+          "y": 741,
+          "right": 1382,
+          "bottom": 789,
+          "width": 256,
+          "height": 48
+        },
+        {
+          "x": 1126,
+          "y": 797,
+          "right": 1382,
+          "bottom": 863,
+          "width": 256,
+          "height": 66
+        },
+        {
+          "x": 1126,
+          "y": 871,
+          "right": 1382,
+          "bottom": 937,
+          "width": 256,
+          "height": 66
+        },
+        {
+          "x": 1126,
+          "y": 945,
+          "right": 1382,
+          "bottom": 989,
+          "width": 256,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 1126,
+        "y": 797,
+        "right": 1382,
+        "bottom": 863,
+        "width": 256,
+        "height": 66
+      },
+      "select": {
+        "x": 1126,
+        "y": 819,
+        "right": 1382,
+        "bottom": 863,
+        "width": 256,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "faults": []
+  },
+  {
+    "name": "390-light-live",
+    "geometry": {
+      "box": {
+        "x": 25,
+        "y": 540.5,
+        "right": 355,
+        "bottom": 738.5,
+        "width": 330,
+        "height": 198
+      },
+      "children": [
+        {
+          "x": 36,
+          "y": 551.5,
+          "right": 344,
+          "bottom": 575.5,
+          "width": 308,
+          "height": 24
+        },
+        {
+          "x": 36,
+          "y": 583.5,
+          "right": 344,
+          "bottom": 649.5,
+          "width": 308,
+          "height": 66
+        },
+        {
+          "x": 36,
+          "y": 657.5,
+          "right": 344,
+          "bottom": 675.5,
+          "width": 308,
+          "height": 18
+        },
+        {
+          "x": 36,
+          "y": 683.5,
+          "right": 344,
+          "bottom": 727.5,
+          "width": 308,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 36,
+        "y": 583.5,
+        "right": 344,
+        "bottom": 649.5,
+        "width": 308,
+        "height": 66
+      },
+      "select": {
+        "x": 36,
+        "y": 605.5,
+        "right": 344,
+        "bottom": 649.5,
+        "width": 308,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "faults": []
+  },
+  {
+    "name": "390-light-draft",
+    "geometry": {
+      "box": {
+        "x": 25,
+        "y": 492.5,
+        "right": 355,
+        "bottom": 738.5,
+        "width": 330,
+        "height": 246
+      },
+      "children": [
+        {
+          "x": 36,
+          "y": 503.5,
+          "right": 344,
+          "bottom": 527.5,
+          "width": 308,
+          "height": 24
+        },
+        {
+          "x": 36,
+          "y": 535.5,
+          "right": 344,
+          "bottom": 601.5,
+          "width": 308,
+          "height": 66
+        },
+        {
+          "x": 36,
+          "y": 609.5,
+          "right": 344,
+          "bottom": 675.5,
+          "width": 308,
+          "height": 66
+        },
+        {
+          "x": 36,
+          "y": 683.5,
+          "right": 344,
+          "bottom": 727.5,
+          "width": 308,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 36,
+        "y": 535.5,
+        "right": 344,
+        "bottom": 601.5,
+        "width": 308,
+        "height": 66
+      },
+      "select": {
+        "x": 36,
+        "y": 557.5,
+        "right": 344,
+        "bottom": 601.5,
+        "width": 308,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "faults": []
+  },
+  {
+    "name": "390-dark-live",
+    "geometry": {
+      "box": {
+        "x": 25,
+        "y": 540.5,
+        "right": 355,
+        "bottom": 738.5,
+        "width": 330,
+        "height": 198
+      },
+      "children": [
+        {
+          "x": 36,
+          "y": 551.5,
+          "right": 344,
+          "bottom": 575.5,
+          "width": 308,
+          "height": 24
+        },
+        {
+          "x": 36,
+          "y": 583.5,
+          "right": 344,
+          "bottom": 649.5,
+          "width": 308,
+          "height": 66
+        },
+        {
+          "x": 36,
+          "y": 657.5,
+          "right": 344,
+          "bottom": 675.5,
+          "width": 308,
+          "height": 18
+        },
+        {
+          "x": 36,
+          "y": 683.5,
+          "right": 344,
+          "bottom": 727.5,
+          "width": 308,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 36,
+        "y": 583.5,
+        "right": 344,
+        "bottom": 649.5,
+        "width": 308,
+        "height": 66
+      },
+      "select": {
+        "x": 36,
+        "y": 605.5,
+        "right": 344,
+        "bottom": 649.5,
+        "width": 308,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "faults": []
+  },
+  {
+    "name": "390-dark-draft",
+    "geometry": {
+      "box": {
+        "x": 25,
+        "y": 492.5,
+        "right": 355,
+        "bottom": 738.5,
+        "width": 330,
+        "height": 246
+      },
+      "children": [
+        {
+          "x": 36,
+          "y": 503.5,
+          "right": 344,
+          "bottom": 527.5,
+          "width": 308,
+          "height": 24
+        },
+        {
+          "x": 36,
+          "y": 535.5,
+          "right": 344,
+          "bottom": 601.5,
+          "width": 308,
+          "height": 66
+        },
+        {
+          "x": 36,
+          "y": 609.5,
+          "right": 344,
+          "bottom": 675.5,
+          "width": 308,
+          "height": 66
+        },
+        {
+          "x": 36,
+          "y": 683.5,
+          "right": 344,
+          "bottom": 727.5,
+          "width": 308,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 36,
+        "y": 535.5,
+        "right": 344,
+        "bottom": 601.5,
+        "width": 308,
+        "height": 66
+      },
+      "select": {
+        "x": 36,
+        "y": 557.5,
+        "right": 344,
+        "bottom": 601.5,
+        "width": 308,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "faults": []
+  },
+  {
+    "name": "320-light-live",
+    "geometry": {
+      "box": {
+        "x": 25,
+        "y": 516.5,
+        "right": 285,
+        "bottom": 738.5,
+        "width": 260,
+        "height": 222
+      },
+      "children": [
+        {
+          "x": 36,
+          "y": 527.5,
+          "right": 274,
+          "bottom": 575.5,
+          "width": 238,
+          "height": 48
+        },
+        {
+          "x": 36,
+          "y": 583.5,
+          "right": 274,
+          "bottom": 649.5,
+          "width": 238,
+          "height": 66
+        },
+        {
+          "x": 36,
+          "y": 657.5,
+          "right": 274,
+          "bottom": 675.5,
+          "width": 238,
+          "height": 18
+        },
+        {
+          "x": 36,
+          "y": 683.5,
+          "right": 274,
+          "bottom": 727.5,
+          "width": 238,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 36,
+        "y": 583.5,
+        "right": 274,
+        "bottom": 649.5,
+        "width": 238,
+        "height": 66
+      },
+      "select": {
+        "x": 36,
+        "y": 605.5,
+        "right": 274,
+        "bottom": 649.5,
+        "width": 238,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "faults": []
+  },
+  {
+    "name": "320-light-draft",
+    "geometry": {
+      "box": {
+        "x": 25,
+        "y": 468.5,
+        "right": 285,
+        "bottom": 738.5,
+        "width": 260,
+        "height": 270
+      },
+      "children": [
+        {
+          "x": 36,
+          "y": 479.5,
+          "right": 274,
+          "bottom": 527.5,
+          "width": 238,
+          "height": 48
+        },
+        {
+          "x": 36,
+          "y": 535.5,
+          "right": 274,
+          "bottom": 601.5,
+          "width": 238,
+          "height": 66
+        },
+        {
+          "x": 36,
+          "y": 609.5,
+          "right": 274,
+          "bottom": 675.5,
+          "width": 238,
+          "height": 66
+        },
+        {
+          "x": 36,
+          "y": 683.5,
+          "right": 274,
+          "bottom": 727.5,
+          "width": 238,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 36,
+        "y": 535.5,
+        "right": 274,
+        "bottom": 601.5,
+        "width": 238,
+        "height": 66
+      },
+      "select": {
+        "x": 36,
+        "y": 557.5,
+        "right": 274,
+        "bottom": 601.5,
+        "width": 238,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "faults": []
+  },
+  {
+    "name": "320-dark-live",
+    "geometry": {
+      "box": {
+        "x": 25,
+        "y": 516.5,
+        "right": 285,
+        "bottom": 738.5,
+        "width": 260,
+        "height": 222
+      },
+      "children": [
+        {
+          "x": 36,
+          "y": 527.5,
+          "right": 274,
+          "bottom": 575.5,
+          "width": 238,
+          "height": 48
+        },
+        {
+          "x": 36,
+          "y": 583.5,
+          "right": 274,
+          "bottom": 649.5,
+          "width": 238,
+          "height": 66
+        },
+        {
+          "x": 36,
+          "y": 657.5,
+          "right": 274,
+          "bottom": 675.5,
+          "width": 238,
+          "height": 18
+        },
+        {
+          "x": 36,
+          "y": 683.5,
+          "right": 274,
+          "bottom": 727.5,
+          "width": 238,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 36,
+        "y": 583.5,
+        "right": 274,
+        "bottom": 649.5,
+        "width": 238,
+        "height": 66
+      },
+      "select": {
+        "x": 36,
+        "y": 605.5,
+        "right": 274,
+        "bottom": 649.5,
+        "width": 238,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "faults": []
+  },
+  {
+    "name": "320-dark-draft",
+    "geometry": {
+      "box": {
+        "x": 25,
+        "y": 468.5,
+        "right": 285,
+        "bottom": 738.5,
+        "width": 260,
+        "height": 270
+      },
+      "children": [
+        {
+          "x": 36,
+          "y": 479.5,
+          "right": 274,
+          "bottom": 527.5,
+          "width": 238,
+          "height": 48
+        },
+        {
+          "x": 36,
+          "y": 535.5,
+          "right": 274,
+          "bottom": 601.5,
+          "width": 238,
+          "height": 66
+        },
+        {
+          "x": 36,
+          "y": 609.5,
+          "right": 274,
+          "bottom": 675.5,
+          "width": 238,
+          "height": 66
+        },
+        {
+          "x": 36,
+          "y": 683.5,
+          "right": 274,
+          "bottom": 727.5,
+          "width": 238,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 36,
+        "y": 535.5,
+        "right": 274,
+        "bottom": 601.5,
+        "width": 238,
+        "height": 66
+      },
+      "select": {
+        "x": 36,
+        "y": 557.5,
+        "right": 274,
+        "bottom": 601.5,
+        "width": 238,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "faults": []
+  }
+]

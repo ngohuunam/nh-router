@@ -25,7 +25,7 @@ def _validate(record: object) -> dict[str, Any]:
     if not isinstance(record, dict) or type(record.get("version")) is not int or record["version"] != 1:
         raise JournalError("Backup journal format is invalid")
     required = {"version", "operation_id", "archive_sha256", "target_revision", "principal_id", "updated_at", "state"}
-    allowed = required | {"recovery_reason"}
+    allowed = required | {"recovery_reason", "recovery_archive"}
     if not required.issubset(record) or not set(record).issubset(allowed):
         raise JournalError("Backup journal fields or state are invalid")
     if not isinstance(record["state"], str) or record["state"] not in JOURNAL_STATES:
@@ -34,6 +34,11 @@ def _validate(record: object) -> dict[str, Any]:
         value = record[field]
         if not isinstance(value, str) or not value or len(value) > 256 or any(ord(c) < 32 for c in value):
             raise JournalError("Backup journal metadata is invalid")
+    if "recovery_archive" in record:
+        name = record["recovery_archive"]
+        if (not isinstance(name, str) or not name.startswith("backup-recovery-")
+                or Path(name).name != name or len(name) > 240):
+            raise JournalError("Backup journal recovery reference is invalid")
     if (not isinstance(record["updated_at"], (int, float)) or isinstance(record["updated_at"], bool)
             or not math.isfinite(record["updated_at"])):
         raise JournalError("Backup journal timestamp is invalid")

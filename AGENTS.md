@@ -1,6 +1,6 @@
 # AGENTS.md — Quy Chuẩn Làm Việc Cho AI Agents Trong `nh-router`
 
-**Hiện hành `0.9.23` (2026-12-22).** Hoàn thiện kiểm tra sức khỏe model qua preview/run/poll/cancel inline ở Routing Studio và CLI; probe/listing dùng limiter chung, hợp đồng preview/job có ownership, quota và stale checks. Giữ thao tác kiểm tra một model hiện tại.
+**Hiện hành `0.9.40` (2026-12-23).** P12 portable backup xuất ZIP không mật khẩu qua POST same-origin với API key/token đầy đủ và cảnh báo plaintext credentials; không chứa mật khẩu đăng nhập/master key. Panel Kiểm tra tất cả model, nút kiểm tra dây và P10 Sao lưu giữ nguyên.
 
 **Bản trước `0.9.19` (2026-12-22).** `L1_persistence/model_check_job_store` lưu preview/job RAM có ownership, revision, TTL, quota, idempotency và bản sao bất biến; không lưu secret hoặc dùng DB. [Hợp đồng](app/atoms/L1_persistence/model_check_job_store/ATOM.md). P02 planner live/draft và occurrence chain giữ nguyên.
 

@@ -58,15 +58,27 @@ def test_future_producer_is_rejected(tmp_path: Path, monkeypatch) -> None:
     assert error.value.code == "unsupported_schema"
 
 
-def test_missing_target_sidecar_is_rejected_without_database_write(tmp_path: Path, monkeypatch) -> None:
+def test_missing_target_sidecar_uses_runtime_default_without_database_write(tmp_path: Path, monkeypatch) -> None:
     key = generate_aead_key()
     monkeypatch.setenv("NH_ROUTER_SECRET_KEY", key)
     source_db, source_data = _sources(tmp_path, "source")
     target_db, target_data = _sources(tmp_path, "target")
     before = target_db.read_bytes()
     (target_data / "tray_config.json").unlink()
-    with pytest.raises(PreflightError) as error:
-        preflight_restore(export_backup(source_db, source_data), target_db=target_db,
-                          data_dir=target_data, key=key)
-    assert error.value.code == "sidecar_missing"
+    result = preflight_restore(export_backup(source_db, source_data), target_db=target_db,
+                               data_dir=target_data, key=key)
+    assert result.log_preserved is True
+    assert not (target_data / "tray_config.json").exists()
     assert target_db.read_bytes() == before
+
+
+def test_portable_preflight_derives_key_mode_and_plaintext_warning_from_manifest(tmp_path: Path, monkeypatch) -> None:
+    key = generate_aead_key()
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", key)
+    source_db, source_data = _sources(tmp_path, "source-portable")
+    target_db, target_data = _sources(tmp_path, "target-portable")
+    archive = export_backup(source_db, source_data, portable=True, key=key)
+    result = preflight_restore(archive, target_db=target_db, data_dir=target_data, key=key)
+    assert result.requires_same_key is False
+    assert "plaintext_credentials" in result.warnings
+    assert "requires_same_key" not in result.warnings

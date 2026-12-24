@@ -1,0 +1,70 @@
+[
+  {
+    "name": "1440-light-live",
+    "geometry": {
+      "box": {
+        "x": 1115,
+        "y": 702,
+        "right": 1393,
+        "bottom": 882,
+        "width": 278,
+        "height": 180
+      },
+      "children": [
+        {
+          "x": 1126,
+          "y": 713,
+          "right": 1382,
+          "bottom": 761,
+          "width": 256,
+          "height": 48
+        },
+        {
+          "x": 1126,
+          "y": 769,
+          "right": 1250,
+          "bottom": 835,
+          "width": 124,
+          "height": 66
+        },
+        {
+          "x": 1258,
+          "y": 799,
+          "right": 1382,
+          "bottom": 835,
+          "width": 124,
+          "height": 36
+        },
+        {
+          "x": 1126,
+          "y": 843,
+          "right": 1250,
+          "bottom": 871,
+          "width": 124,
+          "height": 28
+        }
+      ],
+      "field": {
+        "x": 1126,
+        "y": 769,
+        "right": 1250,
+        "bottom": 835,
+        "width": 124,
+        "height": 66
+      },
+      "select": {
+        "x": 1126,
+        "y": 791,
+        "right": 1553,
+        "bottom": 835,
+        "width": 427,
+        "height": 44
+      },
+      "selectMin": "auto"
+    },
+    "faults": [
+      "Các trường/hướng dẫn chồng hàng",
+      "Select tràn khỏi trường Credential"
+    ]
+  }
+]

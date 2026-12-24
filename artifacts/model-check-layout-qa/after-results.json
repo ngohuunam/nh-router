@@ -1,0 +1,1370 @@
+[
+  {
+    "name": "1440-light-live",
+    "geometry": {
+      "box": {
+        "x": 1115,
+        "y": 714,
+        "right": 1393,
+        "bottom": 992,
+        "width": 278,
+        "height": 278
+      },
+      "children": [
+        {
+          "x": 1128,
+          "y": 727,
+          "right": 1380,
+          "bottom": 775,
+          "width": 252,
+          "height": 48
+        },
+        {
+          "x": 1128,
+          "y": 783,
+          "right": 1380,
+          "bottom": 827,
+          "width": 252,
+          "height": 44
+        },
+        {
+          "x": 1128,
+          "y": 835,
+          "right": 1380,
+          "bottom": 901,
+          "width": 252,
+          "height": 66
+        },
+        {
+          "x": 1128,
+          "y": 909,
+          "right": 1380,
+          "bottom": 927,
+          "width": 252,
+          "height": 18
+        },
+        {
+          "x": 1128,
+          "y": 935,
+          "right": 1380,
+          "bottom": 979,
+          "width": 252,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 1128,
+        "y": 835,
+        "right": 1380,
+        "bottom": 901,
+        "width": 252,
+        "height": 66
+      },
+      "select": {
+        "x": 1128,
+        "y": 857,
+        "right": 1380,
+        "bottom": 901,
+        "width": 252,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "layout": {
+      "introLines": 2,
+      "introFullWidth": true,
+      "closeOnOwnRow": true,
+      "closeHeight": 44,
+      "chainFont": [
+        "Inter, system-ui, sans-serif",
+        "13px",
+        "400",
+        "normal"
+      ],
+      "selectFonts": [
+        [
+          "Inter, system-ui, sans-serif",
+          "13px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "13px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "13px",
+          "400",
+          "normal"
+        ]
+      ]
+    },
+    "faults": []
+  },
+  {
+    "name": "1440-light-draft",
+    "geometry": {
+      "box": {
+        "x": 1115,
+        "y": 674,
+        "right": 1393,
+        "bottom": 1000,
+        "width": 278,
+        "height": 326
+      },
+      "children": [
+        {
+          "x": 1128,
+          "y": 687,
+          "right": 1380,
+          "bottom": 735,
+          "width": 252,
+          "height": 48
+        },
+        {
+          "x": 1128,
+          "y": 743,
+          "right": 1380,
+          "bottom": 787,
+          "width": 252,
+          "height": 44
+        },
+        {
+          "x": 1128,
+          "y": 795,
+          "right": 1380,
+          "bottom": 861,
+          "width": 252,
+          "height": 66
+        },
+        {
+          "x": 1128,
+          "y": 869,
+          "right": 1380,
+          "bottom": 935,
+          "width": 252,
+          "height": 66
+        },
+        {
+          "x": 1128,
+          "y": 943,
+          "right": 1380,
+          "bottom": 987,
+          "width": 252,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 1128,
+        "y": 795,
+        "right": 1380,
+        "bottom": 861,
+        "width": 252,
+        "height": 66
+      },
+      "select": {
+        "x": 1128,
+        "y": 817,
+        "right": 1380,
+        "bottom": 861,
+        "width": 252,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "layout": {
+      "introLines": 2,
+      "introFullWidth": true,
+      "closeOnOwnRow": true,
+      "closeHeight": 44,
+      "chainFont": [
+        "Inter, system-ui, sans-serif",
+        "13px",
+        "400",
+        "normal"
+      ],
+      "selectFonts": [
+        [
+          "Inter, system-ui, sans-serif",
+          "13px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "13px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "13px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "13px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "13px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "13px",
+          "400",
+          "normal"
+        ]
+      ]
+    },
+    "faults": []
+  },
+  {
+    "name": "1440-dark-live",
+    "geometry": {
+      "box": {
+        "x": 1115,
+        "y": 714,
+        "right": 1393,
+        "bottom": 992,
+        "width": 278,
+        "height": 278
+      },
+      "children": [
+        {
+          "x": 1128,
+          "y": 727,
+          "right": 1380,
+          "bottom": 775,
+          "width": 252,
+          "height": 48
+        },
+        {
+          "x": 1128,
+          "y": 783,
+          "right": 1380,
+          "bottom": 827,
+          "width": 252,
+          "height": 44
+        },
+        {
+          "x": 1128,
+          "y": 835,
+          "right": 1380,
+          "bottom": 901,
+          "width": 252,
+          "height": 66
+        },
+        {
+          "x": 1128,
+          "y": 909,
+          "right": 1380,
+          "bottom": 927,
+          "width": 252,
+          "height": 18
+        },
+        {
+          "x": 1128,
+          "y": 935,
+          "right": 1380,
+          "bottom": 979,
+          "width": 252,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 1128,
+        "y": 835,
+        "right": 1380,
+        "bottom": 901,
+        "width": 252,
+        "height": 66
+      },
+      "select": {
+        "x": 1128,
+        "y": 857,
+        "right": 1380,
+        "bottom": 901,
+        "width": 252,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "layout": {
+      "introLines": 2,
+      "introFullWidth": true,
+      "closeOnOwnRow": true,
+      "closeHeight": 44,
+      "chainFont": [
+        "Inter, system-ui, sans-serif",
+        "13px",
+        "400",
+        "normal"
+      ],
+      "selectFonts": [
+        [
+          "Inter, system-ui, sans-serif",
+          "13px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "13px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "13px",
+          "400",
+          "normal"
+        ]
+      ]
+    },
+    "faults": []
+  },
+  {
+    "name": "1440-dark-draft",
+    "geometry": {
+      "box": {
+        "x": 1115,
+        "y": 674,
+        "right": 1393,
+        "bottom": 1000,
+        "width": 278,
+        "height": 326
+      },
+      "children": [
+        {
+          "x": 1128,
+          "y": 687,
+          "right": 1380,
+          "bottom": 735,
+          "width": 252,
+          "height": 48
+        },
+        {
+          "x": 1128,
+          "y": 743,
+          "right": 1380,
+          "bottom": 787,
+          "width": 252,
+          "height": 44
+        },
+        {
+          "x": 1128,
+          "y": 795,
+          "right": 1380,
+          "bottom": 861,
+          "width": 252,
+          "height": 66
+        },
+        {
+          "x": 1128,
+          "y": 869,
+          "right": 1380,
+          "bottom": 935,
+          "width": 252,
+          "height": 66
+        },
+        {
+          "x": 1128,
+          "y": 943,
+          "right": 1380,
+          "bottom": 987,
+          "width": 252,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 1128,
+        "y": 795,
+        "right": 1380,
+        "bottom": 861,
+        "width": 252,
+        "height": 66
+      },
+      "select": {
+        "x": 1128,
+        "y": 817,
+        "right": 1380,
+        "bottom": 861,
+        "width": 252,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "layout": {
+      "introLines": 2,
+      "introFullWidth": true,
+      "closeOnOwnRow": true,
+      "closeHeight": 44,
+      "chainFont": [
+        "Inter, system-ui, sans-serif",
+        "13px",
+        "400",
+        "normal"
+      ],
+      "selectFonts": [
+        [
+          "Inter, system-ui, sans-serif",
+          "13px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "13px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "13px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "13px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "13px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "13px",
+          "400",
+          "normal"
+        ]
+      ]
+    },
+    "faults": []
+  },
+  {
+    "name": "390-light-live",
+    "geometry": {
+      "box": {
+        "x": 25,
+        "y": 484.5,
+        "right": 355,
+        "bottom": 738.5,
+        "width": 330,
+        "height": 254
+      },
+      "children": [
+        {
+          "x": 38,
+          "y": 497.5,
+          "right": 342,
+          "bottom": 521.5,
+          "width": 304,
+          "height": 24
+        },
+        {
+          "x": 38,
+          "y": 529.5,
+          "right": 342,
+          "bottom": 573.5,
+          "width": 304,
+          "height": 44
+        },
+        {
+          "x": 38,
+          "y": 581.5,
+          "right": 342,
+          "bottom": 647.5,
+          "width": 304,
+          "height": 66
+        },
+        {
+          "x": 38,
+          "y": 655.5,
+          "right": 342,
+          "bottom": 673.5,
+          "width": 304,
+          "height": 18
+        },
+        {
+          "x": 38,
+          "y": 681.5,
+          "right": 342,
+          "bottom": 725.5,
+          "width": 304,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 38,
+        "y": 581.5,
+        "right": 342,
+        "bottom": 647.5,
+        "width": 304,
+        "height": 66
+      },
+      "select": {
+        "x": 38,
+        "y": 603.5,
+        "right": 342,
+        "bottom": 647.5,
+        "width": 304,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "layout": {
+      "introLines": 1,
+      "introFullWidth": true,
+      "closeOnOwnRow": true,
+      "closeHeight": 44,
+      "chainFont": [
+        "Inter, system-ui, sans-serif",
+        "16px",
+        "400",
+        "normal"
+      ],
+      "selectFonts": [
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ]
+      ]
+    },
+    "faults": []
+  },
+  {
+    "name": "390-light-draft",
+    "geometry": {
+      "box": {
+        "x": 25,
+        "y": 436.5,
+        "right": 355,
+        "bottom": 738.5,
+        "width": 330,
+        "height": 302
+      },
+      "children": [
+        {
+          "x": 38,
+          "y": 449.5,
+          "right": 342,
+          "bottom": 473.5,
+          "width": 304,
+          "height": 24
+        },
+        {
+          "x": 38,
+          "y": 481.5,
+          "right": 342,
+          "bottom": 525.5,
+          "width": 304,
+          "height": 44
+        },
+        {
+          "x": 38,
+          "y": 533.5,
+          "right": 342,
+          "bottom": 599.5,
+          "width": 304,
+          "height": 66
+        },
+        {
+          "x": 38,
+          "y": 607.5,
+          "right": 342,
+          "bottom": 673.5,
+          "width": 304,
+          "height": 66
+        },
+        {
+          "x": 38,
+          "y": 681.5,
+          "right": 342,
+          "bottom": 725.5,
+          "width": 304,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 38,
+        "y": 533.5,
+        "right": 342,
+        "bottom": 599.5,
+        "width": 304,
+        "height": 66
+      },
+      "select": {
+        "x": 38,
+        "y": 555.5,
+        "right": 342,
+        "bottom": 599.5,
+        "width": 304,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "layout": {
+      "introLines": 1,
+      "introFullWidth": true,
+      "closeOnOwnRow": true,
+      "closeHeight": 44,
+      "chainFont": [
+        "Inter, system-ui, sans-serif",
+        "16px",
+        "400",
+        "normal"
+      ],
+      "selectFonts": [
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ]
+      ]
+    },
+    "faults": []
+  },
+  {
+    "name": "390-dark-live",
+    "geometry": {
+      "box": {
+        "x": 25,
+        "y": 484.5,
+        "right": 355,
+        "bottom": 738.5,
+        "width": 330,
+        "height": 254
+      },
+      "children": [
+        {
+          "x": 38,
+          "y": 497.5,
+          "right": 342,
+          "bottom": 521.5,
+          "width": 304,
+          "height": 24
+        },
+        {
+          "x": 38,
+          "y": 529.5,
+          "right": 342,
+          "bottom": 573.5,
+          "width": 304,
+          "height": 44
+        },
+        {
+          "x": 38,
+          "y": 581.5,
+          "right": 342,
+          "bottom": 647.5,
+          "width": 304,
+          "height": 66
+        },
+        {
+          "x": 38,
+          "y": 655.5,
+          "right": 342,
+          "bottom": 673.5,
+          "width": 304,
+          "height": 18
+        },
+        {
+          "x": 38,
+          "y": 681.5,
+          "right": 342,
+          "bottom": 725.5,
+          "width": 304,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 38,
+        "y": 581.5,
+        "right": 342,
+        "bottom": 647.5,
+        "width": 304,
+        "height": 66
+      },
+      "select": {
+        "x": 38,
+        "y": 603.5,
+        "right": 342,
+        "bottom": 647.5,
+        "width": 304,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "layout": {
+      "introLines": 1,
+      "introFullWidth": true,
+      "closeOnOwnRow": true,
+      "closeHeight": 44,
+      "chainFont": [
+        "Inter, system-ui, sans-serif",
+        "16px",
+        "400",
+        "normal"
+      ],
+      "selectFonts": [
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ]
+      ]
+    },
+    "faults": []
+  },
+  {
+    "name": "390-dark-draft",
+    "geometry": {
+      "box": {
+        "x": 25,
+        "y": 436.5,
+        "right": 355,
+        "bottom": 738.5,
+        "width": 330,
+        "height": 302
+      },
+      "children": [
+        {
+          "x": 38,
+          "y": 449.5,
+          "right": 342,
+          "bottom": 473.5,
+          "width": 304,
+          "height": 24
+        },
+        {
+          "x": 38,
+          "y": 481.5,
+          "right": 342,
+          "bottom": 525.5,
+          "width": 304,
+          "height": 44
+        },
+        {
+          "x": 38,
+          "y": 533.5,
+          "right": 342,
+          "bottom": 599.5,
+          "width": 304,
+          "height": 66
+        },
+        {
+          "x": 38,
+          "y": 607.5,
+          "right": 342,
+          "bottom": 673.5,
+          "width": 304,
+          "height": 66
+        },
+        {
+          "x": 38,
+          "y": 681.5,
+          "right": 342,
+          "bottom": 725.5,
+          "width": 304,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 38,
+        "y": 533.5,
+        "right": 342,
+        "bottom": 599.5,
+        "width": 304,
+        "height": 66
+      },
+      "select": {
+        "x": 38,
+        "y": 555.5,
+        "right": 342,
+        "bottom": 599.5,
+        "width": 304,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "layout": {
+      "introLines": 1,
+      "introFullWidth": true,
+      "closeOnOwnRow": true,
+      "closeHeight": 44,
+      "chainFont": [
+        "Inter, system-ui, sans-serif",
+        "16px",
+        "400",
+        "normal"
+      ],
+      "selectFonts": [
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ]
+      ]
+    },
+    "faults": []
+  },
+  {
+    "name": "320-light-live",
+    "geometry": {
+      "box": {
+        "x": 25,
+        "y": 460.5,
+        "right": 285,
+        "bottom": 738.5,
+        "width": 260,
+        "height": 278
+      },
+      "children": [
+        {
+          "x": 38,
+          "y": 473.5,
+          "right": 272,
+          "bottom": 521.5,
+          "width": 234,
+          "height": 48
+        },
+        {
+          "x": 38,
+          "y": 529.5,
+          "right": 272,
+          "bottom": 573.5,
+          "width": 234,
+          "height": 44
+        },
+        {
+          "x": 38,
+          "y": 581.5,
+          "right": 272,
+          "bottom": 647.5,
+          "width": 234,
+          "height": 66
+        },
+        {
+          "x": 38,
+          "y": 655.5,
+          "right": 272,
+          "bottom": 673.5,
+          "width": 234,
+          "height": 18
+        },
+        {
+          "x": 38,
+          "y": 681.5,
+          "right": 272,
+          "bottom": 725.5,
+          "width": 234,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 38,
+        "y": 581.5,
+        "right": 272,
+        "bottom": 647.5,
+        "width": 234,
+        "height": 66
+      },
+      "select": {
+        "x": 38,
+        "y": 603.5,
+        "right": 272,
+        "bottom": 647.5,
+        "width": 234,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "layout": {
+      "introLines": 2,
+      "introFullWidth": true,
+      "closeOnOwnRow": true,
+      "closeHeight": 44,
+      "chainFont": [
+        "Inter, system-ui, sans-serif",
+        "16px",
+        "400",
+        "normal"
+      ],
+      "selectFonts": [
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ]
+      ]
+    },
+    "faults": []
+  },
+  {
+    "name": "320-light-draft",
+    "geometry": {
+      "box": {
+        "x": 25,
+        "y": 412.5,
+        "right": 285,
+        "bottom": 738.5,
+        "width": 260,
+        "height": 326
+      },
+      "children": [
+        {
+          "x": 38,
+          "y": 425.5,
+          "right": 272,
+          "bottom": 473.5,
+          "width": 234,
+          "height": 48
+        },
+        {
+          "x": 38,
+          "y": 481.5,
+          "right": 272,
+          "bottom": 525.5,
+          "width": 234,
+          "height": 44
+        },
+        {
+          "x": 38,
+          "y": 533.5,
+          "right": 272,
+          "bottom": 599.5,
+          "width": 234,
+          "height": 66
+        },
+        {
+          "x": 38,
+          "y": 607.5,
+          "right": 272,
+          "bottom": 673.5,
+          "width": 234,
+          "height": 66
+        },
+        {
+          "x": 38,
+          "y": 681.5,
+          "right": 272,
+          "bottom": 725.5,
+          "width": 234,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 38,
+        "y": 533.5,
+        "right": 272,
+        "bottom": 599.5,
+        "width": 234,
+        "height": 66
+      },
+      "select": {
+        "x": 38,
+        "y": 555.5,
+        "right": 272,
+        "bottom": 599.5,
+        "width": 234,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "layout": {
+      "introLines": 2,
+      "introFullWidth": true,
+      "closeOnOwnRow": true,
+      "closeHeight": 44,
+      "chainFont": [
+        "Inter, system-ui, sans-serif",
+        "16px",
+        "400",
+        "normal"
+      ],
+      "selectFonts": [
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ]
+      ]
+    },
+    "faults": []
+  },
+  {
+    "name": "320-dark-live",
+    "geometry": {
+      "box": {
+        "x": 25,
+        "y": 460.5,
+        "right": 285,
+        "bottom": 738.5,
+        "width": 260,
+        "height": 278
+      },
+      "children": [
+        {
+          "x": 38,
+          "y": 473.5,
+          "right": 272,
+          "bottom": 521.5,
+          "width": 234,
+          "height": 48
+        },
+        {
+          "x": 38,
+          "y": 529.5,
+          "right": 272,
+          "bottom": 573.5,
+          "width": 234,
+          "height": 44
+        },
+        {
+          "x": 38,
+          "y": 581.5,
+          "right": 272,
+          "bottom": 647.5,
+          "width": 234,
+          "height": 66
+        },
+        {
+          "x": 38,
+          "y": 655.5,
+          "right": 272,
+          "bottom": 673.5,
+          "width": 234,
+          "height": 18
+        },
+        {
+          "x": 38,
+          "y": 681.5,
+          "right": 272,
+          "bottom": 725.5,
+          "width": 234,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 38,
+        "y": 581.5,
+        "right": 272,
+        "bottom": 647.5,
+        "width": 234,
+        "height": 66
+      },
+      "select": {
+        "x": 38,
+        "y": 603.5,
+        "right": 272,
+        "bottom": 647.5,
+        "width": 234,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "layout": {
+      "introLines": 2,
+      "introFullWidth": true,
+      "closeOnOwnRow": true,
+      "closeHeight": 44,
+      "chainFont": [
+        "Inter, system-ui, sans-serif",
+        "16px",
+        "400",
+        "normal"
+      ],
+      "selectFonts": [
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ]
+      ]
+    },
+    "faults": []
+  },
+  {
+    "name": "320-dark-draft",
+    "geometry": {
+      "box": {
+        "x": 25,
+        "y": 412.5,
+        "right": 285,
+        "bottom": 738.5,
+        "width": 260,
+        "height": 326
+      },
+      "children": [
+        {
+          "x": 38,
+          "y": 425.5,
+          "right": 272,
+          "bottom": 473.5,
+          "width": 234,
+          "height": 48
+        },
+        {
+          "x": 38,
+          "y": 481.5,
+          "right": 272,
+          "bottom": 525.5,
+          "width": 234,
+          "height": 44
+        },
+        {
+          "x": 38,
+          "y": 533.5,
+          "right": 272,
+          "bottom": 599.5,
+          "width": 234,
+          "height": 66
+        },
+        {
+          "x": 38,
+          "y": 607.5,
+          "right": 272,
+          "bottom": 673.5,
+          "width": 234,
+          "height": 66
+        },
+        {
+          "x": 38,
+          "y": 681.5,
+          "right": 272,
+          "bottom": 725.5,
+          "width": 234,
+          "height": 44
+        }
+      ],
+      "field": {
+        "x": 38,
+        "y": 533.5,
+        "right": 272,
+        "bottom": 599.5,
+        "width": 234,
+        "height": 66
+      },
+      "select": {
+        "x": 38,
+        "y": 555.5,
+        "right": 272,
+        "bottom": 599.5,
+        "width": 234,
+        "height": 44
+      },
+      "selectMin": "0px"
+    },
+    "layout": {
+      "introLines": 2,
+      "introFullWidth": true,
+      "closeOnOwnRow": true,
+      "closeHeight": 44,
+      "chainFont": [
+        "Inter, system-ui, sans-serif",
+        "16px",
+        "400",
+        "normal"
+      ],
+      "selectFonts": [
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ],
+        [
+          "Inter, system-ui, sans-serif",
+          "16px",
+          "400",
+          "normal"
+        ]
+      ]
+    },
+    "faults": []
+  }
+]

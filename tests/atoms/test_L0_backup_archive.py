@@ -117,3 +117,18 @@ def test_enforce_archive_entry_ratio_and_nesting_limits():
     assert ratio.value.code == "zip_ratio_exceeded"
     with pytest.raises(ArchiveError):
         _archive({"db/providers.json": b"[" * 70 + b"0" + b"]" * 70})
+
+
+def test_portable_secret_entry_requires_matching_manifest_flag() -> None:
+    payload = {"secrets/credentials.json": b'{"version":1,"entries":[]}'}
+    with pytest.raises(ArchiveError):
+        encode_archive(payload, producer_version="0.9.24", schema_fingerprint="sha256:" + "a" * 64,
+                       coverage={"server": "complete"})
+
+    portable = encode_archive(payload, producer_version="0.9.24", schema_fingerprint="sha256:" + "a" * 64,
+                              coverage={"server": "complete"}, requires_same_key=False)
+    assert inspect_archive(portable).manifest["requires_same_key"] is False
+
+    with pytest.raises(ArchiveError):
+        encode_archive({}, producer_version="0.9.24", schema_fingerprint="sha256:" + "a" * 64,
+                       coverage={"server": "complete"}, requires_same_key=False)

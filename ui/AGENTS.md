@@ -1,6 +1,6 @@
 # AGENTS.md — `ui/` — Chỉ dẫn bắt đầu mỗi phiên làm việc UI (AI Agent)
 
-**Hiện hành `0.9.23` (2026-12-22).** Leg Inspector và lane Studio có inline batch check preview/start/poll/cancel, resume active job, chi tiết từng item và stale revision; giữ kiểm tra một model hiện tại.
+**Hiện hành `0.9.40` (2026-12-23).** P12 portable backup dùng POST same-origin, UI cảnh báo ZIP không mật khẩu có API key/token đầy đủ nhưng không có mật khẩu đăng nhập/master key; GET legacy vẫn cùng-key. Luồng preview/start, kiểm tra dây và P10 Sao lưu giữ nguyên.
 
 **Bản trước `0.9.15` (2026-12-22).** Model chọn trong Inspector đi vào draft, diff và mô phỏng; chỉ **Áp dụng** mới đổi model upstream. Kiểm tra model vẫn inline, không toast trùng lặp; mobile giữ dock/drawer và desktop giữ cột Inspector 312px.
 

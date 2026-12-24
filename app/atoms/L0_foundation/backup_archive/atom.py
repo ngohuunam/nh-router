@@ -4,7 +4,6 @@ CLI: none | Tool: none
 Tx: none | Inputs: JSON payload mapping -> Outputs: bytes, BackupInspection
 """
 from __future__ import annotations
-
 import hashlib
 import io
 import json
@@ -16,16 +15,16 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import BinaryIO, Mapping
-
 _TABLES = frozenset({
     "providers", "legs", "leg_credentials", "wallet_snapshots", "templates",
     "template_legs", "template_items", "clients", "client_assignments",
     "routing_state_meta", "routing_drafts", "routing_versions", "antigravity_settings",
 })
-_FIXED = frozenset({"sidecars/ui_users.json", "sidecars/tray_config.json", "browser/state.json"})
+_FIXED = frozenset({"sidecars/ui_users.json", "sidecars/tray_config.json", "browser/state.json",
+                     "secrets/credentials.json"})
+_ENTRY_KINDS = {"db/": "table", "sidecars/": "sidecar", "secrets/": "secret"}
 class ArchiveError(ValueError):
     """Invalid or unsafe backup archive, with a stable public error code."""
-
     def __init__(self, code: str, message: str):
         super().__init__(message)
         self.code = code
@@ -77,6 +76,8 @@ def _depth(value: object, cap: int, depth: int = 0) -> int:
     return depth
 def _allowed(path: str) -> bool:
     return path in _FIXED or (path.startswith("db/") and path.endswith(".json") and path[3:-5] in _TABLES)
+def _entry_kind(path: str) -> str:
+    return next((kind for prefix, kind in _ENTRY_KINDS.items() if path.startswith(prefix)), "browser")
 def _validate_path(path: str) -> None:
     parts = path.split("/")
     if (not path or "\\" in path or path.startswith("/") or path.startswith("//")
@@ -89,7 +90,7 @@ def _validate_path(path: str) -> None:
 def encode_archive(
     payloads: Mapping[str, bytes], *, producer_version: str, schema_fingerprint: str,
     coverage: Mapping[str, str], created_at: str | None = None,
-    limits: ArchiveLimits = DEFAULT_LIMITS,
+    limits: ArchiveLimits = DEFAULT_LIMITS, requires_same_key: bool = True,
 ) -> bytes:
     if not isinstance(payloads, Mapping):
         _fail("archive_corrupt", "Payloads must be a mapping")
@@ -118,11 +119,15 @@ def encode_archive(
         if total > limits.max_uncompressed_bytes or rows > limits.max_rows:
             _fail("archive_too_large", "Archive payload limit exceeded")
         normalized[path] = raw
-        entries.append({"path": path, "kind": "table" if is_table else "sidecar" if path.startswith("sidecars/") else "browser",
+        kind = _entry_kind(path)
+        entries.append({"path": path, "kind": kind,
                         "row_count": len(value) if is_table else None, "bytes": len(raw),
                         "sha256": hashlib.sha256(raw).hexdigest()})
     if len(normalized) + 1 > limits.max_entries:
         _fail("archive_too_large", "Entry count limit exceeded")
+    has_portable = "secrets/credentials.json" in normalized
+    if has_portable != (not requires_same_key):
+        _fail("archive_corrupt", "Portable credential entry and manifest key mode disagree")
     timestamp = created_at or datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     manifest = {"format_version": 1, "producer": {"app": "nh-router", "version": producer_version},
                 "created_at": timestamp, "schema_family": "nh-router-sqlite",
@@ -130,7 +135,8 @@ def encode_archive(
                 "managed_tables": sorted(p[3:-5] for p in normalized if p.startswith("db/")),
                 "excluded": ["sessions", "request_logs", "request_attempts", "log_tags", "diagnostic_events",
                              "system_events", "key_reveal_logs", "schema_migrations"],
-                "entries": sorted(entries, key=lambda entry: entry["path"]), "omissions": [], "requires_same_key": True}
+                 "entries": sorted(entries, key=lambda entry: entry["path"]), "omissions": [],
+                 "requires_same_key": bool(requires_same_key)}
     output = io.BytesIO()
     try:
         with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
@@ -216,12 +222,18 @@ def inspect_archive(source: Path | BinaryIO | bytes, *, limits: ArchiveLimits = 
         _fail("archive_corrupt", "Manifest entry list does not match ZIP")
     if len(entries) != len(contents):
         _fail("duplicate_entry", "Duplicate manifest entry")
+    has_portable = "secrets/credentials.json" in contents
+    if has_portable != (manifest.get("requires_same_key") is False):
+        _fail("archive_corrupt", "Portable credential entry and manifest key mode disagree")
     rows = 0
     payloads = {}
     for entry in entries:
         if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
             _fail("archive_corrupt", "Manifest entry is invalid")
         path = entry["path"]
+        expected_kind = _entry_kind(path)
+        if entry.get("kind") != expected_kind:
+            _fail("archive_corrupt", "Manifest entry kind is invalid")
         data = contents[path]
         if entry.get("bytes") != len(data) or entry.get("sha256") != hashlib.sha256(data).hexdigest():
             _fail("checksum_mismatch", "Entry checksum or length mismatch")

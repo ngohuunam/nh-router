@@ -1,0 +1,227 @@
+{
+  "chromium": "145.0.7632.6",
+  "configurations": [
+    {
+      "width": 1440,
+      "theme": "light",
+      "root": [
+        1440,
+        1430,
+        1390,
+        1390
+      ],
+      "preview": [
+        1440,
+        1430,
+        1390,
+        1390
+      ],
+      "targets_css_px": [
+        28,
+        44,
+        44
+      ],
+      "backup_requests": [
+        "export",
+        "preflight",
+        "preflight",
+        "preflight",
+        "apply",
+        "preflight",
+        "apply",
+        "preflight",
+        "apply"
+      ],
+      "page_errors": [],
+      "no_store_responses": 8,
+      "table_trigger": "PASS"
+    },
+    {
+      "width": 1440,
+      "theme": "dark",
+      "root": [
+        1440,
+        1430,
+        1390,
+        1390
+      ],
+      "preview": [
+        1440,
+        1430,
+        1390,
+        1390
+      ],
+      "targets_css_px": [
+        28,
+        44,
+        44
+      ],
+      "backup_requests": [
+        "export",
+        "preflight",
+        "preflight",
+        "preflight",
+        "apply",
+        "preflight",
+        "apply",
+        "preflight",
+        "apply"
+      ],
+      "page_errors": [],
+      "no_store_responses": 8,
+      "table_trigger": "PASS"
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "root": [
+        390,
+        390,
+        366,
+        366
+      ],
+      "preview": [
+        390,
+        390,
+        366,
+        366
+      ],
+      "targets_css_px": [
+        44,
+        44,
+        44
+      ],
+      "backup_requests": [
+        "export",
+        "preflight",
+        "preflight",
+        "preflight",
+        "apply",
+        "preflight",
+        "apply",
+        "preflight",
+        "apply"
+      ],
+      "page_errors": [],
+      "no_store_responses": 8,
+      "table_trigger": "PASS"
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "root": [
+        390,
+        390,
+        366,
+        366
+      ],
+      "preview": [
+        390,
+        390,
+        366,
+        366
+      ],
+      "targets_css_px": [
+        44,
+        44,
+        44
+      ],
+      "backup_requests": [
+        "export",
+        "preflight",
+        "preflight",
+        "preflight",
+        "apply",
+        "preflight",
+        "apply",
+        "preflight",
+        "apply"
+      ],
+      "page_errors": [],
+      "no_store_responses": 8,
+      "table_trigger": "PASS"
+    },
+    {
+      "width": 320,
+      "theme": "light",
+      "root": [
+        320,
+        320,
+        296,
+        296
+      ],
+      "preview": [
+        320,
+        320,
+        296,
+        296
+      ],
+      "targets_css_px": [
+        44,
+        44,
+        66
+      ],
+      "backup_requests": [
+        "export",
+        "preflight",
+        "preflight",
+        "preflight",
+        "apply",
+        "preflight",
+        "apply",
+        "preflight",
+        "apply"
+      ],
+      "page_errors": [],
+      "no_store_responses": 8,
+      "table_trigger": "PASS"
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "root": [
+        320,
+        320,
+        296,
+        296
+      ],
+      "preview": [
+        320,
+        320,
+        296,
+        296
+      ],
+      "targets_css_px": [
+        44,
+        44,
+        66
+      ],
+      "backup_requests": [
+        "export",
+        "preflight",
+        "preflight",
+        "preflight",
+        "apply",
+        "preflight",
+        "apply",
+        "preflight",
+        "apply"
+      ],
+      "page_errors": [],
+      "no_store_responses": 8,
+      "table_trigger": "PASS"
+    }
+  ],
+  "live_requests": 0,
+  "scenario_summary": [
+    "download",
+    "invalid archive",
+    "same-key mismatch",
+    "scope/key/log copy",
+    "destructive confirmation",
+    "keyboard/focus",
+    "partial browser failure",
+    "browser-only retry",
+    "unknown restore result locks down repeat"
+  ]
+}

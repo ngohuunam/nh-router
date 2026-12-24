@@ -6,6 +6,7 @@ import { LitElement, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { apiGet, startSseSubscription, type SseConnectionState, type SseSubscription } from "./api/client";
 import "./components/app/command-palette";
+import "./components/app/backup/nh-backup-panel";
 import "./components/common/badge";
 import "./components/common/button";
 import "./components/common/dialog";
@@ -43,7 +44,7 @@ import "./screens/screen-logs";
 declare const __NH_UI_VERSION__: string;
 export const UI_VERSION = typeof __NH_UI_VERSION__ === "string" ? __NH_UI_VERSION__ : "0.0.0";
 
-export type NavKey = "dashboard" | "studio" | "providers" | "clients" | "logs";
+export type NavKey = "dashboard" | "studio" | "providers" | "clients" | "logs" | "backup";
 
 const NAV_ITEMS: Array<{ key: NavKey; label: string; shortLabel: string; icon: () => ReturnType<typeof icons.dashboard> }> = [
   { key: "dashboard", label: "Tổng quan", shortLabel: "Tổng quan", icon: () => icons.dashboard(16) },
@@ -51,6 +52,7 @@ const NAV_ITEMS: Array<{ key: NavKey; label: string; shortLabel: string; icon: (
   { key: "providers", label: "Providers", shortLabel: "Providers", icon: () => icons.keyRound(16) },
   { key: "clients", label: "Clients", shortLabel: "Clients", icon: () => icons.users(16) },
   { key: "logs", label: "Nhật ký", shortLabel: "Nhật ký", icon: () => icons.scrollText(16) },
+  { key: "backup", label: "Sao lưu", shortLabel: "Sao lưu", icon: () => icons.database(16) },
 ];
 
 const THEME_OPTIONS: NhSegmentedOption[] = [
@@ -233,15 +235,15 @@ export class NhApp extends LitElement {
   private _switchTab(next: NavKey, payload: Partial<NhNavigatePayload> = {}): void {
     if (!NAV_ITEMS.some((n) => n.key === next)) return;
     if (next === this.tab && Object.keys(payload).length === 0) return;
-    patchUserUiState({ tab: next }, this.activeUserId);
+    if (next !== "backup") patchUserUiState({ tab: next }, this.activeUserId);
     const apply = () => {
       this.tab = next;
       this.screenPayload = payload;
     };
     const waitScreenReady = async () => {
       await this.updateComplete;
-      const screen = this.querySelector<HTMLElement & { whenReady?: Promise<void>; updateComplete?: Promise<boolean> }>(
-        "main > nh-screen-dashboard, main > nh-screen-studio, main > nh-screen-providers, main > nh-screen-clients, main > nh-screen-logs",
+      const screen = this.querySelector<HTMLElement & { whenReady?: Promise<void>; updateComplete?: Promise<boolean> } & { tagName?: string }>(
+        "main > nh-screen-dashboard, main > nh-screen-studio, main > nh-screen-providers, main > nh-screen-clients, main > nh-screen-logs, main > nh-backup-panel",
       );
       if (screen?.whenReady) {
         await Promise.race([screen.whenReady, new Promise<void>((r) => setTimeout(r, 160))]);
@@ -493,6 +495,7 @@ export class NhApp extends LitElement {
             }
           }}
         ></nh-screen-logs>` : nothing}
+        ${this.tab === "backup" ? html`<nh-backup-panel class="nh-backup-panel"></nh-backup-panel>` : nothing}
       </main>
 
       <nav class="nh-bottom-nav" aria-label="Điều hướng di động">

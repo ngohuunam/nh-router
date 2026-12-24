@@ -1,5 +1,18 @@
 # Sổ Tay CLI `nhctl` (CLI Guide)
 
+## Backup dữ liệu managed (0.9.40)
+
+Export archive logical JSON; `--portable` yêu cầu `KEY_REVEAL` và tạo ZIP không mật khẩu có API key/OAuth/client token đầy đủ để chuyển máy không cần key nguồn; ai có ZIP đều đọc được credentials. Không bao gồm mật khẩu đăng nhập hoặc master key. Không dùng `--portable` khi không có kênh lưu trữ an toàn. Không có `--portable`, archive giữ ciphertext và cần cùng master key; key không truyền qua argv hoặc in ra. Inspect chỉ in metadata; import dry-run/apply giữ nguyên digest, revision, process lock, log đích và không sao lưu browser storage.
+
+```powershell
+nhctl backup export --out .\router-backup.zip --json
+nhctl backup inspect .\router-backup.zip --json
+$preview = (nhctl backup import .\router-backup.zip --dry-run --json | ConvertFrom-Json).data
+nhctl backup import .\router-backup.zip --apply --target-revision $preview.target_revision --confirm-digest $preview.archive_sha256 --json
+```
+
+Nếu target đổi sau preview, tạo preview mới. Giữ archive và master key ở nơi an toàn; checksum phát hiện hỏng nhưng không xác thực người tạo archive.
+
 ## Kiểm tra model theo leg và dây (0.9.23)
 
 Preview trước khi xác nhận; lệnh preview/start kiểm tra có thể tạo request sinh văn bản và phát sinh phí. Batch jobs chỉ tồn tại trong process hiện tại.

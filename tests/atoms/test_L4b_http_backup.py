@@ -65,6 +65,20 @@ def test_export_is_no_store_fixed_filename_and_does_not_accept_path(client, monk
     assert response.headers["content-type"] == "application/zip"
 
 
+def test_portable_post_requires_same_origin_and_returns_secret_payload(client, monkeypatch):
+    monkeypatch.setattr(
+        "app.atoms.L4b_http.http_backup.atom.export_backup",
+        lambda *args, **kwargs: b"portable-secret-fake",
+    )
+    denied = client.post("/api/backup/export", content=b"", headers={"Origin": "http://evil.example"})
+    assert denied.status_code == 403
+    assert denied.headers["cache-control"] == "no-store"
+    response = client.post("/api/backup/export", content=b"", headers=ORIGIN)
+    assert response.status_code == 200
+    assert response.content == b"portable-secret-fake"
+    assert response.headers["cache-control"] == "no-store"
+
+
 def test_upload_is_bounded_and_preflight_token_is_single_pending(client):
     too_large = client.post("/api/backup/preflight", content=b"x", headers={**ORIGIN, "Content-Length": str(256 * 1024 * 1024 + 1)})
     assert too_large.status_code == 413

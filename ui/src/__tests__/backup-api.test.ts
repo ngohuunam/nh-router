@@ -23,6 +23,11 @@ it("embeds browser storage in the exported ZIP and posts raw ZIP bytes for prefl
   const call = vi.mocked(fetch).mock.calls[1]!;
   expect(call[0]).toBe("/api/backup/preflight");
   expect(call[1]?.body).toBe(exported.archive);
+  expect(vi.mocked(fetch).mock.calls[0]?.[1]).toMatchObject({
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+  });
 });
 
 it("applies server first and reports browser failure without undoing server persistence", async () => {

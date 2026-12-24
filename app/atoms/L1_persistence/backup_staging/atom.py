@@ -13,12 +13,12 @@ from pathlib import Path
 from typing import Any
 
 from app.atoms.L0_foundation.backup_archive import ArchiveError, inspect_archive
+from app.atoms.L0_foundation.backup_secret_transfer import BackupSecretTransferError, rekey_secret_transfer
 from app.atoms.L0_foundation.crypto_aead import CryptoError, decrypt_secret
 from app.atoms.L1_persistence.backup_snapshot import MANAGED_TABLES
 from app.atoms.L1_persistence.repo_antigravity_settings import DEFAULT_AGY_CLIENT_ID
 from app.atoms.L1_persistence.schema_statements import ASSISTANT_CLIENT_ID
 from app.atoms.L1_persistence.schema_statements import DDL_STATEMENTS
-
 
 class StagingError(ValueError):
     """Safe error with stable code."""
@@ -26,7 +26,6 @@ class StagingError(ValueError):
     def __init__(self, code: str, message: str):
         super().__init__(message)
         self.code = code
-
 
 @dataclass
 class StagedBackup:
@@ -52,7 +51,6 @@ class StagedBackup:
     def __exit__(self, *_: object) -> None:
         self.close()
 
-
 def _decode(payloads: dict[str, bytes]) -> dict[str, tuple[dict[str, Any], ...]]:
     rows = {}
     for table in MANAGED_TABLES:
@@ -66,7 +64,6 @@ def _decode(payloads: dict[str, bytes]) -> dict[str, tuple[dict[str, Any], ...]]
         rows[table] = tuple(value)
     return rows
 
-
 def _unique_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
     result = {}
     for key, value in pairs:
@@ -74,7 +71,6 @@ def _unique_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
             raise ValueError("duplicate key")
         result[key] = value
     return result
-
 
 def _validate_key(rows: dict[str, tuple[dict[str, Any], ...]], key: str | bytes | None) -> None:
     encrypted = (("leg_credentials", "secret_ciphertext", True),
@@ -98,7 +94,6 @@ def _validate_key(rows: dict[str, tuple[dict[str, Any], ...]], key: str | bytes 
     except (CryptoError, TypeError) as exc:
         raise StagingError("key_mismatch", "Archive ciphertext cannot be opened with supplied key") from exc
 
-
 def _validate_semantic_references(rows: dict[str, tuple[dict[str, Any], ...]]) -> None:
     clients = {str(row["id"]): row for row in rows["clients"] if "id" in row}
     legs = {str(row["id"]) for row in rows["legs"] if "id" in row}
@@ -120,7 +115,6 @@ def _validate_semantic_references(rows: dict[str, tuple[dict[str, Any], ...]]) -
         _validate_routing_json(row.get("snapshot_json"), clients, legs, templates, "version")
     for row in rows["routing_state_meta"]:
         _validate_policy_json(row.get("route_policies_json"), clients, templates)
-
 
 def _validate_routing_json(raw: object, clients: dict[str, dict[str, Any]], legs: set[str],
                            templates: set[str], label: str) -> None:
@@ -158,13 +152,11 @@ def _validate_routing_json(raw: object, clients: dict[str, dict[str, Any]], legs
         if not leg_refs.issubset(legs):
             raise StagingError("invalid_reference", f"Routing {label} template references an unknown leg")
 
-
 def _policy_groups(value: object) -> tuple[list[Any], ...]:
     if not isinstance(value, dict):
         return ()
     return tuple(rules for by_type in value.values() if isinstance(by_type, dict)
                  for rules in by_type.values() if isinstance(rules, list))
-
 
 def _validate_policy_json(raw: object, clients: dict[str, dict[str, Any]], templates: set[str]) -> None:
     try:
@@ -187,7 +179,6 @@ def _validate_policy_json(raw: object, clients: dict[str, dict[str, Any]], templ
             )
             if invalid:
                 raise StagingError("invalid_reference", "Route policy references an unknown template")
-
 
 def _create_stage(rows: dict[str, tuple[dict[str, Any], ...]]) -> tuple[Any, sqlite3.Connection]:
     temporary = tempfile.TemporaryDirectory(prefix="nh-backup-stage-")
@@ -227,7 +218,6 @@ def _create_stage(rows: dict[str, tuple[dict[str, Any], ...]]) -> tuple[Any, sql
             code = "invalid_fk"
         raise StagingError(code, "Archive rows violate trusted database constraints") from exc
 
-
 def stage_archive(source: Path | bytes, *, key: str | bytes | None = None) -> StagedBackup:
     """Inspect and stage all managed rows using only trusted schema DDL."""
     try:
@@ -235,8 +225,24 @@ def stage_archive(source: Path | bytes, *, key: str | bytes | None = None) -> St
     except ArchiveError as exc:
         raise StagingError(exc.code, str(exc)) from exc
     rows = _decode(inspected.payloads)
-    _validate_key(rows, key)
+    if inspected.manifest.get("requires_same_key") is False:
+        payload = inspected.payloads.get("secrets/credentials.json")
+        if key is None or payload is None:
+            raise StagingError("key_required", "A destination key is required for portable credentials")
+        try:
+            portable_rows = rekey_secret_transfer(
+                {table: list(rows[table]) for table in ("leg_credentials", "clients")},
+                payload,
+                key=key,
+            )
+        except (BackupSecretTransferError, TypeError) as exc:
+            raise StagingError("key_mismatch", "Portable credentials do not match managed rows") from exc
+        rows = {**rows, **{table: tuple(portable_rows[table]) for table in ("leg_credentials", "clients")}}
+    else:
+        _validate_key(rows, key)
     _validate_semantic_references(rows)
     temporary, conn = _create_stage(rows)
-    return StagedBackup(inspected.manifest, dict(inspected.payloads), rows, inspected.archive_sha256,
+    staged_payloads = dict(inspected.payloads)
+    staged_payloads.pop("secrets/credentials.json", None)
+    return StagedBackup(inspected.manifest, staged_payloads, rows, inspected.archive_sha256,
                         Path(temporary.name) / "stage.sqlite3", temporary, conn)

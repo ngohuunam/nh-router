@@ -1113,12 +1113,21 @@ export class NhScreenStudio extends LitElement {
     try {
       const body = scope === "leg_models"
         ? { scope, leg_id: targetId, source, ...(credId ? { cred_id: credId } : {}), ...(source === "draft" ? { draft_id: this.draft?.draft_id, expected_revision: revision } : { expected_version: revision }) }
-        : { scope, template_id: targetId, source, include_disabled: this.checkIncludeDisabled, ...(source === "draft" ? { draft_id: this.draft?.draft_id, expected_revision: revision } : { expected_version: revision }) };
+        : { scope, template_id: targetId, source, include_disabled: true, ...(source === "draft" ? { draft_id: this.draft?.draft_id, expected_revision: revision } : { expected_version: revision }) };
       const preview = await apiPost<{ preview_id: string; source: "live" | "draft"; revision: number | string; items: BatchCheckItem[]; request_count: number; listing_complete?: string; errors?: string[]; warnings?: string[] }>("/api/model-checks/preview", body);
       if (this.batchChecksByScope[key]?.status !== "previewing") return;
       this._setBatch({ scope, targetId, source: preview.source || source, revision: preview.revision ?? revision, previewId: preview.preview_id, status: "preview", items: preview.items || [], requestCount: Number(preview.request_count ?? preview.items?.length ?? 0), error: preview.errors?.join("; "), listingComplete: preview.listing_complete, warnings: preview.warnings });
     } catch (err) {
       if (this.batchChecksByScope[key]?.status === "previewing") this._setBatch({ scope, targetId, source, revision, status: "error", items: [], requestCount: 0, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  private async _runChainCheck(targetId: string): Promise<void> {
+    this.checkIncludeDisabled = true;
+    await this._previewBatch("chain", targetId, this.draft ? "draft" : "live");
+    const check = this.batchChecksByScope[this._batchKey("chain", targetId)];
+    if (check?.status === "preview" && check.previewId && !check.error) {
+      await this._startBatch("chain", targetId);
     }
   }
 
@@ -1181,15 +1190,17 @@ export class NhScreenStudio extends LitElement {
   }
 
   private _renderBatchCheck(scope: "leg_models" | "chain", targetId: string, leg?: StudioLeg) {
+    if (scope === "leg_models" && this.batchSetupLegId !== targetId) return nothing;
     const check = this.batchChecksByScope[`${scope}:${targetId}`] ?? (this.batchCheck?.scope === scope && this.batchCheck.targetId === targetId ? this.batchCheck : null);
-    if (!check && scope === "leg_models" && leg && this.batchSetupLegId === targetId) return html`<div class="nh-studio-batch-check" role="region" aria-label="Kiểm tra tất cả model">
-      <p>Chọn credential active và nguồn cấu hình trước khi xem trước.</p>
+    if (!check && scope === "leg_models" && leg && this.batchSetupLegId === targetId) return html`<div class="nh-studio-batch-check nh-studio-batch-check__setup" role="region" aria-label="Kiểm tra tất cả model">
+      <div class="nh-studio-batch-check__heading"><p>Chọn key và cấu hình sẽ dùng để kiểm tra.</p></div>
+      <nh-button size="sm" variant="ghost" label="Đóng thiết lập kiểm tra" @nh-click=${() => { this.batchSetupLegId = ""; }}></nh-button>
       <label class="nh-studio-check-field"><span>Credential</span><select .value=${this.checkCredentialId} @change=${(e: Event) => { this.checkCredentialId = (e.currentTarget as HTMLSelectElement).value; }}>
         ${(leg.credentials || []).filter((cred) => cred.id && cred.status === "active").map((cred) => html`<option value=${cred.id}>${cred.label || cred.id} · ${cred.id}</option>`)}
       </select></label>
-      <label class="nh-studio-check-field"><span>Nguồn</span><select .value=${this.checkSourceChoice} @change=${(e: Event) => { this.checkSourceChoice = (e.currentTarget as HTMLSelectElement).value as "displayed" | "live"; }}>
-        <option value="displayed">${this.draft ? "Bản nháp đang hiển thị" : "Live đang hiển thị"}</option><option value="live">Live</option>
-      </select></label>
+      ${this.draft ? html`<label class="nh-studio-check-field"><span>Cấu hình kiểm tra</span><select .value=${this.checkSourceChoice} @change=${(e: Event) => { this.checkSourceChoice = (e.currentTarget as HTMLSelectElement).value as "displayed" | "live"; }}>
+        <option value="displayed">Bản nháp</option><option value="live">Cấu hình đang chạy</option>
+      </select></label>` : html`<p class="nh-studio-check-source">Sẽ kiểm tra cấu hình đang chạy.</p>`}
       ${!(leg.credentials || []).some((cred) => cred.id && cred.status === "active") ? html`<p role="status">Không có credential active cho leg này. Hãy thêm hoặc kích hoạt credential ở Providers.</p>` : html`<nh-button size="sm" variant="secondary" label="Xem trước tất cả model" @nh-click=${() => void this._previewBatch("leg_models", targetId, this._checkSource(), this.checkCredentialId)}></nh-button>`}
     </div>`;
     if (!check) return nothing;
@@ -1197,7 +1208,7 @@ export class NhScreenStudio extends LitElement {
     const total = Number(check.total ?? check.requestCount);
     const busy = ["previewing", "starting", "queued", "running", "cancelling"].includes(check.status);
     return html`<div class="nh-studio-batch-check" role="region" aria-label=${scope === "chain" ? "Kết quả kiểm tra dây" : "Kết quả kiểm tra tất cả model"}>
-      <p class="nh-kpi-sub" role="status" aria-live="polite">Nguồn ${check.source === "draft" ? "bản nháp" : "live"} · revision ${check.revision} · ${check.status === "previewing" ? "Đang tạo xem trước…" : check.status === "preview" ? `Sẽ gửi tối đa ${check.requestCount} lượt gọi sinh văn bản, có thể tính phí.` : `Đã xong ${done}/${total} · Đạt ${check.passed ?? 0} · Lỗi ${check.failed ?? 0} · Bỏ qua ${check.skipped ?? 0}${check.unsupported ? ` · Không hỗ trợ ${check.unsupported}` : ""}`}</p>
+      <div class="nh-studio-batch-check__result-heading"><p class="nh-kpi-sub" role="status" aria-live="polite">Nguồn ${check.source === "draft" ? "bản nháp" : "live"} · revision ${check.revision} · ${check.status === "previewing" ? "Đang tạo xem trước…" : check.status === "preview" ? `Sẽ gửi tối đa ${check.requestCount} lượt gọi sinh văn bản, có thể tính phí.` : `Đã xong ${done}/${total} · Đạt ${check.passed ?? 0} · Lỗi ${check.failed ?? 0} · Bỏ qua ${check.skipped ?? 0}${check.unsupported ? ` · Không hỗ trợ ${check.unsupported}` : ""}`}</p><nh-button size="sm" variant="ghost" label="Đóng phần kiểm tra model" @nh-click=${() => { this.batchSetupLegId = ""; }}></nh-button></div>
       ${check.listingComplete ? html`<p>Danh sách provider: ${check.listingComplete}.</p>` : nothing}
       ${check.warnings?.map((warning) => html`<p role="note">${warning}</p>`) ?? nothing}
       ${busy && check.jobId ? html`<progress aria-label="Tiến độ kiểm tra" max=${Math.max(1, total)} value=${done}></progress>` : nothing}
@@ -1206,6 +1217,57 @@ export class NhScreenStudio extends LitElement {
        ${check.jobId && busy ? html`<nh-button size="sm" variant="secondary-danger" label="Dừng kiểm tra" ?disabled=${check.status === "cancelling"} @nh-click=${() => void this._cancelBatch(scope, targetId)}></nh-button>` : nothing}
        ${check.revision !== this._checkRevision(check.source) ? html`<p role="status">Cấu hình đã thay đổi kể từ lần kiểm tra này; kết quả chỉ mô tả revision ${check.revision}.</p>` : nothing}
        ${check.items.length ? html`<ol>${check.items.map((item, index) => html`<li><details><summary><strong>${item.order ?? index + 1}. ${item.model_id || item.leg_id || "Mục"}</strong> — ${item.status || "queued"}${item.occurrence_path?.length ? html` · occurrence ${item.occurrence_path.join(" → ")}` : nothing}${item.latency_ms !== undefined ? ` · ${item.latency_ms} ms` : ""}</summary><p>Protocol: ${item.protocol || "—"} · Credential: ${item.cred_label || item.cred_id || "—"} · HTTP: ${item.http_status ?? "—"} · Lỗi: ${item.error_code || "—"}</p>${item.safe_message ? html`<p>${item.safe_message}</p>` : nothing}${item.safe_reply ? html`<p>Phản hồi: ${item.safe_reply}</p>` : nothing}</details></li>`)}</ol>` : nothing}
+    </div>`;
+  }
+
+  private _chainCheckStatus(targetId: string, legId: string): "running" | "passed" | "failed" | "skipped" | null {
+    const check = this.batchChecksByScope[this._batchKey("chain", targetId)];
+    if (!check) return null;
+    const items = check.items.filter((item) => item.leg_id === legId);
+    if (items.length === 0) return null;
+    const statuses = items.map((item) => String(item.status || "").toLowerCase());
+    if (statuses.some((status) => ["failed", "error"].includes(status))) return "failed";
+    if (statuses.some((status) => ["running", "queued", "pending", "starting"].includes(status))) return "running";
+    if (statuses.every((status) => ["passed", "success", "ok"].includes(status))) return "passed";
+    if (statuses.some((status) => ["skipped", "unsupported", "cancelled"].includes(status))) return "skipped";
+    return check.status === "completed" ? "skipped" : "running";
+  }
+
+  private _chainCheckFailure(targetId: string, legId: string): string {
+    const check = this.batchChecksByScope[this._batchKey("chain", targetId)];
+    const failed = check?.items.find((item) => item.leg_id === legId && ["failed", "error"].includes(String(item.status || "").toLowerCase()));
+    if (!failed) return "";
+    return [failed.error_code, failed.http_status ? `HTTP ${failed.http_status}` : "", failed.safe_message]
+      .filter(Boolean).join(" · ") || "Kiểm tra leg thất bại";
+  }
+
+  private _chainCheckLabel(targetId: string): string {
+    const check = this.batchChecksByScope[this._batchKey("chain", targetId)];
+    if (!check) return "";
+    const done = Number(check.completed_count ?? check.items.filter((item) => ["passed", "failed", "skipped", "unsupported", "cancelled"].includes(item.status || "")).length);
+    const total = Number(check.total ?? check.requestCount);
+    const current = check.items.find((item) => ["running", "queued", "pending", "starting"].includes(String(item.status || "").toLowerCase()));
+    const currentLeg = current?.leg_id ? this._effectiveLeg(current.leg_id) : undefined;
+    if (["previewing", "starting"].includes(check.status)) return "Chuẩn bị kiểm tra dây…";
+    if (["queued", "running", "cancelling"].includes(check.status)) {
+      const label = currentLeg?.name || currentLeg?.model_id || (current?.leg_id ? `leg ${current.leg_id}` : "leg tiếp theo");
+      return `Đang kiểm tra ${label} · ${done}/${total}`;
+    }
+    if (check.status === "completed") return `Đã kiểm tra ${done}/${total} leg · Đạt ${check.passed ?? 0} · Lỗi ${check.failed ?? 0}`;
+    if (check.status === "cancelled") return `Đã dừng kiểm tra · ${done}/${total}`;
+    return check.error || "Không hoàn tất kiểm tra dây";
+  }
+
+  private _renderChainCheckStatus(targetId: string) {
+    const check = this.batchChecksByScope[this._batchKey("chain", targetId)];
+    if (!check) return nothing;
+    const tone = check.error || ["error", "cancelled"].includes(check.status) ? "error" : check.status === "completed" ? "success" : "running";
+    const busy = ["previewing", "starting", "queued", "running", "cancelling"].includes(check.status);
+    return html`<div class="nh-studio-chain-check-status nh-studio-chain-check-status--${tone}" role="status" aria-live="polite">
+      <span class="nh-studio-chain-check-status__dot" aria-hidden="true"></span>
+      <span>${this._chainCheckLabel(targetId)}</span>
+      ${busy && check.jobId ? html`<progress aria-label="Tiến độ kiểm tra dây" max=${Math.max(1, Number(check.total ?? check.requestCount))} value=${Number(check.completed_count ?? 0)}></progress>` : nothing}
+      ${busy && check.jobId ? html`<nh-button size="xs" variant="ghost" label="Dừng" ?disabled=${check.status === "cancelling"} @nh-click=${() => void this._cancelBatch("chain", targetId)}></nh-button>` : nothing}
     </div>`;
   }
 
@@ -1605,7 +1667,7 @@ export class NhScreenStudio extends LitElement {
       <section id="nh-inspector-panel-diagnostics" role="tabpanel" aria-labelledby="nh-inspector-tab-diagnostics" ?hidden=${this.inspectorTab !== "diagnostics"}>
         <div class="nh-row-wrap nh-inspector-actions">
           <nh-button size="sm" variant="primary" label=${this.modelCheck?.legId === leg.id && this.modelCheck.phase === "running" ? "Đang kiểm tra…" : "Kiểm tra model"} .icon=${icons.play(13)} ?loading=${this.modelCheck?.legId === leg.id && this.modelCheck.phase === "running"} ?disabled=${this.modelCheck?.legId === leg.id && this.modelCheck.phase === "running"} @nh-click=${() => void this._checkModel(leg)}></nh-button>
-          <nh-button size="sm" variant="secondary" label="Kiểm tra tất cả model…" ?disabled=${Boolean(this.batchCheck && ["previewing", "starting", "queued", "running", "cancelling"].includes(this.batchCheck.status))} @nh-click=${() => { this.batchSetupLegId = leg.id; this.checkCredentialId = (leg.credentials || []).find((cred) => cred.id && cred.status === "active")?.id || ""; this.batchCheck = null; }}></nh-button>
+          <nh-button size="sm" variant="secondary" label=${["previewing", "starting", "queued", "running", "cancelling"].includes(this.batchChecksByScope[this._batchKey("leg_models", leg.id)]?.status || "") ? "Mở tiến độ kiểm tra…" : "Kiểm tra tất cả model…"} @nh-click=${() => { this.batchSetupLegId = leg.id; if (!["previewing", "starting", "queued", "running", "cancelling"].includes(this.batchChecksByScope[this._batchKey("leg_models", leg.id)]?.status || "")) { this.checkCredentialId = (leg.credentials || []).find((cred) => cred.id && cred.status === "active")?.id || ""; this.batchCheck = null; } }}></nh-button>
           <nh-button size="sm" variant="secondary" label="Kịch bản lỗi 7 lớp…" .icon=${icons.sliders(13)} @nh-click=${() => { this.scriptDlgOpen = true; }}></nh-button>
           <nh-button size="sm" variant="ghost" class="nh-inspector-actions__logs" label="Xem Logs leg này →" @nh-click=${() => navigateTo({ tab: "logs", legId: leg.id, logFilter: { leg_id: leg.id } })}></nh-button>
         </div>
@@ -1692,7 +1754,11 @@ export class NhScreenStudio extends LitElement {
             const chainItems = getChainItems(tpl);
             const directLegItems = chainItems.filter((it): it is Extract<ChainItem, { type: "leg" }> => it.type === "leg");
             const directLegIds = new Set(directLegItems.map((it) => it.leg_id));
-            const disabledLegCount = directLegItems.filter((it) => it.enabled === false).length;
+            const disabledLegCount = directLegItems.filter((it) => {
+              const leg = this._effectiveLeg(it.leg_id);
+              return it.enabled === false || leg?.enabled === false
+                || (leg && (this.providersStatusMap[leg.provider_id] ?? "active").toLowerCase() !== "active");
+            }).length;
             const availLegs = this.legs.filter((l) => !directLegIds.has(l.id));
             const availSubchains = tpls.filter((t2) => !wouldSubchainCreateCycle(tpls, tpl.id, t2.id));
             const hookCount = chainItems.filter((it) => it.type === "hook").length;
@@ -1722,6 +1788,8 @@ export class NhScreenStudio extends LitElement {
               heading=${tpl.name}
               summary-meta=${metaParts.join(" · ")}
               .actions=${html`
+                ${this._renderChainCheckStatus(tpl.id)}
+                <nh-button size="sm" variant="secondary" label="Kiểm tra dây" ?disabled=${Boolean(this.batchChecksByScope[this._batchKey("chain", tpl.id)] && ["previewing", "starting", "queued", "running", "cancelling"].includes(this.batchChecksByScope[this._batchKey("chain", tpl.id)]!.status))} @nh-click=${() => void this._runChainCheck(tpl.id)}></nh-button>
                 <nh-popover mode="dropdown" trigger-label="+ Thêm leg" trigger-size="sm" searchable .items=${availLegs.map((l) => ({ id: l.id, label: l.name ? `${l.name} (${l.id})` : l.id, description: `${this.providersMap[l.provider_id] || ""} · ${l.model_id}` }))} @nh-popover-select=${(e: CustomEvent<{ id: string }>) => void this._addLeg(tpl.id, e.detail.id)}></nh-popover>
                 <nh-popover mode="dropdown" trigger-label="+ Hook" trigger-size="sm" .items=${HOOK_ADD_ITEMS} @nh-popover-select=${(e: CustomEvent<{ id: string }>) => void this._addHook(tpl.id, e.detail.id)}></nh-popover>
                 <nh-popover mode="dropdown" trigger-label="+ Dây con" trigger-size="sm" searchable ?disabled=${availSubchains.length === 0} .items=${availSubchains.map((t2) => ({ id: t2.id, label: t2.name, description: `${expandTemplateLegIds(t2.id, tpls).length} leg` }))} @nh-popover-select=${(e: CustomEvent<{ id: string }>) => void this._addSubchain(tpl.id, e.detail.id)}></nh-popover>
@@ -1729,12 +1797,8 @@ export class NhScreenStudio extends LitElement {
                 <nh-button size="sm" variant="ghost" label="Đổi tên" @nh-click=${() => { this.renameTplId = tpl.id; this.renameName = tpl.name; this._showDlg("studio-rename-tpl-dlg"); }}></nh-button>
                 <nh-button size="sm" variant="ghost" label="Xóa" ?disabled=${tpls.length <= 1} @nh-click=${() => { this.deleteTplId = tpl.id; this.deleteTplName = tpl.name; this._showDlg("studio-del-tpl-dlg"); }}></nh-button>
               `}
-                .body=${html`<div class="nh-studio-lane__hint">Đọc trái → phải, trên → dưới · Thứ tự fallback #1–${chainItems.length}</div>
-                 <div class="nh-studio-chain-check-actions"><nh-button size="sm" variant="secondary" label="Kiểm tra dây…" ?disabled=${Boolean(this.batchCheck && ["previewing", "starting", "queued", "running", "cancelling"].includes(this.batchCheck.status))} @nh-click=${() => void this._previewBatch("chain", tpl.id)}></nh-button></div>
-                 <label class="nh-studio-check-field"><span>Nguồn kiểm tra dây</span><select .value=${this.checkSourceChoice} @change=${(e: Event) => { this.checkSourceChoice = (e.currentTarget as HTMLSelectElement).value as "displayed" | "live"; }}><option value="displayed">${this.draft ? "Bản nháp đang hiển thị" : "Live đang hiển thị"}</option><option value="live">Live</option></select></label>
-                 <label class="nh-studio-check-disabled"><input type="checkbox" .checked=${this.checkIncludeDisabled} @change=${(e: Event) => { this.checkIncludeDisabled = (e.currentTarget as HTMLInputElement).checked; }}> Gọi thử cả leg/provider đang tắt</label>
-                 ${this._renderBatchCheck("chain", tpl.id)}<div
-                 class="nh-studio-chain"
+                .body=${html`<div
+                  class="nh-studio-chain"
                 role="list" aria-label=${`Thứ tự fallback dây ${tpl.name}`}
                 @click=${() => { this.selectedTplId = tpl.id; }}
                 @dragstart=${(e: DragEvent) => e.preventDefault()}
@@ -1800,33 +1864,42 @@ export class NhScreenStudio extends LitElement {
                         && this.selectedLegId === leg.id
                         && (!this.selectedTplId || this.selectedTplId === tpl.id
                           || !tpls.some((t2) => t2.id === this.selectedTplId && getChainItems(t2).some((x) => x.type === "leg" && x.leg_id === leg.id)));
-                      return html`<div class="nh-studio-chain-item" role="listitem">
-                        ${arrow}
-                        <nh-leg-card
-                          leg-id=${leg.id}
-                          name=${leg.name}
-                          provider-name=${this.providersMap[leg.provider_id] || leg.provider_id}
-                          model-id=${leg.model_id}
-                          stats-text=${leg.model_id}
-                          key-count=${leg.credentials?.length ?? 0}
-                          .capabilities=${caps}
-                          status=${cardSt.status}
-                          gate-reason=${cardSt.gateReason}
-                          ?chain-disabled=${leg.enabled && !itemEnabled}
-                          ?toggle-disabled=${!leg.enabled}
-                          toggle-title=${!leg.enabled ? "Leg đang tắt toàn hệ thống — bật lại trong Inspector" : (itemEnabled ? "Tạm tắt leg trên dây này" : "Bật lại leg trên dây này")}
-                          paused-reason=${!leg.enabled ? "đã tắt toàn hệ thống — bật ở Inspector" : (!itemEnabled ? "đã tắt trên dây này — bị bỏ qua" : "")}
-                          ?selected=${isCardSelected}
-                          ?draft-new=${(tpl.new_leg_ids || []).includes(leg.id)}
-                          draggable
-                          ?can-move-prev=${idx > 0}
-                          ?can-move-next=${idx < chainItems.length - 1}
-                          @nh-leg-select=${() => { this.selectedLegId = leg.id; this.selectedTplId = tpl.id; this.selectedChainNode = null; this.hookDraft = null; }}
-                          @nh-leg-move=${(e: CustomEvent<{ direction: "prev" | "next" }>) => void this._moveChainItem(tpl.id, idx, idx + (e.detail.direction === "prev" ? -1 : 1))}
-                          @nh-leg-toggle=${(e: CustomEvent<{ enabled?: boolean }>) => void this._setChainLegEnabled(tpl.id, leg.id, e.detail?.enabled)}
-                          @nh-leg-remove=${() => void this._removeLeg(tpl.id, leg.id)}
-                        ></nh-leg-card>
-                      </div>`;
+                        const checkStatus = this._chainCheckStatus(tpl.id, leg.id);
+                        const checkFailure = checkStatus === "failed" ? this._chainCheckFailure(tpl.id, leg.id) : "";
+                        const effectiveCardStatus = cardSt.status;
+                        const effectiveGateReason = cardSt.gateReason;
+                        const checkLabel = checkStatus === "running" ? "đang chạy" : checkStatus === "passed" ? "đạt" : checkStatus === "failed" ? "lỗi" : "bỏ qua";
+                        const checkTitle = checkStatus === "failed" ? checkFailure : checkStatus === "skipped" ? "Leg không được kiểm tra" : checkStatus ? `Kiểm tra model: ${checkLabel}` : "";
+                        return html`<div class="nh-studio-chain-item" role="listitem">
+                          ${arrow}
+                          <nh-leg-card
+                            leg-id=${leg.id}
+                            name=${leg.name}
+                            provider-name=${this.providersMap[leg.provider_id] || leg.provider_id}
+                            model-id=${leg.model_id}
+                            stats-text=${leg.model_id}
+                            key-count=${leg.credentials?.length ?? 0}
+                            .capabilities=${caps}
+                            status=${effectiveCardStatus}
+                            data-check-status=${checkStatus || nothing}
+                            title=${checkTitle || nothing}
+                            gate-reason=${effectiveGateReason}
+                            ?chain-disabled=${leg.enabled && !itemEnabled}
+                            ?toggle-disabled=${!leg.enabled}
+                            toggle-title=${!leg.enabled ? "Leg đang tắt toàn hệ thống — bật lại trong Inspector" : (itemEnabled ? "Tạm tắt leg trên dây này" : "Bật lại leg trên dây này")}
+                            paused-reason=${!leg.enabled ? "đã tắt toàn hệ thống — bật ở Inspector" : (!itemEnabled ? "đã tắt trên dây này — bị bỏ qua" : "")}
+                            ?selected=${isCardSelected}
+                            ?draft-new=${(tpl.new_leg_ids || []).includes(leg.id)}
+                            draggable
+                            ?can-move-prev=${idx > 0}
+                            ?can-move-next=${idx < chainItems.length - 1}
+                            @nh-leg-select=${() => { this.selectedLegId = leg.id; this.selectedTplId = tpl.id; this.selectedChainNode = null; this.hookDraft = null; }}
+                            @nh-leg-move=${(e: CustomEvent<{ direction: "prev" | "next" }>) => void this._moveChainItem(tpl.id, idx, idx + (e.detail.direction === "prev" ? -1 : 1))}
+                            @nh-leg-toggle=${(e: CustomEvent<{ enabled?: boolean }>) => void this._setChainLegEnabled(tpl.id, leg.id, e.detail?.enabled)}
+                            @nh-leg-remove=${() => void this._removeLeg(tpl.id, leg.id)}
+                          ></nh-leg-card>
+                          ${checkStatus ? html`<span class="sr-only" role="status" aria-live="polite">Kiểm tra model ${leg.name || leg.id}: ${checkLabel}</span>` : nothing}
+                        </div>`;
                     })}
               </div>`}
             ></nh-collapsible></div>`;

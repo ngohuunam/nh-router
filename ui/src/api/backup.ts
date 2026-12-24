@@ -143,7 +143,7 @@ export async function readBrowserBackup(archive: Uint8Array): Promise<BrowserSto
 /** Capture browser state beside the server archive without ever sending it to an endpoint that ignores it. */
 export async function exportUiBackup(storage: Storage = localStorage): Promise<UiBackupExport> {
   const [response, browser] = await Promise.all([
-    fetch("/api/backup/export", { credentials: "same-origin", cache: "no-store" }),
+    fetch("/api/backup/export", { method: "POST", credentials: "same-origin", cache: "no-store" }),
     exportBrowserStorage(storage),
   ]);
   if (!response.ok) throw new Error(`Backup export failed (${response.status}).`);

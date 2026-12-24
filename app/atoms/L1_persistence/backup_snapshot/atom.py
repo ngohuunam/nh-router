@@ -14,6 +14,7 @@ from typing import Any
 
 import app
 from app.atoms.L0_foundation.backup_archive import encode_archive
+from app.atoms.L0_foundation.backup_secret_transfer import encode_secret_transfer
 from app.atoms.L1_persistence.schema_statements import DDL_STATEMENTS
 from app.atoms.L1_persistence.sqlite_tx import DbPath, read_transaction
 from app.config import get_settings
@@ -25,11 +26,11 @@ MANAGED_TABLES = (
     "antigravity_settings",
 )
 _SIDECARS = ("ui_users.json", "tray_config.json")
+_DEFAULT_UI_USERS = b'{"version":1,"users":[],"client_owners":{}}'
 _LOG_MARKERS = frozenset({
     "sessions", "request_logs", "request_attempts", "log_tags",
     "diagnostic_events", "system_events", "key_reveal_logs", "schema_migrations",
 })
-
 
 class BackupSnapshotError(ValueError):
     """Stable error raised when a clean backup snapshot cannot be produced."""
@@ -38,14 +39,12 @@ class BackupSnapshotError(ValueError):
         super().__init__(message)
         self.code = code
 
-
 @dataclass(frozen=True, slots=True)
 class BackupSnapshot:
     payloads: dict[str, bytes]
     schema_fingerprint: str
     sidecar_hashes: dict[str, str]
     coverage: dict[str, str]
-
 
 def _json_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
     result: dict[str, object] = {}
@@ -55,10 +54,8 @@ def _json_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
         result[key] = value
     return result
 
-
 def _reject_constant(_: str) -> None:
     raise BackupSnapshotError("sidecar_corrupt", "Non-finite JSON number")
-
 
 def _parse_json(raw: bytes, *, label: str) -> object:
     try:
@@ -68,14 +65,12 @@ def _parse_json(raw: bytes, *, label: str) -> object:
     except (UnicodeDecodeError, json.JSONDecodeError, RecursionError, ValueError) as exc:
         raise BackupSnapshotError("sidecar_corrupt", f"Invalid JSON in {label}") from exc
 
-
 def _valid_text(value: object, *, field: str, max_len: int) -> str:
     if not isinstance(value, str) or not value or len(value) > max_len:
         raise BackupSnapshotError("sidecar_corrupt", f"Invalid {field}")
     if any(ord(char) < 0x20 or ord(char) == 0x7F for char in value):
         raise BackupSnapshotError("sidecar_corrupt", f"Invalid {field}")
     return value
-
 
 def _validate_ui_users(value: object) -> dict[str, Any]:
     if not isinstance(value, dict) or set(value) != {"version", "users", "client_owners"}:
@@ -102,7 +97,6 @@ def _validate_ui_users(value: object) -> dict[str, Any]:
         owners[cid] = owner
     return {"version": 1, "users": users, "client_owners": owners}
 
-
 def _validate_tray(value: object) -> dict[str, Any]:
     fields = {"host", "port", "bridge_log_level", "allow_loopback_upstream", "auto_start", "tailnet_host"}
     if not isinstance(value, dict) or set(value) != fields:
@@ -123,14 +117,27 @@ def _validate_tray(value: object) -> dict[str, Any]:
             "allow_loopback_upstream": value["allow_loopback_upstream"],
             "auto_start": value["auto_start"], "tailnet_host": tailnet}
 
-
 def _read_sidecars(data_dir: Path) -> tuple[dict[str, bytes], dict[str, str]]:
     payloads: dict[str, bytes] = {}
     hashes: dict[str, str] = {}
     for filename in _SIDECARS:
         path = data_dir / filename
         if not path.is_file():
-            raise BackupSnapshotError("sidecar_missing", f"Missing managed sidecar: {filename}")
+            if path.exists():
+                raise BackupSnapshotError("sidecar_corrupt", f"Managed sidecar is not a regular file: {filename}")
+            if filename == "ui_users.json":
+                clean = _DEFAULT_UI_USERS
+            else:
+                settings = get_settings()
+                clean = json.dumps({
+                    "host": settings.host, "port": settings.port,
+                    "bridge_log_level": settings.bridge_log_level,
+                    "allow_loopback_upstream": settings.allow_loopback_upstream,
+                    "auto_start": True, "tailnet_host": "",
+                }, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
+            payloads[f"sidecars/{filename}"] = clean
+            hashes[filename] = "missing"
+            continue
         try:
             raw = path.read_bytes()
         except OSError as exc:
@@ -144,7 +151,6 @@ def _read_sidecars(data_dir: Path) -> tuple[dict[str, bytes], dict[str, str]]:
         payloads[f"sidecars/{filename}"] = clean
         hashes[filename] = hashlib.sha256(raw).hexdigest()
     return payloads, hashes
-
 
 def _trusted_columns() -> dict[str, frozenset[str]]:
     known: dict[str, frozenset[str]] = {}
@@ -173,9 +179,7 @@ def _trusted_columns() -> dict[str, frozenset[str]]:
         known[table] = frozenset(columns)
     return known
 
-
 _TRUSTED_COLUMNS = _trusted_columns()
-
 
 def _read_db(db_path: DbPath) -> tuple[dict[str, bytes], str]:
     payloads: dict[str, bytes] = {}
@@ -203,7 +207,6 @@ def _read_db(db_path: DbPath) -> tuple[dict[str, bytes], str]:
     fingerprint = "sha256:" + hashlib.sha256("\n".join(fingerprint_parts).encode("utf-8")).hexdigest()
     return payloads, fingerprint
 
-
 def collect_backup_snapshot(db_path: DbPath | None = None, data_dir: Path | None = None) -> BackupSnapshot:
     """Collect managed rows and sidecars without mutating source state."""
     settings = get_settings()
@@ -219,13 +222,23 @@ def collect_backup_snapshot(db_path: DbPath | None = None, data_dir: Path | None
         raise BackupSnapshotError("snapshot_corrupt", "Log marker found in managed backup payload")
     return BackupSnapshot(payloads, fingerprint, before_hashes, {"server": "complete", "browser": "absent"})
 
-
-def export_backup(db_path: DbPath | None = None, data_dir: Path | None = None, *, producer_version: str | None = None) -> bytes:
+def export_backup(
+    db_path: DbPath | None = None, data_dir: Path | None = None, *, producer_version: str | None = None,
+    portable: bool = False, key: str | bytes | None = None,
+) -> bytes:
     """Return a bounded ZIP JSON archive after the read transaction has closed."""
     snapshot = collect_backup_snapshot(db_path, data_dir)
+    payloads = dict(snapshot.payloads)
+    if portable:
+        rows = {
+            table: json.loads(payloads[f"db/{table}.json"])
+            for table in ("leg_credentials", "clients")
+        }
+        payloads["secrets/credentials.json"] = encode_secret_transfer(rows, key=key)
     return encode_archive(
-        snapshot.payloads,
+        payloads,
         producer_version=producer_version or app.__version__,
         schema_fingerprint=snapshot.schema_fingerprint,
         coverage=snapshot.coverage,
+        requires_same_key=not portable,
     )

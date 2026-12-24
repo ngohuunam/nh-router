@@ -57,3 +57,18 @@ def test_wal_snapshot_survives_concurrent_writer_and_does_not_checkpoint(tmp_pat
     with sqlite3.connect(db) as conn:
         assert conn.execute("SELECT id FROM providers ORDER BY id").fetchall() == [("before",), ("during",)]
         assert conn.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
+
+
+def test_export_without_optional_sidecars_uses_defaults_without_creating_files(tmp_path: Path) -> None:
+    db = tmp_path / "router.db"
+    data = tmp_path / "data"
+    data.mkdir()
+    init_database(db)
+
+    inspected = inspect_archive(export_backup(db, data))
+
+    assert json.loads(inspected.payloads["sidecars/ui_users.json"]) == {
+        "version": 1, "users": [], "client_owners": {}
+    }
+    assert not (data / "ui_users.json").exists()
+    assert not (data / "tray_config.json").exists()

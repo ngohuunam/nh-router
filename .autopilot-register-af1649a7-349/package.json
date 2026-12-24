@@ -1,0 +1,23 @@
+{
+  "name": "@local/autopilot-register-af1649a7-349",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Register one reviewed plan through the DSH config editor. Does not start a run.",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "locale/*.json",
+    "icon.svg",
+    "cordis.patch.yml"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

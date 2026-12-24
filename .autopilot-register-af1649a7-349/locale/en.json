@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Autopilot plan registration (temporary)",
+    "description": "Register one reviewed plan through the DSH config editor. Does not start a run."
+  }
+}

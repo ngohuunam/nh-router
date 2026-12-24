@@ -1,0 +1,12 @@
+/* Six destinations including Backup; keep the fixed bar within the shell's bottom inset. */
+@media (max-width: 639px) {
+  .nh-app > .nh-bottom-nav:has(> .nh-bottom-btn:nth-child(6):last-child) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .nh-app > .nh-bottom-nav > .nh-bottom-btn {
+    padding-inline: .0625rem;
+    min-inline-size: 0;
+    min-block-size: max(2.75rem, var(--target-size));
+    overflow-wrap: anywhere;
+  }
+}

@@ -90,6 +90,28 @@ Theo dõi `NH_REQUEST_DEADLINE_EXHAUSTED`, `NH_PROVIDER_FAILOVER_SELECTED`, `NH_
   ```
 - **Chính sách giữ log & File Logs JSONL:** `request_logs`, `request_attempts` và `diagnostic_events` (`!= DEBUG`) được lưu **60 ngày** (`NH_ROUTER_LOG_RETENTION_DAYS`), sự kiện mức `DEBUG` lưu **7 ngày** (`NH_DIAG_DEBUG_RETENTION_DAYS`), và `system_events` / audit (`NH_CTRL_MUTATION`, `routing_versions`, `key_reveal_logs`) lưu **180 ngày** (`NH_ROUTER_AUDIT_RETENTION_DAYS`); tiến trình `_retention_loop` tự kiểm tra trần `NH_ROUTER_MAX_DB_MB` và chạy `run_wal_checkpoint_autocommit`. Log JSONL runtime được ghi tại `data/logs/nh-router.jsonl` và `data/logs/nh-router-error.jsonl` (cùng `data/logs/nh-router-tray.log` khi chạy Tray). Trước khi dọn log cũ, hãy export định kỳ bằng `nhctl logs export --format jsonl`.
 
+### 3.1. Chuyển khóa và khôi phục logical backup (0.9.40)
+
+Backup managed mặc định dùng ZIP JSON có checksum, không chứa raw SQLite/WAL/SHM, log, `.secret_key`, token daemon hoặc browser session/auth; ciphertext cần **cùng `NH_ROUTER_SECRET_KEY`**. Chế độ portable (`nhctl backup export --portable`) là ngoại lệ có chủ đích: ZIP không mật khẩu chứa API key/OAuth/client token plaintext, yêu cầu `KEY_REVEAL`, không chứa master key hay mật khẩu đăng nhập, và phải được giữ kín/xóa sau khi dùng. Không đặt key/ZIP portable trong argv, PowerShell history, URL, log hoặc ticket hỗ trợ.
+
+Quy trình offline tối thiểu:
+
+```powershell
+nhctl backup export --out .\router-backup.zip --json
+nhctl backup inspect .\router-backup.zip --json
+$preview = (nhctl backup import .\router-backup.zip --dry-run --json | ConvertFrom-Json).data
+nhctl backup import .\router-backup.zip --apply --target-revision $preview.target_revision --confirm-digest $preview.archive_sha256 --json
+```
+
+1. Drain request đang chạy và dừng daemon/Tray trước `--apply`; process lock không được bypass. Giữ lại file DB/sidecar/log đích và archive ở volume an toàn để rollback.
+2. Đặt đúng master key trên đích, chạy `inspect` rồi `dry-run`; kiểm `coverage`, `diff`, `warnings`, `requires_same_key`, `target_revision` và `log_preserved=true`. Nếu revision đổi hoặc preview hết TTL, tạo preview mới.
+3. Chỉ dùng `--apply` với digest và target revision lấy từ chính preview. Restore thay 13 bảng managed cùng `ui_users.json`/`tray_config.json`; 8 bảng log/audit đích được giữ nguyên, không merge lịch sử nguồn.
+4. Kiểm receipt `persisted`, `runtime_synced`, `recovery_required`, `browser_pending` và `browser_failed`. `persisted=true` không có nghĩa là runtime/browser đã đồng bộ; khi mất phản hồi không replay mù, giữ cờ và đối soát journal/DB/log thủ công.
+
+Rollback: dừng traffic, giữ archive nguồn và recovery journal do core tạo, rồi restore lại một archive đã kiểm bằng `dry-run`/digest/revision mới. Không copy thô `.db`, không xóa log để làm hai DB giống byte-for-byte, không chạy song song hai version trên cùng DB, và không coi checksum là chữ ký tin cậy. Browser state chỉ áp sau server commit theo allowlist; sessionStorage, auth/token và unknown keys không được khôi phục.
+
+Coverage hiện hành: server managed **complete** cho 13 bảng + hai sidecar; browser **absent/not_available** ở CLI/server-only và do UI P09/P10 báo riêng; log đích **preserved**. Chưa verify live backend/DB, cross-origin restore, live writer ngoài coordinator, power-loss, screen reader/forced-colors, thiết bị thật hoặc production rollout.
+
 ---
 
 ## 4. Đọc đúng chỉ số Token & Chi phí VNĐ (`RC12`)

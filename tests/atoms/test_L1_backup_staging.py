@@ -8,10 +8,11 @@ import pytest
 import app
 
 from app.atoms.L0_foundation.backup_archive import encode_archive, inspect_archive
-from app.atoms.L0_foundation.crypto_aead import encrypt_secret, generate_aead_key
+from app.atoms.L0_foundation.crypto_aead import CryptoError, decrypt_secret, encrypt_secret, generate_aead_key
 from app.atoms.L1_persistence.backup_snapshot import MANAGED_TABLES, export_backup
 from app.atoms.L1_persistence.backup_staging import StagingError, stage_archive
 from app.atoms.L1_persistence.schema_ddl import init_database
+from app.atoms.L1_persistence.sqlite_tx import transaction
 
 
 def _sources(tmp_path: Path) -> tuple[Path, Path]:
@@ -55,6 +56,34 @@ def test_encrypted_archive_requires_key(tmp_path: Path, monkeypatch) -> None:
     with pytest.raises(StagingError) as error:
         stage_archive(export_backup(db, data))
     assert error.value.code == "key_required"
+
+
+def test_portable_archive_rekeys_secrets_with_destination_key(tmp_path: Path, monkeypatch) -> None:
+    source_key = generate_aead_key()
+    destination_key = generate_aead_key()
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", source_key)
+    db, data = _sources(tmp_path)
+    with transaction(db) as conn:
+        conn.execute(
+            "INSERT INTO providers(id,name,prefix,base_url,protocol,auth_mode,billing_mode,created_at,updated_at) "
+            "VALUES('p','Provider','P','https://example.test','openai','api_key','topup',1,1)"
+        )
+        conn.execute(
+            "INSERT INTO legs(id,provider_id,name,model_id,catalog_capabilities_json,capabilities_json,error_script_json,created_at,updated_at) "
+            "VALUES('l','p','Leg','model','{}','{}','{}',1,1)"
+        )
+        conn.execute(
+            "INSERT INTO leg_credentials(id,leg_id,cred_type,label,secret_ciphertext,masked_value,key_fingerprint,created_at) "
+            "VALUES('cred','l','api_key','Main',?,?, 'fp',1)",
+            (encrypt_secret("fake-portable-key", key=source_key), "sk-••••-key"),
+        )
+    archive = export_backup(db, data, portable=True, key=source_key)
+    with stage_archive(archive, key=destination_key) as staged:
+        secret = next(row for row in staged.rows["leg_credentials"] if row["id"] == "cred")["secret_ciphertext"]
+        assert decrypt_secret(secret, key=destination_key) == "fake-portable-key"
+        assert "secrets/credentials.json" not in staged.payloads
+        with pytest.raises(CryptoError):
+            decrypt_secret(secret, key=source_key)
 
 
 def test_invalid_fk_is_rejected(tmp_path: Path, monkeypatch) -> None:

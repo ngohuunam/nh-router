@@ -22,6 +22,7 @@ from app.atoms.L1_persistence.repo_catalog_clients import clean_expired_cooldown
 from app.atoms.L1_persistence.repo_logs_diagnostics import get_db_file_sizes, purge_diagnostic_and_system_logs
 from app.atoms.L1_persistence.repo_logs_metrics import purge_expired_logs, purge_oldest_logs_for_size_cap
 from app.atoms.L1_persistence.backup_journal import JournalError, read_journal
+from app.atoms.L1_persistence.backup_restore import recover_managed_restore
 from app.atoms.L1_persistence.schema_ddl import init_database
 from app.atoms.L1_persistence.snapshot_ram_cache import get_default_store
 from app.atoms.L1_persistence.sqlite_log_writer import (
@@ -55,6 +56,9 @@ from app.atoms.L4b_http.http_antigravity import router as antigravity_router
 from app.atoms.L4b_http.http_catalog import router as catalog_router
 from app.atoms.L4b_http.http_client_continuity import router as client_continuity_router
 from app.atoms.L4b_http.http_clients import router as clients_router
+from app.atoms.L4b_http.http_backup import router as backup_router
+from app.atoms.L4b_http.http_backup_preflight import router as backup_preflight_router
+from app.atoms.L4b_http.http_backup_apply import router as backup_apply_router
 from app.atoms.L4b_http.http_cloudcode_proxy import router as cloudcode_proxy_router
 from app.atoms.L4b_http.http_health_sse import SseHub, router as health_sse_router
 from app.atoms.L4b_http.http_local_llm import router as local_llm_router
@@ -84,6 +88,9 @@ class _SecurityHeadersMiddleware:
         async def _send(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = list(message.get("headers") or [])
+                if scope.get("path", "").startswith("/api/backup/"):
+                    headers = [(key, value) for key, value in headers if key.lower() != b"cache-control"]
+                    headers.append((b"cache-control", b"no-store"))
                 if not any(k.lower() == b"x-content-type-options" for k, _ in headers):
                     headers.append((b"x-content-type-options", b"nosniff"))
                     message = {**message, "headers": headers}
@@ -175,13 +182,13 @@ def _startup_db_and_cooldowns(db_path: DbPath) -> None:
         clean_expired_cooldowns(conn)
 
 
-def _assert_backup_recovery_ready(journal_path: Path) -> None:
+def _assert_backup_recovery_ready(journal_path: Path, db_path: DbPath, data_dir: Path) -> None:
     try:
         journal = read_journal(journal_path)
     except JournalError as exc:
         raise RuntimeError("Backup restore journal is invalid; traffic remains closed") from exc
     if journal is not None and journal["state"] in {"prepared", "applying", "recovery_required"}:
-        raise RuntimeError("Backup restore recovery is required before serving traffic")
+        recover_managed_restore(db_path, data_dir, journal_path)
 
 
 def _db_space_metrics(conn: sqlite3.Connection, db_path: DbPath) -> tuple[int, int, int]:
@@ -300,7 +307,7 @@ def create_app(
         try:
             coordinator.acquire_process_lock()
             process_lock_held = True
-            _assert_backup_recovery_ready(journal_path)
+            _assert_backup_recovery_ready(journal_path, eff_db, live_settings.data_dir)
             fastapi_app.state.backup_coordinator = coordinator
             fastapi_app.state.backup_journal_path = journal_path
             _startup_db_and_cooldowns(eff_db)
@@ -441,6 +448,9 @@ def create_app(
         health_sse_router,
         catalog_router,
         clients_router,
+        backup_router,
+        backup_preflight_router,
+        backup_apply_router,
         client_continuity_router,
         ui_users_router,
         antigravity_router,

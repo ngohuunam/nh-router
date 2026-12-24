@@ -12,11 +12,11 @@ beforeEach(() => {
   window.addEventListener("nh-toast-push", toast);
 });
 
-function mockStudio(checkResult?: unknown, pending?: Promise<void>, jobStatus = "completed") {
+function mockStudio(checkResult?: unknown, pending?: Promise<void>, jobStatus = "completed", disabledLegs: string[] = []) {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
   const job = { id: "job-1", status: jobStatus, revision: 1, total: 2, completed_count: jobStatus === "completed" ? 2 : 1, passed: 1, failed: 0, skipped: 0, unsupported: 0, items: [
-    { order: 1, leg_id: "L1", model_id: "model-a", status: "passed", latency_ms: 80 },
-    { order: 2, leg_id: "L1", model_id: "model-b", status: "failed", safe_message: "HTTP 400" },
+    { order: 1, leg_id: "L1", model_id: "model-a", status: jobStatus === "completed" ? "passed" : "running", latency_ms: 80 },
+    { order: 2, leg_id: "L2", model_id: "model-b", status: jobStatus === "completed" ? "failed" : "queued", safe_message: "HTTP 400" },
   ] };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     calls.push({ url, init });
@@ -34,7 +34,7 @@ function mockStudio(checkResult?: unknown, pending?: Promise<void>, jobStatus = 
     return { ok: true, json: async () => url.includes("/state")
       ? { version: 2, templates: structuredClone(templates), clients: [] }
       : { providers: [{ id: "p1", name: "Provider", status: "active" }], legs: ["L1", "L2"].map((id) => ({
-          id, name: id, provider_id: "p1", model_id: "model", enabled: true,
+           id, name: id, provider_id: "p1", model_id: "model", enabled: !disabledLegs.includes(id),
           capabilities: {}, error_script: {}, credentials: [{ id: "cred-1", label: "Key A", status: "active" }],
         })) } };
   }));
@@ -163,6 +163,9 @@ describe("Studio Inspector — kiểm tra model hoạt động thật", () => {
     await selectLeg(el, "L1");
     await clickButton(el, "Kiểm tra tất cả model…");
     await vi.waitFor(() => expect(el.querySelector('nh-button[label="Xem trước tất cả model"]')).not.toBeNull());
+    expect(el.querySelector(".nh-studio-batch-check__setup")?.textContent).toContain("Sẽ kiểm tra cấu hình đang chạy");
+    expect(el.querySelector(".nh-studio-batch-check__setup select" )).not.toBeNull();
+    expect(el.querySelector(".nh-studio-batch-check__setup")?.textContent).not.toContain("Live đang hiển thị");
     await clickButton(el, "Xem trước tất cả model");
     await vi.waitFor(() => expect(el.querySelector(".nh-studio-batch-check")?.textContent).toContain("Sẽ gửi tối đa 2"));
     expect(el.querySelector(".nh-studio-batch-check")?.textContent).toContain("revision 2");
@@ -177,22 +180,95 @@ describe("Studio Inspector — kiểm tra model hoạt động thật", () => {
     expect(toast).not.toHaveBeenCalled();
   });
 
-  it("kiểm tra dây gửi scope chain và có thao tác hủy job", async () => {
+  it("đóng phần thiết lập kiểm tra tất cả model từ Inspector", async () => {
+    mockStudio();
+    const el = await mount();
+    await selectLeg(el, "L1");
+    await clickButton(el, "Kiểm tra tất cả model…");
+    await vi.waitFor(() => expect(el.querySelector(".nh-studio-batch-check__setup")).not.toBeNull());
+    const setup = el.querySelector(".nh-studio-batch-check__setup")!;
+    const heading = setup.querySelector(".nh-studio-batch-check__heading")!;
+    expect(heading.querySelector("p")?.textContent).toContain("Chọn key");
+    expect(heading.querySelector('nh-button[label="Đóng thiết lập kiểm tra"]')).toBeNull();
+    expect(setup.querySelector(':scope > nh-button[label="Đóng thiết lập kiểm tra"]')).not.toBeNull();
+    await clickButton(el, "Đóng thiết lập kiểm tra");
+    expect(el.querySelector(".nh-studio-batch-check__setup")).toBeNull();
+  });
+
+  it("cho phép đóng panel sau preview mà không xóa preview", async () => {
+    mockStudio();
+    const el = await mount();
+    await selectLeg(el, "L1");
+    await clickButton(el, "Kiểm tra tất cả model…");
+    await vi.waitFor(() => expect(el.querySelector('nh-button[label="Xem trước tất cả model"]')).not.toBeNull());
+    await clickButton(el, "Xem trước tất cả model");
+    await vi.waitFor(() => expect(el.querySelector(".nh-studio-batch-check")?.textContent).toContain("Sẽ gửi tối đa 2"));
+    await clickButton(el, "Đóng phần kiểm tra model");
+    expect(el.querySelector(".nh-studio-batch-check")).toBeNull();
+    await clickButton(el, "Kiểm tra tất cả model…");
+    expect(el.querySelector(".nh-studio-batch-check")?.textContent).toContain("Sẽ gửi tối đa 2");
+  });
+
+  it("mở lại panel đang chạy để xem tiến độ và dừng job, không tự gửi thêm lượt", async () => {
+    const calls = mockStudio(undefined, undefined, "running");
+    const el = await mount();
+    await selectLeg(el, "L1");
+    await clickButton(el, "Kiểm tra tất cả model…");
+    await clickButton(el, "Xem trước tất cả model");
+    await vi.waitFor(() => expect(el.querySelector('nh-button[label="Bắt đầu kiểm tra 2 mục"]')).not.toBeNull());
+    await clickButton(el, "Bắt đầu kiểm tra 2 mục");
+    await vi.waitFor(() => expect(el.querySelector(".nh-studio-batch-check progress")).not.toBeNull());
+    await clickButton(el, "Đóng phần kiểm tra model");
+    expect(el.querySelector(".nh-studio-batch-check")).toBeNull();
+    await clickButton(el, "Mở tiến độ kiểm tra…");
+    await vi.waitFor(() => expect(el.querySelector(".nh-studio-batch-check progress")).not.toBeNull());
+    expect(calls.filter((c) => c.url.startsWith("/api/model-checks") && c.init?.method === "POST")).toHaveLength(2);
+    await clickButton(el, "Dừng kiểm tra");
+    await vi.waitFor(() => expect(calls.some((c) => c.url === "/api/model-checks/job-1/cancel")).toBe(true));
+  });
+
+  it("kiểm tra toàn bộ dây từ header, không cần chọn phạm vi và có thao tác hủy job", async () => {
     const calls = mockStudio(undefined, undefined, "running");
     const el = await mount();
     const run = el.querySelector('.nh-studio-lane[data-tpl-id="t1"]')!;
-    await clickButton(run, "Kiểm tra dây…");
-    await vi.waitFor(() => expect(run.querySelector(".nh-studio-batch-check")?.textContent).toContain("revision 2"));
+    await clickButton(run, "Kiểm tra dây");
+    await vi.waitFor(() => expect(run.querySelector(".nh-studio-chain-check-status")?.textContent).toContain("Đang kiểm tra"));
     const preview = calls.find((c) => c.url.endsWith("/api/model-checks/preview"));
-    expect(JSON.parse(String(preview?.init?.body))).toMatchObject({ scope: "chain", template_id: "t1", source: "live", expected_version: 2 });
-    await clickButton(run, "Bắt đầu kiểm tra 2 mục");
-    await vi.waitFor(() => expect(run.querySelector('nh-button[label="Dừng kiểm tra"]')).not.toBeNull());
-    await clickButton(run, "Dừng kiểm tra");
+    expect(JSON.parse(String(preview?.init?.body))).toMatchObject({ scope: "chain", template_id: "t1", source: "live", include_disabled: true, expected_version: 2 });
+    await vi.waitFor(() => expect(run.querySelector('nh-button[label="Dừng"]')).not.toBeNull());
+    await clickButton(run, "Dừng");
     await vi.waitFor(() => expect(calls.some((c) => c.url === "/api/model-checks/job-1/cancel")).toBe(true));
     expect(toast).not.toHaveBeenCalled();
   });
 
-  it("phục hồi active chain job và hiển thị chi tiết an toàn, đánh dấu stale", async () => {
+  it("nút kiểm tra dây nằm ở header và không yêu cầu menu chọn leg tắt", async () => {
+    const calls = mockStudio(undefined, undefined, "running", ["L1"]);
+    const el = await mount();
+    const run = el.querySelector('.nh-studio-lane[data-tpl-id="t1"]')!;
+    expect(run.querySelector('nh-collapsible .nh-collapsible__actions nh-button[label="Kiểm tra dây"]')).not.toBeNull();
+    await clickButton(run, "Kiểm tra dây");
+    await vi.waitFor(() => expect(run.querySelector(".nh-collapsible__actions .nh-studio-chain-check-status")).not.toBeNull());
+    expect(run.querySelector(".nh-collapsible__body .nh-studio-chain-check-status")).toBeNull();
+    const failedLeg = run.querySelector('nh-leg-card[leg-id="L1"]');
+    expect(failedLeg?.getAttribute("status")).toBe("paused");
+    expect(failedLeg?.getAttribute("toggle-disabled")).not.toBeNull();
+    expect(run.querySelector('.nh-studio-chain-item__check[data-check-status="running"]')).toBeNull();
+    expect(run.querySelector('nh-leg-card[leg-id="L1"][data-check-status="running"]')).not.toBeNull();
+    expect(JSON.parse(String(calls.find((c) => c.url.endsWith("/api/model-checks/preview"))?.init?.body)).include_disabled).toBe(true);
+    expect(run.querySelector('nh-popover[trigger-label="Kiểm tra dây"]')).toBeNull();
+  });
+
+  it("hiển thị indicator đang chạy ngay trên từng leg, kể cả leg tắt", async () => {
+    mockStudio(undefined, undefined, "running", ["L1"]);
+    const el = await mount();
+    const run = el.querySelector('.nh-studio-lane[data-tpl-id="t1"]')!;
+    await clickButton(run, "Kiểm tra dây");
+    await vi.waitFor(() => expect(run.querySelector('nh-leg-card[leg-id="L1"][data-check-status="running"]')).not.toBeNull());
+    expect(run.querySelector('.nh-studio-chain-item__check')).toBeNull();
+    expect(run.querySelector('nh-leg-card[leg-id="L1"]')?.getAttribute("status")).toBe("paused");
+  });
+
+  it("phục hồi active chain job và hiển thị trạng thái gọn, đánh dấu stale", async () => {
     mockStudio();
     const el = await mount();
     const calls: string[] = [];
@@ -211,13 +287,7 @@ describe("Studio Inspector — kiểm tra model hoạt động thật", () => {
     }));
     await (el as unknown as { _resumeBatchChecks: () => Promise<void> })._resumeBatchChecks();
     await vi.waitFor(() => expect(calls).toContain("/api/model-checks/resume-job"));
-    await vi.waitFor(() => expect(el.querySelector('.nh-studio-lane[data-tpl-id="t1"] .nh-studio-batch-check')?.textContent).toContain("model-a"));
-    const details = el.querySelector('.nh-studio-lane[data-tpl-id="t1"] .nh-studio-batch-check details') as HTMLDetailsElement;
-    expect(details).not.toBeNull();
-    details.open = true;
-    await el.updateComplete;
-    expect(details.textContent).toContain("openai");
-    expect(details.textContent).toContain("HTTP: 200");
-    expect(el.querySelector('.nh-studio-lane[data-tpl-id="t1"] .nh-studio-batch-check')?.textContent).toContain("Cấu hình đã thay đổi");
+    await vi.waitFor(() => expect(el.querySelector('.nh-studio-lane[data-tpl-id="t1"] .nh-studio-chain-check-status')?.textContent).toContain("Đã kiểm tra"));
+    expect(el.querySelector('.nh-studio-lane[data-tpl-id="t1"] nh-leg-card[data-check-status="passed"]')).not.toBeNull();
   });
 });

@@ -2,10 +2,125 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.9.40] — 2026-12-23
+
+### Added
+- P12 portable backup: Web UI export dùng `POST /api/backup/export`, ZIP không mật khẩu có API key/token đầy đủ để chuyển máy không phụ thuộc master key; UI cảnh báo rõ plaintext credentials và không chứa mật khẩu đăng nhập. GET/legacy ciphertext vẫn giữ yêu cầu cùng key.
+
+## [0.9.39] — 2026-12-23
+
+### Fixed
+- Leg Inspector → **Kiểm tra tất cả model…** tách nút đóng thiết lập khỏi hàng câu hướng dẫn; chữ không còn bị ép cạnh nút ở panel hẹp, còn Credential/select giữ luồng dọc và preview/job không đổi.
+
+## [0.9.38] — 2026-12-23
+
+### Fixed
+- Leg Inspector → **Kiểm tra tất cả model…** có nút đóng riêng, câu hướng dẫn không bị ép xuống nhiều dòng, khoảng cách viền rõ với phần Chẩn đoán; native select/option đồng bộ cỡ chữ dropdown Dây. Đóng phần thiết lập không làm mất trạng thái/kết quả job đã tạo.
+
+## [0.9.37] — 2026-12-23
+
+### Fixed
+- Leg Inspector → **Kiểm tra tất cả model…**: xếp dọc Credential/nguồn cấu hình/nút xem trước và giới hạn kích thước native select theo ô chứa; ID dài không còn đè lên hướng dẫn trong cột 312px. Giữ native keyboard/focus, theme và luồng preview/start.
+
 ## [Unreleased]
+
+### Changed
+- Routing Studio đặt một nút **Kiểm tra dây** trong header; nút tự preview/start cho toàn bộ dây gồm leg tắt, không cần chọn nguồn hay phạm vi. Hiển thị trạng thái tổng hợp và indicator trên từng leg.
+- Indicator kiểm tra trên từng leg dùng lại chấm trạng thái sẵn có của thẻ leg, bỏ badge chữ lặp lại; vẫn giữ tooltip và nhãn ẩn cho trạng thái đang chạy/đạt/lỗi/bỏ qua.
+
+### Tests
+- Backend coordinator phủ chạy song song, deadline và hủy job; UI Studio phủ chain check tự chạy preview/start, indicator inline và phục hồi job.
 
 ### Docs
 - Điều tra `req-c4b2699f761541ef8d0d2653f083882b` (`INV-20261222-003`): xác nhận `400 replay_blocked` do `responses_replay._content_error()` từ chối assistant `output_text` chỉ có whitespace ở `input[250]`; không có upstream dispatch. Ghi đề xuất giữ nguyên item/payload nhưng cho qua replay validation và thêm regression. **Chưa sửa source hoặc xác minh runtime live**; không coi là bug đã vá.
+
+## [0.9.32] — 2026-12-23
+
+### Added
+- P10 thêm tab **Sao lưu**: export archive, chọn ZIP để preflight và xem diff/coverage/warnings, xác nhận modal riêng trước apply; trạng thái giải thích persist/runtime/browser riêng và giữ nguyên logs đích.
+- Nêu phạm vi archive, yêu cầu cùng master key, không gồm logs/secret/session/token; UI chỉ gọi endpoint hiện có bằng auth same-origin.
+
+### Tests
+- Vitest `58 files / 323 tests PASS`; production build `233 modules PASS`. Sáu tab di động cùng hàng; hiển thị riêng phạm vi Tray và người dùng UI. Chặn khôi phục khi bản xem trước hết hạn, thiếu thông tin về yêu cầu khóa, sai số liệu thay đổi hoặc máy chủ không xác nhận giữ nhật ký đích.
+- Chromium production `6/6` desktop 1440px/mobile 390px + 320px × sáng/tối PASS; mock API toàn bộ, không gọi live server. Kiểm download, file hỏng/key sai, coverage/diff, confirm, keyboard/focus, restore partial/browser-only retry và chặn apply lặp khi mất xác nhận. Bằng chứng: `artifacts/backup-qa/`.
+- Modern Web Guidance: dùng native dialog/progress, focus mặc định ở Hủy, để browser quản lý focus/Escape, bố cục intrinsic có thể xuống dòng và không khóa cuộn body. Chưa kiểm screen reader/forced-colors/thiết bị thật.
+
+## [0.9.31] — 2026-12-23
+
+### Added
+- P09 browser-storage codec allowlist cho saved scripts/default, Logs presets, theme, collapse, active user và per-user UI preferences. Archive Web chứa `browser/state.json` cùng manifest checksum/coverage; loại sessionStorage, auth/token và unknown keys.
+- Restore browser chỉ chạy sau khi server báo persisted; validate payload trước khi ghi và rollback các allowlisted keys đã chạm nếu storage lỗi.
+
+### Tests
+- UI Vitest: `57 files / 314 tests PASS`.
+- UI build: TypeScript + Vite PASS, `227 modules`, version `0.9.31`.
+- Browser live/Chromium không được kiểm trong P09.
+
+## [0.9.30] — 2026-12-23
+
+### Added
+- P08 thêm REST quản trị `GET /api/backup/export`, `POST /api/backup/preflight` và `POST /api/backup/apply` trên core backup chung. Chỉ UI admin; mutation dùng guard CSRF/origin; upload ZIP tối đa 256 MiB, không nhận server path.
+- Preflight giữ một archive bounded trong RAM tối đa 900 giây, gắn principal/actor/token/digest/target revision; apply xác nhận lại dưới coordinator, chỉ phát audit/SSE metadata sau persist. Download tên file cố định và no-store; logs giữ nguyên, browser coverage `absent`.
+
+### Tests
+- P08 REST atom/integration + e2e tier1: `38 passed`; architecture/design/version guard `24 passed, 1 deselected` (B10 loại có chủ đích vì version metadata `ui/` phải đồng bộ).
+- UI production build `227 modules`, TypeScript + Vite PASS, version `0.9.30`.
+
+## [0.9.29] — 2026-12-23
+
+### Added
+- P07 thêm `nhctl backup export|inspect|import --dry-run|--apply` dùng chung archive/snapshot/preflight/restore core. Export ghi temp sibling rồi atomic replace, mặc định chặn overwrite.
+- Apply yêu cầu xác nhận `archive_sha256` và `target_revision` từ dry-run; core revalidate dưới OS process lock và dùng journal/recovery đã có. CLI giữ log đích, báo browser coverage `absent`, không in key/archive.
+
+### Tests
+- Backup CLI atom/integration + architecture/design/version: `27 passed, 1 deselected`.
+- UI production build `227 modules`, version `0.9.29`.
+
+## [0.9.28] — 2026-12-23
+
+### Added
+- P06 restore thay đúng 13 bảng managed và `ui_users.json`/`tray_config.json`; journal cùng recovery archive rollback khi lỗi DB/sidecar/commit, startup tự phục hồi trước khởi tạo DB.
+- Receipt phân biệt `persisted`, `runtime_synced`, `recovery_required`; lỗi refresh không phủ nhận commit. Log/audit đích được giữ nguyên.
+
+### Tests
+- P06 atom/integration/Tray/architecture/design/version check: `41 passed, 1 deselected`; UI production build `227 modules` (`0.9.28`). Không kiểm rollout/live writers.
+
+## [0.9.27] — 2026-12-23
+
+### Added
+- P05 `backup_journal` lưu metadata bounded qua temp cùng volume, fsync và atomic replace; malformed hoặc interrupted journal giữ traffic đóng.
+- `backup_coordination` dùng OS file lock cho process ownership, admission/drain request HTTP và timeout fail closed; startup giữ lock DB và từ chối journal `prepared`/`applying`/`recovery_required`.
+- Writer CLI/Tray/OAuth legacy chưa được tích hợp đầy đủ; P06 phải chặn hoặc route mọi writer trước restore apply.
+
+### Tests
+- P05 atom/integration: `13 passed`; architecture/design/version guard: `37 passed, 1 deselected`; UI build: `227 modules`. Bao phủ cạnh tranh process thật, request đang chạy, giải phóng lock, offline ownership, timeout/cancel cleanup, journal duplicate/non-finite/corrupt/recovery và admission 409.
+
+## [0.9.26] — 2026-12-23
+
+### Added
+- P04 `backup_staging` + `backup_preflight`: validate typed managed rows trong SQLite tạm từ DDL tin cậy, FK/PK/CHECK, ciphertext key, schema/producer compatibility, target revision và UI ownership references.
+- Preflight trả diff entity theo PK (`added`, `removed`, `replaced`, `unchanged`), digest/revision/principal/TTL và staged rows; temp tự cleanup, không mutate target hoặc gọi upstream.
+
+### Tests
+- Backup staging/preflight atom + integration: `14 passed`; architecture/design/version guard: `23 passed, 1 deselected` + `15 passed`; UI `55 files / 306 tests PASS`; build `227 modules`.
+
+## [0.9.25] — 2026-12-23
+
+### Added
+- P03 `L1_persistence/backup_snapshot`: export logical SQLite read snapshot của 13 bảng managed và strict sidecar `ui_users.json`/`tray_config.json`; ciphertext được giữ nguyên, log bị loại.
+- Thêm test snapshot/WAL concurrency, source không mutate, sidecar hỏng/thiếu và cột schema chưa phân loại.
+
+### Tests
+- Backup exporter atom + integration: `5 passed`; architecture/design/version guard: `24 passed, 1 deselected` (B10 loại vì version metadata UI đổi theo quy tắc bắt buộc); UI production build: `227 modules`.
+
+## [0.9.24] — 2026-12-23
+
+### Added
+- P02 `L0_foundation/backup_archive`: bounded ZIP JSON v1 codec với manifest/checksum, allowlist entry, duplicate/path/symlink/future-format guards và giới hạn compressed/uncompressed/ratio/nesting.
+- Fixture giả và 10 test codec; không truy cập DB, không thực thi SQL, không export raw DB/log.
+
+### Tests
+- `tests/atoms/test_L0_backup_archive.py` + architecture/design/version checks: `35 passed`.
 
 ## [0.9.23] — 2026-12-22
 

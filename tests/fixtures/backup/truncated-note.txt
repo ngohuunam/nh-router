@@ -1,0 +1,1 @@
+This fixture names a truncated archive case; tests construct the bounded bytes in memory.

@@ -48,6 +48,24 @@ th {
   flex-direction: column;
 }
 
+.nh-backup { display: grid; gap: 1rem; min-width: 0; }
+.nh-backup__header, .nh-backup__grid { display: grid; gap: 1rem; min-width: 0; }
+.nh-backup__header h1, .nh-backup__card h2, .nh-backup__preview h2 { margin: 0; }
+.nh-backup__header p, .nh-backup__card p, .nh-backup__preview p { color: var(--text-secondary); overflow-wrap: anywhere; }
+.nh-backup__grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+.nh-backup__card, .nh-backup__preview { min-width: 0; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+.nh-backup__card button, .nh-backup__preview button, .nh-backup dialog button { min-block-size: max(2.75rem, var(--target-size)); margin: .25rem .5rem .25rem 0; padding: .5rem .875rem; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--surface-muted); color: var(--text); font: inherit; cursor: pointer; }
+.nh-backup button:focus-visible, .nh-backup input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.nh-backup__danger { border-color: var(--error-border) !important; color: var(--error-strong) !important; }
+.nh-backup__status { padding: .75rem; border-radius: var(--radius-inner); background: var(--info-bg); color: var(--info-text); }
+.nh-backup__error { padding: .75rem; border: 1px solid var(--error-border); border-radius: var(--radius-inner); background: var(--error-bg); color: var(--error-strong); overflow-wrap: anywhere; }
+.nh-backup__preview dl > div { display: grid; grid-template-columns: minmax(8rem, 1fr) 2fr; gap: .5rem; padding: .5rem 0; border-bottom: 1px solid var(--border); }
+.nh-backup__preview dd { margin: 0; overflow-wrap: anywhere; }
+.nh-backup dialog { width: min(34rem, calc(100vw - 2rem)); max-height: min(90dvh, 48rem); overflow: auto; border: 1px solid var(--border-strong); border-radius: var(--radius-card); background: var(--surface); color: var(--text); }
+.nh-backup dialog::backdrop { background: rgb(0 0 0 / .55); overflow: hidden; overscroll-behavior: contain; }
+.nh-backup dialog:modal { overscroll-behavior: contain; }
+.nh-backup dialog form { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+
 .nh-topbar {
   position: sticky;
   top: 0;

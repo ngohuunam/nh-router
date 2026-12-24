@@ -1,6 +1,6 @@
 # AGENTS.md — `app/` — Điểm Vào Phiên Làm Việc Backend (`v0.9.5-greenfield`)
 
-**Hiện hành `0.9.23` (2026-12-22).** Model-check có planner live/draft theo từng occurrence, job RAM có ownership/TTL/quota/idempotency, coordinator tuần tự có deadline/cancel, HTTP/CLI parity; limiter 2 process-wide và 1/provider dùng chung listing/probe.
+**Hiện hành `0.9.40` (2026-12-23).** Đồng bộ version với P12 portable backup: POST `/api/backup/export` yêu cầu `KEY_REVEAL`, ZIP có API key/token plaintext có cảnh báo; GET legacy ciphertext và backend routing/cache giữ nguyên.
 
 **Bản trước `0.9.19` (2026-12-22).** `L1/model_check_job_store` giữ preview/job RAM có owner `(principal, actor_id)`, TTL, revision, admission quota và idempotent start; không DB/secret. Hợp đồng: `app/atoms/L1_persistence/model_check_job_store/ATOM.md`. P02 planner live/draft giữ nguyên.
 

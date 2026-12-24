@@ -19,12 +19,12 @@ Encode/decode ZIP JSON backup v1 với giới hạn, allowlist và kiểm tra in
 - `ArchiveError(ValueError)` có thuộc tính `code` ổn định.
 
 ## 3. Bất Biến & Các Trường Hợp Lỗi
-- Chỉ nhận entry `db/<table>.json`, `sidecars/ui_users.json`, `sidecars/tray_config.json`, `browser/state.json`.
+- Chỉ nhận entry `db/<table>.json`, `sidecars/ui_users.json`, `sidecars/tray_config.json`, `browser/state.json` và `secrets/credentials.json` khi manifest portable.
 - JSON strict UTF-8, duplicate object keys/non-finite values bị từ chối; DB entry phải là array.
 - Từ chối path nguy hiểm/alias, duplicate ZIP name, symlink, ZIP special type, checksum/length mismatch, ratio và mọi giới hạn vượt trần.
 - Không dùng `extractall`, SQL, pickle, eval, filesystem source, hoặc raw database.
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `python -m pytest -q tests/atoms/test_L0_backup_archive.py tests/atoms/test_arch_guard.py tests/test_design_spec.py -k "not test_b10_ui_untouched"`
-- Passed: `10/10` atom tests; scoped architecture + design/version run `34 passed, 1 deselected` (B10 is intentionally deselected because the mandatory `0.9.24` package/version bump changes tracked `ui/` files).
+- Passed: `11/11` atom tests; portable manifest flag, secret kind, and legacy archive behavior đều xanh.
 - Chưa verify: tích hợp exporter/persistence và crash durability (P03+).

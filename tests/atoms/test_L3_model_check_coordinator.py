@@ -24,9 +24,9 @@ def _items(count: int, provider: str = "p") -> list[dict[str, Any]]:
 
 
 @pytest.mark.asyncio
-async def test_job_is_sequential_records_item_and_job_timestamps() -> None:
+async def test_job_runs_items_concurrently_with_shared_limit_and_records_timestamps() -> None:
     store = ModelCheckJobStore()
-    job_id = _job(store, _items(3))
+    job_id = _job(store, [{"status": "queued", "provider_id": f"p{i}", "model_id": f"m{i}"} for i in range(3)])
     active = 0
     max_active = 0
     calls: list[str] = []
@@ -42,8 +42,8 @@ async def test_job_is_sequential_records_item_and_job_timestamps() -> None:
 
     await run_model_check_job(store, OWNER, job_id, runner)
     job = store.get_job(OWNER, job_id)
-    assert job.status == "completed" and max_active == 1
-    assert calls == ["m0", "m1", "m2"]
+    assert job.status == "completed" and max_active == 2
+    assert set(calls) == {"m0", "m1", "m2"}
     assert job.payload["total"] == job.payload["completed_count"] == 3
     assert job.payload["passed"] == 3 and job.payload["failed"] == 0
     assert job.payload["started_at"] == job.started_at

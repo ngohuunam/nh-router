@@ -62,7 +62,7 @@ describe("NH Router App Shell & Core Dialogs", () => {
     expect(el.querySelectorAll("[data-error-class]").length).toBe(7);
   });
 
-  it("mounts <nh-app> with 5 desktop/mobile nav tabs, 3-state theme switcher, and Ctrl+K shortcut", async () => {
+  it("mounts <nh-app> with 6 desktop/mobile nav tabs, 3-state theme switcher, and Ctrl+K shortcut", async () => {
     stubAppFetch({ version: UI_VERSION, routing_version: 3 });
 
     const app = document.createElement("nh-app") as NhApp;
@@ -71,8 +71,8 @@ describe("NH Router App Shell & Core Dialogs", () => {
     await app.updateComplete;
 
     expect(app.shadowRoot).toBeNull();
-    expect(app.querySelectorAll(".nh-nav-tab").length).toBe(5);
-    expect(app.querySelectorAll(".nh-bottom-btn").length).toBe(5);
+    expect(app.querySelectorAll(".nh-nav-tab").length).toBe(6);
+    expect(app.querySelectorAll(".nh-bottom-btn").length).toBe(6);
     const badge = app.querySelector<HTMLElement & { variant: string; label: string }>(".nh-version-badge")!;
     expect(badge).not.toBeNull();
     expect(badge.variant).toBe("info");
