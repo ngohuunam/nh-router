@@ -158,3 +158,20 @@ def test_m7_r2_clients_no_store_headers_and_weak_token_rejected(tmp_path: Path, 
         ok_rot = client.post(f"/api/clients/{cid}/rotate-token", headers=HDR, json={"new_token": "custom-tok-0123456789"})
         assert ok_rot.status_code == 200
         assert "no-store" in ok_rot.headers.get("cache-control", "")
+
+
+def test_patch_client_unused_capabilities_roundtrip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    app, _, _ = _setup(tmp_path, monkeypatch)
+    with TestClient(app) as client:
+        c = client.post("/api/clients", headers=HDR, json={"name": "WaiverCli", "text_tool_template": "Main Chain"}).json()
+        cid = c["id"]
+        assert c["unused_capabilities"] == []
+        patched = client.patch(f"/api/clients/{cid}", headers=HDR, json={"unused_capabilities": ["VISION", "VIDEO"]})
+        assert patched.status_code == 200
+        assert patched.json()["unused_capabilities"] == ["VISION", "VIDEO"]
+        rows = {r["id"]: r for r in client.get("/api/clients", headers=HDR).json()["clients"]}
+        assert rows[cid]["unused_capabilities"] == ["VISION", "VIDEO"]
+        assert client.patch(f"/api/clients/{cid}", headers=HDR, json={"unused_capabilities": ["TEXT_TOOL"]}).status_code == 400
+        assert client.patch(f"/api/clients/{cid}", headers=HDR, json={"unused_capabilities": "VISION"}).status_code == 400
+        cleared = client.patch(f"/api/clients/{cid}", headers=HDR, json={"unused_capabilities": []})
+        assert cleared.status_code == 200 and cleared.json()["unused_capabilities"] == []

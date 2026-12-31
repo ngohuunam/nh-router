@@ -1049,3 +1049,25 @@ def test_provider_prompt_replacements_rewrite_upstream_system_and_log_zero_conte
     plain = translate_for_attempt(original_payload=payload, src_proto="openai", up_proto=up_proto, leg=_leg(),
                                   provider=_prov(), cred=_cred(), session_id="s", sidecar=None, aead_key="test-master-key")
     assert str(plain.tx.payload).count(nag) == 2
+
+
+@pytest.mark.parametrize("up_proto", ["openai", "openai_responses", "anthropic", "gemini_v1beta"])
+@pytest.mark.parametrize("has_old", [False, True])
+def test_deduplicate_provider_rewrites_wire_even_for_target_only(up_proto: str, has_old: bool) -> None:
+    from app.atoms.L0_foundation.log_correlation import RequestEventCollector, bind_log_context
+
+    old, new = "Speak slowly.", "Reply plainly."
+    rule = {"id": "style", "find": old, "replace": new, "scope": "all", "enabled": True, "deduplicate": True}
+    payload = {"model": "x", "messages": [{"role": "system", "content": "Core. " + (old if has_old else new)},
+                                         {"role": "user", "content": f"Question. {new}"}]}
+    collector = RequestEventCollector()
+    with bind_log_context(request_id="req-style", collector=collector):
+        out = translate_for_attempt(original_payload=payload, src_proto="openai", up_proto=up_proto, leg=_leg(),
+                                    provider=_prov(extra={"prompt_replacements": [rule]}), cred=_cred(), session_id="s",
+                                    sidecar=None, aead_key="test-master-key")
+    wire = str(out.tx.payload)
+    assert wire.count(new) == 1 and old not in wire
+    assert (f"Question. {new}" if has_old else f"Core. {new}") in wire
+    events = [e for e in collector.snapshot() if e["event_code"] == "NH_PROMPT_REPLACED"]
+    assert [e["context"] for e in events] == [{"dst_proto": up_proto, "rule_hits": {"style": 1}}]
+    assert old not in str(events) and new not in str(events)

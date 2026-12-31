@@ -861,7 +861,10 @@ class MockUpstreamController:
 
         if route_key == "models":
             models = list(spec.get("models") or self.models)
-            body = {"object": "list", "data": [{"id": m, "object": "model"} for m in models]}
+            if path == "/v1beta/models":
+                body = {"models": [{"name": f"models/{m}"} for m in models]}
+            else:
+                body = {"object": "list", "data": [{"id": m, "object": "model"} for m in models]}
             return 200, {"Content-Type": "application/json"}, json.dumps(body).encode("utf-8"), spec
         if route_key == "openai":
             st, hdrs, payload = _build_openai_chat_response(rec, spec)

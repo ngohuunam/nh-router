@@ -1,0 +1,2285 @@
+{
+  "version": "0.9.43",
+  "results": [
+    {
+      "size": [
+        1440,
+        900
+      ],
+      "theme": "light",
+      "checks": [
+        "initial layout, controls visible, no overflow, coarse targets",
+        "toggle bật key k1 và tắt key k2 qua PATCH",
+        "nút xuống/lên đổi thứ tự và gửi hoán vị chính xác",
+        "reorder lỗi 500 được khôi phục về thứ tự cũ",
+        "kéo handle đổi vị trí, marker hiển thị, cleanup sau thả",
+        "controls nằm trong thẻ, không tràn ngang, không lỗi console"
+      ],
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/api/keys/k1",
+          "body": "{\"status\":\"active\"}"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/keys/k2",
+          "body": "{\"status\":\"disabled\"}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k1\",\"k3\",\"k2\"]}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k1\",\"k2\",\"k3\"]}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k2\",\"k1\",\"k3\"]}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k3\",\"k1\",\"k2\"]}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k1\",\"k3\",\"k2\"]}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k1\",\"k2\",\"k3\"]}"
+        }
+      ],
+      "errors": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      ],
+      "initial": {
+        "version": "v0.9.43 · r2",
+        "rootOverflow": -10,
+        "items": [
+          {
+            "id": "k1",
+            "status": "disabled",
+            "box": {
+              "x": 50,
+              "y": 373.0625,
+              "left": 50,
+              "right": 1380,
+              "top": 373.0625,
+              "bottom": 417.0625,
+              "width": 1330,
+              "height": 44
+            },
+            "toggleChecked": false,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(241, 245, 249)",
+            "trackBorder": "rgb(100, 116, 139)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 59,
+              "y": 380.0625,
+              "left": 59,
+              "right": 87,
+              "top": 380.0625,
+              "bottom": 408.0625,
+              "width": 28,
+              "height": 28
+            },
+            "toggle": {
+              "x": 1024.640625,
+              "y": 383.0625,
+              "left": 1024.640625,
+              "right": 1064.640625,
+              "top": 383.0625,
+              "bottom": 407.0625,
+              "width": 40,
+              "height": 24
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn-codex",
+                "disabled": false,
+                "box": {
+                  "x": 59,
+                  "y": 380.0625,
+                  "left": 59,
+                  "right": 87,
+                  "top": 380.0625,
+                  "bottom": 408.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-codex lên",
+                "disabled": true,
+                "box": {
+                  "x": 1072.640625,
+                  "y": 381.0625,
+                  "left": 1072.640625,
+                  "right": 1100.640625,
+                  "top": 381.0625,
+                  "bottom": 409.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-codex xuống",
+                "disabled": false,
+                "box": {
+                  "x": 1108.640625,
+                  "y": 381.0625,
+                  "left": 1108.640625,
+                  "right": 1136.640625,
+                  "top": 381.0625,
+                  "bottom": 409.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              }
+            ]
+          },
+          {
+            "id": "k2",
+            "status": "active",
+            "box": {
+              "x": 50,
+              "y": 423.0625,
+              "left": 50,
+              "right": 1380,
+              "top": 423.0625,
+              "bottom": 467.0625,
+              "width": 1330,
+              "height": 44
+            },
+            "toggleChecked": true,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(4, 120, 87)",
+            "trackBorder": "rgb(4, 120, 87)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 59,
+              "y": 430.0625,
+              "left": 59,
+              "right": 87,
+              "top": 430.0625,
+              "bottom": 458.0625,
+              "width": 28,
+              "height": 28
+            },
+            "toggle": {
+              "x": 1121.359375,
+              "y": 433.0625,
+              "left": 1121.359375,
+              "right": 1161.359375,
+              "top": 433.0625,
+              "bottom": 457.0625,
+              "width": 40,
+              "height": 24
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn2203-codex",
+                "disabled": false,
+                "box": {
+                  "x": 59,
+                  "y": 430.0625,
+                  "left": 59,
+                  "right": 87,
+                  "top": 430.0625,
+                  "bottom": 458.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn2203-codex lên",
+                "disabled": false,
+                "box": {
+                  "x": 1169.359375,
+                  "y": 431.0625,
+                  "left": 1169.359375,
+                  "right": 1197.359375,
+                  "top": 431.0625,
+                  "bottom": 459.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn2203-codex xuống",
+                "disabled": false,
+                "box": {
+                  "x": 1205.359375,
+                  "y": 431.0625,
+                  "left": 1205.359375,
+                  "right": 1233.359375,
+                  "top": 431.0625,
+                  "bottom": 459.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              }
+            ]
+          },
+          {
+            "id": "k3",
+            "status": "active",
+            "box": {
+              "x": 50,
+              "y": 473.0625,
+              "left": 50,
+              "right": 1380,
+              "top": 473.0625,
+              "bottom": 517.0625,
+              "width": 1330,
+              "height": 44
+            },
+            "toggleChecked": true,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(4, 120, 87)",
+            "trackBorder": "rgb(4, 120, 87)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 59,
+              "y": 480.0625,
+              "left": 59,
+              "right": 87,
+              "top": 480.0625,
+              "bottom": 508.0625,
+              "width": 28,
+              "height": 28
+            },
+            "toggle": {
+              "x": 1121.359375,
+              "y": 483.0625,
+              "left": 1121.359375,
+              "right": 1161.359375,
+              "top": 483.0625,
+              "bottom": 507.0625,
+              "width": 40,
+              "height": 24
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn-backup-codex",
+                "disabled": false,
+                "box": {
+                  "x": 59,
+                  "y": 480.0625,
+                  "left": 59,
+                  "right": 87,
+                  "top": 480.0625,
+                  "bottom": 508.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-backup-codex lên",
+                "disabled": false,
+                "box": {
+                  "x": 1169.359375,
+                  "y": 481.0625,
+                  "left": 1169.359375,
+                  "right": 1197.359375,
+                  "top": 481.0625,
+                  "bottom": 509.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-backup-codex xuống",
+                "disabled": true,
+                "box": {
+                  "x": 1205.359375,
+                  "y": 481.0625,
+                  "left": 1205.359375,
+                  "right": 1233.359375,
+                  "top": 481.0625,
+                  "bottom": 509.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "final": {
+        "version": "v0.9.43 · r2",
+        "rootOverflow": -10,
+        "items": [
+          {
+            "id": "k1",
+            "status": "active",
+            "box": {
+              "x": 50,
+              "y": 373.0625,
+              "left": 50,
+              "right": 1380,
+              "top": 373.0625,
+              "bottom": 417.0625,
+              "width": 1330,
+              "height": 44
+            },
+            "toggleChecked": true,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(4, 120, 87)",
+            "trackBorder": "rgb(4, 120, 87)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 59,
+              "y": 380.0625,
+              "left": 59,
+              "right": 87,
+              "top": 380.0625,
+              "bottom": 408.0625,
+              "width": 28,
+              "height": 28
+            },
+            "toggle": {
+              "x": 1121.359375,
+              "y": 383.0625,
+              "left": 1121.359375,
+              "right": 1161.359375,
+              "top": 383.0625,
+              "bottom": 407.0625,
+              "width": 40,
+              "height": 24
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn-codex",
+                "disabled": false,
+                "box": {
+                  "x": 59,
+                  "y": 380.0625,
+                  "left": 59,
+                  "right": 87,
+                  "top": 380.0625,
+                  "bottom": 408.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-codex lên",
+                "disabled": true,
+                "box": {
+                  "x": 1169.359375,
+                  "y": 381.0625,
+                  "left": 1169.359375,
+                  "right": 1197.359375,
+                  "top": 381.0625,
+                  "bottom": 409.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-codex xuống",
+                "disabled": false,
+                "box": {
+                  "x": 1205.359375,
+                  "y": 381.0625,
+                  "left": 1205.359375,
+                  "right": 1233.359375,
+                  "top": 381.0625,
+                  "bottom": 409.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              }
+            ]
+          },
+          {
+            "id": "k2",
+            "status": "disabled",
+            "box": {
+              "x": 50,
+              "y": 423.0625,
+              "left": 50,
+              "right": 1380,
+              "top": 423.0625,
+              "bottom": 467.0625,
+              "width": 1330,
+              "height": 44
+            },
+            "toggleChecked": false,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(159, 202, 193)",
+            "trackBorder": "rgb(67, 117, 121)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 59,
+              "y": 430.0625,
+              "left": 59,
+              "right": 87,
+              "top": 430.0625,
+              "bottom": 458.0625,
+              "width": 28,
+              "height": 28
+            },
+            "toggle": {
+              "x": 1024.640625,
+              "y": 433.0625,
+              "left": 1024.640625,
+              "right": 1064.640625,
+              "top": 433.0625,
+              "bottom": 457.0625,
+              "width": 40,
+              "height": 24
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn2203-codex",
+                "disabled": false,
+                "box": {
+                  "x": 59,
+                  "y": 430.0625,
+                  "left": 59,
+                  "right": 87,
+                  "top": 430.0625,
+                  "bottom": 458.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn2203-codex lên",
+                "disabled": false,
+                "box": {
+                  "x": 1072.640625,
+                  "y": 431.0625,
+                  "left": 1072.640625,
+                  "right": 1100.640625,
+                  "top": 431.0625,
+                  "bottom": 459.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn2203-codex xuống",
+                "disabled": false,
+                "box": {
+                  "x": 1108.640625,
+                  "y": 431.0625,
+                  "left": 1108.640625,
+                  "right": 1136.640625,
+                  "top": 431.0625,
+                  "bottom": 459.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              }
+            ]
+          },
+          {
+            "id": "k3",
+            "status": "active",
+            "box": {
+              "x": 50,
+              "y": 473.0625,
+              "left": 50,
+              "right": 1380,
+              "top": 473.0625,
+              "bottom": 517.0625,
+              "width": 1330,
+              "height": 44
+            },
+            "toggleChecked": true,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(86, 163, 143)",
+            "trackBorder": "rgb(37, 119, 105)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 59,
+              "y": 480.0625,
+              "left": 59,
+              "right": 87,
+              "top": 480.0625,
+              "bottom": 508.0625,
+              "width": 28,
+              "height": 28
+            },
+            "toggle": {
+              "x": 1121.359375,
+              "y": 483.0625,
+              "left": 1121.359375,
+              "right": 1161.359375,
+              "top": 483.0625,
+              "bottom": 507.0625,
+              "width": 40,
+              "height": 24
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn-backup-codex",
+                "disabled": false,
+                "box": {
+                  "x": 59,
+                  "y": 480.0625,
+                  "left": 59,
+                  "right": 87,
+                  "top": 480.0625,
+                  "bottom": 508.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-backup-codex lên",
+                "disabled": false,
+                "box": {
+                  "x": 1169.359375,
+                  "y": 481.0625,
+                  "left": 1169.359375,
+                  "right": 1197.359375,
+                  "top": 481.0625,
+                  "bottom": 509.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-backup-codex xuống",
+                "disabled": true,
+                "box": {
+                  "x": 1205.359375,
+                  "y": 481.0625,
+                  "left": 1205.359375,
+                  "right": 1233.359375,
+                  "top": 481.0625,
+                  "bottom": 509.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "passed": true
+    },
+    {
+      "size": [
+        1440,
+        900
+      ],
+      "theme": "dark",
+      "checks": [
+        "initial layout, controls visible, no overflow, coarse targets",
+        "toggle bật key k1 và tắt key k2 qua PATCH",
+        "nút xuống/lên đổi thứ tự và gửi hoán vị chính xác",
+        "reorder lỗi 500 được khôi phục về thứ tự cũ",
+        "kéo handle đổi vị trí, marker hiển thị, cleanup sau thả",
+        "controls nằm trong thẻ, không tràn ngang, không lỗi console"
+      ],
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/api/keys/k1",
+          "body": "{\"status\":\"active\"}"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/keys/k2",
+          "body": "{\"status\":\"disabled\"}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k1\",\"k3\",\"k2\"]}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k1\",\"k2\",\"k3\"]}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k2\",\"k1\",\"k3\"]}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k3\",\"k1\",\"k2\"]}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k1\",\"k3\",\"k2\"]}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k1\",\"k2\",\"k3\"]}"
+        }
+      ],
+      "errors": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      ],
+      "initial": {
+        "version": "v0.9.43 · r2",
+        "rootOverflow": -10,
+        "items": [
+          {
+            "id": "k1",
+            "status": "disabled",
+            "box": {
+              "x": 50,
+              "y": 373.0625,
+              "left": 50,
+              "right": 1380,
+              "top": 373.0625,
+              "bottom": 417.0625,
+              "width": 1330,
+              "height": 44
+            },
+            "toggleChecked": false,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(30, 41, 59)",
+            "trackBorder": "rgb(100, 116, 139)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 59,
+              "y": 380.0625,
+              "left": 59,
+              "right": 87,
+              "top": 380.0625,
+              "bottom": 408.0625,
+              "width": 28,
+              "height": 28
+            },
+            "toggle": {
+              "x": 1024.640625,
+              "y": 383.0625,
+              "left": 1024.640625,
+              "right": 1064.640625,
+              "top": 383.0625,
+              "bottom": 407.0625,
+              "width": 40,
+              "height": 24
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn-codex",
+                "disabled": false,
+                "box": {
+                  "x": 59,
+                  "y": 380.0625,
+                  "left": 59,
+                  "right": 87,
+                  "top": 380.0625,
+                  "bottom": 408.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-codex lên",
+                "disabled": true,
+                "box": {
+                  "x": 1072.640625,
+                  "y": 381.0625,
+                  "left": 1072.640625,
+                  "right": 1100.640625,
+                  "top": 381.0625,
+                  "bottom": 409.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-codex xuống",
+                "disabled": false,
+                "box": {
+                  "x": 1108.640625,
+                  "y": 381.0625,
+                  "left": 1108.640625,
+                  "right": 1136.640625,
+                  "top": 381.0625,
+                  "bottom": 409.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              }
+            ]
+          },
+          {
+            "id": "k2",
+            "status": "active",
+            "box": {
+              "x": 50,
+              "y": 423.0625,
+              "left": 50,
+              "right": 1380,
+              "top": 423.0625,
+              "bottom": 467.0625,
+              "width": 1330,
+              "height": 44
+            },
+            "toggleChecked": true,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(4, 120, 87)",
+            "trackBorder": "rgb(4, 120, 87)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 59,
+              "y": 430.0625,
+              "left": 59,
+              "right": 87,
+              "top": 430.0625,
+              "bottom": 458.0625,
+              "width": 28,
+              "height": 28
+            },
+            "toggle": {
+              "x": 1121.359375,
+              "y": 433.0625,
+              "left": 1121.359375,
+              "right": 1161.359375,
+              "top": 433.0625,
+              "bottom": 457.0625,
+              "width": 40,
+              "height": 24
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn2203-codex",
+                "disabled": false,
+                "box": {
+                  "x": 59,
+                  "y": 430.0625,
+                  "left": 59,
+                  "right": 87,
+                  "top": 430.0625,
+                  "bottom": 458.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn2203-codex lên",
+                "disabled": false,
+                "box": {
+                  "x": 1169.359375,
+                  "y": 431.0625,
+                  "left": 1169.359375,
+                  "right": 1197.359375,
+                  "top": 431.0625,
+                  "bottom": 459.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn2203-codex xuống",
+                "disabled": false,
+                "box": {
+                  "x": 1205.359375,
+                  "y": 431.0625,
+                  "left": 1205.359375,
+                  "right": 1233.359375,
+                  "top": 431.0625,
+                  "bottom": 459.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              }
+            ]
+          },
+          {
+            "id": "k3",
+            "status": "active",
+            "box": {
+              "x": 50,
+              "y": 473.0625,
+              "left": 50,
+              "right": 1380,
+              "top": 473.0625,
+              "bottom": 517.0625,
+              "width": 1330,
+              "height": 44
+            },
+            "toggleChecked": true,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(4, 120, 87)",
+            "trackBorder": "rgb(4, 120, 87)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 59,
+              "y": 480.0625,
+              "left": 59,
+              "right": 87,
+              "top": 480.0625,
+              "bottom": 508.0625,
+              "width": 28,
+              "height": 28
+            },
+            "toggle": {
+              "x": 1121.359375,
+              "y": 483.0625,
+              "left": 1121.359375,
+              "right": 1161.359375,
+              "top": 483.0625,
+              "bottom": 507.0625,
+              "width": 40,
+              "height": 24
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn-backup-codex",
+                "disabled": false,
+                "box": {
+                  "x": 59,
+                  "y": 480.0625,
+                  "left": 59,
+                  "right": 87,
+                  "top": 480.0625,
+                  "bottom": 508.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-backup-codex lên",
+                "disabled": false,
+                "box": {
+                  "x": 1169.359375,
+                  "y": 481.0625,
+                  "left": 1169.359375,
+                  "right": 1197.359375,
+                  "top": 481.0625,
+                  "bottom": 509.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-backup-codex xuống",
+                "disabled": true,
+                "box": {
+                  "x": 1205.359375,
+                  "y": 481.0625,
+                  "left": 1205.359375,
+                  "right": 1233.359375,
+                  "top": 481.0625,
+                  "bottom": 509.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "final": {
+        "version": "v0.9.43 · r2",
+        "rootOverflow": -10,
+        "items": [
+          {
+            "id": "k1",
+            "status": "active",
+            "box": {
+              "x": 50,
+              "y": 373.0625,
+              "left": 50,
+              "right": 1380,
+              "top": 373.0625,
+              "bottom": 417.0625,
+              "width": 1330,
+              "height": 44
+            },
+            "toggleChecked": true,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(4, 120, 87)",
+            "trackBorder": "rgb(4, 120, 87)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 59,
+              "y": 380.0625,
+              "left": 59,
+              "right": 87,
+              "top": 380.0625,
+              "bottom": 408.0625,
+              "width": 28,
+              "height": 28
+            },
+            "toggle": {
+              "x": 1121.359375,
+              "y": 383.0625,
+              "left": 1121.359375,
+              "right": 1161.359375,
+              "top": 383.0625,
+              "bottom": 407.0625,
+              "width": 40,
+              "height": 24
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn-codex",
+                "disabled": false,
+                "box": {
+                  "x": 59,
+                  "y": 380.0625,
+                  "left": 59,
+                  "right": 87,
+                  "top": 380.0625,
+                  "bottom": 408.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-codex lên",
+                "disabled": true,
+                "box": {
+                  "x": 1169.359375,
+                  "y": 381.0625,
+                  "left": 1169.359375,
+                  "right": 1197.359375,
+                  "top": 381.0625,
+                  "bottom": 409.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-codex xuống",
+                "disabled": false,
+                "box": {
+                  "x": 1205.359375,
+                  "y": 381.0625,
+                  "left": 1205.359375,
+                  "right": 1233.359375,
+                  "top": 381.0625,
+                  "bottom": 409.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              }
+            ]
+          },
+          {
+            "id": "k2",
+            "status": "disabled",
+            "box": {
+              "x": 50,
+              "y": 423.0625,
+              "left": 50,
+              "right": 1380,
+              "top": 423.0625,
+              "bottom": 467.0625,
+              "width": 1330,
+              "height": 44
+            },
+            "toggleChecked": false,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(21, 68, 69)",
+            "trackBorder": "rgb(67, 117, 121)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 59,
+              "y": 430.0625,
+              "left": 59,
+              "right": 87,
+              "top": 430.0625,
+              "bottom": 458.0625,
+              "width": 28,
+              "height": 28
+            },
+            "toggle": {
+              "x": 1024.640625,
+              "y": 433.0625,
+              "left": 1024.640625,
+              "right": 1064.640625,
+              "top": 433.0625,
+              "bottom": 457.0625,
+              "width": 40,
+              "height": 24
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn2203-codex",
+                "disabled": false,
+                "box": {
+                  "x": 59,
+                  "y": 430.0625,
+                  "left": 59,
+                  "right": 87,
+                  "top": 430.0625,
+                  "bottom": 458.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn2203-codex lên",
+                "disabled": false,
+                "box": {
+                  "x": 1072.640625,
+                  "y": 431.0625,
+                  "left": 1072.640625,
+                  "right": 1100.640625,
+                  "top": 431.0625,
+                  "bottom": 459.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn2203-codex xuống",
+                "disabled": false,
+                "box": {
+                  "x": 1108.640625,
+                  "y": 431.0625,
+                  "left": 1108.640625,
+                  "right": 1136.640625,
+                  "top": 431.0625,
+                  "bottom": 459.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              }
+            ]
+          },
+          {
+            "id": "k3",
+            "status": "active",
+            "box": {
+              "x": 50,
+              "y": 473.0625,
+              "left": 50,
+              "right": 1380,
+              "top": 473.0625,
+              "bottom": 517.0625,
+              "width": 1330,
+              "height": 44
+            },
+            "toggleChecked": true,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(13, 93, 77)",
+            "trackBorder": "rgb(37, 119, 105)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 59,
+              "y": 480.0625,
+              "left": 59,
+              "right": 87,
+              "top": 480.0625,
+              "bottom": 508.0625,
+              "width": 28,
+              "height": 28
+            },
+            "toggle": {
+              "x": 1121.359375,
+              "y": 483.0625,
+              "left": 1121.359375,
+              "right": 1161.359375,
+              "top": 483.0625,
+              "bottom": 507.0625,
+              "width": 40,
+              "height": 24
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn-backup-codex",
+                "disabled": false,
+                "box": {
+                  "x": 59,
+                  "y": 480.0625,
+                  "left": 59,
+                  "right": 87,
+                  "top": 480.0625,
+                  "bottom": 508.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-backup-codex lên",
+                "disabled": false,
+                "box": {
+                  "x": 1169.359375,
+                  "y": 481.0625,
+                  "left": 1169.359375,
+                  "right": 1197.359375,
+                  "top": 481.0625,
+                  "bottom": 509.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-backup-codex xuống",
+                "disabled": true,
+                "box": {
+                  "x": 1205.359375,
+                  "y": 481.0625,
+                  "left": 1205.359375,
+                  "right": 1233.359375,
+                  "top": 481.0625,
+                  "bottom": 509.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "passed": true
+    },
+    {
+      "size": [
+        1024,
+        768
+      ],
+      "theme": "light",
+      "checks": [
+        "initial layout, controls visible, no overflow, coarse targets",
+        "toggle bật key k1 và tắt key k2 qua PATCH",
+        "nút xuống/lên đổi thứ tự và gửi hoán vị chính xác",
+        "reorder lỗi 500 được khôi phục về thứ tự cũ",
+        "kéo handle đổi vị trí, marker hiển thị, cleanup sau thả",
+        "controls nằm trong thẻ, không tràn ngang, không lỗi console"
+      ],
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/api/keys/k1",
+          "body": "{\"status\":\"active\"}"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/keys/k2",
+          "body": "{\"status\":\"disabled\"}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k1\",\"k3\",\"k2\"]}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k1\",\"k2\",\"k3\"]}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k2\",\"k1\",\"k3\"]}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k3\",\"k1\",\"k2\"]}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k1\",\"k3\",\"k2\"]}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k1\",\"k2\",\"k3\"]}"
+        }
+      ],
+      "errors": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      ],
+      "initial": {
+        "version": "v0.9.43 · r2",
+        "rootOverflow": -10,
+        "items": [
+          {
+            "id": "k1",
+            "status": "disabled",
+            "box": {
+              "x": 50,
+              "y": 414.0625,
+              "left": 50,
+              "right": 964,
+              "top": 414.0625,
+              "bottom": 458.0625,
+              "width": 914,
+              "height": 44
+            },
+            "toggleChecked": false,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(241, 245, 249)",
+            "trackBorder": "rgb(100, 116, 139)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 59,
+              "y": 421.0625,
+              "left": 59,
+              "right": 87,
+              "top": 421.0625,
+              "bottom": 449.0625,
+              "width": 28,
+              "height": 28
+            },
+            "toggle": {
+              "x": 608.640625,
+              "y": 424.0625,
+              "left": 608.640625,
+              "right": 648.640625,
+              "top": 424.0625,
+              "bottom": 448.0625,
+              "width": 40,
+              "height": 24
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn-codex",
+                "disabled": false,
+                "box": {
+                  "x": 59,
+                  "y": 421.0625,
+                  "left": 59,
+                  "right": 87,
+                  "top": 421.0625,
+                  "bottom": 449.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-codex lên",
+                "disabled": true,
+                "box": {
+                  "x": 656.640625,
+                  "y": 422.0625,
+                  "left": 656.640625,
+                  "right": 684.640625,
+                  "top": 422.0625,
+                  "bottom": 450.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-codex xuống",
+                "disabled": false,
+                "box": {
+                  "x": 692.640625,
+                  "y": 422.0625,
+                  "left": 692.640625,
+                  "right": 720.640625,
+                  "top": 422.0625,
+                  "bottom": 450.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              }
+            ]
+          },
+          {
+            "id": "k2",
+            "status": "active",
+            "box": {
+              "x": 50,
+              "y": 464.0625,
+              "left": 50,
+              "right": 964,
+              "top": 464.0625,
+              "bottom": 508.0625,
+              "width": 914,
+              "height": 44
+            },
+            "toggleChecked": true,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(4, 120, 87)",
+            "trackBorder": "rgb(4, 120, 87)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 59,
+              "y": 471.0625,
+              "left": 59,
+              "right": 87,
+              "top": 471.0625,
+              "bottom": 499.0625,
+              "width": 28,
+              "height": 28
+            },
+            "toggle": {
+              "x": 705.359375,
+              "y": 474.0625,
+              "left": 705.359375,
+              "right": 745.359375,
+              "top": 474.0625,
+              "bottom": 498.0625,
+              "width": 40,
+              "height": 24
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn2203-codex",
+                "disabled": false,
+                "box": {
+                  "x": 59,
+                  "y": 471.0625,
+                  "left": 59,
+                  "right": 87,
+                  "top": 471.0625,
+                  "bottom": 499.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn2203-codex lên",
+                "disabled": false,
+                "box": {
+                  "x": 753.359375,
+                  "y": 472.0625,
+                  "left": 753.359375,
+                  "right": 781.359375,
+                  "top": 472.0625,
+                  "bottom": 500.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn2203-codex xuống",
+                "disabled": false,
+                "box": {
+                  "x": 789.359375,
+                  "y": 472.0625,
+                  "left": 789.359375,
+                  "right": 817.359375,
+                  "top": 472.0625,
+                  "bottom": 500.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              }
+            ]
+          },
+          {
+            "id": "k3",
+            "status": "active",
+            "box": {
+              "x": 50,
+              "y": 514.0625,
+              "left": 50,
+              "right": 964,
+              "top": 514.0625,
+              "bottom": 558.0625,
+              "width": 914,
+              "height": 44
+            },
+            "toggleChecked": true,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(4, 120, 87)",
+            "trackBorder": "rgb(4, 120, 87)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 59,
+              "y": 521.0625,
+              "left": 59,
+              "right": 87,
+              "top": 521.0625,
+              "bottom": 549.0625,
+              "width": 28,
+              "height": 28
+            },
+            "toggle": {
+              "x": 705.359375,
+              "y": 524.0625,
+              "left": 705.359375,
+              "right": 745.359375,
+              "top": 524.0625,
+              "bottom": 548.0625,
+              "width": 40,
+              "height": 24
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn-backup-codex",
+                "disabled": false,
+                "box": {
+                  "x": 59,
+                  "y": 521.0625,
+                  "left": 59,
+                  "right": 87,
+                  "top": 521.0625,
+                  "bottom": 549.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-backup-codex lên",
+                "disabled": false,
+                "box": {
+                  "x": 753.359375,
+                  "y": 522.0625,
+                  "left": 753.359375,
+                  "right": 781.359375,
+                  "top": 522.0625,
+                  "bottom": 550.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-backup-codex xuống",
+                "disabled": true,
+                "box": {
+                  "x": 789.359375,
+                  "y": 522.0625,
+                  "left": 789.359375,
+                  "right": 817.359375,
+                  "top": 522.0625,
+                  "bottom": 550.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "final": {
+        "version": "v0.9.43 · r2",
+        "rootOverflow": -10,
+        "items": [
+          {
+            "id": "k1",
+            "status": "active",
+            "box": {
+              "x": 50,
+              "y": 414.0625,
+              "left": 50,
+              "right": 964,
+              "top": 414.0625,
+              "bottom": 458.0625,
+              "width": 914,
+              "height": 44
+            },
+            "toggleChecked": true,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(4, 120, 87)",
+            "trackBorder": "rgb(4, 120, 87)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 59,
+              "y": 421.0625,
+              "left": 59,
+              "right": 87,
+              "top": 421.0625,
+              "bottom": 449.0625,
+              "width": 28,
+              "height": 28
+            },
+            "toggle": {
+              "x": 705.359375,
+              "y": 424.0625,
+              "left": 705.359375,
+              "right": 745.359375,
+              "top": 424.0625,
+              "bottom": 448.0625,
+              "width": 40,
+              "height": 24
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn-codex",
+                "disabled": false,
+                "box": {
+                  "x": 59,
+                  "y": 421.0625,
+                  "left": 59,
+                  "right": 87,
+                  "top": 421.0625,
+                  "bottom": 449.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-codex lên",
+                "disabled": true,
+                "box": {
+                  "x": 753.359375,
+                  "y": 422.0625,
+                  "left": 753.359375,
+                  "right": 781.359375,
+                  "top": 422.0625,
+                  "bottom": 450.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-codex xuống",
+                "disabled": false,
+                "box": {
+                  "x": 789.359375,
+                  "y": 422.0625,
+                  "left": 789.359375,
+                  "right": 817.359375,
+                  "top": 422.0625,
+                  "bottom": 450.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              }
+            ]
+          },
+          {
+            "id": "k2",
+            "status": "disabled",
+            "box": {
+              "x": 50,
+              "y": 464.0625,
+              "left": 50,
+              "right": 964,
+              "top": 464.0625,
+              "bottom": 508.0625,
+              "width": 914,
+              "height": 44
+            },
+            "toggleChecked": false,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(159, 202, 193)",
+            "trackBorder": "rgb(67, 117, 121)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 59,
+              "y": 471.0625,
+              "left": 59,
+              "right": 87,
+              "top": 471.0625,
+              "bottom": 499.0625,
+              "width": 28,
+              "height": 28
+            },
+            "toggle": {
+              "x": 608.640625,
+              "y": 474.0625,
+              "left": 608.640625,
+              "right": 648.640625,
+              "top": 474.0625,
+              "bottom": 498.0625,
+              "width": 40,
+              "height": 24
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn2203-codex",
+                "disabled": false,
+                "box": {
+                  "x": 59,
+                  "y": 471.0625,
+                  "left": 59,
+                  "right": 87,
+                  "top": 471.0625,
+                  "bottom": 499.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn2203-codex lên",
+                "disabled": false,
+                "box": {
+                  "x": 656.640625,
+                  "y": 472.0625,
+                  "left": 656.640625,
+                  "right": 684.640625,
+                  "top": 472.0625,
+                  "bottom": 500.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn2203-codex xuống",
+                "disabled": false,
+                "box": {
+                  "x": 692.640625,
+                  "y": 472.0625,
+                  "left": 692.640625,
+                  "right": 720.640625,
+                  "top": 472.0625,
+                  "bottom": 500.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              }
+            ]
+          },
+          {
+            "id": "k3",
+            "status": "active",
+            "box": {
+              "x": 50,
+              "y": 514.0625,
+              "left": 50,
+              "right": 964,
+              "top": 514.0625,
+              "bottom": 558.0625,
+              "width": 914,
+              "height": 44
+            },
+            "toggleChecked": true,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(86, 163, 143)",
+            "trackBorder": "rgb(37, 119, 105)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 59,
+              "y": 521.0625,
+              "left": 59,
+              "right": 87,
+              "top": 521.0625,
+              "bottom": 549.0625,
+              "width": 28,
+              "height": 28
+            },
+            "toggle": {
+              "x": 705.359375,
+              "y": 524.0625,
+              "left": 705.359375,
+              "right": 745.359375,
+              "top": 524.0625,
+              "bottom": 548.0625,
+              "width": 40,
+              "height": 24
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn-backup-codex",
+                "disabled": false,
+                "box": {
+                  "x": 59,
+                  "y": 521.0625,
+                  "left": 59,
+                  "right": 87,
+                  "top": 521.0625,
+                  "bottom": 549.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-backup-codex lên",
+                "disabled": false,
+                "box": {
+                  "x": 753.359375,
+                  "y": 522.0625,
+                  "left": 753.359375,
+                  "right": 781.359375,
+                  "top": 522.0625,
+                  "bottom": 550.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              },
+              {
+                "label": "Đưa key nhn-backup-codex xuống",
+                "disabled": true,
+                "box": {
+                  "x": 789.359375,
+                  "y": 522.0625,
+                  "left": 789.359375,
+                  "right": 817.359375,
+                  "top": 522.0625,
+                  "bottom": 550.0625,
+                  "width": 28,
+                  "height": 28
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "passed": true
+    },
+    {
+      "size": [
+        390,
+        844
+      ],
+      "theme": "light",
+      "checks": [
+        "initial layout, controls visible, no overflow, coarse targets",
+        "toggle bật key k1 và tắt key k2 qua PATCH",
+        "nút xuống/lên đổi thứ tự và gửi hoán vị chính xác",
+        "reorder lỗi 500 được khôi phục về thứ tự cũ",
+        "kéo handle đổi vị trí, marker hiển thị, cleanup sau thả",
+        "controls nằm trong thẻ, không tràn ngang, không lỗi console"
+      ],
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/api/keys/k1",
+          "body": "{\"status\":\"active\"}"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/keys/k2",
+          "body": "{\"status\":\"disabled\"}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k1\",\"k3\",\"k2\"]}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k1\",\"k2\",\"k3\"]}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k2\",\"k1\",\"k3\"]}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k2\",\"k1\",\"k3\"]}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/legs/L-1/keys/reorder",
+          "body": "{\"cred_ids\":[\"k1\",\"k2\",\"k3\"]}"
+        }
+      ],
+      "errors": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      ],
+      "initial": {
+        "version": "v0.9.43 · r2",
+        "rootOverflow": -10,
+        "items": [
+          {
+            "id": "k1",
+            "status": "disabled",
+            "box": {
+              "x": 36,
+              "y": 803.765625,
+              "left": 36,
+              "right": 344,
+              "top": 803.765625,
+              "bottom": 1106.765625,
+              "width": 308,
+              "height": 303
+            },
+            "toggleChecked": false,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(241, 245, 249)",
+            "trackBorder": "rgb(100, 116, 139)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 47,
+              "y": 812.765625,
+              "left": 47,
+              "right": 91,
+              "top": 812.765625,
+              "bottom": 856.765625,
+              "width": 44,
+              "height": 44
+            },
+            "toggle": {
+              "x": 99,
+              "y": 953.765625,
+              "left": 99,
+              "right": 143,
+              "top": 953.765625,
+              "bottom": 997.765625,
+              "width": 44,
+              "height": 44
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn-codex",
+                "disabled": false,
+                "box": {
+                  "x": 47,
+                  "y": 812.765625,
+                  "left": 47,
+                  "right": 91,
+                  "top": 812.765625,
+                  "bottom": 856.765625,
+                  "width": 44,
+                  "height": 44
+                }
+              },
+              {
+                "label": "Đưa key nhn-codex lên",
+                "disabled": true,
+                "box": {
+                  "x": 149,
+                  "y": 953.765625,
+                  "left": 149,
+                  "right": 193,
+                  "top": 953.765625,
+                  "bottom": 997.765625,
+                  "width": 44,
+                  "height": 44
+                }
+              },
+              {
+                "label": "Đưa key nhn-codex xuống",
+                "disabled": false,
+                "box": {
+                  "x": 199,
+                  "y": 953.765625,
+                  "left": 199,
+                  "right": 243,
+                  "top": 953.765625,
+                  "bottom": 997.765625,
+                  "width": 44,
+                  "height": 44
+                }
+              }
+            ]
+          },
+          {
+            "id": "k2",
+            "status": "active",
+            "box": {
+              "x": 36,
+              "y": 1112.765625,
+              "left": 36,
+              "right": 344,
+              "top": 1112.765625,
+              "bottom": 1365.765625,
+              "width": 308,
+              "height": 253
+            },
+            "toggleChecked": true,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(4, 120, 87)",
+            "trackBorder": "rgb(4, 120, 87)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 47,
+              "y": 1121.765625,
+              "left": 47,
+              "right": 91,
+              "top": 1121.765625,
+              "bottom": 1165.765625,
+              "width": 44,
+              "height": 44
+            },
+            "toggle": {
+              "x": 99,
+              "y": 1262.765625,
+              "left": 99,
+              "right": 143,
+              "top": 1262.765625,
+              "bottom": 1306.765625,
+              "width": 44,
+              "height": 44
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn2203-codex",
+                "disabled": false,
+                "box": {
+                  "x": 47,
+                  "y": 1121.765625,
+                  "left": 47,
+                  "right": 91,
+                  "top": 1121.765625,
+                  "bottom": 1165.765625,
+                  "width": 44,
+                  "height": 44
+                }
+              },
+              {
+                "label": "Đưa key nhn2203-codex lên",
+                "disabled": false,
+                "box": {
+                  "x": 149,
+                  "y": 1262.765625,
+                  "left": 149,
+                  "right": 193,
+                  "top": 1262.765625,
+                  "bottom": 1306.765625,
+                  "width": 44,
+                  "height": 44
+                }
+              },
+              {
+                "label": "Đưa key nhn2203-codex xuống",
+                "disabled": false,
+                "box": {
+                  "x": 199,
+                  "y": 1262.765625,
+                  "left": 199,
+                  "right": 243,
+                  "top": 1262.765625,
+                  "bottom": 1306.765625,
+                  "width": 44,
+                  "height": 44
+                }
+              }
+            ]
+          },
+          {
+            "id": "k3",
+            "status": "active",
+            "box": {
+              "x": 36,
+              "y": 1371.765625,
+              "left": 36,
+              "right": 344,
+              "top": 1371.765625,
+              "bottom": 1624.765625,
+              "width": 308,
+              "height": 253
+            },
+            "toggleChecked": true,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(4, 120, 87)",
+            "trackBorder": "rgb(4, 120, 87)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 47,
+              "y": 1380.765625,
+              "left": 47,
+              "right": 91,
+              "top": 1380.765625,
+              "bottom": 1424.765625,
+              "width": 44,
+              "height": 44
+            },
+            "toggle": {
+              "x": 99,
+              "y": 1521.765625,
+              "left": 99,
+              "right": 143,
+              "top": 1521.765625,
+              "bottom": 1565.765625,
+              "width": 44,
+              "height": 44
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn-backup-codex",
+                "disabled": false,
+                "box": {
+                  "x": 47,
+                  "y": 1380.765625,
+                  "left": 47,
+                  "right": 91,
+                  "top": 1380.765625,
+                  "bottom": 1424.765625,
+                  "width": 44,
+                  "height": 44
+                }
+              },
+              {
+                "label": "Đưa key nhn-backup-codex lên",
+                "disabled": false,
+                "box": {
+                  "x": 149,
+                  "y": 1521.765625,
+                  "left": 149,
+                  "right": 193,
+                  "top": 1521.765625,
+                  "bottom": 1565.765625,
+                  "width": 44,
+                  "height": 44
+                }
+              },
+              {
+                "label": "Đưa key nhn-backup-codex xuống",
+                "disabled": true,
+                "box": {
+                  "x": 199,
+                  "y": 1521.765625,
+                  "left": 199,
+                  "right": 243,
+                  "top": 1521.765625,
+                  "bottom": 1565.765625,
+                  "width": 44,
+                  "height": 44
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "final": {
+        "version": "v0.9.43 · r2",
+        "rootOverflow": -10,
+        "items": [
+          {
+            "id": "k1",
+            "status": "active",
+            "box": {
+              "x": 36,
+              "y": -99.234375,
+              "left": 36,
+              "right": 344,
+              "top": -99.234375,
+              "bottom": 153.765625,
+              "width": 308,
+              "height": 253
+            },
+            "toggleChecked": true,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(86, 163, 143)",
+            "trackBorder": "rgb(37, 119, 105)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 47,
+              "y": -90.234375,
+              "left": 47,
+              "right": 91,
+              "top": -90.234375,
+              "bottom": -46.234375,
+              "width": 44,
+              "height": 44
+            },
+            "toggle": {
+              "x": 99,
+              "y": 50.765625,
+              "left": 99,
+              "right": 143,
+              "top": 50.765625,
+              "bottom": 94.765625,
+              "width": 44,
+              "height": 44
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn-codex",
+                "disabled": false,
+                "box": {
+                  "x": 47,
+                  "y": -90.234375,
+                  "left": 47,
+                  "right": 91,
+                  "top": -90.234375,
+                  "bottom": -46.234375,
+                  "width": 44,
+                  "height": 44
+                }
+              },
+              {
+                "label": "Đưa key nhn-codex lên",
+                "disabled": true,
+                "box": {
+                  "x": 149,
+                  "y": 50.765625,
+                  "left": 149,
+                  "right": 193,
+                  "top": 50.765625,
+                  "bottom": 94.765625,
+                  "width": 44,
+                  "height": 44
+                }
+              },
+              {
+                "label": "Đưa key nhn-codex xuống",
+                "disabled": false,
+                "box": {
+                  "x": 199,
+                  "y": 50.765625,
+                  "left": 199,
+                  "right": 243,
+                  "top": 50.765625,
+                  "bottom": 94.765625,
+                  "width": 44,
+                  "height": 44
+                }
+              }
+            ]
+          },
+          {
+            "id": "k2",
+            "status": "disabled",
+            "box": {
+              "x": 36,
+              "y": 159.765625,
+              "left": 36,
+              "right": 344,
+              "top": 159.765625,
+              "bottom": 462.765625,
+              "width": 308,
+              "height": 303
+            },
+            "toggleChecked": false,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(159, 202, 193)",
+            "trackBorder": "rgb(67, 117, 121)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 47,
+              "y": 168.765625,
+              "left": 47,
+              "right": 91,
+              "top": 168.765625,
+              "bottom": 212.765625,
+              "width": 44,
+              "height": 44
+            },
+            "toggle": {
+              "x": 99,
+              "y": 309.765625,
+              "left": 99,
+              "right": 143,
+              "top": 309.765625,
+              "bottom": 353.765625,
+              "width": 44,
+              "height": 44
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn2203-codex",
+                "disabled": false,
+                "box": {
+                  "x": 47,
+                  "y": 168.765625,
+                  "left": 47,
+                  "right": 91,
+                  "top": 168.765625,
+                  "bottom": 212.765625,
+                  "width": 44,
+                  "height": 44
+                }
+              },
+              {
+                "label": "Đưa key nhn2203-codex lên",
+                "disabled": false,
+                "box": {
+                  "x": 149,
+                  "y": 309.765625,
+                  "left": 149,
+                  "right": 193,
+                  "top": 309.765625,
+                  "bottom": 353.765625,
+                  "width": 44,
+                  "height": 44
+                }
+              },
+              {
+                "label": "Đưa key nhn2203-codex xuống",
+                "disabled": false,
+                "box": {
+                  "x": 199,
+                  "y": 309.765625,
+                  "left": 199,
+                  "right": 243,
+                  "top": 309.765625,
+                  "bottom": 353.765625,
+                  "width": 44,
+                  "height": 44
+                }
+              }
+            ]
+          },
+          {
+            "id": "k3",
+            "status": "active",
+            "box": {
+              "x": 36,
+              "y": 468.765625,
+              "left": 36,
+              "right": 344,
+              "top": 468.765625,
+              "bottom": 721.765625,
+              "width": 308,
+              "height": 253
+            },
+            "toggleChecked": true,
+            "toggleDisabled": false,
+            "trackBackground": "rgb(4, 120, 87)",
+            "trackBorder": "rgb(4, 120, 87)",
+            "trackOpacity": "1",
+            "handle": {
+              "x": 47,
+              "y": 477.765625,
+              "left": 47,
+              "right": 91,
+              "top": 477.765625,
+              "bottom": 521.765625,
+              "width": 44,
+              "height": 44
+            },
+            "toggle": {
+              "x": 99,
+              "y": 618.765625,
+              "left": 99,
+              "right": 143,
+              "top": 618.765625,
+              "bottom": 662.765625,
+              "width": 44,
+              "height": 44
+            },
+            "controls": [
+              {
+                "label": "Kéo sắp xếp key nhn-backup-codex",
+                "disabled": false,
+                "box": {
+                  "x": 47,
+                  "y": 477.765625,
+                  "left": 47,
+                  "right": 91,
+                  "top": 477.765625,
+                  "bottom": 521.765625,
+                  "width": 44,
+                  "height": 44
+                }
+              },
+              {
+                "label": "Đưa key nhn-backup-codex lên",
+                "disabled": false,
+                "box": {
+                  "x": 149,
+                  "y": 618.765625,
+                  "left": 149,
+                  "right": 193,
+                  "top": 618.765625,
+                  "bottom": 662.765625,
+                  "width": 44,
+                  "height": 44
+                }
+              },
+              {
+                "label": "Đưa key nhn-backup-codex xuống",
+                "disabled": true,
+                "box": {
+                  "x": 199,
+                  "y": 618.765625,
+                  "left": 199,
+                  "right": 243,
+                  "top": 618.765625,
+                  "bottom": 662.765625,
+                  "width": 44,
+                  "height": 44
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "passed": true
+    }
+  ],
+  "failure": null
+}

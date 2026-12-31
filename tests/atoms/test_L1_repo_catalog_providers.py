@@ -45,6 +45,27 @@ def test_provider_buffered_stream_recovery_roundtrip_and_partial_extra_merge(tmp
             assert created["extra"]["buffered_stream_recovery"] is enabled
 
 
+def test_provider_prompt_deduplicate_survives_crud_and_database_reload(tmp_path: Path) -> None:
+    db = tmp_path / "prompt_replacements.db"
+    init_database(db)
+    base = {
+        "name": "Prompt Provider", "prefix": "P", "base_url": "https://api.example.com",
+        "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup",
+    }
+    rules = [{
+        "id": "dedupe", "find": "old", "replace": "new", "scope": "system",
+        "enabled": True, "deduplicate": True,
+    }]
+    with transaction(db) as conn:
+        created = create_provider(conn, {**base, "extra": {"prompt_replacements": rules}})
+        assert created["extra"]["prompt_replacements"] == rules
+        updated = update_provider(conn, created["id"], {"plan_name": "Pro"})
+        assert updated["extra"]["prompt_replacements"] == rules
+    with transaction(db) as conn:
+        persisted = get_provider(conn, created["id"])
+    assert persisted["extra"]["prompt_replacements"] == rules
+
+
 @pytest.mark.parametrize("field", ["extra", "extra_json"])
 @pytest.mark.parametrize("bad", [None, "true", "false", 0, 1, 0.0, 1.0, [], {}])
 def test_provider_buffered_stream_recovery_rejects_non_bool(tmp_path: Path, field: str, bad: object) -> None:

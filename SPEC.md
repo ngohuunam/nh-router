@@ -1,8 +1,18 @@
 # SPEC.md — Đặc tả kiến trúc NH Router
 
-**Phiên bản:** `0.9.40` (`v0.9.29-greenfield`)
+**Phiên bản:** `0.9.46` (`v0.9.46-greenfield`)
 
-**Cập nhật:** `2026-12-23`.
+**Cập nhật:** `2026-12-30`.
+
+**Bản vá 0.9.46.** OpenAI/Gemini model discovery theo Client chuyển sang best-effort: các nguồn chạy độc lập đồng thời trong deadline tổng 30 giây; bỏ nguồn lỗi/offline hoặc chưa hoàn thành, giữ kết quả khỏe đã xong theo thứ tự nguồn, khử trùng nguồn/ID và nối aliases. Tất cả nguồn lỗi vẫn HTTP 200 aliases/empty; lỗi nội bộ bất ngờ giữ safe 502, không trả source 502/504. GET listing tách khỏi `_probe_slot` của POST inference/probe. Auth, inference/cache/config/runtime và Native CloudCode virtual catalog riêng giữ nguyên; chưa live. Xem §2.1 và [CHANGELOG](CHANGELOG.md#0946--2026-12-30).
+
+**Bản vá 0.9.44.** Provider prompt replacement có boolean tùy chọn `deduplicate` theo từng rule. Khi bật, giữ một bản `replace` trong toàn scope, thay `find` đầu tiên nếu chưa có đích và xóa các bản cũ/trùng; mặc định tắt, không làm đổi cấu hình hiện tại. Chạy trên payload sau protocol translation, không sửa assistant/model/tool/reasoning/ciphertext/Gemini thought/media, telemetry chỉ lưu rule ID/count. Thay system prompt có thể miss prompt cache; chưa kiểm upstream live. Chi tiết tại [CHANGELOG](CHANGELOG.md#0944--2026-12-26) và [UI-SPEC §13.1](docs/design/UI-SPEC.md#131-provider).
+
+**Bản vá 0.9.43.** Providers cho phép đổi thứ tự gọi credential của từng leg bằng tay nắm kéo dọc hoặc nút lên/xuống, và bật/tắt từng API key bằng công tắc native (vẫn giữ nút Kích hoạt lại). Mọi thay đổi lưu ngay, UI lạc quan và tự khôi phục/thông báo khi lỗi. Backend thêm `POST /api/legs/{leg_id}/keys/reorder` có kiểm tra quyền và toàn bộ danh sách credential, ghi `sort_order` trong một transaction; không đổi schema, gate, Error Script hay cache identity. Chi tiết tại [CHANGELOG](CHANGELOG.md#0943--2026-12-26) và [UI-SPEC §12](docs/design/UI-SPEC.md#12-trang-providers--keys).
+
+**Bản vá 0.9.42.** Clients có lựa chọn **Không dùng** cho `VISION` / `IMAGE` / `VIDEO` (lưu `unused_capabilities` theo client, có migration SQLite và REST PATCH), nhằm bỏ cảnh báo “chưa nối” không cần thiết ở Clients/Studio mà không xóa assignment và không miễn HTTP 422. Bảng Clients bỏ cột token và số liệu 24h khỏi hàng, cuộn dọc trong vùng riêng, giữ header và cột Client dính khi cuộn ngang; token vẫn thao tác trong dialog Sửa. Chi tiết tại [CHANGELOG](CHANGELOG.md#0942--2026-12-25) và [UI-SPEC §15](docs/design/UI-SPEC.md#15-trang-clients).
+
+**Bản vá 0.9.41.** Quản lý cảnh báo toast theo từng user trên trình duyệt hiện tại: nút topbar mở hộp thoại liệt kê cảnh báo đã gặp, bật/tắt nhóm hoặc từng dòng, bật/tắt tất cả. Cảnh báo cấu hình nhiều dòng (họ tiêu đề `Cảnh báo cấu hình (N)` / `Cảnh báo (N)`) được gom theo nội dung, lọc trước khi vào toast và không chặn các thông báo không phải cảnh báo. Kế thừa P12 portable backup và các luồng hiện có.
 
 **Bản vá 0.9.40.** P12 portable backup dùng POST same-origin để xuất ZIP không mật khẩu chứa API key/token đầy đủ, không chứa mật khẩu đăng nhập hoặc master key; UI hiển thị cảnh báo plaintext credentials. Bản legacy ciphertext vẫn yêu cầu cùng master key.
 
@@ -229,6 +239,23 @@
 
 ---
 
+### 2.1. Model discovery theo Client (0.9.46, 2026-12-30)
+
+- Auth Client enabled bằng proxy auth trước mọi upstream access; không chuyển Client token upstream. GET OpenAI `/v1/models` trả `{"object":"list","data":[...]}`; mỗi item có `id`, `object: model`, `created: 0`, `owned_by: nh-router`. GET Gemini `/v1beta/models` và trailing slash trả `models` với `name: models/<ID>`, `supportedGenerationMethods: [generateContent, streamGenerateContent, countTokens]`.
+- Owner catalog là `L3_protocol_bridge/client_model_catalog`, được hai HTTP atom gọi bằng cùng snapshot đã auth. Nguồn gồm assignments TEXT_TOOL/VISION/IMAGE/VIDEO và template của policy enabled/valid của đúng Client, gồm các cửa sổ giờ hợp lệ và subchain. Bỏ occurrence/leg tắt, provider không active và credential không usable theo availability hiện hữu; local auth-optional giữ no-key contract.
+- Mỗi source khác nhau (provider ID, credential type, runtime secret) được listing một lần; cùng key qua nhiều leg không lặp, key khác vẫn riêng. Dùng lại `list_upstream_models`, validation, SSRF pinning, protocol auth và deadline/body/model bounds hiện hữu. GET listing không dùng `_probe_slot` (global semaphore/lock provider của POST model-check); POST inference/probe và interface helper giữ nguyên. Trả ordered union theo thứ tự nguồn ban đầu, không theo thời gian hoàn thành, khử trùng ID chính xác rồi thêm aliases enabled/valid của Client. Không fallback model ID của leg toàn cục.
+- Các nguồn chạy độc lập, đồng thời trong deadline tổng 30 giây. Source offline, network/HTTP/parse/decrypt lỗi bị bỏ qua. Hết deadline hủy source chưa xong, giữ kết quả khỏe đã hoàn thành; không có nguồn hoặc mọi nguồn đều lỗi vẫn HTTP 200 với aliases hợp lệ hoặc danh sách rỗng. Lỗi nguồn/deadline không phát 502/504. Chỉ lỗi nội bộ bất ngờ giữ safe `502 upstream_model_listing_failed` với message generic; không trả URL/payload/secret upstream. External cancellation truyền ra ngoài sau khi đóng mọi task con, không để background work sống quá request. Không retry, pagination, cache hay lưu catalog.
+- ID upstream xuất hiện trong discovery không tự tạo routing leg; inference tiếp tục dùng model của leg đã cấu hình. Không đổi inference, cache identity, retry, credential availability/config/runtime hoặc live DB.
+- Native CloudCode/Antigravity giữ contract virtual models riêng (BYOM, thinking variants, placeholders/orchestrator), hiện chưa Client-scoped. Đã audit code ở B; chưa kiểm upstream/OAuth/Harness live, thiết bị thật hoặc reload/deploy.
+- Nhận định SAI → ĐÚNG: all-or-error 0.9.45 khiến Muse offline phá Fetch dù A6 khỏe; từ 0.9.46 chỉ bỏ nguồn lỗi. Dùng chung `_probe_slot` với POST khiến nguồn treo chặn nguồn khỏe cùng provider hoặc provider khác; GET listing nay độc lập. Hai GET vẫn dùng cùng catalog theo Client, không quay lại model leg toàn repo/riêng Antigravity. [Plan 0.9.45](docs/backend/CLIENT-UPSTREAM-MODELS-PLAN.md) đã DONE nhưng all-or-error được [plan 0.9.46](docs/backend/CLIENT-MODELS-BEST-EFFORT-PLAN.md) thay thế; [Gate #2 của 0.9.46](docs/EVIDENCE.md) đạt 195 test ngày 2026-12-30, loại B10 do có thay đổi UI.
+
+Lệnh build metadata B từ repo root (dừng khi version bị writer khác đổi, build lỗi hoặc cần sửa ngoài ownership B; design/version guard thuộc Gate theo plan 0.9.46):
+
+```powershell
+Set-Location 'D:/Code/nh-router'
+npm --prefix ui run build
+```
+
 ## 3. Danh mục tài liệu trong dự án
 
 ### 3.1. Tài liệu AI Agent & Kiến trúc
@@ -265,6 +292,7 @@
 
 | Mã | Nguồn phát hiện | Vấn đề | Giải pháp / Trạng thái |
 |---|---|---|---|
+| `INV-20261230-001` | [Fetch models / Muse offline](docs/investigations/cases/INV-20261230-001-client-model-discovery-muse-offline.md#9-correction-hợp-đồng-0946-2026-12-30) | All-or-error 0.9.45 làm nguồn Muse từ chối kết nối phá catalog A6 khỏe; GET dùng slot POST khiến nguồn treo chặn nguồn khỏe | **ĐÃ VÁ 0.9.46 / GATE #2 ĐẠT**: listing độc lập đồng thời trong 30 giây, giữ kết quả đã hoàn thành theo thứ tự nguồn, bỏ nguồn lỗi/deadline; all-fail HTTP 200 aliases/empty; GET tách `_probe_slot`, POST giữ nguyên. Receipt A `128 passed in 16.44s`, R1 `128 passed in 17.21s`, exit 0 ngày 2026-12-30; chưa live/rollout |
 | `INV-20261222-003` | [req-c4b2699f761541ef8d0d2653f083882b](docs/investigations/cases/INV-20261222-003-zcode-replay-blocked-history.md) | Responses replay từ chối assistant `output_text` chỉ có whitespace tại `input[250]` bằng `invalid_history`, khiến failover cross-issuer bị chặn trước khi gửi upstream; harness tiếp tục tạo request nhưng router trả 400 | **BUG ĐÃ XÁC NHẬN / CHƯA VÁ**: bằng chứng harness body + chạy `compatible_payload()` cho thấy whitespace-only item là trigger; reasoning/ciphertext và tool pairing hợp lệ. Đề xuất cho assistant whitespace text đi qua replay validation mà giữ nguyên item, thêm regression; chưa sửa source hoặc verify live |
 | `INV-20261216-009` | [System Tray](docs/investigations/cases/INV-20261216-009-tray-health-flapping.md) | Một health miss400ms đổi child còn sống thành `starting`/cam; HTTP client mới mỗi poll nạp CA tốn702,7–1502,7ms trong đợt đo | Điều tra:1/20 snapshot cam nhưng20/20 đối chứng200;12mẫu tách pha HTTP3,6–126,9ms, PID sống. Cần phân biệt startup/health miss và tái sử dụng client/context; chưa sửa source/live. |
 | `INV-20261216-008` | [UI SSE bổ sung](docs/investigations/cases/INV-20261216-008-frontend-sse-disconnections.md) | Health/ticket/open pending không có deadline; SSE im lặng không error giữLIVE. Khảo sát này do hiểu nhầm đối tượng, không giải thích chấm Tray | Probe120s tái hiện thiếu phục hồi;8health200 vàSSE40s liên tục. Thời gian cũ gồm tạo client + HTTP, chưa chứng minh server chậm. Chưa sửa source/live. |

@@ -1,0 +1,589 @@
+{
+  "errors": [],
+  "results": {
+    "1440-light": {
+      "before": {
+        "rowCount": 20,
+        "scroll": {
+          "left": 0,
+          "top": 0,
+          "width": 1346,
+          "height": 558,
+          "scrollWidth": 1346,
+          "scrollHeight": 2147
+        },
+        "box": {
+          "x": 37,
+          "y": 283.78125,
+          "right": 1393,
+          "bottom": 841.78125,
+          "width": 1356,
+          "height": 558
+        },
+        "first": {
+          "x": 37,
+          "y": 315.078125,
+          "right": 100.421875,
+          "bottom": 422.171875,
+          "width": 63.421875,
+          "height": 107.09375
+        },
+        "second": {
+          "x": 100.421875,
+          "y": 315.078125,
+          "right": 209.421875,
+          "bottom": 422.171875,
+          "width": 109,
+          "height": 107.09375
+        },
+        "header": {
+          "x": 37,
+          "y": 283.78125,
+          "right": 100.421875,
+          "bottom": 314.578125,
+          "width": 63.421875,
+          "height": 30.796875
+        },
+        "firstPosition": "sticky",
+        "headerPosition": "sticky",
+        "bodyOverflow": -10,
+        "headers": [
+          "Client",
+          "User",
+          "Bật",
+          "Điều phối",
+          "Bảo vệ phiên",
+          "TEXT_TOOL",
+          "VISION",
+          "IMAGE",
+          "VIDEO",
+          "Chi tiết"
+        ],
+        "firstRow": [
+          "zcode",
+          "— Chung",
+          "Bật",
+          "0 quy tắc",
+          "Đã tắt",
+          "Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dàiCụm điều p",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "Xem Logs Sửa"
+        ]
+      },
+      "after": {
+        "rowCount": 20,
+        "scroll": {
+          "left": 0,
+          "top": 240,
+          "width": 1346,
+          "height": 558,
+          "scrollWidth": 1346,
+          "scrollHeight": 2147
+        },
+        "box": {
+          "x": 37,
+          "y": 283.78125,
+          "right": 1393,
+          "bottom": 841.78125,
+          "width": 1356,
+          "height": 558
+        },
+        "first": {
+          "x": 37,
+          "y": 75.078125,
+          "right": 100.421875,
+          "bottom": 182.171875,
+          "width": 63.421875,
+          "height": 107.09375
+        },
+        "second": {
+          "x": 100.421875,
+          "y": 75.078125,
+          "right": 209.421875,
+          "bottom": 182.171875,
+          "width": 109,
+          "height": 107.09375
+        },
+        "header": {
+          "x": 37,
+          "y": 283.78125,
+          "right": 100.421875,
+          "bottom": 314.578125,
+          "width": 63.421875,
+          "height": 30.796875
+        },
+        "firstPosition": "sticky",
+        "headerPosition": "sticky",
+        "bodyOverflow": -10,
+        "headers": [
+          "Client",
+          "User",
+          "Bật",
+          "Điều phối",
+          "Bảo vệ phiên",
+          "TEXT_TOOL",
+          "VISION",
+          "IMAGE",
+          "VIDEO",
+          "Chi tiết"
+        ],
+        "firstRow": [
+          "zcode",
+          "— Chung",
+          "Bật",
+          "0 quy tắc",
+          "Đã tắt",
+          "Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dàiCụm điều p",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "Xem Logs Sửa"
+        ]
+      },
+      "badge": "v0.9.42 · r2",
+      "warnings_before": 15,
+      "writes": 1,
+      "console_errors": []
+    },
+    "1440-dark": {
+      "before": {
+        "rowCount": 20,
+        "scroll": {
+          "left": 0,
+          "top": 0,
+          "width": 1346,
+          "height": 558,
+          "scrollWidth": 1346,
+          "scrollHeight": 2147
+        },
+        "box": {
+          "x": 37,
+          "y": 283.78125,
+          "right": 1393,
+          "bottom": 841.78125,
+          "width": 1356,
+          "height": 558
+        },
+        "first": {
+          "x": 37,
+          "y": 315.078125,
+          "right": 100.421875,
+          "bottom": 422.171875,
+          "width": 63.421875,
+          "height": 107.09375
+        },
+        "second": {
+          "x": 100.421875,
+          "y": 315.078125,
+          "right": 209.421875,
+          "bottom": 422.171875,
+          "width": 109,
+          "height": 107.09375
+        },
+        "header": {
+          "x": 37,
+          "y": 283.78125,
+          "right": 100.421875,
+          "bottom": 314.578125,
+          "width": 63.421875,
+          "height": 30.796875
+        },
+        "firstPosition": "sticky",
+        "headerPosition": "sticky",
+        "bodyOverflow": -10,
+        "headers": [
+          "Client",
+          "User",
+          "Bật",
+          "Điều phối",
+          "Bảo vệ phiên",
+          "TEXT_TOOL",
+          "VISION",
+          "IMAGE",
+          "VIDEO",
+          "Chi tiết"
+        ],
+        "firstRow": [
+          "zcode",
+          "— Chung",
+          "Bật",
+          "0 quy tắc",
+          "Đã tắt",
+          "Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dàiCụm điều p",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "Xem Logs Sửa"
+        ]
+      },
+      "after": {
+        "rowCount": 20,
+        "scroll": {
+          "left": 0,
+          "top": 240,
+          "width": 1346,
+          "height": 558,
+          "scrollWidth": 1346,
+          "scrollHeight": 2147
+        },
+        "box": {
+          "x": 37,
+          "y": 283.78125,
+          "right": 1393,
+          "bottom": 841.78125,
+          "width": 1356,
+          "height": 558
+        },
+        "first": {
+          "x": 37,
+          "y": 75.078125,
+          "right": 100.421875,
+          "bottom": 182.171875,
+          "width": 63.421875,
+          "height": 107.09375
+        },
+        "second": {
+          "x": 100.421875,
+          "y": 75.078125,
+          "right": 209.421875,
+          "bottom": 182.171875,
+          "width": 109,
+          "height": 107.09375
+        },
+        "header": {
+          "x": 37,
+          "y": 283.78125,
+          "right": 100.421875,
+          "bottom": 314.578125,
+          "width": 63.421875,
+          "height": 30.796875
+        },
+        "firstPosition": "sticky",
+        "headerPosition": "sticky",
+        "bodyOverflow": -10,
+        "headers": [
+          "Client",
+          "User",
+          "Bật",
+          "Điều phối",
+          "Bảo vệ phiên",
+          "TEXT_TOOL",
+          "VISION",
+          "IMAGE",
+          "VIDEO",
+          "Chi tiết"
+        ],
+        "firstRow": [
+          "zcode",
+          "— Chung",
+          "Bật",
+          "0 quy tắc",
+          "Đã tắt",
+          "Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dàiCụm điều p",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "Xem Logs Sửa"
+        ]
+      },
+      "badge": "v0.9.42 · r2",
+      "warnings_before": null,
+      "writes": 0,
+      "console_errors": []
+    },
+    "1024-light": {
+      "before": {
+        "rowCount": 20,
+        "scroll": {
+          "left": 0,
+          "top": 0,
+          "width": 930,
+          "height": 476,
+          "scrollWidth": 1226,
+          "scrollHeight": 2147
+        },
+        "box": {
+          "x": 37,
+          "y": 342.171875,
+          "right": 977,
+          "bottom": 818.328125,
+          "width": 940,
+          "height": 476.15625
+        },
+        "first": {
+          "x": 37,
+          "y": 373.46875,
+          "right": 100.421875,
+          "bottom": 480.5625,
+          "width": 63.421875,
+          "height": 107.09375
+        },
+        "second": {
+          "x": 100.421875,
+          "y": 373.46875,
+          "right": 209.421875,
+          "bottom": 480.5625,
+          "width": 109,
+          "height": 107.09375
+        },
+        "header": {
+          "x": 37,
+          "y": 342.171875,
+          "right": 100.421875,
+          "bottom": 372.96875,
+          "width": 63.421875,
+          "height": 30.796875
+        },
+        "firstPosition": "sticky",
+        "headerPosition": "sticky",
+        "bodyOverflow": -10,
+        "headers": [
+          "Client",
+          "User",
+          "Bật",
+          "Điều phối",
+          "Bảo vệ phiên",
+          "TEXT_TOOL",
+          "VISION",
+          "IMAGE",
+          "VIDEO",
+          "Chi tiết"
+        ],
+        "firstRow": [
+          "zcode",
+          "— Chung",
+          "Bật",
+          "0 quy tắc",
+          "Đã tắt",
+          "Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dàiCụm điều p",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "Xem Logs Sửa"
+        ]
+      },
+      "after": {
+        "rowCount": 20,
+        "scroll": {
+          "left": 286,
+          "top": 240,
+          "width": 930,
+          "height": 476,
+          "scrollWidth": 1226,
+          "scrollHeight": 2147
+        },
+        "box": {
+          "x": 37,
+          "y": 342.171875,
+          "right": 977,
+          "bottom": 818.328125,
+          "width": 940,
+          "height": 476.15625
+        },
+        "first": {
+          "x": 37,
+          "y": 133.46875,
+          "right": 100.421875,
+          "bottom": 240.5625,
+          "width": 63.421875,
+          "height": 107.09375
+        },
+        "second": {
+          "x": -185.578125,
+          "y": 133.46875,
+          "right": -76.578125,
+          "bottom": 240.5625,
+          "width": 109,
+          "height": 107.09375
+        },
+        "header": {
+          "x": 37,
+          "y": 342.171875,
+          "right": 100.421875,
+          "bottom": 372.96875,
+          "width": 63.421875,
+          "height": 30.796875
+        },
+        "firstPosition": "sticky",
+        "headerPosition": "sticky",
+        "bodyOverflow": -10,
+        "headers": [
+          "Client",
+          "User",
+          "Bật",
+          "Điều phối",
+          "Bảo vệ phiên",
+          "TEXT_TOOL",
+          "VISION",
+          "IMAGE",
+          "VIDEO",
+          "Chi tiết"
+        ],
+        "firstRow": [
+          "zcode",
+          "— Chung",
+          "Bật",
+          "0 quy tắc",
+          "Đã tắt",
+          "Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dàiCụm điều p",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "Xem Logs Sửa"
+        ]
+      },
+      "badge": "v0.9.42 · r2",
+      "warnings_before": null,
+      "writes": 0,
+      "console_errors": []
+    },
+    "390-light": {
+      "before": {
+        "rowCount": 20,
+        "scroll": {
+          "left": 0,
+          "top": 0,
+          "width": 312,
+          "height": 523,
+          "scrollWidth": 1226,
+          "scrollHeight": 2445
+        },
+        "box": {
+          "x": 29,
+          "y": 584.34375,
+          "right": 351,
+          "bottom": 1107.609375,
+          "width": 322,
+          "height": 523.265625
+        },
+        "first": {
+          "x": 29,
+          "y": 615.640625,
+          "right": 92.421875,
+          "bottom": 736.734375,
+          "width": 63.421875,
+          "height": 121.09375
+        },
+        "second": {
+          "x": 92.421875,
+          "y": 615.640625,
+          "right": 201.421875,
+          "bottom": 736.734375,
+          "width": 109,
+          "height": 121.09375
+        },
+        "header": {
+          "x": 29,
+          "y": 584.34375,
+          "right": 92.421875,
+          "bottom": 615.140625,
+          "width": 63.421875,
+          "height": 30.796875
+        },
+        "firstPosition": "sticky",
+        "headerPosition": "sticky",
+        "bodyOverflow": -10,
+        "headers": [
+          "Client",
+          "User",
+          "Bật",
+          "Điều phối",
+          "Bảo vệ phiên",
+          "TEXT_TOOL",
+          "VISION",
+          "IMAGE",
+          "VIDEO",
+          "Chi tiết"
+        ],
+        "firstRow": [
+          "zcode",
+          "— Chung",
+          "Bật",
+          "0 quy tắc",
+          "Đã tắt",
+          "Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dàiCụm điều p",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "Xem Logs Sửa"
+        ]
+      },
+      "after": {
+        "rowCount": 20,
+        "scroll": {
+          "left": 320,
+          "top": 240,
+          "width": 312,
+          "height": 523,
+          "scrollWidth": 1226,
+          "scrollHeight": 2445
+        },
+        "box": {
+          "x": 29,
+          "y": 584.34375,
+          "right": 351,
+          "bottom": 1107.609375,
+          "width": 322,
+          "height": 523.265625
+        },
+        "first": {
+          "x": 29,
+          "y": 375.640625,
+          "right": 92.421875,
+          "bottom": 496.734375,
+          "width": 63.421875,
+          "height": 121.09375
+        },
+        "second": {
+          "x": -227.578125,
+          "y": 375.640625,
+          "right": -118.578125,
+          "bottom": 496.734375,
+          "width": 109,
+          "height": 121.09375
+        },
+        "header": {
+          "x": 29,
+          "y": 584.34375,
+          "right": 92.421875,
+          "bottom": 615.140625,
+          "width": 63.421875,
+          "height": 30.796875
+        },
+        "firstPosition": "sticky",
+        "headerPosition": "sticky",
+        "bodyOverflow": -10,
+        "headers": [
+          "Client",
+          "User",
+          "Bật",
+          "Điều phối",
+          "Bảo vệ phiên",
+          "TEXT_TOOL",
+          "VISION",
+          "IMAGE",
+          "VIDEO",
+          "Chi tiết"
+        ],
+        "firstRow": [
+          "zcode",
+          "— Chung",
+          "Bật",
+          "0 quy tắc",
+          "Đã tắt",
+          "Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dàiCụm điều p",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "— chưa nối Cụm điều phối 0 cho tác vụ phân tích dàiCụm điều phối 1 cho tác vụ phân tích dàiCụm điều phối 2 cho tác vụ phân tích dà",
+          "Xem Logs Sửa"
+        ]
+      },
+      "badge": "v0.9.42 · r2",
+      "warnings_before": null,
+      "writes": 0,
+      "console_errors": []
+    }
+  }
+}

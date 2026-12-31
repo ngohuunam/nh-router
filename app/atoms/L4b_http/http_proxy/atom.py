@@ -16,8 +16,8 @@ from starlette.datastructures import Headers
 
 from app.atoms.L0_foundation.log_correlation import sanitize_trace_id
 from app.atoms.L0_foundation.principal_auth import ControlPlanePermissionError
-from app.atoms.L2_domain.route_policy import iter_route_model_aliases
 from app.atoms.L2_domain.session_continuity import RequestBudget
+from app.atoms.L3_protocol_bridge.client_model_catalog import ClientModelCatalogError, list_client_models
 from app.atoms.L3_protocol_bridge.log_event_pipeline import record_http_rejection
 from app.atoms.L3_protocol_bridge.stream_and_response_bridge import bridge_proxy_request
 from app.atoms.L3_protocol_bridge.stream_log_flusher import BridgedResponse
@@ -44,25 +44,17 @@ def _reject(request: Request, status: int, msg: str, code: str, ev_code: str) ->
     return err_json_response(status, msg, code)
 
 @router.get("/v1/models")
-def list_models(request: Request) -> Any:
+async def list_models(request: Request) -> Any:
     snap = get_snapshot_store(request).get_current_snapshot()
     try:
         cli = authenticate_proxy_client(request, snap, require_enabled=True)
+        data = await list_client_models(snap, cli)
     except ProxyAuthError as exc:
         return _reject(request, exc.status_code, str(exc), exc.code, "NH_HTTP_AUTH_REJECTED")
     except ControlPlanePermissionError as exc:
         return _reject(request, 403, str(exc), "permission_denied", "NH_HTTP_AUTH_REJECTED")
-    data: list[dict[str, Any]] = []
-    seen: set[str] = set()
-    for lg in snap.legs_by_id.values():
-        prov = snap.providers_by_id.get(lg.provider_id)
-        if lg.enabled and prov is not None and prov.status == "active" and lg.model_id and lg.model_id not in seen:
-            seen.add(lg.model_id)
-            data.append({"id": lg.model_id, "object": "model", "created": int(snap.built_at), "owned_by": prov.name or prov.id})
-    for alias in iter_route_model_aliases(snap.route_policies, cli.id, snap.templates_by_id):
-        if alias.casefold() not in {mid.casefold() for mid in seen}:
-            seen.add(alias)
-            data.append({"id": alias, "object": "model", "created": int(snap.built_at), "owned_by": "nh-router"})
+    except ClientModelCatalogError as exc:
+        return err_json_response(exc.status_code, str(exc), exc.code)
     return {"object": "list", "data": data}
 
 @router.post("/v1/chat/completions")

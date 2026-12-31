@@ -37,12 +37,12 @@ def list_templates(conn: sqlite3.Connection) -> tuple[TemplateRecord, ...]:
         )
         for r in conn.execute(q).fetchall()
     )
-
-
 def get_live_routing_state(conn: sqlite3.Connection) -> LiveRoutingState:
     meta, tpls = get_routing_state_meta(conn), list_templates(conn)
-    crows = conn.execute("SELECT id, name, enabled, is_internal FROM clients ORDER BY is_internal DESC, name ASC, id ASC").fetchall()
-    clients = tuple({"id": r[0], "name": r[1], "enabled": bool(r[2]), "is_internal": bool(r[3])} for r in crows)
+    crows = conn.execute("SELECT id, name, enabled, is_internal, unused_capabilities_json FROM clients "
+                         "ORDER BY is_internal DESC, name ASC, id ASC").fetchall()
+    clients = tuple({"id": r[0], "name": r[1], "enabled": bool(r[2]), "is_internal": bool(r[3]),
+                     "unused_capabilities": json.loads(r[4] or "[]")} for r in crows)
     assigns: dict[str, dict[str, str | None]] = {c["id"]: {rt: None for rt in REQUEST_TYPES} for c in clients}
     for cid, rt, tid in conn.execute("SELECT client_id, request_type, template_id FROM client_assignments").fetchall():
         if cid in assigns and rt in assigns[cid]:
@@ -87,11 +87,8 @@ def list_recent_versions(conn: sqlite3.Connection, *, limit: int = 10) -> tuple[
     return tuple(_to_version(r) for r in rows)
 
 
-def list_versions_after(
-    conn: sqlite3.Connection,
-    after_version: int,
-    up_to_version: int | None = None,
-) -> tuple[RoutingVersionRecord, ...]:
+def list_versions_after(conn: sqlite3.Connection, after_version: int,
+                        up_to_version: int | None = None) -> tuple[RoutingVersionRecord, ...]:
     sql = f"SELECT {_VER_COLS} FROM routing_versions WHERE version > ?"
     args: list[Any] = [int(after_version)]
     if up_to_version is not None:
@@ -99,7 +96,6 @@ def list_versions_after(
         args.append(int(up_to_version))
     rows = conn.execute(f"{sql} ORDER BY version DESC", args).fetchall()
     return tuple(_to_version(r) for r in rows)
-
 
 def _apply_client_mutations(conn: sqlite3.Connection, snapshot: dict[str, Any], ts: float) -> set[str]:
     for cid in snapshot.get("deleted_client_ids") or ():
@@ -145,6 +141,11 @@ def _replace_templates_and_assignments(
                     )
                 except sqlite3.IntegrityError as exc:
                     raise RoutingConflictError(f"Client assignment conflict: {exc}") from exc
+        row = conn.execute("SELECT unused_capabilities_json FROM clients WHERE id = ?", (cid,)).fetchone()
+        waived = _jloads(row[0], []) if row else []
+        kept = [rt for rt in (waived or []) if not (rt in REQUEST_TYPES and slots.get(rt))]
+        if row and kept != (waived or []):
+            conn.execute("UPDATE clients SET unused_capabilities_json = ? WHERE id = ?", (json.dumps(kept), cid))
 
 
 def _apply_leg_overrides(

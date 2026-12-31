@@ -16,6 +16,7 @@ from app.atoms.L0_foundation.crypto_aead import (
 )
 from app.atoms.L0_foundation.principal_auth import InvocationContext, Permission, require_permission
 from app.atoms.L1_persistence.repo_catalog_legs import _CRED_COLS, get_leg
+from app.atoms.L1_persistence.repo_catalog_cred_order import next_credential_sort_order
 from app.atoms.L1_persistence.repo_catalog_policy import validate_cred_turn_limit_ceiling_removal
 from app.atoms.L1_persistence.repo_catalog_providers import _enum, _ts
 from app.atoms.L1_persistence.repo_row_codec import (
@@ -65,7 +66,8 @@ def add_leg_credential(conn: sqlite3.Connection, leg_id: str, data: Mapping[str,
         "oauth_meta_json": json.dumps(pick_json_field(data, "oauth_meta", {}, dict)),
         "status": _enum(data.get("status", "active"), "status", "cred_status"),
         "cooldown_until": parse_catalog_float(data.get("cooldown_until", 0.0), "cooldown_until"),
-        "sort_order": parse_catalog_int(data.get("sort_order", 0), "sort_order"),
+        "sort_order": parse_catalog_int(data["sort_order"], "sort_order") if "sort_order" in data
+        else next_credential_sort_order(conn, leg_id),
         "max_requests_per_turn": mt, "allow_requests_per_turn": at,
         "turn_limit_scope": normalize_turn_limit_scope(data.get("turn_limit_scope")),
         "created_at": ts,
@@ -97,7 +99,7 @@ def clone_leg_credential(
         "oauth_email": src["oauth_email"], "oauth_refresh_ciphertext": src["oauth_refresh_ciphertext"],
         "oauth_expires_at": src["oauth_expires_at"], "oauth_meta_json": src.get("oauth_meta_json") or "{}",
         "status": "active", "cooldown_until": 0.0,
-        "sort_order": src["sort_order"], "max_requests_per_turn": src["max_requests_per_turn"],
+        "sort_order": next_credential_sort_order(conn, leg_id), "max_requests_per_turn": src["max_requests_per_turn"],
         "allow_requests_per_turn": src["allow_requests_per_turn"],
         "turn_limit_scope": src.get("turn_limit_scope") or "turn", "created_at": ts,
     }

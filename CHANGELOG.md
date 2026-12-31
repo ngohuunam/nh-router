@@ -2,6 +2,105 @@
 
 Tất cả thay đổi đáng chú ý của dự án `nh-router` được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.9.46] — 2026-12-30
+
+> Agent: **Codex** · Session Ref: `01a2ca85-a7b2-7193-b3d5-2b21f3d8d560` · Agent-Ref: `codex/01a2ca85-a7b2-7193-b3d5-2b21f3d8d560`
+
+> Agent: **Codex** · Session Ref: `01a2c517-524e-7723-a7b3-fe7cfad9fb1e`
+
+### Fixed
+- `app/atoms/L3_protocol_bridge/client_model_catalog/atom.py`: OpenAI `GET /v1/models` và Gemini `GET /v1beta/models` cùng trailing slash chuyển từ all-or-error sang best-effort theo Client. Các nguồn chạy độc lập đồng thời trong deadline tổng 30 giây; bỏ nguồn offline/network/HTTP/parse/decrypt lỗi hoặc chưa hoàn thành khi hết hạn, giữ kết quả khỏe đã xong theo thứ tự nguồn ban đầu, dedup ID rồi nối aliases enabled/valid của Client. Không có nguồn hoặc mọi nguồn đều lỗi vẫn HTTP 200 aliases/empty; không source 502/504. Lỗi nội bộ bất ngờ vẫn safe `502 upstream_model_listing_failed`, không công khai URL/payload/secret. External cancellation đóng toàn bộ task con trước khi truyền ra ngoài.
+- `app/atoms/L3_protocol_bridge/upstream_model_catalog/atom.py`: GET listing tách khỏi `_probe_slot` (global semaphore/lock từng provider của POST inference model-check), để nguồn treo không chặn nguồn khỏe cùng provider hoặc provider khác. Giữ validation, SSRF pinning, auth, deadline/body/model bounds, cancellation và interface; POST inference/probe giữ nguyên. Auth/scoping, inference/cache/retry, credential availability/config/runtime và Native CloudCode virtual catalog riêng không đổi.
+
+### Docs
+- Đồng bộ `app/__init__.py`, `pyproject.toml`, `ui/package.json` và hai root versions trong `ui/package-lock.json` lên `0.9.46`, giữ dependency tree; rebuild `ui/dist/` để bundle hiển thị version mới.
+- Cập nhật phần hiện hành trong `README.md`, `SPEC.md` §2.1/Bug Fix Matrix, `AGENTS.md`, `app/AGENTS.md`, `ui/AGENTS.md`, `docs/backend/CLIENT-ROUTE-POLICY.md`, `docs/guides/USER-GUIDE.md` và ATOM của `http_proxy`/`http_cloudcode_proxy` theo contract best-effort. Giữ historical receipts; README không có badge test để đổi, không relabel số full-suite lịch sử thành 128/128.
+- `docs/backend/CLIENT-UPSTREAM-MODELS-PLAN.md` vẫn DONE ở `0.9.45`, đánh dấu riêng all-or-error đã được `CLIENT-MODELS-BEST-EFFORT-PLAN.md` thay thế. Append correction §9 vào hồ sơ `INV-20261230-001-client-model-discovery-muse-offline.md` và entry correction trong `docs/investigations/INDEX.md`, giữ nguyên số đo A6/Muse và kết luận tại mốc điều tra 0.9.45.
+- Nhận định SAI → ĐÚNG: nguồn Muse offline không còn làm mất catalog A6 khỏe; slot POST không còn làm GET listing tuần tự hoặc giữ chỗ chặn nguồn khỏe. `OPERATIONS.md`, CLI-GUIDE, UI-SPEC, schema/deploy docs không đổi ở B vì không đổi CLI/UI source, schema, cấu hình hay vòng đời server. A/R1 ATOM, tests, EVIDENCE, ledger và workers do vai khác sở hữu, B không sửa.
+
+### Verified
+- Kiểm tra trước commit ngày 2026-12-31 cho các bản 0.9.41–0.9.46 trên Windows. Pytest đạt 436 test trong 228,06 giây, tách B10 để chạy sau commit khi cây UI sạch. Vitest đạt 141/141 test thuộc 17 file trong 41,79 giây. Build UI đạt 236 module, đã xác nhận bundle `0.9.46`. [Lệnh và phạm vi](docs/EVIDENCE.md).
+- Gate #2 ngày 2026-12-30 đạt `195 passed, 1 deselected in 77.95s`, exit 0. B1–B9 và design/version đạt. B10 kiểm tra cây UI sạch được tách riêng vì có chỉnh sửa UI. Đã đồng bộ trạng thái trong SPEC, CLIENT-ROUTE-POLICY, plan 0.9.45, hồ sơ INV-20261230-001 và ATOM liên quan theo [bằng chứng](docs/EVIDENCE.md).
+- Receipt final A Verify do Coordinator bàn giao ngày 2026-12-30: `python -m pytest -q tests/atoms/test_L3_client_model_catalog.py tests/atoms/test_L3_upstream_model_catalog.py tests/atoms/test_L4b_client_model_discovery.py` → `128 passed in 16.44s`, exit 0 (Client 38 / helper 6 / HTTP 84).
+- Receipt R1 Verify cùng command/phạm vi do Coordinator bàn giao: `128 passed in 17.21s`, exit 0. Không cộng hai run hoặc suy thành full suite; B không chạy pytest.
+- B / Impl, 2026-12-30: `npm --prefix ui run build` → `nh-router-ui@0.9.46`, `tsc && vite build`, Vite `7.3.8`, `236 modules transformed`, `built in 2.88s`, exit 0. Bundle `main-BHIsgAzW.js`; thời gian 2.88s là Vite, không phải tổng wall/type-check. Standard-library AST/TOML/JSON parsers xác nhận app/project/UI và cả hai lock roots đều `0.9.46`; HTMLParser xác nhận asset references của `index.html`/`showcase.html` tồn tại và main bundle chứa `0.9.46`.
+
+### NOT_VERIFIED
+- Bước B không chạy full suite hoặc Vitest.
+- Chưa kiểm upstream/Harness live, real OAuth/native CloudCode/devices, rollout/refetch sau deploy. Phiên triển khai ngày 2026-12-30 không commit/push, sửa live DB/config, khôi phục Muse hoặc restart/reload server. GET listing không còn semaphore 2 của POST; số nguồn phụ thuộc Client snapshot và vẫn chịu deadline/body/model bounds, chưa đo concurrency live.
+
+## [0.9.45] — 2026-12-30
+
+> Agent: **Codex** · Session Ref: `01a2c4c0-b670-7e92-8875-677fdad400a6`
+
+### Fixed
+- `L3_protocol_bridge/client_model_catalog` và hai HTTP atom `http_proxy` / `http_cloudcode_proxy`: OpenAI `GET /v1/models`, Gemini `GET /v1beta/models` cùng trailing slash xác thực Client enabled trước khi listing. Trả ordered union upstream từ provider/key usable của dây mặc định và policy enabled/valid của Client (gồm subchains), khử trùng source/ID, giữ routing aliases của Client; không fallback model ID của leg toàn repo. Không chuyển Client token upstream; tái dùng SSRF pinning, auth và bounded reads hiện hữu.
+- Tổng deadline 30 giây, all-or-error: một source lỗi trả generic `502 upstream_model_listing_failed`; deadline tổng trả `504 upstream_model_listing_timeout`. Cancellation đóng pending request; không trả success thiếu nguồn. Discovery không tạo routing leg hoặc đổi inference model/cache/retry/config/runtime.
+
+### Docs
+- Correction C / Wave 1 / Test-Unblocker: sửa `app/atoms/L4b_http/http_proxy/ATOM.md` §5 theo receipt B/E2E đã hoàn thành, giữ historical receipts và Gate/live NOT_VERIFIED; đồng bộ nhãn phụ `SPEC.md` thành `v0.9.45-greenfield` để trạng thái release nhất quán. Agent: **Codex** · Session Ref: `codex/20261230-041112`.
+- `docs/investigations/cases/INV-20261230-001-client-model-discovery-muse-offline.md`, `INDEX.md` và `docs/EVIDENCE.md`: ghi điều tra live Fetch 502 của `cli-uncen`; A6 trả 197 models nhưng IMAGE source Muse ở `127.0.0.1:18610` từ chối kết nối (10061), làm discovery all-or-error thất bại. Không sửa code, contract, live assignment hoặc restart; README/SPEC/AGENTS giữ nguyên vì behavior vẫn đúng hợp đồng `0.9.45`. Agent: **Codex** · Session Ref: `01a2c517-524e-7723-a7b3-fe7cfad9fb1e`.
+- Đồng bộ `app/__init__.py`, `pyproject.toml`, `ui/package.json` và hai root version trong `ui/package-lock.json` lên `0.9.45`; giữ dependency tree. Đồng bộ README/SPEC và ba AGENTS, `CLIENT-ROUTE-POLICY.md`, `USER-GUIDE.md` cùng ba ATOM receipts A/B để agent phân biệt catalog upstream với model leg.
+- Nhận định SAI → ĐÚNG: OpenAI từng lấy mọi model leg enabled toàn repo, Gemini từng chỉ lấy Antigravity legs; hai GET nay dùng chung catalog theo Client đã auth. Native CloudCode vẫn giữ virtual catalog purpose-specific, hiện chưa Client-scoped; đã audit code ở B, chưa live.
+- `OPERATIONS.md` không đổi: chưa mô tả discovery, không thay vận hành/cấu hình. CLI-GUIDE, UI-SPEC và tài liệu schema/deploy không đổi vì CLI, UI source, schema và vòng đời server không đổi ở C. Giữ mọi historical version/receipt.
+
+### Verified
+- Receipt A độc lập được Coordinator bàn giao: `python -m pytest -q tests/atoms/test_L3_client_model_catalog.py tests/atoms/test_L3_upstream_model_catalog.py` → `30 passed in 3.20s`, exit 0 (27 mới + 3 hiện hữu).
+- Receipt B độc lập được Coordinator bàn giao: `python -m pytest -q tests/atoms/test_L4b_client_model_discovery.py tests/atoms/test_L4b_http_proxy.py tests/atoms/test_L4b_http_cloudcode_proxy.py tests/integration/test_client_routing_policy.py tests/integration/test_studio_model_change.py tests/integration/test_app_main.py` → `76 passed in 32.93s`, exit 0 (33 HTTP cases mới + regression). Targeted E2E B: `6 passed in 17.23s`, exit 0. Không cộng các run lặp, không claim full suite.
+- C / W1 / Impl, 2026-12-30: `npm --prefix ui run build` → `nh-router-ui@0.9.45`, `236 modules transformed`, `built in 2.95s`; exit 0, wall `17.258s`. Sinh lại `ui/dist/`, bundle `main-BqMWoMHj.js`. `python -m pytest -q tests/test_design_spec.py` → `15 passed in 3.12s`; exit 0, wall `5.444s`. Gate độc lập chưa chạy tại bước C.
+
+### NOT_VERIFIED
+- Upstream/Harness live, real OAuth, native CloudCode live và Client scoping native, thiết bị/browser variants, reload/deployment; không chạm live DB/secrets hoặc restart server. Không chạy full suite/Vitest vì C không đổi UI source. Dừng khi writer khác đổi version, verify lỗi hoặc cần sửa ngoài ownership C.
+
+## [0.9.44] — 2026-12-26
+
+### Added
+- Providers → **Thay câu prompt (JSON)** hỗ trợ boolean tùy chọn `deduplicate` cho từng rule. Khi bật, giữ câu đích đầu tiên đã có trên toàn phạm vi; nếu chưa có đích thì thay lần `find` đầu tiên, sau đó xóa các bản `find`/đích còn lại. `replace` rỗng chỉ xóa mọi lần `find`; mặc định hoặc `false` giữ hành vi thay thế cũ.
+- Hỗ trợ OpenAI Chat/Responses, Anthropic và Gemini sau dịch giao thức. Chỉ xét text system/developer theo mặc định, user khi `scope=all`; không sửa assistant/model, tool, reasoning/ciphertext, Gemini thought hoặc media. Telemetry chỉ ghi protocol, rule ID và số lần thay/xóa.
+
+### Changed
+- Gợi ý trong form Provider nêu rõ cách chống trùng và mặc định tắt; giữ JSON đã lưu khi đọc/sửa Provider.
+- Thay system prompt có thể làm miss prompt cache. Chưa kiểm upstream live.
+
+### Verified
+- Backend prompt replacement/catalog/provider CRUD/translator: **127 passed**; UI Vitest **63 files / 350 tests PASS**; `npm run build` **236 modules**.
+- Version/design/architecture gates: **24 passed, 1 deselected** (B10 bỏ qua vì phiên này sửa UI). `git diff --check` không phát hiện lỗi whitespace.
+
+## [0.9.43] — 2026-12-26
+
+### Added
+- Providers: mỗi thẻ credential có tay nắm kéo dọc và hai nút lên/xuống để đổi thứ tự gọi key trong leg; thứ tự mới được lưu bền qua `POST /api/legs/{leg_id}/keys/reorder`. Hỗ trợ cả API key lẫn tài khoản OAuth, giữ thứ tự khi tải lại trang, vô hiệu hóa nút ở biên và có phương án bàn phím không cần kéo thả.
+- Providers: công tắc native `role="switch"` bật/tắt từng API key (PATCH credential hiện có), giữ nút **Kích hoạt lại** cho luồng cũ. Thông báo thành công/lỗi bằng toast và khóa thao tác khi đang lưu.
+- Backend: `repo_catalog_policy.reorder_leg_credentials` kiểm tra quyền ghi, yêu cầu gửi đủ mọi credential hiện có của leg, không rỗng/không trùng/không lạ, rồi cập nhật `sort_order` tuần tự trong một transaction. Không thêm bảng hay migration.
+
+### Changed
+- UI cập nhật lạc quan thứ tự/trạng thái để phản hồi ngay; API trả danh sách chuẩn hóa thì dùng kết quả đó, lỗi thì hoàn tác, báo toast và tải lại catalog. Kéo thả dùng pointer capture, marker trước/sau và dọn trạng thái khi thả/hủy/rời màn hình.
+- Không thay đổi định tuyến, Error Script, gate hay cache identity: đổi thứ tự chỉ đổi ưu tiên gọi key theo thứ tự đã lưu; bật/tắt chỉ đổi trạng thái sẵn có của credential.
+
+### Verified
+- Vitest **63 files / 350 tests PASS**; `npm run build` **236 modules**, bundle `0.9.43`; pytest các module catalog/reorder/HTTP/arch guard cùng design/version **85 passed, 1 deselected** (B10 loại có chủ ý vì có sửa UI).
+- Chromium production **4/4** cấu hình (1440px sáng/tối, 1024px sáng, 390px sáng): toggle bật/tắt qua PATCH, nút lên/xuống, kéo thả, marker/cleanup, rollback khi API reorder lỗi 500, không tràn ngang, vùng chạm coarse 44px, không lỗi console ngoài 500 cố ý của mock. Chưa kiểm screen reader/thiết bị cảm ứng thật, forced-colors thủ công; không restart backend live. Ảnh/kết quả: `artifacts/provider-key-order-qa/`.
+
+## [0.9.42] — 2026-12-25
+
+### Added
+- Clients: thêm lựa chọn **Không dùng** cho từng loại tùy chọn `VISION` / `IMAGE` / `VIDEO`, lưu bền theo client qua `unused_capabilities` (cột `unused_capabilities_json`, REST PATCH, `/api/routing/state`). Clients và Studio không còn banner, dòng đếm hay cảnh báo “chưa nối” cho loại đã miễn; loại đã gán template không hiện lựa chọn này. `TEXT_TOOL` không được miễn.
+- Hợp đồng an toàn: miễn chỉ là ý định phía UI/catalog. Không xóa assignment, không tạo dây và runtime vẫn từ chối HTTP 422 nếu request thực sự gửi tới loại chưa nối.
+
+### Changed
+- Bảng Clients gọn hơn cho màn hình desktop: bỏ cột token và số liệu 24h khỏi hàng; token vẫn xem/sao chép/xoay vòng trong hộp thoại **Sửa**, còn Logs và Dashboard giữ số liệu. Bảng cuộn dọc trong vùng riêng, giữ tiêu đề cột và cột **Client** dính khi cuộn ngang để luôn nhận ra dòng.
+- Commit/undo gán template tự gỡ waiver tương ứng của client; các thay đổi waiver liên tiếp trên cùng client được tuần tự hóa, và gán template lại sẽ gỡ waiver trước khi ghi draft.
+
+### Verified
+- Vitest **62 files / 345 tests PASS**; `npm run build` **236 modules**, bundle `0.9.42`; backend CRUD/draft/HTTP/arch guard và design spec **66 passed, 1 deselected** (B10 loại có chủ ý vì có sửa UI).
+- Chromium production kiểm 4 cấu hình (1440px sáng/tối, 1024px sáng, 390px sáng): miễn cảnh báo, giữ assignment, vẫn cuộn tới đủ cột, sticky góc header và cột Client, không lỗi console. Chưa kiểm screen reader/thiết bị cảm ứng thật; backend live không được restart trong phiên này.
+
+## [0.9.41] — 2026-12-24
+
+### Added
+- Quản lý cảnh báo toast theo user trên trình duyệt hiện tại: nút cảnh báo cạnh bộ chọn user mở hộp thoại **Quản lý cảnh báo**. Hộp thoại ghi nhận các cảnh báo đã gặp, cho bật/tắt từng nhóm, từng dòng hoặc tất cả; tuỳ chọn lưu trong `localStorage` theo user.
+- Cảnh báo cấu hình nhiều dòng được tách theo dấu `·`, gom các dòng cùng nội dung (khác Leg ID) thành một nhóm và giữ nguyên các thông báo không phải cảnh báo. Toast bị tắt hoàn toàn không được đẩy vào hàng đợi hiển thị.
+
 ## [0.9.40] — 2026-12-23
 
 ### Added

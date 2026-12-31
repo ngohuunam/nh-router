@@ -4,7 +4,9 @@
 
 # nh-router
 
-**Phiên bản `0.9.40` (2026-12-23).** P12 portable backup dùng POST same-origin để xuất ZIP không mật khẩu chứa API key/token đầy đủ khi chuyển máy; UI cảnh báo rõ plaintext credentials, không chứa mật khẩu đăng nhập hoặc master key. Kế thừa panel Kiểm tra tất cả model, nút **Kiểm tra dây** và P10 **Sao lưu**.
+**Phiên bản `0.9.46` (2026-12-30).** Model discovery OpenAI/Gemini lấy catalog upstream theo Client đã xác thực, từ provider/key khả dụng trong các dây mặc định/policy (gồm dây con). Các nguồn chạy độc lập, đồng thời trong deadline tổng 30 giây; bỏ nguồn offline/network/HTTP/parse/decrypt lỗi hoặc chưa xong khi hết hạn, giữ kết quả khỏe đã hoàn thành theo thứ tự nguồn, khử trùng ID rồi nối routing aliases của Client. Tất cả nguồn lỗi vẫn HTTP 200 với aliases hoặc danh sách rỗng; lỗi nội bộ bất ngờ vẫn safe `502 upstream_model_listing_failed`, không phát 502/504 do lỗi nguồn. GET listing độc lập với slot POST inference/probe. Không fallback model leg toàn cục; ID upstream không tự tạo routing leg. Auth, inference/cache/config/runtime giữ nguyên. Native CloudCode giữ virtual catalog riêng chưa Client-scoped; chưa kiểm live/OAuth/thiết bị thật. [Hợp đồng](docs/backend/CLIENT-ROUTE-POLICY.md#model-discovery-theo-client-0946).
+
+**Bản trước `0.9.44` (2026-12-26).** Thêm `deduplicate: true` tùy chọn theo rule trong Providers → Thay câu prompt (JSON): giữ một câu đích trong phạm vi đã chọn và xóa câu cũ/bản trùng; mặc định tắt để giữ hành vi thay thế cũ. Việc đổi system prompt có thể làm miss prompt cache; chưa kiểm upstream thật. Kế thừa sắp xếp/bật tắt credential 0.9.43, Clients waiver, quản lý cảnh báo toast và P12 portable backup.
 
 **Proxy định tuyến AI đa giao thức 4×4, Agent-First, minh bạch chi phí** cho các coding agents (Claude Code, Cursor, Cline, Roo Code, Codex, Gemini CLI, Hermes...).
 

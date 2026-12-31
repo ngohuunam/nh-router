@@ -7,6 +7,7 @@ import pytest
 
 from app.atoms.L1_persistence.repo_catalog_legs import create_leg
 from app.atoms.L1_persistence.repo_catalog_providers import create_provider
+from app.atoms.L1_persistence.repo_catalog_clients import get_client, update_client
 from app.atoms.L1_persistence.repo_routing_records import RoutingConflictError, RoutingNotFoundError
 from app.atoms.L1_persistence.repo_routing_snapshot import (
     _apply_leg_overrides,
@@ -56,16 +57,20 @@ def test_replace_templates_and_apply_leg_overrides_checks_revision(tmp_path: Pat
             },
         )
         create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "Fast", "model_id": "gpt-4o"})
+        update_client(conn, ASSISTANT_CLIENT_ID, {"unused_capabilities": ["VISION", "IMAGE"]})
         _replace_templates_and_assignments(
             conn,
             {
                 "templates": [{"id": "tpl-1", "name": "Default", "sort_order": 0, "leg_ids": ["P-1"]}],
-                "client_assignments": {ASSISTANT_CLIENT_ID: {"TEXT_TOOL": "tpl-1"}},
+                "client_assignments": {ASSISTANT_CLIENT_ID: {
+                    "TEXT_TOOL": "tpl-1", "VISION": "tpl-1", "IMAGE": None,
+                }},
             },
             {ASSISTANT_CLIENT_ID},
             100.0,
         )
         assert get_live_routing_state(conn).client_assignments[ASSISTANT_CLIENT_ID]["TEXT_TOOL"] == "tpl-1"
+        assert get_client(conn, ASSISTANT_CLIENT_ID)["unused_capabilities"] == ["IMAGE"]
 
         with pytest.raises(RoutingConflictError):
             _apply_leg_overrides(
@@ -184,4 +189,3 @@ def test_replace_templates_roundtrips_hooks_subchains_and_override_turn_limit_sc
         assert get_leg(conn, "P-1", include_credentials=False)["turn_limit_scope"] == "session"
         with pytest.raises(RoutingRepoError):
             _apply_leg_overrides(conn, {"P-1": {"fields": {"turn_limit_scope": "bogus"}}}, check_rev=False, ignore_missing=False, ts=202.0)
-

@@ -645,6 +645,10 @@ def test_adaptive_proxy_path_normalization_and_spa_405_diagnostics(
     db_path = tmp_path / "adaptive_path.db"
 
     def _mock_upstream(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET" and request.url.path == "/v1/models":
+            assert request.url.port == 9351
+            assert request.headers["authorization"] == "Bearer sk-up-ad-999999"
+            return httpx.Response(200, json={"object": "list", "data": [{"id": "gpt-4o", "object": "model"}]})
         if request.url.path.endswith("/responses"):
             return httpx.Response(
                 200,

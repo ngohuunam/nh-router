@@ -123,6 +123,7 @@ def _setup_seeded_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             now=100.0,
         )
         create_client(conn, {"id": "cli-cline", "name": "Cline", "template_id": "tpl-chuan"}, now=100.0)
+        update_client(conn, "cli-cline", {"unused_capabilities": ["VISION", "IMAGE"]}, now=100.0)
         create_client(conn, {"id": "cli-off", "name": "DisabledApp", "template_id": "tpl-chuan", "enabled": False}, now=100.0)
         record_request_log(
             conn,
@@ -166,6 +167,7 @@ def test_read_tools_strip_secrets_filter_templates_and_validate_leg_stats(tmp_pa
     assert "sk-client-" not in state_dump
     assert "token_ciphertext" not in state_dump
     assert "secret_ciphertext" not in state_dump
+    assert next(c for c in state["clients"] if c["id"] == "cli-cline")["unused_capabilities"] == ["VISION", "IMAGE"]
 
     filtered = get_route_state(db_file, template="Chuẩn", ctx=ctx)
     assert [t["id"] for t in filtered["templates"]] == ["tpl-chuan"]

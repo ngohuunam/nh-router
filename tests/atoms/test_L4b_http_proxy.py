@@ -81,6 +81,10 @@ def _seed_proxy_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, handler: An
 
 
 def _oa_ok_handler(request: httpx.Request) -> httpx.Response:
+    if request.method == "GET" and request.url.path == "/v1/models":
+        assert request.url.port == 9300
+        assert request.headers["authorization"] in ("Bearer sk-up-secret-111111", "Bearer sk-up-secret-222222")
+        return httpx.Response(200, json={"object": "list", "data": [{"id": "gpt-4o", "object": "model"}]})
     if request.url.path.endswith("/images/generations"):
         return httpx.Response(200, json={"created": 1, "data": [{"url": "https://img.example/1.png"}]})
     if request.url.path.endswith("/videos/generations"):

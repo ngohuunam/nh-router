@@ -189,7 +189,8 @@ def get_route_state(
         tpls = [_find_tpl(tpls, tref)[1]]
     clients = [
         {"id": c["id"], "name": c["name"], "enabled": c["enabled"], "is_internal": c["is_internal"],
-         "assignments": dict(live.client_assignments.get(c["id"], {}))}
+         "assignments": dict(live.client_assignments.get(c["id"], {})),
+         "unused_capabilities": c.get("unused_capabilities", [])}
         for c in live.clients
     ]
     legs = [{k: lg[k] for k in _LEG_PUBLIC_KEYS if k in lg} for lg in cat["legs"]]

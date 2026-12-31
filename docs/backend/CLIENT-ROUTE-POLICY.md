@@ -8,9 +8,26 @@ Client giữ endpoint và token hiện tại, còn Router chọn dây theo model
 2. Bấm **Điều phối** trong hàng client, chọn loại request và thêm quy tắc.
 3. Chọn dây đích; nhập alias như `route-fast`, `route-night`, hoặc khung giờ như `22:00–06:00`, UTC+7.
 4. **Lưu vào bản nháp**, kiểm tra diff/mô phỏng rồi **Áp dụng** ở Clients.
-5. Ở ứng dụng client, giữ nguyên provider/base URL/API key và chọn `route-fast` trong ô model để dùng dây đó. `/v1/models` bổ sung aliases được bật của chính client đã xác thực, khử trùng cùng danh sách model hiện hữu.
+5. Ở ứng dụng client, giữ nguyên provider/base URL/API key và chọn `route-fast` trong ô model để dùng dây đó. `/v1/models` bổ sung aliases được bật của chính client đã xác thực, khử trùng cùng catalog upstream theo Client (xem mục discovery bên dưới).
 
 Ví dụ: client dùng dây Chuẩn mặc định; lịch `22:00–06:00` chọn dây Đêm; alias `route-premium` chọn dây Cao cấp vào mọi thời điểm. Nếu model không khớp alias, lịch được xét; không khớp lịch thì dùng Chuẩn. Chuyển dây được quyết định lúc nhận request mới; request đang chạy giữ snapshot cũ.
+
+## Model discovery theo Client (0.9.46)
+
+GET `/v1/models`, `/v1beta/models` và `/v1beta/models/` xác thực Client enabled trước mọi truy cập upstream; Client token không được chuyển upstream. Catalog là ordered union từ provider/credential usable của dây mặc định TEXT_TOOL/VISION/IMAGE/VIDEO và policy enabled/valid của đúng Client (mọi khung giờ hợp lệ), mở rộng cả subchain. Bỏ occurrence/leg tắt, provider không active và key không usable. Local auth-optional giữ no-key behavior. Cùng source provider/key chỉ listing một lần dù nằm ở nhiều leg; key khác vẫn riêng. Khử trùng ID chính xác rồi giữ các alias enabled/valid của Client.
+
+Các nguồn chạy độc lập đồng thời trong deadline tổng 30 giây; bỏ nguồn offline/network/HTTP/parse/decrypt lỗi. Hết deadline hủy nguồn chưa xong, giữ kết quả khỏe đã hoàn thành theo thứ tự nguồn ban đầu, khử trùng ID rồi nối aliases. Không có nguồn hoặc tất cả nguồn lỗi vẫn HTTP 200 aliases/empty; không fallback model ID của leg toàn cục và không source 502/504. Lỗi nội bộ bất ngờ vẫn safe `502 upstream_model_listing_failed`, không công khai URL/payload/secret. External cancellation đóng mọi task con trước khi truyền ra ngoài. GET helper không dùng `_probe_slot` của POST inference/model-check; giữ validation, SSRF/auth, deadline/body/model bounds và interface. Không retry/pagination/cache/persist hay thay đổi config/runtime. Upstream IDs không tự tạo routing leg: inference tiếp tục dùng model leg đã cấu hình, cache/retry không đổi. Native CloudCode virtual catalog giữ mục đích riêng, hiện chưa Client-scoped; đã audit code, chưa live.
+
+Nhận định SAI → ĐÚNG: all-or-error 0.9.45 làm một nguồn Muse offline phá Fetch dù A6 khỏe; 0.9.46 bỏ riêng nguồn lỗi. GET listing dùng chung slot POST từng khiến nguồn treo chặn nguồn khỏe; nay độc lập. Hai định dạng discovery vẫn lấy chung catalog theo Client đã auth, không phải toàn bộ model leg toàn repo/riêng Antigravity. Dừng nếu cần nới scope sang native/inference hoặc nếu verify lỗi. Chưa verify live upstream, OAuth, Harness, thiết bị thật và rollout.
+
+Verify offline từ repo root:
+
+```powershell
+Set-Location 'D:/Code/nh-router'
+python -m pytest -q tests/atoms/test_L3_client_model_catalog.py tests/atoms/test_L3_upstream_model_catalog.py tests/atoms/test_L4b_client_model_discovery.py
+```
+
+Receipt được Coordinator bàn giao ngày 2026-12-30: final A Verify `128 passed in 16.44s`, exit 0 (Client 38 / helper 6 / HTTP 84); R1 Verify cùng lệnh `128 passed in 17.21s`, exit 0. Không cộng hai run trùng thành full-suite count. [Gate #2 của 0.9.46](../EVIDENCE.md) đạt 195 test, loại B10 do có thay đổi UI. Chi tiết [CHANGELOG 0.9.46](../../CHANGELOG.md#0946--2026-12-30).
 
 ## Hợp đồng dữ liệu và thứ tự
 

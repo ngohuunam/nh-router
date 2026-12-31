@@ -5,6 +5,7 @@ Tx: participant | Inputs: sqlite3.Connection, Mapping, InvocationContext -> Outp
 """
 from __future__ import annotations
 
+import json
 import secrets
 import sqlite3
 from collections.abc import Mapping
@@ -42,7 +43,26 @@ from app.atoms.L1_persistence.repo_row_codec import (
 )
 
 _REQ_TYPES = ("TEXT_TOOL", "VISION", "IMAGE", "VIDEO")
-_CLIENT_COLUMNS = "id, name, token_hash, token_ciphertext, token_masked, enabled, is_internal, created_at, updated_at"
+_UNUSED_ALLOWED = ("VISION", "IMAGE", "VIDEO")
+_CLIENT_COLUMNS = (
+    "id, name, token_hash, token_ciphertext, token_masked, enabled, is_internal, "
+    "unused_capabilities_json, created_at, updated_at"
+)
+
+
+def _normalize_unused(raw: Any) -> list[str]:
+    """Validate the explicit "client does not use this type" waiver."""
+    if raw is None:
+        return []
+    if not isinstance(raw, (list, tuple)):
+        raise CatalogValidationError("unused_capabilities must be a list")
+    out: list[str] = []
+    for value in raw:
+        if not isinstance(value, str) or value not in _UNUSED_ALLOWED:
+            raise CatalogValidationError("unused_capabilities must contain only VISION, IMAGE, VIDEO")
+        if value not in out:
+            out.append(value)
+    return out
 
 
 def _client_assigns(conn: sqlite3.Connection, cid: str | None = None) -> dict[str, dict[str, str | None]]:
@@ -75,6 +95,7 @@ def _fmt_client(r: dict[str, Any], assigns: dict[str, str | None], dec: bool) ->
     except CryptoError as exc:
         raise CatalogRepoError(str(exc)) from exc
     r["assignments"] = assigns
+    r["unused_capabilities"] = _normalize_unused(json.loads(r.pop("unused_capabilities_json", "[]") or "[]"))
     return r
 
 
@@ -116,6 +137,7 @@ def create_client(conn: sqlite3.Connection, data: Mapping[str, Any], *, now: flo
         "token_masked": mask_secret(raw_tok),
         "enabled": 1 if parse_catalog_bool(data.get("enabled", True), "enabled") else 0,
         "is_internal": 0,
+        "unused_capabilities_json": json.dumps(_normalize_unused(data.get("unused_capabilities"))),
         "created_at": ts,
         "updated_at": ts,
     }
@@ -150,6 +172,9 @@ def update_client(
             raise CatalogConflictError("Cannot rename internal client")
         sets.append("name = ?")
         args.append(new_name)
+    if "unused_capabilities" in patch:
+        sets.append("unused_capabilities_json = ?")
+        args.append(json.dumps(_normalize_unused(patch["unused_capabilities"])))
     apply_catalog_patch(conn, "clients", sets, args, client_id, ts, "Client")
     return get_client(conn, client_id)
 

@@ -91,6 +91,7 @@ interface StudioClientInfo {
   enabled?: boolean;
   is_internal?: boolean;
   assignments?: Record<string, string | null>;
+  unused_capabilities?: string[];
 }
 
 interface StudioCacheData {
@@ -1504,7 +1505,9 @@ export class NhScreenStudio extends LitElement {
           && leg.capabilities?.[rt]?.supported !== false
           && leg.capabilities?.[rt]?.mode === "allow";
         if (!capOk) continue;
-        const missing = this.clients.filter((c) => !c.is_internal && c.enabled !== false && c.assignments?.TEXT_TOOL === tpl.id && !c.assignments?.[rt]);
+        const missing = this.clients.filter((c) => !c.is_internal && c.enabled !== false
+          && c.assignments?.TEXT_TOOL === tpl.id && !c.assignments?.[rt]
+          && !c.unused_capabilities?.includes(rt));
         if (missing.length > 0) clientGaps.push(`${rt} chưa nối cho ${missing.map((m) => m.name).join(", ")}`);
       }
     }

@@ -681,6 +681,8 @@ def test_fa3_clients_rotate_token_http_and_cli(live_daemon, run_nhctl, mock_upst
         tok0 = seeded["client_token"]
 
         assert client.get("/v1/models", headers={"Authorization": f"Bearer {tok0}"}).status_code == 200
+        listing = mock_upstream.last_request("models")
+        assert listing is not None and listing.org_key == seeded["secret"]
 
         rot_http = client.post(f"/api/clients/{cid}/rotate-token", json={})
         assert rot_http.status_code == 200, rot_http.text

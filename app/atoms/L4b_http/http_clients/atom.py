@@ -78,9 +78,9 @@ def post_client(request: Request, body: dict[str, Any] = Body(...)) -> JSONRespo
 @router.patch("/api/clients/{client_id}")
 def patch_client(request: Request, client_id: str, body: dict[str, Any] = Body(...)) -> JSONResponse:
     ctx = require_control_ctx(request, Permission.CLIENT_MUTATE)
-    patch = {k: body[k] for k in ("enabled", "name") if k in body}
+    patch = {k: body[k] for k in ("enabled", "name", "unused_capabilities") if k in body}
     if not patch:
-        raise to_http_error(CatalogValidationError("Patch body must contain enabled or name"))
+        raise to_http_error(CatalogValidationError("Patch body must contain enabled, name or unused_capabilities"))
     if "enabled" in patch:
         try:
             patch["enabled"] = parse_catalog_bool(patch["enabled"], "enabled")

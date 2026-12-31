@@ -15,6 +15,7 @@ export interface ClientRow {
   enabled: boolean;
   is_internal: boolean;
   assignments: Record<string, string | null>;
+  unused_capabilities?: string[];
   session_continuity?: Summary;
 }
 

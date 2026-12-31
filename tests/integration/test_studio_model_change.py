@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -20,6 +21,12 @@ def studio(tmp_path, monkeypatch):
     observed = []
 
     def handler(request):
+        if request.method == "GET":
+            assert request.url.path == "/v1/models" and request.url.port == 9300
+            assert request.headers["authorization"] == "Bearer sk-up-secret-111111"
+            return httpx.Response(200, json={"object": "list", "data": [
+                {"id": model, "object": "model"} for model in ("gpt-4o", "provider-new-model")
+            ]})
         observed.append(json.loads(request.content))
         return _oa_ok_handler(request)
 
@@ -92,7 +99,7 @@ def test_http_commit_reloads_snapshot_and_changes_actual_upstream_model(studio, 
     with read_transaction(db) as conn:
         assert get_leg(conn, "leg-oa-1")["model_id"] == "provider-new-model"
     models = client.get("/v1/models", headers=headers).json()["data"]
-    assert "provider-new-model" in {m["id"] for m in models}
+    assert {m["id"] for m in models} == {"gpt-4o", "provider-new-model"}
     endpoint, payload = {
         "openai": ("/v1/chat/completions", {"model": "client-alias", "stream": stream,
             "messages": [{"role": "user", "content": "after"}]}),

@@ -75,14 +75,20 @@ def _client_headers_for_proto(proto: str, token: str) -> dict[str, str]:
 # ===========================================================================
 
 
-def test_fa6_proxy_models_with_client_bearer(app_client, mock_upstream) -> None:
-    seeded = seed_proxy_route_http(app_client, mock_upstream, client_name="ModelsClient", template_name="ModelsTpl")
+@pytest.mark.parametrize("provider_protocol", ["openai", "gemini_v1beta"])
+def test_fa6_proxy_models_with_client_bearer(app_client, mock_upstream, provider_protocol) -> None:
+    seeded = seed_proxy_route_http(app_client, mock_upstream, provider_protocol=provider_protocol, client_name="ModelsClient", template_name="ModelsTpl")
     resp = app_client.get("/v1/models", headers={"Authorization": f"Bearer {seeded['client_token']}"})
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body.get("object") == "list"
     assert isinstance(body.get("data"), list) and len(body["data"]) >= 1
     assert any(m.get("id") for m in body["data"])
+    assert [m["id"] for m in body["data"]] == mock_upstream.models
+    listing = mock_upstream.last_request("models")
+    assert listing is not None and listing.method == "GET"
+    assert listing.org_key == seeded["secret"]
+    assert listing.org_key != seeded["client_token"]
 
 
 @pytest.mark.parametrize("proto", ["openai", "openai_responses", "anthropic", "gemini_v1beta"])
@@ -380,6 +386,10 @@ def test_fa3_security_proxy_client_3_header_styles_and_control_plane_denied(app_
     assert app_client.get("/v1/models", headers={"Authorization": f"Bearer {tok}"}).status_code == 200
     assert app_client.get("/v1/models", headers={"x-api-key": tok}).status_code == 200
     assert app_client.get("/v1/models", headers={"x-goog-api-key": tok}).status_code == 200
+    assert app_client.get("/v1/models", params={"key": tok}).status_code == 200
+    listings = [request for request in mock_upstream.requests if request.route_key == "models"]
+    assert len(listings) == 4
+    assert all(request.org_key == seeded["secret"] for request in listings)
 
     # proxy_client token must be denied on control-plane endpoints
     for method, path, body in (

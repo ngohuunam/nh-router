@@ -6,7 +6,7 @@ Tx: participant
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_repo_catalog_clients.py
-Verified At: 2026-12-13 18:23
+Verified At: 2026-12-25 17:20
 
 ## 1. Trách Nhiệm Nguyên Tử
 Thực thi toàn bộ CRUD SQLite cho danh mục upstream (`providers`, `legs`, `leg_credentials`, `key_reveal_logs`, `wallet_snapshots`) và khách hàng (`clients`, `client_assignments`) theo hợp đồng `Tx: participant`, tách biệt `legs.capabilities_json` khỏi `protocol_capabilities_json`, bảo vệ SSRF ở biên lưu danh mục, mã hóa AEAD thông tin bí mật, và đồng bộ `routing_state_meta.catalog_revision`, `legs.entity_revision`, `legs.key_generation`.
@@ -30,9 +30,10 @@ Thực thi toàn bộ CRUD SQLite cho danh mục upstream (`providers`, `legs`, 
 - `reveal_api_key`: bắt buộc `require_permission(ctx, Permission.KEY_REVEAL)` (kể cả `csrf_verified=True` với `ui_admin`), `confirmed=True`, `cred_type == 'api_key'`; giải mã và ghi `key_reveal_logs`.
 - `delete_provider` chặn nếu còn `legs`; `delete_leg` chặn nếu còn `template_legs` (`CatalogConflictError`).
 - `list_clients` / `get_client`: trả `token` giải mã chỉ khi `has_permission(ctx, Permission.CLIENTS_READ_TOKENS)`; trả `""` nếu chỉ có `Permission.CLIENTS_READ_MASKED`; ném `ControlPlanePermissionError` nếu không có quyền.
+- `unused_capabilities`: mặc định `[]`; chỉ nhận `VISION`, `IMAGE`, `VIDEO`, không trùng và không chấp nhận `TEXT_TOOL`. Đây là miễn cảnh báo theo client, không xóa assignment và không thay đổi kiểm tra 422 của runtime.
 - `rotate_client_token` chặn nếu client bị tắt (`enabled == 0`); `delete_client` chặn nếu `enabled == 1` hoặc `is_internal == 1`; `update_client` chặn tắt hoặc đổi tên `is_internal == 1`.
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `python.exe -m pytest -v tests/atoms/test_L1_repo_catalog_clients.py tests/atoms/test_arch_guard.py`
-- Passed: `9/9` (`test_L1_repo_catalog_clients.py`)
+- Passed: `10/10` (`test_L1_repo_catalog_clients.py`)
 - Chưa verify: Tương tác thực tế với `L2_domain`, `L4a_cli`, `L4b_http` và `validate_capability_layers(..., strict_config=True)`.

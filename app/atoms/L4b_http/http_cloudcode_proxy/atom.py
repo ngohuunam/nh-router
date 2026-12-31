@@ -11,7 +11,9 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 
-from app.atoms.L3_protocol_bridge.cloudcode_catalog_injector import build_gemini_models_list, estimate_gemini_count_tokens
+from app.atoms.L0_foundation.principal_auth import ControlPlanePermissionError
+from app.atoms.L3_protocol_bridge.client_model_catalog import ClientModelCatalogError, list_client_models
+from app.atoms.L3_protocol_bridge.cloudcode_catalog_injector import estimate_gemini_count_tokens
 from app.atoms.L3_protocol_bridge.cloudcode_proxy_upstream import get_cloudcode_upstream_client
 from app.atoms.L4b_http.http_health_sse import get_snapshot_store
 from app.atoms.L4b_http.http_proxy_auth import (
@@ -23,13 +25,21 @@ router = APIRouter()
 
 @router.get("/v1beta/models")
 @router.get("/v1beta/models/")
-def list_gemini_models(request: Request) -> JSONResponse:
+async def list_gemini_models(request: Request) -> JSONResponse:
     snap = get_snapshot_store(request).get_current_snapshot()
     try:
-        authenticate_proxy_client(request, snap, require_enabled=True)
+        cli = authenticate_proxy_client(request, snap, require_enabled=True)
+        data = await list_client_models(snap, cli)
     except ProxyAuthError as exc:
         return err_json_response(exc.status_code, str(exc), exc.code)
-    return JSONResponse(build_gemini_models_list(snap))
+    except ControlPlanePermissionError as exc:
+        return err_json_response(403, str(exc), "permission_denied")
+    except ClientModelCatalogError as exc:
+        return err_json_response(exc.status_code, str(exc), exc.code)
+    return JSONResponse({"models": [
+        {"name": f"models/{item['id']}", "supportedGenerationMethods": ["generateContent", "streamGenerateContent", "countTokens"]}
+        for item in data
+    ]})
 
 
 @router.post("/v1beta/models/{model:path}:countTokens")

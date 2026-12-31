@@ -185,3 +185,16 @@ export function handleLanePointerDown(
     onReorder,
   });
 }
+
+export function handleKeyItemPointerDown(
+  downEv: PointerEvent,
+  container: HTMLElement,
+  onReorderIndex: ReorderCallback,
+): () => void {
+  return attachDrag(downEv, container, {
+    handleSelector: ".nh-key-item__handle",
+    itemSelector: ".nh-key-item[data-cred-id]",
+    axis: "vertical",
+    onReorder: onReorderIndex,
+  });
+}

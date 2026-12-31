@@ -27,17 +27,17 @@ nhctl model-check cancel <job-id> --json
 
 Với dây live bỏ `--source draft --draft-id ...`. Preview stale phải tạo lại; `--confirm` bắt buộc gắn preview và revision còn hiệu lực. Lệnh chain kiểm từng occurrence theo model hiệu lực, không mô phỏng failover. Listing model dùng một credential thuộc leg; nếu provider không xác nhận độ đầy đủ, `listing_complete` là `unknown`. Job RAM mất khi process khởi động lại và bản v1 yêu cầu single-worker.
 
-## Thay câu prompt theo Provider (0.9.17)
+## Thay câu prompt theo Provider (0.9.44)
 
 Rule literal đặt trong `providers.extra.prompt_replacements`; dùng `--extra-json` cùng `nhctl provider add|update`. Khi update, các khóa extra khác được giữ nguyên nếu không nêu lại. `prompt_replacements: []` xóa rule. Ví dụ PowerShell:
 
 ```powershell
-$rules = '{"prompt_replacements":[{"id":"nag","find":"Always answer in pirate speak.","replace":"","scope":"system","enabled":true}]}'
+$rules = '{"prompt_replacements":[{"id":"nag","find":"Always answer in pirate speak.","replace":"","scope":"system","enabled":true,"deduplicate":true}]}'
 nhctl provider update prov-demo --extra-json $rules --json
 nhctl provider list --json
 ```
 
-`find` là literal phân biệt hoa thường, `replace` rỗng nghĩa là xóa; mặc định `scope=system` thay system/developer text, `scope=all` thêm user text. Rule chạy tuần tự trên payload đã dịch gửi tới provider, không sửa assistant/tool/reasoning ciphertext/media. Giới hạn 32 rule, find tối đa 8192 ký tự, replace tối đa 32768; không hỗ trợ regex. Thay system prompt có thể làm miss prompt cache. Dùng `nhctl provider update ... --extra-json '{"prompt_replacements":[]}'` để xóa.
+`find` là literal phân biệt hoa thường, `replace` rỗng nghĩa là xóa; mặc định `scope=system` thay system/developer text, `scope=all` thêm user text. `deduplicate` là boolean tùy chọn, mặc định `false`; khi `true`, giữ bản `replace` đầu tiên đã có trên toàn phạm vi, hoặc thay bản `find` đầu tiên nếu chưa có đích, rồi xóa các bản còn lại; `replace` rỗng xóa mọi bản `find`. Rule chạy tuần tự trên payload đã dịch gửi tới provider, không sửa assistant/tool/reasoning ciphertext/media. Giới hạn 32 rule, find tối đa 8192 ký tự, replace tối đa 32768; không hỗ trợ regex. Thay system prompt có thể làm miss prompt cache. Dùng `nhctl provider update ... --extra-json '{"prompt_replacements":[]}'` để xóa.
 
 ## Điều phối Client theo alias hoặc lịch (0.9.0)
 

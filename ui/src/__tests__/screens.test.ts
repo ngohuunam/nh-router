@@ -457,6 +457,49 @@ describe("Production Screens (§10–§17)", () => {
     });
   });
 
+  it("keeps Studio Inspector quiet for an optional capability the client explicitly does not use", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/api/routing/state")) {
+        return { ok: true, json: async () => ({
+          version: 2,
+          templates: [{ id: "tpl-1", name: "Main", sort_order: 0, leg_ids: ["L-1"] }],
+          clients: [{ id: "c1", name: "zcode", enabled: true, is_internal: false,
+            unused_capabilities: ["VISION"],
+            assignments: { TEXT_TOOL: "tpl-1", VISION: null, IMAGE: null, VIDEO: null } }],
+        }) };
+      }
+      if (url.includes("/api/routing/catalog")) {
+        return { ok: true, json: async () => ({
+          providers: [{ id: "p1", status: "active" }],
+          legs: [{ id: "L-1", provider_id: "p1", name: "Leg 1", model_id: "m1", enabled: true,
+            capabilities: { TEXT: { supported: true, mode: "allow" }, TOOL: { supported: true, mode: "allow" },
+              VISION: { supported: true, mode: "allow" }, IMAGE: { supported: true, mode: "allow" },
+              VIDEO: { supported: true, mode: "allow" } },
+            catalog_capabilities: { TEXT: { supported: true, mode: "allow" }, TOOL: { supported: true, mode: "allow" },
+              VISION: { supported: true, mode: "allow" }, IMAGE: { supported: true, mode: "allow" },
+              VIDEO: { supported: true, mode: "allow" } },
+            error_script_preset: "standard", error_script: {}, credentials: [{ id: "k1", status: "active" }] }],
+        }) };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    }));
+
+    const el = document.createElement("nh-screen-studio") as NhScreenStudio;
+    document.body.appendChild(el);
+    await vi.waitFor(() => {
+      expect(el.querySelector("nh-leg-card")).not.toBeNull();
+    });
+    el.querySelector("nh-leg-card")!.dispatchEvent(new CustomEvent("nh-leg-select"));
+    await vi.waitFor(() => {
+      const insp = el.querySelector(".nh-studio-inspector");
+      expect(insp).not.toBeNull();
+      expect(Array.from(insp!.querySelectorAll(".nh-cap-gate-row__name")).map((n) => n.textContent?.trim()))
+        .toEqual(["TEXT", "TOOL", "VISION", "IMAGE", "VIDEO"]);
+      expect(insp!.textContent).toContain("IMAGE chưa nối cho zcode");
+      expect(insp!.textContent).not.toContain("VISION chưa nối cho zcode");
+    });
+  });
+
   it("flags cross-page mismatches on Clients screen (blocked at leg vs open at leg but unassigned at client)", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url.includes("/api/clients")) {
@@ -531,6 +574,184 @@ describe("Production Screens (§10–§17)", () => {
       const warnBadge = el.querySelector(".nh-live-row nh-badge .nh-badge--warning");
       expect(warnBadge).not.toBeNull();
       expect(el.querySelector(".nh-live-row nh-badge .nh-badge--success")).toBeNull();
+    });
+  });
+
+  it("treats an explicitly unused optional capability as intentional and keeps the Clients table compact with a sticky identity column", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/api/clients")) {
+        return { ok: true, json: async () => ({ clients: [
+          { id: "c1", name: "zcode", token: "secret-token", token_masked: "sk-••1", enabled: true, is_internal: false,
+            unused_capabilities: ["VISION"],
+            assignments: { TEXT_TOOL: "tpl-1", VISION: null, IMAGE: null, VIDEO: null } },
+          { id: "c2", name: "aider", token: "secret-token-2", token_masked: "sk-••2", enabled: true, is_internal: false,
+            unused_capabilities: [],
+            assignments: { TEXT_TOOL: "tpl-1", VISION: "tpl-1", IMAGE: null, VIDEO: null } },
+        ] }) };
+      }
+      if (url.includes("/api/routing/state")) {
+        return { ok: true, json: async () => ({
+          version: 2,
+          templates: [{ id: "tpl-1", name: "Main", sort_order: 0, leg_ids: ["L-1"] }],
+        }) };
+      }
+      if (url.includes("/api/routing/catalog")) {
+        return { ok: true, json: async () => ({
+          providers: [{ id: "p1", status: "active" }],
+          legs: [{ id: "L-1", provider_id: "p1", enabled: true,
+            capabilities: { TEXT: { supported: true, mode: "allow" }, TOOL: { supported: true, mode: "allow" }, VISION: { supported: true, mode: "allow" } },
+            credentials: [{ status: "active" }] }],
+        }) };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    }));
+
+    const el = document.createElement("nh-screen-clients") as NhScreenClients;
+    document.body.appendChild(el);
+    await vi.waitFor(() => {
+      expect(el.textContent).toContain("zcode");
+      expect(el.textContent).not.toContain("Leg đã mở VISION — client chưa nối");
+      expect(el.textContent).not.toContain("Không dùng VISION cho client");
+      const table = el.querySelector("nh-table") as HTMLElement & {
+        compact?: boolean;
+        stickyFirstCol?: boolean;
+        columns?: Array<{ key: string }>;
+      };
+      expect(table.compact).toBe(true);
+      expect(table.stickyFirstCol).toBe(true);
+      expect(table.columns?.some((col) => col.key === "token")).toBe(false);
+      expect(el.querySelector(".nh-clients-table-shell")).not.toBeNull();
+      const assignedSelect = el.querySelector('nh-assign-cell[client-id="c2"][request-type="VISION"] select');
+      expect(Array.from(assignedSelect!.querySelectorAll("option")).map((o) => o.getAttribute("value"))).not.toContain("__unused__");
+    });
+  });
+
+  it("saves an optional capability as Không dùng via the client PATCH endpoint without creating a template assignment", async () => {
+    let waived = false;
+    const patches: Array<Record<string, unknown>> = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/api/clients/c1") && init?.method === "PATCH") {
+        patches.push(JSON.parse(String(init.body)));
+        waived = true;
+        return { ok: true, json: async () => ({ client: { id: "c1", unused_capabilities: ["VISION"] } }) };
+      }
+      if (url.includes("/api/clients")) {
+        return { ok: true, json: async () => ({ clients: [
+          { id: "c1", name: "zcode", token: "tok", token_masked: "sk-••1", enabled: true, is_internal: false,
+            unused_capabilities: waived ? ["VISION"] : [],
+            assignments: { TEXT_TOOL: "tpl-1", VISION: null, IMAGE: null, VIDEO: null } },
+        ] }) };
+      }
+      if (url.includes("/api/routing/state")) {
+        return { ok: true, json: async () => ({
+          version: 2,
+          templates: [{ id: "tpl-1", name: "Main", sort_order: 0, leg_ids: ["L-1"] }],
+        }) };
+      }
+      if (url.includes("/api/routing/catalog")) {
+        return { ok: true, json: async () => ({
+          providers: [{ id: "p1", status: "active" }],
+          legs: [{ id: "L-1", provider_id: "p1", enabled: true,
+            capabilities: { TEXT: { supported: true, mode: "allow" }, TOOL: { supported: true, mode: "allow" }, VISION: { supported: true, mode: "allow" } },
+            credentials: [{ status: "active" }] }],
+        }) };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    }));
+
+    const el = document.createElement("nh-screen-clients") as NhScreenClients;
+    document.body.appendChild(el);
+    await vi.waitFor(() => {
+      expect(el.textContent).toContain("Leg đã mở VISION — client chưa nối (422)");
+    });
+    const cell = el.querySelector('nh-assign-cell[request-type="VISION"]')!;
+    await vi.waitFor(() => {
+      expect(cell.querySelector("select")).not.toBeNull();
+    });
+    const select = cell.querySelector("select")!;
+    expect(Array.from(select.options).map((o) => o.value)).toContain("__unused__");
+    select.value = "__unused__";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(patches).toContainEqual({ unused_capabilities: ["VISION"] });
+      expect(el.textContent).not.toContain("Leg đã mở VISION — client chưa nối (422)");
+    });
+    expect(el.querySelector<HTMLSelectElement>('nh-assign-cell[request-type="VISION"] select')!.value).toBe("__unused__");
+  });
+
+  it("serializes rapid capability waivers and clears the waiver before assigning a template", async () => {
+    let waived: string[] = [];
+    const patches: unknown[] = [];
+    const events: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/api/clients/c1") && init?.method === "PATCH") {
+        const body = JSON.parse(String(init.body)) as { unused_capabilities: string[] };
+        patches.push(body);
+        events.push("patch");
+        waived = [...body.unused_capabilities];
+        return { ok: true, json: async () => ({ client: { id: "c1", unused_capabilities: waived } }) };
+      }
+      if (url.includes("/api/clients")) {
+        return { ok: true, json: async () => ({ clients: [
+          { id: "c1", name: "zcode", token: "tok", token_masked: "sk-••1", enabled: true, is_internal: false,
+            unused_capabilities: waived,
+            assignments: { TEXT_TOOL: "tpl-1", VISION: null, IMAGE: null, VIDEO: null } },
+        ] }) };
+      }
+      if (url.includes("/api/routing/state")) {
+        return { ok: true, json: async () => ({
+          version: 2,
+          templates: [{ id: "tpl-1", name: "Main", sort_order: 0, leg_ids: ["L-1"] }],
+        }) };
+      }
+      if (url.includes("/api/routing/catalog")) {
+        return { ok: true, json: async () => ({
+          providers: [{ id: "p1", status: "active" }],
+          legs: [{ id: "L-1", provider_id: "p1", enabled: true,
+            capabilities: { TEXT: { supported: true, mode: "allow" }, TOOL: { supported: true, mode: "allow" },
+              VISION: { supported: true, mode: "allow" }, IMAGE: { supported: true, mode: "allow" } },
+            credentials: [{ status: "active" }] }],
+        }) };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    }));
+
+    const el = document.createElement("nh-screen-clients") as NhScreenClients;
+    const assignTemplate = vi.fn(async () => {
+      events.push("draft");
+      return true;
+    });
+    vi.spyOn(el as unknown as { _stageTemplateAssign: (...args: unknown[]) => Promise<boolean> }, "_stageTemplateAssign")
+      .mockImplementation(assignTemplate);
+    document.body.appendChild(el);
+    await vi.waitFor(() => {
+      expect(el.querySelector('nh-assign-cell[request-type="VISION"] select')).not.toBeNull();
+      expect(el.querySelector('nh-assign-cell[request-type="IMAGE"] select')).not.toBeNull();
+    });
+
+    const vision = el.querySelector<HTMLSelectElement>('nh-assign-cell[request-type="VISION"] select')!;
+    const image = el.querySelector<HTMLSelectElement>('nh-assign-cell[request-type="IMAGE"] select')!;
+    vision.value = "__unused__";
+    vision.dispatchEvent(new Event("change", { bubbles: true }));
+    image.value = "__unused__";
+    image.dispatchEvent(new Event("change", { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(patches).toEqual([
+        { unused_capabilities: ["VISION"] },
+        { unused_capabilities: ["VISION", "IMAGE"] },
+      ]);
+    });
+
+    await vi.waitFor(() => {
+      expect(el.querySelector<HTMLSelectElement>('nh-assign-cell[request-type="VISION"] select')!.value).toBe("__unused__");
+    });
+    const currentVision = el.querySelector<HTMLSelectElement>('nh-assign-cell[request-type="VISION"] select')!;
+    currentVision.value = "tpl-1";
+    currentVision.dispatchEvent(new Event("change", { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(patches[2]).toEqual({ unused_capabilities: ["IMAGE"] });
+      expect(events).toEqual(["patch", "patch", "patch", "draft"]);
+      expect(assignTemplate).toHaveBeenCalledWith(expect.objectContaining({ id: "c1" }), "VISION", "tpl-1");
     });
   });
 
@@ -1118,6 +1339,7 @@ describe("Production Screens (§10–§17)", () => {
       clickButton(el, "Sửa");
       const dialog = await streamNotice(el);
       const field = dialog.querySelector('nh-form-field[label="Thay câu prompt (JSON)"]') as HTMLElement & { value: string };
+      expect(field.getAttribute("hint")).toContain("deduplicate");
       expect(JSON.parse(field.value)).toEqual(rules);
       const patches = () => fetchMock.mock.calls.filter(([url, init]) => url.endsWith("/api/providers/p-buffer") && init?.method === "PATCH");
       const edit = async (value: string) => {
@@ -1127,10 +1349,10 @@ describe("Production Screens (§10–§17)", () => {
       };
       await edit("[{");
       expect(field.getAttribute("error") || (field as unknown as { error: string }).error).toContain("JSON");
-      await edit('[{"find": "Be terse.", "replace": "Be clear."}]');
+      await edit('[{"find": "Be terse.", "replace": "Be clear.", "deduplicate": true}]');
       clickButton(el.querySelector("#prov-dlg")!, "Lưu Provider");
       await vi.waitFor(() => expect(patches()).toHaveLength(1));
-      expect(JSON.parse(String(patches()[0][1]!.body)).extra.prompt_replacements).toEqual([{ find: "Be terse.", replace: "Be clear." }]);
+      expect(JSON.parse(String(patches()[0][1]!.body)).extra.prompt_replacements).toEqual([{ find: "Be terse.", replace: "Be clear.", deduplicate: true }]);
       await vi.waitFor(() => expect((el as unknown as { busy: boolean }).busy).toBe(false));
       (el as unknown as { provForm: { prompt_rules_text: string } }).provForm = {
         ...(el as unknown as { provForm: Record<string, unknown> }).provForm, prompt_rules_text: "",

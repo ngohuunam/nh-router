@@ -5,14 +5,15 @@ Tx: none | Inputs: raw rules, wire payload Mapping, dst protocol -> Outputs: nor
 """
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+import re
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
 
 MAX_RULES = 32
 MAX_FIND_CHARS = 8192
 MAX_REPLACE_CHARS = 32768
 SCOPES = ("system", "all")
-_RULE_KEYS = frozenset({"id", "find", "replace", "scope", "enabled"})
+_RULE_KEYS = frozenset({"id", "find", "replace", "scope", "enabled", "deduplicate"})
 _SYSTEM_ROLES = frozenset({"system", "developer"})
 _ALL_ROLES = frozenset({"system", "developer", "user"})
 _TEXT_PART_TYPES = frozenset({"text", "input_text"})
@@ -52,22 +53,60 @@ def normalize_prompt_replacements(raw: Any) -> list[dict[str, Any]]:
         if (rid := rid.strip()) in seen:
             raise ValueError(f"{label}.id {rid!r} is duplicated")
         seen.add(rid)
-        out.append({"id": rid, "find": find, "replace": repl, "scope": scope, "enabled": enabled})
+        rule = {"id": rid, "find": find, "replace": repl, "scope": scope, "enabled": enabled}
+        if "deduplicate" in item:
+            if type(item["deduplicate"]) is not bool:
+                raise ValueError(f"{label}.deduplicate must be a bool")
+            rule["deduplicate"] = item["deduplicate"]
+        out.append(rule)
     return out
 
 
+def _apply_rule(texts: list[str], scope: Sequence[int], rule: Mapping[str, Any]) -> int:
+    """Rewrite the selected blocks in place, counting changes but not a retained target."""
+    old, new = rule["find"], rule["replace"]
+    hits = 0
+    if not rule.get("deduplicate") or not new:
+        for i in scope:
+            if n := texts[i].count(old):
+                texts[i] = texts[i].replace(old, new)
+                hits += n
+        return hits
+
+    # Both passes must agree on non-overlapping matches, including nested literals.
+    literals = sorted((old, new), key=len, reverse=True)
+    pattern = re.compile("|".join(map(re.escape, literals)))
+    has_target = any(m.group() == new for i in scope for m in pattern.finditer(texts[i]))
+    keep = new if has_target else old
+
+    def substitute(match: re.Match[str]) -> str:
+        nonlocal hits, keep
+        if match.group() == keep:
+            keep = None
+            if not has_target:
+                hits += 1
+            return new
+        hits += 1
+        return ""
+
+    for i in scope:
+        texts[i] = pattern.sub(substitute, texts[i])
+    return hits
+
+
 class _Rewriter:
-    def __init__(self, rules: Sequence[Mapping[str, Any]]) -> None:
-        self.rules = [r for r in rules if r.get("enabled", True)]
-        self.hits: dict[str, int] = {}
+    def __init__(self) -> None:
+        self.texts: list[str] = []
+        self.system_indices: list[int] = []
+        self.results: Iterator[str] | None = None
 
     def text(self, value: str, *, system: bool) -> str:
-        for rule in self.rules:
-            if not system and rule["scope"] != "all":
-                continue
-            if (n := value.count(rule["find"])) > 0:
-                value = value.replace(rule["find"], rule["replace"])
-                self.hits[rule["id"]] = self.hits.get(rule["id"], 0) + n
+        # First traversal collects in wire order. Replay over the original shape only after all rules.
+        if self.results is not None:
+            return next(self.results)
+        if system:
+            self.system_indices.append(len(self.texts))
+        self.texts.append(value)
         return value
 
     def content(self, value: Any, *, system: bool, part_key: str = "text") -> Any:
@@ -117,15 +156,7 @@ class _Rewriter:
         return items if all(a is b for a, b in zip(out, items)) else out
 
 
-def apply_prompt_replacements(
-    payload: Mapping[str, Any], dst_proto: str, rules: Sequence[Mapping[str, Any]],
-) -> tuple[dict[str, Any], dict[str, int]]:
-    """Return a rewritten shallow copy and per-rule hit counts; the input is never mutated."""
-    out = dict(payload)
-    rw = _Rewriter(rules)
-    if not rw.rules:
-        return out, {}
-    use_all = any(r["scope"] == "all" for r in rw.rules)
+def _visit(out: dict[str, Any], dst_proto: str, rw: _Rewriter, use_all: bool) -> None:
     roles = _ALL_ROLES if use_all else _SYSTEM_ROLES
     user = frozenset({"user"})
 
@@ -141,16 +172,39 @@ def apply_prompt_replacements(
     elif dst_proto == "gemini_v1beta":
         for key in ("systemInstruction", "system_instruction"):
             if isinstance(si := out.get(key), Mapping) and "parts" in si:
-                out[key] = {**si, "parts": rw.content(si["parts"], system=True)}
+                parts = rw.content(si["parts"], system=True)
+                if parts is not si["parts"]:
+                    out[key] = {**si, "parts": parts}
         if use_all:
             _msgs("contents", user, gemini=True)
     elif dst_proto == "openai_responses":
         if isinstance(out.get("instructions"), str):
             out["instructions"] = rw.text(out["instructions"], system=True)
-        if isinstance(out.get("input"), str):
+        if use_all and isinstance(out.get("input"), str):
             out["input"] = rw.text(out["input"], system=False)
         else:
             _msgs("input", roles)
     else:
         _msgs("messages", roles)
-    return out, rw.hits
+
+
+def apply_prompt_replacements(
+    payload: Mapping[str, Any], dst_proto: str, rules: Sequence[Mapping[str, Any]],
+) -> tuple[dict[str, Any], dict[str, int]]:
+    """Return a rewritten shallow copy and per-rule hit counts; the input is never mutated."""
+    out = dict(payload)
+    active = [r for r in rules if r.get("enabled", True)]
+    if not active:
+        return out, {}
+    use_all = any(r["scope"] == "all" for r in active)
+    rw = _Rewriter()
+    _visit(out, dst_proto, rw, use_all)
+    hits: dict[str, int] = {}
+    for rule in active:
+        scope = range(len(rw.texts)) if rule["scope"] == "all" else rw.system_indices
+        if count := _apply_rule(rw.texts, scope, rule):
+            hits[rule["id"]] = count
+    if hits:
+        rw.results = iter(rw.texts)
+        _visit(out, dst_proto, rw, use_all)
+    return out, hits

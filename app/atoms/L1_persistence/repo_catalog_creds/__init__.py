@@ -12,6 +12,7 @@ from .atom import (
     update_credential_status,
     update_leg_credential,
 )
+from ..repo_catalog_cred_order import reorder_leg_credentials
 
 __all__ = [
     "add_leg_credential",
@@ -23,4 +24,5 @@ __all__ = [
     "delete_leg_credential",
     "reveal_api_key",
     "clean_expired_cooldowns",
+    "reorder_leg_credentials",
 ]

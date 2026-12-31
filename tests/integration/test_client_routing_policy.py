@@ -70,6 +70,8 @@ def test_commit_discovery_and_alias_dispatch_preserve_chain_order_and_real_model
     observed = []
 
     def handler(request):
+        if request.method == "GET":
+            return _oa_ok_handler(request)
         observed.append((request.headers.get("authorization"), json.loads(request.content)))
         return _oa_ok_handler(request)
 

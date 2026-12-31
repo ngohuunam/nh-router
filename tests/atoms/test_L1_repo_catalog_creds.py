@@ -246,3 +246,50 @@ def test_clean_expired_cooldowns_clears_last_error_only_when_expired(tmp_path: P
         row_live = conn.execute("SELECT status, cooldown_until, last_error FROM leg_credentials WHERE id = ?", (c_live["id"],)).fetchone()
         assert tuple(row_exp) == ("active", 0.0, "")
         assert tuple(row_live) == ("cooldown", 500.0, "429 still waiting")
+
+
+def test_credential_add_appends_and_reorder_is_an_atomic_permutation(tmp_path: Path) -> None:
+    from app.atoms.L1_persistence.repo_catalog_creds import reorder_leg_credentials
+    from app.atoms.L1_persistence.repo_catalog_legs import get_leg
+    from app.atoms.L1_persistence.repo_row_codec import CatalogValidationError
+
+    db = tmp_path / "creds_reorder.db"
+    init_database(db)
+    with transaction(db) as conn:
+        create_provider(
+            conn,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.example.com", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        create_leg(conn, {"id": "P-1", "provider_id": "p1", "name": "L1", "model_id": "m1"})
+        create_leg(conn, {"id": "P-2", "provider_id": "p1", "name": "L2", "model_id": "m2"})
+        creds = [
+            add_leg_credential(conn, "P-1", {"label": f"K{i}", "secret": f"sk-reorder-{i}"})
+            for i in range(1, 4)
+        ]
+        assert [c["sort_order"] for c in creds] == [0, 1, 2]
+        appended = add_leg_credential(conn, "P-1", {"label": "K4", "secret": "sk-reorder-4"})
+        assert appended["sort_order"] == 3
+        foreign = add_leg_credential(conn, "P-2", {"label": "Other", "secret": "sk-reorder-other"})
+
+        ids = [c["id"] for c in creds] + [appended["id"]]
+        wanted = [ids[2], ids[0], ids[3], ids[1]]
+        rev, cat = get_leg(conn, "P-1", include_credentials=False)["entity_revision"], conn.execute(
+            "SELECT catalog_revision FROM routing_state_meta WHERE id = 1"
+        ).fetchone()[0]
+        ordered = reorder_leg_credentials(conn, "P-1", wanted)
+        assert [c["id"] for c in ordered] == wanted
+        assert [c["sort_order"] for c in ordered] == [0, 1, 2, 3]
+        assert get_leg(conn, "P-1", include_credentials=False)["entity_revision"] == rev + 1
+        assert conn.execute("SELECT catalog_revision FROM routing_state_meta WHERE id = 1").fetchone()[0] == cat + 1
+
+        for bad in ([ids[0], ids[1], ids[2]], [ids[0], ids[0], ids[1], ids[2]], [*ids[:3], foreign["id"]]):
+            with pytest.raises(CatalogValidationError):
+                reorder_leg_credentials(conn, "P-1", bad)
+        assert [c["id"] for c in get_leg(conn, "P-1")["credentials"]] == wanted
+        assert get_leg(conn, "P-1", include_credentials=False)["entity_revision"] == rev + 1
+        with pytest.raises(CatalogValidationError):
+            reorder_leg_credentials(conn, "P-1", ["", *ids[:3]])
+
+        fresh = add_leg_credential(conn, "P-1", {"label": "K5", "secret": "sk-reorder-5"})
+        assert fresh["sort_order"] == 4
+        assert [c["label"] for c in get_leg(conn, "P-1")["credentials"]] == ["K3", "K1", "K4", "K2", "K5"]

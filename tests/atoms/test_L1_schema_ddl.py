@@ -253,6 +253,19 @@ def test_migrate_schema_adds_missing_greenfield_columns_idempotently(tmp_path: P
         conn.close()
 
 
+def test_migrate_schema_adds_client_unused_capabilities_json_to_legacy_table(tmp_path: Path) -> None:
+    conn = sqlite3.connect(str(tmp_path / "legacy-clients.db"))
+    try:
+        conn.execute("CREATE TABLE clients (id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT NOT NULL)")
+        applied = migrate_schema(conn)
+        assert "clients.unused_capabilities_json" in applied
+        columns = {str(row[1]) for row in conn.execute("PRAGMA table_info(clients)").fetchall()}
+        assert "unused_capabilities_json" in columns
+        assert migrate_schema(conn) == ()
+    finally:
+        conn.close()
+
+
 def test_migrate_schema_adds_stop_on_turn_limit_to_legacy_templates_table(tmp_path: Path) -> None:
     raw_db = tmp_path / "legacy_tpl.db"
     conn = sqlite3.connect(str(raw_db))

@@ -43,4 +43,5 @@ def test_greenfield_migrations_and_ddl_clauses_present() -> None:
     assert "continuity_revision" in joined
     assert "route_policies_json" in joined
     assert "route_policy_identity" in joined
-    assert len(_GREENFIELD_COLUMN_MIGRATIONS) == 39
+    assert "unused_capabilities_json" in joined
+    assert len(_GREENFIELD_COLUMN_MIGRATIONS) == 40

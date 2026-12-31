@@ -7,6 +7,8 @@ import { customElement, state } from "lit/decorators.js";
 import { apiGet, startSseSubscription, type SseConnectionState, type SseSubscription } from "./api/client";
 import "./components/app/command-palette";
 import "./components/app/backup/nh-backup-panel";
+import "./components/app/toast-warning-manager/nh-toast-warning-manager";
+import type { NhToastWarningManager } from "./components/app/toast-warning-manager/nh-toast-warning-manager";
 import "./components/common/badge";
 import "./components/common/button";
 import "./components/common/dialog";
@@ -21,6 +23,7 @@ import { commandShortcutHint } from "./lib/format-vi";
 import { icons } from "./lib/icons";
 import { applyThemeMode, getThemeMode, subscribeThemeStorage, type ThemeMode } from "./lib/theme";
 import { pushToast, type NhNavigatePayload } from "./lib/toast-bus";
+import { filterWarningToast } from "./lib/toast-warning-prefs";
 import {
   ALL_USERS_ID,
   createUiUser,
@@ -225,7 +228,14 @@ export class NhApp extends LitElement {
   };
 
   private _onToastPush = (e: CustomEvent<NhToastInput>): void => {
-    this.querySelector<NhToast>("#nh-global-toast")?.push(e.detail);
+    const input = filterWarningToast(e.detail, this.activeUserId);
+    if (input) this.querySelector<NhToast>("#nh-global-toast")?.push(input);
+  };
+
+  private _openWarningManager = async (): Promise<void> => {
+    const manager = this.querySelector<NhToastWarningManager>("nh-toast-warning-manager");
+    if (!manager) return;
+    await manager.openForUser(this.activeUserId);
   };
 
   private _onNavigate = (e: CustomEvent<NhNavigatePayload>): void => {
@@ -425,6 +435,15 @@ export class NhApp extends LitElement {
               @nh-click=${() => this._openUsersDlg()}
             ></nh-button>
           </div>
+          <nh-button
+            size="sm"
+            variant="ghost"
+            icon-only
+            aria-label="Quản lý cảnh báo"
+            title="Quản lý cảnh báo đã gặp"
+            .icon=${icons.alertTriangle(15)}
+            @nh-click=${() => void this._openWarningManager()}
+          ></nh-button>
           <div class="nh-desktop-only">
             <nh-button
               size="sm"
@@ -513,6 +532,7 @@ export class NhApp extends LitElement {
       </nav>
 
       <nh-toast id="nh-global-toast"></nh-toast>
+      <nh-toast-warning-manager></nh-toast-warning-manager>
       <nh-dialog
         id="nh-users-dlg"
         heading="Quản lý người dùng (Workspace)"

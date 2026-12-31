@@ -200,3 +200,14 @@ def test_prompt_replacements_normalized_kept_on_partial_and_cleared_by_empty(fie
         assert "prompt_replacements" not in cleared and cleared["tag"] == "x"
     with pytest.raises(CatalogValidationError, match=r"extra\.prompt_replacements\[0\]\.scope"):
         merge_provider_extra({}, {field: {"prompt_replacements": [{"find": "a", "scope": "assistant"}]}}, is_update=False)
+
+
+def test_deduplicate_provider_rule_survives_partial_update_and_rejects_integer() -> None:
+    rule = {"find": "old", "replace": "new", "deduplicate": True}
+    merged, changed = merge_provider_extra({}, {"extra": {"prompt_replacements": [rule]}}, is_update=False)
+    saved = merged["prompt_replacements"][0]
+    assert changed and saved["deduplicate"] is True
+    updated, _ = merge_provider_extra(merged, {"extra": {"tag": "keep"}}, is_update=True)
+    assert updated["prompt_replacements"] == [saved]
+    with pytest.raises(CatalogValidationError, match=r"extra\.prompt_replacements\[0\]\.deduplicate"):
+        merge_provider_extra(merged, {"extra": {"prompt_replacements": [{**rule, "deduplicate": 1}]}}, is_update=True)

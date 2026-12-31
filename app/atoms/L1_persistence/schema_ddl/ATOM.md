@@ -6,7 +6,7 @@ Tx: participant
 CLI: none
 Tool: none
 Test File: tests/atoms/test_L1_schema_ddl.py
-Verified At: 2026-12-13 18:23
+Verified At: 2026-12-25 18:05
 
 ## 1. Trách Nhiệm Nguyên Tử
 Áp dụng DDL SQLite, di trú cột và dữ liệu cũ, khởi tạo `routing_state_meta`, `routing_versions(1)` và client nội bộ `"Assistant"`. Hàm điều phối `init_database(db_path)` chạy trong một transaction `BEGIN IMMEDIATE` của `L1/sqlite_tx`.
@@ -37,4 +37,4 @@ Verified At: 2026-12-13 18:23
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `python.exe -m pytest -v tests/atoms/test_L1_schema_ddl.py tests/atoms/test_arch_guard.py -k "not test_b10_ui_untouched"`
-- Passed: `11/11` (`test_L1_schema_ddl.py`, `21` bảng, `30` indexes, tái tạo `leg_credentials` thêm `'disabled'`, backfill `template_items` & `request_logs.turn_id_coalesce`)
+- Passed: `12/12` (`test_L1_schema_ddl.py`, `21` bảng, `30` indexes, tái tạo `leg_credentials` thêm `'disabled'`, backfill `template_items` & `request_logs.turn_id_coalesce`; thêm ca di trú `clients.unused_capabilities_json`)

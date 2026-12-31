@@ -22,6 +22,7 @@ import { createReadyLatch, readScreenCache, writeScreenCache } from "../lib/scre
 import { navigateTo, pushToast } from "../lib/toast-bus";
 import { patchUserUiState, readUserUiState } from "../lib/ui-state";
 import { getNewLegErrorScript } from "../lib/error-script-library";
+import { handleKeyItemPointerDown } from "./screen-studio-drag";
 import { PRESET_SCRIPTS, cloneErrorScript, type ErrorPresetKey, type NhErrorScriptMap } from "../components/studio/error-script-dialog";
 import {
   LEG_CAP_KEYS,
@@ -77,6 +78,7 @@ interface CredItem {
   key_fingerprint?: string;
   oauth_email?: string;
   status: string;
+  sort_order?: number;
   last_error?: string;
   cooldown_until?: number | null;
   max_requests_per_turn?: number | null;
@@ -230,6 +232,7 @@ export class NhScreenProviders extends LitElement {
   private _loadSeq = 0;
   private _probeSeq = 0;
   private _ready = createReadyLatch();
+  private _keyDragCleanup: (() => void) | null = null;
 
   get whenReady(): Promise<void> {
     return this._ready.promise;
@@ -283,6 +286,8 @@ export class NhScreenProviders extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     this._loadSeq += 1;
+    this._keyDragCleanup?.();
+    this._keyDragCleanup = null;
     this._ready.resolve();
     window.removeEventListener("nh-sse-event", this._onSse);
     window.removeEventListener("nh-user-changed", this._onUserChanged);
@@ -421,6 +426,116 @@ export class NhScreenProviders extends LitElement {
     } finally {
       this.busy = false;
     }
+  }
+
+  private _replaceKey(legId: string, updated: CredItem): void {
+    this.legs = this.legs.map((leg) => leg.id === legId
+      ? { ...leg, credentials: (leg.credentials ?? []).map((cred) => cred.id === updated.id ? updated : cred) }
+      : leg);
+  }
+
+  private async _toggleKey(cred: CredItem, pId: string, lId: string, active: boolean): Promise<void> {
+    if (this.busy) return;
+    const previous = { ...cred };
+    this.busy = true;
+    this._pinOpen(pId, lId);
+    this._replaceKey(lId, { ...cred, status: active ? "active" : "disabled" });
+    try {
+      await apiPatch(`/api/keys/${encodeURIComponent(cred.id)}`, { status: active ? "active" : "disabled" });
+      pushToast({
+        variant: "success",
+        title: active ? `Đã bật key ${cred.label}` : `Đã tắt key ${cred.label}`,
+        description: active ? "Key sẽ được dùng lại theo thứ tự hiện tại." : "Key được giữ nguyên trong leg nhưng tạm ngừng tham gia gọi upstream.",
+      });
+    } catch (err) {
+      this._replaceKey(lId, previous);
+      pushToast({
+        variant: "error",
+        title: active ? "Bật key thất bại" : "Tắt key thất bại",
+        description: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      await this._load(false);
+      this.busy = false;
+    }
+  }
+
+  private async _reorderKeys(
+    legId: string,
+    fromIndex: number,
+    toIndex: number,
+    kind: "up" | "down" | "drag",
+  ): Promise<void> {
+    if (this.busy) return;
+    const leg = this.legs.find((item) => item.id === legId);
+    const previous = leg?.credentials ?? [];
+    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 || fromIndex >= previous.length || toIndex >= previous.length) return;
+    const next = [...previous];
+    const [moved] = next.splice(fromIndex, 1);
+    if (!moved) return;
+    next.splice(toIndex, 0, moved);
+    const credIds = next.map((cred) => cred.id);
+    this.busy = true;
+    this._pinOpen(leg?.provider_id, legId);
+    this.legs = this.legs.map((item) => item.id === legId
+      ? { ...item, credentials: next.map((cred, index) => ({ ...cred, sort_order: index })) }
+      : item);
+    try {
+      const res = await apiPost<{ credentials?: CredItem[] }>(`/api/legs/${encodeURIComponent(legId)}/keys/reorder`, { cred_ids: credIds });
+      if (res.credentials?.length) this.legs = this.legs.map((item) => item.id === legId ? { ...item, credentials: res.credentials } : item);
+      const title = kind === "up" ? `Đã đưa key ${moved.label} lên` : kind === "down" ? `Đã đưa key ${moved.label} xuống` : `Đã đổi thứ tự gọi key`;
+      pushToast({ variant: "success", title, description: `Thứ tự mới: ${credIds.map((id) => next.find((cred) => cred.id === id)?.label ?? id).join(" → ")}` });
+    } catch (err) {
+      this.legs = this.legs.map((item) => item.id === legId ? { ...item, credentials: previous } : item);
+      pushToast({
+        variant: "error",
+        title: "Đổi thứ tự gọi key thất bại",
+        description: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      await this._load(false);
+      this.busy = false;
+    }
+  }
+
+  private _onKeyHandlePointerDown = (event: PointerEvent): void => {
+    if (this.busy) return;
+    const target = event.target as HTMLElement | null;
+    const list = target?.closest<HTMLElement>(".nh-key-list");
+    const legId = list?.dataset.legId || "";
+    if (!list || !legId) return;
+    this._keyDragCleanup?.();
+    this._keyDragCleanup = handleKeyItemPointerDown(event, list, (fromIndex, toIndex) => {
+      this._keyDragCleanup = null;
+      void this._reorderKeys(legId, fromIndex, toIndex, "drag");
+    });
+  };
+
+  private _renderKeyToggle(cred: CredItem, pId: string, lId: string, effSt: string) {
+    const active = effSt === "active";
+    return html`<label class="nh-key-toggle" title=${active ? `Tắt key ${cred.label}` : `Bật key ${cred.label}`}>
+      <input
+        type="checkbox"
+        role="switch"
+        aria-label=${`Bật/tắt key ${cred.label}`}
+        .checked=${active}
+        ?disabled=${this.busy}
+        @change=${(event: Event) => {
+          const input = event.currentTarget as HTMLInputElement;
+          void this._toggleKey(cred, pId, lId, input.checked);
+        }}
+      />
+      <span class="nh-key-toggle__track" aria-hidden="true"><span class="nh-key-toggle__thumb"></span></span>
+    </label>`;
+  }
+
+  private _renderKeyMoves(cred: CredItem, legId: string, index: number, total: number) {
+    if (total < 2) return nothing;
+    return html`
+      <button type="button" class="nh-key-icon-btn" aria-label=${`Đưa key ${cred.label} lên`} title="Ưu tiên gọi trước"
+        ?disabled=${this.busy || index === 0} @click=${() => void this._reorderKeys(legId, index, index - 1, "up")}>${icons.arrowUp(15)}</button>
+      <button type="button" class="nh-key-icon-btn" aria-label=${`Đưa key ${cred.label} xuống`} title="Gọi sau key kế tiếp"
+        ?disabled=${this.busy || index === total - 1} @click=${() => void this._reorderKeys(legId, index, index + 1, "down")}>${icons.arrowDown(15)}</button>`;
   }
 
   private _effectiveCredStatus(c: { id?: string; status?: string; cooldown_until?: number | null }): string {
@@ -907,56 +1022,68 @@ export class NhScreenProviders extends LitElement {
                   .body=${html`<div class="nh-stack">
                     ${(l.credentials ?? []).length === 0
                       ? html`<span class="nh-kpi-sub">Chưa gắn API key hoặc OAuth nào.</span>`
-                      : (l.credentials ?? []).map((c) => {
-                          const effSt = this._effectiveCredStatus(c);
-                          return c.cred_type === "oauth"
-                          ? html`<div class="nh-between nh-row-wrap" style="gap:0.5rem;">
-                              <nh-oauth-row provider-name=${p.name} account-email=${c.oauth_email || c.label} status=${effSt === "active" ? "connected" : "expired"} @nh-oauth-action=${() => void this._probeProvider(p.id)}></nh-oauth-row>
-                              ${c.oauth_meta?.provider === "chatgpt_codex" || p.base_url.includes("chatgpt.com")
-                                ? html`<nh-button size="sm" variant="ghost" label="Quota Codex" @nh-click=${() => void this._checkCodexUsage(c.id)}></nh-button>`
+                      : html`<div class="nh-key-list" role="list" data-leg-id=${l.id}>
+                          ${(l.credentials ?? []).map((c, index, creds) => {
+                            const effSt = this._effectiveCredStatus(c);
+                            return html`<div class="nh-key-item" role="listitem" data-cred-id=${c.id} data-cred-status=${effSt}>
+                              ${creds.length > 1
+                                ? html`<button type="button" class="nh-key-icon-btn nh-key-item__handle" aria-label=${`Kéo sắp xếp key ${c.label}`} title="Kéo để đổi thứ tự gọi key" ?disabled=${this.busy} @pointerdown=${this._onKeyHandlePointerDown}>${icons.gripVertical(16)}</button>`
                                 : nothing}
-                            </div>`
-                          : html`<div class="nh-key-item" data-cred-id=${c.id} data-cred-status=${effSt}>
-                              <div class="nh-between nh-key-item__row">
-                                <div class="nh-row-wrap nh-key-item__info">
-                                  <span style="font-size:0.75rem;font-weight:600;">${c.label}</span>
-                                  ${this._renderCredStatusBadge(c, p.id, l.id)}
-                                  ${c.allow_requests_per_turn != null ? html`<nh-badge size="xs" variant="info" label=${`≤${c.allow_requests_per_turn}/${c.max_requests_per_turn ?? c.allow_requests_per_turn} ${c.turn_limit_scope === "session" ? "phiên" : "lượt"}`}></nh-badge>` : nothing}
-                                  <nh-masked-secret
-                                    kind="secret"
-                                    server-reveal
-                                    label=${c.label}
-                                    .masked=${c.masked_value}
-                                    .value=${this.revealed[c.id] || ""}
-                                    @nh-secret-reveal-request=${() => void this._revealKey(c.id)}
-                                    @nh-secret-copy-request=${() => void this._copyKey(c.id)}
-                                    @nh-secret-hide=${() => this._clearRevealed(c.id)}
-                                  ></nh-masked-secret>
-                                </div>
-                                <div class="nh-row-wrap nh-key-item__actions">
-                                  ${effSt !== "active"
-                                    ? html`<nh-button size="sm" variant="secondary" label="Kích hoạt lại" ?disabled=${this.busy} @nh-click=${() => void this._reactivateKey(c.id, p.id, l.id)}></nh-button>`
-                                    : nothing}
-                                  <nh-button size="sm" variant="ghost" label="Sửa" @nh-click=${() => {
-                                    this.keyTargetLegId = l.id;
-                                    this.keyEditCredId = c.id;
-                                    this.keyLabel = c.label;
-                                    this.keySecret = "";
-                                    this.keyCopyFromId = "";
-                                    this.keyMaxTurns = c.max_requests_per_turn != null ? String(c.max_requests_per_turn) : "";
-                                    this.keyAllowTurns = c.allow_requests_per_turn != null ? String(c.allow_requests_per_turn) : "";
-                                    this.keyTurnLimitScope = c.turn_limit_scope === "session" ? "session" : "turn";
-                                    this.keyStatus = effSt;
-                                    this.keyInitialStatus = effSt;
-                                    this._showDlg("key-dlg");
-                                  }}></nh-button>
-                                  <nh-button size="sm" variant="ghost" label="Test" @nh-click=${() => void this._testKey(c.id, p.id, l.id)}></nh-button>
-                                  <nh-button size="sm" variant="ghost" .icon=${icons.trash(13)} icon-only aria-label=${`Xóa key ${c.label}`} @nh-click=${() => { this.pendingDeleteCred = c; this._showDlg("key-del-dlg"); }}></nh-button>
-                                </div>
+                              <div class="nh-key-item__body">
+                                ${c.cred_type === "oauth"
+                                  ? html`<div class="nh-between nh-row-wrap" style="gap:0.5rem;">
+                                      <nh-oauth-row provider-name=${p.name} account-email=${c.oauth_email || c.label} status=${effSt === "active" ? "connected" : "expired"} @nh-oauth-action=${() => void this._probeProvider(p.id)}></nh-oauth-row>
+                                      <div class="nh-row-wrap" style="gap:0.25rem;">
+                                        ${this._renderKeyMoves(c, l.id, index, creds.length)}
+                                        ${c.oauth_meta?.provider === "chatgpt_codex" || p.base_url.includes("chatgpt.com")
+                                          ? html`<nh-button size="sm" variant="ghost" label="Quota Codex" @nh-click=${() => void this._checkCodexUsage(c.id)}></nh-button>`
+                                          : nothing}
+                                      </div>
+                                    </div>`
+                                  : html`<div class="nh-between nh-row-wrap nh-key-item__row">
+                                      <div class="nh-row-wrap nh-key-item__info">
+                                        <span style="font-size:0.75rem;font-weight:600;">${c.label}</span>
+                                        ${this._renderCredStatusBadge(c, p.id, l.id)}
+                                        ${c.allow_requests_per_turn != null ? html`<nh-badge size="xs" variant="info" label=${`≤${c.allow_requests_per_turn}/${c.max_requests_per_turn ?? c.allow_requests_per_turn} ${c.turn_limit_scope === "session" ? "phiên" : "lượt"}`}></nh-badge>` : nothing}
+                                        <nh-masked-secret
+                                          kind="secret"
+                                          server-reveal
+                                          label=${c.label}
+                                          .masked=${c.masked_value}
+                                          .value=${this.revealed[c.id] || ""}
+                                          @nh-secret-reveal-request=${() => void this._revealKey(c.id)}
+                                          @nh-secret-copy-request=${() => void this._copyKey(c.id)}
+                                          @nh-secret-hide=${() => this._clearRevealed(c.id)}
+                                        ></nh-masked-secret>
+                                      </div>
+                                      <div class="nh-row-wrap nh-key-item__actions">
+                                        ${this._renderKeyToggle(c, p.id, l.id, effSt)}
+                                        ${this._renderKeyMoves(c, l.id, index, creds.length)}
+                                        ${effSt !== "active"
+                                          ? html`<nh-button size="sm" variant="secondary" label="Kích hoạt lại" ?disabled=${this.busy} @nh-click=${() => void this._reactivateKey(c.id, p.id, l.id)}></nh-button>`
+                                          : nothing}
+                                        <nh-button size="sm" variant="ghost" label="Sửa" @nh-click=${() => {
+                                          this.keyTargetLegId = l.id;
+                                          this.keyEditCredId = c.id;
+                                          this.keyLabel = c.label;
+                                          this.keySecret = "";
+                                          this.keyCopyFromId = "";
+                                          this.keyMaxTurns = c.max_requests_per_turn != null ? String(c.max_requests_per_turn) : "";
+                                          this.keyAllowTurns = c.allow_requests_per_turn != null ? String(c.allow_requests_per_turn) : "";
+                                          this.keyTurnLimitScope = c.turn_limit_scope === "session" ? "session" : "turn";
+                                          this.keyStatus = effSt;
+                                          this.keyInitialStatus = effSt;
+                                          this._showDlg("key-dlg");
+                                        }}></nh-button>
+                                        <nh-button size="sm" variant="ghost" label="Test" @nh-click=${() => void this._testKey(c.id, p.id, l.id)}></nh-button>
+                                        <nh-button size="sm" variant="ghost" .icon=${icons.trash(13)} icon-only aria-label=${`Xóa key ${c.label}`} @nh-click=${() => { this.pendingDeleteCred = c; this._showDlg("key-del-dlg"); }}></nh-button>
+                                      </div>
+                                    </div>
+                                    ${effSt !== "active" && c.last_error?.trim() ? html`<div class="nh-key-item__error">${c.last_error}</div>` : nothing}`}
                               </div>
-                              ${effSt !== "active" && c.last_error?.trim() ? html`<div class="nh-key-item__error">${c.last_error}</div>` : nothing}
                             </div>`;
-                        })}
+                          })}
+                        </div>`}
                   </div>`}
                 ></nh-collapsible>`;
                 })}

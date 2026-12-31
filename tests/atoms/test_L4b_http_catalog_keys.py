@@ -130,6 +130,54 @@ def test_catalog_keys_test_endpoint(monkeypatch: pytest.MonkeyPatch, tmp_path: P
         reset_bridge_pool(reset_sidecar=True)
 
 
+def test_http_key_reorder_persists_order_and_rejects_bad_permutations(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    from app.atoms.L1_persistence.repo_catalog_clients import add_leg_credential
+    from app.atoms.L1_persistence.repo_logs_diagnostics import query_system_events
+    from app.atoms.L1_persistence.sqlite_tx import read_connection
+    from app.atoms.L4b_http.http_catalog_key_order import router as key_order_router
+
+    db_file = tmp_path / "keys_reorder.db"
+    monkeypatch.setenv("NH_ROUTER_SECRET_KEY", "test-secret-keys-reorder")
+    monkeypatch.delenv("NH_ADMIN_TOKEN", raising=False)
+    init_database(db_file)
+    with transaction(db_file) as tx:
+        create_provider(
+            tx,
+            {"id": "p1", "name": "P1", "prefix": "P", "base_url": "https://api.openai.com/v1", "protocol": "openai", "auth_mode": "api_key", "billing_mode": "topup"},
+        )
+        create_leg(tx, {"id": "P-1", "name": "L1", "provider_id": "p1", "model_id": "gpt-5"})
+        creds = [
+            add_leg_credential(tx, "P-1", {"id": f"cred-{i}", "label": f"K{i}", "secret": f"sk-reorder-http-{i}"})
+            for i in range(1, 4)
+        ]
+
+    app = FastAPI()
+    app.state.db_path = db_file
+    app.include_router(router)
+    app.include_router(key_order_router)
+    hdr = {"Origin": "http://127.0.0.1:8000"}
+    wanted = [creds[2]["id"], creds[0]["id"], creds[1]["id"]]
+    with TestClient(app) as client:
+        r = client.post("/api/legs/P-1/keys/reorder", headers=hdr, json={"cred_ids": wanted})
+        assert r.status_code == 200, r.text
+        assert r.json()["ok"] is True
+        assert [c["id"] for c in r.json()["credentials"]] == wanted
+        for bad in ([wanted[0], wanted[1]], [wanted[0], wanted[0], wanted[1]], ["cred-missing", *wanted[:2]], []):
+            rejected = client.post("/api/legs/P-1/keys/reorder", headers=hdr, json={"cred_ids": bad})
+            assert rejected.status_code in (400, 409, 422)
+        malformed = client.post("/api/legs/P-1/keys/reorder", headers=hdr, json={"cred_ids": "cred-1"})
+        assert malformed.status_code == 400
+
+    with read_connection(db_file) as rx:
+        assert [c["id"] for c in rx.execute("SELECT id FROM leg_credentials WHERE leg_id = ? ORDER BY sort_order", ("P-1",))] == wanted
+        aud = query_system_events(rx, event_code="NH_CTRL_MUTATION", component="http.key")
+    actions = [it["details"]["action"] for it in aud["items"]]
+    assert actions.count("reorder_keys") == 1
+    assert "sk-reorder-http" not in str(aud)
+
+
 def test_m7_r2_key_test_requires_csrf_and_rejects_oversize_timeout(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     from app.atoms.L1_persistence.repo_catalog_clients import add_leg_credential
 
@@ -447,5 +495,3 @@ def test_http_key_patch_active_and_probe_ok_reset_failure_streaks(
         assert peek_cred_failures(cred["id"], "P-1") == 0
     finally:
         reset_bridge_pool(reset_sidecar=True)
-
-

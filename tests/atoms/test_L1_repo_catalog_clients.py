@@ -504,6 +504,28 @@ def test_clients_crud_rbac_rotate_delete_and_snapshot_parity(
         raw_conn.close()
 
 
+def test_client_unused_capabilities_waiver_persists_and_validates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db_file = _setup_db(tmp_path, monkeypatch)
+    with transaction(db_file) as conn:
+        conn.execute(
+            "INSERT INTO templates (id, name, sort_order, created_at, updated_at) VALUES ('tpl-main', 'Main', 0, 1.0, 1.0)"
+        )
+        cli = create_client(conn, {"name": "Waiver App", "text_tool_template": "tpl-main"})
+        assert cli["unused_capabilities"] == []
+        updated = update_client(conn, cli["id"], {"unused_capabilities": ["VISION", "IMAGE", "VISION"]})
+        assert updated["unused_capabilities"] == ["VISION", "IMAGE"]
+        assert get_client(conn, cli["id"])["unused_capabilities"] == ["VISION", "IMAGE"]
+        for bad in ("VISION", ["TEXT_TOOL"], ["AUDIO"], [1], ["vision"]):
+            with pytest.raises(CatalogValidationError):
+                update_client(conn, cli["id"], {"unused_capabilities": bad})
+        assert update_client(conn, cli["id"], {"unused_capabilities": []})["unused_capabilities"] == []
+        assert create_client(
+            conn, {"name": "Waiver Image", "text_tool_template": "tpl-main", "unused_capabilities": ["IMAGE"]}
+        )["unused_capabilities"] == ["IMAGE"]
+
+
 def test_transaction_rollback_leaves_no_partial_mutations(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -15,7 +15,6 @@ import "../components/common/note-box";
 import "../components/common/process-bar";
 import type { NhSelect } from "../components/common/select";
 import "../components/common/table";
-import "../components/providers/masked-secret";
 import { writeClipboardText } from "../components/providers/masked-secret/nh-masked-secret.helpers";
 import {
   applyDraftOpWithState,
@@ -49,6 +48,7 @@ import { RoutePolicyEditor } from "./client-route-policy-editor";
 
 const REQ_TYPES = ["TEXT_TOOL", "VISION", "IMAGE", "VIDEO"] as const;
 type ReqType = (typeof REQ_TYPES)[number];
+const UNUSED_OPTION = "__unused__";
 
 export interface ClientGateLeg {
   id: string;
@@ -67,7 +67,7 @@ export interface ClientGateTemplate {
 }
 
 export interface ClientSlotGateStatus {
-  kind: "ok" | "blocked_all_legs" | "blocked_at_leg" | "tool_blocked_at_leg" | "unassigned_but_leg_allows";
+  kind: "ok" | "waived" | "blocked_all_legs" | "blocked_at_leg" | "tool_blocked_at_leg" | "unassigned_but_leg_allows";
   tone: "ok" | "warn" | "error";
   message: string;
   suggestedTemplateId?: string;
@@ -105,8 +105,12 @@ export function analyzeClientSlotGate(
   templates: ClientGateTemplate[],
   legs: ClientGateLeg[],
   providersStatus: Record<string, string>,
+  waived = false,
 ): ClientSlotGateStatus {
   if (!clientEnabled || legs.length === 0) return { kind: "ok", tone: "ok", message: "" };
+  if (waived && reqType !== "TEXT_TOOL") {
+    return { kind: "waived", tone: "ok", message: `Không dùng ${reqType} cho client` };
+  }
   const legsById = Object.fromEntries(legs.map((l) => [l.id, l]));
   const tplById = Object.fromEntries(templates.map((t) => [t.id, t]));
   const mainCap = SLOT_TO_MAIN_CAP[reqType];
@@ -191,6 +195,8 @@ export class NhScreenClients extends LitElement {
 
   private _ready = createReadyLatch();
   private loadSequence = 0;
+  private waiverPending = new Map<string, Set<string>>();
+  private waiverWorkers = new Map<string, Promise<boolean>>();
   private routePolicy = new RoutePolicyEditor(this);
   private continuity = new ContinuityEditor(this, (id, summary) => {
     // Ignore older list responses, including an SSE refresh racing the save.
@@ -296,7 +302,10 @@ export class NhScreenClients extends LitElement {
         this.agyModelPrefix = agyRes.model_prefix ?? "";
         this.agyUnlock = Boolean(agyRes.unlock_orchestrator);
       }
-      this.clients = cRes.clients ?? [];
+      this.clients = (cRes.clients ?? []).map((client) => {
+        const pending = this.waiverPending.get(client.id);
+        return pending ? { ...client, unused_capabilities: Array.from(pending) } : client;
+      });
       this.templates = sRes.templates ?? [];
       this.legs = (catRes.legs && catRes.legs.length > 0 ? catRes.legs : sRes.legs) ?? [];
       this.providersStatus = Object.fromEntries((catRes.providers ?? []).map((p) => [p.id, p.status ?? "active"]));
@@ -346,6 +355,12 @@ export class NhScreenClients extends LitElement {
     return draftVal !== undefined ? (draftVal ?? "") : liveVal;
   }
 
+  private _slotSelectValue(c: ClientRow, rt: ReqType): string {
+    const tpl = this._effectiveSlotTpl(c, rt);
+    if (rt !== "TEXT_TOOL" && !tpl && c.unused_capabilities?.includes(rt)) return UNUSED_OPTION;
+    return tpl;
+  }
+
   private _effectiveRoutePolicies(): ClientRoutePolicies {
     return this.draft?.state.client_route_policies ?? this.routePolicies;
   }
@@ -368,32 +383,104 @@ export class NhScreenClients extends LitElement {
     }
   }
 
-  private async _stageAssign(c: ClientRow, rtype: string, tplId: string): Promise<void> {
-    if (!c.enabled) return;
+  private async _stageTemplateAssign(c: ClientRow, rt: ReqType, tplId: string): Promise<boolean> {
+    if (!c.enabled) return false;
     try {
       await applyDraftOpWithState(
         "assign_template",
-        { client_id: c.id, type: rtype, template: tplId || null },
+        { client_id: c.id, type: rt, template: tplId || null },
         (prev) => {
-          prev.client_assignments[c.id] = { ...(prev.client_assignments[c.id] || {}), [rtype]: tplId || null };
+          prev.client_assignments[c.id] = { ...(prev.client_assignments[c.id] || {}), [rt]: tplId || null };
           return prev;
         },
         this.routingVersion,
       );
-      pushToast({ variant: "info", title: `Đã ghi nhận thay đổi ${rtype} cho ${c.name}` });
+      pushToast({ variant: "info", title: `Đã ghi nhận thay đổi ${rt} cho ${c.name}` });
+      return true;
     } catch (err) {
-      const revertVal = this._effectiveSlotTpl(c, rtype as ReqType);
-      const cell = Array.from(this.querySelectorAll<NhAssignCell>("nh-assign-cell")).find(
-        (el) => el.clientId === c.id && el.requestType === rtype,
-      );
-      if (cell) {
-        cell.value = revertVal;
-        const nhSel = cell.querySelector<NhSelect>("nh-select");
-        if (nhSel) nhSel.value = revertVal;
-        const nativeSel = cell.querySelector<HTMLSelectElement>("select");
-        if (nativeSel) nativeSel.value = revertVal;
-      }
+      this._restoreAssignCell(c.id, rt, this._slotSelectValue(c, rt));
       pushToast({ variant: "error", title: "Lỗi gán template", description: err instanceof Error ? err.message : String(err) });
+      return false;
+    }
+  }
+
+  private _restoreAssignCell(clientId: string, rt: ReqType, value: string): void {
+    const cell = Array.from(this.querySelectorAll<NhAssignCell>("nh-assign-cell")).find(
+      (el) => el.clientId === clientId && el.requestType === rt,
+    );
+    if (!cell) return;
+    cell.value = value;
+    const nhSel = cell.querySelector<NhSelect>("nh-select");
+    if (nhSel) nhSel.value = value;
+    const nativeSel = cell.querySelector<HTMLSelectElement>("select");
+    if (nativeSel) nativeSel.value = value;
+  }
+
+  private async _stageAssign(c: ClientRow, rtype: string, tplId: string): Promise<void> {
+    const rt = rtype as ReqType;
+    const before = this._effectiveSlotTpl(c, rt);
+    const wasWaived = c.unused_capabilities?.includes(rt) === true;
+    if (tplId === UNUSED_OPTION) {
+      if (rt === "TEXT_TOOL") return;
+      await this._setUnused(c, rt, true);
+      return;
+    }
+    // Chọn template (hoặc bỏ gán) là bật lại kiểm tra. Gỡ waiver trước khi sửa
+    // draft để lỗi PATCH không thể làm mất gán mà vẫn giữ miễn cảnh báo.
+    if (rt !== "TEXT_TOOL" && wasWaived && !(await this._setUnused(c, rt, false))) return;
+    if (!tplId && rt !== "TEXT_TOOL" && before === "") return;
+    await this._stageTemplateAssign(c, rt, tplId);
+  }
+
+  private _setUnused(c: ClientRow, rt: ReqType, unused: boolean): Promise<boolean> {
+    if (rt === "TEXT_TOOL") return Promise.resolve(false);
+    const current = this.clients.find((client) => client.id === c.id) ?? c;
+    // Mỗi lần đổi tạo Set mới; worker so sánh với mốc đang gửi để không xoá
+    // thay đổi mới hơn trong lúc PATCH hoặc GET đang chạy.
+    const next = new Set(this.waiverPending.get(c.id) ?? current.unused_capabilities ?? []);
+    if (unused) next.add(rt);
+    else next.delete(rt);
+    this.waiverPending.set(c.id, next);
+    this.clients = this.clients.map((client) => client.id === c.id
+      ? { ...client, unused_capabilities: Array.from(next) } : client);
+    pushToast({
+      variant: "success",
+      title: unused ? `Đã đánh dấu không dùng ${rt} cho ${c.name}` : `Đã bật lại kiểm tra ${rt} cho ${c.name}`,
+    });
+    const active = this.waiverWorkers.get(c.id);
+    if (active) return active;
+    let job: Promise<boolean>;
+    job = this._drainWaivers(c.id).finally(() => {
+      if (this.waiverWorkers.get(c.id) === job) this.waiverWorkers.delete(c.id);
+    });
+    this.waiverWorkers.set(c.id, job);
+    return job;
+  }
+
+  private async _drainWaivers(clientId: string): Promise<boolean> {
+    while (true) {
+      while (this.waiverPending.has(clientId)) {
+        const sent = Array.from(this.waiverPending.get(clientId)!);
+        const name = this.clients.find((client) => client.id === clientId)?.name ?? clientId;
+        try {
+          await apiPatch(`/api/clients/${encodeURIComponent(clientId)}`, { unused_capabilities: sent });
+        } catch (err) {
+          this.waiverPending.delete(clientId);
+          pushToast({
+            variant: "error",
+            title: `Không cập nhật được loại không dùng của ${name}`,
+            description: err instanceof Error ? err.message : String(err),
+          });
+          await this._load(false);
+          return false;
+        }
+        const latest = this.waiverPending.get(clientId);
+        if (latest && latest.size === sent.length && sent.every((rt) => latest.has(rt))) {
+          this.waiverPending.delete(clientId);
+        }
+      }
+      await this._load(false);
+      if (!this.waiverPending.has(clientId)) return true;
     }
   }
 
@@ -502,9 +589,11 @@ export class NhScreenClients extends LitElement {
     for (const c of visibleClients) {
       const ttTpl = this._effectiveSlotTpl(c, "TEXT_TOOL");
       for (const rt of REQ_TYPES) {
-        const st = analyzeClientSlotGate(c.enabled, rt, this._effectiveSlotTpl(c, rt), ttTpl, effTpls, effLegs, this.providersStatus);
+        const slotTpl = this._effectiveSlotTpl(c, rt);
+        const waived = rt !== "TEXT_TOOL" && !slotTpl && c.unused_capabilities?.includes(rt) === true;
+        const st = analyzeClientSlotGate(c.enabled, rt, slotTpl, ttTpl, effTpls, effLegs, this.providersStatus, waived);
         slotDiagnostics.set(`${c.id}::${rt}`, st);
-        if (st.kind !== "ok") gateIssues.push({ clientName: c.name, reqType: rt, status: st });
+        if (st.kind !== "ok" && st.kind !== "waived") gateIssues.push({ clientName: c.name, reqType: rt, status: st });
       }
     }
 
@@ -593,9 +682,11 @@ export class NhScreenClients extends LitElement {
                   @nh-empty-state-action=${() => setActiveUserId(ALL_USERS_ID)}
                 ></nh-empty-state>`
               : html`<nh-empty-state heading="Chưa có Client nào" description="Tạo client để cấp Bearer Token và định tuyến request." action-label="Thêm Client" @nh-empty-state-action=${() => { this.addOpen = true; this.newOwnerUserId = isUserScoped ? this.activeUserId : ""; this._openDlg("cli-add-dlg"); }}></nh-empty-state>`)
-          : html`<div class="nh-card">
+          : html`<div class="nh-card nh-clients-table-shell">
             <nh-table
               caption="Danh sách Client và phân dây template"
+              .compact=${true}
+              .stickyFirstCol=${true}
               .columns=${[
                 {
                   key: "name",
@@ -658,19 +749,26 @@ export class NhScreenClients extends LitElement {
                     const effectiveVal = draftVal !== undefined ? (draftVal ?? "") : liveVal;
                     const changed = draftVal !== undefined && effectiveVal !== liveVal;
                     const st = slotDiagnostics.get(`${c.id}::${rt}`);
+                    const waived = rt !== "TEXT_TOOL" && !effectiveVal && c.unused_capabilities?.includes(rt) === true;
+                    const options = rt === "TEXT_TOOL"
+                      ? tplOptions
+                      : effectiveVal
+                        ? tplOptions
+                        : [...tplOptions, { value: UNUSED_OPTION, label: "Không dùng" }];
                     return html`<div class=${c.enabled ? "" : "nh-client-locked"}>
                       <nh-assign-cell
                         client-id=${c.id}
                         client-name=${c.name}
                         request-type=${rt}
-                        .value=${effectiveVal}
-                        .options=${tplOptions}
+                        title=${waived ? "Loại này được chủ động để trống nên không bị cảnh báo. Request loại này vẫn bị từ chối 422 nếu gửi tới." : nothing}
+                        .value=${this._slotSelectValue(c, rt)}
+                        .options=${options}
                         ?required=${rt === "TEXT_TOOL"}
-                        ?changed=${changed}
+                        ?changed=${changed && !waived}
                         ?disabled=${!c.enabled}
                         @nh-assign-change=${(e: CustomEvent<{ templateId: string }>) => void this._stageAssign(c, rt, e.detail.templateId)}
                       ></nh-assign-cell>
-                      ${st && st.kind !== "ok"
+                      ${st && st.kind !== "ok" && st.kind !== "waived"
                         ? html`<div class=${`nh-assign-hint nh-assign-hint--${st.tone}`}>
                             <span>${st.message}</span>
                             ${st.kind === "unassigned_but_leg_allows" && st.suggestedTemplateId
@@ -686,11 +784,6 @@ export class NhScreenClients extends LitElement {
                   },
                 })),
                 {
-                  key: "token",
-                  label: "Token",
-                  render: (c: ClientRow) => html`<nh-masked-secret kind="token" label=${`Token ${c.name}`} .value=${c.token} .masked=${c.token_masked}></nh-masked-secret>`,
-                },
-                {
                   key: "actions",
                   label: "Chi tiết",
                   align: "right",
@@ -704,8 +797,9 @@ export class NhScreenClients extends LitElement {
                   </span>`,
                 },
               ]}
-              .rows=${visibleClients}
+            .rows=${visibleClients}
             ></nh-table>
+            <p class="nh-clients-gate-note">Request thuộc loại chưa nối trả lỗi ngay vì không có dây để chạy.</p>
           </div>`}
 
       <nh-dialog class="nh-continuity" size="wide" heading="Bảo vệ phiên — Session Continuity"

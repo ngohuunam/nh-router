@@ -16,7 +16,6 @@ import httpx
 
 from app.atoms.L0_foundation.ssrf_net_guard import SAFE_HTTP_FOLLOW_REDIRECTS
 from app.atoms.L3_protocol_bridge.bridge_client_pool import get_async_http_client
-from app.atoms.L3_protocol_bridge.upstream_model_probe.atom import _probe_slot
 from app.atoms.L3_protocol_bridge.outbound_probe_and_pin import (
     MAX_PROBE_BYTES,
     build_pinned_request_args,
@@ -82,22 +81,21 @@ async def list_upstream_models(
         provider, secret, str(credential.get("cred_type") or "api_key"), require_secret=bool(secret)
     )
     with anyio.fail_after(float(timeout_s)):
-        async with _probe_slot(provider_id):
-            pinned = await anyio.to_thread.run_sync(
-                partial(prepare_pinned_target, url, resolve_dns=True), abandon_on_cancel=True
-            )
-            client = http_client or get_async_http_client()
-            request_url, request_headers, extensions = build_pinned_request_args(
-                pinned, headers, http_client=client
-            )
-            async with client.stream(
-                "GET", request_url, headers=request_headers, timeout=float(timeout_s),
-                extensions=extensions, follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS,
-            ) as response:
-                raw = await read_bounded_bytes(response, max_bytes=MAX_PROBE_BYTES + 1)
-                if len(raw) > MAX_PROBE_BYTES:
-                    raise ValueError(f"Model listing exceeds {MAX_PROBE_BYTES} byte limit")
-                response.raise_for_status()
+        pinned = await anyio.to_thread.run_sync(
+            partial(prepare_pinned_target, url, resolve_dns=True), abandon_on_cancel=True
+        )
+        client = http_client or get_async_http_client()
+        request_url, request_headers, extensions = build_pinned_request_args(
+            pinned, headers, http_client=client
+        )
+        async with client.stream(
+            "GET", request_url, headers=request_headers, timeout=float(timeout_s),
+            extensions=extensions, follow_redirects=SAFE_HTTP_FOLLOW_REDIRECTS,
+        ) as response:
+            raw = await read_bounded_bytes(response, max_bytes=MAX_PROBE_BYTES + 1)
+            if len(raw) > MAX_PROBE_BYTES:
+                raise ValueError(f"Model listing exceeds {MAX_PROBE_BYTES} byte limit")
+            response.raise_for_status()
     try:
         body = json.loads(raw) if raw else {}
     except (ValueError, UnicodeDecodeError) as exc:

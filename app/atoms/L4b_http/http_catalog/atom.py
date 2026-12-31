@@ -15,6 +15,7 @@ from app.atoms.L1_persistence import repo_catalog_clients as _repo
 from app.atoms.L2_domain.stream_migration import provider_stream_notice
 from app.atoms.L3_protocol_bridge.bridge_client_pool import make_catalog_caps_validator
 from app.atoms.L4b_http.http_catalog_keys import router as keys_router
+from app.atoms.L4b_http.http_catalog_key_order import router as key_order_router
 from app.atoms.L4b_http.http_catalog_legs import non_empty_patch, router as legs_router
 from app.atoms.L4b_http.http_catalog_model_check import router as model_check_router
 from app.atoms.L4b_http.http_catalog_probe import router as probe_router
@@ -24,6 +25,7 @@ router = APIRouter()
 router.include_router(probe_router)
 router.include_router(legs_router)
 router.include_router(keys_router)
+router.include_router(key_order_router)
 router.include_router(model_check_router)
 
 

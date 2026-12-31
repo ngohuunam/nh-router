@@ -394,7 +394,7 @@ export function renderProviderDialogs(opts: {
           monospace
           label="Thay câu prompt (JSON)"
           placeholder='[{"find": "câu client tự chèn", "replace": "", "scope": "system"}]'
-          hint="Tìm chuỗi literal (phân biệt hoa thường) trong prompt gửi tới provider này và thay bằng replace (rỗng = xóa). scope system: chỉ system/developer; all: thêm tin nhắn user. Không sửa assistant, tool, reasoning. Đổi rule làm mất prompt cache một lần."
+          hint="Tìm chuỗi literal (phân biệt hoa thường) trong prompt gửi tới provider này và thay bằng replace (rỗng = xóa). deduplicate: true khử trùng toàn scope, giữ replace có sẵn hoặc thay find đầu tiên; mặc định tắt. scope system: chỉ system/developer; all: thêm tin nhắn user. Không sửa assistant, tool, reasoning. Có thể làm miss prompt cache."
           error=${promptRulesErr}
           .value=${pf.prompt_rules_text}
           @nh-input=${(e: CustomEvent) => opts.onProvField("prompt_rules_text", e.detail.value)}

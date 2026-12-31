@@ -17,6 +17,7 @@ Cung cấp 3 công cụ đọc (`get_route_state`, `list_catalog`, `get_leg_stat
 ## 3. Bất Biến & Các Trường Hợp Lỗi
 - `Tx: owner`: dùng `read_transaction` / `transaction`.
 - `list_catalog` xóa sạch `secret_ciphertext` và `oauth_refresh_ciphertext` trước khi trả kết quả.
+- `get_route_state` giữ trường `clients[].unused_capabilities` cho UI/CLI đọc cùng assignments.
 
 ## 4. Kết Quả Kiểm Chứng
 - Command: `python.exe -m pytest -v tests/atoms/test_L2_draft_ops_read.py`
